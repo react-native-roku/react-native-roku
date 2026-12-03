@@ -41,6 +41,7 @@ interface Environment {
   readonly services?: DeviceServices;
   readonly system?: NativeSystemState;
   readonly viewport: { width: number; height: number };
+  readonly uiResolution?: import("../scene/uiResolution").UiResolution;
   readonly input?: NativeInput;
   readonly platformVersion?: string | number;
   readonly describeDevice?: () => NativeDeviceDescription;
@@ -145,14 +146,17 @@ export function bindNativeEnvironment(environment: Environment): () => void {
   const { width, height } = environment.viewport;
   if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))
     throw new RokuHostError("C03_VIEWPORT", "The logical viewport must be positive and finite");
-  if (bindings.length && (size?.width !== width || size?.height !== height))
+  const scale = environment.uiResolution?.scale ?? 1;
+  if (
+    bindings.length &&
+    (size?.width !== width || size?.height !== height || size?.scale !== scale)
+  )
     throw new RokuHostError(
       "C01_ENVIRONMENT",
       "Mounted roots must share the same logical screen viewport",
     );
-  const changed = !size || size.width !== width || size.height !== height;
-  // SceneGraph logical coordinates, not a statement about HDMI pixels or decoder capabilities.
-  if (changed) size = lastKnownSize = Object.freeze({ width, height, scale: 1, fontScale: 1 });
+  const changed = !size || size.width !== width || size.height !== height || size.scale !== scale;
+  if (changed) size = lastKnownSize = Object.freeze({ width, height, scale, fontScale: 1 });
   const token = { ...environment };
   if (bindings.length && current().services !== token.services)
     throw new RokuHostError(

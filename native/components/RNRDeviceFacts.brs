@@ -1,10 +1,11 @@
 sub onRequest()
     request = m.top.request
     m.lastRequestId = requestId(request)
-    ' Only the tiny disposal command needs to be classified on render.
+    ' Classify only the small disposal and startup UI probes on the render thread.
     if request.Len() <= 128
         parsed = ParseJson(request)
         if type(parsed) = "roAssociativeArray"
+            if parsed.uiResolution = true then m.uiResolutionRequestId = m.lastRequestId
             if GetInterface(parsed.type, "ifString") <> invalid and parsed.type = "dispose" then m.disposing = true
         end if
     end if
@@ -83,7 +84,20 @@ end sub
 
 sub onReply(event as object)
     if not isCurrentTask(event) then return
-    m.top.reply = event.getData()
+    reply = event.getData()
+    if m.uiResolutionRequestId <> invalid
+        packet = ParseJson(reply)
+        if type(packet) = "roAssociativeArray" and packet.id = m.uiResolutionRequestId
+            m.uiResolutionRequestId = invalid
+            ' The Task observes the display. The Scene knows its selected design resolution.
+            scene = m.top.getScene()
+            if scene <> invalid and scene.hasField("currentDesignResolution") and type(packet.facts) = "roAssociativeArray"
+                packet.facts["designResolution"] = scene.currentDesignResolution
+                reply = FormatJson(packet)
+            end if
+        end if
+    end if
+    m.top.reply = reply
 end sub
 
 sub onEvent(event as object)

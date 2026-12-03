@@ -14,7 +14,14 @@ const sdk = vi.hoisted(() => ({
   say: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
-  factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
+  factsGate: undefined as
+    | Promise<{
+        timeZone?: string;
+        timezone?: string;
+        uiResolution?: unknown;
+        designResolution?: unknown;
+      }>
+    | undefined,
   sdkTimeZone: undefined as string | undefined,
   deviceInfoError: undefined as Error | undefined,
   effects: [] as Array<() => void>,
@@ -105,6 +112,11 @@ vi.mock("./SdkSecureTextSocket", () => ({
 }));
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
+    constructor(
+      _scene: unknown,
+      _options: unknown,
+      readonly displayScale?: number,
+    ) {}
     invalidatePreparedFonts = sdk.invalidatePreparedFonts;
     markInteractive() {}
     dispose() {
@@ -152,6 +164,7 @@ function boot(
       Record<"SecureTextSocketTask" | "Audio" | "FocusRouter" | "TestChannelStore", string>
     >;
     focusEngine?: boolean;
+    nativeUiResolution?: boolean;
     launchCompleteBeacon?: boolean;
     onMount?: () => void;
     onMemorySnapshot?: RokuHostOptions["onMemorySnapshot"];
@@ -185,6 +198,7 @@ function boot(
     },
     fonts: { defaultFamily: "Fixture", assets: { Fixture: "pkg:/font.ttf" } },
     viewport: { width: 1920, height: 1080 },
+    nativeUiResolution: behavior.nativeUiResolution,
     mount,
     onReady: ready,
     onError: error,
@@ -296,6 +310,52 @@ it("keeps an input delivered during startup ahead of a late launch response", as
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   expect(state.mount.mock.calls[0][0].system.getSnapshot().initialURL).toBe("shelf://item/7");
 });
+
+it.each([
+  [{ width: 1920, height: 1080 }, 1],
+  [{ width: 1280, height: 720 }, 2 / 3],
+  [{ width: 1280, height: "720" }, undefined],
+])(
+  "passes the UI pixel scale from device facts into text painting (%s)",
+  async (uiResolution, scale) => {
+    sdk.factsGate = Promise.resolve({ timeZone: "US/Eastern", uiResolution });
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+    expect(state.mount.mock.calls[0][0].viewport).toEqual({ width: 1920, height: 1080 });
+    expect(state.mount.mock.calls[0][0].text.displayScale).toBe(scale);
+    expect(state.error).not.toHaveBeenCalled();
+  },
+);
+it.each([
+  [{ width: 1280, height: 720 }, { width: 1280, height: 720 }, 2 / 3, 2 / 3],
+  [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, 1, 2 / 3],
+  [{ width: 1920, height: 1080 }, { width: 1920, height: 1080 }, 1, 1],
+  [{ width: 3840, height: 2160 }, { width: 3840, height: 2160 }, 2, 2],
+])(
+  "uses the Scene design resolution independently of the UI output %o → %o",
+  async (designResolution, uiResolution, sceneScale, pixelScale) => {
+    sdk.factsGate = Promise.resolve({ designResolution, uiResolution });
+    const state = boot(Promise.resolve(), { nativeUiResolution: true });
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+    const context = state.mount.mock.calls[0][0];
+    expect(context.viewport).toEqual({ width: 1920, height: 1080 });
+    expect(context.text.displayScale).toBe(pixelScale);
+    expect(context.uiResolution?.scale).toBe(pixelScale === 1 ? undefined : pixelScale);
+    const scales = sdk.setProperty.mock.calls.filter(([, field]) => field === "scale");
+    expect(scales.map(([, , value]) => value)).toEqual(
+      sceneScale === 1 ? [] : [[sceneScale, sceneScale]],
+    );
+    expect(state.ready).toHaveBeenCalledWith({
+      device: null,
+      designResolution,
+      uiResolution,
+      textureBounds: {
+        width: Math.min(2048, uiResolution.width),
+        height: Math.min(2048, uiResolution.height),
+      },
+    });
+  },
+);
 
 it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
   let commit!: () => void;

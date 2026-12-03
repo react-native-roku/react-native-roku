@@ -1,0 +1,137 @@
+import { createElement } from "react";
+import { expect, it, vi } from "vitest";
+import { resetDegradedForTests } from "../host/degrade";
+import { identityAffine, sceneWorld, type Affine } from "../layout/affine";
+import { FontResources } from "../layout/FontResources";
+import type { LayoutStyle } from "../layout/flexLayout";
+import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { Text, View } from "./primitives";
+
+function fixture(displayScale: number, failPaintFont = false) {
+  const scene = new RecordingSceneGraph();
+  const onError = vi.fn();
+  const raster = vi.fn();
+  const fontSize = (node: SceneNodeRef) => Number(scene.nodes.get(node.id)?.fields.size);
+  class Fonts extends FontResources {
+    readonly displayScale = displayScale;
+    preparedFieldFont(style: LayoutStyle) {
+      return this.readyFont(style);
+    }
+    readRetainedFontLineHeight(font: SceneNodeRef) {
+      return this.retainedLineHeight(font);
+    }
+    paintFont(style: LayoutStyle) {
+      return this.preparePaintFont(style);
+    }
+  }
+  const text = new Fonts(
+    scene,
+    {
+      async ready(font) {
+        if (failPaintFont && fontSize(font) !== 10) throw new Error("paint font unavailable");
+      },
+      metrics: (font) => ({
+        lineHeight: fontSize(font) * 1.2,
+        width: (value) => value.length * fontSize(font) * 0.5,
+      }),
+    },
+    { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" }, maximumFonts: 1 },
+  );
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1920, height: 1080 },
+    text,
+    textRaster: { acquire: raster, dispose() {} },
+    onError,
+  });
+  let host: NativeHostContextValue;
+  const subtitle = createElement(
+    Text,
+    {
+      nativeID: "subtitle",
+      numberOfLines: 1,
+      style: { width: 300, height: 13, fontSize: 10, lineHeight: 13, marginTop: 5.25 },
+    },
+    "S3 E3 · The Book of Demi",
+  );
+  function Content({ scale, left }: { scale: number; left: number }) {
+    host = useNativeHost();
+    return createElement(
+      View,
+      { style: { width: 960, height: 540, left, transform: [{ scale }], transformOrigin: [0, 0] } },
+      subtitle,
+    );
+  }
+  function world(node: RecordedSceneNode): Affine {
+    return sceneWorld(node.parent ? world(node.parent) : identityAffine, node.fields);
+  }
+  async function render(scale: number, left = 20.25) {
+    root.render(createElement(Content, { scale, left }));
+    await root.whenCommitted();
+    const labels = [...scene.nodes.values()].filter((node) => node.type === "label");
+    expect(labels).toHaveLength(1);
+    expect(onError).not.toHaveBeenCalled();
+    expect(raster).not.toHaveBeenCalled();
+    const [label] = labels;
+    return {
+      label,
+      size: fontSize(label.fields.font as SceneNodeRef),
+      paint: world(label).map((value) => value * displayScale),
+      layout: host!.placement("subtitle")?.local,
+    };
+  }
+  return { scene, render, unmount: () => root.unmount() };
+}
+
+it.each([
+  [1, 20],
+  [2 / 3, 13],
+])("paints a single native Label at the display density %s", async (displayScale, densitySize) => {
+  const f = fixture(displayScale);
+  try {
+    const first = await f.render(2);
+    expect(first.size).toBe(densitySize);
+    expect(first.paint[0]).toBeCloseTo(1);
+    expect(first.paint[3]).toBeCloseTo(1);
+    expect(first.paint[4]).toBeCloseTo(Math.round(first.paint[4]));
+    expect(first.paint[5]).toBeCloseTo(Math.round(first.paint[5]));
+    expect(first.layout).toMatchObject({ width: 300, height: 13 });
+
+    // A retained subtree must snap to the new origin without replacing the label.
+    const moved = await f.render(2, 22.125);
+    expect(moved.label).toBe(first.label);
+    expect(moved.paint[4]).toBeCloseTo(Math.round(moved.paint[4]));
+    expect(moved.paint[4]).not.toBe(first.paint[4]);
+    expect(moved.layout).toEqual(first.layout);
+
+    const unmagnified = await f.render(1);
+    expect(unmagnified.label).toBe(first.label);
+    expect(unmagnified.size).toBe(Math.round(10 * displayScale));
+    expect(unmagnified.paint[0]).toBeCloseTo(1);
+    expect(unmagnified.layout).toEqual(first.layout);
+  } finally {
+    f.unmount();
+  }
+  expect(f.scene.nodes.size).toBe(1);
+});
+
+it("keeps the logical Label and warns once when a display-size font is unavailable", async () => {
+  resetDegradedForTests();
+  vi.stubGlobal("__DEV__", true);
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const f = fixture(1, true);
+  try {
+    const fallback = await f.render(2);
+    expect(fallback.size).toBe(10);
+    expect(fallback.paint[0]).toBe(2);
+    await f.render(2, 21);
+    expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(1);
+  } finally {
+    f.unmount();
+    warnings.mockRestore();
+    vi.unstubAllGlobals();
+  }
+  expect(f.scene.nodes.size).toBe(1);
+});

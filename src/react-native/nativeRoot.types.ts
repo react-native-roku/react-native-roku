@@ -1,3 +1,4 @@
+import type { UiResolution } from "../scene/uiResolution";
 import type { TextRasterProvider } from "../graphics/textRaster.types";
 import type { DeviceServices, TextEntryPort } from "../services/DeviceServices";
 import type { SvgAtlas } from "../vector/svg.types";
@@ -42,6 +43,8 @@ export interface NativeRootOptions {
   readonly requestExit?: () => void;
   readonly input?: NativeInput;
   readonly viewport: { width: number; height: number };
+  /** Pixel density and texture bounds of the rendered UI. */
+  readonly uiResolution?: UiResolution;
   readonly text: TextMetricProvider;
   /** Return true for an uncaught error the caller has handled (for example by
    * rendering an error screen), so the root does not rethrow it. */

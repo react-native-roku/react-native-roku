@@ -182,6 +182,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     textEntry: options.textEntry ?? options.services?.textEntry,
     portal: (element, key) => root.portal(element, key),
     viewport: options.viewport,
+    uiResolution: options.uiResolution,
     placement: (id) => committed.placements.get(id),
     placementId: (tag) => committed.placedTags.get(tag),
     whenCommitted: whenNativeCommitted,
@@ -414,8 +415,10 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
         else if (plan.kept.size) reuseKeptSubtrees(plan.fields, plan.kept);
         return plan.fields;
       };
-      // Bitmaps complete the planned fields of the nodes they belong to.
-      return plan.rasters.length ? Promise.all(plan.rasters).then(reuse) : reuse();
+      // Pending paint completes the planned fields of the nodes it belongs to.
+      return plan.rasters.length || plan.displayFonts.length
+        ? Promise.all([...plan.rasters, ...plan.displayFonts]).then(reuse)
+        : reuse();
     };
     let layout: LayoutPass;
     try {

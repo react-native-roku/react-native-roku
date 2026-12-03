@@ -26,6 +26,7 @@ import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
+import { resolveUiResolution } from "./uiResolution";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
 import { createFontImages } from "../services/fontImages";
 import { createSdkDeviceServices } from "./SdkDeviceServices";
@@ -36,6 +37,7 @@ import { nativeTextureBounds, type TextureBounds } from "../graphics/textureBoun
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { startupMark } from "./startupTrace";
+import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
 
 export type {
@@ -48,6 +50,20 @@ export type {
 import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../host/host.types";
 
 let rasterNamespaceSequence = 0;
+
+/** Our generated channels declare FHD scene coordinates. For a custom logical
+ * viewport, only use the density when it spans the reported UI surface. */
+function sceneDisplayScale(
+  viewport: RokuHostOptions["viewport"],
+  value: unknown,
+): number | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { width, height } = value as { width?: unknown; height?: unknown };
+  if (width === viewport.width && height === viewport.height) return 1;
+  if (viewport.width === 1920 && viewport.height === 1080 && width === 1280 && height === 720)
+    return 2 / 3;
+  return undefined;
+}
 
 /** Call inside an SDK defineAnchorNode callback. The consumer keeps its literal
  * anchor/Scene names, application composition and packaged asset configuration. */
@@ -245,15 +261,22 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           );
         const osVersion = device?.osVersion;
         let textureBounds: TextureBounds | undefined;
+        let displayScale: number | undefined;
+        let ui: ReturnType<typeof resolveUiResolution>;
         try {
-          const facts = await deviceFacts.probe({ video: [], audio: [] });
+          const facts = await deviceFacts.probe({ video: [], audio: [], uiResolution: true });
           startupMark("facts");
           if (disposed) return;
-          const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
-          const clientId = (facts as { clientId?: unknown } | null)?.clientId;
-          textureBounds = nativeTextureBounds(
-            (facts as { uiResolution?: unknown } | null)?.uiResolution,
-          );
+          const { timeZone, clientId, uiResolution, designResolution } =
+            (facts as {
+              timeZone?: unknown;
+              clientId?: unknown;
+              uiResolution?: unknown;
+              designResolution?: unknown;
+            } | null) ?? {};
+          if (options.nativeUiResolution) ui = resolveUiResolution(designResolution, uiResolution);
+          displayScale = ui?.resolution.scale ?? sceneDisplayScale(options.viewport, uiResolution);
+          textureBounds = nativeTextureBounds(uiResolution);
           if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
@@ -264,12 +287,26 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
+        if (displayScale === undefined)
+          warnOnce(
+            "text-display-resolution",
+            "C04_DISPLAY_RESOLUTION",
+            "The Roku UI pixel scale is unavailable. Text uses the ordinary Label rendering.",
+          );
+        if (ui && (ui.scale !== 1 || ui.offset.some((value) => value !== 0))) {
+          const { scale, offset } = ui;
+          scene.batch(() => {
+            tmTransaction.setProperty(container, "scale", [scale, scale]);
+            if (offset.some((value) => value !== 0))
+              tmTransaction.setProperty(container, "translation", [...offset]);
+          });
+        }
         const scaledUI =
           textureBounds &&
           (textureBounds.width < options.viewport.width ||
             textureBounds.height < options.viewport.height);
         // A long native font wait can block focus while the previous screen is still visible.
-        text = new SdkTextMetrics(scene, options.fonts, scaledUI ? 4_000 : undefined);
+        text = new SdkTextMetrics(scene, options.fonts, scaledUI ? 4_000 : undefined, displayScale);
         // A channel-local temporary directory needs a distinct owner, without depending
         // on the application's secure randomness capability.
         const rasterNamespace = `${Date.now().toString(36)}-${++rasterNamespaceSequence}`;
@@ -310,6 +347,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
             cornerMasks: device?.graphicsPlatform === "opengl" ? options.cornerMasks : undefined,
           },
           viewport: options.viewport,
+          ...(ui && ui.resolution.scale !== 1 && { uiResolution: ui.resolution }),
         });
         startupMark("mount-returned");
         await application.whenCommitted();
@@ -341,6 +379,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           atCommit = false;
         }
         await options.onReady?.({
+          ...(ui && {
+            uiResolution: { width: ui.resolution.width, height: ui.resolution.height },
+            designResolution: ui.design,
+          }),
           ...(textureBounds && { textureBounds }),
           device:
             device && osVersion

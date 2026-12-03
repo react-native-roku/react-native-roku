@@ -135,6 +135,7 @@ export interface NativePlacement {
 export interface NativeHostContextValue {
   readonly active: boolean;
   readonly viewport: { width: number; height: number };
+  readonly uiResolution?: import("../scene/uiResolution").UiResolution;
   readonly input?: NativeInput;
   readonly svgAtlas?: SvgAtlas;
   readonly graphics?: NativeGraphics;

@@ -65,6 +65,8 @@ export interface RokuHostOptions {
    * table does not cover go to JavaScript as before. Needs `components.FocusRouter`.
    */
   readonly focusEngine?: boolean;
+  /** The channel manifest lists both HD and FHD SceneGraph design resolutions. */
+  readonly nativeUiResolution?: boolean;
   readonly fonts: FontResourcesOptions;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly storageNamespace?: string;
@@ -78,6 +80,8 @@ export interface RokuHostOptions {
   onReady?(info: {
     readonly device: RokuDeviceSnapshot | null;
     readonly textureBounds?: { readonly width: number; readonly height: number };
+    readonly uiResolution?: { readonly width: number; readonly height: number };
+    readonly designResolution?: { readonly width: number; readonly height: number };
   }): void | Promise<void>;
   onMemorySnapshot?(snapshot: RokuMemorySnapshot): void;
   onError?(error: Error, phase: RokuHostPhase): void;

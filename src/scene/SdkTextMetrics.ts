@@ -161,10 +161,15 @@ export class SdkTextMetrics extends FontResources {
     super.dispose();
   }
 
+  paintFont(style: LayoutStyle) {
+    return this.preparePaintFont(style);
+  }
+
   constructor(
     scene: SdkSceneGraph,
     options: FontResourcesOptions,
     private readonly interactiveTimeoutMs = Infinity,
+    readonly displayScale?: number,
   ) {
     const measurements = { widths: new WeakMap() as FontWidths };
     super(

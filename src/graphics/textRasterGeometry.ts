@@ -1,7 +1,8 @@
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { rokuColor } from "../react-native/styleSheet";
-import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
+import { maximumRasterEdge, textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
+import { displayFontSize } from "../layout/displayFontSize";
 import type { TextRasterRequest, TextRasterSpec, TextDrawCommand } from "./textRaster.types";
 /** Preserve an em on either side for glyph overhang beyond the measured advance.
  * The blur's own inset is added by the bitmap builder. Keep alignment in the
@@ -43,7 +44,9 @@ export function textRasterSpec(
       `textShadowRadius ${requestedRadius} is above the 32px the text raster can blur; it is drawn with 32.`,
     );
   const radius = Math.min(32, requestedRadius);
-  const inset = Math.ceil(radius * 1.5 + Math.max(Math.abs(sx), Math.abs(sy)) + 2);
+  const display = request.display;
+  const padding = radius * 1.5 + Math.max(Math.abs(sx), Math.abs(sy)) + 2;
+  const inset = display ? Math.ceil(padding * display.scale) / display.scale : Math.ceil(padding);
   // Negative tracking can reverse advances and draw outside the measured line.
   const frame =
     compact && spacing >= 0
@@ -51,21 +54,33 @@ export function textRasterSpec(
       : { width: request.width, offsetX: 0 };
   const logicalWidth = Math.max(1, Math.ceil(frame.width) + inset * 2),
     logicalHeight = Math.max(1, Math.ceil(request.height) + inset * 2);
-  const maximumScale = textureScale(logicalWidth, logicalHeight, bounds);
+  const rasterBounds = {
+    width: Math.min(bounds?.width ?? maximumRasterEdge, display?.width ?? maximumRasterEdge),
+    height: Math.min(bounds?.height ?? maximumRasterEdge, display?.height ?? maximumRasterEdge),
+  };
+  const maximumScale = textureScale(logicalWidth, logicalHeight, rasterBounds);
   const portableScale = textureScale(logicalWidth, logicalHeight);
-  if (bounds && maximumScale < Math.min(2, portableScale)) warnTextureReduction(bounds);
+  if ((bounds || display) && maximumScale < Math.min(display?.scale ?? 2, portableScale))
+    warnTextureReduction(rasterBounds);
   else if (portableScale < 1)
     degraded(
       "C04_RASTER_SIZE",
       `A text raster of ${logicalWidth}x${logicalHeight} px is over the native 2048px bitmap limit; it is drawn from a smaller bitmap, so it is softer.`,
     );
-  const fontSize = Math.max(
-    1,
-    Math.min(512, Math.floor(size * maximumScale), Math.round(size * Math.min(2, maximumScale))),
-  );
+  const displayScale = display && Math.min(display.scale, maximumScale);
+  const fontSize = displayScale
+    ? displayFontSize(size, displayScale)
+    : Math.max(
+        1,
+        Math.min(
+          512,
+          Math.floor(size * maximumScale),
+          Math.round(size * Math.min(2, maximumScale)),
+        ),
+      );
   // The native bitmap font is integral. A fractional bitmap scale preserves
   // the exact authored logical font size without rounding the product style.
-  const scale = fontSize / size;
+  const scale = displayScale ?? fontSize / size;
   if (scale > maximumScale)
     throw new RokuHostError(
       "C04_RASTER_FONT_SIZE",
@@ -136,15 +151,17 @@ export function textRasterSpec(
     );
   }
   return {
-    width: Math.min(bounds?.width ?? 2048, Math.ceil(logicalWidth * scale)),
-    ...(frame.offsetX && { offsetX: frame.offsetX }),
-    height: Math.min(bounds?.height ?? 2048, Math.ceil(logicalHeight * scale)),
+    width: Math.min(rasterBounds.width, Math.ceil(logicalWidth * scale)),
+    ...(frame.offsetX && {
+      offsetX: display ? Math.round(frame.offsetX * display.scale) / display.scale : frame.offsetX,
+    }),
+    height: Math.min(rasterBounds.height, Math.ceil(logicalHeight * scale)),
     inset,
     scale,
     fontFamily: String(style.fontFamily ?? "RokuDefault"),
     fontSize,
-    layoutSize: Math.trunc(size),
-    layoutLineHeight: metrics.lineHeight,
+    layoutSize: display ? displayFontSize(size, display.scale) : Math.trunc(size),
+    layoutLineHeight: display ? metrics.lineHeight * display.scale : metrics.lineHeight,
     commands,
     color: rokuColor(style.color ?? "white"),
     shadowColor: rokuColor(style.textShadowColor ?? "transparent"),

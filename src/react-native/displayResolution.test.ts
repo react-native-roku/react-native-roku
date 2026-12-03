@@ -1,0 +1,290 @@
+import { createElement } from "react";
+import { expect, it, vi } from "vitest";
+import { resetDevWarnings } from "./devWarning";
+import { TextRasterCache } from "../graphics/TextRasterCache";
+import type { TextRasterSpec } from "../graphics/textRaster.types";
+import { FontResources } from "../layout/FontResources";
+import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
+import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import { resolveUiResolution } from "../scene/uiResolution";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { Dimensions, PixelRatio } from "./environment";
+import { Image } from "./image";
+import { Text, View } from "./primitives";
+
+const window = { width: 1920, height: 1080 };
+const asset = { uri: "pkg:/images/avatar.png", width: 256, height: 256 };
+const textValue = "The profile";
+
+function fixture(width: number, height: number, enabled = true) {
+  const scene = new RecordingSceneGraph();
+  const { scale, resolution } = resolveUiResolution({ width, height }, { width, height })!;
+  if (enabled && scale !== 1) scene.batch(() => scene.set(scene.root, "scale", [scale, scale]));
+  const errors = vi.fn();
+  const measureWidths = vi.fn((font: SceneNodeRef, value: string) => {
+    const size = Number(scene.nodes.get(font.id)?.fields.size);
+    return value.length * Math.ceil(size / 2);
+  });
+  const text = new FontResources(
+    scene,
+    {
+      async ready() {},
+      metrics: (font) => ({
+        lineHeight: Number(scene.nodes.get(font.id)?.fields.size) * 1.15,
+        width: (value) => measureWidths(font, value),
+      }),
+    },
+    { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" } },
+  );
+  const specs: TextRasterSpec[] = [];
+  const raster = new TextRasterCache({
+    async draw(runs) {
+      specs.push(...runs);
+      return "tmp:/text.png";
+    },
+    async write(name) {
+      return `tmp:/${name}`;
+    },
+    async delete() {},
+    async mask() {
+      throw Error("Expected direct drawing");
+    },
+    dispose() {},
+  });
+  const masks = new Map<string, { width: number; height: number; pixels: Uint8Array }>();
+  const acquirePixels = raster.acquirePixels.bind(raster);
+  raster.acquirePixels = async (request) => {
+    const lease = await acquirePixels(request);
+    masks.set(lease.image.uri, {
+      width: request.width,
+      height: request.height,
+      pixels: typeof request.pixels === "function" ? request.pixels() : request.pixels,
+    });
+    return lease;
+  };
+  const root = createNativeRoot(scene, {
+    viewport: window,
+    ...(enabled && scale !== 1 && { uiResolution: resolution }),
+    text,
+    textRaster: raster,
+    graphics: { effects: true, composedMasks: true },
+    onError: errors,
+  });
+  function world(node: RecordedSceneNode): Affine {
+    return sceneWorld(node.parent ? world(node.parent) : identityAffine, node.fields);
+  }
+  function box(node: RecordedSceneNode) {
+    return affineBounds(world(node), Number(node.fields.width), Number(node.fields.height));
+  }
+  function byID(id: string) {
+    const node = [...scene.nodes.values()].find((node) => node.fields.id === id);
+    if (!node) throw Error(`Missing native node ${id}`);
+    return node;
+  }
+  let mounted = false;
+  async function render(left = 11.4, settleMask = true) {
+    root.render(
+      createElement(
+        View,
+        {
+          nativeID: "clip",
+          style: { left, top: 20.2, width: 180.3, height: 120.1, overflow: "hidden" },
+        },
+        createElement(View, {
+          nativeID: "front",
+          style: { position: "absolute", inset: 0, zIndex: 4 },
+        }),
+        createElement(
+          View,
+          {
+            nativeID: "avatar",
+            style: {
+              width: 71.4,
+              height: 71.4,
+              backgroundColor: "blue",
+              borderRadius: 16,
+              overflow: "hidden",
+            },
+          },
+          createElement(Image, { source: asset, style: { width: "100%", height: "100%" } }),
+        ),
+        createElement(View, {
+          nativeID: "ring",
+          style: {
+            position: "absolute",
+            inset: 0,
+            zIndex: 1,
+            borderRadius: 16,
+            borderColor: "white",
+            borderWidth: 2,
+          },
+        }),
+        createElement(
+          Text,
+          { nativeID: "caption", numberOfLines: 1, style: { fontSize: 19, lineHeight: 25 } },
+          textValue,
+        ),
+        createElement(Text, {
+          style: { fontSize: 19, lineHeight: 25, letterSpacing: 1 },
+          children: "caption bitmap",
+        }),
+      ),
+    );
+    await root.whenCommitted();
+    const avatar = byID("avatar");
+    const mask = avatar.children.find((node) => node.type === "maskGroup")!;
+    const displayed = masks.get(String(mask.fields.maskUri))!;
+    if (!mounted) expect(mask.children[0].fields.visible).toBe(false);
+    mounted = true;
+    if (settleMask) {
+      scene.emit(mask, "maskBitmapWidth", displayed.width);
+      scene.emit(mask, "maskBitmapHeight", displayed.height);
+      await vi.waitFor(() => expect(mask.children[0].fields.visible).toBe(true));
+    }
+    expect(errors).not.toHaveBeenCalled();
+    return mask;
+  }
+  return {
+    scene,
+    render,
+    world,
+    box,
+    byID,
+    masks,
+    specs,
+    resolution,
+    measureWidths,
+    errors,
+    dispose() {
+      root.unmount();
+      text.dispose();
+      raster.dispose();
+    },
+  };
+}
+
+it.each([
+  [1280, 720],
+  [1920, 1080],
+  [3840, 2160],
+])("keeps logical layout, clipping and paint order on a %i×%i UI", async (width, height) => {
+  const f = fixture(width, height);
+  const scale = width / window.width;
+  try {
+    const mask = await f.render();
+    expect(Dimensions.get("window")).toEqual({ ...window, scale, fontScale: 1 });
+    expect(Dimensions.get("screen")).toEqual(Dimensions.get("window"));
+    expect(PixelRatio.get()).toBe(scale);
+    expect(PixelRatio.getPixelSizeForLayoutSize(71.4)).toBe(Math.round(71.4 * scale));
+
+    const clip = f.byID("clip");
+    const avatar = f.byID("avatar");
+    const ring = f.byID("ring");
+    const drawingOrder = clip.children.map((child) => child.fields.id);
+    expect(drawingOrder.indexOf("ring")).toBeGreaterThan(drawingOrder.indexOf("avatar"));
+    expect(drawingOrder.at(-1)).toBe("front");
+    const border = ring.children[0];
+    const surface = avatar.children[0];
+    const photo = mask.children[0].children[0].children[0];
+    expect(photo.fields.uri).toBe(asset.uri);
+    expect(surface.fields.color).toBe("0x0000FFFF");
+    expect(border.fields.color).toBe("0x00000000");
+    expect(border.children[0].fields.borderColor).toBe("0xFFFFFFFF");
+    expect(f.box(photo)).toEqual(f.box(surface));
+    const [x, y, w, h] = clip.fields.clippingRect as number[];
+    expect([x, y]).toEqual([0, 0]);
+    const clipWorld = f.world(clip);
+    const clipBounds = affineBounds(clipWorld, w, h);
+    const raster = f.masks.get(String(mask.fields.maskUri))!;
+    expect(raster.pixels[3]).toBe(0);
+    expect(
+      raster.pixels[
+        (Math.floor(raster.width / 2) * raster.width + Math.floor(raster.width / 2)) * 4 + 3
+      ],
+    ).toBe(255);
+    expect(f.world(mask)).toEqual(f.world(avatar));
+    if (scale !== 1) {
+      for (const box of [f.box(photo), f.box(border), clipBounds]) {
+        for (const edge of [box.x, box.y, box.x + box.width, box.y + box.height])
+          expect(edge).toBeCloseTo(Math.round(edge), 8);
+      }
+      expect(raster.width).toBeCloseTo(f.box(photo).width, 8);
+      expect(raster.height).toBeCloseTo(f.box(photo).height, 8);
+      expect(photo.fields.loadWidth).toBe(raster.width);
+      expect(photo.fields.loadHeight).toBe(raster.height);
+      const before = f.box(photo);
+      await f.render(13.2);
+      const after = f.box(photo);
+      expect(after.x).not.toBe(before.x);
+      expect(after.x).toBeCloseTo(Math.round(after.x), 8);
+    }
+
+    const label = f.byID("caption");
+    const font = label.fields.font as SceneNodeRef;
+    expect(f.measureWidths).toHaveBeenCalledWith(font, textValue);
+    expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * scale));
+    expect(f.world(label)[0]).toBeCloseTo(1);
+    expect(f.world(label)[3]).toBeCloseTo(1);
+    const spec = f.specs.at(-1)!;
+    expect(spec.layoutSize).toBe(Math.round(19 * scale));
+    if (scale !== 1) expect(spec.fontSize).toBe(spec.layoutSize);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("leaves the FHD native fields and draw requests unchanged", async () => {
+  const record = async (enabled: boolean) => {
+    const f = fixture(1920, 1080, enabled);
+    try {
+      await f.render();
+      return {
+        fields: [...f.scene.nodes.values()].map((node) => ({
+          type: node.type,
+          fields: JSON.parse(
+            JSON.stringify(node.fields, (_key, value) =>
+              value && typeof value === "object" && "id" in value && "type" in value
+                ? { id: value.id, type: value.type }
+                : value,
+            ),
+          ),
+        })),
+        specs: f.specs,
+      };
+    } finally {
+      f.dispose();
+    }
+  };
+  // Generated IDs vary with the root's lifetime. Compare their authored and
+  // geometric fields after normalizing those IDs only.
+  const normalize = (value: Awaited<ReturnType<typeof record>>) => ({
+    ...value,
+    fields: value.fields.map(({ type, fields }) => {
+      const { id, ...rest } = fields;
+      return { type, fields: { ...rest, ...(id && !id.startsWith("_roku-") && { id }) } };
+    }),
+  });
+  expect(normalize(await record(true))).toEqual(normalize(await record(false)));
+});
+
+it("reveals the avatar behind the rectangular clip if firmware never opens the mask", async () => {
+  resetDevWarnings();
+  vi.stubGlobal("__DEV__", true);
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const f = fixture(1280, 720);
+  try {
+    const mask = await f.render(11.4, false);
+    expect(mask.fields.maskUri).toBeTruthy();
+    expect(mask.children[0].fields.visible).toBe(false);
+    await vi.waitFor(() => expect(mask.children[0].fields.visible).toBe(true), { timeout: 3000 });
+    expect(mask.fields.maskUri).toBeFalsy();
+    expect(f.byID("avatar").fields.clippingRect).toEqual([0, 0, 70.5, 72]);
+    expect(f.errors).not.toHaveBeenCalled();
+    expect(warnings.mock.calls.filter(([code]) => code === "C03_ROUNDED_CLIP")).toHaveLength(1);
+  } finally {
+    f.dispose();
+    warnings.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
