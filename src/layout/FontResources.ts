@@ -2,7 +2,7 @@ declare const __RNR_PERF_TRACE__: boolean;
 import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import type { TextMetricProvider } from "./textLayout";
+import type { PaintFont, TextMetricProvider } from "./textLayout";
 import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
@@ -48,6 +48,7 @@ export class FontResources implements TextMetricProvider {
   /** The entry that created each font ref, for checks that only have the ref. */
   private readonly owners = new WeakMap<SceneNodeRef, Entry>();
   private disposed?: RokuHostError;
+  private paintFonts?: FontResources;
   private readonly families: FontFamilyGroups;
   constructor(
     private readonly scene: SceneGraphPort,
@@ -121,12 +122,29 @@ export class FontResources implements TextMetricProvider {
     return this.waitUntilReady(entry, family, size);
   }
 
+  protected preparePaintFont(style: LayoutStyle): PaintFont | Promise<PaintFont> {
+    this.assertActive();
+    const read = (fonts: FontResources) => ({
+      font: fonts.font(style),
+      metrics: fonts.metrics(style),
+    });
+    if (this.entries.get(this.identity(style).key)?.readiness === "ready") return read(this);
+    // A paint-only size must never consume the budget needed for measuring normal text.
+    const fonts = (this.paintFonts ??= new FontResources(this.scene, this.engine, {
+      ...this.options,
+      maximumFonts: 16,
+    }));
+    const pending = fonts.prepare(style);
+    return pending ? pending.then(() => read(fonts)) : read(fonts);
+  }
+
   /**
    * Mark every ready font for replacement. A host can lose native font
    * readiness when its graphics context suspends; the next prepare() for each
    * style replaces the font instead of trusting the old one.
    */
   invalidatePreparedFonts(): void {
+    this.paintFonts?.invalidatePreparedFonts();
     for (const entry of this.entries.values()) {
       if (entry.readiness === "ready") entry.readiness = "stale";
       // Widths of a font that may be lost are not trusted again.
@@ -264,9 +282,17 @@ export class FontResources implements TextMetricProvider {
     return this.options.assets[this.identity(style).family];
   }
   dispose(): void {
-    if (this.disposed && this.entries.size === 0) return;
+    if (this.disposed && this.entries.size === 0 && !this.paintFonts) return;
     this.disposed ??= new RokuHostError("C04_FONT_DISPOSED", "Font resources were disposed");
     const failures: unknown[] = [];
+    if (this.paintFonts) {
+      try {
+        this.paintFonts.dispose();
+        this.paintFonts = undefined;
+      } catch (error) {
+        failures.push(error);
+      }
+    }
     for (const [key, entry] of this.entries) {
       try {
         entry.cancel?.(this.disposed);

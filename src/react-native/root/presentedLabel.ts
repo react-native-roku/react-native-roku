@@ -64,7 +64,15 @@ export function presentedLabel(
   )
     return undefined;
   const prepared = context.preparedFields.retained(label, walk.bases.get(label));
-  if (!prepared?.font || options.text.preparedFieldFont?.(style) !== prepared.font)
+  const painted = walk.fields.get(label);
+  if (
+    !prepared?.font ||
+    options.text.preparedFieldFont?.(style) !== prepared.font ||
+    !painted ||
+    painted.font !== prepared.font ||
+    painted.width !== prepared.fields.width ||
+    painted.height !== prepared.fields.height
+  )
     return undefined;
   const metrics = options.text.metrics(style);
   if (!Object.is(metrics.lineHeight, prepared.lineHeight)) return undefined;

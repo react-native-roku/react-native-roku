@@ -93,7 +93,15 @@ export class SdkTextMetrics extends FontResources {
     super.dispose();
   }
 
-  constructor(scene: SdkSceneGraph, options: FontResourcesOptions) {
+  paintFont(style: LayoutStyle) {
+    return this.preparePaintFont(style);
+  }
+
+  constructor(
+    scene: SdkSceneGraph,
+    options: FontResourcesOptions,
+    readonly displayScale?: number,
+  ) {
     const measurements = { widths: new WeakMap() as FontWidths };
     super(
       scene,

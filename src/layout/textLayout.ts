@@ -15,6 +15,11 @@ export interface TextMetrics {
   readonly lineHeight: number;
   width(text: string): number;
 }
+export interface PaintFont {
+  readonly font: import("../scene/sceneGraph.types").SceneNodeRef;
+  readonly metrics: TextMetrics;
+}
+
 export interface TextLayout {
   readonly text: string;
   readonly lines: readonly string[];
@@ -32,6 +37,10 @@ export type RetainedFontMetrics = TextMetricProvider & {
 export interface TextMetricProvider {
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
+  /** Physical pixels per scene unit, when the native compositor reports it. */
+  readonly displayScale?: number;
+  /** An optional font for painting at display density, independent of layout fonts. */
+  paintFont?(style: LayoutStyle): PaintFont | Promise<PaintFont>;
   /** Whether the channel packaged a font family or face of this name. */
   hasFont?(family: string): boolean;
   /**

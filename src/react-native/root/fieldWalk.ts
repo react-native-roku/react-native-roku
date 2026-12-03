@@ -46,6 +46,7 @@ import {
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 import { KeptSubtreeMismatch } from "./keptSubtree";
 import { degraded } from "../../host/degrade";
+import { canPaintDisplayLabel, prepareDisplayLabel } from "./displayLabel";
 
 export interface FieldContext {
   readonly options: NativeRootOptions;
@@ -113,6 +114,8 @@ export interface FieldPlan {
   readonly callbacks: LayoutDelivery[];
   /** Pending text and mask bitmaps that complete `fields`. */
   readonly rasters: Promise<void>[];
+  /** Pending display fonts for the Label paint plan. */
+  readonly displayFonts: Promise<void>[];
   /** The walk to retain once this commit is applied. */
   readonly walk?: PlacementWalk;
   /** The commit keeps the committed native tree's structure and order. */
@@ -255,15 +258,41 @@ export function planFields(
       : undefined,
   );
   const rasters: Promise<void>[] = [];
+  const displayFonts: Promise<void>[] = [];
+  const paintDisplayLabel = (
+    entry: SceneTreeElement,
+    world: Affine,
+    native: Record<string, SceneValue>,
+  ) => {
+    const paint = prepareDisplayLabel(
+      options.text,
+      styleFor(entry),
+      world,
+      native,
+      () => pass.current,
+    );
+    if (paint) displayFonts.push(paint);
+  };
   const callbacks: LayoutDelivery[] = [];
   let lastBackground: SceneFields | undefined;
   // A retained scroll changes world coordinates without changing the
   // descendants' local fields, accessibility relationships or layout.
   const relocate = (entry: SceneTreeElement, parentWorld: Affine, maskRoot?: Affine) => {
-    // A text bitmap's committed fields are shifted by its shadow inset, which
-    // the semantic view's bounds do not include.
-    const native = (isRasterText(entry) ? previous!.bases : previous!.fields).get(entry)!;
+    // Text paint includes the shadow inset or a display-scale correction.
+    // Semantic bounds come from the authored fields.
+    const displayLabel = canPaintDisplayLabel(options.text, entry);
+    const committedFields = previous!.fields.get(entry)!;
+    const native = (isRasterText(entry) || displayLabel ? previous!.bases : previous!.fields).get(
+      entry,
+    )!;
     const world = sceneWorld(parentWorld, native);
+    if (displayLabel) {
+      // Reset the paint-only scale before reapplying it at the new origin.
+      const { scale: _paintScale, ...other } = committedFields;
+      const paint = { ...other, ...native };
+      paintDisplayLabel(entry, world, paint);
+      fields.set(entry, paint);
+    }
     const origin = entry.type === "maskGroup" ? nestedMaskOrigins.get(entry) : undefined;
     if (origin && maskRoot) {
       const space = nestedMaskSpace(maskRoot, world);
@@ -367,6 +396,13 @@ export function planFields(
       return undefined;
     const dx = now[4] - was[4],
       dy = now[5] - was[5];
+    const density = options.text.displayScale;
+    if (
+      density !== undefined &&
+      (!Number.isInteger(dx * density) || !Number.isInteger(dy * density)) &&
+      kept.elements.some((node) => canPaintDisplayLabel(options.text, node))
+    )
+      return undefined;
     const moveAll = (from: ReadonlyMap<string, NativePlacement>) => {
       const moved = new Map<string, NativePlacement>();
       for (const [id, entry] of from) {
@@ -522,6 +558,8 @@ export function planFields(
     // Measurements describe the semantic view's transformed bounds, not
     // a text raster's extra shadow pixels or a mask's internal geometry.
     const world = sceneWorld(parentWorld, native);
+    if (visible && canPaintDisplayLabel(options.text, entry))
+      paintDisplayLabel(entry, world, native);
     const rasterText =
       entry.type !== "multiStyleLabel" &&
       entry.type !== "inlineText" &&
@@ -737,7 +775,7 @@ export function planFields(
     fieldBase = undefined;
   }
   if (modal) blockFocusOutsideModal(fields, next, modal);
-  const plan = { fields, placements: next, local, callbacks, rasters };
+  const plan = { fields, placements: next, local, callbacks, rasters, displayFonts };
   let retainedWalk: PlacementWalk | undefined;
   // The fonts of text that came are among those a later commit checks.
   let addedFonts: ReadonlyMap<SceneNodeRef, number> | undefined;

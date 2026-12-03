@@ -9,7 +9,8 @@ const sdk = vi.hoisted(() => ({
   factsDisposed: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
-  factsGate: undefined as Promise<{ timeZone?: string; timezone?: string }> | undefined,
+  factsGate: undefined as
+    Promise<{ timeZone?: string; timezone?: string; uiResolution?: unknown }> | undefined,
   sdkTimeZone: undefined as string | undefined,
   effects: [] as Array<() => void>,
   suspend: undefined as object | undefined,
@@ -84,6 +85,11 @@ vi.mock("./SdkSecureTextSocket", () => ({
 }));
 vi.mock("./SdkTextMetrics", () => ({
   SdkTextMetrics: class {
+    constructor(
+      _scene: unknown,
+      _options: unknown,
+      readonly displayScale?: number,
+    ) {}
     invalidatePreparedFonts = sdk.invalidatePreparedFonts;
     dispose() {
       sdk.textDisposed();
@@ -195,6 +201,21 @@ it("boots an offline SDK host with the documented firmware globals and waits for
   expect(sdk.textDisposed).toHaveBeenCalledOnce();
   expect(sdk.rasterDisposed).toHaveBeenCalledOnce();
 });
+it.each([
+  [{ width: 1920, height: 1080 }, 1],
+  [{ width: 1280, height: 720 }, 2 / 3],
+  [{ width: 1280, height: "720" }, undefined],
+])(
+  "passes the UI pixel scale from device facts into text painting (%s)",
+  async (uiResolution, scale) => {
+    sdk.factsGate = Promise.resolve({ timeZone: "US/Eastern", uiResolution });
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.mount).toHaveBeenCalledOnce());
+    expect(state.mount.mock.calls[0][0].viewport).toEqual({ width: 1920, height: 1080 });
+    expect(state.mount.mock.calls[0][0].text.displayScale).toBe(scale);
+    expect(state.error).not.toHaveBeenCalled();
+  },
+);
 it("signals AppLaunchComplete once the first commit is done, unless the app opts out", async () => {
   let commit!: () => void;
   const state = boot(

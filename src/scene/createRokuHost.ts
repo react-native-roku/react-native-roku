@@ -29,6 +29,7 @@ import { SdkTextEntry } from "./SdkTextEntry";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { startupMark } from "./startupTrace";
+import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
 
 export type {
@@ -39,6 +40,20 @@ export type {
   RokuMemorySnapshot,
 } from "../host/host.types";
 import type { RokuHostOptions, MountedRokuApplication, RokuHostPhase } from "../host/host.types";
+
+/** Our generated channels declare FHD scene coordinates. For a custom logical
+ * viewport, only use the density when it spans the reported UI surface. */
+function sceneDisplayScale(
+  viewport: RokuHostOptions["viewport"],
+  value: unknown,
+): number | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { width, height } = value as { width?: unknown; height?: unknown };
+  if (width === viewport.width && height === viewport.height) return 1;
+  if (viewport.width === 1920 && viewport.height === 1080 && width === 1280 && height === 720)
+    return 2 / 3;
+  return undefined;
+}
 
 /** Call inside an SDK defineAnchorNode callback. The consumer keeps its literal
  * anchor/Scene names, application composition and packaged asset configuration. */
@@ -178,12 +193,15 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         startupMark("services");
         if (disposed) return;
         const device = getDeviceInfo();
+        let displayScale: number | undefined;
         try {
-          const facts = await deviceFacts.probe({ video: [], audio: [] });
+          const facts = await deviceFacts.probe({ video: [], audio: [], uiResolution: true });
           startupMark("facts");
           if (disposed) return;
-          const timeZone = (facts as { timeZone?: unknown } | null)?.timeZone;
-          const clientId = (facts as { clientId?: unknown } | null)?.clientId;
+          const { timeZone, clientId, uiResolution } =
+            (facts as { timeZone?: unknown; clientId?: unknown; uiResolution?: unknown } | null) ??
+            {};
+          displayScale = sceneDisplayScale(options.viewport, uiResolution);
           if (typeof clientId === "string" && clientId) channelClientId = clientId;
           if (typeof timeZone === "string" && timeZone.trim()) system.publish({ timeZone });
         } catch (error) {
@@ -194,7 +212,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
-        text = new SdkTextMetrics(scene, options.fonts);
+        if (displayScale === undefined)
+          warnOnce(
+            "text-display-resolution",
+            "C04_DISPLAY_RESOLUTION",
+            "The Roku UI pixel scale is unavailable. Text uses the ordinary Label rendering.",
+          );
+        text = new SdkTextMetrics(scene, options.fonts, displayScale);
         textRaster = new TextRasterCache(
           new SdkTextRasterTransport(raster, options.fonts.assets, services.randomUUID()),
         );
