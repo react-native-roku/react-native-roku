@@ -1,5 +1,5 @@
 {
-  "reason": "Count audited native raster validation and JavaScript calls on rc.4.",
+  "reason": "Account for HD bounds checks and coalescer dispatch plus the opt-in text runtime's nine startup calls; layout, writes, raster and focus counts are unchanged.",
   "schema": "rnr-host-counters/v2",
   "workloads": {
     "tv-reference": {
@@ -11,8 +11,8 @@
         "bitmapDraws": 1,
         "rgbaBytes": 619840,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 47802,
-        "firstJsFunctionCalls": 1132,
+        "jsFunctionCalls": 47814,
+        "firstJsFunctionCalls": 1134,
         "nativeRasterFontInterfaceChecks": 3,
         "nativeDrawReplyCalls": 3
       },
@@ -24,7 +24,7 @@
         "bitmapDraws": 6,
         "rgbaBytes": 1253632,
         "focusTableRebuilds": 12,
-        "jsFunctionCalls": 1283211,
+        "jsFunctionCalls": 1283224,
         "firstJsFunctionCalls": 364,
         "nativeRasterFontInterfaceChecks": 18,
         "nativeDrawReplyCalls": 18
@@ -37,7 +37,7 @@
         "bitmapDraws": 1,
         "rgbaBytes": 146944,
         "focusTableRebuilds": 1,
-        "jsFunctionCalls": 101833,
+        "jsFunctionCalls": 101834,
         "firstJsFunctionCalls": 27,
         "nativeRasterFontInterfaceChecks": 3,
         "nativeDrawReplyCalls": 3
@@ -50,7 +50,7 @@
         "bitmapDraws": 6,
         "rgbaBytes": 413744,
         "focusTableRebuilds": 6,
-        "jsFunctionCalls": 396855,
+        "jsFunctionCalls": 396861,
         "firstJsFunctionCalls": 47,
         "nativeRasterFontInterfaceChecks": 18,
         "nativeDrawReplyCalls": 18
@@ -63,7 +63,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 216744,
+        "jsFunctionCalls": 216746,
         "firstJsFunctionCalls": 24,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -76,7 +76,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 6,
-        "jsFunctionCalls": 353915,
+        "jsFunctionCalls": 353921,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -89,7 +89,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 215254,
+        "jsFunctionCalls": 215256,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -104,8 +104,8 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 18254,
-        "firstJsFunctionCalls": 1066,
+        "jsFunctionCalls": 18265,
+        "firstJsFunctionCalls": 1068,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
       },
@@ -130,7 +130,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 13576,
+        "jsFunctionCalls": 13577,
         "firstJsFunctionCalls": 72,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -143,7 +143,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 8006,
+        "jsFunctionCalls": 8007,
         "firstJsFunctionCalls": 90,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -156,7 +156,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 12349,
+        "jsFunctionCalls": 12350,
         "firstJsFunctionCalls": 29,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -169,7 +169,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 6439,
+        "jsFunctionCalls": 6440,
         "firstJsFunctionCalls": 6,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -184,8 +184,8 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 37319,
-        "firstJsFunctionCalls": 1516,
+        "jsFunctionCalls": 37333,
+        "firstJsFunctionCalls": 1518,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
       },
@@ -197,7 +197,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 4538,
+        "jsFunctionCalls": 4539,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -210,7 +210,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 24875,
+        "jsFunctionCalls": 24877,
         "firstJsFunctionCalls": 94,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -223,7 +223,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 13404,
+        "jsFunctionCalls": 13406,
         "firstJsFunctionCalls": 44,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -236,7 +236,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 25151,
+        "jsFunctionCalls": 25153,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -249,7 +249,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 13313,
+        "jsFunctionCalls": 13315,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -264,8 +264,8 @@
         "bitmapDraws": 80,
         "rgbaBytes": 3627008,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 472261,
-        "firstJsFunctionCalls": 1116,
+        "jsFunctionCalls": 472273,
+        "firstJsFunctionCalls": 1118,
         "nativeRasterFontInterfaceChecks": 240,
         "nativeDrawReplyCalls": 240
       },
@@ -277,7 +277,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 119344,
+        "jsFunctionCalls": 119345,
         "firstJsFunctionCalls": 60,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -290,7 +290,7 @@
         "bitmapDraws": 3,
         "rgbaBytes": 2369900,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 124543,
+        "jsFunctionCalls": 124544,
         "firstJsFunctionCalls": 69,
         "nativeRasterFontInterfaceChecks": 9,
         "nativeDrawReplyCalls": 9
@@ -303,7 +303,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 178190,
+        "jsFunctionCalls": 178191,
         "firstJsFunctionCalls": 59,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -316,7 +316,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 109171,
+        "jsFunctionCalls": 109172,
         "firstJsFunctionCalls": 6,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -329,7 +329,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 177035,
+        "jsFunctionCalls": 177036,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
