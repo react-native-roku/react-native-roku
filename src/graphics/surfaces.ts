@@ -74,6 +74,27 @@ export function roundedMask(
   );
   const bitmapWidth = Math.max(1, Math.min(2048, display?.width ?? 2048, extent(drawWidth)));
   const bitmapHeight = Math.max(1, Math.min(2048, display?.height ?? 2048, extent(drawHeight)));
+  const corners = (set: (row: number, column: number, alpha: number) => void) => {
+    const stepX = drawWidth / bitmapWidth,
+      stepY = drawHeight / bitmapHeight;
+    const aa = Math.hypot(stepX, stepY) / 2;
+    radii.forEach((radius, corner) => {
+      if (!radius || !aa) return;
+      const right = corner === 1 || corner === 2;
+      const bottom = corner >= 2;
+      for (let y = 0; y < Math.min(bitmapHeight, Math.ceil(radius / stepY)); y++) {
+        for (let x = 0; x < Math.min(bitmapWidth, Math.ceil(radius / stepX)); x++) {
+          const edgeX = radius - (x + 0.5) * stepX;
+          const edgeY = radius - (y + 0.5) * stepY;
+          if (edgeX <= 0 || edgeY <= 0) continue;
+          const coverage = (radius - Math.hypot(edgeX, edgeY) + aa) / (2 * aa);
+          const row = bottom ? bitmapHeight - y - 1 : y;
+          const column = right ? bitmapWidth - x - 1 : x;
+          if (coverage < 1) set(row, column, Math.round(255 * Math.max(0, coverage)));
+        }
+      }
+    });
+  };
   return {
     key: display
       ? `rounded-mask-display:${drawWidth}:${drawHeight}:${bitmapWidth}:${bitmapHeight}:${radii.join(",")}`
@@ -81,29 +102,28 @@ export function roundedMask(
     width: bitmapWidth,
     height: bitmapHeight,
     pixels() {
-      const pixels = new Uint8Array(bitmapWidth * bitmapHeight * 4).fill(255);
-      const stepX = drawWidth / bitmapWidth,
-        stepY = drawHeight / bitmapHeight;
-      const aa = Math.hypot(stepX, stepY) / 2;
-      radii.forEach((radius, corner) => {
-        if (!radius || !aa) return;
-        const right = corner === 1 || corner === 2;
-        const bottom = corner >= 2;
-        for (let y = 0; y < Math.min(bitmapHeight, Math.ceil(radius / stepY)); y++) {
-          for (let x = 0; x < Math.min(bitmapWidth, Math.ceil(radius / stepX)); x++) {
-            const edgeX = radius - (x + 0.5) * stepX;
-            const edgeY = radius - (y + 0.5) * stepY;
-            if (edgeX <= 0 || edgeY <= 0) continue;
-            const coverage = (radius - Math.hypot(edgeX, edgeY) + aa) / (2 * aa);
-            const row = bottom ? bitmapHeight - y - 1 : y;
-            const column = right ? bitmapWidth - x - 1 : x;
-            const alpha = (row * bitmapWidth + column) * 4 + 3;
-            pixels[alpha] = Math.min(pixels[alpha], Math.round(255 * Math.max(0, coverage)));
-          }
-        }
+      const values = new Uint8Array(bitmapWidth * bitmapHeight * 4).fill(255);
+      corners((row, column, alpha) => {
+        const index = (row * bitmapWidth + column) * 4 + 3;
+        values[index] = Math.min(values[index], alpha);
       });
-      return pixels;
+      return values;
     },
+    // Palette overhead exceeds the potential saving on a small mask. Generic
+    // pixel producers continue to use the existing RGBA path.
+    ...(bitmapWidth * bitmapHeight >= 1024
+      ? {
+          roundedMaskScanlines() {
+            const stride = bitmapWidth + 1;
+            const scanlines = new Uint8Array(stride * bitmapHeight);
+            corners((row, column, alpha) => {
+              const index = row * stride + 1 + column;
+              scanlines[index] = Math.max(scanlines[index], 255 - alpha);
+            });
+            return scanlines;
+          },
+        }
+      : {}),
   };
 }
 /**

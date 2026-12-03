@@ -106,6 +106,30 @@ export function rgbaPng(width: number, height: number, rgba: Uint8Array): Uint8A
     raw = new Uint8Array((stride + 1) * height);
   for (let row = 0; row < height; row++)
     raw.set(rgba.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
+  return pngFromScanlines(width, height, raw, 6, []);
+}
+
+/** Each palette entry is white. Its index is the amount of opacity lost at that pixel. */
+export function whiteAlphaMaskPng(
+  width: number,
+  height: number,
+  scanlines: Uint8Array,
+): Uint8Array {
+  const palette = new Uint8Array(256 * 3).fill(255);
+  const alpha = Uint8Array.from({ length: 256 }, (_, index) => 255 - index);
+  return pngFromScanlines(width, height, scanlines, 3, [
+    chunk("PLTE", palette),
+    chunk("tRNS", alpha),
+  ]);
+}
+
+function pngFromScanlines(
+  width: number,
+  height: number,
+  raw: Uint8Array,
+  colorType: number,
+  palette: readonly Uint8Array[],
+): Uint8Array {
   const packed = deflateZeroRuns(raw);
   const blocks = Math.ceil(raw.length / 65535);
   const zlib = new Uint8Array(2 + (packed?.length ?? blocks * 5 + raw.length) + 4);
@@ -147,7 +171,8 @@ export function rgbaPng(width: number, height: number, rgba: Uint8Array): Uint8A
   zlib.set(u32(((b << 16) | a) >>> 0), cursor);
   const chunks = [
     Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", Uint8Array.from([...u32(width), ...u32(height), 8, 6, 0, 0, 0])),
+    chunk("IHDR", Uint8Array.from([...u32(width), ...u32(height), 8, colorType, 0, 0, 0])),
+    ...palette,
     chunk("IDAT", zlib),
     chunk("IEND", new Uint8Array()),
   ];

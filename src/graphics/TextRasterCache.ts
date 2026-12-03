@@ -11,7 +11,7 @@ import type {
 import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
 import { paintTextMask } from "./rasterPixels";
-import { rgbaPng } from "./png";
+import { rgbaPng, whiteAlphaMaskPng } from "./png";
 import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
 export interface TextRasterTransport {
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
@@ -93,6 +93,8 @@ export class TextRasterCache implements TextRasterProvider {
     width: number;
     height: number;
     pixels: Uint8Array | (() => Uint8Array);
+    /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
+    roundedMaskScanlines?: () => Uint8Array;
   }): Promise<TextRasterLease> {
     const { key, width, height, pixels } = request;
     if (
@@ -113,22 +115,26 @@ export class TextRasterCache implements TextRasterProvider {
       `bitmap:${width}:${height}:${key}`,
       targetWidth * targetHeight * 4,
       async (name) => {
-        const values = typeof pixels === "function" ? pixels() : pixels;
+        const scanlines = scale === 1 && request.roundedMaskScanlines;
+        let png: Uint8Array;
+        if (scanlines) {
+          png = whiteAlphaMaskPng(width, height, scanlines());
+        } else {
+          const values = typeof pixels === "function" ? pixels() : pixels;
+          if (values.length !== width * height * 4)
+            throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap byte count");
+          png = rgbaPng(
+            targetWidth,
+            targetHeight,
+            scale === 1
+              ? values
+              : downsamplePixels(values, width, height, targetWidth, targetHeight),
+          );
+        }
         if (this.disposed)
           throw new RokuHostError("C04_RASTER_DISPOSED", "Bitmap resources retired during drawing");
-        if (values.length !== width * height * 4)
-          throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap byte count");
         return {
-          uri: await this.transport.write(
-            name,
-            rgbaPng(
-              targetWidth,
-              targetHeight,
-              scale === 1
-                ? values
-                : downsamplePixels(values, width, height, targetWidth, targetHeight),
-            ),
-          ),
+          uri: await this.transport.write(name, png),
           width: targetWidth,
           height: targetHeight,
           inset: 0,
