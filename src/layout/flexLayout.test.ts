@@ -106,6 +106,21 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(layout.get(card)).toEqual({ x: 0, y: 0, width: 180, height: 260 });
   });
 
+  it("lays out children with percentage gutters on the point-only Yoga backend", () => {
+    const first = node({ width: 20, height: 20 });
+    const second = node({ width: 20, height: 20 });
+    const third = node({ width: 20, height: 20 });
+    const parent = node(
+      { width: 50, flexDirection: "row", flexWrap: "wrap", gap: "2%", rowGap: 5 },
+      [first, second, third],
+    );
+    const layout = calculateFlexLayout(node({}, [parent]), viewport);
+    expect(layout.get(second)?.x).toBe(20);
+    expect(layout.get(third)?.y).toBe(25);
+    calculateFlexLayout(node({ gap: "2%" }, [first, second]), viewport);
+    expect(warnings.count("C03_GAP")).toBe(1);
+  });
+
   it("treats a negative gap as 0, as Yoga does, with one warning", () => {
     const child = node({ width: 10, height: 10 }),
       other = node({ width: 10, height: 10 });

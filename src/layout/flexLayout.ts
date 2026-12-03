@@ -230,6 +230,14 @@ function applyStyle(node: YogaNode, style: LayoutStyle): void {
 }
 
 function gapValue(value: unknown, name: string): number {
+  if (typeof value === "string" && /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)%$/.test(value)) {
+    degraded(
+      "C03_GAP",
+      "Yoga 2 supports point gutters only. Percentage gaps are treated as 0.",
+      "percentage-gap",
+    );
+    return 0;
+  }
   const gap = numeric(value, name);
   if (gap < 0) {
     // Yoga treats a negative gap as none, as React Native does.
