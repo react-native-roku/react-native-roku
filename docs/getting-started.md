@@ -1121,6 +1121,17 @@ Production-profile previews and the default esbuild frontend retain full reload.
 Finite SDK builds and device package reload do not provide native stateful hot
 reload. Native behavior and performance have separate qualification gates.
 
+A custom browser preview page can reuse the host fixtures that the default
+preview uses, from `/preview`: `bindPreviewRemote` (arrow keys, Enter, Space,
+Escape and Backspace plus optional on-screen buttons, honoring open text entry),
+`observePreviewFocus` (answers each focus request with the `focusedChild`
+observation a device would send; a host fixture, never device evidence),
+`previewSceneSnapshot` (node, listener, video and focus counts without media
+addresses) and `injectPreviewVideoSample` (developer-chosen playing or paused
+samples, since a browser decodes no Roku video). `createPreviewDeviceServices` supplies the
+device services a preview needs: namespaced storage in `sessionStorage`, browser random
+values, the preview's text entry and explicit device facts (it probes nothing).
+
 Custom preview systems can use `createRokuProjectDevServer` from
 `react-native-roku/build/project` with `root`, optional `profile`, `port` and
 `onBuild`; call its asynchronous `close()` to retire watchers and its owned
@@ -1148,6 +1159,14 @@ React-side port types come from `/host` without SDK/Solid JSX types.
 `resolveProjectFont` from `/build/project` allow an existing canonical build to
 generate the same native mechanics. A custom mount pipeline can use entryMode
 `mount`; the default CLI app builder requires `component` or `registry`.
+`mountApplication` from `/application` takes `createWebTransport(context)` to
+build the portable web runtime's transport from host ports such as
+`connectSecureTextSocket`: return `{ transport, dispose }`, return `undefined` to keep
+the host's own transport, and `dispose` runs after the content's disposal (and
+when startup fails). The mounted application also offers `select()` and a
+read-only `inputSnapshot()` for diagnostics. `bindIntlTimeZone(system)` from
+`/intl/en` configures the Intl zone from the observed device zone and follows
+later changes; call the function it returns on disposal.
 `prepareNativeComponents` from `/build` copies generic helpers into a generated
 tree. SDK compilation remains separate from the React frontend typecheck.
 `createRokuSdkConfiguration` includes `rokuSdkPipeline()`, which makes `rk build`

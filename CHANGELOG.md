@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `mountApplication` takes `createWebTransport(context)` to build the portable web runtime's
+  transport from host ports such as the secure text socket (retired after the content, and when
+  startup fails), and the mounted application offers `select()` and a read-only `inputSnapshot()`.
+  `bindIntlTimeZone(system)` from `/intl/en` follows the observed device time zone.
+- `/preview` exports `bindPreviewRemote`, `observePreviewFocus`, `previewSceneSnapshot` and
+  `injectPreviewVideoSample` and `createPreviewDeviceServices`, the remote, focus, status and device-service
+  fixtures a custom browser preview needs.
+
 ## [0.86.0-rc.3.1] - 2026-12-02
 
 - Apply the channel build profile to SDK-loaded dependencies in custom Roku
@@ -26,7 +36,6 @@
 - Resolve canonical Video imports and provide adapters for stock media, file,
   credential and graphics libraries. Isolate library scan installs and add the
   north-star evidence and Player source metrics.
-
 ### Changed
 
 - A commit that shows or hides a screen that also changed (a card's focus ring as

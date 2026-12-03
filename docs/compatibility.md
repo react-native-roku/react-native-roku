@@ -277,6 +277,9 @@ their system time zone remain in place. The polyfill requires a nonempty, valid
 observed zone; an unknown zone must not silently become UTC. The SDK host obtains
 the raw zone through its DeviceInfo task before mounting. A few documented Roku
 geographic names are normalized; other names use the formatter's IANA validation.
+`bindIntlTimeZone(system)` applies the system's observed zone now and again whenever
+it publishes a new `timeZone`, and returns the function that stops following; a mounted
+application calls it from `setup` and returns the result as its release.
 
 This profile has a material bundle cost, especially collation data. It is opt-in
 and does not claim all locales, calendars, or native timezone behavior. Host

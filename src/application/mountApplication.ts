@@ -13,6 +13,7 @@ import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneRoot } from "../renderer/SceneRoot";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { WebTransport } from "../services/webRuntime";
+import type { ConnectSecureTextSocket } from "../scene/SdkSecureTextSocket";
 import { startupMark } from "../scene/startupTrace";
 import { RokuErrorScreen } from "./errorScreen";
 
@@ -24,6 +25,15 @@ export interface RokuApplicationContent {
 export interface RokuApplicationContext extends Omit<NativeRootOptions, "input"> {
   readonly scene: SceneGraphPort;
   readonly webTransport?: WebTransport;
+  /** The host's verified WSS text socket, when its native task is registered. */
+  readonly connectSecureTextSocket?: ConnectSecureTextSocket;
+}
+
+/** A web transport the application builds from host ports and owns for one lifetime. */
+export interface OwnedWebTransport {
+  readonly transport: WebTransport;
+  /** Runs after the content's own disposal and before the web runtime is released. */
+  dispose(): void | Promise<void>;
 }
 
 export interface RokuApplicationOptions<Content extends RokuApplicationContent> {
@@ -35,6 +45,14 @@ export interface RokuApplicationOptions<Content extends RokuApplicationContent> 
   createContent(): Content;
   /** Host mode preserves the caller's fetch/global policy. */
   webRuntime?: "portable" | "host";
+  /**
+   * Build the portable web runtime's transport from the host's ports, for
+   * example a request protocol carried over `connectSecureTextSocket`.
+   * Return undefined to keep the host's own `webTransport`. A returned
+   * transport is retired by `dispose()` after the content, and also when
+   * startup fails. Ignored in host web mode.
+   */
+  createWebTransport?(context: RokuApplicationContext): OwnedWebTransport | undefined;
   /**
    * After an uncaught render or native error, show an error screen with a
    * Reload button instead of a blank screen (the default). A render error
@@ -51,6 +69,15 @@ export interface MountedApplication<
   /** Diagnostics and host input transport; this lifetime owns its disposal. */
   readonly input: NativeInput;
   dispose(): Promise<void>;
+  /** Press and release the Select key, as a remote does. Hosts use it for diagnostics. */
+  select(): void;
+  /** Read-only focus bookkeeping for host diagnostics; carries no application data. */
+  inputSnapshot(): {
+    readonly focusedID: string | null;
+    readonly focusedEnabled: boolean;
+    readonly targets: number;
+    readonly observers: number;
+  };
 }
 
 /** One React root/input lifetime for registered and custom application entries.
@@ -64,7 +91,9 @@ export function mountApplication<Content extends RokuApplicationContent>(
   const input = new NativeInput();
   const system = context.system ?? new NativeSystemState({ appState: "active" });
   let root: SceneRoot | undefined, content: Content | undefined;
-  let releaseWeb: (() => void) | undefined, releaseSetup: (() => void) | void;
+  let releaseWeb: (() => void) | undefined,
+    releaseSetup: (() => void) | void,
+    ownedWeb: OwnedWebTransport | undefined;
   let retired = false,
     disposal: Promise<void> | undefined,
     showingError = false;
@@ -125,6 +154,10 @@ export function mountApplication<Content extends RokuApplicationContent>(
       .catch((error) => {
         failures.push(error);
       })
+      .then(() => ownedWeb?.dispose())
+      .catch((error) => {
+        failures.push(error);
+      })
       .then(() => {
         attempt(() => releaseWeb?.());
         if (failures.length) reject(failures[0]);
@@ -135,18 +168,21 @@ export function mountApplication<Content extends RokuApplicationContent>(
   try {
     startupMark("root-create-start");
     root = createNativeRoot(context.scene, { ...context, system, input, onError });
-    if (options.webRuntime !== "host") releaseWeb = installWebRuntime(context.webTransport);
-    if (options.webRuntime !== "host" && context.services) {
-      try {
-        // These globals are process-scoped like the explicit random-values alias.
-        // Calls always consult the current device binding for secure entropy.
-        installRandomValueGlobals();
-      } catch {
-        warnOnce(
-          "crypto-globals",
-          "C21_RANDOM_VALUES",
-          "The host does not allow installing standard crypto methods; they remain unavailable.",
-        );
+    if (options.webRuntime !== "host") {
+      ownedWeb = options.createWebTransport?.(context);
+      releaseWeb = installWebRuntime(ownedWeb?.transport ?? context.webTransport);
+      if (context.services) {
+        try {
+          // These globals are process-scoped like the explicit random-values alias.
+          // Calls always consult the current device binding for secure entropy.
+          installRandomValueGlobals();
+        } catch {
+          warnOnce(
+            "crypto-globals",
+            "C21_RANDOM_VALUES",
+            "The host does not allow installing standard crypto methods; they remain unavailable.",
+          );
+        }
       }
     }
     releaseSetup = options.setup?.();
@@ -175,6 +211,17 @@ export function mountApplication<Content extends RokuApplicationContent>(
     },
     whenCommitted: () => (retired ? Promise.resolve() : root!.whenCommitted()),
     dispose,
+    select() {
+      if (retired) return;
+      input.dispatch({ key: "select", phase: "down" });
+      input.dispatch({ key: "select", phase: "up" });
+    },
+    inputSnapshot: () => ({
+      focusedID: input.focusedID,
+      focusedEnabled: input.focusedID !== null && input.isTargetEnabled(input.focusedID),
+      targets: input.targetCount,
+      observers: input.observerCount,
+    }),
   };
 }
 
@@ -185,12 +232,15 @@ export function mountRegisteredApplication(
     load(): void;
     initialProps?: Record<string, unknown>;
     webRuntime?: "portable" | "host";
+    /** See {@link RokuApplicationOptions.createWebTransport}. */
+    createWebTransport?: RokuApplicationOptions<RokuApplicationContent>["createWebTransport"];
     /** See {@link RokuApplicationOptions.errorScreen}. */
     errorScreen?: boolean;
   },
 ): MountedRokuApplication {
   return mountApplication(context, {
     webRuntime: options.webRuntime,
+    createWebTransport: options.createWebTransport,
     errorScreen: options.errorScreen,
     createContent() {
       options.load();

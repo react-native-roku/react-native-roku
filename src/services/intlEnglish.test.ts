@@ -91,3 +91,32 @@ it("fills a missing Intl runtime with actual number, calendar, collation and obs
     true,
   ]);
 }, 15000);
+
+it("follows the observed device time zone and stops when released", async () => {
+  const code = await program;
+  const result = runInNewContext(`globalThis.Intl=undefined;${code};
+    let zone="US/Eastern";const listeners=new Set();
+    const system={getSnapshot:()=>({timeZone:zone}),subscribe:(listener)=>{listeners.add(listener);return()=>listeners.delete(listener);}};
+    const release=RuntimeIntl.bindIntlTimeZone(system);
+    const first=new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    zone="Europe/Paris";for(const listener of listeners)listener({type:"appState"});
+    const ignored=new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    for(const listener of listeners)listener({type:"timeZone"});
+    const followed=new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    release();
+    let missing=false;try{RuntimeIntl.bindIntlTimeZone({getSnapshot:()=>({}),subscribe:()=>()=>{}});}catch(e){missing=e.code==="C23_TIME_ZONE";}
+    [first,ignored,followed,listeners.size,missing];`);
+  expect(Array.from(result)).toEqual([
+    "America/New_York",
+    "America/New_York",
+    "Europe/Paris",
+    0,
+    true,
+  ]);
+}, 15000);
+
+it("accepts a missing system on a host that keeps its native zone", async () => {
+  const code = await program;
+  const result = runInNewContext(`${code};typeof RuntimeIntl.bindIntlTimeZone(undefined);`);
+  expect(result).toBe("function");
+});
