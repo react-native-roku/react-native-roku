@@ -366,8 +366,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       ) {
         // A callback may have requested the already-committed offset. Reassert
         // it over a speculative native reveal even when React need not render.
-        host.forgetNativeFields?.(layer.nativeID, ["translation"]);
-        host.refreshNative?.();
+        host.restoreScroll?.(layer.nativeID);
       }
       if (
         settings.scrollEnabled === false ||
@@ -409,9 +408,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
               0,
               horizontal ? extent.width - frame.width : extent.height - frame.height,
             );
-            if (next > range) host.forgetNativeFields?.(layerID, ["translation"]);
-            if (Math.min(next, range) !== current) apply({ [horizontal ? "x" : "y"]: next });
-            else if (next > range) host.refreshNative?.();
+            if (Math.min(next, range) !== current) {
+              if (next > range) host.forgetScroll?.(layerID);
+              apply({ [horizontal ? "x" : "y"]: next });
+            } else if (next > range) host.restoreScroll?.(layerID);
             return;
           }
         }

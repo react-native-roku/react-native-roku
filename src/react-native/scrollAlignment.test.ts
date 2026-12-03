@@ -1,5 +1,6 @@
 import { createElement as h, createRef } from "react";
 import { expect, it, vi } from "vitest";
+import { FlexLayoutTree } from "../layout/flexLayout";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
@@ -402,6 +403,7 @@ it.each(["cancel", "stop", "imperative"] as const)(
         else ref.current!.scrollTo({ x: 0 });
       },
     });
+    const layout = vi.spyOn(FlexLayoutTree.prototype, "layout");
     try {
       for (let i = 0; i < 3; i++) f.scene.router.press("right");
       expect(f.layer("row-0").fields.translation).toEqual([-100, 0]);
@@ -409,10 +411,12 @@ it.each(["cancel", "stop", "imperative"] as const)(
       await settle(f.root);
       expect(f.input.focusedID).toBe("r0c3");
       expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
+      expect(layout).not.toHaveBeenCalled();
       f.scene.router.press("left");
       expect(f.scene.router.physical?.fields.id).toBe("r0c2");
       expect(f.layer("row-0").fields.translation).toEqual([0, 0]);
     } finally {
+      layout.mockRestore();
       f.close();
     }
   },

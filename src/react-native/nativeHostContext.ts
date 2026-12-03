@@ -169,10 +169,10 @@ export interface NativeHostContextValue {
     id: string,
     layerId: string,
   ): { x: number; y: number; width: number; height: number } | undefined;
-  /** The render thread wrote these fields of `id`: assert them again at the next write. */
-  forgetNativeFields?(id: string, fields: string[]): void;
-  /** Commit the screen again, so fields the render thread wrote are asserted. */
-  refreshNative?(): void;
+  /** Reassert a scroll layer and its nested mask offsets after a native reveal. */
+  restoreScroll?(id: string): void;
+  /** The next scroll write must replace the native reveal even if its value looks unchanged. */
+  forgetScroll?(id: string): void;
   announceFocus(id: string): void;
   setNativeProps(id: string, props: Readonly<Record<string, unknown>>): void;
   /** Mechanical media commands; field observers remain the source of playback truth. */

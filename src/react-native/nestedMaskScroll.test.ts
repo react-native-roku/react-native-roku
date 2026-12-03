@@ -133,6 +133,13 @@ it("puts the masks back with the row when JavaScript limits an offset beyond the
     await settle(f.root);
     // Six 100-point cards in a 280-point row scroll at most 320 points.
     expect(offsets(f.cardMasks())).toEqual(shifted(-320));
+    // The next move again asks for 1000. JS is already at the limit, so its
+    // offset does not render again. Restore both the row and its masks.
+    f.scene.router.press("right");
+    expect(offsets(f.cardMasks())).toEqual(shifted(-1000));
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(offsets(f.cardMasks())).toEqual(shifted(-320));
   } finally {
     f.close();
   }

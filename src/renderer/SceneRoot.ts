@@ -1341,6 +1341,10 @@ export interface InternalSceneRoot extends SceneRoot {
    * renders the waiting updates first, so nothing is reordered.
    */
   runDeferred(work: () => void, after?: () => void): void;
+  /** Restore coordinates the native focus router may have written behind React's back. */
+  restoreScrollFields(
+    fields: readonly (readonly [SceneTreeElement, "translation" | "maskOffset"])[],
+  ): void;
   /** Render updates that deferred handlers are waiting to render, if any. */
   settleDeferred(): void;
 }
@@ -1723,6 +1727,33 @@ export function createPreparedSceneRoot(
       }
     },
     settleDeferred: flushDeferred,
+    restoreScrollFields(fields) {
+      assertMounted();
+      flushDeferred();
+      // A pending commit may include newer offsets or a replacement subtree.
+      // Let its current geometry win when we cannot use the committed plan.
+      const prepared = committedFields;
+      if (!prepared || committedGeneration !== state.generation || state.error) {
+        for (const [node, field] of fields) forgetAppliedFields(root, node.handle, [field]);
+        state.commit();
+        return;
+      }
+      port.batch(() => {
+        for (const [node, field] of fields) {
+          const element = elementsByHandle.get(node.handle);
+          if (!element?.ref || state.realized.get(element) !== element.ref) continue;
+          const value = heldPreviewFields(state, element)?.[field] ?? prepared.get(node)?.[field];
+          if (value === undefined) continue;
+          try {
+            port.set(element.ref, field, value);
+            element.appliedFields = { ...element.appliedFields, [field]: value };
+          } catch (error) {
+            forgetAppliedFields(root, node.handle, [field]);
+            throw error;
+          }
+        }
+      });
+    },
     flush() {
       flushDeferred();
       flush();

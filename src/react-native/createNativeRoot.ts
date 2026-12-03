@@ -151,6 +151,26 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     });
   };
 
+  // The render thread can translate a layer and move its nested masks in the same batch.
+  function scrollFields(ids: readonly string[]) {
+    const fields: [SceneTreeElement, "translation" | "maskOffset"][] = [];
+    const visit = (node: SceneTreeElement) => {
+      for (const child of node.children)
+        if (child.kind === "element") {
+          if (child.type === "maskGroup") fields.push([child, "maskOffset"]);
+          visit(child);
+        }
+    };
+    for (const id of ids) {
+      const layer = committed.placements.get(id)?.node;
+      if (layer) {
+        fields.push([layer, "translation"]);
+        visit(layer);
+      }
+    }
+    return fields;
+  }
+
   const host: NativeHostContextValue = {
     get active() {
       return !lifetime.retired;
@@ -184,40 +204,28 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
       // Native focus can reveal a layer before its target's callbacks run. A
       // cancelled or stopped default leaves every scroller at its JS offset.
       if (focused && cancelled && port.publishFocusTable && !lifetime.retired) {
-        let restore = false;
+        const layers: string[] = [];
         for (
           let node = committed.placements.get(id)?.node;
           node;
           node = committed.walk?.parents.get(node)?.parent
         ) {
           const layout = node.props.layout;
-          if (layout?.focusScroll?.inferred && layout.view?.nativeID) {
-            host.forgetNativeFields?.(layout.view.nativeID, ["translation"]);
-            restore = true;
-          }
+          if (layout?.focusScroll?.inferred && layout.view?.nativeID)
+            layers.push(layout.view.nativeID);
         }
-        if (restore) root.refreshNative();
+        if (layers.length) root.restoreScrollFields(scrollFields(layers));
       }
     },
     requestFocus: focus.requestFocus,
     registerFocusGuide: focus.registerFocusGuide,
     focusTopologyChanged: focus.topologyChanged,
-    refreshNative: () => root.refreshNative(),
-    forgetNativeFields(id, fields) {
-      const placement = committed.placements.get(id);
-      if (placement?.handle) forgetAppliedFields(root, placement.handle, fields);
-      // A render-thread scroll moved the masks nested in the layer with it.
-      if (placement?.node && fields.includes("translation")) {
-        const visit = (node: SceneTreeElement) => {
-          for (const child of node.children)
-            if (child.kind === "element") {
-              if (child.type === "maskGroup")
-                forgetAppliedFields(root, child.handle, ["maskOffset"]);
-              visit(child);
-            }
-        };
-        visit(placement.node);
-      }
+    restoreScroll(id) {
+      root.restoreScrollFields(scrollFields([id]));
+    },
+    forgetScroll(id) {
+      for (const [node, field] of scrollFields([id]))
+        forgetAppliedFields(root, node.handle, [field]);
     },
     focusScrollExtent(id, layerId) {
       const walk = committed.walk,
