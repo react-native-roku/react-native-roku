@@ -55,7 +55,8 @@ export function prepareDisplayLabel(
     fields.translation = translation;
     return;
   }
-  const fontSize = Math.round(Number(style.fontSize ?? 14) * density);
+  const logicalSize = Number(style.fontSize ?? 14);
+  const fontSize = Math.round(logicalSize * density);
   if (!Number.isInteger(fontSize) || fontSize < 1 || fontSize > 512) return;
   const value = fields.text;
   const width = Math.ceil(Number(fields.width) * density);
@@ -68,16 +69,21 @@ export function prepareDisplayLabel(
       : fontSize;
   const paintAt = (size: number): void | Promise<void> => {
     if (!isCurrent()) return;
-    const naturalSize = () => (size === fontSize ? undefined : paintAt(fontSize));
+    const naturalSize = () => (size > fontSize ? paintAt(fontSize) : undefined);
     const paint = ({ font, metrics }: PaintFont) => {
       if (!isCurrent()) return;
-      // A larger face can change the advance. Keep the natural display size
-      // if the minimum would add clipping or an extra ellipsis.
-      if (
-        metrics.width(value) > width ||
-        (fields.displayPartialLines !== true && metrics.lineHeight > height)
-      )
+      const advance = metrics.width(value);
+      if (advance > width) {
+        // Glyph hinting can make an exact-fit line wider at the display size.
+        // Try a native point size that fits the same words and clip. Measure
+        // it again before committing; keep the authored face if it also fails.
+        if (size === fontSize && density > 1) {
+          const fitted = Math.floor((size * width) / advance);
+          if (fitted > logicalSize && fitted < size) return paintAt(fitted);
+        }
         return naturalSize();
+      }
+      if (fields.displayPartialLines !== true && metrics.lineHeight > height) return naturalSize();
       fields.font = font;
       fields.width = width;
       fields.height = height;

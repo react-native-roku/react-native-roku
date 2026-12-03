@@ -12,7 +12,12 @@ import { Text, View } from "./primitives";
 
 function fixture(
   displayScale: number,
-  { width = 300, viewportHeight = 1080, failFont = (_size: number): boolean => false } = {},
+  {
+    width = 300,
+    viewportHeight = 1080,
+    failFont = (_size: number): boolean => false,
+    measureWidth = (value: string, size: number) => value.length * size * 0.5,
+  } = {},
 ) {
   const scene = new RecordingSceneGraph();
   const onError = vi.fn();
@@ -38,7 +43,7 @@ function fixture(
       },
       metrics: (font) => ({
         lineHeight: fontSize(font) * 1.2,
-        width: (value) => value.length * fontSize(font) * 0.5,
+        width: (value) => measureWidth(value, fontSize(font)),
       }),
     },
     { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" }, maximumFonts: 1 },
@@ -173,4 +178,40 @@ it("uses the natural display-size font when the HD minimum cannot be loaded", as
     f.unmount();
   }
   expect(f.scene.nodes.size).toBe(1);
+});
+
+it("keeps the measured caption sharp when the larger font has wider advances", async () => {
+  const value = "S3 E3 · The Book of Demi";
+  const width = value.length * 5;
+  const f = fixture(1, {
+    width,
+    measureWidth: (line, size) => line.length * size * 0.5 + (size === 20 ? 4 : 0),
+  });
+  try {
+    const result = await f.render(2);
+    expect(result.paint.slice(0, 4)).toEqual([1, 0, 0, 1]);
+    expect(result.size).toBe(19);
+    expect(result.label.fields.text).toBe(value);
+    expect(result.label.fields.width).toBe(width * 2);
+    expect(result.layout).toMatchObject({ width, height: 13 });
+  } finally {
+    f.unmount();
+  }
+});
+
+it("retains the existing face if the fitted native point size cannot be loaded", async () => {
+  const value = "S3 E3 · The Book of Demi";
+  const f = fixture(1, {
+    width: value.length * 5,
+    measureWidth: (line, size) => line.length * size * 0.5 + (size === 20 ? 4 : 0),
+    failFont: (size) => size === 19,
+  });
+  try {
+    const result = await f.render(2);
+    expect(result.size).toBe(10);
+    expect(result.paint[0]).toBe(2);
+    expect(result.label.fields.text).toBe(value);
+  } finally {
+    f.unmount();
+  }
 });
