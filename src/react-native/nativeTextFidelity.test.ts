@@ -42,7 +42,22 @@ function fixture(native: boolean, scale = 1) {
         return { lineHeight: size, width: (s) => (Array.from(s).length * size) / 2 };
       },
     },
-    { defaultFamily: "Body", assets: { Body: "pkg:/body.ttf" } },
+    {
+      defaultFamily: "Body",
+      assets: {
+        Body: "pkg:/body.ttf",
+        BookMedium: "pkg:/medium.ttf",
+        BookMediumItalic: "pkg:/medium-italic.ttf",
+        BookBold: "pkg:/bold.ttf",
+        "BookMediumItalic::tabular-nums": "pkg:/medium-italic-tabular.ttf",
+      },
+      families: {
+        Book: {
+          normal: { 500: "BookMedium", 700: "BookBold" },
+          italic: { 500: "BookMediumItalic" },
+        },
+      },
+    },
   );
   const lease = async ({ width, height }: { width: number; height: number }) => ({
     image: { uri: "tmp:/text.png", width, height, inset: 0 },
@@ -250,3 +265,104 @@ it.each([1, 2 / 3])(
     }
   },
 );
+
+it.each([1, 2 / 3])(
+  "uses the physical slant, weight, variant and transformed glyphs at scale %f",
+  async (scale) => {
+    const f = fixture(true, scale);
+    try {
+      const italic = {
+        ...style,
+        fontFamily: "BookMedium",
+        fontWeight: "400",
+        fontStyle: "italic",
+        fontVariant: ["tabular-nums"],
+        textTransform: "uppercase",
+      };
+      await f.render(h(Text, { style: italic, numberOfLines: 1 }, "play 12"));
+      const labels = f.labels();
+      expect(labels).toHaveLength(2);
+      for (const node of labels) {
+        const font = node.fields.font as { id: number };
+        expect(f.scene.nodes.get(font.id)?.fields.uri).toBe("pkg:/medium-italic-tabular.ttf");
+        expect(node.fields.text).toBe("PLAY 12");
+      }
+      await f.render(
+        h(Text, { style: { ...style, fontFamily: "Book", fontWeight: "bold" } }, "Heavy"),
+      );
+      const main = f.labels().find((node) => node.fields.text === "Heavy")!;
+      expect(f.scene.nodes.get((main.fields.font as { id: number }).id)?.fields.uri).toBe(
+        "pkg:/bold.ttf",
+      );
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("preserves the exact route for an unconfirmed slant and configured physical faces, with a single development warning per feature", async () => {
+  vi.stubGlobal("__DEV__", true);
+  vi.stubGlobal("__RNR_EXACT_TEXT_FACES__", ["BookMedium", "BookMediumItalic"]);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const f = fixture(true);
+  try {
+    await f.render(
+      h(
+        View,
+        null,
+        h(Text, { style: { ...style, fontFamily: "BookMedium", fontStyle: "italic" } }, "Tagline"),
+        h(Text, { style: { ...style, fontFamily: "Book", fontWeight: "500" } }, "Synopsis"),
+        h(
+          Text,
+          { style: { ...style, fontFamily: "Body", fontStyle: "italic" } },
+          "Undeclared slant",
+        ),
+        h(Text, { style: { ...style, fontFamily: "Body", fontStyle: "italic" } }, "Another slant"),
+      ),
+    );
+    expect(f.acquire).toHaveBeenCalledTimes(4);
+    expect(f.labels()).toHaveLength(0);
+    expect(warn.mock.calls.filter(([code]) => code === "C04_NATIVE_TEXT_FACE")).toHaveLength(1);
+    expect(warn.mock.calls.filter(([code]) => code === "C04_NATIVE_TEXT_ITALIC")).toHaveLength(1);
+    await f.render(
+      h(Text, { style: { fontFamily: "BookMedium", fontSize: 15 } }, "Ordinary Label"),
+    );
+    expect(f.labels()).toHaveLength(1);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps missing variant files and active decorations on their established routes", async () => {
+  const f = fixture(true);
+  try {
+    await f.render(
+      h(
+        View,
+        null,
+        h(
+          Text,
+          { style: { ...style, fontFamily: "BookBold", fontVariant: ["tabular-nums"] } },
+          "Missing tabular file",
+        ),
+        h(Text, { style: { ...style, fontVariant: ["small-caps"] } }, "Unsupported variant"),
+        h(
+          Text,
+          {
+            style: {
+              ...style,
+              textDecorationLine: "line-through",
+              textDecorationStyle: "dashed",
+              textDecorationColor: "blue",
+            },
+          },
+          "Struck through",
+        ),
+      ),
+    );
+    expect(f.acquire).toHaveBeenCalledTimes(3);
+    expect(f.labels()).toHaveLength(0);
+  } finally {
+    f.dispose();
+  }
+});

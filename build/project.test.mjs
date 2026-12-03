@@ -78,19 +78,30 @@ test("text fidelity defaults to exact and reaches the SDK in custom channels", a
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");
   for (const fidelity of [undefined, "exact", "native"]) {
-    configure(fidelity && { fidelity });
+    configure(fidelity && { fidelity, exactFaces: ["Body", "BodyItalic"] });
     assert.deepEqual(rokuConfigWarnings(root), []);
     const stage = createRokuSdkConfiguration(root).pipeline.build;
     const compiler = stage.plugins.find(
       ({ plugin }) => plugin.name === "react-native-roku:script-scope",
     ).plugin;
     const built = await build({
-      stdin: { contents: "globalThis.native = __RNR_NATIVE_TEXT__" },
+      stdin: {
+        contents:
+          "globalThis.native = __RNR_NATIVE_TEXT__; globalThis.faces = __RNR_EXACT_TEXT_FACES__;",
+      },
       bundle: true,
       write: false,
       plugins: [compiler],
     });
     assert.equal(runInNewContext(built.outputFiles[0].text + "\nnative"), fidelity === "native");
+    assert.equal(
+      runInNewContext(built.outputFiles[0].text + "\nJSON.stringify(faces)"),
+      JSON.stringify(fidelity ? ["Body", "BodyItalic"] : false),
+    );
+  }
+  for (const exactFaces of ["Body", [null], [" "], {}]) {
+    configure({ fidelity: "native", exactFaces });
+    assert.throws(() => readRokuConfig(root), /text.exactFaces/);
   }
   for (const invalid of [null, "native", [], {}, { fidelity: false }, { fidelity: "fast" }]) {
     configure(invalid);

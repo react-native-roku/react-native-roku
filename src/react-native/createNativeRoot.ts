@@ -182,7 +182,7 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     svgAtlas: options.svgAtlas,
     graphics: options.graphics,
     raster: options.textRaster,
-    hasTextFont: options.text.hasFont?.bind(options.text),
+    textFonts: options.text,
     textEntry: options.textEntry ?? options.services?.textEntry,
     portal: (element, key) => root.portal(element, key),
     viewport: options.viewport,

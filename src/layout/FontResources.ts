@@ -323,6 +323,13 @@ export class FontResources implements TextMetricProvider {
     if (failures.length) throw failures[0];
   }
   /** Whether the channel packaged a font face or a family declared over faces with this name. */
+  isItalicFace(face: string): boolean {
+    for (const group of Object.values(this.families))
+      for (const italic of Object.values(group.italic ?? {}))
+        if (face === italic || face === fontVariantFamily(italic, ["tabular-nums"])) return true;
+    return false;
+  }
+
   hasFont(family: string): boolean {
     return Object.hasOwn(this.options.assets, family) || Object.hasOwn(this.families, family);
   }

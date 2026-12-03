@@ -77,18 +77,33 @@ function runtimeBuildOptions(config) {
       !["exact", "native"].includes(config.text.fidelity))
   )
     throw new RokuUserError('"text.fidelity" in roku.config.json must be "exact" or "native".');
+  const exactFaces = config.text?.exactFaces;
+  if (
+    exactFaces !== undefined &&
+    (!Array.isArray(exactFaces) ||
+      !exactFaces.every((face) => typeof face === "string" && face.trim().length > 0))
+  )
+    throw new RokuUserError(
+      '"text.exactFaces" in roku.config.json must be an array of packaged face names.',
+    );
   return {
-    ...(config.text && { text: { fidelity: config.text.fidelity } }),
+    ...(config.text && {
+      text: {
+        fidelity: config.text.fidelity,
+        ...(exactFaces?.length && { exactFaces: [...new Set(exactFaces)] }),
+      },
+    }),
     ...performanceOptions(config),
     ...(codes.length ? { strictFallbackCodes: [...new Set(codes)].sort() } : {}),
   };
 }
 
 function runtimeDefines(config) {
-  const { strictFallbackCodes } = runtimeBuildOptions(config);
+  const { strictFallbackCodes, text } = runtimeBuildOptions(config);
   return {
     ...performanceDefines(config),
     __RNR_NATIVE_TEXT__: JSON.stringify(config.text?.fidelity === "native"),
+    __RNR_EXACT_TEXT_FACES__: JSON.stringify(text?.exactFaces ?? false),
     __RNR_STRICT_FALLBACK_CODES__: JSON.stringify(strictFallbackCodes ?? false),
   };
 }

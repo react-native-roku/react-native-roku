@@ -73,6 +73,7 @@ const sceneElement = jsx as CreateSceneElement;
 const sceneElementWithChildren = jsxs as CreateSceneElement;
 declare const __DEV__: boolean;
 declare const __RNR_NATIVE_TEXT__: boolean;
+declare const __RNR_EXACT_TEXT_FACES__: false | readonly string[];
 const reuseBackgroundElements = typeof __DEV__ !== "undefined" && !__DEV__;
 const backgroundElements = new Map<string | number, ReactElement>();
 const defaultAccessibility = normalizeAccessibility({});
@@ -558,7 +559,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     (typeof props.children === "string" || typeof props.children === "number") &&
     (element.style.fontFamily == null ||
       (typeof element.style.fontFamily === "string" &&
-        host.hasTextFont?.(element.style.fontFamily))) &&
+        host.textFonts?.hasFont?.(element.style.fontFamily))) &&
     (element.style.textDecorationLine == null || element.style.textDecorationLine === "none")
   )
     return createElement(NativeFidelityText, { props, element });
@@ -586,6 +587,35 @@ function NativeFidelityText({
   if (nested)
     return host.raster ? createElement(RasterText, { props, element }) : textNode(props, element);
   const style = element.style;
+  const exactFaces = typeof __RNR_EXACT_TEXT_FACES__ !== "undefined" && __RNR_EXACT_TEXT_FACES__;
+  const variant = style.fontVariant;
+  const wantsVariant = variant != null && (!Array.isArray(variant) || variant.length > 0);
+  if (host.raster && (exactFaces || style.fontStyle === "italic" || wantsVariant)) {
+    const face = host.textFonts?.fontFamily?.(style);
+    // FontResources reports an unsupported or unpackaged variant once. Preserve
+    // its established renderer when the requested feature has no physical file.
+    if (wantsVariant && !face?.endsWith("::tabular-nums"))
+      return createElement(RasterText, { props, element });
+    if (face && exactFaces && exactFaces.includes(face)) {
+      warnOnce(
+        "native-text:exact-face",
+        "C04_NATIVE_TEXT_FACE",
+        "Native text fidelity keeps configured exact faces on the bitmap renderer.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+    if (
+      style.fontStyle === "italic" &&
+      (!face || !host.textFonts?.isItalicFace?.(face) || host.textFonts.usesSystemFont?.())
+    ) {
+      warnOnce(
+        "native-text:italic",
+        "C04_NATIVE_TEXT_ITALIC",
+        "Native text fidelity could not confirm a packaged italic face. This text keeps its existing bitmap rendering.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+  }
   if (Number(style.letterSpacing ?? 0) !== 0)
     warnOnce(
       "native-text:tracking",
