@@ -215,6 +215,7 @@ it.each([720, 1080, 2160])(
         expect(caption.fields.font).toBe("font:SmallestSystemFont");
       } else {
         expect(observations).toHaveBeenCalledWith("Play");
+        expect(caption.fields.wrap).toBe(false);
         const clip = caption.fields.clippingRect as number[];
         expect(clip[2]).toBeGreaterThanOrEqual(52 - 1e-6);
         expect(clip[3]).toBeGreaterThanOrEqual(36 - 1e-6);
