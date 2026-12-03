@@ -203,6 +203,9 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
   }
   const scaleX = props.width / box[2],
     scaleY = props.height / box[3];
+  // These paths already contain absolute numeric coordinates in the SVG's local space.
+  // A styled viewport may give Yoga different initial edges (for example, a border).
+  const fixedPaint = props.style == null && !classes && props.width > 0 && props.height > 0;
   const rectangles = children.flatMap(([tag, attributes]) => {
     if (attributes.stroke && attributes.stroke !== "none")
       degraded(
@@ -233,23 +236,29 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
       );
       return [];
     }
-    return rects.map((rect) =>
-      createElement("rectangle", {
+    return rects.map((rect) => {
+      const left = (rect.x - box[0]) * scaleX;
+      const top = (rect.y - box[1]) * scaleY;
+      const width = rect.width * scaleX;
+      const height = rect.height * scaleY;
+      const layout =
+        fixedPaint && [left, top, width, height].every(Number.isFinite) && width >= 0 && height >= 0
+          ? {
+              decoration: "vector",
+              rect: {
+                x: Math.fround(left),
+                y: Math.fround(top),
+                width: Math.fround(width),
+                height: Math.fround(height),
+              },
+            }
+          : { style: { position: "absolute", left, top, width, height } };
+      return createElement("rectangle", {
         key: `${tag}:${rect.x}:${rect.y}:${rect.width}:${rect.height}`,
-        fields: {
-          color: rokuColor(fill === "currentColor" ? foreground : fill),
-        },
-        layout: {
-          style: {
-            position: "absolute",
-            left: (rect.x - box[0]) * scaleX,
-            top: (rect.y - box[1]) * scaleY,
-            width: rect.width * scaleX,
-            height: rect.height * scaleY,
-          },
-        },
-      }),
-    );
+        fields: { color: rokuColor(fill === "currentColor" ? foreground : fill) },
+        layout,
+      });
+    });
   });
   return createElement("group", { fields: element.fields, layout: element.layout }, ...rectangles);
 });

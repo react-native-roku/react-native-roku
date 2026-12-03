@@ -415,18 +415,28 @@ export function planFields(
       } else if (scrolled) relocate(entry, parentWorld, maskRoot);
       return;
     }
+    const vectorRect =
+      entry.props.layout?.decoration === "vector"
+        ? parentVisible
+          ? (entry.props.layout.rect as LayoutRect)
+          : { x: 0, y: 0, width: 0, height: 0 }
+        : undefined;
     if (
       parent &&
       entry.type === "rectangle" &&
-      entry.props.layout === plainBackgroundLayout &&
+      (entry.props.layout === plainBackgroundLayout || vectorRect) &&
       entry.children.length === 0 &&
       typeof entry.props.fields?.focusable !== "boolean"
     ) {
-      const width = Math.max(0, parent.width),
-        height = Math.max(0, parent.height);
-      if (!lastBackground || lastBackground.width !== width || lastBackground.height !== height)
-        lastBackground = nativeNodeFields(entry, {}, { x: 0, y: 0, width, height }, options.text);
-      fields.set(entry, lastBackground);
+      if (vectorRect) {
+        fields.set(entry, nativeNodeFields(entry, {}, vectorRect, options.text));
+      } else {
+        const width = Math.max(0, parent.width),
+          height = Math.max(0, parent.height);
+        if (!lastBackground || lastBackground.width !== width || lastBackground.height !== height)
+          lastBackground = nativeNodeFields(entry, {}, { x: 0, y: 0, width, height }, options.text);
+        fields.set(entry, lastBackground);
+      }
       return;
     }
     fieldPlanStatistics.visited++;
@@ -461,7 +471,8 @@ export function planFields(
     );
     const border = decoration === "surface" ? Number(entry.props.layout?.border ?? 0) : 0;
     const solvedRect =
-      entry.props.layout?.resource && parent
+      vectorRect ??
+      (entry.props.layout?.resource && parent
         ? { x: 0, y: 0, width: parent.width, height: parent.height }
         : decoration && parent
           ? {
@@ -476,7 +487,7 @@ export function planFields(
                   ? thickness
                   : Math.max(0, parent.height - 2 * border),
             }
-          : rectangles.get(entry)!;
+          : rectangles.get(entry)!);
     const focusable = entry.props.fields?.focusable ?? entry.props.layout?.focusable;
     const base =
       bases.get(entry) ??
