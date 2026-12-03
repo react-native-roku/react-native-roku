@@ -110,3 +110,28 @@ test("a CommonJS file that only mentions export syntax in a string keeps its own
   );
   assert.equal(module.result, "export default 1;");
 });
+
+test("published stream generators retain iteration, captured values and finally before SDK loop hoisting", async () => {
+  const { module, text } = await run(
+    {
+      "node_modules/streams/package.json": '{"name":"streams","main":"index.js"}',
+      "node_modules/streams/index.js": `
+      exports.closed = [];
+      exports.values = async function* (input) {
+        try {
+          for await (const value of input) {
+            const read = () => value;
+            yield await Promise.resolve(read());
+          }
+        } finally { exports.closed.push("closed"); }
+      };
+    `,
+    },
+    'export {values, closed} from "streams"',
+  );
+  assert.doesNotMatch(text, /\byield\s+await\b/);
+  const stream = module.values([Promise.resolve(7), 8]);
+  assert.deepEqual(await stream.next(), { value: 7, done: false });
+  assert.deepEqual(await stream.return(), { value: undefined, done: true });
+  assert.deepEqual(module.closed, ["closed"]);
+});

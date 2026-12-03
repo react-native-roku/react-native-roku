@@ -1,7 +1,8 @@
+const { prepareLibraryGenerators } = require("./libraryGenerators.cjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
-const { resolve } = require("node:path");
+const { resolve, sep } = require("node:path");
 const { resolveRuntime } = require("./index.mjs");
 const { transformerInputs } = require("./transformerInputs.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
@@ -75,6 +76,8 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         )
       )
         src = prepareNativewindPreferences(src);
+      if (path.includes(sep + "node_modules" + sep))
+        src = prepareLibraryGenerators(path, src) ?? src;
       const transform = (src) =>
         upstream.transform.call(
           upstream,

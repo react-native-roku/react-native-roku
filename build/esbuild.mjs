@@ -36,6 +36,7 @@ import {
   prepareNativewindInputState,
 } from "./nativewind.mjs";
 import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import { prepareLibraryGenerators } from "./libraryGenerators.cjs";
 import { prepareMixedModule } from "./mixedModules.mjs";
 import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
@@ -114,7 +115,12 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
       // under Metro's Babel (build/mixedModules.mjs).
       builder.onLoad(
         { filter: /[\\/]node_modules[\\/].*\.[cm]?[jt]sx?$/, namespace: "file" },
-        (args) => prepareMixedModule(args.path, readFileSync(args.path, "utf8")),
+        ({ path }) => {
+          const source = readFileSync(path, "utf8");
+          const mixed = prepareMixedModule(path, source);
+          const lowered = prepareLibraryGenerators(path, mixed?.contents ?? source);
+          return lowered === undefined ? mixed : { loader: "jsx", contents: lowered };
+        },
       );
       // Font files: the module is a small description, and the build packages the fonts
       // that icon libraries load (build/iconFonts.mjs).
