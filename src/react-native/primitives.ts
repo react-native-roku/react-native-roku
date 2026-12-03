@@ -35,6 +35,8 @@ import { degraded } from "../host/degrade";
 import { warnRasterFallback } from "../graphics/acquireRaster";
 import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
 import { imageProbeTimeoutMs } from "./imageProbe";
+import { sceneAffine } from "../layout/affine";
+import { styleTransformFields } from "../layout/transform";
 import { usableEllipsizeMode } from "../layout/textLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
@@ -70,6 +72,8 @@ type CreateSceneElement = (
 const sceneElement = jsx as CreateSceneElement;
 const sceneElementWithChildren = jsxs as CreateSceneElement;
 declare const __DEV__: boolean;
+declare const __RNR_NATIVE_TEXT__: boolean;
+declare const __RNR_EXACT_TEXT_FACES__: false | readonly string[];
 const reuseBackgroundElements = typeof __DEV__ !== "undefined" && !__DEV__;
 const backgroundElements = new Map<string | number, ReactElement>();
 const defaultAccessibility = normalizeAccessibility({});
@@ -548,6 +552,17 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     element.style.textShadowRadius != null;
   // Tracking and shadows are drawn as a bitmap. A root without a raster
   // provider draws the line whole in the native font instead.
+  if (
+    wantsRaster &&
+    typeof __RNR_NATIVE_TEXT__ !== "undefined" &&
+    __RNR_NATIVE_TEXT__ &&
+    (typeof props.children === "string" || typeof props.children === "number") &&
+    (element.style.fontFamily == null ||
+      (typeof element.style.fontFamily === "string" &&
+        host.textFonts?.hasFont?.(element.style.fontFamily))) &&
+    (element.style.textDecorationLine == null || element.style.textDecorationLine === "none")
+  )
+    return createElement(NativeFidelityText, { props, element });
   if (wantsRaster && host.raster) return createElement(RasterText, { props, element });
   if (wantsRaster)
     degraded(
@@ -557,6 +572,78 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
   return textNode(props, element);
 });
 Text.displayName = "RokuText";
+
+/** Only the outer single-style Text may approximate its typography. Inline runs keep
+ * their authored style so their paragraph renderer can measure and paint them. */
+function NativeFidelityText({
+  props,
+  element,
+}: {
+  props: NativeTextProps;
+  element: ReturnType<typeof useNativeElement>;
+}) {
+  const nested = useContext(TextAncestor);
+  const host = useNativeHost();
+  if (nested)
+    return host.raster ? createElement(RasterText, { props, element }) : textNode(props, element);
+  const style = element.style;
+  const exactFaces = typeof __RNR_EXACT_TEXT_FACES__ !== "undefined" && __RNR_EXACT_TEXT_FACES__;
+  const variant = style.fontVariant;
+  const wantsVariant = variant != null && (!Array.isArray(variant) || variant.length > 0);
+  if (host.raster && (exactFaces || style.fontStyle === "italic" || wantsVariant)) {
+    const face = host.textFonts?.fontFamily?.(style);
+    // FontResources reports an unsupported or unpackaged variant once. Preserve
+    // its established renderer when the requested feature has no physical file.
+    if (wantsVariant && !face?.endsWith("::tabular-nums"))
+      return createElement(RasterText, { props, element });
+    if (face && exactFaces && exactFaces.includes(face)) {
+      warnOnce(
+        "native-text:exact-face",
+        "C04_NATIVE_TEXT_FACE",
+        "Native text fidelity keeps configured exact faces on the bitmap renderer.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+    if (
+      style.fontStyle === "italic" &&
+      (!face || !host.textFonts?.isItalicFace?.(face) || host.textFonts.usesSystemFont?.())
+    ) {
+      warnOnce(
+        "native-text:italic",
+        "C04_NATIVE_TEXT_ITALIC",
+        "Native text fidelity could not confirm a packaged italic face. This text keeps its existing bitmap rendering.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+  }
+  if (Number(style.letterSpacing ?? 0) !== 0)
+    warnOnce(
+      "native-text:tracking",
+      "C04_LETTER_SPACING",
+      "Native text fidelity uses the font's natural letter spacing.",
+    );
+  const color = rokuColor(style.textShadowColor ?? "transparent");
+  const offset = style.textShadowOffset as { width?: number; height?: number } | undefined;
+  const x = Number(offset?.width ?? 0),
+    y = Number(offset?.height ?? 0);
+  const visibleColor = !color.endsWith("00");
+  if (visibleColor && Number(style.textShadowRadius) > 0)
+    warnOnce(
+      "native-text:blur",
+      "C04_TEXT_SHADOW",
+      "Native text fidelity omits shadow blur. An offset shadow has a hard edge.",
+    );
+  const shadow = visibleColor && Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+  // Keep the measured and painted text identical, including at a wrap or ellipsis boundary.
+  const layout = { ...element.layout, style: { ...style, letterSpacing: 0 } };
+  if (!shadow) return textNode(props, { ...element, layout });
+  // Both Labels share the parent coordinate space. Transform the offset as a
+  // vector: the pivot and translation do not change the distance between them.
+  const transform = styleTransformFields(style, { x: 0, y: 0, width: 0, height: 0 });
+  if (!transform) return textNode(props, { ...element, layout }, { shadow: [color, x, y] });
+  const [a, b, c, d] = sceneAffine(transform);
+  return textNode(props, { ...element, layout }, { shadow: [color, a * x + c * y, b * x + d * y] });
+}
 
 /** Only compare inline runs after a refused draw. Parent renders commonly create fresh JSX. */
 function sameRasterChildren(before: ReactNode, after: ReactNode): boolean {
@@ -609,23 +696,26 @@ function RasterText({
     current,
     host.whenCommitted,
   );
-  return textNode(
-    props,
-    element,
-    () => set(false),
-    current?.retry === false,
+  return textNode(props, element, {
+    onRasterFailure: () => set(false),
+    plainFallback: current?.retry === false,
     decode,
-    current?.retry === true ? "raster-retry" : undefined,
-  );
+    posterKey: current?.retry === true ? "raster-retry" : undefined,
+  });
+}
+
+interface TextPaintOptions {
+  readonly onRasterFailure?: () => void;
+  readonly plainFallback?: boolean;
+  readonly decode?: ReturnType<typeof useRasterLoadStatus>;
+  readonly posterKey?: string;
+  readonly shadow?: readonly [string, number, number];
 }
 
 function textNode(
   props: NativeTextProps,
   element: ReturnType<typeof useNativeElement>,
-  onRasterFailure?: () => void,
-  plainFallback = false,
-  decode?: ReturnType<typeof useRasterLoadStatus>,
-  posterKey?: string,
+  { onRasterFailure, plainFallback, decode, posterKey, shadow }: TextPaintOptions = {},
 ) {
   const mode = usableEllipsizeMode(props.ellipsizeMode);
   const ellipsizeMode = mode === "tail" ? undefined : mode;
@@ -673,7 +763,7 @@ function textNode(
   });
   // Layout reuse compares numberOfLines and style, not the ellipsis mode.
   // A mode change mounts a new native label that is laid out from scratch.
-  const ellipsisKey = ellipsizeMode && `ellipsis-${ellipsizeMode}`;
+  const ellipsisKey = shadow ? `shadow-${mode}` : ellipsizeMode && `ellipsis-${ellipsizeMode}`;
   // Nested Text has no native node of its own, so it cannot take focus. The
   // context lets a nested pressable Text report that clearly.
   const content =
@@ -686,6 +776,7 @@ function textNode(
   if (props.onPress || props.onLongPress)
     return createElement(PressableTextNode, {
       key: ellipsisKey,
+      shadow,
       posterKey,
       decode: raster ? decode?.events : undefined,
       type,
@@ -699,7 +790,7 @@ function textNode(
   return sceneElement(
     type,
     {
-      fields: element.fields,
+      fields: shadow ? { rnrTextShadow: shadow, ...element.fields } : element.fields,
       ...(raster && { events: decode?.events }),
       layout,
       children: content,
@@ -713,6 +804,7 @@ export const TextAncestor = createContext(false);
 /** The native node of a top-level Text with onPress or onLongPress. Like React
  * Native, adding or removing both handlers replaces the native text node. */
 interface PressableTextProps {
+  readonly shadow?: readonly [string, number, number];
   readonly decode?: SceneElementProps["events"];
   readonly posterKey?: string;
   readonly type: string;
@@ -745,6 +837,7 @@ function PressableTextNode(props: PressableTextProps) {
   return createElement(PressableTextLeaf, props);
 }
 function PressableTextLeaf({
+  shadow,
   type,
   id,
   nativeTag,
@@ -790,7 +883,7 @@ function PressableTextLeaf({
   return sceneElement(
     type,
     {
-      fields: native.fields,
+      fields: shadow ? { rnrTextShadow: shadow, ...native.fields } : native.fields,
       events: decode ? Object.freeze({ ...native.events, ...decode }) : native.events,
       layout: semantics,
       children,

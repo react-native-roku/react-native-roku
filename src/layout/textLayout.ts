@@ -55,6 +55,8 @@ export interface TextMetricProvider {
   paintFont?(style: LayoutStyle): PaintFont | Promise<PaintFont>;
   /** Whether the channel packaged a font family or face of this name. */
   hasFont?(family: string): boolean;
+  /** Whether this selected physical face is declared in an italic family mapping. */
+  isItalicFace?(face: string): boolean;
   /**
    * Called with a layout error. Return true when the error means a prepared
    * font was lost and the provider has marked it for replacement, so the

@@ -143,6 +143,29 @@ Custom consumers use `rokuBuildProfile(name)` from
 `defines` object. Include the profile in consumer fingerprints and transform
 cache keys, and use its `development` boolean when configuring Babel callers.
 
+### Text fidelity
+
+By default (`"text": { "fidelity": "exact" }`), styled text keeps its existing
+renderer, including bitmaps for tracking and text shadows. Set
+`"text": { "fidelity": "native" }` in `roku.config.json` to draw single-style
+strings and numbers with native Labels. The font's natural spacing determines
+wrapping and ellipsis. A second Label draws an offset shadow in the authored
+color. Blur is omitted, so a centered blur disappears. Development builds
+warn once each for nonzero tracking and visible shadow blur. Nested styled
+runs, unregistered font families and text decorations keep their existing
+renderers.
+
+Labels use the same resolved font weight, packaged italic face, font variant and
+transformed text as layout. An italic request without a declared italic face,
+or a variant without a packaged file, keeps its existing renderer. Development
+builds report an unconfirmed italic face once.
+
+When a Roku renders a particular Label face differently from the exact bitmap,
+list its resolved physical name under `text.exactFaces`. For example,
+`"text": { "fidelity": "native", "exactFaces": ["BodyMedium", "BodyMediumItalic"] }`
+keeps tracked or shadowed text in those faces on its original renderer.
+Ordinary Labels in the same faces continue through the normal Label path.
+
 ## Navigation
 
 Most apps need nothing beyond React state: keep the current screen in state,
