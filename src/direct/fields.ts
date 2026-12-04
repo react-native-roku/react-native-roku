@@ -14,7 +14,12 @@ import { surfaceFields } from "./surfaces";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
-export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
+export function measureLabel(
+  node: Element,
+  fonts: TextMetricProvider,
+  width?: number,
+  intrinsic = true,
+) {
   const props = node.props.layout;
   if (node.richText) {
     const runs = node.rasterContent().runs;
@@ -38,15 +43,29 @@ export function measureLabel(node: Element, fonts: TextMetricProvider, width?: n
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
   const density = node.scene.options.uiResolution?.scale ?? node.scene.options.text.displayScale;
   if (
+    intrinsic &&
     density &&
     density <= 1 &&
     node.type === "label" &&
     node.scene.options.text.fontAsset &&
     value.width
   ) {
-    // Native paint can need one more pixel than the sum of the packaged glyph
-    // advances. Reserve it in the intrinsic box while honoring Yoga's limit.
-    return { width: Math.min(width ?? Infinity, value.width + 1 / density), height: value.height };
+    // Keep the existing edge allowance when it already covers the native
+    // pixel rounding, and honor Yoga's limit in either case.
+    const limit = width ?? Infinity;
+    let naturalWidth = value.width + 1 / density;
+    if (naturalWidth < limit) {
+      const display = node.scene.display;
+      const physicalMetrics = display
+        ? node.scene.fonts.metrics(
+            Object.assign({}, node.style, { fontSize: display.fontSize(node.style) }),
+          )
+        : metrics;
+      if (physicalMetrics.labelWidth)
+        for (const line of value.lines)
+          naturalWidth = Math.max(naturalWidth, physicalMetrics.labelWidth(line) / density);
+    }
+    return { width: Math.min(limit, naturalWidth), height: value.height };
   }
   return value;
 }
@@ -108,7 +127,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const text = node.scene.text;
   if (node.nativeType === "label" && node.measured?.width !== rect.width)
-    measureLabel(node, text, rect.width);
+    measureLabel(node, text, rect.width, false);
   const mixedDisplay = node.richText
     ? node.mixedTextPath
       ? node.scene.mixedTextDisplay(node)

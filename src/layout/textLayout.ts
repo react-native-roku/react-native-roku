@@ -14,6 +14,8 @@ import {
 export interface TextMetrics {
   readonly lineHeight: number;
   width(text: string): number;
+  /** Pixel-aligned advances for the intrinsic box of a packaged native Label. */
+  labelWidth?(text: string): number;
 }
 export interface PaintFont {
   readonly font: import("../scene/sceneGraph.types").SceneNodeRef;
