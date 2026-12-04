@@ -16,20 +16,12 @@
       "uses the latest equivalent Text style on an explicit native refresh"
     ]
   },
-  "src/react-native/deepScrollGeometry.test.ts": {
-    "reason": "Spies on FlexLayoutTree and asserts exact planned Yoga allocations for each layout."
-  },
   "src/react-native/equalUpdates.test.ts": {
     "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
     "tests": [
       "costs nothing to render again with the same values, whatever the application memoizes",
-      "plans only what changed when everything else renders again",
       "keeps a covered screen while it renders again in the commit that covers it, and reveals it again"
     ]
-  },
-  "src/react-native/flatListRekey.test.ts": {
-    "reason": "Induces a latched commit failure through planned font preparation.",
-    "tests": ["reports a failed commit to a call made after a render that changed nothing"]
   },
   "src/react-native/focusPresentation.pending.test.ts": {
     "reason": "Counts plan-wide font preparations while a commit is waiting.",
@@ -40,14 +32,6 @@
   "src/react-native/focusPresentation.prefetch.test.ts": {
     "reason": "Requires a suspended whole plan and re-publication of retained placements.",
     "tests": ["does not run while a commit is being prepared, and resumes after it"]
-  },
-  "src/react-native/focusStyleLayout.test.ts": {
-    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
-    "tests": [
-      "moves TV focus with border color and scale without any Yoga work",
-      "lays out again when a focus style changes the border width",
-      "keeps descendants' window bounds current when a retained card scales"
-    ]
   },
   "src/react-native/fontPreparation.failure.test.ts": {
     "reason": "Asserts the planned commit's asynchronous font preparation and retry behavior."
@@ -62,33 +46,22 @@
       "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full"
     ]
   },
-  "src/react-native/holdoutLayout.test.ts": {
-    "reason": "Measures planned Yoga solves and rectangle reads."
-  },
   "src/react-native/holdoutWindowGrowth.test.ts": {
     "reason": "Mocks planned layout/field/apply phases to profile the holdout window."
   },
   "src/react-native/imperativeOpacity.test.ts": {
     "reason": "Asserts planned Yoga passes or commit-wide font/raster preparation.",
-    "tests": [
-      "changes, repeats and restores opacity with coherent fields and no layout",
-      "keeps geometry overrides and uses full layout for mixed updates",
-      "falls back during retained-target font preparation and keeps whenCommitted pending",
-      "retains raster leases on the stable path and retires superseded asynchronous preparation"
-    ]
+    "tests": ["falls back during retained-target font preparation and keeps whenCommitted pending"]
   },
   "src/react-native/incrementalEfficiency.test.ts": {
     "reason": "Asserts planned sparse field and layout work counts."
   },
-  "src/react-native/movedContainers.test.ts": {
-    "reason": "Asserts retained-plan and planned Yoga counts."
-  },
   "src/react-native/paintEdits.test.ts": {
-    "reason": "Asserts planned paint-edit selection and commit/field statistics."
-  },
-  "src/react-native/placementPublicationProbe.test.ts": {
-    "reason": "Checks the planned cached font line-height read before exercising the directional tag.",
-    "tests": ["publishes updated directional tags while retaining the committed layout"]
+    "reason": "Asserts planned paint-edit selection and commit/field statistics.",
+    "tests": [
+      "plans borders and a background that come and go from the elements that have them",
+      "does not use a paint edit for a commit that adds or removes anything laid out"
+    ]
   },
   "src/react-native/preparedFields.test.ts": {
     "reason": "Spies on planned field preparation, shared background caches, affine-bounds counts or retained font reads.",
@@ -113,9 +86,7 @@
   "src/react-native/structuralEdits.test.ts": {
     "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
     "tests": [
-      "plans a lane that comes among the others from the lane and what moved, not the screen",
-      "gives a lane that is mounted again the identities its old self had",
-      "plans what came and was changed again while its commit waited for bitmaps, from the one commit's worth of change"
+      "plans a lane that comes among the others from the lane and what moved, not the screen"
     ]
   },
   "src/react-native/textRaster.failure.test.ts": {
@@ -153,9 +124,5 @@
       "lays text out again after resume instead of reusing an invalidated font",
       "recovers a commit when Roku drops a prepared font during layout"
     ]
-  },
-  "src/vector/svg.test.ts": {
-    "reason": "Asserts the exact number of planned Yoga nodes.",
-    "tests": ["keeps the exact QR paint fields while one Yoga box lays out the entire graphic"]
   }
 }

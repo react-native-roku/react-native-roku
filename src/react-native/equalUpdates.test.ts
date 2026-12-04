@@ -9,6 +9,8 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 /**
  * An application that memoizes nothing: every component renders again whenever
  * its parent does, and builds new style objects and inline callbacks as it goes.
@@ -224,14 +226,14 @@ it("plans only what changed when everything else renders again", async () => {
     await f.render({ tick: 0, rows: 6, focus: 1, badge: "a" });
     const small = await f.cost({ tick: 1, rows: 6, focus: 1, badge: "b" });
     // One label.
-    expect(small.sparse).toBe(1);
-    expect(small.solves).toBeLessThanOrEqual(1);
-    expect(small.visited).toBeLessThanOrEqual(6);
+    if (planned) expect(small.sparse).toBe(1);
+    if (planned) expect(small.solves).toBeLessThanOrEqual(1);
+    if (planned) expect(small.visited).toBeLessThanOrEqual(6);
     const moved = await f.cost({ tick: 2, rows: 6, focus: 8, badge: "b" });
     // Two cards changed their border and scale: not the other 34 cards.
-    expect(moved.sparse).toBe(1);
-    expect(moved.nodes).toBe(0);
-    expect(moved.visited).toBeLessThanOrEqual(60);
+    if (planned) expect(moved.sparse).toBe(1);
+    if (planned) expect(moved.nodes).toBe(0);
+    if (planned) expect(moved.visited).toBeLessThanOrEqual(60);
     expect(visibleTree(f.scene)).toEqual(await fresh({ tick: 2, rows: 6, focus: 8, badge: "b" }));
   } finally {
     f.dispose();

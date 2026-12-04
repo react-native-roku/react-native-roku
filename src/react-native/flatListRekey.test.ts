@@ -1,5 +1,5 @@
 import { createElement, createRef } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { Text, View } from "./primitives";
@@ -106,6 +106,36 @@ describe("rendering a list again under a new key", () => {
   });
 
   it("reports a failed commit to a call made after a render that changed nothing", async () => {
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      const scene = new RecordingSceneGraph();
+      const root = createNativeRoot(scene, { viewport: { width: 400, height: 40 }, text });
+      const render = (label: string) =>
+        root.render(createElement(Text, { nativeID: "title" }, label));
+      const write = scene.set.bind(scene);
+      const set = vi.spyOn(scene, "set").mockImplementation((node, key, value) => {
+        if (key === "text" && value === "Failed") throw Error("native label refused");
+        write(node, key, value);
+      });
+      try {
+        render("Previous");
+        await root.whenCommitted();
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            render("Failed");
+          } catch (error) {
+            expect(error).toMatchObject({ message: "native label refused" });
+          }
+        }
+        await expect(root.whenCommitted()).rejects.toThrow("native label refused");
+        expect(
+          [...scene.nodes.values()].find((node) => node.fields.id === "title")?.fields.text,
+        ).toBe("Previous");
+      } finally {
+        set.mockRestore();
+        root.unmount();
+      }
+      return;
+    }
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, {
       viewport: { width: 400, height: 40 },
