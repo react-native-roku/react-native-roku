@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { rokuBuildProfile } from "../../../build/environment.mjs";
 import { rokuPlugin } from "../../../build/esbuild.mjs";
@@ -33,6 +33,7 @@ try {
     format: "esm",
     target: "es2021",
     jsx: "automatic",
+    tsconfigRaw: { compilerOptions: { jsx: "react-jsx" } },
     bundle: true,
     define: { ...profile.defines, ...performanceDefines(config) },
     plugins: [rokuPlugin({ root, generatedDirectory: generated })],
@@ -41,6 +42,7 @@ try {
     join(scratch, "package.json"),
     JSON.stringify({ name: "tv-reference-custom-mount", private: true, type: "module" }),
   );
+  symlinkSync(resolve(root, "../../.."), join(scratch, "node_modules/react-native-roku"), "dir");
   const tooling = sdkToolchain.toolchainDirectory(root, "@roku-sdk/tooling");
   execFileSync(process.execPath, [join(tooling, "bin/rk.mjs"), ...rokuSdkBuildArguments()], {
     cwd: scratch,
