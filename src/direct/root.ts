@@ -1,3 +1,4 @@
+import { withLabelShadows } from "../renderer/labelShadows";
 import { createElement, type ReactNode } from "react";
 import { createFocusRequests } from "../react-native/root/focusRequests";
 import { NativeOverrides } from "../react-native/root/nativeOverrides";
@@ -20,8 +21,16 @@ import { nodeForHandle, type Element } from "./node";
 import { fieldWriters } from "../renderer/fieldWriter";
 import type { SceneValue } from "../scene/sceneGraph.types";
 
+declare const __RNR_NATIVE_TEXT__: boolean;
+
 export const createDirectRoot: CreateNativeRoot = (port, options) => {
-  const scene = new DirectScene(port, options);
+  const paintPort =
+    typeof __RNR_NATIVE_TEXT__ !== "undefined" && __RNR_NATIVE_TEXT__
+      ? Object.assign(withLabelShadows(port), {
+          createBitmapLabel: port.createBitmapLabel?.bind(port),
+        })
+      : port;
+  const scene = new DirectScene(paintPort, options);
   const root = createDirectReconciler(scene);
   const committed = new DirectPlacements();
   const lifetime = { retired: false, publication: 0 };

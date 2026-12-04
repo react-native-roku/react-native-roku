@@ -4,6 +4,7 @@ import { resetDevWarnings } from "./devWarning";
 import { FontResources } from "../layout/FontResources";
 import { resolveUiResolution } from "../scene/uiResolution";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Text, View } from "./primitives";
 import { NativeInput } from "./NativeInput";
@@ -69,6 +70,23 @@ function fixture(native: boolean, scale = 1) {
     viewport,
     ...(scale !== 1 && { uiResolution: resolution }),
     text,
+    // Match this fixture's native half-em advance and one-em line height.
+    packagedFontMetrics: Object.fromEntries(
+      ["Body", "BookMedium", "BookMediumItalic", "BookBold", "BookMediumItalic::tabular-nums"].map(
+        (name) => [
+          name,
+          {
+            units: 2,
+            ascent: 2,
+            descent: 0,
+            gap: 0,
+            missing: 1,
+            ascii: String.fromCharCode(1).repeat(128),
+            ranges: [],
+          },
+        ],
+      ),
+    ),
     textRaster: { acquire, acquireInline, dispose() {} },
     input: new NativeInput(),
   });
@@ -81,7 +99,8 @@ function fixture(native: boolean, scale = 1) {
       root.render(child);
       await root.whenCommitted();
     },
-    labels: () => [...scene.nodes.values()].filter((n) => n.type === "label"),
+    labels: () =>
+      [...scene.nodes.values()].filter((n) => n.type === "label" && !recordedBitmapUri(n)),
     dispose() {
       root.unmount();
       text.dispose();

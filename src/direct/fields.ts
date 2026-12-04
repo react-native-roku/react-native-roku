@@ -1,28 +1,31 @@
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
-import { prepareSystemFit } from "./systemLabel";
+import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts } from "./fonts";
 import { warnOnce } from "../host/degrade";
-import type { LayoutRect } from "../layout/flexLayout";
-import { inlineTextRuns } from "../layout/inlineText";
+import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
 import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
 import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
+import type { LayoutRect } from "../layout/flexLayout";
 import { resolveReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle } from "./node";
 
 export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
   const props = node.props.layout;
   const metrics = fonts.metrics(node.style);
+  const inline = props?.inlineRaster ? node.rasterContent() : undefined;
   const value = layoutText(
-    textOf(node),
-    node.style,
+    inline?.text ?? textOf(node),
+    inline ? (node.fallbackStyle ?? node.style) : node.style,
     metrics,
     width,
     props?.numberOfLines,
     props?.ellipsizeMode,
   );
   node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
-  return value;
+  return inline
+    ? measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true)
+    : value;
 }
 
 function textOf(node: Element): string {
@@ -36,12 +39,18 @@ function textOf(node: Element): string {
 export function setStyle(node: Element) {
   const style = node.props.layout?.style ?? emptyStyle;
   if (node.labelView && node.type !== node.nativeType) {
-    warnOnce(
-      "direct-plain-label",
-      "C04_TEXT_FALLBACK",
-      "Showing bitmap or styled text in a plain Label.",
-    );
-    node.style = Object.assign({}, style, { letterSpacing: 0 });
+    if (
+      !node.props.layout?.textRaster ||
+      !node.scene.options.textRaster ||
+      !node.scene.port.createBitmapLabel
+    )
+      warnOnce(
+        "direct-plain-label",
+        "C04_TEXT_FALLBACK",
+        "Showing bitmap or styled text in a plain Label.",
+      );
+    node.fallbackStyle = Object.assign({}, style, { letterSpacing: 0 });
+    node.style = node.props.layout?.textRaster ? style : node.fallbackStyle;
   } else node.style = style;
 }
 
@@ -86,7 +95,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   if (node.labelView && node.measured?.width !== rect.width) measureLabel(node, fonts, rect.width);
   const geometry = nativeNodeFields(
     node.labelView ?? node,
-    node.style,
+    node.fallbackStyle ?? node.style,
     rect,
     fonts,
     node.measured,
@@ -123,6 +132,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   }
   if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);
+  if (props?.textRaster) prepareBitmap(node, geometry);
+  else if (node.bitmap) retireBitmap(node);
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   for (let pass = 0; pass < 2; pass++) {
@@ -163,6 +174,12 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   for (const key in node.applied)
     if (!(key in geometry) && !(authored && key in authored))
       changes.push({ key, value: null, remove: true });
+  // The shadow port retains the foreground fields as they are issued. Establish
+  // the sibling before writing the foreground font, transform or label geometry.
+  if (authored?.rnrTextShadow) {
+    const shadow = changes.findIndex((change) => change.key === "rnrTextShadow");
+    if (shadow > 0) changes.unshift(changes.splice(shadow, 1)[0]);
+  }
   return changes;
 }
 
@@ -176,7 +193,13 @@ export function syncEvents(node: Element) {
       }
     }
   for (const key in events) {
-    if (node.nativeType === "label" && node.type !== "label" && key === "loadStatus") continue;
+    if (
+      node.nativeType === "label" &&
+      node.type !== "label" &&
+      key === "loadStatus" &&
+      !node.scene.port.createBitmapLabel
+    )
+      continue;
     const subscriptions = (node.subscriptions ??= new Map());
     if (!subscriptions.has(key)) {
       const ref = node.ref!;

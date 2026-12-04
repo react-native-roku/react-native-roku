@@ -7,7 +7,9 @@ import { sameCapturedValue } from "../layout/layoutReuse";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
 import { fieldsFor, measureLabel, paintRect, setStyle, syncEvents } from "./fields";
-import { startSystemFit } from "./systemLabel";
+import { startBitmap, retireBitmap, startSystemFit } from "./slots";
+import type { TextRasterLease } from "../graphics/textRaster.types";
+import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
 
 declare const __RNR_PERF_TRACE__: boolean;
@@ -23,10 +25,37 @@ const metricKeys = [
   "lineHeight",
   "textTransform",
 ];
+const rasterPaintKeys = [
+  "color",
+  "textAlign",
+  "textShadowColor",
+  "textShadowOffset",
+  "textShadowRadius",
+];
 export class DirectScene {
   readonly layout: DirectLayout;
   readonly root: Element;
   readonly fonts;
+  private releasing?: Set<TextRasterLease>;
+  releaseAfterIssue(lease: TextRasterLease) {
+    (this.releasing ??= new Set()).add(lease);
+  }
+  releaseLease(lease: TextRasterLease) {
+    try {
+      lease.release();
+      this.releasing?.delete(lease);
+    } catch {
+      this.releaseAfterIssue(lease);
+      warnOnce(
+        "direct-raster-release",
+        "C04_RASTER_RELEASE",
+        "A bitmap lease could not be released. Its owner will retry.",
+      );
+    }
+  }
+  releaseRetiredLeases() {
+    if (this.releasing) for (const lease of this.releasing) this.releaseLease(lease);
+  }
   private readonly dirty: Element[] = [];
   private readonly fieldNodes: Element[] = [];
   private readonly removed: Element[] = [];
@@ -143,6 +172,15 @@ export class DirectScene {
         metricKeys.some(
           (key) => !sameCapturedValue(props.layout?.style?.[key], node.styleCapture?.values[key]),
         ));
+    if (
+      props.layout?.textRaster &&
+      !textChanged &&
+      (old.layout?.inlineRaster !== props.layout.inlineRaster ||
+        rasterPaintKeys.some(
+          (key) => !sameCapturedValue(props.layout?.style?.[key], node.styleCapture?.values[key]),
+        ))
+    )
+      node.rasterRevision++;
     const oldZ = node.styleCapture?.values.zIndex;
     node.styleCapture = captureStyleOf(props.layout?.style);
     node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
@@ -227,6 +265,7 @@ export class DirectScene {
     collect(owner);
   }
   private detach(node: Element) {
+    retireBitmap(node);
     node.attached = false;
     for (const child of node.children)
       if (child.kind === "element" && child.attached) this.detach(child);
@@ -266,6 +305,7 @@ export class DirectScene {
     for (const node of this.removed) if (!node.parent && node.attached) this.detach(node);
     for (const node of this.dirty) {
       if (!node.attached) continue;
+      if (node.props.layout?.textRaster && node.flags & TEXT) node.rasterRevision++;
       if (node.flags & STYLE) {
         setStyle(node);
         if (node.layout) this.layout.updateStyle(node.layout, node.style);
@@ -335,6 +375,8 @@ export class DirectScene {
     for (const node of this.dirty) {
       if (node.attached && node.ref && node.systemFit && !node.systemFit.started)
         startSystemFit(node, node.systemFit);
+      if (node.attached && node.ref && node.bitmap && !node.bitmap.started)
+        startBitmap(node, node.bitmap);
       node.flags = 0;
       node.pendingFields = undefined;
       node.pendingOrder = undefined;
@@ -350,7 +392,10 @@ export class DirectScene {
   private issue() {
     for (const node of this.dirty) {
       if (!node.attached || node === this.root || !node.rect) continue;
-      node.ref ??= this.port.create(node.nativeType);
+      node.ref ??=
+        node.props.layout?.textRaster && this.port.createBitmapLabel
+          ? this.port.createBitmapLabel()
+          : this.port.create(node.nativeType);
       if (node.props.events !== node.lastEvents) syncEvents(node);
       for (const change of node.pendingFields ?? []) {
         let value = change.value;
@@ -386,5 +431,6 @@ export class DirectScene {
       node.ref = null;
     }
     this.fonts.releaseUnused();
+    this.releaseRetiredLeases();
   }
 }

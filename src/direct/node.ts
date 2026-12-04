@@ -1,4 +1,5 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
+import { inlineTextRuns, type InlineTextRun } from "../layout/inlineText";
 import type { MeasuredLabel } from "../layout/nativeNodeFields";
 import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
 import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
@@ -49,7 +50,20 @@ export class Element implements SceneTreeElement {
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture = null;
   measured?: MeasuredLabel;
-  systemFit?: import("./systemLabel").SystemFit;
+  bitmap?: import("./slots").BitmapSlot;
+  rasterRevision = 0;
+  private inlineInk?: { revision: number; runs: InlineTextRun[]; text: string };
+  rasterContent() {
+    if (this.inlineInk?.revision === this.rasterRevision) return this.inlineInk;
+    const runs = inlineTextRuns(this);
+    return (this.inlineInk = {
+      revision: this.rasterRevision,
+      runs,
+      text: runs.map((run) => run.text).join(""),
+    });
+  }
+  fallbackStyle?: LayoutStyle;
+  systemFit?: import("./slots").SystemFit;
   wantedFont?: SharedFont;
   ownedFont?: SharedFont;
   placementID?: string;
