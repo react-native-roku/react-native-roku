@@ -432,3 +432,48 @@ it("can render a replacement from onPressOut when a commit hides the held target
     input.dispose();
   }
 });
+
+it("releases a covered screen's removed accessibility modal when its detail route takes focus", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const detail = createRef<NativeViewHandle>();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 400, height: 200 } });
+  const render = (opened: boolean) =>
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(
+          View,
+          { nativeID: "home", style: opened ? { display: "none" } : {} },
+          opened
+            ? null
+            : createElement(
+                View,
+                {},
+                createElement(
+                  View,
+                  { accessibilityViewIsModal: true },
+                  createElement(Pressable, { nativeID: "menu-action" }),
+                ),
+              ),
+        ),
+        opened ? createElement(Pressable, { nativeID: "detail-action", ref: detail }) : null,
+      ),
+    );
+  try {
+    render(false);
+    await root.whenCommitted();
+    expect(input.isTargetEnabled("menu-action")).toBe(true);
+    render(true);
+    await root.whenCommitted();
+    const action = [...scene.nodes.values()].find((node) => node.fields.id === "detail-action")!;
+    expect(action.fields.focusable).toBe(true);
+    expect(input.isTargetEnabled("detail-action")).toBe(true);
+    detail.current!.focus();
+    await root.whenCommitted();
+    expect(action.fields.gainFocus).toBe(true);
+  } finally {
+    root.unmount();
+  }
+});

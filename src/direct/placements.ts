@@ -363,6 +363,9 @@ export class DirectPlacements implements PlacementRegistry {
       for (let at: Element | undefined = node; at; at = at.parent) {
         const layout = at.props.layout;
         if (
+          // A covered screen can keep a removed native subtree until reveal.
+          // Its detached React branch has already relinquished modal ownership.
+          (!at.parent && at !== node.scene.root) ||
           at.hidden ||
           at.covered ||
           at.props.fields?.visible === false ||
