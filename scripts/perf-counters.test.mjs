@@ -7,17 +7,21 @@ import {
   createCounters,
   engineTolerances,
   instrumentRenderer,
+  journeyTolerances,
   standaloneTolerances,
   tolerances,
 } from "./perf-counters/counters.mjs";
 import {
+  compareJourneyCaps,
   compareReports,
   engineSchema,
+  journeyCapsFromReport,
+  journeySchema,
   printComparison,
   schema,
   standaloneSchema,
 } from "./perf-counters/report.mjs";
-import { createReplyGate } from "./perf-counters/reference-journeys.mjs";
+import { createReplyGate, referenceJourneyPhases } from "./perf-counters/reference-journeys.mjs";
 
 const row = (overrides = {}) => ({
   ...Object.fromEntries(Object.keys(tolerances).map((name) => [name, 0])),
@@ -266,4 +270,56 @@ test("direct JS entry and visit bounds reject a one-count increase", async (t) =
   counts.jsFunctionCalls = 9;
   counts.nodeVisits = 4;
   assert.equal(printComparison(base, candidate, limits), false);
+});
+
+test("fixed journey phases end at the next key or first detail timer", () => {
+  const phases = referenceJourneyPhases(
+    {
+      setup: [{ key: "Right" }, { key: "Left" }, { key: "Select" }],
+      steps: [
+        { key: "Select", label: "open-1" },
+        { wait: 1_500, label: "data-waves-1" },
+        { key: "Back", label: "back-1" },
+      ],
+    },
+    150,
+  );
+  const [startup, home, open, data, back] = phases;
+  assert.equal(startup.endMs, home.keys[0].atMs);
+  assert.equal(home.endMs, open.keys[0].atMs);
+  assert.equal(open.endMs, open.keys[0].atMs + 150);
+  assert.deepEqual(data.keys, []);
+  assert.equal(data.endMs, back.keys[0].atMs);
+  assert.equal(back.endMs, back.keys[0].atMs + 35);
+});
+
+test("a journey total catches growth even when every phase is within its cap", async () => {
+  const counters = createCounters(journeyTolerances);
+  for (const phase of ["startup", "move"]) {
+    await counters.step(phase, () => {
+      counters.add("jsFunctionCalls", 5);
+      counters.recordCommit(2);
+    });
+  }
+  const report = {
+    schema: journeySchema,
+    engine: "direct",
+    replyDelayMs: "next-commit",
+    phaseEndsMs: { reference: { startup: 10, move: 20 } },
+    workloads: { reference: counters.steps },
+  };
+  const caps = journeyCapsFromReport(report);
+  caps.phases.reference.move = { jsFunctionCalls: 6, nodeVisits: 3 };
+  report.workloads.reference.move.jsFunctionCalls++;
+  report.workloads.reference.move.nodeVisits++;
+  const failures = compareJourneyCaps(caps, report).filter((row) => row.regression);
+  assert.deepEqual(
+    failures.map(({ step, counter }) => [step, counter]),
+    [
+      ["total", "jsFunctionCalls"],
+      ["total", "nodeVisits"],
+    ],
+  );
+  const changedClock = { ...report, phaseEndsMs: { reference: { startup: 15, move: 20 } } };
+  assert.throws(() => compareJourneyCaps(caps, changedClock), /phase deadlines changed/);
 });

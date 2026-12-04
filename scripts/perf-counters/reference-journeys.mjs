@@ -4,6 +4,8 @@ import { join } from "node:path";
 
 const idleReplyMs = 1_000;
 
+export const journeyTickMs = 5;
+
 export function referenceJourneys(root) {
   const { journeys } = JSON.parse(
     readFileSync(join(root, "examples/tv-reference/journeys.json"), "utf8"),
@@ -32,6 +34,42 @@ export function referenceJourneys(root) {
       ];
     }),
   );
+}
+
+/** Script the same virtual key times for both engines with room for the
+ * picker and Home on the planned path. The detail timer starts its own
+ * phase while the first key's focus can still be awaiting observation. */
+export function referenceJourneyPhases(workload, firstDetailWaveMs, replyDelayMs) {
+  const extra = replyDelayMs ?? 0;
+  const profileAt = Math.max(2_035, 3 * extra + 35);
+  const phases = [{ label: "startup", endMs: profileAt, keys: [] }];
+  const setup = workload.setup.map((step, index) => ({
+    ...step,
+    atMs: profileAt + index * 30,
+  }));
+  let atMs = setup.at(-1).atMs + 1_520 + 3 * extra;
+  phases.push({ label: "pick-profile", endMs: atMs, keys: setup });
+  let openedAt;
+  for (const [index, step] of workload.steps.entries()) {
+    const keys = step.key ? [{ ...step, atMs }] : [];
+    if (step.wait !== undefined) {
+      assert.ok(openedAt !== undefined, "Expected a Select before the detail data waves");
+      atMs = openedAt + step.wait + (step.label === "data-waves-1" ? 440 : 30) + 3 * extra;
+      openedAt = undefined;
+    } else if (workload.steps[index + 1]?.wait !== undefined) {
+      openedAt = atMs;
+      atMs += firstDetailWaveMs;
+    } else {
+      if (step.label === "right-1") atMs += 50;
+      else if (step.label.startsWith("right-")) atMs += 1_030 + extra;
+      else atMs += step.label.startsWith("back-") ? 35 : 30;
+    }
+    phases.push({ label: step.label, endMs: atMs, keys });
+  }
+  // The scripted journey has a fixed final observation window. A reply
+  // surviving it is an error, rather than work dropped outside the counters.
+  phases.at(-1).endMs += 3 * extra;
+  return phases;
 }
 
 /** Default replies arrive on the first timer tick after another commit starts.

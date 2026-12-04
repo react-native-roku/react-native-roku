@@ -15,7 +15,12 @@ import {
 import { engineSchema, journeySchema, standaloneSchema, verifyReport } from "./report.mjs";
 import { nativeRasterCosts } from "./native-raster.mjs";
 import { startJsCalls } from "./js-calls.mjs";
-import { createReplyGate, referenceJourneys } from "./reference-journeys.mjs";
+import {
+  createReplyGate,
+  journeyTickMs,
+  referenceJourneyPhases,
+  referenceJourneys,
+} from "./reference-journeys.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const title = "player-like-title";
@@ -155,6 +160,11 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
       `import {FontResources} from ${source("layout/FontResources.ts")};`,
       `import {TextRasterCache} from ${source("graphics/TextRasterCache.ts")};`,
       "export {RoutedSceneGraph,RokuKeySession,routeOf,FontResources,TextRasterCache};",
+      ...(journeys
+        ? [
+            `export { delays as journeyDataDelays } from ${js(join(root, "examples/tv-reference/src/data.ts"))};`,
+          ]
+        : []),
       "export function mount(context) {",
       "  return mountApplication(context, { errorScreen: false, webRuntime: 'host', createContent() {",
       `    return { element: createElement(require(${js(application)}).default) };`,
@@ -335,28 +345,25 @@ function host(api, counters, useRouter, nativeCosts, replies) {
       }
       throw Error("Host work did not settle in 40 turns");
     },
-    async waitForFocus(expected, wait = 0) {
-      const start = Date.now();
-      await turn(0);
-      while (Date.now() - start <= wait + 12_000) {
-        if (Date.now() - start >= wait && focused(expected)) return Date.now() - start;
-        await turn(5);
+    focused,
+    async advanceClock(target, observe) {
+      assert.ok(target >= Date.now(), "Journey deadline already passed");
+      while (Date.now() < target) {
+        await turn(Math.min(journeyTickMs, target - Date.now()));
+        observe?.();
       }
-      this.checkFocus(expected);
-      throw Error("Host focus did not reach its observation barrier");
     },
-    async finishJourneyStep() {
-      let quiet = 0;
-      for (let elapsed = 0; elapsed <= 12_000; elapsed += 5) {
-        const before = counters.activity;
-        await turn(5);
-        quiet =
-          before === counters.activity && !replies.pending && !scene.router.outbox.length
-            ? quiet + 1
-            : 0;
-        if (quiet === 5) return;
-      }
-      throw Error("Late-reply host work did not settle");
+    async observeTurn() {
+      await turn(0);
+    },
+    async checkJourneyEnd() {
+      assert.equal(replies.pending, 0, "Replies pending at the fixed journey deadline");
+      assert.equal(
+        scene.router.outbox.length,
+        0,
+        "Native observations pending at the journey deadline",
+      );
+      await application.whenCommitted();
     },
     key(name) {
       const key = name === "Select" ? "OK" : name.toLowerCase();
@@ -428,6 +435,7 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
   mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: epoch });
   const now = mock.method(performance, "now", () => Date.now() - epoch);
   let port;
+  let phases;
   try {
     await step("startup", async () => {
       const api = await import(url);
@@ -440,8 +448,9 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
       );
       port.mount();
       if (journeys) {
-        await port.waitForFocus(workload.start);
-        await port.finishJourneyStep();
+        phases = referenceJourneyPhases(workload, api.journeyDataDelays.details, delayMs);
+        await port.observeTurn();
+        await port.advanceClock(epoch + phases[0].endMs - journeyTickMs);
       } else await port.settle();
       port.checkFocus(workload.start);
       assert.ok(marks.includes("render-start"), "Missing startup trace phase render-start");
@@ -449,24 +458,39 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
         assert.ok(marks.includes("commit-layout-solved"), "Missing planned layout marker");
     });
     if (journeys) {
-      await step("pick-profile", async () => {
-        for (const { key, expect } of workload.setup) {
-          port.key(key);
-          await port.waitForFocus(expect, key === "Select" ? 500 : 0);
-          await port.finishJourneyStep();
-        }
-      });
-      for (const { label, key, expect, wait } of workload.steps) {
-        await step(label, async () => {
-          if (key) port.key(key);
-          const elapsed = await port.waitForFocus(expect, wait);
-          if (key) counters.add("focusWaitMs", elapsed);
-          // Delimit Select at its focus acknowledgement. Later app waves are
-          // charged to the journey's existing wait phase.
-          if (key !== "Select") await port.finishJourneyStep();
+      let expected = workload.start;
+      let requestedAt;
+      const observeFocus = () => {
+        if (requestedAt === undefined || !port.focused(expected)) return;
+        counters.add("focusWaitMs", Date.now() - requestedAt);
+        requestedAt = undefined;
+      };
+      for (const phase of phases.slice(1)) {
+        await step(phase.label, async () => {
+          for (const { key, atMs, expect } of phase.keys) {
+            await port.advanceClock(epoch + atMs, observeFocus);
+            port.checkFocus(expected);
+            expected = expect;
+            requestedAt = Date.now();
+            port.key(key);
+            await port.observeTurn();
+            observeFocus();
+          }
+          const last = phase === phases.at(-1);
+          // A tick at the boundary runs in the following phase. Include the
+          // final tick so anything still due has a measured place to finish.
+          const end = phase.endMs - (last ? 0 : journeyTickMs);
+          await port.advanceClock(epoch + end, observeFocus);
+          if (last) {
+            port.checkFocus(expected);
+            await port.checkJourneyEnd();
+          }
         });
       }
-      return counters.steps;
+      return {
+        phaseEndsMs: Object.fromEntries(phases.map(({ label, endMs }) => [label, endMs])),
+        steps: counters.steps,
+      };
     }
     for (const { label, key, expect, advance = 0 } of workload.steps) {
       const run = async () => {
@@ -514,7 +538,13 @@ export async function recordStandalone({
   assert.ok(!filter || Object.hasOwn(selected, filter), `Unknown workload ${filter}`);
   const directory = mkdtempSync(join(root, ".local", "perf-counters-"));
   const report = journeys
-    ? { schema: journeySchema, engine, replyDelayMs: replyDelayMs ?? "next-commit", workloads: {} }
+    ? {
+        schema: journeySchema,
+        engine,
+        replyDelayMs: replyDelayMs ?? "next-commit",
+        phaseEndsMs: {},
+        workloads: {},
+      }
     : extended
       ? { schema: engineSchema, engine, workloads: {} }
       : { schema: standaloneSchema, workloads: {} };
@@ -524,7 +554,7 @@ export async function recordStandalone({
       if (filter && filter !== name) continue;
       try {
         const output = await bundle(runtime, directory, name, workload, engine, extended, journeys);
-        report.workloads[name] = await replay(
+        const result = await replay(
           output,
           name,
           workload,
@@ -534,6 +564,10 @@ export async function recordStandalone({
           journeys,
           replyDelayMs,
         );
+        if (journeys) {
+          report.phaseEndsMs[name] = result.phaseEndsMs;
+          report.workloads[name] = result.steps;
+        } else report.workloads[name] = result;
       } catch (error) {
         throw Error(`Host counter workload ${name} failed`, { cause: error });
       }

@@ -4,7 +4,11 @@ import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { recordStandalone } from "./perf-counters/standalone.mjs";
-import { printComparison } from "./perf-counters/report.mjs";
+import {
+  journeyCapsFromReport,
+  printComparison,
+  printJourneyComparison,
+} from "./perf-counters/report.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -24,7 +28,7 @@ const json = (report) => JSON.stringify(report, null, 2) + "\n";
 const root = resolve(import.meta.dirname, "..");
 const reasonLine = (reason) =>
   typeof reason === "string" && reason.trim() && !/[\r\n]/.test(reason);
-const journeyBaselineName = "host-counters-reference-journeys-baseline.json";
+const journeyCapsName = "host-counters-reference-journey-caps.json";
 const directBaselineName = "host-counters-direct-baseline.json";
 const directGateCounters = new Set(["jsFunctionCalls", "nodeVisits"]);
 
@@ -58,17 +62,14 @@ if (command === "gate-direct") {
   assert.ok(!files.length && !Object.keys(values).length, "Usage: perf:counters gate-direct");
   mkdirSync(resolve(root, ".local"), { recursive: true });
   const standalone = read(resolve(root, "benchmarks", directBaselineName));
-  const paired = read(resolve(root, "benchmarks", journeyBaselineName));
-  for (const [baseline, journeys] of [
-    [standalone, false],
-    [paired.direct, true],
-  ]) {
-    assert.equal(baseline.engine, "direct", "Expected a direct counter baseline");
-    const report = await recordStandalone({ engine: "direct", journeys });
-    assert.equal(report.replyDelayMs, baseline.replyDelayMs, "Counter reply schedules changed");
-    console.log(journeys ? "Direct TV Reference journey gate" : "Direct host counter gate");
-    if (!printComparison(baseline, report, directGateCounters)) process.exitCode = 1;
-  }
+  const reference = read(resolve(root, "benchmarks", journeyCapsName));
+  assert.equal(standalone.engine, "direct", "Expected a direct counter baseline");
+  console.log("Direct host counter gate");
+  const host = await recordStandalone({ engine: "direct" });
+  if (!printComparison(standalone, host, directGateCounters)) process.exitCode = 1;
+  console.log("Direct TV Reference journey gate");
+  const journeys = await recordStandalone({ engine: "direct", journeys: true });
+  if (!printJourneyComparison(reference, journeys)) process.exitCode = 1;
 } else if (command === "compare") {
   assert.ok(
     files.length === 2 && !Object.keys(values).length,
@@ -96,7 +97,10 @@ if (command === "gate-direct") {
   assert.ok(delay === undefined || values.journeys, "Reply delay requires --journeys");
   assert.ok(delay === undefined || /^\d+$/.test(delay), "Supply a reply delay in milliseconds");
   if (values.journeys && command === "update")
-    assert.ok(!values.engine && delay === undefined, "Record both engines with default replies");
+    assert.ok(
+      !values.engine && delay === undefined,
+      "Record the direct journey with default replies",
+    );
   mkdirSync(resolve(root, ".local"), { recursive: true });
   const record = (engine) =>
     recordStandalone({
@@ -109,11 +113,10 @@ if (command === "gate-direct") {
     });
   const save = (name, body) => {
     const destination = resolve(root, "benchmarks", name);
-    const direct = body.direct ?? (body.engine === "direct" ? body : undefined);
-    if (direct && existsSync(destination)) {
+    if (body.engine === "direct" && existsSync(destination)) {
       const previous = read(destination);
       assert.ok(
-        printComparison(previous.direct ?? previous, direct, directGateCounters),
+        printComparison(previous, body, directGateCounters),
         "Direct JS call and node visit limits can only tighten",
       );
     }
@@ -122,11 +125,18 @@ if (command === "gate-direct") {
     renameSync(path, destination);
     console.log("Updated benchmarks/" + name);
   };
-  if (values.journeys && (command === "update" || (command === "check" && !values.engine))) {
+  if (values.journeys && command === "update") {
+    const direct = await record("direct");
+    const previous = read(resolve(root, "benchmarks", journeyCapsName));
+    assert.ok(
+      printJourneyComparison(previous, direct),
+      "Direct JS call and node visit limits can only tighten",
+    );
+    save(journeyCapsName, journeyCapsFromReport(direct));
+  } else if (values.journeys && command === "check" && !values.engine) {
     const planned = await record("planned");
     const direct = await record("direct");
     printJourneyPair(planned, direct);
-    if (command === "update") save(journeyBaselineName, { planned, direct });
   } else {
     assert.ok(!values.journeys || command === "record", "Use record for one journey engine");
     const report = await record(engine);
