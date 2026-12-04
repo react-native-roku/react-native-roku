@@ -134,10 +134,11 @@ export async function runLabDevice({
       sleep,
       mark: (event) => marks.push(event),
     };
+    let evidenceContext;
     if (journeyEvidence) {
       const consoleLines = () =>
         session.console.snapshot().timed.filter(({ t }) => t >= session.launchStartedAt);
-      const context = {
+      evidenceContext = {
         consoleLines,
         focus: driver.focus,
         screenshot: driver.screenshot,
@@ -145,9 +146,9 @@ export async function runLabDevice({
         sleep: driver.sleep,
       };
       if (journeyEvidence.beforeKey)
-        driver.beforeKey = (details) => journeyEvidence.beforeKey(details, context);
+        driver.beforeKey = (details) => journeyEvidence.beforeKey(details, evidenceContext);
       if (journeyEvidence.afterFocus)
-        driver.afterFocus = (details) => journeyEvidence.afterFocus(details, context);
+        driver.afterFocus = (details) => journeyEvidence.afterFocus(details, evidenceContext);
     }
     await session
       .step("run journeys", async () => {
@@ -163,6 +164,7 @@ export async function runLabDevice({
         if (failed.length)
           throw Error(`${failed.map((result) => `${result.name}: ${result.failure}`).join("; ")}`);
         if (journeyEvidence?.observeTailMs) await sleep(journeyEvidence.observeTailMs);
+        if (journeyEvidence?.afterRun) await journeyEvidence.afterRun(evidenceContext);
         return { journeys: results.length };
       })
       .catch(() => {});
