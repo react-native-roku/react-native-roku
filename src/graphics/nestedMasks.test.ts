@@ -102,6 +102,10 @@ describe("nested rounded clipping", () => {
         );
         const gate = inner.children[0];
         const child = gate.children[0];
+        const insertion = (node: RecordedSceneNode) =>
+          scene.operations.findIndex((op) => op.operation === "insert" && op.node === node.id);
+        expect(insertion(child)).toBeLessThan(insertion(inner));
+        expect(insertion(inner)).toBeLessThan(insertion(outer));
         expect(outer.fields.maskSize).toBeUndefined();
         expect(inner.fields.maskSize).toBeUndefined();
         expect(inner.fields.maskOffset).toBeUndefined();
