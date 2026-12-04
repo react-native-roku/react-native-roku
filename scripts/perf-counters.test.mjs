@@ -10,7 +10,13 @@ import {
   standaloneTolerances,
   tolerances,
 } from "./perf-counters/counters.mjs";
-import { compareReports, engineSchema, schema, standaloneSchema } from "./perf-counters/report.mjs";
+import {
+  compareReports,
+  engineSchema,
+  printComparison,
+  schema,
+  standaloneSchema,
+} from "./perf-counters/report.mjs";
 import { createReplyGate } from "./perf-counters/reference-journeys.mjs";
 
 const row = (overrides = {}) => ({
@@ -240,4 +246,24 @@ test("extended counters record visits for each issued commit and count native cr
   const wrong = structuredClone(result);
   wrong.workloads.title.startup.nodeVisitsPerCommit = [5];
   assert.throws(() => compareReports(result, wrong), /invalid nodeVisitsPerCommit/);
+});
+
+test("direct JS entry and visit bounds reject a one-count increase", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const counters = createCounters(engineTolerances);
+  await counters.step("startup", () => {
+    counters.recordCommit(3);
+    counters.add("jsFunctionCalls", 10);
+  });
+  const base = { schema: engineSchema, engine: "direct", workloads: { title: counters.steps } };
+  const limits = new Set(["jsFunctionCalls", "nodeVisits"]);
+  const candidate = structuredClone(base);
+  const counts = candidate.workloads.title.startup;
+  counts.nativeFieldWrites = 10;
+  assert.equal(printComparison(base, candidate, limits), true);
+  counts.jsFunctionCalls = 11;
+  assert.equal(printComparison(base, candidate, limits), false);
+  counts.jsFunctionCalls = 9;
+  counts.nodeVisits = 4;
+  assert.equal(printComparison(base, candidate, limits), false);
 });

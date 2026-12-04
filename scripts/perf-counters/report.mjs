@@ -92,8 +92,10 @@ export function compareReports(before, after) {
   return changes;
 }
 
-export function printComparison(before, after) {
-  const changes = compareReports(before, after);
+export function printComparison(before, after, counters) {
+  const changes = compareReports(before, after).filter(
+    ({ counter }) => !counters || counters.has(counter),
+  );
   const failures = changes.filter((change) => change.regression);
   for (const { workload, step, counter, from, to, regression } of changes)
     console.log(

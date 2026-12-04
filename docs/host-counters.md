@@ -100,6 +100,12 @@ paired baseline run
 `pnpm perf:counters update --journeys --reason="Describe the measurement"`.
 The records go to `benchmarks/host-counters-reference-journeys-baseline.json`.
 
+Run `pnpm perf:counters gate-direct` to check the recorded JS function entries
+and node visits for both direct workload sets. `check:fast` runs this gate
+alongside the planned gate. Updating either direct baseline through
+`perf:counters` requires every existing JS entry and node visit limit to stay
+at or below its previous value.
+
 ## Read a failure
 
 ```text
