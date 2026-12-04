@@ -5,7 +5,7 @@ import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
 import { FontResources } from "../layout/FontResources";
 import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
-import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { resolveUiResolution } from "../scene/uiResolution";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
@@ -323,22 +323,54 @@ it("leaves the FHD native fields and draw requests unchanged", async () => {
 
 it("reveals the avatar behind the rectangular clip if firmware never opens the mask", async () => {
   resetDevWarnings();
+  vi.useFakeTimers();
   vi.stubGlobal("__DEV__", true);
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   const f = fixture(1280, 720);
-  try {
-    const mask = await f.render(11.4, false);
-    expect(mask.fields.maskUri).toBeTruthy();
+  const writes: { at: number; uri: SceneValue }[] = [];
+  const set = f.scene.set.bind(f.scene);
+  const fields = vi.spyOn(f.scene, "set").mockImplementation((ref, field, value) => {
+    set(ref, field, value);
+    if (ref.type === "maskGroup" && field === "maskUri")
+      writes.push({ at: Date.now(), uri: value });
+  });
+  const advance = (at: number) => vi.advanceTimersByTimeAsync(Math.max(at - Date.now(), 0));
+  const settle = { interval: 1, timeout: 100 };
+  const attempts = () => writes.filter(({ uri }) => !!uri);
+  const clipWarnings = () => warnings.mock.calls.filter(([code]) => code === "C03_ROUNDED_CLIP");
+  const tickDeadline = async (attempt: number) => {
+    // The 720p decode deadline starts at issuance. The clear and React
+    // commit between attempts do not consume the second deadline.
+    const end = attempts()[attempt]!.at + 1500;
+    await advance(end - 1);
     expect(mask.children[0].fields.visible).toBe(false);
-    await vi.waitFor(() => expect(mask.children[0].fields.visible).toBe(true), { timeout: 3000 });
+    await advance(end);
+  };
+  let mask: RecordedSceneNode;
+  try {
+    mask = await f.render(11.4, false);
+    expect(mask.fields.maskUri).toBeTruthy();
+    expect(attempts()).toHaveLength(1);
+    await tickDeadline(0);
+
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      await vi.waitFor(() => expect(attempts()).toHaveLength(2), settle);
+      const second = writes.indexOf(attempts()[1]!);
+      expect(writes.slice(1, second).some(({ uri }) => !uri)).toBe(true);
+      expect(clipWarnings()).toHaveLength(0);
+      await tickDeadline(1);
+    }
+    await vi.waitFor(() => expect(mask.children[0].fields.visible).toBe(true), settle);
     expect(mask.fields.maskUri).toBeFalsy();
     expect(f.byID("avatar").fields.clippingRect).toEqual([0, 0, 70.5, 72]);
     expect(f.errors).not.toHaveBeenCalled();
-    expect(warnings.mock.calls.filter(([code]) => code === "C03_ROUNDED_CLIP")).toHaveLength(1);
+    expect(clipWarnings()).toHaveLength(1);
   } finally {
     f.dispose();
+    fields.mockRestore();
     warnings.mockRestore();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   }
 });
 

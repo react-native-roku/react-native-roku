@@ -118,6 +118,8 @@ export interface NativePlacement {
   readonly global: LayoutRect;
   /** Committed visibility includes hidden/display:none ancestors. */
   readonly visible?: boolean;
+  /** A composed clip has not exposed the native control yet. */
+  readonly maskPending?: boolean;
   /** Explicit native focus eligibility, independent of touch/accessibility exposure. */
   readonly focusable?: boolean;
   /** Modal isolation fences remote focus/input independently of touch hit testing. */

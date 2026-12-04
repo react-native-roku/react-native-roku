@@ -106,6 +106,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
    * to present, until a commit shows whether a Text changed with it. */
   let titleWatch: string | undefined;
   const deferred = new Set<() => void>();
+  let waitingForMask: (() => void) | undefined;
   /** Set while a commit hands focus over: the placements it is about to publish. */
   let handingOver: ((id: string) => NativePlacement | undefined) | undefined;
   const guides = new Map<string, FocusGuide>();
@@ -564,10 +565,14 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     // keys it sent here.
     if (origin !== "directional" && id !== options.input?.focusedID) engine?.invalidate();
     const generation = ++request;
+    let maskPending = false;
+    RNR_DIRECT: waitingForMask = undefined;
     const eligible = () => {
       if (view) id = view.nativeID;
       const placement = (handingOver ? handingOver(id) : undefined) ?? committed.placements.get(id);
-      return !lifetime.retired &&
+      RNR_DIRECT: maskPending = false;
+      if (
+        !lifetime.retired &&
         generation >= admitted &&
         (fromCommitted || handingOver || context.paint.settled) &&
         allowed() &&
@@ -576,8 +581,13 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         placement?.modalBlocked !== true &&
         placement?.visible !== false &&
         placement?.focusable !== false
-        ? placement?.handle.nativeRef
-        : undefined;
+      ) {
+        RNR_DIRECT: if (placement?.maskPending) {
+          maskPending = true;
+          return;
+        }
+        return placement?.handle.nativeRef;
+      }
     };
     // A directional move that must wait for the commit in progress holds later
     // directions; they would otherwise resolve from the same stale focus and
@@ -662,8 +672,24 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       deferred.add(submit);
       void context.whenCommitted().then(
         () => {
-          if (deferred.delete(submit)) submit();
-          // Sent above, or dropped: either way later directions may proceed.
+          if (deferred.delete(submit)) {
+            submit();
+            RNR_DIRECT: if (maskPending && generation === request) {
+              // A React commit can settle before a mask decodes. Keep only the
+              // last request, without holding directional input until decode.
+              const retry = () => {
+                submit();
+                if (
+                  waitingForMask === retry &&
+                  (admitted === generation ||
+                    (!maskPending && !handingOver && context.paint.settled))
+                )
+                  waitingForMask = undefined;
+              };
+              waitingForMask = retry;
+            }
+          }
+          // Sent above, or waiting for presentation: later directions may proceed.
           unholdDirections();
         },
         () => {
@@ -717,6 +743,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       cancelRecovery();
       admitted = ++request;
       deferred.clear();
+      RNR_DIRECT: waitingForMask = undefined;
     },
     /**
      * A commit is being written, and its placements are not published yet: send the requests
@@ -725,7 +752,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
      * as would after the publication; only its turn is earlier.
      */
     handover(plan: FocusHandover) {
-      if (!deferred.size || lifetime.retired) return;
+      if (lifetime.retired || (!deferred.size && !waitingForMask)) return;
       handingOver = (id) =>
         plan.removedIds.has(id)
           ? undefined
@@ -735,6 +762,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         // ones before it are then superseded and send nothing. A newest one that cannot be
         // sent leaves the one before it to.
         for (const submit of [...deferred].reverse()) submit();
+        RNR_DIRECT: waitingForMask?.();
       } finally {
         handingOver = undefined;
       }
@@ -754,6 +782,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         }
       if (opener) openers.add(opener);
       for (const submit of [...deferred]) submit();
+      RNR_DIRECT: waitingForMask?.();
       prefetch.schedule();
       scheduleRecovery();
       engine?.commit();

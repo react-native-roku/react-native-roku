@@ -32,6 +32,7 @@ interface PlacementState {
   worldDirty?: boolean;
   world: Affine;
   shown: boolean;
+  maskPending?: boolean;
   hideAccessibilityChildren?: boolean;
   hidePointerChildren?: boolean;
   pointerHidden?: boolean;
@@ -239,6 +240,11 @@ export class DirectPlacements implements PlacementRegistry {
           (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
         state.layout?.style?.display !== "none";
       const props = state.layout;
+      state.maskPending =
+        above?.maskPending ||
+        (props?.maskReadiness === false &&
+          node.applied.visible === false &&
+          node.props.fields?.visible !== false);
       state.hideAccessibilityChildren =
         !!above?.hideAccessibilityChildren ||
         !state.shown ||
@@ -286,6 +292,7 @@ export class DirectPlacements implements PlacementRegistry {
       global: affineBounds(state.world, state.local.width, state.local.height),
       world: state.world,
       visible: state.shown,
+      maskPending: state.maskPending,
       parentID: state.parent?.publishedPlacement?.nearestID,
       focusable:
         typeof node.applied.focusable === "boolean" ? node.applied.focusable : p?.focusable,

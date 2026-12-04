@@ -87,6 +87,7 @@ export class Element implements SceneTreeElement {
   relativeMasks?: Set<Element>;
   maskPath?: Element[];
   maskShape?: readonly number[];
+  maskActivated?: boolean;
   maskPaint?: import("./maskRepaint").MaskPaintState;
   fallbackStyle?: LayoutStyle;
   systemFit?: import("./slots").SystemFit;
