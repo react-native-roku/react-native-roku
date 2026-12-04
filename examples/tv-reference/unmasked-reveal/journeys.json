@@ -1,0 +1,16 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "unmasked-reveal": {
+      "description": "Load eight distinct local posters and reveal all eight after native decode",
+      "start": "burst:start",
+      "startTimeoutMs": 30000,
+      "steps": [
+        { "wait": 500, "expect": "burst:start", "screenshot": "before-reveal" },
+        { "key": "Select", "expect": "burst:ready", "label": "reveal-eight", "timeoutMs": 15000 },
+        { "wait": 500, "expect": "burst:ready", "screenshot": "early-reveal" },
+        { "wait": 1500, "expect": "burst:ready", "screenshot": "settled-reveal" }
+      ]
+    }
+  }
+}
