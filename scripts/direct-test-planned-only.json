@@ -1,0 +1,141 @@
+{
+  "src/layout/flexLayoutTree.test.ts": {
+    "reason": "Exercises the planned FlexLayoutTree implementation directly, including its solve and reuse counters."
+  },
+  "src/layout/retainedLayout.test.ts": {
+    "reason": "Exercises the planned freeze, hold, and thaw mechanisms directly."
+  },
+  "src/layout/textHeavyLayout.test.ts": {
+    "reason": "Reads the planned layout implementation's text measure counter."
+  },
+  "src/react-native/declarativeLayoutReuse.test.ts": {
+    "reason": "Asserts planned layout pass or Yoga node counts.",
+    "tests": [
+      "reuses layout for declarative opacity while committing effects and replacement handlers",
+      "recalculates structural, width, text and line-limit changes and delivers the new layout callback",
+      "retains inline layout and remeasures a nested font change without new Yoga nodes",
+      "reuses plain raster label layout for opacity changes and remeasures new text",
+      "updates a progress width and measured label without new Yoga nodes",
+      "keeps unaffected Yoga nodes when an overlay changes its children and frame",
+      "moves measured bounds with a mutated view transform without a Yoga solve",
+      "recalculates keyed structural reordering while retaining the same native nodes",
+      "retains portal geometry and imperative/declarative opacity precedence with current measurements",
+      "waits for asynchronous font work and forces explicit native refresh even with equal props",
+      "does not equate invalid numeric dimensions with null or hide in-place nested style changes",
+      "reuses fixed label geometry across text changes and solves after removing the height",
+      "reuses view geometry for a recolor while still submitting paint and resizing on width changes",
+      "matches full catalog layout across unseen titles and simultaneous React updates",
+      "combines a wrapping title with scroll placement and matches a full refresh across reversal",
+      "keeps an image mounted while scrolling and publishes the latest load callback",
+      "keeps Yoga authoritative when an isolated label has layout constraints",
+      "retains a stretched status label's geometry while replacing text and remeasures dependent widths"
+    ],
+    "testPatterns": ["^relayouts wrapping text with stable font identity (?:true|false)$"]
+  },
+  "src/react-native/deepScrollGeometry.test.ts": {
+    "reason": "Spies on FlexLayoutTree and asserts exact planned Yoga allocations for each layout."
+  },
+  "src/react-native/equalUpdates.test.ts": {
+    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
+    "tests": [
+      "costs nothing to render again with the same values, whatever the application memoizes",
+      "plans only what changed when everything else renders again",
+      "keeps a covered screen while it renders again in the commit that covers it, and reveals it again"
+    ]
+  },
+  "src/react-native/focusStyleLayout.test.ts": {
+    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
+    "tests": [
+      "moves TV focus with border color and scale without any Yoga work",
+      "lays out again when a focus style changes the border width",
+      "keeps descendants' window bounds current when a retained card scales"
+    ]
+  },
+  "src/react-native/fontPreparation.failure.test.ts": {
+    "reason": "Asserts the planned commit's asynchronous font preparation and retry behavior."
+  },
+  "src/react-native/hiddenReveal.test.ts": {
+    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
+    "tests": [
+      "reveals an unchanged screen at a cost that does not grow with its size",
+      "reveals it while a page above it is removed, without planning the kept screen",
+      "reveals it while an unrelated screen stays: the large page that stays is not planned again",
+      "does not plan or lay out a large clean part when something small changes elsewhere",
+      "lays out and plans what changed while the screen was hidden, as a fresh render does",
+      "keeps a screen hidden inside a hidden screen, and shows each unchanged",
+      "keeps later changes inside a revealed screen local to what changed",
+      "lays a kept screen out again when its area is resized while it stays shown",
+      "plans a kept screen in full when what was kept is the wrong size on screen",
+      "reveals a kept screen while one card changes, planning that card and not the screen",
+      "plans the commits after a reveal that changed a card from the retained walk",
+      "moves the cards of a kept screen with a scroll, and plans none of them again",
+      "keeps a screen that changed in the commit that hid it, from the next commit on",
+      "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full",
+      "shows a screen that changed in the commit that shows it by planning what changed, not the screen",
+      "shows a screen that changed while it was hidden by planning what changed, not the screen",
+      "plans the commits after such a reveal from what changed in them",
+      "covers a screen that changed in the commit that covers it by planning what changed"
+    ]
+  },
+  "src/react-native/holdoutLayout.test.ts": {
+    "reason": "Measures planned Yoga solves and rectangle reads."
+  },
+  "src/react-native/holdoutWindowGrowth.test.ts": {
+    "reason": "Mocks planned layout/field/apply phases to profile the holdout window."
+  },
+  "src/react-native/imperativeOpacity.test.ts": {
+    "reason": "Asserts planned Yoga passes or commit-wide font/raster preparation.",
+    "tests": [
+      "changes, repeats and restores opacity with coherent fields and no layout",
+      "keeps geometry overrides and uses full layout for mixed updates",
+      "falls back during retained-target font preparation and keeps whenCommitted pending",
+      "retains raster leases on the stable path and retires superseded asynchronous preparation"
+    ]
+  },
+  "src/react-native/inFlightCommits.test.ts": {
+    "reason": "Uses the planned preparation window to compare superseded commits and asserts planned field statistics."
+  },
+  "src/react-native/incrementalCommit.test.ts": {
+    "reason": "Compares the planned retained and forced-full render paths and asserts sparse-plan counts."
+  },
+  "src/react-native/incrementalEfficiency.test.ts": {
+    "reason": "Asserts planned sparse field and layout work counts."
+  },
+  "src/react-native/layoutBoundary.test.ts": {
+    "reason": "Asserts planned scoped Yoga solve and measure counts."
+  },
+  "src/react-native/movedContainers.test.ts": {
+    "reason": "Asserts retained-plan and planned Yoga counts."
+  },
+  "src/react-native/paintEdits.test.ts": {
+    "reason": "Asserts planned paint-edit selection and commit/field statistics."
+  },
+  "src/react-native/root/textRasters.test.ts": {
+    "reason": "Exercises the planned raster pass and its preparation cohort directly."
+  },
+  "src/react-native/scrollView.test.ts": {
+    "reason": "Reads planned Yoga solve counts.",
+    "tests": ["reuses stable geometry and lays out content that shrinks during a scroll update"]
+  },
+  "src/react-native/structuralBench.test.ts": {
+    "reason": "Opt-in profiling of planned field and Yoga counters."
+  },
+  "src/react-native/structuralEdits.test.ts": {
+    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
+    "tests": [
+      "plans a lane that comes among the others from the lane and what moved, not the screen",
+      "gives a lane that is mounted again the identities its old self had",
+      "plans what came and was changed again while its commit waited for bitmaps, from the one commit's worth of change"
+    ]
+  },
+  "src/renderer/SceneRoot.test.ts": {
+    "reason": "Exercises the raw planned renderer and its asynchronous prepareFields or deferred commit mechanism."
+  },
+  "src/renderer/subtreeStamps.test.ts": {
+    "reason": "Exercises planned subtree stamps used to reuse prepared walks."
+  },
+  "src/vector/svg.test.ts": {
+    "reason": "Asserts the exact number of planned Yoga nodes.",
+    "tests": ["keeps the exact QR paint fields while one Yoga box lays out the entire graphic"]
+  }
+}
