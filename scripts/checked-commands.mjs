@@ -13,7 +13,11 @@ const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice
 function run(program, args) {
   const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) {
+    const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
+    console.error(`Check stopped in ${group}: ${program} ${args.join(" ")} (${reason})`);
+    process.exit(result.status ?? 1);
+  }
 }
 if (group === "tests") {
   if (process.env.RNR_TEST_ENGINE === "direct") {

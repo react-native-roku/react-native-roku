@@ -55,6 +55,10 @@ try {
       env: { ...env, RNR_TEST_ENGINE: engine },
     });
     if (result.error) throw result.error;
+    if (result.status !== 0) {
+      const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
+      console.error(`Vitest ${engine} ${filters.join(" ") || "all files"} stopped with ${reason}`);
+    }
     return result.status ?? 1;
   };
   const read = (engine) => {
@@ -64,12 +68,12 @@ try {
       .map((entry) => JSON.parse(readFileSync(join(entry.parentPath, entry.name), "utf8")));
   };
 
-  // The repeated module resets in this suite have crashed Node 24.18.1's V8
-  // collector in the full direct run. Give the suite its own Vitest process.
+  // Repeated module resets in this suite have crashed Node 24.18.1's V8
+  // collector with a forked worker. Isolate it with a threaded worker.
   const hintsFile = "src/react-native/focusPresentation.hints.test.ts";
   const isolateHints = expectedFiles.includes(hintsFile);
   const directExit = run("direct", isolateHints ? ["--exclude", hintsFile] : []);
-  const hintsExit = isolateHints ? run("direct", [hintsFile]) : 0;
+  const hintsExit = isolateHints ? run("direct", [hintsFile, "--pool=threads"]) : 0;
   const plannedExit = Object.keys(manifest).length ? run("planned", Object.keys(manifest)) : 0;
   const counts = auditEngineRuns(
     manifest,
