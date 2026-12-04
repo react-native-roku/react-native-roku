@@ -21,6 +21,7 @@ import {
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { developmentWarnings } from "../host/degrade.fixture";
 
+const direct = process.env.RNR_TEST_ENGINE === "direct";
 const warnings = developmentWarnings();
 const text = {
   prepare() {},
@@ -44,15 +45,29 @@ async function mount(element: () => ReactNode, options: { requestExit?: () => vo
   root.render(element() as never);
   await settle(root);
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
-  // A control can be focused only while it and its ancestors are visible.
-  const focusable = (id: string) => node(id)?.fields.focusable === true;
   const hiddenAncestor = (id: string) => {
     for (let entry = node(id)?.parent; entry; entry = entry.parent)
       if (entry.fields.visible === false) return true;
     return false;
   };
+  const focusable = (id: string) => {
+    const field = node(id)?.fields.focusable === true;
+    const eligible = input.isTargetEnabled(id);
+    // The direct engine keeps descendants' fields when the screen becomes hidden.
+    expect(eligible, id).toBe(direct ? field && !hiddenAncestor(id) : field);
+    return eligible;
+  };
+  const expectInitiallyHidden = (id: string) => {
+    if (direct) expect(node(id), id).toBeUndefined();
+    else {
+      expect(node(id), id).toBeDefined();
+      expect(hiddenAncestor(id), id).toBe(true);
+    }
+    expect(focusable(id), id).toBe(false);
+  };
   return {
     scene,
+    expectInitiallyHidden,
     root,
     node,
     focusable,
@@ -100,18 +115,23 @@ it("hides an inactive screen, keeps it mounted and takes it out of remote focus"
     createElement(
       ScreenContainer,
       {},
-      createElement(Screen, { activityState: active === 2 ? 0 : 2 }, button("below")),
+      createElement(
+        Screen,
+        { nativeID: "below-screen", activityState: active === 2 ? 0 : 2 },
+        button("below"),
+      ),
       createElement(Screen, { activityState: active }, button("top")),
     );
   const view = await mount(screens(2));
   try {
-    expect(view.hiddenAncestor("below")).toBe(true);
-    expect(view.focusable("below")).toBe(false);
+    expect(view.node("below-screen")?.fields.visible).toBe(false);
+    view.expectInitiallyHidden("below");
     expect(view.focusable("top")).toBe(true);
+    const top = view.node("top");
     await view.rerender(screens(0));
     expect(view.focusable("below")).toBe(true);
     expect(view.hiddenAncestor("below")).toBe(false);
-    expect(view.node("top")).toBeDefined();
+    expect(view.node("top")).toBe(top);
     expect(view.hiddenAncestor("top")).toBe(true);
     expect(view.focusable("top")).toBe(false);
   } finally {
@@ -126,13 +146,17 @@ it("hides an inactive screen even when it is not enabled for detaching", async (
     createElement(
       ScreenContainer,
       { enabled: false },
-      createElement(Screen, { enabled: false, activityState: 0 }, button("inactive")),
+      createElement(
+        Screen,
+        { nativeID: "inactive-screen", enabled: false, activityState: 0 },
+        button("inactive"),
+      ),
       createElement(Screen, { enabled: false, activityState: 2 }, button("active")),
     ),
   );
   try {
-    expect(view.hiddenAncestor("inactive")).toBe(true);
-    expect(view.focusable("inactive")).toBe(false);
+    expect(view.node("inactive-screen")?.fields.visible).toBe(false);
+    view.expectInitiallyHidden("inactive");
     expect(view.focusable("active")).toBe(true);
   } finally {
     view.dispose();
@@ -262,9 +286,7 @@ it("shows only the last screen of a stack", async () => {
     expect(view.focusable("screen2")).toBe(true);
     expect(view.hiddenAncestor("screen2")).toBe(false);
     for (const id of ["screen0", "screen1"]) {
-      expect(view.node(id), id).toBeDefined();
-      expect(view.hiddenAncestor(id), id).toBe(true);
-      expect(view.focusable(id), id).toBe(false);
+      view.expectInitiallyHidden(id);
     }
     await view.rerender(stack(2));
     expect(view.node("screen2")).toBeUndefined();

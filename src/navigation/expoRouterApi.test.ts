@@ -186,6 +186,13 @@ it("a custom tab bar gets the tabs and can switch them", async () => {
 });
 
 it("tabs hide a tab with href null, and lazy false mounts every tab at once", async () => {
+  const mounted: string[] = [];
+  const tab = (name: string) => () => {
+    useEffect(() => {
+      mounted.push(name);
+    }, []);
+    return button(name);
+  };
   const app = await open(
     {
       "./_layout.tsx": {
@@ -198,20 +205,27 @@ it("tabs hide a tab with href null, and lazy false mounts every tab at once", as
             createElement(Tabs.Screen, { name: "two", options: { tabBarTestID: "tab-two" } }),
           ),
       },
-      "./one.tsx": { default: page(button("one")) },
-      "./hidden.tsx": { default: page(button("hidden")) },
-      "./two.tsx": { default: page(button("two")) },
+      "./one.tsx": { default: tab("one") },
+      "./hidden.tsx": { default: tab("hidden") },
+      "./two.tsx": { default: tab("two") },
     },
     "/one",
   );
   await app.settle();
   expect(app.focusable("tab-one")).toBe(true);
   expect(app.focusable("tab-two")).toBe(true);
-  expect(app.node("hidden")).toBeDefined();
-  // Every tab is mounted already; only the first is shown.
-  expect(app.node("two")).toBeDefined();
+  expect([...mounted].sort()).toEqual(["hidden", "one", "two"]);
+  for (const id of ["hidden", "two"]) {
+    if (process.env.RNR_TEST_ENGINE === "direct") expect(app.node(id)).toBeUndefined();
+    else expect(app.node(id)).toBeDefined();
+    expect(app.input.isTargetEnabled(id)).toBe(false);
+  }
   expect(app.visible("two")).toBe(false);
   expect(app.visible("one")).toBe(true);
+  await app.press("tab-two");
+  expect(app.focusable("two")).toBe(true);
+  expect(app.visible("one")).toBe(false);
+  expect(mounted).toHaveLength(3);
 });
 
 it("shows which default tab the remote will select before the screen changes", async () => {

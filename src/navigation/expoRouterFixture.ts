@@ -145,7 +145,11 @@ export const log: string[] = [];
  *   app/gate.tsx               redirects to /detail/9
  */
 export function sampleApp(
-  options: { initialRouteName?: string; tabsBackBehavior?: "firstRoute" | "history" | "none" } = {},
+  options: {
+    initialRouteName?: string;
+    tabsBackBehavior?: "firstRoute" | "history" | "none";
+    onIndexMount?: () => void;
+  } = {},
 ) {
   const RootLayout = () =>
     createElement(
@@ -157,6 +161,7 @@ export function sampleApp(
     );
   const Index = () => {
     const router = useRouter();
+    useEffect(() => options.onIndexMount?.(), []);
     useFocusEffect(
       useCallback(() => {
         log.push("focus index");

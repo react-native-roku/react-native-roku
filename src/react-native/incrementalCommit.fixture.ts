@@ -324,7 +324,10 @@ export function recordingRasters(deferred = false) {
   const resolvePending = () => {
     for (const resolve of waiting.splice(0)) resolve();
   };
-  const leases = new Map<string, { released: boolean; key: string }>();
+  const leases = new Map<
+    string,
+    { released: boolean; key: string; width: number; height: number }
+  >();
   const releases = { count: 0, double: 0 };
   /** Texts whose bitmap cannot be drawn. */
   const failing = new Set<string>();
@@ -332,7 +335,7 @@ export function recordingRasters(deferred = false) {
   const lease = (key: string, width: number, height: number, inset = 0): TextRasterLease => {
     requested.push(key);
     const uri = `fixture:/${key}#${++sequence}`;
-    const state = { released: false, key };
+    const state = { released: false, key, width, height };
     leases.set(uri, state);
     return {
       image: { uri, width, height, inset },
@@ -403,6 +406,9 @@ export function recordingRasters(deferred = false) {
     get live() {
       return [...leases.values()].filter((state) => !state.released).length;
     },
+    bitmapSize(uri: unknown) {
+      return typeof uri === "string" ? leases.get(uri) : undefined;
+    },
     isReleased(uri: string): boolean {
       return leases.get(uri)?.released ?? false;
     },
@@ -438,7 +444,7 @@ export function screenFixture(
     },
   });
   let host: NativeHostContextValue | undefined;
-  const observed = new Set<RecordedSceneNode>();
+  const observed = new WeakMap<RecordedSceneNode, string>();
   const Probe = () => {
     host = useNativeHost();
     return null;
@@ -458,17 +464,23 @@ export function screenFixture(
     async render(props: ScreenProps) {
       root.render(h(View, null, h(Probe), h(Screen, props)));
       await root.whenCommitted();
-      // The device reports each mask bitmap once; the gate above it then opens.
+      // Simulate native decoding after the provider has submitted this bitmap.
+      // A public commit can precede an independent mask reply on the direct engine.
+      await new Promise<void>((resolve) => setImmediate(resolve));
       let reported = false;
-      for (const node of scene.nodes.values())
-        if (node.type === "maskGroup" && !observed.has(node)) {
-          observed.add(node);
-          reported = true;
-          root.runSync(() => {
-            scene.emit(node, "maskBitmapWidth", 100);
-            scene.emit(node, "maskBitmapHeight", 100);
-          });
-        }
+      for (const node of scene.nodes.values()) {
+        const uri = node.fields.maskUri;
+        if (node.type !== "maskGroup" || typeof uri !== "string" || observed.get(node) === uri)
+          continue;
+        const bitmap = rasters.bitmapSize(uri);
+        if (!bitmap) continue;
+        observed.set(node, uri);
+        reported = true;
+        root.runSync(() => {
+          scene.emit(node, "maskBitmapWidth", bitmap.width);
+          scene.emit(node, "maskBitmapHeight", bitmap.height);
+        });
+      }
       if (reported) await root.whenCommitted();
     },
     node: (id: string) => [...scene.nodes.values()].find((node) => node.fields.id === id)!,

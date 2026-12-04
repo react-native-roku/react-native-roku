@@ -213,12 +213,22 @@ it("Back from a tab goes to the first tab, then out of the tabs", async () => {
 });
 
 it("opens a deep link into a nested route with the anchor screen below it", async () => {
-  const app = await open("/detail/7", { initialRouteName: "index" });
+  let mounts = 0;
+  const app = await open("/detail/7", {
+    initialRouteName: "index",
+    onIndexMount() {
+      mounts++;
+    },
+  });
   expect(app.focusable("back-7")).toBe(true);
-  expect(app.node("open-1")).toBeDefined();
+  expect(mounts).toBe(1);
+  if (process.env.RNR_TEST_ENGINE === "direct") expect(app.node("open-1")).toBeUndefined();
+  else expect(app.node("open-1")).toBeDefined();
   expect(app.visible("open-1")).toBe(false);
+  expect(app.input.isTargetEnabled("open-1")).toBe(false);
   expect(await app.back()).toBe(true);
   expect(app.focusable("open-1")).toBe(true);
+  expect(mounts).toBe(1);
 });
 
 it("opens a deep link into a tab group", async () => {
