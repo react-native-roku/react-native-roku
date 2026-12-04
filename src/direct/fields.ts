@@ -41,14 +41,16 @@ export function measureLabel(
   );
   node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
-  const density = node.scene.options.uiResolution?.scale ?? node.scene.options.text.displayScale;
+  const source = node.scene.options.text;
+  const density = node.scene.options.uiResolution?.scale ?? source.displayScale;
   if (
     intrinsic &&
     density &&
     density <= 1 &&
     node.type === "label" &&
-    node.scene.options.text.fontAsset &&
-    value.width
+    source.fontAsset &&
+    value.width &&
+    !source.usesSystemFont?.()
   ) {
     // Keep the existing edge allowance when it already covers the native
     // pixel rounding, and honor Yoga's limit in either case.
