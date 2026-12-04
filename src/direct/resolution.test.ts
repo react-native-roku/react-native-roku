@@ -17,6 +17,64 @@ const uiResolution = {
   pixelScale: [density, density] as const,
   offset: [0, 0] as const,
 };
+it.each([
+  { scale: 1, lineHeights: [24, 34, 36, 45] },
+  { scale: density, lineHeights: [16, 23, 25, 31] },
+])("fits the native Inter line boxes at display scale $scale", ({ scale, lineHeights }) => {
+  const port = new RecordingSceneGraph();
+  const measureNative = vi.fn(() => {
+    throw Error("SDK measurement");
+  });
+  const scene = new DirectScene(port, {
+    viewport,
+    uiResolution:
+      scale === 1
+        ? { width: 1920, height: 1080, scale, pixelScale: [1, 1], offset: [0, 0] }
+        : uiResolution,
+    text: {
+      prepare: measureNative,
+      metrics: measureNative,
+      fontAsset: () => "pkg:/inter.ttf",
+      fontFamily: () => "Inter",
+    },
+    packagedFontMetrics: {
+      Inter: {
+        units: 2048,
+        ascent: 1984,
+        descent: -494,
+        gap: 0,
+        missing: 1344,
+        ascii: String.fromCharCode(1100).repeat(128),
+        ranges: [],
+      },
+    },
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    const labels = ["Home", "Mira Kest", "Play", "Alex"];
+    root.render(
+      h(
+        "group",
+        null,
+        ...[18, 26, 28, 36].map((fontSize, index) =>
+          h("label", {
+            key: labels[index],
+            layout: { scalarText: labels[index], style: { fontSize, alignSelf: "flex-start" } },
+          }),
+        ),
+      ),
+    );
+    const children = port.root.children.find((node) => node.type === "group")!.children;
+    expect(children.map((node) => node.fields.text)).toEqual(labels);
+    for (const [index, child] of children.entries()) {
+      expect(child.fields.height).toBeCloseTo(lineHeights[index], 6);
+    }
+    expect(measureNative).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+  }
+});
+
 it("uses Yoga’s physical pixel grid and paints a device-sized Label below a scaled card", () => {
   const port = new RecordingSceneGraph();
   const probe = vi.fn(() => {

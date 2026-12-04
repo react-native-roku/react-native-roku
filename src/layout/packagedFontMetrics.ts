@@ -30,8 +30,16 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   // fractions to the end of a run can add a complete glyph to its measured width.
   const ascii = new Uint32Array(128);
   for (let i = 0; i < ascii.length; i++) ascii[i] = face.ascii.charCodeAt(i) * scale;
+  // Keep the native line's top and bottom on whole physical pixels. The
+  // extra edge pixel matches the SDK's measured Inter line boxes at both
+  // display densities. A Label can suppress a line if its box is shorter.
+  const lineHeight =
+    Math.ceil(face.ascent * scale) -
+    Math.floor(face.descent * scale) +
+    Math.ceil(face.gap * scale) +
+    1;
   return {
-    lineHeight: Math.max(1, Math.round((face.ascent - face.descent + face.gap) * scale)),
+    lineHeight: Math.max(1, lineHeight),
     paragraphs: new ParagraphLayoutCache(),
     width(text) {
       let width = 0;
