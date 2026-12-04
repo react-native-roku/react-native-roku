@@ -1,4 +1,6 @@
-import { rows, type CatalogRows } from "./data";
+import { rows, type Item } from "../src/data";
+
+type CatalogRows = readonly (readonly Item[])[];
 
 export const soakSeed = 1729;
 

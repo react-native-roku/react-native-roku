@@ -4,7 +4,7 @@ import { Hero } from "./Hero";
 import { NavRail, type Route } from "./NavRail";
 import { Row } from "./Row";
 import { focusById } from "./focusRegistry";
-import { loadRow, rowTitles, rows, type CatalogRows, type Item } from "./data";
+import { loadRow, rowTitles, rows, type Item } from "./data";
 import { colors, size } from "./theme";
 
 const contentWidth = size.width - size.railWidth;
@@ -17,7 +17,6 @@ const planPage = ({ start }: TVFocusScrollTarget) =>
 type HomeProps = {
   /** False while the detail screen or the profile picker covers Home. Home stays mounted either way. */
   readonly visible: boolean;
-  readonly catalog?: CatalogRows;
   readonly route: Route;
   readonly onSelectNav: (id: string) => void;
   readonly onOpen: (item: Item, from: string) => void;
@@ -27,8 +26,8 @@ type HomeProps = {
  * The home screen: a navigation rail, a hero that follows focus and rows of
  * cards that arrive one after another from the simulated server.
  */
-export function Home({ visible, route, onSelectNav, onOpen, catalog = rows }: HomeProps) {
-  const [active, setActive] = useState<Item>(catalog[0][0]);
+export function Home({ visible, route, onSelectNav, onOpen }: HomeProps) {
+  const [active, setActive] = useState<Item>(rows[0][0]);
   const [loaded, setLoaded] = useState<readonly (readonly Item[] | undefined)[]>([]);
   // The first card asks for focus when it mounts, until focus has been on any card.
   const [preferFirst, setPreferFirst] = useState(true);
@@ -36,7 +35,7 @@ export function Home({ visible, route, onSelectNav, onOpen, catalog = rows }: Ho
   useEffect(() => {
     let current = true;
     rowTitles.forEach((_, row) =>
-      loadRow(row, catalog).then((items) => {
+      loadRow(row).then((items) => {
         if (!current) return;
         if (row === 0) console.log("RNR_TV_WAVE home-rows 0");
         setLoaded((previous) => {

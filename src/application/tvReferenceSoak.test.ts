@@ -1,8 +1,8 @@
 /// <reference path="../../examples/tv-reference/src/assets.d.ts" />
 import { expect, it } from "vitest";
-import { countTemporaryFiles } from "../../examples/tv-reference/src/SoakEntry";
+import { countTemporaryFiles } from "../../examples/tv-reference/soak/temporaryFiles";
 import { rows } from "../../examples/tv-reference/src/data";
-import { soakRows, soakSeed } from "../../examples/tv-reference/src/soakData";
+import { soakRows, soakSeed } from "../../examples/tv-reference/soak/data";
 
 it("generates fresh catalog text on every cycle while preserving the default fixture shape", () => {
   const first = soakRows(1);

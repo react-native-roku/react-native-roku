@@ -1,33 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { requireNativeModule } from "react-native-roku/expo-modules-core";
-import App from "./App";
-import { soakRows, soakSeed } from "./soakData";
+import App from "../src/App";
+import { soakRows, soakSeed } from "./data";
 
-type FileInfo = { exists: boolean; isDirectory?: boolean; size?: number };
-type TemporaryFiles = {
-  readDirectoryAsync(uri: string): Promise<string[]>;
-  getInfoAsync(uri: string): Promise<FileInfo>;
-};
-
-export async function countTemporaryFiles(files: TemporaryFiles) {
-  const pending = ["tmp:/"];
-  let count = 0;
-  let bytes = 0;
-  for (const directory of pending) {
-    for (const name of await files.readDirectoryAsync(directory)) {
-      const uri = directory + encodeURIComponent(name);
-      const detail = await files.getInfoAsync(uri);
-      if (!detail.exists) continue;
-      if (detail.isDirectory) pending.push(uri + "/");
-      else {
-        if (detail.size === undefined) throw Error("Temporary file size was not reported");
-        count++;
-        bytes += detail.size;
-      }
-    }
-  }
-  return { count, bytes };
-}
+import { countTemporaryFiles, type TemporaryFiles } from "./temporaryFiles";
 
 export default function SoakEntry() {
   const [cycle, setCycle] = useState(0);
