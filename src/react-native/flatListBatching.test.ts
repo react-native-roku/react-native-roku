@@ -136,7 +136,7 @@ describe("incremental keyed collection rendering", () => {
     }
   });
 
-  it("keeps an observed focused control and held press alive while more keyed rows mount", async () => {
+  it("keeps focus and gives Select release priority over an offscreen batch", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const f = fixture(),
       presses: string[] = [];
@@ -162,14 +162,20 @@ describe("incremental keyed collection rendering", () => {
       await settle(f.root);
       const first = f.rows()[0];
       f.scene.emit(first, "focusedChild", "row-0");
+      await vi.advanceTimersByTimeAsync(25);
       f.input.dispatch({ key: "select", phase: "down" });
-      await vi.advanceTimersByTimeAsync(51);
+      await vi.advanceTimersByTimeAsync(26);
       await settle(f.root);
-      expect(f.rows()).toHaveLength(4);
+      expect(f.rows()).toHaveLength(process.env.RNR_TEST_ENGINE === "direct" ? 2 : 4);
       expect(f.rows()[0]).toBe(first);
       expect(f.input.focusedID).toBe("row-0");
       f.input.dispatch({ key: "select", phase: "up" });
       expect(presses).toEqual(["0"]);
+      await vi.advanceTimersByTimeAsync(2);
+      await settle(f.root);
+      expect(f.rows()).toHaveLength(4);
+      expect(f.rows()[0]).toBe(first);
+      expect(f.input.focusedID).toBe("row-0");
     } finally {
       f.root.unmount();
       f.input.dispose();

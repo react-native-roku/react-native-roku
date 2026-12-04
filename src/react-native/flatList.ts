@@ -46,6 +46,8 @@ import {
   type ViewToken,
 } from "./flatListViewability";
 export type { ViewabilityConfig, ViewabilityInfo, ViewToken } from "./flatListViewability";
+
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 type Boundary = ReactElement | ComponentType<Record<string, never>> | null;
 export interface FlatListSeparators {
   highlight(): void;
@@ -372,10 +374,27 @@ function useBatchedWindow(
     if (!lagging) caughtUp.current = false;
     let cancelled = false;
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
+    let stopWaiting: (() => void) | undefined;
     const timer = setTimeout(
-      () => {
+      function queueBatch() {
         deferred = InteractionManager.runAfterInteractions(() => {
           if (cancelled || !host.active) return;
+          RNR_DIRECT: if (
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+            host.input?.selectDown
+          ) {
+            const input = host.input;
+            // The visible rows are already mounted. Let the unfinished key
+            // reach its own commit before trying to expand the offscreen window.
+            stopWaiting = input.subscribeActivity((activity) => {
+              if (activity !== "key" && input.selectDown) return;
+              stopWaiting?.();
+              stopWaiting = undefined;
+              queueBatch();
+            });
+            return;
+          }
           caughtUp.current = false;
           const insideFirst = Math.max(first, target.first);
           const insideLast = Math.min(last, target.last);
@@ -397,6 +416,7 @@ function useBatchedWindow(
       cancelled = true;
       clearTimeout(timer);
       deferred?.cancel();
+      RNR_DIRECT: stopWaiting?.();
     };
   }, [
     host,
