@@ -1,5 +1,5 @@
 {
-  "reason": "Carry forward existing journey totals and move only work reclassified by the fixed clock.",
+  "reason": "Tighten phase and total caps to C7 58099e71. Focus blur writes wait until Home is revealed on Back.",
   "schema": "rnr-host-reference-journey-caps/v1",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -36,117 +36,117 @@
   "phases": {
     "tv-reference-open-back": {
       "startup": {
-        "jsFunctionCalls": 31023,
-        "nodeVisits": 56
+        "jsFunctionCalls": 30810,
+        "nodeVisits": 52
       },
       "pick-profile": {
-        "jsFunctionCalls": 879194,
-        "nodeVisits": 1030
+        "jsFunctionCalls": 637857,
+        "nodeVisits": 805
       },
       "open-1": {
-        "jsFunctionCalls": 36923,
-        "nodeVisits": 24
+        "jsFunctionCalls": 30549,
+        "nodeVisits": 21
       },
       "data-waves-1": {
-        "jsFunctionCalls": 171880,
-        "nodeVisits": 171
+        "jsFunctionCalls": 142690,
+        "nodeVisits": 153
       },
       "back-1": {
-        "jsFunctionCalls": 119143,
-        "nodeVisits": 83
+        "jsFunctionCalls": 24343,
+        "nodeVisits": 5
       },
       "open-2": {
-        "jsFunctionCalls": 37041,
-        "nodeVisits": 24
+        "jsFunctionCalls": 30494,
+        "nodeVisits": 21
       },
       "data-waves-2": {
-        "jsFunctionCalls": 155848,
-        "nodeVisits": 171
+        "jsFunctionCalls": 142129,
+        "nodeVisits": 153
       },
       "back-2": {
-        "jsFunctionCalls": 92426,
-        "nodeVisits": 4
+        "jsFunctionCalls": 24343,
+        "nodeVisits": 5
       },
       "open-3": {
-        "jsFunctionCalls": 37041,
-        "nodeVisits": 24
+        "jsFunctionCalls": 30494,
+        "nodeVisits": 21
       },
       "data-waves-3": {
-        "jsFunctionCalls": 155843,
-        "nodeVisits": 171
+        "jsFunctionCalls": 142124,
+        "nodeVisits": 153
       },
       "back-3": {
-        "jsFunctionCalls": 92426,
-        "nodeVisits": 4
+        "jsFunctionCalls": 24348,
+        "nodeVisits": 5
       }
     },
     "tv-reference-row-move": {
       "startup": {
-        "jsFunctionCalls": 31023,
-        "nodeVisits": 56
+        "jsFunctionCalls": 30810,
+        "nodeVisits": 52
       },
       "pick-profile": {
-        "jsFunctionCalls": 879194,
-        "nodeVisits": 1030
+        "jsFunctionCalls": 637857,
+        "nodeVisits": 805
       },
       "right-1": {
-        "jsFunctionCalls": 208154,
+        "jsFunctionCalls": 24991,
         "nodeVisits": 9
       },
       "right-2": {
-        "jsFunctionCalls": 97047,
+        "jsFunctionCalls": 25592,
         "nodeVisits": 9
       },
       "right-3": {
-        "jsFunctionCalls": 100609,
+        "jsFunctionCalls": 25879,
         "nodeVisits": 9
       },
       "right-4": {
-        "jsFunctionCalls": 104524,
+        "jsFunctionCalls": 26527,
         "nodeVisits": 9
       },
       "right-5": {
-        "jsFunctionCalls": 104124,
+        "jsFunctionCalls": 26127,
         "nodeVisits": 9
       },
       "right-6": {
-        "jsFunctionCalls": 104132,
+        "jsFunctionCalls": 26129,
         "nodeVisits": 9
       },
       "left-1": {
-        "jsFunctionCalls": 104101,
+        "jsFunctionCalls": 25894,
         "nodeVisits": 9
       },
       "left-2": {
-        "jsFunctionCalls": 104517,
+        "jsFunctionCalls": 26315,
         "nodeVisits": 9
       },
       "left-3": {
-        "jsFunctionCalls": 100617,
+        "jsFunctionCalls": 25687,
         "nodeVisits": 9
       },
       "left-4": {
-        "jsFunctionCalls": 97060,
+        "jsFunctionCalls": 25397,
         "nodeVisits": 9
       },
       "left-5": {
-        "jsFunctionCalls": 93380,
+        "jsFunctionCalls": 24988,
         "nodeVisits": 9
       },
       "left-6": {
-        "jsFunctionCalls": 93380,
+        "jsFunctionCalls": 24993,
         "nodeVisits": 9
       }
     }
   },
   "totals": {
     "tv-reference-open-back": {
-      "jsFunctionCalls": 1808788,
-      "nodeVisits": 1762
+      "jsFunctionCalls": 1260181,
+      "nodeVisits": 1394
     },
     "tv-reference-row-move": {
-      "jsFunctionCalls": 2221862,
-      "nodeVisits": 1194
+      "jsFunctionCalls": 977186,
+      "nodeVisits": 965
     }
   }
 }
