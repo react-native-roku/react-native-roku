@@ -133,6 +133,94 @@ it("reserves the missing physical pixel for the intrinsic 1080p Library label", 
   }
 });
 
+it("gives intrinsic Player picker labels enough width for the native line", () => {
+  const port = new RecordingSceneGraph();
+  // The Player picker uses Inter Medium at 15 px. Its nominal space advance
+  // is 3.999 px, and the native Label uses a full 4 px.
+  const advances = new Uint16Array(128);
+  for (const [letter, advance] of Object.entries({
+    " ": 546,
+    ",": 621,
+    "-": 947,
+    ".": 621,
+    P: 1314,
+    S: 1323,
+    W: 2054,
+    Y: 1426,
+    a: 1163,
+    c: 1182,
+    d: 1266,
+    e: 1203,
+    f: 777,
+    g: 1269,
+    h: 1232,
+    i: 516,
+    l: 516,
+    n: 1232,
+    o: 1237,
+    p: 1266,
+    r: 792,
+    s: 1103,
+    t: 697,
+    u: 1232,
+    v: 1177,
+    x: 1141,
+    y: 1178,
+  }))
+    advances[letter.charCodeAt(0)] = advance;
+  const measureNative = vi.fn(() => {
+    throw Error("SDK measurement");
+  });
+  const root = createDirectReconciler(
+    new DirectScene(port, {
+      viewport,
+      text: {
+        displayScale: 1,
+        prepare: measureNative,
+        metrics: measureNative,
+        fontAsset: () => "pkg:/inter-medium.ttf",
+        fontFamily: () => "Inter Medium",
+      },
+      packagedFontMetrics: {
+        "Inter Medium": {
+          units: 2048,
+          ascent: 1984,
+          descent: -494,
+          gap: 0,
+          missing: 1344,
+          ascii: String.fromCharCode(...advances),
+          ranges: [[0xb7, String.fromCharCode(621)]],
+        },
+      },
+    }),
+  );
+  const labels = [
+    { text: "Sign out of this device", nativeWidth: 152 },
+    { text: "Profiles on this device", nativeWidth: 149 },
+    {
+      text: "Watch-only access · Your history, your list, your next episode.",
+      nativeWidth: 422,
+    },
+  ];
+  try {
+    const style = { fontSize: 15, lineHeight: 21, alignSelf: "flex-start" as const };
+    root.render(
+      h(
+        "group",
+        null,
+        ...labels.map(({ text }) => h("label", { key: text, layout: { scalarText: text, style } })),
+      ),
+    );
+    const children = port.root.children.find((node) => node.type === "group")!.children;
+    expect(children.map((node) => node.fields.text)).toEqual(labels.map(({ text }) => text));
+    for (const [index, label] of labels.entries())
+      expect(children[index].fields.width).toBeGreaterThanOrEqual(label.nativeWidth);
+    expect(measureNative).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+  }
+});
+
 it("fits an intrinsic HD label without widening an authored clip", () => {
   const port = new RecordingSceneGraph();
   const advances = new Uint16Array(128);

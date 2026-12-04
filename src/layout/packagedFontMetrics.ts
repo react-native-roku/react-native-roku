@@ -30,6 +30,11 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   // fractions to the end of a run can add a complete glyph to its measured width.
   const ascii = new Uint32Array(128);
   for (let i = 0; i < ascii.length; i++) ascii[i] = face.ascii.charCodeAt(i) * scale;
+  // Keep a space within half a 26.6 subpixel of the next integer on that
+  // pixel. At 15 px, flooring Inter Medium's 3.999 px space loses a pixel
+  // at each word break compared with the native Label.
+  const space = 0x20;
+  ascii[space] = face.ascii.charCodeAt(space) * scale + 1 / 128;
   // Keep the native line's top and bottom on whole physical pixels. The
   // extra edge pixel matches the SDK's measured Inter line boxes at both
   // display densities. A Label can suppress a line if its box is shorter.
