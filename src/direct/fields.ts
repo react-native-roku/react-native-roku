@@ -1,3 +1,5 @@
+import { InlineLines } from "./inlineLines";
+import { layoutInlineParagraph } from "../layout/inlineParagraph";
 import { scaleTextPaint } from "../react-native/root/displayText";
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
 import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
@@ -14,6 +16,13 @@ import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./nod
 
 export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
   const props = node.props.layout;
+  if (node.richText) {
+    const runs = node.rasterContent().runs;
+    const maxLines = props?.numberOfLines ?? 0;
+    return node.type === "inlineText"
+      ? layoutInlineParagraph(runs, fonts, width, maxLines)
+      : measureInlineText(runs, fonts, width, maxLines);
+  }
   const metrics = fonts.metrics(node.style);
   const inline = props?.inlineRaster ? node.rasterContent() : undefined;
   const value = layoutText(
@@ -47,7 +56,7 @@ export function setStyle(node: Element) {
     const presentation = overrides.values.presentation(overrides.id, layout ?? {});
     overrides.layout = presentation && layout ? Object.assign({}, layout, presentation) : layout;
   }
-  if (node.labelView && node.type !== node.nativeType) {
+  if (!node.richText && node.labelView && node.type !== node.nativeType) {
     if (
       !node.props.layout?.textRaster ||
       !node.scene.options.textRaster ||
@@ -86,15 +95,16 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const text = node.scene.text;
-  if (node.labelView && node.measured?.width !== rect.width) measureLabel(node, text, rect.width);
+  if (node.nativeType === "label" && node.measured?.width !== rect.width)
+    measureLabel(node, text, rect.width);
   let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
     rect,
-    text,
+    node.richText ? node.scene.inlineMetrics() : text,
     node.measured,
   ) as Record<string, SceneValue>;
-  if (node.labelView) {
+  if (node.nativeType === "label") {
     const display = node.scene.display;
     const font = fonts.labelFont(
       node,
@@ -151,14 +161,19 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
-  if (node.labelView && node.scene.display) {
+  if (
+    (node.nativeType === "label" || node.nativeType === "multiStyleLabel") &&
+    node.scene.display
+  ) {
     // Focus, accessibility and window measurements use the authored transform.
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
     scaleTextPaint(geometry, node.scene.display.density);
   }
-  if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
+  if (node.richText && node.type === "inlineText")
+    node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue);
+  if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);
   if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)
     surfaceFields(node, geometry);

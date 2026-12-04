@@ -104,6 +104,8 @@ export class Element implements SceneTreeElement {
   pendingOrder?: Element[];
   orderLayout = false;
   lastEvents?: SceneElementProps["events"];
+  readonly richText: boolean;
+  lines?: import("./inlineLines").InlineLines;
   readonly nativeType: string;
   readonly labelView?: SceneTreeElement;
 
@@ -121,11 +123,17 @@ export class Element implements SceneTreeElement {
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
-    this.nativeType =
-      props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
+    const mixed = type === "multiStyleLabel" || type === "inlineText";
+    this.richText = mixed && !!scene.options.text.fontAsset;
+    this.nativeType = this.richText
+      ? type === "inlineText"
+        ? "group"
+        : "multiStyleLabel"
+      : props.layout?.textRaster || mixed
         ? "label"
         : type;
-    if (this.nativeType === "label") {
+    if (this.richText) this.labelView = this;
+    else if (this.nativeType === "label") {
       if (type === "label") this.labelView = this;
       else this.labelView = Object.assign(Object.create(this), { type: "label" });
     }

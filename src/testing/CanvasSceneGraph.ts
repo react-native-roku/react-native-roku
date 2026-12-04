@@ -99,8 +99,38 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
         this.draw();
       });
   }
+  private inlineFaces?: {
+    source: TextMetricProvider;
+    names: Map<string, string>;
+    requested: Set<string>;
+  };
+
+  private loadDrawingStyles(fields: SceneValue) {
+    const faces = this.inlineFaces;
+    if (!faces || !fields || typeof fields !== "object") return;
+    for (const style of Object.values(fields) as { fontUri: string; fontSize: number }[]) {
+      const name = faces.names.get(style.fontUri);
+      if (!name || faces.requested.has(style.fontUri)) continue;
+      faces.requested.add(style.fontUri);
+      // Drawing styles refer to a file directly. Register it with the preview's
+      // font engine when no ordinary Label has needed that face.
+      void Promise.resolve()
+        .then(() => {
+          if (!this.disposed && this.inlineFaces === faces)
+            return faces.source.prepare({ fontFamily: name, fontSize: style.fontSize });
+        })
+        .then(
+          () => {
+            if (!this.disposed && this.inlineFaces === faces) this.batch(() => {});
+          },
+          () => faces.requested.delete(style.fontUri),
+        );
+    }
+  }
+
   override set(ref: SceneNodeRef, field: string, value: SceneValue): void {
     super.set(ref, field, value);
+    if (field === "drawingStyles") this.loadDrawingStyles(value);
     if (field === "gainFocus" && value === true) {
       const id = this.nodes.get(ref.id)?.fields.id;
       if (typeof id === "string") {
@@ -171,7 +201,16 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
   /** A custom Canvas factory registers its own physical fonts (for example,
    * Skia). Drawing a direct Label needs that registration even though layout
    * reads its advances from the application bundle. */
-  bindDrawingFontEngine(source: TextMetricProvider, engine: FontEngine): void {
+  bindDrawingFontEngine(
+    source: TextMetricProvider,
+    engine: FontEngine,
+    assets: Readonly<Record<string, string>>,
+  ): void {
+    this.inlineFaces = {
+      source,
+      names: new Map(Object.entries(assets).map(([name, uri]) => [uri, name])),
+      requested: new Set(),
+    };
     if (source.observeLabelFont) return;
     source.observeLabelFont = (ref) => {
       const controller = new AbortController();
@@ -242,6 +281,7 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
     for (const image of this.maskLoads.values()) releaseBitmap(image);
     this.images.clear();
     this.maskLoads.clear();
+    this.inlineFaces = undefined;
     if (this.animationFrame !== undefined) this.factory.cancelFrame(this.animationFrame);
   }
   draw() {
@@ -424,15 +464,9 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
           }),
         );
         const selectFont = (style: (typeof runs)[number]["style"]) => {
-          const ref = [...this.nodes.values()].find(
-            (node) =>
-              node.type === "font" &&
-              node.fields.uri === style.fontUri &&
-              Number(node.fields.size) === style.fontSize,
-          );
-          if (!ref)
-            throw new RokuHostError("PREVIEW_INLINE_FONT", "A mixed text run has no prepared font");
-          ctx.font = `${style.fontSize}px "${this.fontDescription(ref).family}"`;
+          ctx.font = style.fontUri.startsWith("font:")
+            ? `${style.fontSize}px sans-serif`
+            : `${style.fontSize}px "${familyForURI(style.fontUri)}"`;
           ctx.fillStyle = color(style.color);
           ctx.textBaseline = "top";
         };
@@ -547,7 +581,26 @@ export function createCanvasTextRaster(
         context.font = `${spec.fontSize}px "${family}"`;
         context.textBaseline = "top";
         context.fillStyle = "white";
-        for (const command of spec.commands) context.fillText(command.text, command.x, command.y);
+        // Match the native raster task: supersampled hinted advances can exceed
+        // the measured run. Keep every line's baseline while fitting the face.
+        let lowered = 0;
+        const overflows = () =>
+          spec.commands.some(
+            (command) =>
+              command.width !== undefined &&
+              context.measureText(command.text).width > command.width + 0.5,
+          );
+        if (overflows()) {
+          const ascent = context.measureText("Mg").fontBoundingBoxAscent;
+          const smallest = Math.max(1, Math.round(spec.fontSize * 0.85));
+          for (let size = Math.floor(spec.fontSize) - 1; size >= smallest; size--) {
+            context.font = `${size}px "${family}"`;
+            if (!overflows()) break;
+          }
+          lowered = ascent - context.measureText("Mg").fontBoundingBoxAscent;
+        }
+        for (const command of spec.commands)
+          context.fillText(command.text, command.x, command.y + lowered);
         const pixels = context.getImageData(0, 0, spec.width, spec.height).data,
           alpha = new Uint8Array(spec.width * spec.height);
         for (let index = 0; index < alpha.length; index++) alpha[index] = pixels[index * 4 + 3];

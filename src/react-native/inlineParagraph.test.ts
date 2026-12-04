@@ -13,9 +13,24 @@ const text = {
   fontAsset: (style: Record<string, unknown>) => `fixture:/${String(style.fontFamily)}.ttf`,
 };
 
+// The synthetic provider and the direct engine's packaged face describe the same advances.
+const face = {
+  units: 1000,
+  ascent: 800,
+  descent: -200,
+  gap: 0,
+  missing: 500,
+  ascii: String.fromCharCode(500).repeat(128),
+  ranges: [],
+};
+
 it("wraps across style boundaries with exact fonts, colors and authored line heights", async () => {
   const scene = new RecordingSceneGraph();
-  const root = createNativeRoot(scene, { viewport: { width: 300, height: 300 }, text });
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 300 },
+    text,
+    packagedFontMetrics: { normal: face, bold: face },
+  });
   const paragraph = (width: number) =>
     createElement(
       Text,
@@ -68,6 +83,25 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
       s0: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
       default: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
     });
+    root.render(
+      createElement(
+        Text,
+        {
+          nativeID: "paragraph",
+          style: { width: 50, fontFamily: "normal", fontSize: 20, lineHeight: 20, color: "blue" },
+        },
+        "aa",
+        createElement(
+          Text,
+          { style: { fontFamily: "bold", fontSize: 24, lineHeight: 30, color: "red" } },
+          "bb",
+        ),
+        " cc",
+      ),
+    );
+    await root.whenCommitted();
+    expect(group.children[0]).toBe(first);
+    expect(first.fields.drawingStyles).toMatchObject({ s0: { color: "0x0000FFFF" } });
     root.render(paragraph(150));
     await root.whenCommitted();
     expect(scene.root.children[0]).toBe(group);

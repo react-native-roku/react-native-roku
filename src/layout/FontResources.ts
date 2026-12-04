@@ -59,9 +59,13 @@ export class FontResources implements TextMetricProvider {
     this.options = { ...options, assets: Object.freeze({ ...options.assets }) };
     RNR_DIRECT: {
       const preview = scene as SceneGraphPort & {
-        bindDrawingFontEngine?(source: TextMetricProvider, engine: FontEngine): void;
+        bindDrawingFontEngine?(
+          source: TextMetricProvider,
+          engine: FontEngine,
+          assets: Readonly<Record<string, string>>,
+        ): void;
       };
-      preview.bindDrawingFontEngine?.(this, engine);
+      preview.bindDrawingFontEngine?.(this, engine, this.options.assets);
     }
     this.families = prepareFontFamilies(this.options.assets, this.options.families);
     this.identity({});

@@ -138,6 +138,35 @@ export class DirectScene {
     this.text = this.display ?? this.fonts;
   }
 
+  private runMetrics?: TextMetricProvider;
+  inlineMetrics(): TextMetricProvider {
+    const source = this.options.text;
+    return (this.runMetrics ??= {
+      prepare: this.fonts.prepare,
+      metrics: this.text.metrics.bind(this.text),
+      fontSize: this.display?.fontSize ?? source.fontSize?.bind(source),
+      fontAsset(style) {
+        try {
+          const uri = source.fontAsset?.(style);
+          if (uri) return uri;
+        } catch (error) {
+          if (
+            !error ||
+            typeof error !== "object" ||
+            !("code" in error) ||
+            error.code !== "C04_FONT_PENDING"
+          )
+            throw error;
+        }
+        warnOnce(
+          "direct-inline-font",
+          "C04_INLINE_FONT",
+          "A styled text run is using the system font until its packaged face is available.",
+        );
+        return "font:SystemFontFile";
+      },
+    });
+  }
   private invalidatedFonts?: Set<Element>;
   invalidateDrawingFont(node: Element) {
     if (this.invalidatedFonts) {
@@ -460,6 +489,7 @@ export class DirectScene {
         old.layout?.ellipsizeMode !== props.layout?.ellipsizeMode ||
         old.layout?.numberOfLines !== props.layout?.numberOfLines ||
         old.fields?.text !== props.fields?.text ||
+        (node.richText && !sameCapturedValue(style?.color, node.styleCapture?.values.color)) ||
         metricKeys.some(
           (key) => !sameCapturedValue(props.layout?.style?.[key], node.styleCapture?.values[key]),
         ));
@@ -667,7 +697,8 @@ export class DirectScene {
       }
     for (const node of this.dirty) {
       if (!node.attached) continue;
-      if (node.props.layout?.textRaster && node.flags & TEXT) node.rasterRevision++;
+      if (node.flags & TEXT && (node.props.layout?.textRaster || node.richText))
+        node.rasterRevision++;
       if (node.flags & STYLE) {
         setStyle(node);
         if (node.layout) {
@@ -723,10 +754,10 @@ export class DirectScene {
     this.lastSolves = this.layout.calculations - solves;
     RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring, moved);
-    let droppingPaint = false;
+    let derivedStructure = false;
     for (const node of this.fieldNodes) {
       this.visits++;
-      if (node.compact && !node.props.layout?.compactPaint) droppingPaint = true;
+      if (node.compact && !node.props.layout?.compactPaint) derivedStructure = true;
       if (!node.attached || node === this.root) continue;
       if (!node.layout && node.layoutOwner?.rect)
         node.rect = paintRect(node, node.layoutOwner.rect);
@@ -737,21 +768,16 @@ export class DirectScene {
       }
       node.pendingFields = fieldsFor(node, this.fonts);
       this.writes += node.pendingFields.length;
+      if (node.lines?.structural) derivedStructure = true;
     }
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
-    this.lastStructural = !!(this.orders.length || this.retiring.length);
+    this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
     if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
     RNR_PERF: this.trace("fields-done");
     const issued = this.dirty.length > 0 || this.retiring.length > 0;
     if (issued) {
-      if (
-        this.confirmingEarly &&
-        !this.writes &&
-        !this.lastStructural &&
-        !this.creating.length &&
-        !droppingPaint
-      ) {
+      if (this.confirmingEarly && !this.writes && !this.lastStructural && !this.creating.length) {
         // The previous focus batch already issued every paint field. Event
         // listeners read current props, and deferred focus retries on publication.
         for (const node of this.dirty)
@@ -811,6 +837,7 @@ export class DirectScene {
     }
     for (const node of this.dirty) {
       if (!node.attached || node === this.root || !node.ref) continue;
+      if (node.lines) node.lines.issue(node);
       if (node.props.events !== node.lastEvents) syncEvents(node);
       if (node.compact && node.props.layout?.compactPaint)
         node.compact.issue(node, node.props.layout.compactPaint);
