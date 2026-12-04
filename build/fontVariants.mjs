@@ -156,12 +156,17 @@ function encodeCmap(mapping) {
   return Buffer.concat([header, narrow, wide]);
 }
 function renamed(table, family) {
-  requireValue(table.u16(0) === 0, "Only format 0 font names are admitted");
-  const count = table.u16(2),
+  const format = table.u16(0),
+    count = table.u16(2),
     storage = table.u16(4),
     records = [],
     strings = [];
-  requireValue(6 + 12 * count <= 65535, "Font names exceed header offset budget");
+  requireValue(format === 0 || format === 1, "Unsupported font name table format");
+  const tagsOffset = 6 + 12 * count;
+  const langTags = format === 1 ? table.u16(tagsOffset) : 0;
+  const tagRecords =
+    format === 1 ? Buffer.from(table.range(tagsOffset, 2 + 4 * langTags)) : Buffer.alloc(0);
+  requireValue(tagsOffset + tagRecords.length <= 65535, "Font names exceed header offset budget");
   let total = 0;
   for (let i = 0; i < count; i++) {
     const p = 6 + 12 * i,
@@ -181,10 +186,20 @@ function renamed(table, family) {
     records.push(record);
     strings.push(bytes);
   }
+  for (let i = 0; i < langTags; i++) {
+    const p = 2 + 4 * i;
+    const length = tagRecords.readUInt16BE(p);
+    const bytes = table.range(storage + tagRecords.readUInt16BE(p + 2), length);
+    requireValue(total + length <= 65535, "Font name table exceeds offset budget");
+    tagRecords.writeUInt16BE(total, p + 2);
+    total += length;
+    strings.push(bytes);
+  }
   const header = Buffer.alloc(6);
+  header.writeUInt16BE(format, 0);
   header.writeUInt16BE(count, 2);
-  header.writeUInt16BE(6 + 12 * count, 4);
-  return Buffer.concat([header, ...records, ...strings]);
+  header.writeUInt16BE(tagsOffset + tagRecords.length, 4);
+  return Buffer.concat([header, ...records, tagRecords, ...strings]);
 }
 function checksum(bytes) {
   let result = 0;
@@ -195,14 +210,14 @@ function checksum(bytes) {
   }
   return result;
 }
-function encodeFont(tables) {
+function encodeFont(tables, flavor = 0x00010000) {
   const ordered = [...tables]
     .filter(([tag]) => tag !== "DSIG")
     .sort(([a], [b]) => a.localeCompare(b));
   const count = ordered.length,
     directory = Buffer.alloc(12 + 16 * count),
     power = 2 ** Math.floor(Math.log2(count));
-  directory.writeUInt32BE(0x00010000);
+  directory.writeUInt32BE(flavor);
   directory.writeUInt16BE(count, 4);
   directory.writeUInt16BE(power * 16, 6);
   directory.writeUInt16BE(Math.log2(power), 8);
@@ -272,6 +287,58 @@ export function deriveTabularFont(input) {
   };
 }
 
+function nativeFamilyNames(table) {
+  const families = new Set();
+  const storage = table.u16(4);
+  for (let i = 0; i < table.u16(2); i++) {
+    const p = 6 + i * 12;
+    if (![1, 16, 21].includes(table.u16(p + 6))) continue;
+    const platform = table.u16(p);
+    const bytes = table.range(storage + table.u16(p + 10), table.u16(p + 8));
+    const family =
+      (platform === 0 || platform === 3) && bytes.length % 2 === 0
+        ? Buffer.from(bytes).swap16().toString("utf16le")
+        : platform === 1
+          ? new TextDecoder("macintosh").decode(bytes)
+          : "";
+    const key = family.trim().toLowerCase();
+    if (key) families.add(key);
+  }
+  return families;
+}
+
+function separateItalicFamilies(faces, families) {
+  const italic = new Set(
+    Object.values(families).flatMap((group) => Object.values(group.italic ?? {})),
+  );
+  if (!italic.size) return;
+  const names = new Map();
+  const italicFaces = [];
+  for (const face of faces) {
+    if (face.features.length || face.bytes.length < 12) continue;
+    const flavor = face.bytes.readUInt32BE(0);
+    if (flavor !== 0x00010000 && flavor !== 0x4f54544f) continue;
+    const tables = readFontTables(face.bytes);
+    if (!tables.has("name") || !tables.has("head")) continue;
+    const nativeNames = nativeFamilyNames(tables.get("name"));
+    if (italic.has(face.family)) italicFaces.push({ face, tables, flavor, nativeNames });
+    for (const name of nativeNames) {
+      if (!names.has(name)) names.set(name, new Set());
+      names.get(name).add(face.sourceSha256);
+    }
+  }
+  for (const { face, tables, flavor, nativeNames } of italicFaces) {
+    if (![...nativeNames].some((name) => names.get(name).size > 1)) continue;
+    // The native raster registry can reuse the first font under a shared
+    // family name even when separate asset URIs are registered. Give the
+    // selected italic face its own name and preserve its outlines and metrics.
+    const family = `RNRFace-${face.sourceSha256.slice(0, 16)}`;
+    tables.set("name", renamed(tables.get("name"), family));
+    face.bytes = encodeFont(tables, flavor);
+    face.fontFamily = family;
+  }
+}
+
 /** Prepare ordinary and explicitly requested variant faces in one owned build
  * directory. The Roku SDK refuses two font files with one name from different folders, so
  * a second set (the icon fonts) uses its own `filePrefix`. All sources/derivatives are validated before any font is written. */
@@ -317,6 +384,7 @@ export function prepareRokuFontAssets({
       });
     }
   }
+  separateItalicFamilies(faces, preparedFamilies);
   for (const face of faces)
     requireValue(
       !sources.has(resolve(outputDirectory, face.file)),
