@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 import { expect, it } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { Element } from "./node";
 import { DirectPlacements } from "./placements";
 import { createDirectReconciler } from "./reconciler";
 import { DirectScene } from "./scene";
@@ -36,4 +37,55 @@ it("preserves directional searches across background colour changes and invalida
   expect(placements.get("card")?.global.x).toBe(10);
   root.unmount();
   expect(placements.tag("card")).toBeUndefined();
+});
+
+it("reuses clean sibling world geometry, with immutable snapshots after an ancestor moves or hides", () => {
+  const scene = new DirectScene(new RecordingSceneGraph(), {
+    viewport: { width: 200, height: 100 },
+    text: { prepare() {}, metrics: () => ({ width: () => 8, lineHeight: 16 }) },
+  });
+  const registry = new DirectPlacements();
+  scene.beforeFields = (nodes, retired) => registry.reserve(nodes, retired);
+  scene.published = (nodes, retired) => {
+    registry.publish(nodes, retired);
+  };
+  const root = createDirectReconciler(scene);
+  const child = (id: string) => h("group", { layout: { id, style: { width: 10, height: 10 } } });
+  const fixed = child("fixed"),
+    moving = child("moving");
+  const render = (position: number, visible: boolean) =>
+    root.render(
+      h(
+        "group",
+        null,
+        fixed,
+        h(
+          "group",
+          {
+            fields: { visible },
+            layout: {
+              id: "ancestor",
+              style: { position: "absolute", left: position, top: 0, width: 20, height: 20 },
+            },
+          },
+          moving,
+        ),
+      ),
+    );
+  render(5, true);
+  const stable = registry.get("fixed")!,
+    first = registry.get("moving")!;
+  // A scroll presentation writes before React confirms the same value.
+  const ancestor = registry.get("ancestor")!.node as Element;
+  scene.port.set(ancestor.ref!, "translation", [18, 0]);
+  ancestor.applied.translation = [18, 0];
+  registry.presentationChanged(ancestor);
+  render(18, true);
+  expect(registry.get("fixed")).toBe(stable);
+  expect(registry.get("moving")!.global.x).toBe(18);
+  expect(first.global.x).toBe(5);
+  render(18, false);
+  expect(registry.get("moving")!.visible).toBe(false);
+  expect(first.visible).toBe(true);
+  root.unmount();
 });

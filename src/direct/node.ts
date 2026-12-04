@@ -47,7 +47,7 @@ export class Element implements SceneTreeElement {
   background?: Element;
   style: LayoutStyle = emptyStyle;
   styleCapture: StyleCapture;
-  radiusCapture: StyleCapture;
+  radiusCapture: StyleCapture = null;
   measured?: MeasuredLabel;
   systemFit?: import("./systemLabel").SystemFit;
   wantedFont?: SharedFont;
@@ -76,7 +76,7 @@ export class Element implements SceneTreeElement {
     };
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
-    this.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+    if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
     this.nativeType =
       type === "maskGroup"
         ? "group"

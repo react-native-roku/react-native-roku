@@ -15,6 +15,9 @@ interface PlacementState {
   solved?: LayoutRect;
   parent?: PlacedElement;
   epoch: number;
+  worldVersion: number;
+  parentVersion?: number;
+  worldDirty?: boolean;
   world: Affine;
   shown: boolean;
   nearestID?: string;
@@ -24,12 +27,13 @@ interface PlacementState {
 interface PlacedElement extends Element {
   publishedPlacement?: PlacementState;
 }
-const stateOf = (node: PlacedElement) =>
-  (node.publishedPlacement ??= {
-    epoch: -1,
-    world: identityAffine,
-    shown: false,
-  } as PlacementState);
+const initialState = (): PlacementState => ({
+  epoch: -1,
+  worldVersion: -1,
+  worldDirty: true,
+  world: identityAffine,
+  shown: false,
+});
 
 function sameRect(a: LayoutRect | undefined, b: LayoutRect) {
   return !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -37,6 +41,12 @@ function sameRect(a: LayoutRect | undefined, b: LayoutRect) {
 export class DirectPlacements implements PlacementRegistry {
   private epoch = 0;
   navigationChanged = false;
+  private presentedGeometry = false;
+  presentationChanged(node: PlacedElement) {
+    if (!node.publishedPlacement) return;
+    node.publishedPlacement.worldDirty = true;
+    this.presentedGeometry = true;
+  }
   readonly removedIDs = new Set<string>();
   private readonly ids = new Map<string, PlacedElement>();
   // Reservations follow the pending host tree. Readers see only issued placements.
@@ -75,17 +85,24 @@ export class DirectPlacements implements PlacementRegistry {
     };
   }
   private resolve(node: PlacedElement): PlacementState {
-    const state = stateOf(node);
+    const state = (node.publishedPlacement ??= initialState());
     if (state.epoch === this.epoch) return state;
-    const above = state.parent && this.resolve(state.parent);
-    state.world = sceneWorld(above?.world ?? identityAffine, node.applied);
-    state.shown =
-      (above?.shown ?? true) &&
-      !node.hidden &&
-      node.applied.visible !== false &&
-      state.layout?.style?.display !== "none";
-    state.nearestID = state.id ?? above?.nearestID;
-    state.placement = undefined;
+    const parent = state.parent;
+    let above = parent?.publishedPlacement;
+    if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
+    if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
+      state.world = sceneWorld(above?.world ?? identityAffine, node.applied);
+      state.shown =
+        (above?.shown ?? true) &&
+        !node.hidden &&
+        node.applied.visible !== false &&
+        state.layout?.style?.display !== "none";
+      state.nearestID = state.id ?? above?.nearestID;
+      state.worldVersion = this.epoch;
+      state.parentVersion = above?.worldVersion;
+      state.worldDirty = false;
+      state.placement = undefined;
+    }
     state.epoch = this.epoch;
     return state;
   }
@@ -179,12 +196,14 @@ export class DirectPlacements implements PlacementRegistry {
       this.removedIDs.delete(available);
       this.owners.set(available, node);
       node.placementID = available;
-      stateOf(node).reservedFor = id;
+      (node.publishedPlacement ??= initialState()).reservedFor = id;
     }
   }
   publish(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
-    this.navigationChanged = retired.some((node) => node.publishedPlacement?.id !== undefined);
     if (!dirty.length && !retired.length) return [];
+    this.navigationChanged =
+      this.presentedGeometry || retired.some((node) => node.publishedPlacement?.id !== undefined);
+    this.presentedGeometry = false;
     this.epoch++;
     this.walk = this.geometry();
     for (const node of retired) {
@@ -195,33 +214,47 @@ export class DirectPlacements implements PlacementRegistry {
     const callbacks: PlacedElement[] = [];
     for (const node of dirty) {
       if (!node.attached || !node.ref) continue;
-      const state = stateOf(node),
+      const state = (node.publishedPlacement ??= initialState()),
         p = node.props.layout;
       const id = node.placementID;
+      const old = state.layout;
+      const changedBox =
+        state.solved !== node.rect && (!node.rect || !sameRect(state.solved, node.rect));
+      let changedSpace = state.parent !== node.parent || state.id !== id;
+      let changedEligibility = false;
+      if (!changedSpace && node.pendingFields) {
+        for (const { key } of node.pendingFields) {
+          if (key === "focusable") changedEligibility = true;
+          else if (
+            key === "visible" ||
+            key === "translation" ||
+            key === "scale" ||
+            key === "rotation" ||
+            key === "scaleRotateCenter"
+          ) {
+            changedSpace = true;
+            break;
+          }
+        }
+      }
+      // A new snapshot of this node can carry different event handlers or
+      // accessibility semantics even when its box has stayed in place.
+      state.placement = undefined;
+      if (changedSpace) state.worldDirty = true;
       if (!this.navigationChanged) {
-        const old = state.layout,
-          prev = old?.focusTargets,
+        const prev = old?.focusTargets,
           next = p?.focusTargets;
         this.navigationChanged =
-          state.id !== id ||
-          state.parent !== node.parent ||
-          (state.solved !== node.rect && (!node.rect || !sameRect(state.solved, node.rect))) ||
+          changedSpace ||
+          changedBox ||
+          changedEligibility ||
           old?.view !== p?.view ||
           old?.nativeTag !== p?.nativeTag ||
           old?.focusable !== p?.focusable ||
           prev?.left !== next?.left ||
           prev?.right !== next?.right ||
           prev?.up !== next?.up ||
-          prev?.down !== next?.down ||
-          !!node.pendingFields?.some(
-            ({ key }) =>
-              key === "visible" ||
-              key === "focusable" ||
-              key === "translation" ||
-              key === "scale" ||
-              key === "rotation" ||
-              key === "scaleRotateCenter",
-          );
+          prev?.down !== next?.down;
       }
       state.solved = node.rect;
       if (state.id !== id || state.tag !== (p?.nativeTag ?? undefined)) {

@@ -65,7 +65,7 @@ export class DirectScene {
   }
   create(type: string, props: SceneElementProps) {
     const node = new Element(this, type, props);
-    this.background(node);
+    if (props.backgroundFields) this.background(node);
     return node;
   }
   private background(node: Element) {
@@ -128,7 +128,7 @@ export class DirectScene {
     node.styleCapture = captureStyleOf(props.layout?.style);
     node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
     if (oldZ !== props.layout?.style?.zIndex && node.parent) this.mark(node.parent, ORDER);
-    this.background(node);
+    if (node.background || props.backgroundFields) this.background(node);
     if (!node.attached) {
       this.ownerOfText(node);
       return;
@@ -235,7 +235,7 @@ export class DirectScene {
 
   flush() {
     this.visits = this.writes = this.lastSolves = 0;
-    this.trace("commit-start");
+    RNR_PERF: this.trace("commit-start");
     const solves = this.layout.calculations,
       measures = this.layout.measures;
     this.orders.length = 0;
@@ -274,7 +274,7 @@ export class DirectScene {
       if (node !== this.root) this.mark(node, FIELDS);
     }
     this.lastSolves = this.layout.calculations - solves;
-    this.trace("yoga-done");
+    RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring);
     for (const node of this.fieldNodes) {
       this.visits++;
@@ -289,10 +289,10 @@ export class DirectScene {
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
     this.lastStructural = !!(this.orders.length || this.retiring.length);
-    this.trace("fields-done");
+    RNR_PERF: this.trace("fields-done");
     const issued = this.dirty.length > 0 || this.retiring.length > 0;
     if (issued) this.port.batch(() => this.issue());
-    this.trace("batch-issued");
+    RNR_PERF: this.trace("batch-issued");
     if (
       issued &&
       typeof __RNR_HOST_COMMIT_COUNTERS__ !== "undefined" &&
@@ -327,7 +327,7 @@ export class DirectScene {
     for (const node of this.dirty) {
       if (!node.attached || node === this.root || !node.rect) continue;
       node.ref ??= this.port.create(node.nativeType);
-      syncEvents(node);
+      if (node.props.events !== node.lastEvents) syncEvents(node);
       for (const change of node.pendingFields ?? []) {
         let value = change.value;
         if (change.key === "font" && node.wantedFont) value = this.fonts.reference(node.wantedFont);
