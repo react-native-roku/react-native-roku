@@ -47,12 +47,14 @@ function RawPortals({ root }: { root: SceneRoot }) {
   const [phase, setPhase] = useState(0);
   return (
     <View style={{ padding: 110, gap: 32, alignItems: "flex-start" }}>
-      <Text style={{ ...text, fontSize: 44 }}>Raw SceneGraph portal</Text>
-      <Text style={text}>{phases[phase]}</Text>
+      <Text style={{ ...text, fontSize: 44, width: 620, height: 66 }}>Raw SceneGraph portal</Text>
+      <Text style={{ ...text, width: 380, height: 48 }}>{phases[phase]}</Text>
       <Pressable
         nativeID="raw:next"
         hasTVPreferredFocus
         style={({ focused }) => ({
+          width: 320,
+          height: 90,
           padding: 18,
           backgroundColor: focused ? colors.accentFill : colors.panel,
         })}
@@ -62,7 +64,7 @@ function RawPortals({ root }: { root: SceneRoot }) {
           setPhase(next);
         }}
       >
-        <Text style={text}>Next portal state</Text>
+        <Text style={{ ...text, width: 280, height: 54 }}>Next portal state</Text>
       </Pressable>
     </View>
   );
