@@ -81,6 +81,10 @@ export function startSystemFit(node: Element, fit: SystemFit) {
       }
       const keys = Object.keys(corrections);
       if (!keys.length) return;
+      if (node.scene.holdReply(node)) {
+        fit.corrections = corrections;
+        return;
+      }
       node.scene.port.batch(() => {
         for (const key of keys) {
           node.scene.port.set(ref, key, corrections[key]);
@@ -104,6 +108,7 @@ interface Slot {
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
+  held?: boolean;
 }
 
 function paintStyle(node: Element, style: LayoutStyle) {
@@ -223,6 +228,12 @@ export function startBitmap(node: Element, slot: Slot) {
             x: (image.offsetX ?? 0) - image.inset,
             y: -image.inset,
           };
+      if (node.scene.holdReply(node)) {
+        slot.lease = lease;
+        slot.field = field;
+        slot.held = true;
+        return;
+      }
       try {
         node.scene.port.batch(() => node.scene.port.set(ref, key, field));
       } catch (error) {
@@ -242,5 +253,28 @@ export function startBitmap(node: Element, slot: Slot) {
     warnRasterFallback(slot.kind, error);
     node.scene.options.onError?.(error, "recoverable");
   });
+}
+/** A held reply is consumed in the reveal batch, after the new layout has
+ * either kept its slot or retired it in favour of newer content. */
+export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: SceneValue) {
+  const lease = slot.lease!;
+  try {
+    node.scene.port.set(node.ref!, key, value);
+  } catch (error) {
+    retireBitmap(node);
+    warnRasterFallback(slot.kind, error);
+    queueMicrotask(() => {
+      if (node.attached) node.props.layout?.onRasterFailure?.();
+    });
+    return false;
+  }
+  slot.held = false;
+  queueMicrotask(() => {
+    if (!node.attached || node.bitmap !== slot) return;
+    if (slot.kind === "mask")
+      node.props.layout?.onMaskBitmap?.(lease.image.width, lease.image.height);
+    else node.props.layout?.onRasterSource?.(lease.image.uri);
+  });
+  return true;
 }
 export type { Slot as BitmapSlot };

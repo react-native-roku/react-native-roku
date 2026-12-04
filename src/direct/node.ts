@@ -41,6 +41,15 @@ export class Element implements SceneTreeElement {
   nativeIndex = -1;
   flags = 0;
   attached = false;
+  coverEpoch = -1;
+  coveredAncestor?: Element;
+  covered = false;
+  covering = false;
+  heldFlags = 0;
+  heldBy?: Element;
+  heldNodes?: Set<Element>;
+  heldRemovals?: Set<Element>;
+  lastVisibleRect?: LayoutRect;
   hidden = false;
   layout?: OwnedLayout;
   layoutOwner?: Element;

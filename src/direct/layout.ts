@@ -16,6 +16,9 @@ export class LayoutNode {
   dirty = true;
   hidden = false;
   ownerStyleChanged = false;
+  hiddenChildren = 0;
+  frozen?: { rect: LayoutRect; parent?: LayoutNode; ownerRect?: LayoutRect; ownerStyle: number };
+  styleRevision = 0;
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
@@ -36,6 +39,16 @@ function mark(node: LayoutNode | undefined) {
     node = node.parent;
   }
 }
+
+function visibleIndex(parent: LayoutNode, index: number) {
+  if (!parent.hiddenChildren) return index;
+  if (index === parent.children.length) return index - parent.hiddenChildren;
+  let position = index;
+  for (let i = 0; i < index; i++) if (parent.children[i].hidden) position--;
+  return position;
+}
+
+const hiddenBox = { left: 0, top: 0, width: 0, height: 0 };
 
 function hasSensitiveLayout(node: LayoutNode) {
   return node.sensitive || !!node.sensitiveChildren?.size;
@@ -129,7 +142,11 @@ export class DirectLayout {
     const changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
     node.style = style;
     if (changed) {
-      node.ownerStyleChanged = true;
+      const geometryChanged = (changed & 1) !== 0;
+      if (geometryChanged) {
+        node.ownerStyleChanged = true;
+        node.styleRevision++;
+      }
       let percentage = false;
       for (const key in node.appliedStyle) {
         const value = node.appliedStyle[key];
@@ -144,21 +161,40 @@ export class DirectLayout {
       }
       const hidden = node !== this.root && style.display === "none";
       if (node.hidden !== hidden) {
+        // A display:none child occupies no place in the flex line, including
+        // gaps. Detach its root; Yoga retains the active descendants and caches.
+        if (hidden && node.rect && !node.dirty && !node.ownerStyleChanged)
+          node.frozen = {
+            rect: node.rect,
+            parent: node.parent,
+            ownerRect: node.parent?.rect,
+            ownerStyle: node.parent?.styleRevision ?? 0,
+          };
         node.hidden = hidden;
-        // Yoga zeros attached descendants of a display:none node. Keep their
-        // last visible layout and pending edits until the owner rejoins Yoga.
-        for (let i = 0; i < node.children.length; i++) {
-          const child = node.children[i];
-          if (hidden) node.yoga.removeChild(child.yoga);
-          else node.yoga.insertChild(child.yoga, i);
+        const parent = node.parent;
+        if (parent) {
+          if (hidden) {
+            parent.yoga.removeChild(node.yoga);
+            parent.hiddenChildren++;
+          } else {
+            parent.hiddenChildren--;
+            const index = parent.children.indexOf(node);
+            parent.yoga.insertChild(node.yoga, visibleIndex(parent, index));
+          }
         }
         mark(node.parent);
       }
       node.fixedSize = fixesSize(style);
       updateSensitivity(node);
       this.invalidateScope(node.parent ?? node);
-      if (node.rect && node.fixedSize && hasSensitiveLayout(node)) this.changedScopes.add(node);
-      mark(node);
+      if (
+        node.rect &&
+        node.fixedSize &&
+        hasSensitiveLayout(node) &&
+        (geometryChanged || !node.frozen)
+      )
+        this.changedScopes.add(node);
+      if (geometryChanged || !node.frozen) mark(node);
       if (node === this.root) this.setViewport(this.viewport);
     }
   }
@@ -198,7 +234,12 @@ export class DirectLayout {
     if (parent.measure)
       throw new RokuHostError("C03_TEXT_CHILDREN", "Measured text cannot also own layout children");
     if (child.parent) this.remove(child.parent, child);
-    if (!parent.hidden) parent.yoga.insertChild(child.yoga, index);
+    if (child.hidden) parent.hiddenChildren++;
+    else
+      parent.yoga.insertChild(
+        child.yoga,
+        parent.hiddenChildren ? visibleIndex(parent, index) : index,
+      );
     parent.children.splice(index, 0, child);
     child.parent = parent;
     if (child.percentage) parent.percentageChildren++;
@@ -211,7 +252,8 @@ export class DirectLayout {
   remove(parent: LayoutNode, child: LayoutNode) {
     const index = parent.children.indexOf(child);
     if (index < 0) return;
-    if (!parent.hidden) parent.yoga.removeChild(child.yoga);
+    if (child.hidden) parent.hiddenChildren--;
+    else parent.yoga.removeChild(child.yoga);
     parent.children.splice(index, 1);
     if (child.percentage) parent.percentageChildren--;
     if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
@@ -267,7 +309,12 @@ export class DirectLayout {
 
   private read(node: LayoutNode, ownerChanged: boolean) {
     this.visits++;
-    const { left: x, top: y, width, height } = node.yoga.getComputedLayout();
+    const {
+      left: x,
+      top: y,
+      width,
+      height,
+    } = node.hidden ? hiddenBox : node.yoga.getComputedLayout();
     const prev = node.rect;
     const resized = !prev || prev.width !== width || prev.height !== height;
     if (resized || prev.x !== x || prev.y !== y) {
@@ -276,11 +323,23 @@ export class DirectLayout {
     }
     // Yoga 2 can resolve a grandchild's percentage offset against constraints
     // from above an unchanged-size child (notably a wrapping/reversing row).
-    const ownChanged = resized || node.ownerStyleChanged;
+    // Background solves may visit this placeholder; keep edits on the detached real subtree.
+    if (node.hidden) return;
+    const frozen = node.frozen;
+    const restored =
+      frozen &&
+      frozen.parent === node.parent &&
+      frozen.ownerStyle === (node.parent?.styleRevision ?? 0) &&
+      frozen.ownerRect?.width === node.parent?.rect?.width &&
+      frozen.ownerRect?.height === node.parent?.rect?.height &&
+      frozen.rect.width === width &&
+      frozen.rect.height === height;
+    node.frozen = undefined;
+    const ownChanged = (resized && !restored) || node.ownerStyleChanged;
     node.ownerStyleChanged = false;
     if (ownChanged || node.dirty || (ownerChanged && node.percentageChildren > 0)) {
       node.dirty = false;
-      if (!node.hidden) for (const child of node.children) this.read(child, ownChanged);
+      for (const child of node.children) this.read(child, ownChanged);
     }
   }
   destroy(node: LayoutNode) {
@@ -289,7 +348,7 @@ export class DirectLayout {
   }
   private release(node: LayoutNode) {
     for (const child of node.children) {
-      if (!node.hidden) node.yoga.removeChild(child.yoga);
+      if (!child.hidden) node.yoga.removeChild(child.yoga);
       child.parent = undefined;
       this.release(child);
     }

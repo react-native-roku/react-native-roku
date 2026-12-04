@@ -223,9 +223,9 @@ export function applyChangedStyle(
   node: YogaNode,
   applied: Record<string, unknown>,
   next: LayoutStyle,
-): boolean {
+): number {
   let mask = 0,
-    changed = false;
+    changed = 0;
   for (const key in next) {
     const write = writers[key];
     const value = next[key];
@@ -233,7 +233,7 @@ export function applyChangedStyle(
       if (value === applied[key]) continue;
       write(node, value);
       applied[key] = value;
-      changed = true;
+      changed |= key === "display" ? 2 : 1;
     } else mask |= aliasBits[key] ?? 0;
   }
   for (const key in applied) {
@@ -242,7 +242,7 @@ export function applyChangedStyle(
       if (key in next) continue;
       write(node, undefined);
       delete applied[key];
-      changed = true;
+      changed |= key === "display" ? 2 : 1;
     } else mask |= aliasBits[key] ?? 0;
   }
   for (let i = 0; mask; i++, mask >>>= 1) {
@@ -265,7 +265,7 @@ export function applyChangedStyle(
     }
     if (value === undefined) delete applied[key];
     else applied[key] = value;
-    changed = true;
+    changed |= 1;
   }
   return changed;
 }

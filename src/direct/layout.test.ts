@@ -329,3 +329,59 @@ it("reads percentage offsets below an unchanged-size child when its owner's cons
     engine.dispose();
   }
 });
+
+it("matches fresh layout after concealed row changes, owner resizes and nested percentage edits", () => {
+  const { engine, create, insert, style, root, verify } = fixture();
+  try {
+    const frame = insert(root, create({ width: 260, height: 140 }));
+    const home = insert(frame, create({ width: "85%", height: 110, flexDirection: "row" }));
+    const item = insert(home, create({ width: "25%", height: 30 }));
+    insert(home, create({ flex: 1, height: 25 }));
+    const sibling = insert(root, create({ width: 10, height: 20 }));
+    verify("before first cover");
+    for (let i = 1; i <= 32; i++) {
+      const inner = {
+        width: i % 2 ? "80%" : "65%",
+        height: 110,
+        paddingLeft: i % 9,
+        flexDirection: "row" as const,
+      };
+      style(home, { ...inner, display: "none" });
+      engine.calculate();
+      style(item, { width: i % 2 ? "45%" : "10%", height: 20 + i });
+      style(frame, { width: 200 + i, height: 140 });
+      style(sibling, { width: 15, height: 30 + i });
+      engine.calculate();
+      style(home, inner);
+      verify("rows changed while hidden " + i);
+    }
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("preserves wrapping gaps and sibling order while detached hidden children move", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const row = insert(
+      root,
+      create({ width: 120, flexDirection: "row-reverse", flexWrap: "wrap", gap: 7 }),
+    );
+    const size = { width: 46, height: 30 };
+    const cells = Array.from({ length: 6 }, () => insert(row, create(size)));
+    verify("all cells visible");
+    for (let i = 0; i < cells.length; i++) {
+      style(cells[i], { ...size, display: "none" });
+      const next = cells[(i + 2) % cells.length];
+      remove(row, next);
+      insert(row, next, 1);
+      verify("conceal and reorder " + i);
+    }
+    for (let i = cells.length - 1; i >= 0; i--) {
+      style(cells[i], size);
+      verify("restore sibling " + i);
+    }
+  } finally {
+    engine.dispose();
+  }
+});
