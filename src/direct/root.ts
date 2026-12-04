@@ -102,11 +102,12 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     local: false,
   };
   scene.beforeRemoval = () => focus.handover(pendingFocus);
-  scene.beforeFields = (nodes, removed) => committed.reserve(nodes, removed);
+  scene.beforeFields = committed.reserve.bind(committed);
   const reconcileInput = options.input?.reconcileTargets.bind(options.input);
   scene.published = (nodes, removed) => {
     let reconcile: typeof reconcileInput;
     const callbacks = committed.publish(nodes, removed);
+    if (committed.renamed) options.input?.placementsRenamed(committed.renamed);
     if (nodes.length || removed.length) {
       lifetime.publication++;
       if (committed.eligibilityChanged) reconcile = reconcileInput;

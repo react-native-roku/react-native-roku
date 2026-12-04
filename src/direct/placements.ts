@@ -7,6 +7,7 @@ import type { CommittedGeometry, PlacementRegistry } from "./engine.types";
 import type { FieldTarget } from "./compactPaint";
 import { FIELDS, type Element } from "./node";
 import { paintedAbove } from "../react-native/root/accessibilityScope";
+import { DuplicateIDs } from "./duplicateIDs";
 import { warnOnce } from "../host/degrade";
 
 interface PlacementState {
@@ -27,11 +28,14 @@ interface PlacementState {
   worldDirty?: boolean;
   world: Affine;
   shown: boolean;
+  hideAccessibilityChildren?: boolean;
+  hidePointerChildren?: boolean;
+  pointerHidden?: boolean;
   nearestID?: string;
   placement?: NativePlacement;
   delivered?: LayoutRect;
 }
-interface PlacedElement extends Element {
+export interface PlacedElement extends Element {
   publishedPlacement?: PlacementState;
 }
 const initialState = (): PlacementState => ({
@@ -120,6 +124,8 @@ export class DirectPlacements implements PlacementRegistry {
   readonly removedIDs = new Set<string>();
   private readonly ids = new Map<string, PlacedElement>();
   // Reservations follow the pending host tree. Readers see only issued placements.
+  private duplicates?: DuplicateIDs;
+  renamed?: Map<string, string>;
   private readonly owners = new Map<string, PlacedElement>();
   readonly placedTags = new Map<number, string>();
   readonly placements: PlacementRegistry = this;
@@ -178,6 +184,17 @@ export class DirectPlacements implements PlacementRegistry {
         (node.applied.visible !== false ||
           (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
         state.layout?.style?.display !== "none";
+      const props = state.layout;
+      state.hideAccessibilityChildren =
+        !!above?.hideAccessibilityChildren ||
+        !state.shown ||
+        props?.importantForAccessibility === "no-hide-descendants" ||
+        props?.accessibilityElementsHidden === true;
+      const pointer = props?.pointerEvents;
+      state.pointerHidden =
+        !!above?.hidePointerChildren || pointer === "none" || pointer === "box-none";
+      state.hidePointerChildren =
+        !!above?.hidePointerChildren || pointer === "none" || pointer === "box-only";
       state.nearestID = state.id ?? above?.nearestID;
       state.worldVersion = this.epoch;
       state.parentVersion = above?.worldVersion;
@@ -223,8 +240,12 @@ export class DirectPlacements implements PlacementRegistry {
       view: p?.view,
       accessibility: p?.accessibility,
       accessibilityLabel: p?.accessibilityLabel ?? p?.accessibility?.label,
-      pointerEvents: blocked ? "none" : p?.pointerEvents,
-      accessibilityHidden: blocked || undefined,
+      pointerEvents: blocked || state.pointerHidden ? "none" : p?.pointerEvents,
+      accessibilityHidden:
+        !!blocked ||
+        state.hideAccessibilityChildren ||
+        p?.importantForAccessibility === "no" ||
+        p?.accessible === false,
       modalBlocked: !!blocked,
       containsActiveModalScope: !!blocked && inside(this.activeModal!, node),
     });
@@ -275,8 +296,14 @@ export class DirectPlacements implements PlacementRegistry {
       },
     };
   }
-  reserve(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
+  reserve(
+    dirty: readonly PlacedElement[],
+    retired: readonly PlacedElement[],
+    moved?: ReadonlySet<Element>,
+  ) {
+    if (moved) this.duplicates?.moved(moved);
     const release = (node: PlacedElement) => {
+      this.duplicates?.release(node);
       if (node.placementID !== undefined && this.owners.get(node.placementID) === node)
         this.owners.delete(node.placementID);
       node.placementID = undefined;
@@ -310,7 +337,11 @@ export class DirectPlacements implements PlacementRegistry {
         continue;
       let available = id,
         number = 2;
-      while (this.owners.has(available)) available = id + "~" + number++;
+      let owner: PlacedElement | undefined;
+      while ((owner = this.owners.get(available))) {
+        (this.duplicates ??= new DuplicateIDs()).collision(node, owner);
+        available = id + "~" + number++;
+      }
       if (available !== id)
         warnOnce(
           "direct-duplicate-id",
@@ -322,6 +353,7 @@ export class DirectPlacements implements PlacementRegistry {
       node.placementID = available;
       (node.publishedPlacement ??= initialState()).reservedFor = id;
     }
+    this.duplicates?.resolve(this.owners, this.removedIDs);
   }
   private updateModal(dirty: readonly PlacedElement[]) {
     let active: PlacedElement | undefined;
@@ -375,6 +407,7 @@ export class DirectPlacements implements PlacementRegistry {
     }
   }
   publish(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
+    this.renamed = undefined;
     if (!dirty.length && !retired.length) return [];
     this.navigationChanged =
       this.presentedGeometry || retired.some((node) => node.publishedPlacement?.id !== undefined);
@@ -426,7 +459,13 @@ export class DirectPlacements implements PlacementRegistry {
       // A new snapshot of this node can carry different event handlers or
       // accessibility semantics even when its box has stayed in place.
       state.placement = undefined;
-      if (changedSpace) state.worldDirty = true;
+      if (
+        changedSpace ||
+        old?.importantForAccessibility !== p?.importantForAccessibility ||
+        old?.accessibilityElementsHidden !== p?.accessibilityElementsHidden ||
+        old?.pointerEvents !== p?.pointerEvents
+      )
+        state.worldDirty = true;
       if (!this.navigationChanged) {
         const prev = old?.focusTargets,
           next = p?.focusTargets;
@@ -444,6 +483,14 @@ export class DirectPlacements implements PlacementRegistry {
       }
       state.solved = node.rect;
       if (state.id !== id || state.tag !== (p?.nativeTag ?? undefined)) {
+        if (
+          state.id !== undefined &&
+          id !== undefined &&
+          state.id !== id &&
+          state.tag !== undefined &&
+          state.tag === p?.nativeTag
+        )
+          (this.renamed ??= new Map()).set(state.id, id);
         if (state.id !== undefined || state.tag !== undefined) this.forget(node, state);
         if (id !== undefined) {
           this.ids.set(id, node);

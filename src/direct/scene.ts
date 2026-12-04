@@ -98,7 +98,11 @@ export class DirectScene {
   beforeFlush?: () => void;
   beforeIssue?: (nodes: readonly Element[]) => void;
   beforeRemoval?: () => void;
-  beforeFields?: (dirty: readonly Element[], removed: readonly Element[]) => void;
+  beforeFields?: (
+    dirty: readonly Element[],
+    removed: readonly Element[],
+    moved?: ReadonlySet<Element>,
+  ) => void;
   published?: (dirty: readonly Element[], removed: readonly Element[]) => void | (() => void);
   constructor(
     readonly port: SceneGraphPort,
@@ -667,7 +671,8 @@ export class DirectScene {
       }
       if (node.flags & ORDER) this.structure(node);
     }
-    if (this.crossing) this.parkMoves();
+    const moved = this.crossing;
+    if (moved) this.parkMoves();
     for (const owner of this.layoutOrders) {
       if (owner.attached && owner.orderLayout) this.orderLayout(owner);
       owner.orderLayout = false;
@@ -692,7 +697,7 @@ export class DirectScene {
     }
     this.lastSolves = this.layout.calculations - solves;
     RNR_PERF: this.trace("yoga-done");
-    this.beforeFields?.(this.fieldNodes, this.retiring);
+    this.beforeFields?.(this.fieldNodes, this.retiring, moved);
     let droppingPaint = false;
     for (const node of this.fieldNodes) {
       this.visits++;

@@ -253,6 +253,10 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     flush();
   }
   let deferred = false;
+  let lastHandlerReturned = 0;
+  // Native blur and focus from one move can arrive together. A later SDK task
+  // must see the earlier handler's state even if its microtask is still queued.
+  const sameEventWindowMs = 2;
   const afters: (() => void)[] = [];
   const settleDeferred = () => {
     if (!deferred) return;
@@ -284,6 +288,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
         after?.();
         return;
       }
+      if (deferred && performance.now() - lastHandlerReturned > sameEventWindowMs) settleDeferred();
       const old = priority;
       depth++;
       priority = DiscreteEventPriority;
@@ -292,6 +297,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       } finally {
         priority = old;
         depth--;
+        lastHandlerReturned = performance.now();
         if (after) afters.push(after);
         if (!deferred) {
           deferred = true;

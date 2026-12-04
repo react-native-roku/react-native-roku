@@ -252,3 +252,41 @@ it("keeps a held press with its native control when a sibling frees its authored
     f.dispose();
   }
 });
+
+it("keeps duplicate native IDs distinct across authored suffixes and sibling moves", async () => {
+  const f = fixture(false);
+  const handles = new Map<string, NativeViewHandle>();
+  const labels: Record<string, string> = { a: "tile", b: "tile", c: "tile~2", d: "tile" };
+  const render = async (keys: string[]) => {
+    f.root.render(
+      h(
+        View,
+        {},
+        ...keys.map((key) =>
+          h(Pressable, {
+            key,
+            nativeID: labels[key],
+            ref: (node: NativeViewHandle | null) => {
+              if (node) handles.set(key, node);
+            },
+          }),
+        ),
+      ),
+    );
+    await f.root.whenCommitted();
+    const ids = keys.map((key) => handles.get(key)!.nativeID);
+    expect(new Set(ids).size).toBe(keys.length);
+    expect(f.input.targetCount).toBe(keys.length);
+    for (const id of ids) expect(f.field(id, "focusable")).toBe(true);
+    return ids;
+  };
+  try {
+    expect(await render(["a", "c", "b", "d"])).toEqual(["tile", "tile~2", "tile~3", "tile~4"]);
+    await render(["d", "c", "b", "a"]);
+    expect(await render(["c", "b"])).toEqual(["tile~2", "tile"]);
+    expect(await render(["c"])).toEqual(["tile~2"]);
+    expect(await render(["a", "c", "b"])).toEqual(["tile", "tile~2", "tile~3"]);
+  } finally {
+    f.dispose();
+  }
+});

@@ -297,20 +297,30 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     viewport: { width: 800, height: 600 },
     text: { ...text, prepare: () => ready },
   });
-  let measurements = 0;
+  let measurements = 0,
+    deferredMeasurements = 0;
+  function Old() {
+    useLayoutEffect(() => {
+      ref.current!.measure(() => deferredMeasurements++);
+    }, []);
+    return createElement(Pressable, { ref, nativeID: "same" }, createElement(Text, {}, "Old"));
+  }
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.operation === "set" && op.field === "gainFocus")
+      .map((op) => op.node);
   try {
-    root.render(
-      createElement(
-        Pressable,
-        { key: "old", ref, nativeID: "same" },
-        createElement(Text, {}, "Old"),
-      ),
-    );
+    root.render(createElement(Old));
     const old = ref.current!;
     old.focus();
     old.measure(() => measurements++);
     AccessibilityInfo.setAccessibilityFocus(findNodeHandle(old)!);
     AccessibilityInfo.sendAccessibilityEvent(old, "focus");
+    const oldNode = [...scene.nodes.values()].find((node) => node.fields.id === "same");
+    const expectedRequests = direct ? [oldNode!.id, oldNode!.id, oldNode!.id] : [];
+    expect(requests()).toEqual(expectedRequests);
+
     root.render(
       createElement(
         Pressable,
@@ -321,12 +331,12 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     release();
     await root.whenCommitted();
     await Promise.resolve();
-    expect(measurements).toBe(0);
-    expect(
-      scene.operations.filter(
-        (operation) => operation.operation === "set" && operation.field === "gainFocus",
-      ),
-    ).toEqual([]);
+    expect(deferredMeasurements).toBe(0);
+    expect(measurements).toBe(direct ? 1 : 0);
+    old.focus();
+    old.measure(() => measurements++);
+    expect(measurements).toBe(direct ? 1 : 0);
+    expect(requests()).toEqual(expectedRequests);
     expect(input.focusedID).toBe(null);
   } finally {
     release();
@@ -356,7 +366,7 @@ it("contains failed measurement callbacks before and after native placement", as
         createElement(Text, {}, "measured"),
       ),
     );
-    expect(scene.root.children).toHaveLength(0);
+    expect(scene.root.children).toHaveLength(process.env.RNR_TEST_ENGINE === "direct" ? 1 : 0);
     const handle = ref.current!;
     handle.measureInWindow((_x, _y, width, height) => {
       dimensions.push([width, height]);
