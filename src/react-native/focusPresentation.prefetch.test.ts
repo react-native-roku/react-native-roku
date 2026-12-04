@@ -37,9 +37,15 @@ async function mountGrid({ optIn = true }: { optIn?: boolean } = {}) {
     return store(...args);
   });
   let release: (() => void) | undefined;
+  let slowPreparations = 0;
   const slowFont = new Promise<void>((resolve) => (release = resolve));
   const text = {
-    prepare: (style: { fontSize?: unknown }) => (style.fontSize === 21 ? slowFont : undefined),
+    prepare: (style: { fontSize?: unknown }) => {
+      if (style.fontSize === 21) {
+        slowPreparations++;
+        return slowFont;
+      }
+    },
     font: () => font,
     preparedFieldFont: () => font,
     readRetainedFontLineHeight: () => 20,
@@ -111,6 +117,7 @@ async function mountGrid({ optIn = true }: { optIn?: boolean } = {}) {
     root,
     big: (value: boolean) => root.runSync(() => setBig?.(value)),
     release: () => release?.(),
+    slowPreparations: () => slowPreparations,
     committed: root.whenCommitted,
     requests: () =>
       scene.operations
@@ -274,6 +281,19 @@ it("does not run while a commit is being prepared, and resumes after it", async 
     // A commit that waits for a font is cancelled and supersedes the plan.
     grid.big(true);
     await vi.advanceTimersByTimeAsync(1000);
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      // The new point size is committed synchronously from packaged metrics.
+      // Each of the four neighbours can warm its title under that publication.
+      expect(grid.slowPreparations()).toBe(0);
+      expect(grid.counts.stores - before).toBe(4);
+      const complete = grid.counts.stores;
+      grid.release();
+      await grid.committed();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(grid.counts.stores).toBe(complete);
+      expect(grid.input.focusedID).toBe("card-4");
+      return;
+    }
     expect(grid.counts.stores).toBe(before);
     grid.release();
     await vi.advanceTimersByTimeAsync(0);

@@ -1,9 +1,32 @@
 import type { LayoutStyle } from "../layout/flexLayout";
 import { surfaceRadii } from "../graphics/surfaces";
 import type { CompactPaint } from "../react-native/nativeLayout";
+import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
 import { cornerGeometry, relativeSpace } from "./surfaces";
+
+/** A physical corner participating in a router scroll. Materialize these only
+ * for a compact clip below a scroll layer and an outer mask. Its field shadow
+ * is the very same one the owner uses for normal paint. */
+export class CornerMask implements SceneTreeElement {
+  readonly kind = "element";
+  readonly type = "maskGroup";
+  readonly props = {};
+  readonly children = [];
+  readonly handle;
+  earlyBase?: Record<string, SceneValue>;
+  earlyFields?: Set<string>;
+  uncertainFields?: Set<string>;
+  constructor(
+    readonly owner: Element,
+    readonly ref: SceneNodeRef,
+    readonly applied: Record<string, SceneValue>,
+  ) {
+    this.handle = { nativeRef: ref };
+  }
+}
+export type FieldTarget = Element | CornerMask;
 
 interface PaintWrite {
   part: number;
@@ -38,6 +61,12 @@ export class PaintResources {
   private readonly observers: (() => void)[] = [];
   private linked = 0;
   private effectAssigned = false;
+  private maskParts?: CornerMask[];
+  masks(owner: Element): readonly CornerMask[] {
+    return (this.maskParts ??= this.refs
+      .slice(0, 4)
+      .map((ref, i) => new CornerMask(owner, ref, this.applied[i])));
+  }
   get content() {
     return this.refs[4];
   }
@@ -46,6 +75,7 @@ export class PaintResources {
   }
 
   private field(part: number, field: string, value: SceneValue) {
+    if (this.maskParts?.[part]?.earlyFields?.has(field)) return;
     const before = this.applied[part]?.[field];
     if (before === value || (before == null && value == null)) return;
     if (
@@ -153,6 +183,7 @@ export class PaintResources {
     for (const { part, field, value } of this.pending) {
       port.set(this.refs[part], field, value);
       (this.applied[part] ??= Object.create(null))[field] = value;
+      this.maskParts?.[part]?.uncertainFields?.delete(field);
     }
     if (paint.kind !== "corners" && !this.effectAssigned) {
       port.set(this.refs[parts - 2], "effect", this.refs[parts - 1]);

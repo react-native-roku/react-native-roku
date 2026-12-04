@@ -7,8 +7,9 @@ import {
   NoEventPriority,
 } from "react-reconciler/constants";
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
 import { type Element, type TextChild, FIELDS } from "./node";
+import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectScene } from "./scene";
 import type { NativeReconcilerRoot } from "./engine.types";
 
@@ -292,12 +293,41 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     },
     settleDeferred,
     restoreScrollFields(fields) {
+      check();
+      // The router may have written an offset without notifying JavaScript.
+      // Reissue the known committed values, including a held preview. Only an
+      // unfinished mutation or an unknown field needs the normal computation.
+      const writes: { node: FieldTarget; key: string; value: SceneValue }[] = [];
+      let recompute = false;
       for (const [entry, key] of fields) {
-        const node = entry as Element;
-        delete node.applied[key];
-        scene.mark(node, FIELDS);
+        const node = entry as FieldTarget;
+        const owner = node instanceof CornerMask ? node.owner : node;
+        if (!owner.attached || !node.ref || owner.scene !== scene) continue;
+        const value = node.applied[key];
+        if (
+          scene.commitPending ||
+          owner.flags ||
+          value === undefined ||
+          node.uncertainFields?.has(key)
+        ) {
+          delete node.applied[key];
+          scene.mark(owner, FIELDS);
+          recompute = true;
+        } else writes.push({ node, key, value });
       }
-      scene.flush();
+      if (writes.length)
+        scene.port.batch(() => {
+          for (const { node, key, value } of writes) {
+            try {
+              scene.port.set(node.ref!, key, value);
+            } catch (error) {
+              delete node.applied[key];
+              scene.mark(node instanceof CornerMask ? node.owner : node, FIELDS);
+              throw error;
+            }
+          }
+        });
+      if (recompute && !scene.commitPending) scene.flush();
     },
     refreshNative() {
       check();

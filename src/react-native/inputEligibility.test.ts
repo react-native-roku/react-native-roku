@@ -135,13 +135,14 @@ it("preserves an eligible deferred focus request when a later disabled ref asks 
     render("Pending");
     valid.current!.focus();
     disabled.current!.focus();
-    expect(scene.operations.filter((op) => op.field === "gainFocus")).toEqual([]);
+    const node = [...scene.nodes.values()].find((node) => node.fields.id === "valid")!;
+    const requests = () =>
+      scene.operations.filter((op) => op.field === "gainFocus").map((op) => op.node);
+    // The direct engine can send the eligible request as soon as the label is on screen.
+    expect(requests()).toEqual(process.env.RNR_TEST_ENGINE === "direct" ? [node.id] : []);
     release();
     await settle(root);
-    const node = [...scene.nodes.values()].find((node) => node.fields.id === "valid")!;
-    expect(scene.operations.filter((op) => op.field === "gainFocus").map((op) => op.node)).toEqual([
-      node.id,
-    ]);
+    expect(requests()).toEqual([node.id]);
     expect(input.focusedID).toBe(null);
   } finally {
     release();
@@ -399,3 +400,35 @@ it.each(["self", "ancestor"] as const)(
     expect(scene.listenerCount).toBe(0);
   },
 );
+
+it("can render a replacement from onPressOut when a commit hides the held target", async () => {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
+  const cancel = vi.fn(() => root.render(createElement(Pressable, { nativeID: "replacement" })));
+  const render = (hidden: boolean) =>
+    root.render(
+      createElement(Pressable, {
+        nativeID: "held",
+        style: { display: hidden ? "none" : "flex" },
+        onPressOut: cancel,
+      }),
+    );
+  try {
+    render(false);
+    await settle(root);
+    input.observeFocus("held", true);
+    input.dispatch({ key: "select", phase: "down" });
+    render(true);
+    await settle(root);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(input.isTargetEnabled("replacement")).toBe(true);
+    expect(input.isTargetEnabled("held")).toBe(false);
+    expect(
+      [...scene.nodes.values()].filter((node) => node.fields.id === "replacement"),
+    ).toHaveLength(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});

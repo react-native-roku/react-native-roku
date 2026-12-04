@@ -101,7 +101,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const props = node.props.layout;
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
-  if (typeof focusable === "boolean") geometry.focusable = focusable;
+  if (typeof focusable === "boolean")
+    geometry.focusable = focusable && !node.modalBlocked && !node.covered && !node.hidden;
   const resolution = node.scene.options.uiResolution;
   const mode = node.props.fields?.loadDisplayMode;
   const sizedImage =
@@ -136,7 +137,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   }
   node.baseTranslation = geometry.translation;
   const scroll = props?.scrollTranslation;
-  if (scroll && (scroll[0] || scroll[1])) {
+  if (!node.scrollByYoga && scroll && (scroll[0] || scroll[1])) {
     const offset = geometry.translation as number[];
     geometry.translation = [
       offset[0] + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),
@@ -178,7 +179,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
       const value = source[key],
         before = node.applied[key];
-      if (Object.is(before, value)) continue;
+      if (Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
       let snapshot = value;
       if (value && typeof value === "object") {
         if (pass === 1 || key === "effect" || key === "content") {
@@ -209,6 +210,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   for (const key in node.applied)
     if (!(key in geometry) && !(authored && key in authored))
       changes.push({ key, value: null, remove: true });
+  if (node.uncertainFields)
+    for (const key of node.uncertainFields) {
+      if (!(key in geometry) && !(authored && key in authored) && !(key in node.applied))
+        changes.push({ key, value: null, remove: true });
+    }
+  if (node.earlyFields) {
+    let keep = 0;
+    for (const change of changes) if (!node.earlyFields.has(change.key)) changes[keep++] = change;
+    changes.length = keep;
+  }
   // The shadow port retains the foreground fields as they are issued. Establish
   // the sibling before writing the foreground font, transform or label geometry.
   if (authored?.rnrTextShadow) {

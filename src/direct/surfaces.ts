@@ -71,7 +71,7 @@ export function relativeSpace(node: Element, fields: Record<string, SceneValue>)
     const rect = at.layout?.rect ?? (at.layoutOwner?.rect && paintRect(at, at.layoutOwner.rect));
     if (!rect) continue;
     const transform = styleTransformFields(at.style, rect);
-    const scroll = at.props.layout?.scrollTranslation;
+    const scroll = at.scrollByYoga ? undefined : at.props.layout?.scrollTranslation;
     const base = transform?.translation as number[] | undefined;
     const local = Object.assign({}, transform, {
       translation: [

@@ -94,6 +94,10 @@ export function createLabelPrefetch<Geometry extends CommittedGeometry>(
     cancel,
     /** Start again after input, a commit or an observation, from a quiet state. */
     schedule() {
+      RNR_DIRECT: if ((committed as { focusTitleCount?: number }).focusTitleCount === 0) {
+        if (timer !== undefined) cancel();
+        return;
+      }
       cancel();
       const source = options.input?.focusedID;
       if (lifetime.retired || !source) return;

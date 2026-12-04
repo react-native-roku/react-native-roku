@@ -43,6 +43,9 @@ export class Element implements SceneTreeElement {
   attached = false;
   coverEpoch = -1;
   coveredAncestor?: Element;
+  scrollLayers?: Set<Element>;
+  scrollPath?: Element[];
+  scrollByYoga?: boolean;
   covered = false;
   covering = false;
   heldFlags = 0;
@@ -81,6 +84,10 @@ export class Element implements SceneTreeElement {
   wantedFont?: SharedFont;
   ownedFont?: SharedFont;
   placementID?: string;
+  modalBlocked?: boolean;
+  earlyBase?: Record<string, SceneValue>;
+  earlyFields?: Set<string>;
+  uncertainFields?: Set<string>;
   baseTranslation?: SceneValue;
   logicalTextFields?: SceneFields;
   readonly applied: Record<string, SceneValue> = Object.create(null);
