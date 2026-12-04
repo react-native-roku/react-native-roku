@@ -57,6 +57,24 @@ export class DirectScene {
     this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
   }
 
+  private fontRefreshQueued = false;
+  invalidateDrawingFont(node: Element) {
+    this.mark(node, FIELDS | TEXT);
+    if (this.fontRefreshQueued) return;
+    this.fontRefreshQueued = true;
+    // A synchronous render may have already replaced every invalidated handle.
+    queueMicrotask(() => {
+      this.fontRefreshQueued = false;
+      if (!this.dirty.length || this.commitPending || this.issuing) return;
+      try {
+        this.flush();
+      } catch (cause) {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        this.error = error;
+        if (this.options.onError?.(error, "recoverable") === true) this.error = undefined;
+      }
+    });
+  }
   mark(node: Element, flags: number) {
     if (!node.attached) return;
     if (!node.flags) this.dirty.push(node);

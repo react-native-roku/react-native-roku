@@ -76,8 +76,11 @@ export interface TextMetricProvider {
   ): import("../scene/sceneGraph.types").SceneNodeRef | undefined;
   fontFamily?(style: LayoutStyle): string;
   fontAsset?(style: LayoutStyle): string;
-  /** Preview hosts register the asset used by a native Label and repaint on load. */
-  observeLabelFont?(ref: import("../scene/sceneGraph.types").SceneNodeRef): () => void;
+  /** Observe a drawing Font for the lifetime of its native Labels. A host may signal loss after resume. */
+  observeLabelFont?(
+    ref: import("../scene/sceneGraph.types").SceneNodeRef,
+    invalidate: () => void,
+  ): () => void;
   dispose?(): void;
 }
 

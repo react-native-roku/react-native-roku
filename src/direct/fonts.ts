@@ -12,8 +12,8 @@ interface SharedFont {
   ref?: SceneNodeRef;
   attached?: boolean;
   configured?: boolean;
-  users: number;
-  releasePreview?: () => void;
+  labels: Set<Element>;
+  releaseObservation?: () => void;
 }
 
 function estimated(size: number): TextMetrics {
@@ -96,7 +96,7 @@ export class DirectFonts implements TextMetricProvider {
     const key = uri + "\0" + size;
     let font = this.shared.get(key);
     if (!font) {
-      font = { key, uri, size, users: 0 };
+      font = { key, uri, size, labels: new Set() };
       this.shared.set(key, font);
       this.unused.add(font);
     }
@@ -114,7 +114,11 @@ export class DirectFonts implements TextMetricProvider {
     if (!font.configured) {
       port.set(ref, "uri", font.uri);
       port.set(ref, "size", font.size);
-      font.releasePreview = this.source.observeLabelFont?.(ref);
+      font.releaseObservation = this.source.observeLabelFont?.(ref, () => {
+        if (this.shared.get(font.key) !== font) return;
+        this.shared.delete(font.key);
+        for (const label of font.labels) label.scene.invalidateDrawingFont(label);
+      });
       font.configured = true;
     }
     return ref;
@@ -124,11 +128,14 @@ export class DirectFonts implements TextMetricProvider {
     const old = node.ownedFont;
     if (old === font) return;
     if (font) {
-      font.users++;
+      font.labels.add(node);
       this.unused.delete(font);
     }
     node.ownedFont = font;
-    if (old && --old.users === 0) this.unused.add(old);
+    if (old) {
+      old.labels.delete(node);
+      if (!old.labels.size) this.unused.add(old);
+    }
   }
 
   releaseUnused() {
@@ -138,8 +145,8 @@ export class DirectFonts implements TextMetricProvider {
         this.port.remove(this.port.root, font.ref);
         font.ref = undefined;
       }
-      font.releasePreview?.();
-      this.shared.delete(font.key);
+      font.releaseObservation?.();
+      if (this.shared.get(font.key) === font) this.shared.delete(font.key);
       this.unused.delete(font);
     }
   }
