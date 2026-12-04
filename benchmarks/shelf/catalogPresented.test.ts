@@ -113,6 +113,17 @@ async function journey(Screen: ComponentType, idle = false) {
   await text.prepare({ fontSize: 20 });
   const root = createNativeRoot(scene, {
     viewport,
+    packagedFontMetrics: {
+      Inter: {
+        units: 100,
+        ascent: 100,
+        descent: -30,
+        gap: 0,
+        missing: 52,
+        ascii: String.fromCharCode(52).repeat(128),
+        ranges: [],
+      },
+    },
     input,
     text,
     onError(error) {
@@ -314,7 +325,9 @@ it("lays the neighbours' titles out in idle time so no key lays one out", async 
     }
     // Prefetching laid the long titles out in idle time.
     expect(prefetched.reduce((total, { idle }) => total + idle!.textLayouts, 0)).toBeGreaterThan(0);
-    expect(prefetched.reduce((total, { idle }) => total + idle!.widthReads, 0)).toBeGreaterThan(0);
+    const idleReads = prefetched.reduce((total, { idle }) => total + idle!.widthReads, 0);
+    if (process.env.RNR_TEST_ENGINE === "direct") expect(idleReads).toBe(0);
+    else expect(idleReads).toBeGreaterThan(0);
     // Without idle time, a first visit to a long title laid it out at key time.
     expect(unprefetched.some(({ key }) => key.textLayouts > 0)).toBe(true);
   } finally {

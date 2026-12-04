@@ -99,7 +99,7 @@ export class DirectScene {
   beforeIssue?: (nodes: readonly Element[]) => void;
   beforeRemoval?: () => void;
   beforeFields?: (dirty: readonly Element[], removed: readonly Element[]) => void;
-  published?: (dirty: readonly Element[], removed: readonly Element[]) => void;
+  published?: (dirty: readonly Element[], removed: readonly Element[]) => void | (() => void);
   constructor(
     readonly port: SceneGraphPort,
     readonly options: NativeRootOptions,
@@ -745,7 +745,7 @@ export class DirectScene {
         this.lastSolves,
         this.layout.measures - measures,
       );
-    this.published?.(this.dirty, this.retiring);
+    const afterPublication = this.published?.(this.dirty, this.retiring);
     for (const node of this.dirty) {
       if (node.attached && node.ref && node.systemFit && !node.systemFit.started)
         startSystemFit(node, node.systemFit);
@@ -763,6 +763,9 @@ export class DirectScene {
       this.retiring.length =
       this.orders.length =
         0;
+    // Releasing a held press can run user code and synchronously render again.
+    // The new commit must begin with empty work lists and the current placements.
+    afterPublication?.();
   }
 
   private issue() {

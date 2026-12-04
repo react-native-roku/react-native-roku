@@ -442,14 +442,21 @@ it("keeps the visible tab bar navigable while an incoming preferred card waits f
     root.render(screen(true));
     for (let i = 0; !releaseRaster && i < 20; i++) await new Promise((done) => setTimeout(done, 1));
     expect(releaseRaster).toBeDefined();
+    const direct = process.env.RNR_TEST_ENGINE === "direct";
+    if (direct) {
+      expect(requests()).toEqual(["live-tv", "library"]);
+      expect([...scene.nodes.values()].some((node) => node.fields.text === "Library")).toBe(true);
+      expect(input.focusedID).toBe("live-tv");
+    }
+    const expected = direct ? ["live-tv", "library", "home"] : ["live-tv", "home"];
     input.dispatch({ key: "left", phase: "down" });
     input.dispatch({ key: "left", phase: "up" });
-    expect(requests()).toEqual(["live-tv", "home"]);
+    expect(requests()).toEqual(expected);
     input.observeFocus("home", true);
     releaseRaster?.();
     await root.whenCommitted();
     // The older, speculative programmatic request cannot reclaim the user's destination.
-    expect(requests()).toEqual(["live-tv", "home"]);
+    expect(requests()).toEqual(expected);
   } finally {
     releaseRaster?.();
     root.unmount();

@@ -103,10 +103,13 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   };
   scene.beforeRemoval = () => focus.handover(pendingFocus);
   scene.beforeFields = (nodes, removed) => committed.reserve(nodes, removed);
+  const reconcileInput = options.input?.reconcileTargets.bind(options.input);
   scene.published = (nodes, removed) => {
+    let reconcile: typeof reconcileInput;
     const callbacks = committed.publish(nodes, removed);
     if (nodes.length || removed.length) {
       lifetime.publication++;
+      if (committed.eligibilityChanged) reconcile = reconcileInput;
       if (committed.navigationChanged) focus.placementsChanged();
       focus.retryDeferred();
     } else focus.renderSettled();
@@ -115,6 +118,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         if (!lifetime.retired) root.runSync(() => committed.deliver(callbacks));
       });
     lab?.();
+    return reconcile;
   };
   const write = (node: FieldTarget, key: string, value: SceneValue) => {
     if (!node.ref || Object.is(value, node.applied[key])) return;
@@ -130,7 +134,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       key === "scaleRotateCenter" ||
       key === "focusable"
     )
-      committed.presentationChanged(node instanceof CornerMask ? node.owner : node);
+      committed.presentationChanged(
+        node instanceof CornerMask ? node.owner : node,
+        (key === "visible" || key === "focusable") && value === false,
+      );
   };
   const previews = new DirectFocusPresentation(
     scene,

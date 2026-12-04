@@ -44,12 +44,13 @@ const initialState = (): PlacementState => ({
 
 const noGuides = new Map<string, never>();
 
-function sameRect(a: LayoutRect | undefined, b: LayoutRect) {
-  return !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+function sameRect(a: LayoutRect, b: LayoutRect) {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 export class DirectPlacements implements PlacementRegistry {
   private epoch = 0;
   navigationChanged = false;
+  eligibilityChanged = false;
   private nextOrder = 0;
   private readonly modalScopes = new Set<PlacedElement>();
   private readonly focusableNodes = new Set<PlacedElement>();
@@ -109,10 +110,12 @@ export class DirectPlacements implements PlacementRegistry {
     return best;
   }
   private presentedGeometry = false;
-  presentationChanged(node: PlacedElement) {
+  private presentedIneligible = false;
+  presentationChanged(node: PlacedElement, ineligible = false) {
     if (!node.publishedPlacement) return;
     node.publishedPlacement.worldDirty = true;
     this.presentedGeometry = true;
+    this.presentedIneligible ||= ineligible;
   }
   readonly removedIDs = new Set<string>();
   private readonly ids = new Map<string, PlacedElement>();
@@ -354,6 +357,7 @@ export class DirectPlacements implements PlacementRegistry {
       this.activeModal = active;
       this.modalVersion++;
       this.presentedGeometry = true;
+      this.presentedIneligible ||= active !== undefined;
     }
     // An ownership or ancestry change can move existing controls across the
     // scope. Otherwise only newly eligible or edited controls need a fence.
@@ -375,6 +379,8 @@ export class DirectPlacements implements PlacementRegistry {
     this.navigationChanged =
       this.presentedGeometry || retired.some((node) => node.publishedPlacement?.id !== undefined);
     this.presentedGeometry = false;
+    this.eligibilityChanged = this.presentedIneligible;
+    this.presentedIneligible = false;
     this.epoch++;
     this.walk = this.geometry();
     for (const node of retired) {
@@ -393,11 +399,18 @@ export class DirectPlacements implements PlacementRegistry {
       if (!!old?.focusPresentation?.label !== !!p?.focusPresentation?.label)
         this.focusTitleCount += p?.focusPresentation?.label ? 1 : -1;
       const changedBox =
-        state.solved !== node.rect && (!node.rect || !sameRect(state.solved, node.rect));
+        state.solved !== node.rect &&
+        (!state.solved || !node.rect || !sameRect(state.solved, node.rect));
       let changedSpace = state.parent !== node.parent || state.id !== id;
+      // Registration cleanup already retires presses and requests on unmount.
+      // A surviving control can also lose admission through its own fields or a
+      // hidden/reparented ancestor. Only those publications need an input check.
+      if (state.parent && changedSpace) this.eligibilityChanged = true;
       let changedEligibility = false;
       if (!changedSpace && node.pendingFields) {
-        for (const { key } of node.pendingFields) {
+        for (const { key, value } of node.pendingFields) {
+          if (state.parent && (key === "focusable" || key === "visible") && value === false)
+            this.eligibilityChanged = true;
           if (key === "focusable") changedEligibility = true;
           else if (
             key === "visible" ||
@@ -407,7 +420,6 @@ export class DirectPlacements implements PlacementRegistry {
             key === "scaleRotateCenter"
           ) {
             changedSpace = true;
-            break;
           }
         }
       }
@@ -458,7 +470,11 @@ export class DirectPlacements implements PlacementRegistry {
               height: r.height,
             }
           : r;
-      if (p?.onLayout && state.local && !sameRect(state.delivered, state.local))
+      if (
+        p?.onLayout &&
+        state.local &&
+        (!state.delivered || !sameRect(state.delivered, state.local))
+      )
         callbacks.push(node);
     }
     return callbacks;
@@ -469,7 +485,13 @@ export class DirectPlacements implements PlacementRegistry {
       const state = this.resolve(node),
         rect = state.local,
         callback = node.props.layout?.onLayout;
-      if (!rect || !callback || !state.shown || sameRect(state.delivered, rect)) continue;
+      if (
+        !rect ||
+        !callback ||
+        !state.shown ||
+        (state.delivered && sameRect(state.delivered, rect))
+      )
+        continue;
       state.delivered = rect;
       const failure = () =>
         warnOnce(

@@ -101,7 +101,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const props = node.props.layout;
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
-  if (typeof focusable === "boolean") geometry.focusable = focusable && !node.modalBlocked;
+  if (typeof focusable === "boolean")
+    geometry.focusable = focusable && !node.modalBlocked && !node.covered && !node.hidden;
   const resolution = node.scene.options.uiResolution;
   const mode = node.props.fields?.loadDisplayMode;
   const sizedImage =
