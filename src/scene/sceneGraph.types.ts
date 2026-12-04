@@ -21,6 +21,8 @@ export interface SceneGraphPort {
   /** A Label with an optional decoded bitmap in the same layout and focus box. */
   createBitmapLabel?(): SceneNodeRef;
   set(node: SceneNodeRef, field: string, value: SceneValue): void;
+  /** A composed mask's previously hidden content has become visible. */
+  requestMaskRepaint?(isVisible: () => boolean): void;
   /** Seek a paused Audio node without starting playback. Ports without it set `seek`. */
   setPausedAudioSeek?(node: SceneNodeRef, seconds: number): void;
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void;

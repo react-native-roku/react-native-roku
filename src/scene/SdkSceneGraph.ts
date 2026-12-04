@@ -53,6 +53,7 @@ const clearedDefaults: ReadonlyMap<string, SceneValue> = new Map<string, SceneVa
 
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
+  requestMaskRepaint?: SceneGraphPort["requestMaskRepaint"];
   readonly root: SceneNodeRef;
   private nextId = 0;
   private readonly nativeNodes = new Map<SceneNodeRef, DomNode>();

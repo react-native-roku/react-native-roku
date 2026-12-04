@@ -28,6 +28,7 @@ import { startBitmap, retireBitmap, startSystemFit, issueHeldBitmap } from "./sl
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
+import { MaskRepaint } from "./maskRepaint";
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
@@ -106,6 +107,7 @@ export class DirectScene {
   private readonly creating: Element[] = [];
   private readonly retiring: Element[] = [];
   private stopping?: Element[];
+  private readonly maskRepaint?: MaskRepaint;
   visits = 0;
   writes = 0;
   lastSolves = 0;
@@ -142,6 +144,7 @@ export class DirectScene {
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
+    if (port.requestMaskRepaint) this.maskRepaint = new MaskRepaint(this.root);
     if (!options.text.fontAsset) this.labelsWithExternalMetrics = new Set();
     this.fonts = new DirectFonts(
       options.text,
@@ -864,6 +867,7 @@ export class DirectScene {
   }
 
   private issue() {
+    const repaint = this.maskRepaint;
     for (const node of this.creating) {
       node.ref =
         node.props.layout?.textRaster && this.port.createBitmapLabel
@@ -904,10 +908,13 @@ export class DirectScene {
         if (field !== undefined) (node.uncertainFields ??= new Set()).add(field);
         throw error;
       }
+      if (repaint && (node.maskPaint || node.props.layout?.maskReadiness === true))
+        repaint.sync(node);
     }
     for (const { parent, node, before } of this.orders) {
       if (!node.ref || !parent.ref) continue;
       this.port.insert(parent.compact?.content ?? parent.ref, node.ref, before?.ref ?? undefined);
+      if (node.maskPaint) repaint?.move(node, parent);
       node.nativeParent = parent;
     }
     for (const parent of this.dirty)
@@ -928,6 +935,7 @@ export class DirectScene {
     for (const node of this.removed)
       if (!node.attached && node.nativeParent?.ref && node.ref) {
         this.port.remove(node.nativeParent.compact?.content ?? node.nativeParent.ref, node.ref);
+        if (node.maskPaint) repaint?.move(node);
         node.nativeParent = undefined;
       }
     for (const node of this.retiring) {
@@ -936,5 +944,6 @@ export class DirectScene {
     }
     this.fonts.releaseUnused();
     this.releaseRetiredLeases();
+    repaint?.finish(this.port);
   }
 }

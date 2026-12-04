@@ -92,3 +92,16 @@ test("selects one native engine before esbuild and Metro collect dependencies", 
     assert.match(path, enabled ? /src[/\\]direct[/\\]index\.ts$/ : /nativeRootEngine\.ts$/);
   }
 });
+
+test("can disable the direct mask repaint without affecting the planned build", () => {
+  const environment = { RNR_DISABLE_MASK_REPAINT: "1" };
+  assert.equal(
+    performanceDefines({}, undefined, environment).__RNR_DISABLE_MASK_REPAINT__,
+    undefined,
+  );
+  assert.equal(
+    performanceDefines({ experiments: ["direct-commit"] }, undefined, environment)
+      .__RNR_DISABLE_MASK_REPAINT__,
+    "true",
+  );
+});

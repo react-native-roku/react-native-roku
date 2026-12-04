@@ -1,4 +1,6 @@
 declare const __RNR_PERF_TRACE__: boolean;
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+declare const __RNR_DISABLE_MASK_REPAINT__: boolean;
 import { KeyHandler } from "@roku-sdk/components";
 import { classicKeyHandlerFields } from "./classicKeyHandler";
 import {
@@ -25,6 +27,7 @@ import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 import { SdkSceneGraph } from "./SdkSceneGraph";
+import { createRenderPulse } from "./renderPulse";
 import { SdkTextMetrics } from "./SdkTextMetrics";
 import { resolveUiResolution } from "./uiResolution";
 import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
@@ -144,6 +147,22 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       log();
     }
   };
+  let renderPulse: ReturnType<typeof createRenderPulse> | undefined;
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__
+  ) {
+    renderPulse = createRenderPulse(
+      (colour) => scene.batch(() => tmTransaction.setProperty(launchFrame, "color", colour)),
+      (error) => report(error, "startup"),
+      (phase, count) => {
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          console.log("RNR_MASK_REPAINT " + phase + " " + count + " " + Date.now());
+      },
+    );
+    if (typeof __RNR_DISABLE_MASK_REPAINT__ === "undefined" || !__RNR_DISABLE_MASK_REPAINT__)
+      scene.requestMaskRepaint = renderPulse.afterMaskReveal;
+  }
   const publish = (snapshot: Partial<SystemSnapshot>) => {
     if (snapshot.appState && snapshot.appState !== "active") resetKeys();
     if (snapshot.appState && snapshot.appState !== "active") textEntry.dismiss();
@@ -209,6 +228,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const dispose = () =>
     (disposal ??= (async () => {
       disposed = true;
+      RNR_DIRECT: renderPulse?.close();
       const failures: unknown[] = [];
       const attempt = (work: () => void) => {
         try {
@@ -369,6 +389,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
               getSignalBeacon().signal("AppLaunchComplete");
               if (atCommit || disposed) return;
               // Released later: make sure a render pass follows the signal.
+              RNR_DIRECT: if (renderPulse) {
+                renderPulse.now();
+                return;
+              }
               scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
               setTimeout(() => {
                 if (disposed) return;

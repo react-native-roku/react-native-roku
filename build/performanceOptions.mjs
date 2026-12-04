@@ -25,10 +25,17 @@ export function environmentPerformanceOptions(environment = process.env) {
   });
 }
 
-export function performanceDefines(options, supported = experimentNames) {
+export function performanceDefines(
+  options,
+  supported = experimentNames,
+  environment = process.env,
+) {
   const { experiments, perfTrace } = performanceOptions(options, supported);
   return {
     __RNR_PERF_TRACE__: JSON.stringify(perfTrace),
+    ...(experiments.includes("direct-commit") && environment.RNR_DISABLE_MASK_REPAINT === "1"
+      ? { __RNR_DISABLE_MASK_REPAINT__: "true" }
+      : {}),
     ...Object.fromEntries(
       supported.map((name) => [
         "__RNR_EXPERIMENT_" + name.replaceAll("-", "_").toUpperCase() + "__",
