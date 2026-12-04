@@ -41,14 +41,16 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   }
   const space = 0x20;
   ascii[space] = labelAscii[space];
-  // Keep the native line's top and bottom on whole physical pixels. The
-  // extra edge pixel matches the SDK's measured Inter line boxes at both
-  // display densities. A Label can suppress a line if its box is shorter.
-  const lineHeight =
-    Math.ceil(face.ascent * scale) -
-    Math.floor(face.descent * scale) +
-    Math.ceil(face.gap * scale) +
-    1;
+  const ascent = face.ascent * scale;
+  const descent = face.descent * scale;
+  const gap = face.gap * scale;
+  const top = Math.ceil(ascent);
+  const bottom = Math.floor(descent);
+  const leading = Math.ceil(gap);
+  // Roku can suppress a line whose fractional font bounds land on the edge
+  // of its box. Inter needs the extra pixel. Integral bounds already fit.
+  const edge = top === ascent && bottom === descent && leading === gap ? 0 : 1;
+  const lineHeight = top - bottom + leading + edge;
   function widthOf(text: string, advances = ascii, bias = 0) {
     let width = 0;
     for (let i = 0; i < text.length; i++) {
