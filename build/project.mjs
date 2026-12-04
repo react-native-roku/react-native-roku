@@ -587,7 +587,9 @@ export async function prepareRokuProject(
   // The SDK stage resolves @roku-sdk/* from the generated host: give it react-native-roku's
   // own copies of what the application does not have.
   sdkToolchain.linkToolchain(root, outputDirectory);
-  prepareNativeComponents(generated);
+  prepareNativeComponents(generated, {
+    bitmapLabels: config.experiments.includes("direct-commit"),
+  });
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
       Object.entries(config.fonts.assets).map(([family, specifier]) => [
@@ -1029,7 +1031,7 @@ export async function buildRokuPreview(
   }
   const source = `${bootstrap}import {CanvasSceneGraph,createCanvasTextMetrics,createCanvasTextRaster,createCanvasTextEntry} from "react-native-roku/preview";import {NativeSystemState} from "react-native-roku/system";import {mountApplication} from ${JSON.stringify(resolve(generated, "application.mjs"))};
  const canvas=document.querySelector('canvas'),scene=new CanvasSceneGraph(canvas),text=createCanvasTextMetrics(scene,{defaultFamily:${JSON.stringify(config.fonts.defaultFamily)},assets:${JSON.stringify(fonts)},families:${JSON.stringify(result.fonts.families)}}),system=new NativeSystemState({appState:'active',reduceMotion:false,screenReader:false,colorScheme:'dark'});const errors=[];
- const keyboard=createCanvasTextEntry();const app=mountApplication({scene,text,system,${result.fontMetrics ? `packagedFontMetrics:${JSON.stringify(result.fontMetrics)},` : ""}textEntry:keyboard,textRaster:createCanvasTextRaster(scene,text),graphics:${JSON.stringify(graphics)},viewport:${JSON.stringify(config.viewport)},onError(error){errors.push(error.message);document.querySelector('#status').textContent=error.message;}});
+ const keyboard=createCanvasTextEntry();const app=mountApplication({scene,text,system,${result.fontMetrics ? `packagedFontMetrics:${JSON.stringify(result.fontMetrics)},` : ""}textEntry:keyboard,textRaster:createCanvasTextRaster(scene,text${result.fontMetrics ? ",true" : ""}),graphics:${JSON.stringify(graphics)},viewport:${JSON.stringify(config.viewport)},onError(error){errors.push(error.message);document.querySelector('#status').textContent=error.message;}});
  globalThis.__RNR_ROKU_REFRESH__?.setApplication(app,()=>{document.querySelector('#status').textContent='Host preview · focus observations are fixtures · device qualification pending';});
  const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'select',Escape:'back'},keys=[];for(const type of ['keydown','keyup']){const handler=event=>{const key=map[event.key];if(key&&!stopped&&!keyboard.isOpen()){event.preventDefault();app.remote({key,phase:type==='keyup'?'up':event.repeat?'repeat':'down'});}};keys.push([type,handler]);document.addEventListener(type,handler);}
  let stopped=false,frame,seen=-1;function observe(){if(stopped)return;const id=scene.focusRequests.at(-1);if(id&&seen!==scene.focusRequestSequence){const node=[...scene.nodes.values()].find(value=>value.fields.id===id);if(node){seen=scene.focusRequestSequence;scene.emit(node,'focusedChild',id);}}frame=requestAnimationFrame(observe);}observe();

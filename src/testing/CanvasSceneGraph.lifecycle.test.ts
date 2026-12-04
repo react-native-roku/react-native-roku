@@ -142,3 +142,40 @@ it("clears empty Poster and mask sources without starting replacement decoders",
     f.dispose();
   }
 });
+
+it("decodes a bitmap on the existing Label and leaves the fallback available after failure", async () => {
+  const f = fixture();
+  const label = f.scene.createBitmapLabel();
+  f.scene.insert(f.parent, label);
+  f.scene.set(label, "text", "Deadline");
+  const observe = vi.fn();
+  const unsubscribe = f.scene.subscribe(label, "loadStatus", observe);
+  const request = (uri: string) =>
+    f.scene.set(label, "rnrBitmap", { uri, width: 32, height: 10, x: -2, y: -1 });
+  try {
+    request("fixture:/old");
+    const stale = f.bitmaps[0].onload!;
+    request("fixture:/current");
+    stale();
+    f.bitmaps[1].onerror!();
+    await Promise.resolve();
+    expect(observe.mock.calls).toEqual([["failed"]]);
+    expect(label.fields.text).toBe("Deadline");
+    expect(f.scene.imageDiagnostics()).toMatchObject([
+      { id: label.id, uri: "fixture:/current", status: "failed" },
+    ]);
+    request("data:image/png;base64,Zm9v");
+    f.bitmaps[2].onload!();
+    await Promise.resolve();
+    expect(observe.mock.calls).toEqual([["failed"], ["ready"]]);
+    expect(f.scene.imageDiagnostics()).toMatchObject([
+      { id: label.id, uri: "data:image/[generated raster]", status: "ready" },
+    ]);
+    f.scene.set(label, "rnrBitmap", {});
+    expect(f.scene.imageDiagnostics()).toEqual([]);
+    expect(label.fields.text).toBe("Deadline");
+  } finally {
+    unsubscribe();
+    f.dispose();
+  }
+});
