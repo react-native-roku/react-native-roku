@@ -77,12 +77,6 @@
       "retains raster leases on the stable path and retires superseded asynchronous preparation"
     ]
   },
-  "src/react-native/inFlightCommits.test.ts": {
-    "reason": "Uses the planned preparation window to compare superseded commits and asserts planned field statistics."
-  },
-  "src/react-native/incrementalCommit.test.ts": {
-    "reason": "Compares the planned retained and forced-full render paths and asserts sparse-plan counts."
-  },
   "src/react-native/incrementalEfficiency.test.ts": {
     "reason": "Asserts planned sparse field and layout work counts."
   },
