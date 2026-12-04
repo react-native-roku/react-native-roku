@@ -13,6 +13,7 @@ const rootEntry = fileURLToPath(new URL("./src/react-native/nativeRootEngine.ts"
 const directRoot = fileURLToPath(new URL("./src/direct/index.ts", import.meta.url));
 
 export default defineConfig({
+  define: engine === "direct" ? { __RNR_EXPERIMENT_DIRECT_COMMIT__: "true" } : {},
   plugins: [
     {
       name: "native-root-under-test",

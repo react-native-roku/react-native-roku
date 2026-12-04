@@ -63,8 +63,21 @@ export interface NativeTextLayout {
   readonly plainInlineText?: boolean;
 }
 
+/** Renderer-owned native resources of a direct rounded paint input. */
+export type CompactPaint =
+  | { readonly kind: "border"; readonly color: string }
+  | { readonly kind: "surface"; readonly color: string; readonly fill: string }
+  | {
+      readonly kind: "corners";
+      readonly corners: readonly [string, string, string, string];
+      readonly enabled: boolean;
+      readonly ready: boolean;
+      readonly observe: (corner: number, axis: "width" | "height", value: unknown) => void;
+    };
+
 /** Paint that follows its parent's rectangle instead of taking part in layout. */
 export interface NativeDecorationLayout {
+  readonly compactPaint?: CompactPaint;
   /** Bound a fitted image decode to its layout box and the root viewport. */
   readonly limitImageDecode?: boolean;
   /** A background or surface fills the parent, an edge draws one side, and vector paint has fixed SVG coordinates. */

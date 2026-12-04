@@ -1,4 +1,5 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
+import { inlineTextRuns, type InlineTextRun } from "../layout/inlineText";
 import type { MeasuredLabel } from "../layout/nativeNodeFields";
 import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
 import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
@@ -23,6 +24,7 @@ export interface TextChild {
 }
 export interface FieldChange {
   key: string;
+  reference?: Element;
   value: SceneValue;
   remove: boolean;
 }
@@ -39,6 +41,15 @@ export class Element implements SceneTreeElement {
   nativeIndex = -1;
   flags = 0;
   attached = false;
+  coverEpoch = -1;
+  coveredAncestor?: Element;
+  covered = false;
+  covering = false;
+  heldFlags = 0;
+  heldBy?: Element;
+  heldNodes?: Set<Element>;
+  heldRemovals?: Set<Element>;
+  lastVisibleRect?: LayoutRect;
   hidden = false;
   layout?: OwnedLayout;
   layoutOwner?: Element;
@@ -49,7 +60,24 @@ export class Element implements SceneTreeElement {
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture = null;
   measured?: MeasuredLabel;
-  systemFit?: import("./systemLabel").SystemFit;
+  bitmap?: import("./slots").BitmapSlot;
+  rasterRevision = 0;
+  private inlineInk?: { revision: number; runs: InlineTextRun[]; text: string };
+  rasterContent() {
+    if (this.inlineInk?.revision === this.rasterRevision) return this.inlineInk;
+    const runs = inlineTextRuns(this);
+    return (this.inlineInk = {
+      revision: this.rasterRevision,
+      runs,
+      text: runs.map((run) => run.text).join(""),
+    });
+  }
+  compact?: import("./compactPaint").PaintResources;
+  relativeMasks?: Set<Element>;
+  maskPath?: Element[];
+  maskShape?: readonly number[];
+  fallbackStyle?: LayoutStyle;
+  systemFit?: import("./slots").SystemFit;
   wantedFont?: SharedFont;
   ownedFont?: SharedFont;
   placementID?: string;
@@ -78,11 +106,9 @@ export class Element implements SceneTreeElement {
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
     this.nativeType =
-      type === "maskGroup"
-        ? "group"
-        : props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
-          ? "label"
-          : type;
+      props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
+        ? "label"
+        : type;
     if (this.nativeType === "label") {
       if (type === "label") this.labelView = this;
       else this.labelView = Object.assign(Object.create(this), { type: "label" });

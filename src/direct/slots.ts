@@ -1,0 +1,280 @@
+import { acquireRaster, warnRasterFallback } from "../graphics/acquireRaster";
+import { roundedMask } from "../graphics/surfaces";
+import type { TextRasterLease } from "../graphics/textRaster.types";
+import type { LayoutStyle } from "../layout/flexLayout";
+import { fitSystemLabels, type SystemLabelPaint } from "../react-native/root/systemLabel";
+import type { SceneValue } from "../scene/sceneGraph.types";
+import type { Element } from "./node";
+
+type Fields = Record<string, SceneValue>;
+const fitKeys = [
+  "width",
+  "height",
+  "lineSpacing",
+  "scale",
+  "clippingRect",
+  "scaleRotateCenter",
+  "translation",
+] as const;
+export interface SystemFit {
+  input: Fields;
+  paint: SystemLabelPaint;
+  started: boolean;
+  corrections?: Fields;
+}
+
+function equal(a: SceneValue | undefined, b: SceneValue | undefined) {
+  return (
+    a === b ||
+    (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]))
+  );
+}
+
+/** A late fit changes only paint. Placement and Yoga retain the design box. */
+export function prepareSystemFit(node: Element, fields: Fields) {
+  const font = fields.font;
+  const text = fields.text;
+  const lineHeight = node.measured?.lineHeight;
+  if (
+    typeof font !== "string" ||
+    !node.scene.options.text.measureSystemLabels ||
+    typeof text !== "string" ||
+    !text ||
+    !lineHeight ||
+    fields.visible === false
+  ) {
+    node.systemFit = undefined;
+    return;
+  }
+  if (fields.numLines === 1) fields.wrap = false;
+  const previous = node.systemFit;
+  if (
+    previous &&
+    previous.paint.font === font &&
+    previous.paint.text === text &&
+    previous.paint.lineHeight === lineHeight &&
+    fitKeys.every((k) => equal(fields[k], previous.input[k]))
+  ) {
+    if (previous.corrections) Object.assign(fields, previous.corrections);
+    return;
+  }
+  const input: Fields = {};
+  for (const key of fitKeys) if (key in fields) input[key] = fields[key];
+  node.systemFit = {
+    input,
+    paint: { fields: Object.assign({}, input), font, text, lineHeight },
+    started: false,
+  };
+}
+
+export function startSystemFit(node: Element, fit: SystemFit) {
+  if (fit.started) return;
+  fit.started = true;
+  const ref = node.ref!;
+  void fitSystemLabels([fit.paint], node.scene.options.text.measureSystemLabels!)
+    .then(() => {
+      if (!node.attached || node.ref !== ref || node.systemFit !== fit) return;
+      const corrections: Fields = {};
+      for (const key of fitKeys) {
+        const next = fit.paint.fields[key];
+        if (!equal(next, fit.input[key])) corrections[key] = next;
+      }
+      const keys = Object.keys(corrections);
+      if (!keys.length) return;
+      if (node.scene.holdReply(node)) {
+        fit.corrections = corrections;
+        return;
+      }
+      node.scene.port.batch(() => {
+        for (const key of keys) {
+          node.scene.port.set(ref, key, corrections[key]);
+          node.applied[key] = corrections[key];
+        }
+      });
+      fit.corrections = corrections;
+    })
+    .catch((error) => {
+      if (node.attached && node.systemFit === fit)
+        node.scene.options.onError?.(error, "recoverable");
+    });
+}
+
+interface Slot {
+  readonly kind: "text" | "mask";
+  readonly width: number;
+  readonly height: number;
+  readonly input: unknown;
+  readonly run?: () => Promise<TextRasterLease>;
+  started?: boolean;
+  lease?: TextRasterLease;
+  field?: SceneValue;
+  held?: boolean;
+}
+
+function paintStyle(node: Element, style: LayoutStyle) {
+  const family = node.scene.options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault";
+  return style.fontFamily === family ? style : Object.assign({}, style, { fontFamily: family });
+}
+
+function retire(node: Element) {
+  const lease = node.bitmap?.lease;
+  if (lease) node.scene.releaseAfterIssue(lease);
+  node.bitmap = undefined;
+}
+
+export function retireBitmap(node: Element) {
+  if (node.bitmap) retire(node);
+}
+
+export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
+  const layout = node.props.layout!;
+  const provider = node.scene.options.textRaster;
+  const { width, height } = node.rect!;
+  const mask = !!layout.composedMask;
+  const kind = mask ? "mask" : "text";
+  if (width <= 0 || height <= 0) {
+    retireBitmap(node);
+    return;
+  }
+  let slot = node.bitmap;
+  // For a mask, readiness-only React updates preserve the shape. The key is
+  // generated only on changed dimensions or changed resolved radii.
+  const input = mask ? node.maskShape : node.rasterRevision;
+  if (
+    !slot ||
+    slot.width !== width ||
+    slot.height !== height ||
+    slot.input !== input ||
+    slot.kind !== kind
+  ) {
+    retireBitmap(node);
+    let run: Slot["run"];
+    if (mask && provider?.acquirePixels)
+      run = () => provider.acquirePixels!(roundedMask(layout.radiusStyle!, width, height));
+    else if (
+      !mask &&
+      provider &&
+      node.scene.port.createBitmapLabel &&
+      !node.scene.options.text.usesSystemFont?.()
+    )
+      run = textRequest(node, width, height);
+    slot = node.bitmap = { kind, width, height, input, run };
+  }
+  const key = mask ? "maskUri" : "rnrBitmap";
+  if (slot.field) fields[key] = slot.field;
+  else if (key in node.applied) fields[key] = mask ? "" : emptyBitmap;
+}
+
+const emptyBitmap = Object.freeze({});
+function textRequest(node: Element, width: number, height: number): Slot["run"] {
+  const provider = node.scene.options.textRaster!;
+  const fonts = node.scene.fonts;
+  if (node.props.layout?.inlineRaster) {
+    const runs = node.rasterContent().runs.map((run) => ({
+      text: run.text,
+      style: paintStyle(node, run.style),
+      metrics: fonts.metrics(run.style),
+    }));
+    return () => {
+      if (!provider.acquireInline) throw Error("Inline text rasterization is unavailable");
+      return provider.acquireInline({ runs, width, height });
+    };
+  }
+  const style = paintStyle(node, node.style);
+  const metrics = fonts.metrics(node.style);
+  const layout = node.measured!.layout;
+  return () => provider.acquire({ style, metrics, layout, width, height });
+}
+
+export function startBitmap(node: Element, slot: Slot) {
+  if (slot.started) return;
+  slot.started = true;
+  const ref = node.ref!;
+  const current = () => node.attached && node.ref === ref && node.bitmap === slot;
+  // Assigning the native drawing font can switch the provider to its system
+  // fallback between field preparation and the end of this batch.
+  if (
+    !slot.run ||
+    (slot.kind === "text" &&
+      typeof node.applied.font === "string" &&
+      node.scene.options.text.usesSystemFont?.())
+  ) {
+    // Let the owning component reveal its ordinary fallback after the commit.
+    queueMicrotask(() => {
+      if (!current()) return;
+      if (slot.kind === "mask") warnRasterFallback("mask");
+      node.props.layout?.onRasterFailure?.();
+    });
+    return;
+  }
+  void acquireRaster(
+    slot.kind,
+    slot.run,
+    current,
+    (lease) => {
+      if (!current()) {
+        node.scene.releaseLease(lease);
+        return;
+      }
+      const image = lease.image;
+      const mask = slot.kind === "mask";
+      const key = mask ? "maskUri" : "rnrBitmap";
+      const field = mask
+        ? image.uri
+        : {
+            uri: image.uri,
+            width: image.width,
+            height: image.height,
+            x: (image.offsetX ?? 0) - image.inset,
+            y: -image.inset,
+          };
+      if (node.scene.holdReply(node)) {
+        slot.lease = lease;
+        slot.field = field;
+        slot.held = true;
+        return;
+      }
+      try {
+        node.scene.port.batch(() => node.scene.port.set(ref, key, field));
+      } catch (error) {
+        node.scene.releaseLease(lease);
+        warnRasterFallback(slot.kind, error);
+        node.props.layout?.onRasterFailure?.();
+        return;
+      }
+      slot.lease = lease;
+      slot.field = node.applied[key] = field;
+      if (mask) node.props.layout?.onMaskBitmap?.(image.width, image.height);
+      else node.props.layout?.onRasterSource?.(image.uri);
+    },
+    () => node.props.layout?.onRasterFailure?.(),
+  ).catch((error) => {
+    if (!current()) return;
+    warnRasterFallback(slot.kind, error);
+    node.scene.options.onError?.(error, "recoverable");
+  });
+}
+/** A held reply is consumed in the reveal batch, after the new layout has
+ * either kept its slot or retired it in favour of newer content. */
+export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: SceneValue) {
+  const lease = slot.lease!;
+  try {
+    node.scene.port.set(node.ref!, key, value);
+  } catch (error) {
+    retireBitmap(node);
+    warnRasterFallback(slot.kind, error);
+    queueMicrotask(() => {
+      if (node.attached) node.props.layout?.onRasterFailure?.();
+    });
+    return false;
+  }
+  slot.held = false;
+  queueMicrotask(() => {
+    if (!node.attached || node.bitmap !== slot) return;
+    if (slot.kind === "mask")
+      node.props.layout?.onMaskBitmap?.(lease.image.width, lease.image.height);
+    else node.props.layout?.onRasterSource?.(lease.image.uri);
+  });
+  return true;
+}
+export type { Slot as BitmapSlot };

@@ -184,3 +184,24 @@ describe("rounded native surfaces and clipping", () => {
     expect(scene.nodes.size).toBe(1);
   });
 });
+
+it("fits oversized radii to the outer box before insetting the rounded border", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    text,
+    viewport: { width: 200, height: 100 },
+    graphics: { effects: true },
+  });
+  try {
+    root.render(
+      createElement(View, {
+        style: { width: 80, height: 40, borderWidth: 2, borderRadius: 24, backgroundColor: "red" },
+      }),
+    );
+    await root.whenCommitted();
+    const effect = [...scene.nodes.values()].find((node) => node.type === "effect");
+    expect(effect?.fields.borderRadius).toEqual([18, 18, 18, 18]);
+  } finally {
+    root.unmount();
+  }
+});

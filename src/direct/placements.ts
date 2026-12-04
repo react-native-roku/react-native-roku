@@ -95,7 +95,8 @@ export class DirectPlacements implements PlacementRegistry {
       state.shown =
         (above?.shown ?? true) &&
         !node.hidden &&
-        node.applied.visible !== false &&
+        (node.applied.visible !== false ||
+          (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
         state.layout?.style?.display !== "none";
       state.nearestID = state.id ?? above?.nearestID;
       state.worldVersion = this.epoch;
@@ -149,7 +150,7 @@ export class DirectPlacements implements PlacementRegistry {
     let visible = true,
       parentID: string | undefined;
     for (let at: Element | undefined = node; at; at = at.parent) {
-      if (at.hidden || at.applied.visible === false) visible = false;
+      if (at.hidden || at.applied.visible === false || at.compact?.gateHidden) visible = false;
       if (at !== node && parentID === undefined) parentID = at.placementID;
       chain.push(at);
     }
