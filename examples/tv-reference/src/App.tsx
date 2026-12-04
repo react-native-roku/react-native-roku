@@ -4,7 +4,7 @@ import { Detail } from "./Detail";
 import { Home } from "./Home";
 import type { Route } from "./NavRail";
 import { ProfilePicker } from "./ProfilePicker";
-import type { Item } from "./data";
+import type { CatalogRows, Item } from "./data";
 import { colors, size } from "./theme";
 
 /**
@@ -17,7 +17,14 @@ import { colors, size } from "./theme";
  */
 export default function App({
   shapes: Shapes,
-}: { readonly shapes?: ComponentType<{ readonly onExit: () => void }> } = {}) {
+  catalog,
+  advanceCatalog,
+}: {
+  readonly shapes?: ComponentType<{ readonly onExit: () => void }>;
+  /** A new cycle remounts Home and drives the same card, focus and detail paths. */
+  readonly catalog?: { readonly cycle: number; readonly rows: CatalogRows };
+  readonly advanceCatalog?: () => void;
+} = {}) {
   const [pickerOpen, setPickerOpen] = useState(true);
   const [shellMounted, setShellMounted] = useState(false);
   const [route, setRoute] = useState<Route | "shapes">("home");
@@ -29,11 +36,12 @@ export default function App({
         setPickerOpen(false);
         return;
       }
+      advanceCatalog?.();
       console.log("RNR_TV_SCREEN home");
       setShellMounted(true);
       setPickerOpen(false);
     },
-    [Shapes],
+    [Shapes, advanceCatalog],
   );
   const open = useCallback((item: Item) => {
     console.log(`RNR_TV_SCREEN detail ${item.id}`);
@@ -77,13 +85,21 @@ export default function App({
           }}
         >
           <Home
+            key={catalog?.cycle}
+            catalog={catalog?.rows}
             visible={!pickerOpen && !detail}
             route={route === "shapes" ? "home" : route}
             onSelectNav={selectNav}
             onOpen={open}
           />
           {detail ? (
-            <Detail key={detail.id} item={detail} onBack={closeDetail} onOpenRelated={open} />
+            <Detail
+              key={detail.id}
+              item={detail}
+              catalog={catalog?.rows}
+              onBack={closeDetail}
+              onOpenRelated={open}
+            />
           ) : null}
         </View>
       ) : null}

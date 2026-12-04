@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { BackHandler, Image, Modal, Pressable, Text, View } from "react-native";
 import { Row } from "./Row";
-import { cast, loadDetails, loadRelated, loadSupporting, type Item } from "./data";
+import {
+  cast,
+  loadDetails,
+  loadRelated,
+  loadSupporting,
+  type CatalogRows,
+  type Item,
+} from "./data";
 import { focusById, registerFocusable } from "./focusRegistry";
 import { useLoaded } from "./useLoaded";
 import { colors, size } from "./theme";
@@ -18,6 +25,7 @@ const buttonStyle = ({ focused }: { focused: boolean }) => ({
 
 type DetailProps = {
   readonly item: Item;
+  readonly catalog?: CatalogRows;
   readonly onBack: () => void;
   readonly onOpenRelated: (item: Item, from: string) => void;
 };
@@ -27,11 +35,11 @@ type DetailProps = {
  * cast, then a related row. The buttons are there from the first frame, so
  * focus is already on Play when the waves land.
  */
-export function Detail({ item, onBack, onOpenRelated }: DetailProps) {
+export function Detail({ item, catalog, onBack, onOpenRelated }: DetailProps) {
   const [showMore, setShowMore] = useState(false);
   const details = useLoaded(item.id, () => loadDetails(item), "details");
   const supporting = useLoaded(item.id, loadSupporting, "supporting");
-  const related = useLoaded(item.id, () => loadRelated(item), "related");
+  const related = useLoaded(item.id, () => loadRelated(item, catalog), "related");
   useEffect(() => {
     // A Modal handles its own Back; this one is for the screen.
     if (showMore) return;

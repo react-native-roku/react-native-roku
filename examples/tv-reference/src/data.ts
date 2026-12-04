@@ -46,7 +46,9 @@ const words = ["Harbor", "Lantern", "Winter", "Meridian", "Static", "Orchard", "
 const nouns = ["Lights", "Atlas", "Hours", "Letters", "Garden", "Engine", "Voyage", "Archive"];
 export const columns = 14;
 
-export const rows: readonly (readonly Item[])[] = rowTitles.map((_, row) =>
+export type CatalogRows = readonly (readonly Item[])[];
+
+export const rows: CatalogRows = rowTitles.map((_, row) =>
   Array.from({ length: columns }, (_, column) => {
     const index = row * columns + column;
     // Every fifth title is long enough to wrap onto a second line.
@@ -81,10 +83,11 @@ export function later<T>(value: T, ms: number): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
 
-export const loadRow = (row: number) => later(rows[row], delays.rowFirst + delays.rowStep * row);
+export const loadRow = (row: number, catalog = rows) =>
+  later(catalog[row], delays.rowFirst + delays.rowStep * row);
 export const loadDetails = (item: Item) => later({ synopsis: item.synopsis }, delays.details);
 export const loadSupporting = () => later(cast, delays.supporting);
-export const loadRelated = (item: Item) => {
+export const loadRelated = (item: Item, catalog = rows) => {
   const row = Number(item.id.split("-")[1]);
-  return later(rows[(row + 1) % rows.length].slice(0, 10), delays.related);
+  return later(catalog[(row + 1) % catalog.length].slice(0, 10), delays.related);
 };
