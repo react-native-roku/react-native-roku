@@ -108,3 +108,60 @@ it.each([{ visible: false }, { covered: true }])(
     }
   },
 );
+
+it("pulses once more about a second after a coalesced reveal wave", () => {
+  const f = fixture();
+  try {
+    f.render(true, false);
+    vi.advanceTimersByTime(15);
+    f.render(true, true);
+    vi.advanceTimersByTime(1016);
+    expect(f.pulse.maskRepaintPulses).toBe(1);
+    expect(f.writes).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(f.pulse.maskRepaintPulses).toBe(2);
+    expect(f.writes.at(-1)?.colour).toBe("0x00000001");
+    vi.advanceTimersByTime(100);
+    expect(f.writes.at(-1)?.colour).toBe("0x00000000");
+    expect(f.writes[3]!.batch).toBeGreaterThan(f.writes[2]!.batch);
+    vi.advanceTimersByTime(1_000);
+    expect(f.writes).toHaveLength(4);
+  } finally {
+    f.close();
+  }
+});
+
+it.each([{ visible: false }, { covered: true }])(
+  "rechecks visibility before issuing the follow-up pulse (%j)",
+  (hide) => {
+    const f = fixture();
+    try {
+      f.render(true, true);
+      vi.advanceTimersByTime(132);
+      f.render(true, true, hide);
+      vi.advanceTimersByTime(1_000);
+      expect(f.pulse.maskRepaintPulses).toBe(1);
+      expect(f.writes).toHaveLength(2);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+it("serializes a due follow-up with another wave and retires timers on close", () => {
+  const f = fixture();
+  f.render(true, false);
+  vi.advanceTimersByTime(960);
+  f.render(true, true);
+  vi.advanceTimersByTime(72);
+  expect(f.pulse.maskRepaintPulses).toBe(2);
+  expect(f.writes.map(({ colour }) => colour)).toEqual(["0x00000001", "0x00000000", "0x00000001"]);
+  vi.advanceTimersByTime(60);
+  expect(f.pulse.maskRepaintPulses).toBe(3);
+  expect(f.writes.map(({ colour }) => colour).slice(3)).toEqual(["0x00000000", "0x00000001"]);
+  expect(f.writes[4]!.batch).toBeGreaterThan(f.writes[3]!.batch);
+  vi.advanceTimersByTime(100);
+  f.close();
+  vi.advanceTimersByTime(1_000);
+  expect(f.writes).toHaveLength(6);
+});

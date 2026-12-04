@@ -1,5 +1,8 @@
 const revealWindowMs = 32;
 const restoreDelayMs = 100;
+const followUpDelayMs = 1_000;
+
+type RevealWave = (() => boolean)[];
 
 export function createRenderPulse(
   write: (colour: string) => void,
@@ -8,7 +11,9 @@ export function createRenderPulse(
 ) {
   let pending: ReturnType<typeof setTimeout> | undefined;
   let restore: ReturnType<typeof setTimeout> | undefined;
-  let wave: (() => boolean)[] = [];
+  let wave: RevealWave = [];
+  const followUps = new Set<ReturnType<typeof setTimeout>>();
+  const due: RevealWave[] = [];
   let closed = false;
   let maskRepaintPulses = 0;
 
@@ -33,16 +38,35 @@ export function createRenderPulse(
       schedule();
     }, restoreDelayMs);
   };
-  const visibleWave = () => {
-    const ready = wave.some((isVisible) => isVisible());
+  const visible = (candidates: RevealWave) => candidates.some((isVisible) => isVisible());
+  const takeWave = () => {
+    const candidates = wave;
     wave = [];
-    return ready;
+    return visible(candidates) ? candidates : undefined;
+  };
+  const startWave = (candidates: RevealWave) => {
+    begin(true);
+    const timer = setTimeout(() => {
+      followUps.delete(timer);
+      due.push(candidates);
+      schedule();
+    }, followUpDelayMs);
+    followUps.add(timer);
   };
   function schedule() {
-    if (closed || !wave.length || pending !== undefined || restore !== undefined) return;
+    if (closed || pending !== undefined || restore !== undefined) return;
+    while (due.length) {
+      if (visible(due.shift()!)) {
+        begin(true);
+        return;
+      }
+    }
+    if (!wave.length) return;
     pending = setTimeout(() => {
       pending = undefined;
-      if (visibleWave()) begin(true);
+      const candidates = takeWave();
+      if (candidates) startWave(candidates);
+      else schedule();
     }, revealWindowMs);
   }
 
@@ -51,7 +75,9 @@ export function createRenderPulse(
       if (closed || restore !== undefined) return;
       clearTimeout(pending);
       pending = undefined;
-      begin(visibleWave());
+      const candidates = takeWave();
+      if (candidates) startWave(candidates);
+      else begin(false);
     },
     afterMaskReveal(isVisible: () => boolean) {
       if (closed) return;
@@ -65,6 +91,9 @@ export function createRenderPulse(
       closed = true;
       clearTimeout(pending);
       clearTimeout(restore);
+      for (const timer of followUps) clearTimeout(timer);
+      followUps.clear();
+      due.length = 0;
       wave = [];
     },
   };

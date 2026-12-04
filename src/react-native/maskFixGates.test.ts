@@ -319,6 +319,48 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
   }
 });
 
+it("focuses an unmasked control in the direct commit turn while sibling rasters are pending", async () => {
+  const f = fixture();
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
+  try {
+    const start = Date.now();
+    f.root.render(
+      h(
+        View,
+        null,
+        card(),
+        h(Pressable, {
+          nativeID: "outside",
+          hasTVPreferredFocus: true,
+          style: { width: 90, height: 35 },
+        }),
+      ),
+    );
+    const { outer, inner } = f.pair();
+    expect(f.scene.maskBatches.flatMap(({ writes }) => writes)).toEqual([]);
+    if (direct) {
+      const outside = f.node("outside")!;
+      expect(
+        f.scene.operations
+          .filter(({ field, value }) => field === "gainFocus" && value === true)
+          .map(({ node }) => node),
+      ).toEqual([outside.id]);
+      expect(f.input.focusedID).toBeNull();
+      f.scene.observeFocus();
+      expect(f.input.focusedID).toBe("outside");
+      expect(Date.now()).toBe(start);
+      expect(f.requests.filter(({ replied }) => !replied)).toHaveLength(2);
+    }
+    outer.reply();
+    inner.reply();
+    await f.root.whenCommitted();
+    await f.turns();
+    expect(f.scene.acceptedFocus).toEqual(["outside"]);
+  } finally {
+    f.close();
+  }
+});
+
 it("draws the nested content after clearing and retrying unacknowledged masks", async () => {
   const f = fixture();
   try {
