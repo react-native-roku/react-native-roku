@@ -785,6 +785,7 @@ export class DirectScene {
     RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring, moved);
     let derivedStructure = false;
+    let creatingComposedMask = false;
     for (const node of this.fieldNodes) {
       this.visits++;
       if (node.compact && !node.props.layout?.compactPaint) derivedStructure = true;
@@ -795,13 +796,20 @@ export class DirectScene {
       if (!node.ref && node.parent) {
         this.mark(node.parent, ORDER);
         this.creating.push(node);
+        if (node.type === "maskGroup" && node.props.layout?.composedMask)
+          creatingComposedMask = true;
       }
       node.pendingFields = fieldsFor(node, this.fonts);
       this.writes += node.pendingFields.length;
       if (node.lines?.structural) derivedStructure = true;
     }
+    // The new subtree is discovered parent-first. Populate each composed
+    // mask's native subtree while it is detached, keeping each sibling list
+    // in its usual insertion order.
+    if (creatingComposedMask) this.dirty.reverse();
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
+    if (creatingComposedMask) this.dirty.reverse();
     this.writes += this.stopping?.length ?? 0;
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
     if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
