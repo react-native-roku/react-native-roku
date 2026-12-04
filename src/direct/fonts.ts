@@ -14,7 +14,12 @@ interface SharedFont {
   configured?: boolean;
   labels: Set<Element>;
   releaseObservation?: () => void;
+  retries?: number;
+  retryTimer?: ReturnType<typeof setTimeout>;
+  loadingFallback?: string;
 }
+
+const drawingFontRetryDelay = [16, 32, 64, 128];
 
 function estimated(size: number): TextMetrics {
   return {
@@ -101,12 +106,16 @@ export class DirectFonts implements TextMetricProvider {
       this.unused.add(font);
     }
     node.wantedFont = font;
-    return font.ref;
+    return font.loadingFallback ?? font.ref;
   }
 
   private drawingFallback = false;
   writeDrawingFont(node: Element, font: SharedFont): SceneNodeRef | string {
     if (!this.drawingFallback) {
+      if (font.loadingFallback) {
+        this.port.set(node.ref!, "font", font.loadingFallback);
+        return font.loadingFallback;
+      }
       try {
         const { port } = this;
         const ref = (font.ref ??= port.create("font"));
@@ -125,9 +134,12 @@ export class DirectFonts implements TextMetricProvider {
           font.configured = true;
         }
         this.port.set(node.ref!, "font", ref);
+        if (font.retries) font.retries = 0;
         return ref;
       } catch (error) {
-        // Only the font provider can classify firmware's stale drawing handles.
+        const temporary = this.retryLoadingFont(node, font, error);
+        if (temporary) return temporary;
+        // Only the provider can classify a stale or unavailable drawing handle.
         // Transport and ordinary commit failures still reach the root barrier.
         if (!this.source.recoverReadiness?.(error, true)) throw error;
         this.drawingFallback = true;
@@ -137,6 +149,28 @@ export class DirectFonts implements TextMetricProvider {
     this.port.set(node.ref!, "font", fallback);
     node.wantedFont = undefined;
     node.scene.invalidateDrawingFont(node);
+    return fallback;
+  }
+
+  private retryLoadingFont(node: Element, font: SharedFont, error: unknown) {
+    const { source } = this;
+    const attempt = font.retries ?? 0;
+    if (!source.loadingLabelFallback || attempt >= drawingFontRetryDelay.length) return;
+    const fallback = source.loadingLabelFallback(
+      error,
+      Object.assign({}, node.style, { fontSize: font.size }),
+    );
+    if (!fallback) return;
+    this.port.set(node.ref!, "font", fallback);
+    font.retries = attempt + 1;
+    font.loadingFallback = fallback;
+    // Keep the face owned by its existing labels. Retry this resource only,
+    // without calling native measurement or delaying the current commit.
+    font.retryTimer = setTimeout(() => {
+      font.retryTimer = undefined;
+      font.loadingFallback = undefined;
+      for (const label of font.labels) label.scene.invalidateDrawingFont(label);
+    }, drawingFontRetryDelay[attempt]);
     return fallback;
   }
 
@@ -161,6 +195,7 @@ export class DirectFonts implements TextMetricProvider {
         this.port.remove(this.port.root, font.ref);
         font.ref = undefined;
       }
+      if (font.retryTimer !== undefined) clearTimeout(font.retryTimer);
       font.releaseObservation?.();
       if (this.shared.get(font.key) === font) this.shared.delete(font.key);
       this.unused.delete(font);

@@ -66,6 +66,8 @@ export interface TextMetricProvider {
   /** System fonts draw as native Labels instead of using the packaged rasterizer. */
   usesSystemFont?(): boolean;
   nativeLabelFont?(style: LayoutStyle): string | undefined;
+  /** A temporary paint font while a specific packaged drawing font finishes loading. */
+  loadingLabelFallback?(error: unknown, style: LayoutStyle): string | undefined;
   font?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
   /**
    * Ready native font whose measured glyph widths are stable for its lifetime,
