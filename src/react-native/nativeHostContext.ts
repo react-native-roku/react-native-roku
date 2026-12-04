@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { LayoutRect } from "../layout/flexLayout";
-import type { SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
+import type { SceneHandle, SceneTreeElement } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { NativeFocusRequestOrigin, NativeInput } from "./NativeInput";
 import type { SvgAtlas } from "../vector/svg.types";

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
+import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 
 /**
  * An esbuild plugin for the Roku SDK build that emits the channel's JavaScript as a
@@ -34,6 +35,7 @@ export function scriptScopePlugin(defines = {}) {
       if (defines.__RNR_PERF_TRACE__ === "false")
         options.dropLabels = [...(options.dropLabels ?? []), "RNR_PERF"];
       options.define = { "import.meta": "{}", ...options.define, ...defines };
+      nativeRootEnginePlugin.setup(build);
       build.onEnd((result) => {
         if (result.errors.length) return;
         const outputs = result.outputFiles

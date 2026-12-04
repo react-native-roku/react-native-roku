@@ -1,11 +1,12 @@
-import {
-  trySubmitSceneFields,
-  type SceneFieldWrite,
-  type SceneRoot,
-  type SceneTreeElement,
-} from "../../renderer/SceneRoot";
+import type {
+  CommittedGeometry,
+  NativeCommitRoot,
+  PlacementSource,
+  SceneFieldWrite,
+} from "../../direct/engine.types";
+import { trySubmitSceneFields } from "../../renderer/fieldWriter";
+import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { NativeOverrides } from "./nativeOverrides";
-import type { CommittedPlacements, PlacementWalk } from "./placementWalk";
 
 export interface ScrollLayerOffset {
   readonly id: string;
@@ -16,9 +17,9 @@ export interface ScrollLayerOffset {
 }
 
 export interface ScrollPresentationContext {
-  readonly committed: CommittedPlacements;
+  readonly committed: PlacementSource;
   readonly overrides: NativeOverrides;
-  readonly root: () => SceneRoot;
+  readonly root: () => NativeCommitRoot;
 }
 
 /**
@@ -62,7 +63,7 @@ export function presentScrollLayers(
  * exactly at its solved translation.
  */
 export function scrollTranslator(
-  walk: PlacementWalk,
+  walk: CommittedGeometry,
   node: SceneTreeElement,
 ): ((offset: readonly [number, number]) => readonly [number, number]) | undefined {
   const committedScroll = walk.parents.get(node);
@@ -93,7 +94,7 @@ export function scrollTranslator(
 /** A hidden layer keeps its unscrolled translation, and Yoga positions scrolled
  * content inside a baseline-aligned ancestor; neither follows the formula. */
 function visibleOutsideBaseline(
-  parents: ReadonlyMap<SceneTreeElement, { parent?: SceneTreeElement }>,
+  parents: CommittedGeometry["parents"],
   node: SceneTreeElement,
 ): boolean {
   for (let current: SceneTreeElement | undefined = node; current;) {

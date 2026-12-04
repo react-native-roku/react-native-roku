@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { performanceDefines, performanceOptions } from "./performanceOptions.mjs";
+import {
+  environmentPerformanceOptions,
+  performanceDefines,
+  performanceOptions,
+} from "./performanceOptions.mjs";
+import { withRoku } from "./metro.cjs";
+import { rokuPlugin } from "./esbuild.mjs";
+import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 
 test("switches are validated, sorted, deduplicated and compiled into the SDK program", async () => {
@@ -47,5 +54,41 @@ test("ordinary SDK builds erase raster trace markers and their clocks without mi
     const program = result.outputFiles[0].text;
     assert.equal(program.includes("RNR_COST raster"), perfTrace);
     assert.equal(program.includes("Date.now()"), perfTrace);
+  }
+});
+
+test("selects one native engine before esbuild and Metro collect dependencies", async () => {
+  for (const enabled of [false, true]) {
+    const defines = performanceDefines(
+      environmentPerformanceOptions(enabled ? { RNR_EXPERIMENTS: "direct-commit" } : {}),
+    );
+    assert.equal(defines.__RNR_EXPERIMENT_DIRECT_COMMIT__, String(enabled));
+    const result = await build({
+      stdin: {
+        contents: 'export {mountApplication} from "./src/application/mountApplication";',
+        resolveDir: process.cwd(),
+      },
+      bundle: true,
+      format: "esm",
+      write: false,
+      metafile: true,
+      define: defines,
+      plugins: [nativeRootEnginePlugin, rokuPlugin()],
+    });
+    const graph = Object.keys(result.metafile.inputs);
+    assert.equal(graph.includes("src/direct/index.ts"), enabled);
+    assert.equal(graph.includes("src/react-native/createNativeRoot.ts"), !enabled);
+    assert.equal(graph.includes("src/renderer/SceneRoot.ts"), !enabled);
+
+    const { resolver } = withRoku({ projectRoot: process.cwd() }, { defines });
+    const path = resolver.resolveRequest(
+      {
+        originModulePath: new URL("../src/application/mountApplication.ts", import.meta.url)
+          .pathname,
+      },
+      "../react-native/nativeRootEngine",
+      "roku",
+    ).filePath;
+    assert.match(path, enabled ? /src[/\\]direct[/\\]index\.ts$/ : /nativeRootEngine\.ts$/);
   }
 });

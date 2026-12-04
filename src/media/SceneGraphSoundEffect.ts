@@ -10,7 +10,7 @@ import {
 import { degraded } from "../host/degrade";
 import { useNativeHost } from "../react-native/nativeHostContext";
 import { useElement } from "../react-native/primitives";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { AudioObservation, AudioSnapshot } from "./audioSession";
 import type { SceneGraphAudioProps, SceneGraphAudioRef } from "./SceneGraphAudio";

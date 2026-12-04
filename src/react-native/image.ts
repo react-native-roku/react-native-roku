@@ -13,7 +13,7 @@ import {
   generatedSceneFields,
   plainImageLayout,
   type SceneElementProps,
-} from "../renderer/SceneRoot";
+} from "../renderer/sceneElements";
 import { background, useElement, View, type NativeElementProps } from "./primitives";
 import { currentImageProbe } from "./imageProbe";
 import { rokuColor, type NativeStyle } from "./styleSheet";

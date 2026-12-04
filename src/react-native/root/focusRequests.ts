@@ -1,15 +1,22 @@
-import type { FlexLayoutTree } from "../../layout/flexLayout";
 import { styleTransformFields } from "../../layout/transform";
-import type { PreparedFieldCache } from "../../layout/preparedFields";
+import type {
+  CommittedGeometry,
+  FocusHandover,
+  FocusPresentationWrite,
+  NativeCommitRoot,
+  PlacementSource,
+  RootLifetime,
+} from "../../direct/engine.types";
 import {
   canSubmitFocusPresentation,
+  sameFieldValue,
+  trySubmitFocusPresentation,
+} from "../../renderer/fieldWriter";
+import {
   hasGeneratedSceneFields,
   plainBackgroundLayout,
-  trySubmitFocusPresentation,
-  type FocusPresentationWrite,
-  type SceneRoot,
   type SceneTreeElement,
-} from "../../renderer/SceneRoot";
+} from "../../renderer/sceneElements";
 import type { SceneFields, SceneGraphPort, SceneNodeRef } from "../../scene/sceneGraph.types";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
@@ -23,20 +30,12 @@ import type { NativeRootOptions } from "../nativeRoot.types";
 import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
 import { createFocusEngine } from "./focusEngine";
-import type { FieldPlan } from "./fieldWalk";
 import { nestedMaskShifts, scrollAlignments } from "./scrollPlans";
 import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
-import {
-  sameFieldValue,
-  type CommittedPlacements,
-  type PlacementWalk,
-  type RootLifetime,
-} from "./placementWalk";
-import { layoutPresentedLabel, presentedLabel } from "./presentedLabel";
-import { systemAllowsInput } from "./publication";
+import { layoutPresentedLabel, type PresentedLabel } from "../../layout/nativeNodeFields";
+import { systemAllowsInput } from "./announcer";
 import { changedTitle, hintStyleNotPresented, hintTitleNotPresented } from "./focusHints";
-import type { RasterLeases } from "./textRasters";
 
 declare const __DEV__: boolean;
 
@@ -59,16 +58,15 @@ interface Trace {
   volatile: boolean;
 }
 
-export interface FocusContext {
+export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly port: SceneGraphPort;
   readonly options: NativeRootOptions;
   readonly lifetime: RootLifetime;
-  readonly committed: CommittedPlacements;
+  readonly committed: PlacementSource<Geometry>;
   readonly overrides: NativeOverrides;
-  readonly preparedFields: PreparedFieldCache;
-  readonly layoutTree: FlexLayoutTree;
-  readonly rasters: RasterLeases;
-  readonly root: () => SceneRoot;
+  readonly presentedLabel: (walk: Geometry, id: string) => PresentedLabel | undefined;
+  readonly paint: { readonly settled: boolean };
+  readonly root: () => NativeCommitRoot;
   readonly whenCommitted: () => Promise<void>;
 }
 
@@ -82,7 +80,9 @@ export interface FocusContext {
  * retried when each later commit is published, before that publication's
  * onLayout callbacks, and a last time once native commits settle.
  */
-export function createFocusRequests(context: FocusContext) {
+export function createFocusRequests<Geometry extends CommittedGeometry>(
+  context: FocusContext<Geometry>,
+) {
   const { port, options, lifetime, committed } = context;
   let request = 0;
   let admitted = 0;
@@ -357,11 +357,10 @@ export function createFocusRequests(context: FocusContext) {
   const prefetch = createLabelPrefetch({
     options,
     committed,
-    preparedFields: context.preparedFields,
-    layoutTree: context.layoutTree,
+    presentedLabel: context.presentedLabel,
     lifetime,
     overrides: context.overrides,
-    rasters: context.rasters,
+    paint: context.paint,
     root: context.root,
     allowed,
     destination: (id, direction) => destination(id, direction).target,
@@ -370,7 +369,7 @@ export function createFocusRequests(context: FocusContext) {
   /** The placements a directional search can choose from: the controls and the
    * guides, which are a few hundred of a screen's thousand placements. Held
    * between commits for the table, which asks for dozens of searches. */
-  let candidates: [string, NativePlacement][] | undefined;
+  let candidates: (readonly [string, NativePlacement])[] | undefined;
   /** What the guides decide, as a render of their props may change it with no
    * placement moving. */
   const guideKey = () => {
@@ -425,7 +424,7 @@ export function createFocusRequests(context: FocusContext) {
   const tableWrites = (id: string, detail: "full" | "plain") => {
     const walk = committed.walk;
     const node = committed.placements.get(id)?.node;
-    if (!node || !walk?.retained || !context.rasters.settled || !context.overrides.empty)
+    if (!node || !walk?.retained || !context.paint.settled || !context.overrides.empty)
       return undefined;
     const presence = presenceOf(node);
     const presentation = presentationOf(node);
@@ -445,7 +444,7 @@ export function createFocusRequests(context: FocusContext) {
       const gain = side(true);
       const label = presentation?.label;
       const plan =
-        detail === "full" && label ? presentedLabel(context, walk, label.nativeID) : undefined;
+        detail === "full" && label ? context.presentedLabel(walk, label.nativeID) : undefined;
       if (plan && label) {
         const planned = layoutPresentedLabel(plan, label.text);
         gain.push({
@@ -510,7 +509,7 @@ export function createFocusRequests(context: FocusContext) {
           },
           stamp: () => `${placementRevision}|${guideKey()}|${options.input!.enabledTargetsKey()}`,
         },
-        ready: () => allowed() && context.rasters.settled,
+        ready: () => allowed() && context.paint.settled,
       })
     : undefined;
 
@@ -540,7 +539,7 @@ export function createFocusRequests(context: FocusContext) {
       const placement = (handingOver ? handingOver(id) : undefined) ?? committed.placements.get(id);
       return !lifetime.retired &&
         generation >= admitted &&
-        (fromCommitted || handingOver || context.rasters.settled) &&
+        (fromCommitted || handingOver || context.paint.settled) &&
         allowed() &&
         isCurrent?.() !== false &&
         (!view || placement?.view === view) &&
@@ -673,7 +672,7 @@ export function createFocusRequests(context: FocusContext) {
      * control that has focus, so focus is never between the two. The same request goes out
      * as would after the publication; only its turn is earlier.
      */
-    handover(plan: FieldPlan) {
+    handover(plan: FocusHandover) {
       if (!deferred.size || lifetime.retired) return;
       handingOver = (id) =>
         plan.removedIds.has(id)
@@ -767,7 +766,10 @@ export function createFocusRequests(context: FocusContext) {
  * fixed-size box (it also gets its new height and line count). The ordinary
  * React render that follows owns the final fields.
  */
-function submitDirectionalPresentation(context: FocusContext, id: string): boolean {
+function submitDirectionalPresentation<Geometry extends CommittedGeometry>(
+  context: FocusContext<Geometry>,
+  id: string,
+): boolean {
   const { options, lifetime, committed } = context;
   const planPublication = lifetime.publication;
   const walk = committed.walk;
@@ -782,7 +784,7 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
     !canSubmitFocusPresentation(context.root())
   )
     return false;
-  const writes = context.rasters.settled ? (directionalPaint(context, walk, old, next) ?? []) : [];
+  const writes = context.paint.settled ? (directionalPaint(context, walk, old, next) ?? []) : [];
   const alignments = scrollAlignments(walk, next, "request");
   for (const { layer, translation } of alignments) {
     const current = walk.fields.get(layer)?.translation as readonly number[] | undefined;
@@ -804,9 +806,9 @@ function submitDirectionalPresentation(context: FocusContext, id: string): boole
 }
 
 /** Appearance fields that can be painted with this request using the committed layout. */
-function directionalPaint(
-  context: FocusContext,
-  walk: PlacementWalk,
+function directionalPaint<Geometry extends CommittedGeometry>(
+  context: FocusContext<Geometry>,
+  walk: Geometry,
   old: SceneTreeElement,
   next: SceneTreeElement,
 ): FocusPresentationWrite[] | undefined {
@@ -850,7 +852,7 @@ function directionalPaint(
   }
   if (!writes.length && !to?.label) return undefined;
   if (to?.label) {
-    const plan = presentedLabel(context, walk, to.label.nativeID);
+    const plan = context.presentedLabel(walk, to.label.nativeID);
     if (!plan) return undefined;
     // Idle prefetching asks the paragraph cache for the same layout.
     const planned = layoutPresentedLabel(plan, to.label.text);
@@ -877,7 +879,7 @@ function directionalPaint(
  * absolute, for a router that does not know the state the card is leaving.
  */
 function cardWrites(
-  walk: PlacementWalk,
+  walk: CommittedGeometry,
   node: SceneTreeElement,
   presentation: FocusPresentation,
   gaining: boolean,
@@ -931,8 +933,8 @@ function cardWrites(
  * committed in the state it is leaving, as for a card's own opacity.
  */
 function presenceWrites(
-  committed: CommittedPlacements,
-  walk: PlacementWalk,
+  committed: PlacementSource,
+  walk: CommittedGeometry,
   presences: readonly TVFocusPresence[],
   gaining: boolean,
   strict: boolean,

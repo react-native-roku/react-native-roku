@@ -1,3 +1,4 @@
+import type { PlacementRegistry } from "../../direct/engine.types";
 import type { NativePlacement } from "../nativeHostContext";
 
 import { activeSpatialIDs } from "./spatialActive";
@@ -6,7 +7,7 @@ export type LabFocusMode = "native" | "selected-button" | "spatial-navigation";
 /** A lab build reports the RN identity and a stable selector from the committed tree. */
 export function observeLabFocus(
   mode: LabFocusMode,
-  placements: ReadonlyMap<string, NativePlacement>,
+  placements: PlacementRegistry,
   nativeFocus: string | null,
 ) {
   const visible = (p: NativePlacement) =>
@@ -15,7 +16,7 @@ export function observeLabFocus(
     mode === "native" ? p.focusable : p.accessibility?.role === "button";
   const selector = (p: NativePlacement) =>
     String(p.node?.props.layout?.testID || p.accessibilityLabel || "").trim();
-  let active: [string, NativePlacement] | undefined;
+  let active: readonly [string, NativePlacement] | undefined;
   if (mode === "native") {
     const p = nativeFocus && placements.get(nativeFocus);
     if (p && visible(p)) active = [nativeFocus, p];
@@ -52,7 +53,7 @@ export function observeLabFocus(
 /** A lab subscribes through the root's existing commit and input observations. */
 export function labFocusReporter(
   mode: LabFocusMode,
-  read: () => ReadonlyMap<string, NativePlacement>,
+  read: () => PlacementRegistry,
   nativeFocus: () => string | null,
 ) {
   let previous: string | undefined;
