@@ -15,6 +15,7 @@ import { paintTextMask } from "./rasterPixels";
 import { rgbaPng, whiteAlphaMaskPng } from "./png";
 import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
 export interface TextRasterTransport {
+  /** Alpha coverage or straight RGBA pixels with the authored opacity still unapplied. */
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
   /** Draws runs that share one bitmap size (a text, or the styled runs of one
    * line) in their colours, over their shadows, and writes the PNG natively,

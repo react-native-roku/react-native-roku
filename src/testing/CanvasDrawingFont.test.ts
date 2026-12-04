@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib";
 import { expect, it, vi } from "vitest";
 import { FontResources } from "../layout/FontResources";
 import { CanvasSceneGraph, createCanvasTextRaster, type CanvasFactory } from "./CanvasSceneGraph";
@@ -84,3 +85,67 @@ it("registers direct Labels and first-paint raster text with a custom Canvas fon
   text.dispose();
   scene.dispose();
 });
+
+it.each([false, true])(
+  "preserves colour glyphs and authored monochrome ink in a 720p bitmap (direct=%s)",
+  async (direct) => {
+    const context = {
+      font: "",
+      fillStyle: "",
+      fillText: vi.fn(),
+      measureText: () => ({ width: 8, fontBoundingBoxAscent: 9 }),
+      getImageData(_x: number, _y: number, width: number, height: number) {
+        const data = new Uint8ClampedArray(width * height * 4);
+        const ink = /^#([0-9a-f]{6})/i.exec(this.fillStyle);
+        const rgb = ink ? Buffer.from(ink[1], "hex") : [255, 255, 255];
+        data.set([238, 169, 24, 255, ...rgb, 255]);
+        return { data };
+      },
+    };
+    const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
+    const scene = new CanvasSceneGraph(canvas, {
+      image: () => {
+        throw Error("Unexpected image load");
+      },
+      uri: (value) => value,
+      canvas: () => canvas,
+      requestFrame: () => 1,
+      cancelFrame() {},
+    });
+    const face = scene.create("font");
+    scene.set(face, "uri", "/own.ttf");
+    scene.set(face, "size", 12);
+    const metrics = { lineHeight: 12, width: () => 12 };
+    const raster = createCanvasTextRaster(
+      scene,
+      { async prepare() {}, font: () => face, metrics: () => metrics },
+      direct,
+    );
+    try {
+      const glyph = "👋";
+      const lease = await raster.acquire({
+        width: 30,
+        height: 18,
+        style: { fontFamily: "Face", fontSize: 18, letterSpacing: 2, color: "#7aa2ff80" },
+        layout: { text: glyph, lines: [glyph], width: 12, height: 18 },
+        display: { scale: 2 / 3, width: 1280, height: 720 },
+        metrics,
+      });
+      expect(context.fillText).toHaveBeenCalledWith(glyph, expect.any(Number), expect.any(Number));
+      const png = Buffer.from(lease.image.uri.split(",")[1], "base64");
+      const parts: Buffer[] = [];
+      for (let offset = 8; offset < png.length;) {
+        const size = png.readUInt32BE(offset);
+        if (png.toString("ascii", offset + 4, offset + 8) === "IDAT")
+          parts.push(png.subarray(offset + 8, offset + 8 + size));
+        offset += size + 12;
+      }
+      const scanlines = inflateSync(Buffer.concat(parts));
+      expect([...scanlines.subarray(1, 9)]).toEqual([238, 169, 24, 128, 122, 162, 255, 128]);
+      lease.release();
+    } finally {
+      raster.dispose();
+      scene.dispose();
+    }
+  },
+);

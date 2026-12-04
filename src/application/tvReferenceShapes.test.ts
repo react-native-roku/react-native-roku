@@ -5,6 +5,7 @@ import {
   RendererShapes,
   actionLabels,
   earlyRowMs,
+  greeting,
   intendedRowMs,
   subtitle,
   synopsis,
@@ -197,6 +198,15 @@ it.each([1, 2 / 3])("paints the synopsis with the authored italic face at scale 
       .flat()
       .find((spec) => spec.fontFamily === "InterRegular");
     expect(upright?.commands.map((line) => line.text).join("")).toBe(synopsis);
+  }),
+);
+
+it.each([1, 2 / 3])("draws a bitmap containing the complete colour glyph at scale %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const [draw] = f.rasters.get(recordedBitmapUri(f.node(greeting.id)) ?? "") ?? [];
+    expect(draw?.commands.map(({ text }) => text).join("")).toBe(greeting.text);
+    expect(draw?.color).toBe("0x7AA2FFFF");
   }),
 );
 

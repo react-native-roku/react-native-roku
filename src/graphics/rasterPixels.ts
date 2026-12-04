@@ -79,6 +79,11 @@ export function paintTextMask(
   offsetX: number,
   offsetY: number,
 ): Uint8Array {
+  const painted = mask.length === width * height * 4 ? mask : undefined;
+  if (painted) {
+    mask = new Uint8Array(width * height);
+    for (let pixel = 0; pixel < mask.length; pixel++) mask[pixel] = painted[pixel * 4 + 3];
+  }
   const ink = rgba(color),
     shadow = rgba(shadowColor),
     blurred = gaussianAlpha(mask, width, height, shadow[3] ? radius : 0),
@@ -112,7 +117,9 @@ export function paintTextMask(
       if (!alpha) continue;
       for (let channel = 0; channel < 3; channel++)
         result[index + channel] = Math.round(
-          (ink[channel] * front + shadow[channel] * back * (1 - front)) / alpha,
+          ((painted ? painted[index + channel] : ink[channel]) * front +
+            shadow[channel] * back * (1 - front)) /
+            alpha,
         );
       result[index + 3] = Math.round(alpha * 255);
     }

@@ -21,6 +21,7 @@ export const wrappedCredits = {
   italic: "across the bay",
   tail: "after midnight.",
 };
+export const greeting = { id: "shape:colour-glyph", text: "Hello 👋 from the North Pier" };
 
 const heading = { fontSize: 46, fontWeight: "700", color: colors.text } as const;
 const copy = { fontSize: 15, fontWeight: "500", color: colors.text } as const;
@@ -80,6 +81,9 @@ function ShapeDetail() {
       >
         <Text style={{ color: colors.text, fontSize: 26 }}>Play</Text>
       </Pressable>
+      <Text nativeID={greeting.id} style={{ color: colors.accent, fontSize: 30, letterSpacing: 3 }}>
+        {greeting.text}
+      </Text>
       <View style={{ width: 310, transform: [{ scale: 2 }], transformOrigin: "left top" }}>
         <Text
           nativeID={wrappedCredits.id}
