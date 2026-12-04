@@ -92,6 +92,8 @@ export class DirectScene {
   lastStructural = false;
   commitPending = false;
   issuing = false;
+  pendingLayouts = 0;
+  layoutWaiters?: { resolve: () => void; reject: (error: Error) => void }[];
   waiters?: { resolve: () => void; reject: (error: Error) => void }[];
   syncEntryDepth = 0;
   error?: Error;

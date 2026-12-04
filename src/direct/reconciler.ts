@@ -191,7 +191,9 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   waitForCommitToBeReady: () => null,
 };
 const reconciler = Reconciler(config);
-export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot {
+export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
+  whenCommitted(nativeOnly: true): Promise<void>;
+} {
   let mounted = true,
     depth = 0;
   // React can commit an empty recovery tree immediately after reporting an
@@ -264,6 +266,29 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     flush();
     for (const after of afters.splice(0)) after();
   };
+  // Host effects enqueue imperative work against the issued native tree.
+  // Public callers also wait for any layout publications those effects cause.
+  function whenCommitted(nativeOnly = false): Promise<void> {
+    try {
+      settleDeferred();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    const issuing = scene.commitPending || scene.issuing;
+    if (!issuing && scene.error) return Promise.reject(scene.error);
+    if (nativeOnly || (!issuing && !scene.pendingLayouts))
+      return issuing
+        ? new Promise<void>((resolve, reject) => (scene.waiters ??= []).push({ resolve, reject }))
+        : Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const published = () => {
+        if (scene.pendingLayouts) (scene.layoutWaiters ??= []).push({ resolve, reject });
+        else resolve();
+      };
+      if (issuing) (scene.waiters ??= []).push({ resolve: published, reject });
+      else published();
+    });
+  }
   return {
     portal(element, key) {
       check();
@@ -276,7 +301,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       flush();
     },
     flush() {
-      check();
+      if (!mounted) return;
       if (deferred) settleDeferred();
       else flush();
     },
@@ -348,18 +373,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       settleDeferred();
       scene.flush();
     },
-    whenCommitted() {
-      try {
-        settleDeferred();
-      } catch (error) {
-        return Promise.reject(error);
-      }
-      if (scene.commitPending || scene.issuing)
-        return new Promise<void>((resolve, reject) =>
-          (scene.waiters ??= []).push({ resolve, reject }),
-        );
-      return scene.error ? Promise.reject(scene.error) : Promise.resolve();
-    },
+    whenCommitted,
     unmount() {
       if (!mounted) return;
       settleDeferred();

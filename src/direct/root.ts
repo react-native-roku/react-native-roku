@@ -39,6 +39,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       : port;
   const scene = new DirectScene(paintPort, options);
   const root = createDirectReconciler(scene);
+  const whenIssued = root.whenCommitted.bind(root, true);
   const committed = new DirectPlacements();
   const lifetime = { retired: false, publication: 0 };
   const overrides = new NativeOverrides();
@@ -49,7 +50,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     committed,
     overrides,
     root: () => root,
-    whenCommitted: root.whenCommitted,
+    whenCommitted: whenIssued,
     preparedSpatialFocus: preparedSpatialFocus(),
     focusCandidates: committed.focusCandidates.bind(committed),
     recoveryCandidate: committed.recoveryCandidate.bind(committed),
@@ -114,10 +115,31 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       if (committed.navigationChanged) focus.placementsChanged();
       focus.retryDeferred();
     } else focus.renderSettled();
-    if (callbacks.length)
+    if (callbacks.length) {
+      scene.pendingLayouts++;
       queueMicrotask(() => {
-        if (!lifetime.retired) root.runSync(() => committed.deliver(callbacks));
+        try {
+          if (!lifetime.retired) root.runSync(() => committed.deliver(callbacks));
+        } catch (error) {
+          scene.error = error instanceof Error ? error : new Error(String(error));
+        } finally {
+          scene.pendingLayouts--;
+        }
+        if (!scene.pendingLayouts && scene.layoutWaiters) {
+          // Layout effects can queue a scroll against the issued tree. Deliver its
+          // resulting layout before releasing public commit observers.
+          queueMicrotask(() => {
+            if (scene.pendingLayouts || !scene.layoutWaiters) return;
+            const waiters = scene.layoutWaiters;
+            scene.layoutWaiters = undefined;
+            for (const waiter of waiters) {
+              if (scene.error) waiter.reject(scene.error);
+              else waiter.resolve();
+            }
+          });
+        }
       });
+    }
     lab?.();
     return reconcile;
   };
@@ -208,7 +230,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     portal: root.portal,
     placement: committed.get.bind(committed),
     placementId: committed.placedTags.get.bind(committed.placedTags),
-    whenCommitted: root.whenCommitted,
+    whenCommitted: whenIssued,
     runSync: root.runSync,
     hasNativeFocusRouter: !!port.publishFocusTable,
     presentScroll: (layers) =>

@@ -675,6 +675,19 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     },
     [host, axis],
   );
+  // Only a rejected native command uses this path. Both the offset and a
+  // pending jump must roll back together before the commit barrier resolves.
+  function restoreScrollWindow(command: string, action: string, end = false) {
+    host.runSync(() => {
+      setOffset(nativeOffset.current);
+      if (end) setEndJump(false);
+    });
+    warnOnce(
+      "flat-list-" + command + "-scroll",
+      "C05_LIST_SCROLL_COMMAND",
+      "FlatList could not " + action + ". It keeps the last observed position.",
+    );
+  }
   const scrollToAnchor = useCallback(
     (desired: number, preserveAnchorWindow = false) => {
       const generation = endGeneration.current + 1;
@@ -683,12 +696,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
         return live.current && host.active && generation === endGeneration.current;
       } catch {
         if (live.current && host.active && generation === endGeneration.current) {
-          setOffset(nativeOffset.current);
-          warnOnce(
-            "flat-list-anchor-scroll",
-            "C05_LIST_SCROLL_COMMAND",
-            "FlatList could not keep its visible anchor. It keeps the last observed position.",
-          );
+          restoreScrollWindow("anchor", "keep its visible anchor");
         }
         return false;
       }
@@ -728,12 +736,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           });
         } catch {
           if (!live.current || !host.active || endGeneration.current !== generation) return;
-          setOffset(nativeOffset.current);
-          warnOnce(
-            "flat-list-initial-scroll",
-            "C05_LIST_SCROLL_COMMAND",
-            "FlatList could not apply its initial scroll. It keeps the last observed position.",
-          );
+          restoreScrollWindow("initial", "apply its initial scroll");
         }
       },
       () => {},
@@ -776,13 +779,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       )
       .catch(() => {
         if (!isCurrent()) return;
-        setOffset(nativeOffset.current);
-        setEndJump(false);
-        warnOnce(
-          "flat-list-end-scroll",
-          "C05_LIST_SCROLL_COMMAND",
-          "FlatList could not correct its end scroll. It keeps the last observed position.",
-        );
+        restoreScrollWindow("end", "correct its end scroll", true);
       });
   }, [endJump, first, last, layout, host]);
   useLayoutEffect(() => {
