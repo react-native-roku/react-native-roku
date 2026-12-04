@@ -9,7 +9,7 @@
     "reason": "Reads the planned layout implementation's text measure counter."
   },
   "src/react-native/declarativeLayoutReuse.test.ts": {
-    "reason": "Asserts planned layout pass or Yoga node counts.",
+    "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
     "tests": [
       "reuses layout for declarative opacity while committing effects and replacement handlers",
       "recalculates structural, width, text and line-limit changes and delivers the new layout callback",
@@ -29,7 +29,9 @@
       "keeps an image mounted while scrolling and publishes the latest load callback",
       "keeps Yoga authoritative when an isolated label has layout constraints",
       "retains a stretched status label's geometry while replacing text and remeasures dependent widths",
-      "retains sibling field plans during an isolated title solve and honors new geometry and handlers"
+      "retains sibling field plans during an isolated title solve and honors new geometry and handlers",
+      "renders equivalent new Text props after a previous style changed during native refresh",
+      "uses the latest equivalent Text style on an explicit native refresh"
     ],
     "testPatterns": ["^relayouts wrapping text with stable font identity (?:true|false)$"]
   },
@@ -179,6 +181,21 @@
   },
   "src/renderer/subtreeStamps.test.ts": {
     "reason": "Exercises planned subtree stamps used to reuse prepared walks."
+  },
+  "src/scene/SdkTextMetrics.stick.test.ts": {
+    "reason": "Injects height, width, or readiness errors into the planned SDK font-measurement probe.",
+    "tests": [
+      "keeps title focus and readable text after a firmware font height failure",
+      "keeps title focus and readable text after a firmware font width failure",
+      "keeps title focus and readable text after a firmware font readiness failure"
+    ]
+  },
+  "src/scene/SdkTextMetrics.test.ts": {
+    "reason": "Requires the planned engine to prepare and re-probe a measurement font on resume or native metrics loss.",
+    "tests": [
+      "lays text out again after resume instead of reusing an invalidated font",
+      "recovers a commit when Roku drops a prepared font during layout"
+    ]
   },
   "src/vector/svg.test.ts": {
     "reason": "Asserts the exact number of planned Yoga nodes.",
