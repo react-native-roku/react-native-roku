@@ -90,18 +90,10 @@
     ]
   },
   "src/react-native/textRaster.failure.test.ts": {
-    "reason": "Exercises planned bitmap cohorts or starts a bitmap in the same planned walk that throws. Direct commits finish layout before starting bitmap work. Direct failed-layout coverage lives in src/direct/bitmap.test.ts.",
+    "reason": "Starts bitmap work in the same planned walk that throws. Direct completes layout before starting bitmap work.",
     "tests": [
-      "plans only the latest replacement while a visible screen waits for new text",
       "retires pending rasters when a later synchronous layout walk fails",
-      "observes a late rejected raster after a synchronous walk failure without a second error",
-      "preserves the preceding visible cohort until a failed replacement is recovered"
-    ]
-  },
-  "src/react-native/textRaster.test.ts": {
-    "reason": "Requires the native tree to remain empty while a replacement bitmap awaits a whole commit.",
-    "tests": [
-      "keeps raster leases through commit, retires superseded preparation, and preserves transform geometry"
+      "observes a late rejected raster after a synchronous walk failure without a second error"
     ]
   },
   "src/renderer/SceneRoot.test.ts": {
