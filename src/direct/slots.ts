@@ -109,6 +109,8 @@ interface Slot {
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
+  maskSize?: SceneValue;
+  maskOffset?: SceneValue;
   held?: boolean;
 }
 
@@ -165,6 +167,13 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     slot = node.bitmap = { kind, width, height, input, run };
   }
   const key = mask ? "maskUri" : "rnrBitmap";
+  if (mask && slot.run && !slot.field) {
+    // Keep the native compositor's first frame and its bitmap in one batch.
+    slot.maskSize = fields.maskSize;
+    slot.maskOffset = fields.maskOffset;
+    if (node.applied.maskSize === undefined) delete fields.maskSize;
+    if (node.applied.maskOffset === undefined) delete fields.maskOffset;
+  }
   if (slot.field) fields[key] = slot.field;
   else if (key in node.applied) fields[key] = mask ? "" : emptyBitmap;
 }
@@ -243,7 +252,7 @@ export function startBitmap(node: Element, slot: Slot) {
       try {
         const { port } = node.scene;
         if (mask) {
-          const { maskSize, maskOffset } = node.applied;
+          const { maskSize, maskOffset } = slot;
           node.props.layout?.onMaskBitmap?.(image.width, image.height);
           // Activate the bitmap with its current frame in the same native
           // transaction, including the offset in an outer MaskGroup's space.
@@ -252,6 +261,8 @@ export function startBitmap(node: Element, slot: Slot) {
             if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
             port.set(ref, key, field);
           });
+          if (maskSize !== undefined) node.applied.maskSize = maskSize;
+          if (maskOffset !== undefined) node.applied.maskOffset = maskOffset;
         } else port.batch(() => port.set(ref, key, field));
       } catch (error) {
         node.scene.releaseLease(lease);

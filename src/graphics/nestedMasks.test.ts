@@ -53,11 +53,11 @@ const card = (avatarStyle: Record<string, unknown> = {}, between?: Record<string
 
 describe("nested rounded clipping", () => {
   it.each([
-    { mode: "1080p", outerWidth: 112, outerHeight: 148, avatarSize: 72 },
-    { mode: "720p", outerWidth: 75, outerHeight: 99, avatarSize: 48 },
+    { mode: "1080p", outerWidth: 112, outerHeight: 148, avatarSize: 72, movedX: 27 },
+    { mode: "720p", outerWidth: 75, outerHeight: 99, avatarSize: 48, movedX: 26.5 },
   ])(
     "activates a queued avatar mask with its frame at $mode",
-    async ({ mode, outerWidth, outerHeight, avatarSize }) => {
+    async ({ mode, outerWidth, outerHeight, avatarSize, movedX }) => {
       vi.useFakeTimers();
       vi.stubGlobal("__RNR_EXPERIMENT_DIRECT_COMMIT__", true);
       const scene = new RecordingSceneGraph();
@@ -102,6 +102,9 @@ describe("nested rounded clipping", () => {
         );
         const gate = inner.children[0];
         const child = gate.children[0];
+        expect(outer.fields.maskSize).toBeUndefined();
+        expect(inner.fields.maskSize).toBeUndefined();
+        expect(inner.fields.maskOffset).toBeUndefined();
         reply.get(outerWidth)!();
         await vi.advanceTimersByTimeAsync(1);
         root.runSync(() => {
@@ -111,14 +114,15 @@ describe("nested rounded clipping", () => {
         await vi.advanceTimersByTimeAsync(1700);
         expect(gate.fields.visible).toBe(false);
         expect(inner.fields.maskUri).toBeUndefined();
-        const offset = inner.fields.maskOffset;
+        root.render(card({ transform: [{ translateX: 7 }] }));
+        expect(inner.fields.maskOffset).toBeUndefined();
         const before = scene.operations.length;
         reply.get(avatarSize)!();
         await vi.advanceTimersByTimeAsync(1);
         const activation = scene.operations.slice(before).filter((op) => op.node === inner.id);
         expect(activation).toEqual([
           expect.objectContaining({ field: "maskSize", value: [72, 72] }),
-          expect.objectContaining({ field: "maskOffset", value: offset }),
+          expect.objectContaining({ field: "maskOffset", value: [movedX, 12] }),
           expect.objectContaining({
             field: "maskUri",
             value: expect.stringContaining("rounded-mask"),
