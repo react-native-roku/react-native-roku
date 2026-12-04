@@ -442,6 +442,8 @@ export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeVie
   ScrollViewLayer;
 View.displayName = "RokuView";
 
+type ComposedDimensions = { width: number; height: number; issued?: () => void };
+
 export function SurfaceClip({
   style,
   children,
@@ -454,10 +456,7 @@ export function SurfaceClip({
     dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
-  const composedDimensions = useRef<{ width: number; height: number; issued?: () => void }>({
-    width: 0,
-    height: 0,
-  });
+  const composedDimensions = useRef<ComposedDimensions>({ width: 0, height: 0 });
   const maskSize = useRef<{ width: number; height: number } | undefined>(undefined);
   const revealed = useRef(false);
   const maskFailed = ready === "unclipped";
@@ -467,10 +466,6 @@ export function SurfaceClip({
   });
   const load = attempt.phase;
   const displayMask = composed && host.uiResolution !== undefined;
-  const directComposed =
-    composed &&
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__;
   // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
   // Clearing and recommitting the address retries that decode without remounting children.
   useEffect(() => {
@@ -483,24 +478,32 @@ export function SurfaceClip({
         if (load === "clear") {
           dimensions.current.clear();
           composedDimensions.current = { width: 0, height: 0 };
-          RNR_DIRECT: if (directComposed) maskSize.current = undefined;
+          RNR_DIRECT: if (
+            composed &&
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
+          )
+            maskSize.current = undefined;
           setReady(0);
           setAttempt({ phase: "retry" });
           return;
         }
-        const expire = () => {
-          // Native acknowledgement can precede the React commit that retires this timer.
-          const drawn = composedDimensions.current;
-          if (composed && drawn.width > 0 && drawn.height > 0) return;
-          if (load === "first" && (!displayMask || directComposed)) setAttempt({ phase: "clear" });
-          else {
-            warnRasterFallback("mask");
-            setReady("unclipped");
-          }
-        };
-        RNR_DIRECT: if (directComposed) {
+        RNR_DIRECT: if (
+          composed &&
+          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+          __RNR_EXPERIMENT_DIRECT_COMMIT__
+        ) {
           // Committing the wrapper does not mean the native decoder has a
           // file. The short display deadline starts when the bitmap is issued.
+          const expire = () => {
+            const drawn = composedDimensions.current;
+            if (drawn.width > 0 && drawn.height > 0) return;
+            if (load === "first") setAttempt({ phase: "clear" });
+            else {
+              warnRasterFallback("mask");
+              setReady("unclipped");
+            }
+          };
           composedDimensions.current.issued = () => {
             clearTimeout(timer);
             timer = setTimeout(expire, displayMask ? 1500 : imageProbeTimeoutMs);
@@ -509,16 +512,33 @@ export function SurfaceClip({
           else timer = setTimeout(expire, imageProbeTimeoutMs);
           return;
         }
-        timer = setTimeout(expire, displayMask ? 1500 : imageProbeTimeoutMs);
+        timer = setTimeout(
+          () => {
+            // Native acknowledgement can precede the React commit that retires this timer.
+            const drawn = composedDimensions.current;
+            if (composed && drawn.width > 0 && drawn.height > 0) return;
+            if (load === "first" && !displayMask) setAttempt({ phase: "clear" });
+            else {
+              warnRasterFallback("mask");
+              setReady("unclipped");
+            }
+          },
+          displayMask ? 1500 : imageProbeTimeoutMs,
+        );
       },
       () => {},
     ); // The renderer reports a failed commit to the application.
     return () => {
       active = false;
       clearTimeout(timer);
-      RNR_DIRECT: if (directComposed) composedDimensions.current.issued = undefined;
+      RNR_DIRECT: if (
+        composed &&
+        typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+        __RNR_EXPERIMENT_DIRECT_COMMIT__
+      )
+        composedDimensions.current.issued = undefined;
     };
-  }, [host, composed, masks, complete, attempt, displayMask, directComposed]);
+  }, [host, composed, masks, complete, attempt, displayMask]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
       if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
@@ -545,7 +565,7 @@ export function SurfaceClip({
             const previous = maskSize.current;
             if (previous?.width === width && previous.height === height) return;
             maskSize.current = { width, height };
-            RNR_DIRECT: if (directComposed) composedDimensions.current.issued?.();
+            RNR_DIRECT: composedDimensions.current.issued?.();
             if (previous) {
               // Firmware can notify only the axis that changed. A previously
               // revealed control stays usable while the new bitmap is pending.
