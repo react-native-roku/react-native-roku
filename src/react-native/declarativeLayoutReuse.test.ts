@@ -8,6 +8,7 @@ import {
 } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TextRasterCache } from "../graphics/TextRasterCache";
+import { resetDegradedForTests } from "../host/degrade";
 import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { markPressableElement, markPressableStyle } from "./compilerPressable";
@@ -118,47 +119,92 @@ it("reuses layout for declarative opacity while committing effects and replaceme
   }
 });
 
-it("recalculates structural, width, text and line-limit changes and delivers the new layout callback", async () => {
-  const f = fixture(),
-    measured: Array<{ revision: number; width: number }> = [];
-  let revision = 0;
-  const render = async (width: number, value: string, lines = 0, child = false) => {
-    const current = ++revision;
+it("delivers only changed rich-scene layouts to the latest live observers", async () => {
+  vi.stubGlobal("__DEV__", true);
+  resetDegradedForTests();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const layoutWarningCount = () =>
+    warn.mock.calls.filter(([code]) => code === "C03_LAYOUT_CALLBACK").length;
+  const f = fixture();
+  const measured: Array<{ revision: number; width: number; height: number }> = [];
+  const rejected = vi.fn(() => Promise.reject(new Error("rejected layout")));
+  const thrown = vi.fn(() => {
+    throw new Error("thrown layout");
+  });
+  type Layout = { width: number; height: number };
+  type Scenario = readonly [width: number, value: string, lines: number, child: boolean];
+  const long = "one two three four five six";
+  const render = (revision: number, [width, value, lines, child]: Scenario, key = "parent") =>
     f.root.render(
       h(
         View,
         {
+          key,
           nativeID: "parent",
           style: { width },
           onLayout: (event: unknown) => {
-            const sample = event as { nativeEvent: { layout: { width: number } } };
-            measured.push({ revision: current, width: sample.nativeEvent.layout.width });
+            const { width, height } = (event as { nativeEvent: { layout: Layout } }).nativeEvent
+              .layout;
+            measured.push({ revision, width, height });
           },
         },
+        h(View, { style: { position: "absolute", width, height: 5 }, onLayout: thrown }),
+        h(View, { style: { position: "absolute", width, height: 5 }, onLayout: rejected }),
         h(Text, { nativeID: "label", numberOfLines: lines }, value),
         child && h(View, { nativeID: "new", style: { height: 10 } }),
       ),
     );
-    await f.root.whenCommitted();
-  };
   try {
-    await render(100, "first");
+    render(1, [100, "first", 0, false]);
+    await f.root.whenCommitted();
     const calculate = solveCounter();
-    for (const [width, value, lines, child] of [
-      [120, "first", 0, false],
-      [120, "replacement text", 0, false],
-      [120, "replacement text", 1, false],
-      [120, "replacement text", 1, true],
-    ] as const) {
+    for (const [index, scenario] of (
+      [
+        [120, "first", 0, false],
+        [120, long, 0, false],
+        [120, long, 1, false],
+        [120, long, 1, true],
+      ] as const
+    ).entries()) {
       calculate.clear();
-      await render(width, value, lines, child);
+      render(index + 2, scenario);
+      await f.root.whenCommitted();
       if (planned) expect(calculate.calls).toBe(1);
-      expect(measured.at(-1)?.width).toBe(width);
     }
-    expect(measured[0]).toEqual({ revision: 1, width: 100 });
-    expect(measured.at(-1)).toEqual({ revision: 5, width: 120 });
     expect(f.node("new")).toBeDefined();
+    expect(measured).toEqual([
+      { revision: 1, width: 100, height: 20 },
+      { revision: 2, width: 120, height: 20 },
+      { revision: 3, width: 120, height: 40 },
+      { revision: 4, width: 120, height: 20 },
+      { revision: 5, width: 120, height: 30 },
+    ]);
+    expect(thrown).toHaveBeenCalledTimes(2);
+    expect(rejected).toHaveBeenCalledTimes(2);
+    expect(layoutWarningCount()).toBe(1);
+
+    // Replacing callbacks at the same geometry does not deliver another event.
+    render(6, [120, long, 1, true]);
+    await f.root.whenCommitted();
+    expect(measured).toHaveLength(5);
+
+    // Superseded callbacks and retired handles do not get pending measurements.
+    render(7, [130, long, 1, true]);
+    render(8, [140, long, 1, true]);
+    await f.root.whenCommitted();
+    expect(measured.slice(5)).toEqual([{ revision: 8, width: 140, height: 30 }]);
+    render(9, [150, long, 1, true]);
+    f.root.render(null);
+    await f.root.whenCommitted();
+    expect(measured).toHaveLength(6);
+
+    // A new handle sharing the native ID and geometry gets its own first event.
+    render(10, [140, long, 1, true], "replacement");
+    await f.root.whenCommitted();
+    expect(measured.slice(6)).toEqual([{ revision: 10, width: 140, height: 30 }]);
+    expect(layoutWarningCount()).toBe(1);
   } finally {
+    vi.unstubAllGlobals();
     f.dispose();
   }
 });
