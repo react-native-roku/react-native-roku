@@ -1,0 +1,199 @@
+import { createElement as h } from "react";
+import { createRequire } from "node:module";
+import { expect, it, vi } from "vitest";
+import {
+  RendererShapes,
+  actionLabels,
+  earlyRowMs,
+  intendedRowMs,
+  subtitle,
+  synopsis,
+} from "../../examples/tv-reference/src/RendererShapes";
+import appConfig from "../../examples/tv-reference/roku.config.json";
+import { FontResources } from "../layout/FontResources";
+import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import { TextRasterCache } from "../graphics/TextRasterCache";
+import type { TextRasterSpec } from "../graphics/textRaster.types";
+import { resolveUiResolution } from "../scene/uiResolution";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
+import { mountApplication } from "./mountApplication";
+
+const require = createRequire(import.meta.url);
+const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
+  packagedFontMetrics(paths: Record<string, string>): Record<string, PackagedFontFace>;
+};
+const { assets, ...fonts } = appConfig.fonts;
+const faces = packagedFontMetrics(
+  Object.fromEntries(Object.entries(assets).map(([name, file]) => [name, require.resolve(file)])),
+);
+const viewport = { width: 1920, height: 1080 };
+
+function mount(scale: number) {
+  const scene = new RoutedSceneGraph(() => {});
+  const screen = { width: viewport.width * scale, height: viewport.height * scale };
+  const uiResolution = resolveUiResolution(screen, screen)!.resolution;
+  const text = new FontResources(
+    scene,
+    {
+      async ready() {},
+      metrics(ref) {
+        const { uri, size } = scene.nodes.get(ref.id)!.fields;
+        const face = faces[String(uri).slice(5)];
+        if (!face) throw Error(`Missing test font: ${uri}`);
+        return measurePackagedFace(face, Number(size));
+      },
+    },
+    {
+      ...fonts,
+      assets: Object.fromEntries(Object.keys(assets).map((name) => [name, `pkg:/${name}`])),
+    },
+  );
+  const rasters = new Map<string, readonly TextRasterSpec[]>();
+  const app = mountApplication(
+    {
+      scene,
+      viewport,
+      uiResolution,
+      text,
+      packagedFontMetrics: faces,
+      textRaster: new TextRasterCache({
+        async draw(specs, name) {
+          const uri = `tmp:/${name}.png`;
+          rasters.set(uri, specs);
+          return uri;
+        },
+        async mask() {
+          throw Error("Expected a native draw");
+        },
+        async write() {
+          throw Error("Expected a native draw");
+        },
+        async delete() {},
+        dispose() {},
+      }),
+    },
+    {
+      webRuntime: "host",
+      errorScreen: false,
+      createContent: () => ({ element: h(RendererShapes, { onExit() {} }) }),
+    },
+  );
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
+  const focusRequests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus" && op.value === true)
+      .map((op) => scene.nodes.get(op.node)?.fields.id);
+  const acknowledge = (id: string) => {
+    expect(focusRequests()).toContain(id);
+    expect(scene.router.physical?.fields.id).toBe(id);
+    scene.router.flush();
+    expect(app.inputSnapshot().focusedID).toBe(id);
+  };
+  const advance = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await app.whenCommitted();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  return {
+    app,
+    scene,
+    node,
+    rasters,
+    focusRequests,
+    acknowledge,
+    advance,
+    async open() {
+      await advance(intendedRowMs + 30);
+      acknowledge("shape:intended");
+      app.select();
+      await advance(30);
+    },
+  };
+}
+
+async function withShapes(
+  scale: number,
+  test: (fixture: ReturnType<typeof mount>) => Promise<void>,
+) {
+  vi.useFakeTimers();
+  const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+  const fixture = mount(scale);
+  try {
+    await test(fixture);
+  } finally {
+    await fixture.app.dispose();
+    vi.useRealTimers();
+    consoleLog.mockRestore();
+  }
+}
+
+it.each([1, 2 / 3])(
+  "hands initial Home row focus to the later preferred card at scale %s",
+  (scale) =>
+    withShapes(scale, async (f) => {
+      await f.advance(30);
+      f.acknowledge("shape:loading");
+      await f.advance(earlyRowMs - 30 + 30);
+      expect(f.node("shape:early")?.fields.focusable).toBe(true);
+      expect(f.node("shape:intended")).toBeUndefined();
+      expect(f.app.inputSnapshot().focusedID).toBe("shape:loading");
+      expect(f.focusRequests()).not.toContain("shape:early");
+      await f.advance(intendedRowMs - earlyRowMs + 30);
+      f.acknowledge("shape:intended");
+      expect(f.focusRequests()).not.toContain("shape:early");
+    }),
+);
+
+it.each([1, 2 / 3])("paints the synopsis with the authored italic face at scale %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const [draw] = f.rasters.get(recordedBitmapUri(f.node("shape:synopsis")) ?? "") ?? [];
+    expect(draw?.commands.map((line) => line.text).join("")).toBe(synopsis);
+    expect(draw?.fontFamily).toBe("InterItalic");
+    const upright = [...f.rasters.values()]
+      .flat()
+      .find((spec) => spec.fontFamily === "InterRegular");
+    expect(upright?.commands.map((line) => line.text).join("")).toBe(synopsis);
+  }),
+);
+
+it.each([1, 2 / 3])(
+  "fits the bold and regular credits into the displayed line at scale %s",
+  (scale) =>
+    withShapes(scale, async (f) => {
+      await f.open();
+      for (const [id, label, names] of [
+        ["shape:director", "Director ", "Lina Reyes"],
+        ["shape:starring", "Starring ", "Maya Chen, Omar Vale"],
+      ]) {
+        const node = f.node(id)!;
+        expect(node.type).toBe("multiStyleLabel");
+        expect(node.fields.text).toBe(`<s0>${label}</s0><s1>${names}</s1>`);
+        const expectedSize = Math.round(13 * 2 * scale);
+        expect(node.fields.drawingStyles).toMatchObject({
+          s0: { fontUri: "pkg:/InterBold", fontSize: expectedSize },
+          s1: { fontUri: "pkg:/InterRegular", fontSize: expectedSize },
+        });
+        expect(Number(node.fields.height)).toBeGreaterThanOrEqual(18 * 2 * scale);
+      }
+    }),
+);
+
+it.each([
+  [1, [152, 149, 425]],
+  [2 / 3, [96, 94, 269]],
+] as const)(
+  "keeps the entire action row and subtitle inside tight boxes at scale %s",
+  (scale, widths) =>
+    withShapes(scale, async (f) => {
+      await f.advance(30);
+      for (const [i, label] of [...actionLabels, subtitle].entries()) {
+        const node = f.node(label.id)!;
+        expect(node.fields.text).toBe(label.text);
+        expect(Number(node.fields.width)).toBeGreaterThanOrEqual(widths[i]);
+        expect(Number(node.fields.width)).toBeLessThanOrEqual(widths[i] + 3);
+        expect(Number(node.fields.width)).toBeLessThanOrEqual(Math.ceil(label.width * scale));
+      }
+    }),
+);
