@@ -176,7 +176,11 @@ export interface NativeHostContextValue {
   /** The next scroll write must replace the native reveal even if its value looks unchanged. */
   forgetScroll?(id: string): void;
   announceFocus(id: string): void;
-  setNativeProps(id: string, props: Readonly<Record<string, unknown>>): void;
+  setNativeProps(
+    id: string,
+    props: Readonly<Record<string, unknown>>,
+    view?: NativeViewHandle,
+  ): void;
   /** Mechanical media commands; field observers remain the source of playback truth. */
   videoCommand(id: string, fields: Readonly<Record<string, string | number | boolean>>): void;
   soundEffectCommand(id: string, field: { control: "play" | "stop" } | { volume: number }): void;

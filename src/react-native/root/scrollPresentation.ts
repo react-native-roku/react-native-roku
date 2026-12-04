@@ -18,7 +18,7 @@ export interface ScrollLayerOffset {
 
 export interface ScrollPresentationContext {
   readonly committed: PlacementSource;
-  readonly overrides: NativeOverrides;
+  readonly overrides: Pick<NativeOverrides, "empty">;
   readonly root: () => NativeCommitRoot;
 }
 

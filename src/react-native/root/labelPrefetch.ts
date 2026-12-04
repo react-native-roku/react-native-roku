@@ -20,7 +20,7 @@ export interface LabelPrefetchContext<Geometry extends CommittedGeometry> {
   readonly committed: PlacementSource<Geometry>;
   readonly presentedLabel: (walk: Geometry, id: string) => PresentedLabel | undefined;
   readonly lifetime: RootLifetime;
-  readonly overrides: NativeOverrides;
+  readonly overrides: Pick<NativeOverrides, "empty">;
   readonly paint: { readonly settled: boolean };
   readonly root: () => NativeCommitRoot;
   /** The card a key in this direction would move focus to, from the committed

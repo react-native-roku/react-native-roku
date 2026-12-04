@@ -39,7 +39,14 @@ function textOf(node: Element): string {
 }
 
 export function setStyle(node: Element) {
-  const style = node.props.layout?.style ?? emptyStyle;
+  const layout = node.props.layout;
+  let style = layout?.style ?? emptyStyle;
+  const overrides = node.overrides;
+  if (overrides) {
+    style = overrides.values.layoutStyle(overrides.id, style);
+    const presentation = overrides.values.presentation(overrides.id, layout ?? {});
+    overrides.layout = presentation && layout ? Object.assign({}, layout, presentation) : layout;
+  }
   if (node.labelView && node.type !== node.nativeType) {
     if (
       !node.props.layout?.textRaster ||

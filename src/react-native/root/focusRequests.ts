@@ -64,7 +64,7 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly options: NativeRootOptions;
   readonly lifetime: RootLifetime;
   readonly committed: PlacementSource<Geometry>;
-  readonly overrides: NativeOverrides;
+  readonly overrides: Pick<NativeOverrides, "empty" | "focusTarget">;
   readonly preparedSpatialFocus?: ReturnType<
     typeof import("../../direct/spatialFocus").preparedSpatialFocus
   >;

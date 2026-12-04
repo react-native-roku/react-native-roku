@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { createFocusRequests } from "../react-native/root/focusRequests";
-import { NativeOverrides } from "../react-native/root/nativeOverrides";
+import { NativeOverrides, type FocusDirection } from "../react-native/root/nativeOverrides";
 import { Announcer, systemAllowsInput } from "../react-native/root/announcer";
 import { presentScrollLayers } from "../react-native/root/scrollPresentation";
 import {
@@ -23,7 +23,8 @@ import { preparedSpatialFocus } from "./spatialFocus";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectPlacements } from "./placements";
 import { hintTitleNotPresented } from "../react-native/root/focusHints";
-import { nodeForHandle, type Element } from "./node";
+import { setStyle } from "./fields";
+import { nodeForHandle, emptyStyle, FIELDS, STYLE, type Element } from "./node";
 import { withLabelShadows } from "../renderer/labelShadows";
 import { fieldWriters } from "../renderer/fieldWriter";
 import type { SceneValue } from "../scene/sceneGraph.types";
@@ -42,7 +43,16 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   const whenIssued = root.whenCommitted.bind(root, true);
   const committed = new DirectPlacements();
   const lifetime = { retired: false, publication: 0 };
-  const overrides = new NativeOverrides();
+  const overrides = {
+    get empty() {
+      return !scene.overridden?.size;
+    },
+    focusTarget(id: string, direction: FocusDirection) {
+      if (!scene.overridden?.size) return;
+      const owned = (committed.get(id)?.node as Element | undefined)?.overrides;
+      return owned?.values.focusTarget(owned.id, direction);
+    },
+  };
   const focus = createFocusRequests({
     port,
     options,
@@ -272,11 +282,34 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       return node && owner ? contentExtent(committed.walk, node, owner) : undefined;
     },
     announceFocus: (id) => announcer.speak(id),
-    setNativeProps(id, props) {
-      const change = overrides.set(id, props),
-        node = committed.get(id)?.node as Element | undefined;
-      if (node && change.opacity !== undefined)
+    setNativeProps(id, props, view) {
+      const placement = committed.get(id);
+      const node = (!view || placement?.view === view ? placement?.node : undefined) as
+        Element | undefined;
+      let owned = node?.overrides ?? (view && scene.pendingOverrides?.get(view));
+      if (!owned) {
+        owned = { id, values: new NativeOverrides() };
+        if (node) {
+          owned.values.declareStyle(id, node.props.layout?.style ?? emptyStyle);
+          owned.values.presentation(id, node.props.layout ?? {});
+        }
+      }
+      const change = owned.values.set(owned.id, props);
+      if (!node) {
+        if (view) (scene.pendingOverrides ??= new WeakMap()).set(view, owned);
+        return;
+      }
+      if (!node.overrides) {
+        node.overrides = owned;
+        (scene.overridden ??= new Set()).add(node);
+      }
+      if (change.opacityOnly && change.opacity !== undefined && !scene.underCover(node)) {
+        setStyle(node);
         port.batch(() => write(node, "opacity", change.opacity!));
+      } else if (change.dimensions || change.presentation || change.opacity !== undefined) {
+        scene.mark(node, FIELDS | STYLE);
+        if (node.flags && !scene.commitPending && !scene.issuing) root.refreshNative();
+      }
       focus.topologyChanged();
     },
     videoCommand: command,
@@ -338,7 +371,18 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     portal: root.portal,
     runSync: root.runSync,
     flush: root.flush,
-    refreshNative: root.refreshNative,
+    refreshNative() {
+      if (scene.overridden) {
+        for (const node of scene.overridden) {
+          const declared = node.props.layout?.style;
+          for (const key of ["opacity", "width", "height"] as const)
+            if (key in node.applied && node.style[key] !== declared?.[key])
+              (node.uncertainFields ??= new Set()).add(key);
+          scene.mark(node, FIELDS | STYLE);
+        }
+      }
+      root.refreshNative();
+    },
     whenCommitted: root.whenCommitted,
     get mounted() {
       return root.mounted;

@@ -361,7 +361,7 @@ export class DirectPlacements implements PlacementRegistry {
     for (const node of this.modalScopes) {
       let hidden = false;
       for (let at: Element | undefined = node; at; at = at.parent) {
-        const layout = at.props.layout;
+        const layout = at.overrides?.layout ?? at.props.layout;
         if (
           // A covered screen can keep a removed native subtree until reveal.
           // Its detached React branch has already relinquished modal ownership.
@@ -429,7 +429,7 @@ export class DirectPlacements implements PlacementRegistry {
     for (const node of dirty) {
       if (!node.attached || !node.ref) continue;
       const state = (node.publishedPlacement ??= initialState()),
-        p = node.props.layout;
+        p = node.overrides?.layout ?? node.props.layout;
       const id = node.placementID;
       const old = state.layout;
       if (!!old?.focusPresentation?.label !== !!p?.focusPresentation?.label)

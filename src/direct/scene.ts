@@ -92,6 +92,11 @@ export class DirectScene {
   lastStructural = false;
   commitPending = false;
   issuing = false;
+  overridden?: Set<Element>;
+  pendingOverrides?: WeakMap<
+    import("../react-native/nativeViewHandle").NativeViewHandle,
+    import("./node").OwnedOverrides
+  >;
   pendingLayouts = 0;
   layoutWaiters?: { resolve: () => void; reject: (error: Error) => void }[];
   waiters?: { resolve: () => void; reject: (error: Error) => void }[];
@@ -416,6 +421,7 @@ export class DirectScene {
     // use the ordinary commit, including a simultaneous resize or reparent.
     const style = props.layout?.style;
     if (
+      !node.overrides &&
       node.earlyFields?.has("opacity") &&
       !node.flags &&
       !node.uncertainFields &&
@@ -518,7 +524,15 @@ export class DirectScene {
       node.layout = this.layout.create() as OwnedLayout;
       node.layout.element = node;
     }
-    const needsStyle = props?.style || (node.labelView && node.type !== node.nativeType);
+    if (this.pendingOverrides && props?.view) {
+      node.overrides = this.pendingOverrides.get(props.view);
+      if (node.overrides) {
+        this.pendingOverrides.delete(props.view);
+        (this.overridden ??= new Set()).add(node);
+      }
+    }
+    const needsStyle =
+      node.overrides || props?.style || (node.labelView && node.type !== node.nativeType);
     this.mark(
       node,
       FIELDS |
@@ -591,6 +605,10 @@ export class DirectScene {
       node.heldRemovals = undefined;
     }
     node.heldNodes = undefined;
+    if (node.overrides) {
+      node.overrides = undefined;
+      this.overridden?.delete(node);
+    }
     retireBitmap(node);
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);

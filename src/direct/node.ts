@@ -5,6 +5,8 @@ import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../render
 import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
 import type { SceneFields, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { LayoutNode } from "./layout";
+import type { NativeOverrides } from "../react-native/root/nativeOverrides";
+import type { NativeLayout } from "../react-native/nativeLayout";
 import type { DirectScene } from "./scene";
 
 import type { SharedFont } from "./fonts";
@@ -14,6 +16,11 @@ export const FIELDS = 1,
   STYLE = 2,
   TEXT = 4,
   ORDER = 8;
+export interface OwnedOverrides {
+  readonly id: string;
+  readonly values: NativeOverrides;
+  layout?: NativeLayout;
+}
 export type OwnedLayout = LayoutNode & { element?: Element };
 export type Child = Element | TextChild;
 export interface TextChild {
@@ -59,6 +66,7 @@ export class Element implements SceneTreeElement {
   rect?: LayoutRect;
   paintChildren?: Set<Element>;
   background?: Element;
+  overrides?: OwnedOverrides;
   style: LayoutStyle = emptyStyle;
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture = null;

@@ -251,7 +251,7 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
     setNativeProps(props) {
       if (!active())
         throw new RokuHostError("RETIRED_VIEW", "A retired view cannot receive native props");
-      host.setNativeProps(handle.nativeID, props);
+      host.setNativeProps(handle.nativeID, props, handle);
     },
   };
   tags.set(handle, lifetime);
