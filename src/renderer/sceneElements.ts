@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LayoutStyle } from "../layout/flexLayout";
 import type { NativeLayout } from "../react-native/nativeLayout";
 import {
   RokuHostError,
@@ -77,6 +78,9 @@ export const placementId = (element: SceneTreeElement): string | undefined =>
   duplicateIds.get(element) ?? (element.props.layout?.id as string | undefined);
 
 export const generatedFields = new WeakSet<SceneFields>();
+
+// A native refresh can observe app style values still borrowed by a live view.
+export const authoredStyles = /*#__PURE__*/ new WeakSet<LayoutStyle>();
 
 /** Renderer-owned scalar inputs, detached from application objects. */
 export function generatedSceneFields<T extends Readonly<Record<string, boolean | number | string>>>(

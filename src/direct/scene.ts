@@ -1,9 +1,8 @@
 import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
-import { authoredStyles } from "../react-native/styleSheet";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostPropsEquality";
-import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
+import { authoredStyles, generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
 import { displayText, type DisplayText } from "../react-native/root/displayText";

@@ -25,6 +25,7 @@ import {
 } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import {
+  authoredStyles,
   generatedSceneFields,
   plainBackgroundLayout,
   type SceneElementProps,
@@ -195,7 +196,13 @@ function primitiveStyle(
       "C05_NATIVEWIND",
       `className "${props.className}" reached a primitive without style interop and is ignored; check that the NativeWind plugin is configured.`,
     );
-  return flattenStyle(nativeStyle) ?? {};
+  const style = flattenStyle(nativeStyle);
+  RNR_DIRECT: if (
+    style &&
+    (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)
+  )
+    authoredStyles.add(style);
+  return style ?? {};
 }
 
 function nativeLayout(

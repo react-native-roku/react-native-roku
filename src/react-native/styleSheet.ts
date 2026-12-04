@@ -5,29 +5,16 @@ import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import normalizeColor from "@react-native/normalize-colors";
 
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
-// The direct root uses this provenance only when an app requests a native
-// refresh. It distinguishes styles that borrow app values from generated paint.
-export const authoredStyles = /*#__PURE__*/ new WeakSet<LayoutStyle>();
-
 export type NativeStyle = LayoutStyle | readonly NativeStyle[] | null | undefined | false | "" | 0;
 export function flattenStyle(style: NativeStyle): LayoutStyle | undefined {
   if (!style) return undefined;
+  if (Array.isArray(style)) return Object.assign({}, ...style.map((item) => flattenStyle(item)));
   if (typeof style !== "object")
     throw new RokuHostError(
       "C05_STYLE",
       "Registered numeric styles require a style registry adapter",
     );
-  const result = Array.isArray(style)
-    ? Object.assign({}, ...style.map((item) => flattenStyle(item)))
-    : (style as LayoutStyle);
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
-    __RNR_EXPERIMENT_DIRECT_COMMIT__
-  )
-    authoredStyles.add(result);
-  return result;
+  return style as LayoutStyle;
 }
 
 export const StyleSheet = {
