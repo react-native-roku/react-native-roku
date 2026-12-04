@@ -1,0 +1,15 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "text-parity": {
+      "description": "Compare settled text on the Home and title shapes",
+      "start": "shape:intended",
+      "startTimeoutMs": 30000,
+      "steps": [
+        { "wait": 10000, "expect": "shape:intended", "screenshot": "tight-labels" },
+        { "key": "Select", "expect": "shape:play", "timeoutMs": 15000 },
+        { "wait": 10000, "expect": "shape:play", "screenshot": "synopsis-credits" }
+      ]
+    }
+  }
+}

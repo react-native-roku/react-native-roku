@@ -8,7 +8,8 @@ import {
   intendedRowMs,
   subtitle,
   synopsis,
-} from "../../examples/tv-reference/src/RendererShapes";
+  wrappedCredits,
+} from "../../examples/tv-reference/text-parity/RendererShapes";
 import appConfig from "../../examples/tv-reference/roku.config.json";
 import Entry from "../../examples/tv-reference/src/Entry";
 import { FontResources } from "../layout/FontResources";
@@ -237,4 +238,48 @@ it.each([
         expect(Number(node.fields.width)).toBeLessThanOrEqual(Math.ceil(label.width * scale));
       }
     }),
+);
+
+it.each([1, 2 / 3])("fits every styled word in the scaled wrapped paragraph at scale %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const paragraph = f.node(wrappedCredits.id)!;
+    expect(paragraph.type).toBe("group");
+    const lines = paragraph.children;
+    const outside = [...f.scene.nodes.values()].find((node) => node.children.includes(paragraph));
+    expect(outside?.fields.scale).toEqual([2, 2]);
+    expect(lines).toHaveLength(3);
+    const words = lines
+      .map((line) =>
+        String(line.fields.text)
+          .replace(/<\/?s\d+>/g, "")
+          .trim(),
+      )
+      .join(" ");
+    const { lead, plain, italic, tail } = wrappedCredits;
+    expect(words).toBe([lead, plain, italic, tail].join(" "));
+    const usedFaces = new Set<string>();
+    for (const [index, line] of lines.entries()) {
+      expect(line.type).toBe("multiStyleLabel");
+      expect(line.fields.translation).toEqual([0, index * 24]);
+      expect(line.fields.scale).toEqual([1 / (2 * scale), 1 / (2 * scale)]);
+      expect(Number(line.fields.height)).toBeGreaterThanOrEqual(24 * 2 * scale);
+      const styles = line.fields.drawingStyles as Record<
+        string,
+        { fontUri: string; fontSize: number }
+      >;
+      const runs = String(line.fields.text).matchAll(/<(s\d+)>([^<]+)<\/\1>/g);
+      let width = 0;
+      for (const [, key, run] of runs) {
+        const { fontUri, fontSize } = styles[key];
+        usedFaces.add(fontUri);
+        expect(fontSize).toBe(Math.round(18 * 2 * scale));
+        const metrics = measurePackagedFace(faces[fontUri.slice(5)], fontSize);
+        width += metrics.width(run);
+        expect(Number(line.fields.height)).toBeGreaterThanOrEqual(metrics.lineHeight);
+      }
+      expect(Number(line.fields.width)).toBeGreaterThanOrEqual(Math.ceil(width));
+    }
+    expect(usedFaces).toEqual(new Set(["pkg:/InterBold", "pkg:/InterRegular", "pkg:/InterItalic"]));
+  }),
 );
