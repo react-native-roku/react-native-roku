@@ -9,7 +9,7 @@
     "reason": "Reads the planned layout implementation's text measure counter."
   },
   "src/react-native/declarativeLayoutReuse.test.ts": {
-    "reason": "Asserts planned layout pass or Yoga node counts.",
+    "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
     "tests": [
       "reuses layout for declarative opacity while committing effects and replacement handlers",
       "recalculates structural, width, text and line-limit changes and delivers the new layout callback",
@@ -28,7 +28,10 @@
       "combines a wrapping title with scroll placement and matches a full refresh across reversal",
       "keeps an image mounted while scrolling and publishes the latest load callback",
       "keeps Yoga authoritative when an isolated label has layout constraints",
-      "retains a stretched status label's geometry while replacing text and remeasures dependent widths"
+      "retains a stretched status label's geometry while replacing text and remeasures dependent widths",
+      "retains sibling field plans during an isolated title solve and honors new geometry and handlers",
+      "renders equivalent new Text props after a previous style changed during native refresh",
+      "uses the latest equivalent Text style on an explicit native refresh"
     ],
     "testPatterns": ["^relayouts wrapping text with stable font identity (?:true|false)$"]
   },
@@ -42,6 +45,20 @@
       "plans only what changed when everything else renders again",
       "keeps a covered screen while it renders again in the commit that covers it, and reveals it again"
     ]
+  },
+  "src/react-native/flatListRekey.test.ts": {
+    "reason": "Induces a latched commit failure through planned font preparation.",
+    "tests": ["reports a failed commit to a call made after a render that changed nothing"]
+  },
+  "src/react-native/focusPresentation.pending.test.ts": {
+    "reason": "Counts plan-wide font preparations while a commit is waiting.",
+    "tests": [
+      "does not start a second full commit while the observed focus is still being prepared"
+    ]
+  },
+  "src/react-native/focusPresentation.prefetch.test.ts": {
+    "reason": "Requires a suspended whole plan and re-publication of retained placements.",
+    "tests": ["does not run while a commit is being prepared, and resumes after it"]
   },
   "src/react-native/focusStyleLayout.test.ts": {
     "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
@@ -74,7 +91,8 @@
       "shows a screen that changed in the commit that shows it by planning what changed, not the screen",
       "shows a screen that changed while it was hidden by planning what changed, not the screen",
       "plans the commits after such a reveal from what changed in them",
-      "covers a screen that changed in the commit that covers it by planning what changed"
+      "covers a screen that changed in the commit that covers it by planning what changed",
+      "moves a kept screen's placements with it when it comes back somewhere else"
     ]
   },
   "src/react-native/holdoutLayout.test.ts": {
@@ -110,8 +128,25 @@
   "src/react-native/paintEdits.test.ts": {
     "reason": "Asserts planned paint-edit selection and commit/field statistics."
   },
+  "src/react-native/placementPublicationProbe.test.ts": {
+    "reason": "Checks the planned cached font line-height read before exercising the directional tag.",
+    "tests": ["publishes updated directional tags while retaining the committed layout"]
+  },
+  "src/react-native/preparedFields.test.ts": {
+    "reason": "Spies on planned field preparation, shared background caches, affine-bounds counts or retained font reads.",
+    "tests": [
+      "prepares only the changed label and keeps geometry, paint, fonts and text current",
+      "shares plain background geometry across siblings while committing each color and later size",
+      "skips unaffected placement branches while publishing ancestor names and external font changes",
+      "checks a committed layout and its live font once before reusing fixed labels"
+    ]
+  },
   "src/react-native/root/textRasters.test.ts": {
     "reason": "Exercises the planned raster pass and its preparation cohort directly."
+  },
+  "src/react-native/scrollPresentation.test.ts": {
+    "reason": "Requires the entire commit to wait for a font before it can publish scroll.",
+    "tests": ["writes nothing early while a commit is still being prepared"]
   },
   "src/react-native/scrollView.test.ts": {
     "reason": "Reads planned Yoga solve counts.",
@@ -128,11 +163,41 @@
       "plans what came and was changed again while its commit waited for bitmaps, from the one commit's worth of change"
     ]
   },
+  "src/react-native/textRaster.failure.test.ts": {
+    "reason": "Exercises planned bitmap cohorts or starts a bitmap in the same planned walk that throws. Direct commits finish layout before starting bitmap work. Direct failed-layout coverage lives in src/direct/bitmap.test.ts.",
+    "tests": [
+      "plans only the latest replacement while a visible screen waits for new text",
+      "retires pending rasters when a later synchronous layout walk fails",
+      "observes a late rejected raster after a synchronous walk failure without a second error",
+      "preserves the preceding visible cohort until a failed replacement is recovered"
+    ]
+  },
+  "src/react-native/textRaster.test.ts": {
+    "reason": "Requires the native tree to remain empty while a replacement bitmap awaits a whole commit.",
+    "tests": [
+      "keeps raster leases through commit, retires superseded preparation, and preserves transform geometry"
+    ]
+  },
   "src/renderer/SceneRoot.test.ts": {
     "reason": "Exercises the raw planned renderer and its asynchronous prepareFields or deferred commit mechanism."
   },
   "src/renderer/subtreeStamps.test.ts": {
     "reason": "Exercises planned subtree stamps used to reuse prepared walks."
+  },
+  "src/scene/SdkTextMetrics.stick.test.ts": {
+    "reason": "Injects height, width, or readiness errors into the planned SDK font-measurement probe.",
+    "tests": [
+      "keeps title focus and readable text after a firmware font height failure",
+      "keeps title focus and readable text after a firmware font width failure",
+      "keeps title focus and readable text after a firmware font readiness failure"
+    ]
+  },
+  "src/scene/SdkTextMetrics.test.ts": {
+    "reason": "Requires the planned engine to prepare and re-probe a measurement font on resume or native metrics loss.",
+    "tests": [
+      "lays text out again after resume instead of reusing an invalidated font",
+      "recovers a commit when Roku drops a prepared font during layout"
+    ]
   },
   "src/vector/svg.test.ts": {
     "reason": "Asserts the exact number of planned Yoga nodes.",

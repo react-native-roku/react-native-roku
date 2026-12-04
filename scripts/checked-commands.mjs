@@ -34,9 +34,10 @@ if (group === "tests") {
     "scripts/perf-counters.test.mjs",
   ]);
 } else if (group === "fast") {
+  run("pnpm", ["format:check"]);
+  run("pnpm", ["perf:counters"]);
+  run("pnpm", ["perf:counters", "gate-direct"]);
   for (const script of [
-    "format:check",
-    "perf:counters",
     "typecheck",
     "test",
     "check:package",

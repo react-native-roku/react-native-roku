@@ -73,6 +73,42 @@ direct baseline after the direct engine completes every replay journey. Check
 it with `pnpm perf:counters --engine=direct`. The default command checks the
 existing planned baseline and report schema.
 
+## TV Reference journeys with late replies
+
+```sh
+pnpm perf:counters --journeys
+pnpm perf:counters --journeys --reply-delay-ms=200
+pnpm perf:counters record --journeys --engine=direct
+```
+
+The paired replay reads `open-back`, `row-move` and their profile setup from
+`examples/tv-reference/journeys.json`. Both engines run the same application
+with the same virtual key times. A phase ends at the next scripted key time
+or the first detail data timer. Its boundary tick runs in the following phase,
+which also counts work from any earlier replies that land there. Each replay
+checks observed focus before sending the next key and checks outstanding
+replies at the fixed journey deadline.
+
+The default font and raster responders deliver pending replies on the timer
+turn after the next commit. A 1,000 ms virtual deadline lets a stable screen
+receive its final replies. `--reply-delay-ms` replaces that policy with a fixed
+virtual delay between 0 and 5,000 ms. Focus milliseconds describe this virtual
+schedule. Use D1 on the TVs to measure device latency.
+
+The planned replay counts each preparation start and each outstanding
+preparation superseded before publication, through load-time probes.
+The fixed-clock reports include the per-phase deadlines alongside the raw
+counters. The earlier planned and direct recordings remain in
+`benchmarks/host-counters-reference-journeys-baseline.json`.
+
+Run `pnpm perf:counters gate-direct` to check the recorded JS function entries
+and node visits for both direct workload sets. `check:fast` runs this gate
+alongside the planned gate. The TV Reference gate checks each phase and the sum
+of all phases independently against
+`benchmarks/host-counters-reference-journey-caps.json`. Use
+`pnpm perf:counters update --journeys --reason="Describe the improvement"`
+to tighten that file against a new direct recording on the same clock.
+
 ## Read a failure
 
 ```text
