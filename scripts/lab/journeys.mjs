@@ -313,7 +313,7 @@ export async function runJourney(
         if (definition.screenshot && driver.screenshot) {
           try {
             step.screenshot = await driver.screenshot(
-              `${name}-${iteration}-${step.index}-${definition.screenshot}`,
+              `${encodeURIComponent(name)}-${iteration}-${step.index}-${definition.screenshot}`,
             );
           } catch (error) {
             stop(step, `Could not capture ${definition.screenshot}: ${error.message}`);

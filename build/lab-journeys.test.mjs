@@ -401,6 +401,9 @@ test("a screenshot checkpoint captures only settled focus and rechecks it before
   assert.equal(captured.status, "passed");
   assert.equal(captured.steps[0].screenshot, "shapes-1-1-tight-labels.jpg");
   assert.equal(device.queries, 3);
+  device.screenshot = async (name) => name + ".jpg";
+  const escaped = await runJourney("../shapes", journey, device);
+  assert.equal(escaped.steps[0].screenshot, "..%2Fshapes-1-1-tight-labels.jpg");
   const wrong = simulatedDevice({ start: "home", moves: {} });
   wrong.screenshot = async () => {
     wrong.focus = async () => "wrong";
