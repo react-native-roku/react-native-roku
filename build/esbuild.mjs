@@ -35,7 +35,11 @@ import {
   prepareNativewindPreferences,
   prepareNativewindInputState,
 } from "./nativewind.mjs";
-import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import {
+  navigationFromApp,
+  navigationWorkspaceWarning,
+  reactNavigationLeaf,
+} from "./reactNavigation.mjs";
 import { prepareLibraryGenerators } from "./libraryGenerators.cjs";
 import { prepareMixedModule } from "./mixedModules.mjs";
 import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
@@ -79,7 +83,11 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
     name: "react-native-roku",
     setup(builder) {
       const builtinResolution = {};
-      builder.onStart(() => fallbackReporter.reset());
+      let warnedNavigation = false;
+      builder.onStart(() => {
+        fallbackReporter.reset();
+        warnedNavigation = false;
+      });
       // React Native's order: a package's react-native entry, then browser, then the ordinary
       // ones (build/packageResolution.mjs). esbuild reads `browser` path maps (`"fs": false`).
       builder.initialOptions.mainFields ??= [...rokuMainFields];
@@ -286,9 +294,25 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: resolveReact(args.path) };
+        const appNavigation = navigationFromApp(args.path, args.resolveDir, root);
+        const navigationOrigin = appNavigation ? resolve(root, "package.json") : args.importer;
         const leaf =
           nativewindLeaf(args.path, args.importer, require) ??
-          reactNavigationLeaf(args.path, args.importer, root, fileOrder);
+          reactNavigationLeaf(args.path, navigationOrigin, root, fileOrder);
+        if (appNavigation) {
+          const resolved = leaf
+            ? { path: leaf, warnings: [] }
+            : await builder.resolve(args.path, {
+                kind: args.kind,
+                resolveDir: root,
+                pluginData: builtinResolution,
+              });
+          if (!warnedNavigation) {
+            resolved.warnings.push({ text: navigationWorkspaceWarning });
+            warnedNavigation = true;
+          }
+          return { ...resolved, pluginData: args.pluginData };
+        }
         if (leaf) return { path: leaf };
         if (args.path.startsWith("react-native/")) {
           const privateAdapter = resolvePrivateImport(args.path);
