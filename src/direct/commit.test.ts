@@ -68,6 +68,35 @@ describe.each([
     expect(port.root.children[0].children[0].fields.text).toContain("title");
     root.unmount();
   });
+  it("repaints text in a fixed box without Yoga and measures it again when the box becomes intrinsic", () => {
+    const { port, scene, root } = setup({ ...options, uiResolution });
+    const render = (scalarText: string, height?: number) =>
+      root.render(
+        h(
+          "group",
+          null,
+          h("label", { layout: { scalarText, style: { width: 96, height } } }),
+          h("rectangle", { layout: { style: { height: 5 } } }),
+        ),
+      );
+    try {
+      render("short", 16);
+      const [label, sibling] = port.root.children[0].children;
+      const position = sibling.fields.translation;
+      const long = "a wrapping caption";
+      render(long, 16);
+      expect(label.fields.text).toContain("wrapping");
+      expect(sibling.fields.translation).toEqual(position);
+      expect(scene.lastSolves).toBe(0);
+      expect(scene.visits).toBe(1);
+
+      render(long);
+      expect(scene.lastSolves).toBe(1);
+      expect(sibling.fields.translation).not.toEqual(position);
+    } finally {
+      root.unmount();
+    }
+  });
   it("G3 mounts three nodes with equal visit counts at 500 and 5,000 unrelated nodes", () => {
     const counts = [500, 5000].map((n) => {
       const { port, scene, root } = setup({ ...options, uiResolution });

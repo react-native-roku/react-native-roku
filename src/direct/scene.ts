@@ -783,7 +783,11 @@ export class DirectScene {
           if (node.layout.measure) this.layout.clearMeasure(node.layout);
         } else if (!node.layout.measure) {
           this.layout.setMeasure(node.layout, (width) => measureLabel(node, this.text, width));
-        } else if (node.flags & TEXT) this.layout.markTextDirty(node.layout);
+        } else if (node.flags & TEXT && !node.layout.fixedSize) {
+          // A fixed Label keeps its Yoga box when the text changes. Fields
+          // measure the new text against that box in this same commit.
+          this.layout.markTextDirty(node.layout);
+        }
       }
       if (node.flags & ORDER) this.structure(node);
     }

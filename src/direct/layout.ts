@@ -90,7 +90,12 @@ function updateSensitivity(node: LayoutNode) {
 // owner. A percentage or flex constraint prevents it from isolating measures.
 function fixesSize(style: LayoutStyle) {
   if (
-    !(typeof style.width === "number" && typeof style.height === "number") ||
+    !(
+      typeof style.width === "number" &&
+      style.width >= 0 &&
+      typeof style.height === "number" &&
+      style.height >= 0
+    ) ||
     style.flex ||
     style.flexGrow ||
     style.flexShrink ||
