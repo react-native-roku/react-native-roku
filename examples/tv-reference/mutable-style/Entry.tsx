@@ -8,11 +8,12 @@ const caption = { color: colors.text, fontSize: 28 };
 export function mountApplication(context: RokuHostContext): MountedRokuApplication {
   const input = new NativeInput();
   const root = createNativeRoot(context.scene, { ...context, input });
-  const style = { width: 260, height: 70, fontSize: 36, color: colors.accent };
+  const style = { width: 261, height: 70, fontSize: 36, color: colors.accent };
+  const barStyle = { width: 261, height: 24, backgroundColor: colors.accent };
   let wide = false;
   const changeStyle = () => {
     wide = !wide;
-    style.width = wide ? 760 : 260;
+    style.width = barStyle.width = wide ? 762 : 261;
     style.color = wide ? "#FFAB57" : colors.accent;
     root.refreshNative();
   };
@@ -31,11 +32,12 @@ export function mountApplication(context: RokuHostContext): MountedRokuApplicati
         >
           <Text style={caption}>Change width and colour</Text>
         </Pressable>
+        <View style={barStyle} />
         <Text style={style} numberOfLines={1}>
-          The first title shares a style
+          First title
         </Text>
         <Text style={style} numberOfLines={1}>
-          The second title shares it too
+          Second title
         </Text>
         <Text style={caption}>This label stays the same</Text>
       </View>,
