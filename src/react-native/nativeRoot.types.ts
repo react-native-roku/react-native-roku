@@ -46,6 +46,10 @@ export interface NativeRootOptions {
   /** Pixel density and texture bounds of the rendered UI. */
   readonly uiResolution?: UiResolution;
   readonly text: TextMetricProvider;
+  /** Design advances from the final packaged font files, indexed by physical family. */
+  readonly packagedFontMetrics?: Readonly<
+    Record<string, import("../layout/packagedFontMetrics").PackagedFontFace>
+  >;
   /** Return true for an uncaught error the caller has handled (for example by
    * rendering an error screen), so the root does not rethrow it. */
   onError?(error: Error, kind: "uncaught" | "caught" | "recoverable"): unknown;

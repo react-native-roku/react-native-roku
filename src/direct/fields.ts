@@ -1,4 +1,5 @@
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
+import { prepareSystemFit } from "./systemLabel";
 import type { DirectFonts } from "./fonts";
 import { warnOnce } from "../host/degrade";
 import type { LayoutRect } from "../layout/flexLayout";
@@ -91,8 +92,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     node.measured,
   ) as Record<string, SceneValue>;
   if (node.labelView) {
-    const font = fonts.labelFont(node.style);
-    if (font) geometry.font = font;
+    const font = fonts.labelFont(node);
+    if (font || node.wantedFont) geometry.font = font ?? null;
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
   const props = node.props.layout;
@@ -120,6 +121,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
+  if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
+    prepareSystemFit(node, geometry);
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   function change(key: string, value: SceneValue) {

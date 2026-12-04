@@ -76,6 +76,8 @@ export interface TextMetricProvider {
   ): import("../scene/sceneGraph.types").SceneNodeRef | undefined;
   fontFamily?(style: LayoutStyle): string;
   fontAsset?(style: LayoutStyle): string;
+  /** Preview hosts register the asset used by a native Label and repaint on load. */
+  observeLabelFont?(ref: import("../scene/sceneGraph.types").SceneNodeRef): () => void;
   dispose?(): void;
 }
 

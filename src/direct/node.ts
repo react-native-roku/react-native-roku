@@ -6,6 +6,8 @@ import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { LayoutNode } from "./layout";
 import type { DirectScene } from "./scene";
 
+import type { SharedFont } from "./fonts";
+
 export const emptyStyle: LayoutStyle = Object.freeze({});
 export const FIELDS = 1,
   STYLE = 2,
@@ -47,6 +49,9 @@ export class Element implements SceneTreeElement {
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture;
   measured?: MeasuredLabel;
+  systemFit?: import("./systemLabel").SystemFit;
+  wantedFont?: SharedFont;
+  ownedFont?: SharedFont;
   placementID?: string;
   baseTranslation?: SceneValue;
   readonly applied: Record<string, SceneValue> = Object.create(null);

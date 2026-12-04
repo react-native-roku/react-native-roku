@@ -7,7 +7,8 @@ import { sameCapturedValue } from "../layout/layoutReuse";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
 import { fieldsFor, measureLabel, paintRect, setStyle, syncEvents } from "./fields";
-import { synchronousFonts } from "./fonts";
+import { startSystemFit } from "./systemLabel";
+import { DirectFonts } from "./fonts";
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
@@ -53,7 +54,7 @@ export class DirectScene {
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
-    this.fonts = synchronousFonts(options.text);
+    this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
   }
 
   mark(node: Element, flags: number) {
@@ -308,6 +309,8 @@ export class DirectScene {
       );
     this.published?.(this.dirty, this.retiring);
     for (const node of this.dirty) {
+      if (node.attached && node.ref && node.systemFit && !node.systemFit.started)
+        startSystemFit(node, node.systemFit);
       node.flags = 0;
       node.pendingFields = undefined;
       node.pendingOrder = undefined;
@@ -326,9 +329,12 @@ export class DirectScene {
       node.ref ??= this.port.create(node.nativeType);
       syncEvents(node);
       for (const change of node.pendingFields ?? []) {
-        this.port.set(node.ref, change.key, change.value);
+        let value = change.value;
+        if (change.key === "font" && node.wantedFont) value = this.fonts.reference(node.wantedFont);
+        this.port.set(node.ref, change.key, value);
+        if (change.key === "font") this.fonts.own(node, node.wantedFont);
         if (change.remove) delete node.applied[change.key];
-        else node.applied[change.key] = change.value;
+        else node.applied[change.key] = value;
       }
     }
     for (const { parent, node, before } of this.orders) {
@@ -350,6 +356,10 @@ export class DirectScene {
         this.port.remove(node.nativeParent.ref, node.ref);
         node.nativeParent = undefined;
       }
-    for (const node of this.retiring) node.ref = null;
+    for (const node of this.retiring) {
+      if (node.ownedFont) this.fonts.own(node);
+      node.ref = null;
+    }
+    this.fonts.releaseUnused();
   }
 }

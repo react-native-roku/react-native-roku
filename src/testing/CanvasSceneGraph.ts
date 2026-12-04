@@ -495,6 +495,24 @@ export function createCanvasTextMetrics(
 ): FontResources {
   const loaded = new Map<number, FontFace>();
   return new (class extends FontResources {
+    observeLabelFont(ref: SceneNodeRef) {
+      const node = scene.nodes.get(ref.id)!;
+      const { family } = scene.fontDescription(ref);
+      const font = new FontFace(family, `url(${JSON.stringify(String(node.fields.uri))})`);
+      let active = true;
+      void font.load().then(
+        () => {
+          if (!active) return;
+          document.fonts.add(font);
+          scene.batch(() => {});
+        },
+        () => {},
+      );
+      return () => {
+        active = false;
+        document.fonts.delete(font);
+      };
+    }
     override dispose() {
       super.dispose();
       for (const font of loaded.values()) document.fonts.delete(font);

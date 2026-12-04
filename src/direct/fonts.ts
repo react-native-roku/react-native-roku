@@ -1,55 +1,147 @@
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
-import type { TextMetricProvider } from "../layout/textLayout";
-import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import type { TextMetricProvider, TextMetrics } from "../layout/textLayout";
+import type { SceneGraphPort, SceneNodeRef } from "../scene/sceneGraph.types";
+import type { Element } from "./node";
 
-/** Native font readiness never holds a React commit. Layout can use ready
- * metrics immediately and otherwise measures the plain Label at its design size. */
-export interface DirectFonts extends TextMetricProvider {
-  labelFont(style: LayoutStyle): SceneNodeRef | string | undefined;
+interface SharedFont {
+  readonly key: string;
+  readonly uri: string;
+  readonly size: number;
+  ref?: SceneNodeRef;
+  attached?: boolean;
+  configured?: boolean;
+  users: number;
+  releasePreview?: () => void;
 }
-export function synchronousFonts(source: TextMetricProvider): DirectFonts {
-  function pending(error: unknown, style: LayoutStyle) {
-    // Canvas and the app can come from distinct bundles, with separate Error constructors.
-    if (
-      typeof error !== "object" ||
-      error === null ||
-      !("code" in error) ||
-      error.code !== "C04_FONT_PENDING"
-    )
-      throw error;
-    warnOnce(
-      "direct-font-estimate",
-      "C04_FONT_ESTIMATE",
-      "Using estimated text advances until packaged font metrics are available.",
-    );
-    return Number(style.fontSize ?? 14);
-  }
+
+function estimated(size: number): TextMetrics {
   return {
-    prepare() {},
-    metrics(style) {
-      try {
-        return source.metrics(style);
-      } catch (error) {
-        const size = pending(error, style);
-        return {
-          lineHeight: size * 1.25,
-          width(text) {
-            let units = 0;
-            for (const glyph of text)
-              units += glyph === " " ? 0.35 : glyph.codePointAt(0)! >= 0x2e80 ? 1 : 0.62;
-            return units * size;
-          },
-        };
-      }
-    },
-    labelFont(style) {
-      try {
-        return source.nativeLabelFont?.(style) ?? source.font?.(style);
-      } catch (error) {
-        pending(error, style);
-        return undefined;
-      }
+    lineHeight: size * 1.25,
+    width(text) {
+      let units = 0;
+      for (const glyph of text)
+        units += glyph === " " ? 0.35 : glyph.codePointAt(0)! >= 0x2e80 ? 1 : 0.62;
+      return units * size;
     },
   };
 }
+
+// Third-party providers may originate in a different JS realm.
+function unavailable(error: unknown) {
+  if (
+    !error ||
+    typeof error !== "object" ||
+    !("code" in error) ||
+    error.code !== "C04_FONT_PENDING"
+  )
+    throw error;
+}
+
+export class DirectFonts implements TextMetricProvider {
+  private readonly sizes = new Map<string, TextMetrics>();
+  private readonly shared = new Map<string, SharedFont>();
+  private readonly unused = new Set<SharedFont>();
+
+  constructor(
+    private readonly source: TextMetricProvider,
+    private readonly port: SceneGraphPort,
+    private readonly faces?: Readonly<Record<string, PackagedFontFace>>,
+  ) {}
+
+  prepare() {}
+
+  metrics(style: LayoutStyle): TextMetrics {
+    const { source } = this;
+    if (!source.fontAsset || source.usesSystemFont?.()) {
+      try {
+        return source.metrics(style);
+      } catch (error) {
+        unavailable(error);
+      }
+    }
+    const size = Number(style.fontSize ?? 14);
+    const family = source.fontFamily?.(style) ?? String(style.fontFamily ?? "");
+    const key = family + "\0" + size;
+    const cached = this.sizes.get(key);
+    if (cached) return cached;
+    const face = this.faces && Object.hasOwn(this.faces, family) ? this.faces[family] : undefined;
+    if (!face)
+      warnOnce(
+        "direct-font-estimate:" + family,
+        "C04_FONT_ESTIMATE",
+        "No packaged advances for " + (family || "this font") + ". Using estimated text widths.",
+      );
+    const result = face ? measurePackagedFace(face, size) : estimated(size);
+    if (this.sizes.size >= 128) this.sizes.delete(this.sizes.keys().next().value!);
+    this.sizes.set(key, result);
+    return result;
+  }
+
+  /** Select the field and its owner during computation. Allocate only inside issue(). */
+  labelFont(node: Element): SceneNodeRef | string | undefined {
+    const { source } = this;
+    node.wantedFont = undefined;
+    try {
+      const system = source.nativeLabelFont?.(node.style);
+      if (system) return system;
+      if (!source.fontAsset) return source.font?.(node.style);
+    } catch (error) {
+      unavailable(error);
+      return undefined;
+    }
+    const uri = source.fontAsset(node.style);
+    const size = source.fontSize?.(node.style) ?? Number(node.style.fontSize ?? 14);
+    const key = uri + "\0" + size;
+    let font = this.shared.get(key);
+    if (!font) {
+      font = { key, uri, size, users: 0 };
+      this.shared.set(key, font);
+      this.unused.add(font);
+    }
+    node.wantedFont = font;
+    return font.ref;
+  }
+
+  reference(font: SharedFont) {
+    const { port } = this;
+    const ref = (font.ref ??= port.create("font"));
+    if (!font.attached) {
+      port.insert(port.root, ref);
+      font.attached = true;
+    }
+    if (!font.configured) {
+      port.set(ref, "uri", font.uri);
+      port.set(ref, "size", font.size);
+      font.releasePreview = this.source.observeLabelFont?.(ref);
+      font.configured = true;
+    }
+    return ref;
+  }
+
+  own(node: Element, font?: SharedFont) {
+    const old = node.ownedFont;
+    if (old === font) return;
+    if (font) {
+      font.users++;
+      this.unused.delete(font);
+    }
+    node.ownedFont = font;
+    if (old && --old.users === 0) this.unused.add(old);
+  }
+
+  releaseUnused() {
+    for (const font of this.unused) {
+      if (font.ref) {
+        if (!font.attached) this.port.insert(this.port.root, font.ref);
+        this.port.remove(this.port.root, font.ref);
+        font.ref = undefined;
+      }
+      font.releasePreview?.();
+      this.shared.delete(font.key);
+      this.unused.delete(font);
+    }
+  }
+}
+export type { SharedFont };
