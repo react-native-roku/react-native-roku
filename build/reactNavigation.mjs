@@ -1,9 +1,10 @@
 import { createRequire } from "node:module";
 import { resolveRokuRelative } from "./resolution.mjs";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, extname, resolve } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { findPackage } from "./packageResolution.mjs";
 
 /** The platform leaves of `@react-navigation/native` that a Roku build must
  * take from the React Native variant. The portable variant of the first two
@@ -92,6 +93,30 @@ function legacyStackEntry(importer, root) {
       return null;
     throw error;
   }
+}
+
+export const navigationWorkspaceWarning =
+  "React Navigation imports from the workspace use the app's installation to share navigation context.";
+
+/** Use the app's peer when a sibling reaches a copy installed above the app.
+ * A package's nested dependency keeps its own resolution. */
+export function navigationFromApp(specifier, directory, root) {
+  if (!directory || !specifier.startsWith("@react-navigation/")) return false;
+  const name = specifier.split("/").slice(0, 2).join("/");
+  const app = findPackage(name, root);
+  const importer = findPackage(name, directory);
+  if (
+    !app ||
+    !importer ||
+    importer.directory === app.directory ||
+    realpathSync(importer.directory) === realpathSync(app.directory)
+  )
+    return false;
+  const owner = resolve(importer.directory, "../../..");
+  const appPath = relative(realpathSync(owner), realpathSync(root));
+  return (
+    appPath !== "" && appPath !== ".." && !appPath.startsWith(".." + sep) && !isAbsolute(appPath)
+  );
 }
 
 export function reactNavigationLeaf(specifier, importer, root, fileOrder) {

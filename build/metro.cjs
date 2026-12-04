@@ -7,7 +7,11 @@ const { resolvePrivateImport } = require("./privateImports.mjs");
 const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs");
 const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
-const { reactNavigationLeaf } = require("./reactNavigation.mjs");
+const {
+  navigationFromApp,
+  navigationWorkspaceWarning,
+  reactNavigationLeaf,
+} = require("./reactNavigation.mjs");
 const { reactResolver } = require("./rendererReact.mjs");
 const {
   appDotenvImports,
@@ -49,6 +53,7 @@ exports.withRoku = function withRoku(
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
+  let warnedNavigation = false;
   const resolveFor = (context, name, platform) =>
     previous ? previous(context, name, platform) : context.resolveRequest(context, name, platform);
   return {
@@ -113,9 +118,21 @@ exports.withRoku = function withRoku(
           if (manifest) return { type: "sourceFile", filePath: manifest };
           const adapted = adaptedPackageOf(name);
           if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
+          const appNavigation = navigationFromApp(name, dirname(context.originModulePath), root);
+          const navigationOrigin = appNavigation
+            ? resolve(root, "package.json")
+            : context.originModulePath;
           const leaf =
             nativewindLeaf(name, context.originModulePath, nativeRequire) ??
-            reactNavigationLeaf(name, context.originModulePath, root, fileOrder);
+            reactNavigationLeaf(name, navigationOrigin, root, fileOrder);
+          if (appNavigation) {
+            if (!warnedNavigation) {
+              console.warn("react-native-roku: " + navigationWorkspaceWarning);
+              warnedNavigation = true;
+            }
+            if (leaf) return { type: "sourceFile", filePath: leaf };
+            return resolveFor({ ...context, originModulePath: navigationOrigin }, name, platform);
+          }
           if (leaf) return { type: "sourceFile", filePath: leaf };
           const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
           if (selected) return { type: "sourceFile", filePath: selected };

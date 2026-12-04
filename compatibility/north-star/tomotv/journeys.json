@@ -125,6 +125,7 @@
     "welcome-add-account": {
       "description": "With no saved accounts, move from Demo to Add Account, open the server form and return to the same account picker.",
       "start": ":rp4:",
+      "startTimeoutMs": 30000,
       "steps": [
         {
           "key": "Right",

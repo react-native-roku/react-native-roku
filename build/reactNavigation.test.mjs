@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
@@ -207,4 +208,72 @@ test("Stack 6 forwards the legacy header-height hook from its own Elements conte
     "export const useHeaderHeight = () => 96;",
   );
   assert.equal(reactNavigationLeaf("@react-navigation/stack", entry, root), null);
+});
+
+test("workspace navigation peers use the app's installation ahead of an outer project", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "rnr-navigation-workspace-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const app = join(root, "workspace/apps/tv");
+  const shared = join(root, "workspace/packages/ui");
+  mkdirSync(app, { recursive: true });
+  mkdirSync(shared, { recursive: true });
+  writeFileSync(join(app, "package.json"), "{}");
+  const name = "@react-navigation/native";
+  const install = (where) => {
+    const pkg = join(where, "node_modules", name);
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name, main: "index.mjs" }));
+    writeFileSync(join(pkg, "index.mjs"), "export const context = {};");
+  };
+  install(root);
+  install(app);
+  writeFileSync(join(shared, "view.mjs"), `export { context as fromWorkspace } from "${name}";`);
+  const bundle = () =>
+    build({
+      stdin: {
+        contents: `export { context as fromApp } from "${name}"; export { fromWorkspace } from "${join(shared, "view.mjs")}";`,
+        resolveDir: app,
+      },
+      absWorkingDir: app,
+      nodePaths: [join(app, "node_modules")],
+      bundle: true,
+      format: "esm",
+      write: false,
+      logLevel: "silent",
+      plugins: [rokuPlugin({ root: app })],
+    });
+  const result = await bundle();
+  const compiled = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+  );
+  assert.equal(compiled.fromApp, compiled.fromWorkspace);
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0].text, /React Navigation.*app/i);
+
+  const { withRoku } = createRequire(import.meta.url)("./metro.cjs");
+  const metro = withRoku({
+    projectRoot: app,
+    resolver: {
+      resolveRequest(context) {
+        return { type: "sourceFile", filePath: context.originModulePath };
+      },
+    },
+  });
+  const consoleWarning = t.mock.method(console, "warn", () => {});
+  const context = { originModulePath: join(shared, "view.mjs") };
+  const metroResolve = (platform) =>
+    metro.resolver.resolveRequest(context, name, platform).filePath;
+  assert.equal(metroResolve("roku"), join(app, "package.json"));
+  assert.equal(metroResolve("roku"), join(app, "package.json"));
+  assert.equal(metroResolve("android"), context.originModulePath);
+  assert.equal(consoleWarning.mock.callCount(), 1);
+
+  install(shared);
+  const local = await bundle();
+  const privateCopy = await import(
+    "data:text/javascript;base64," + Buffer.from(local.outputFiles[0].text).toString("base64")
+  );
+  assert.notEqual(privateCopy.fromApp, privateCopy.fromWorkspace);
+  assert.deepEqual(local.warnings, []);
+  assert.equal(metroResolve("roku"), context.originModulePath);
 });

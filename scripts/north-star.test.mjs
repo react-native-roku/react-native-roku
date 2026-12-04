@@ -196,6 +196,48 @@ test("TomoTV enters Demo from the account picker and preserves an existing libra
   }
 });
 
+test("TomoTV's Add Account journey waits for Demo before sending any key", async () => {
+  const plan = validateJourneys(
+    JSON.parse(readFileSync(join(dataDirectory, "tomotv/journeys.json"), "utf8")),
+  );
+  const path = [
+    ["Right", ":rp4:", ":rp5:"],
+    ["Select", ":rp5:", ":rp6:"],
+    ["Back", ":rp6:", ":rp5:"],
+    ["Left", ":rp5:", ":rp4:"],
+  ];
+  for (const readyAt of [10_000, Infinity]) {
+    let now = 0;
+    let focus = "reactRoot";
+    const keys = [];
+    const [result] = await runJourneys(plan, ["welcome-add-account"], {
+      now: () => now,
+      sleep: async (delay) => {
+        now += delay;
+        if (focus === "reactRoot" && now >= readyAt) focus = ":rp4:";
+      },
+      focus: async () => focus,
+      key: async (key) => {
+        const [expectedKey, before, after] = path[keys.length];
+        assert.deepEqual([key, focus], [expectedKey, before]);
+        keys.push(key);
+        focus = after;
+      },
+    });
+    if (readyAt === Infinity) {
+      assert.equal(result.status, "failed");
+      assert.equal(now, 30_000);
+      assert.deepEqual(keys, []);
+    } else {
+      assert.equal(result.status, "passed", result.failure);
+      assert.deepEqual(
+        keys,
+        path.map(([key]) => key),
+      );
+    }
+  }
+});
+
 test("Open Tarteel's journeys wait for catalog cards and restore the first card", async () => {
   const plan = validateJourneys(
     JSON.parse(readFileSync(join(dataDirectory, "open-tarteel-tv/journeys.json"), "utf8")),
