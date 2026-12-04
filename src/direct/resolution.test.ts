@@ -354,6 +354,99 @@ it("uses Yoga’s physical pixel grid and paints a device-sized Label below a sc
   }
 });
 
+it.each(["multiStyleLabel", "inlineText"])(
+  "samples %s at the effective device density under an enlarged group",
+  (type) => {
+    const port = new RecordingSceneGraph();
+    const measureNative = vi.fn(() => {
+      throw Error("SDK measurement");
+    });
+    const face = {
+      units: 2048,
+      ascent: 1984,
+      descent: -494,
+      gap: 0,
+      missing: 1344,
+      ascii: String.fromCharCode(1100).repeat(128),
+      ranges: [],
+    };
+    const root = createDirectReconciler(
+      new DirectScene(port, {
+        viewport,
+        uiResolution,
+        text: {
+          prepare: measureNative,
+          metrics: measureNative,
+          fontAsset: (style) => (style.fontWeight === "700" ? "pkg:/bold.ttf" : "pkg:/medium.ttf"),
+          fontFamily: (style) => (style.fontWeight === "700" ? "Bold" : "Medium"),
+        },
+        packagedFontMetrics: { Bold: face, Medium: face },
+      }),
+    );
+    const credit = (scale?: number) =>
+      h(
+        type,
+        {
+          layout: {
+            numberOfLines: 1,
+            style: {
+              fontSize: 13,
+              lineHeight: 18,
+              width: 300,
+              ...(scale && { transform: [{ scale }] }),
+            },
+          },
+        },
+        h("label", { layout: { scalarText: "Director  ", style: { fontWeight: "700" } } }),
+        "Denis Villeneuve",
+      );
+    const render = (scale: number, x = 0, textScale?: number) =>
+      root.render(
+        h(
+          "group",
+          { layout: { style: { transform: [{ scale }, { translateX: x }] } } },
+          credit(textScale),
+        ),
+      );
+    try {
+      render(2);
+      const owner = port.root.children[0].children[0];
+      const text = type === "inlineText" ? owner.children[0] : owner;
+      expect(text.fields.text).toBe("<s0>Director  </s0><s1>Denis Villeneuve</s1>");
+      expect(text.fields.drawingStyles).toMatchObject({
+        s0: { fontSize: 17, fontUri: "pkg:/bold.ttf" },
+        s1: { fontSize: 17, fontUri: "pkg:/medium.ttf" },
+        default: { fontSize: 17 },
+      });
+      expect(text.fields.height).toBeCloseTo(24);
+      expect(text.fields.scale).toEqual([0.75, 0.75]);
+
+      port.operations.length = 0;
+      render(2, 10);
+      expect(port.operations.filter((operation) => operation.node === text.id)).toHaveLength(0);
+
+      render(1.5);
+      expect(text.fields.drawingStyles).toMatchObject({
+        s0: { fontSize: 13 },
+        s1: { fontSize: 13 },
+      });
+      expect(text.fields.height).toBeCloseTo(18);
+      expect(text.fields.scale ?? [1, 1]).toEqual([1, 1]);
+
+      render(1.5, 0, 2);
+      expect(text.fields.drawingStyles).toMatchObject({
+        s0: { fontSize: 26 },
+        s1: { fontSize: 26 },
+      });
+      expect(text.fields.height).toBeCloseTo(36);
+      expect(text.fields.scale).toEqual(type === "inlineText" ? [0.5, 0.5] : [1, 1]);
+      expect(measureNative).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
 it("draws a tracked title at the root density and preserves the bitmap's logical offset and extent", async () => {
   const port = new RecordingSceneGraph(),
     release = vi.fn();

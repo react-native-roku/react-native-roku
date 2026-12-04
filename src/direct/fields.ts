@@ -19,9 +19,10 @@ export function measureLabel(node: Element, fonts: TextMetricProvider, width?: n
   if (node.richText) {
     const runs = node.rasterContent().runs;
     const maxLines = props?.numberOfLines ?? 0;
+    const metrics = node.mixedTextPath ? node.scene.mixedTextDisplay(node)! : fonts;
     return node.type === "inlineText"
-      ? layoutInlineParagraph(runs, fonts, width, maxLines)
-      : measureInlineText(runs, fonts, width, maxLines);
+      ? layoutInlineParagraph(runs, metrics, width, maxLines)
+      : measureInlineText(runs, metrics, width, maxLines);
   }
   const metrics = fonts.metrics(node.style);
   const inline = props?.inlineRaster ? node.rasterContent() : undefined;
@@ -108,11 +109,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const text = node.scene.text;
   if (node.nativeType === "label" && node.measured?.width !== rect.width)
     measureLabel(node, text, rect.width);
+  const mixedDisplay = node.richText
+    ? node.mixedTextPath
+      ? node.scene.mixedTextDisplay(node)
+      : node.scene.display
+    : undefined;
   let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
     rect,
-    node.richText ? node.scene.inlineMetrics() : text,
+    node.richText ? node.scene.inlineMetrics(mixedDisplay) : text,
     node.measured,
   ) as Record<string, SceneValue>;
   if (node.nativeType === "label") {
@@ -172,18 +178,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
-  if (
-    (node.nativeType === "label" || node.nativeType === "multiStyleLabel") &&
-    node.scene.display
-  ) {
+  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : node.scene.display;
+  if ((node.nativeType === "label" || node.nativeType === "multiStyleLabel") && textDisplay) {
     // Focus, accessibility and window measurements use the authored transform.
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
-    scaleTextPaint(geometry, node.scene.display.density);
+    scaleTextPaint(geometry, textDisplay.density);
   }
   if (node.richText && node.type === "inlineText")
-    node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue);
+    node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);
   if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)

@@ -80,6 +80,71 @@ it("keeps nested text styles and markup literals without allocating orphan nativ
   expect(scene.nodes.size).toBe(1);
 });
 
+it.each([1, undefined])(
+  "paints nested credit styles at 720p under the authored 2x scale, numberOfLines=%s",
+  async (numberOfLines) => {
+    const scene = new RecordingSceneGraph();
+    const scale = 2 / 3;
+    const face = {
+      units: 100,
+      ascent: 75,
+      descent: -25,
+      gap: 0,
+      missing: 50,
+      ascii: String.fromCharCode(50).repeat(128),
+      ranges: [],
+    };
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: {
+        width: 1280,
+        height: 720,
+        scale,
+        pixelScale: [scale, scale],
+        offset: [0, 0],
+      },
+      text: {
+        prepare() {},
+        metrics: (style) => {
+          const size = Number(style.fontSize);
+          return { lineHeight: Math.ceil(size * 1.25), width: (s) => s.length * (size / 2) };
+        },
+        fontAsset: (style) => (style.fontWeight === "700" ? "pkg:/bold.ttf" : "pkg:/regular.ttf"),
+        fontFamily: (style) => (style.fontWeight === "700" ? "Bold" : "Regular"),
+      },
+      packagedFontMetrics: { Bold: face, Regular: face },
+    });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { transform: [{ scale: 2 }] } },
+          createElement(
+            Text,
+            { numberOfLines, style: { width: 300, fontSize: 13, lineHeight: 18 } },
+            createElement(Text, { style: { fontWeight: "700" } }, "Director: "),
+            "Avery and Sam",
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      const label = [...scene.nodes.values()].find((node) => node.type === "multiStyleLabel")!;
+      expect(label.fields).toMatchObject({
+        height: 24,
+        scale: [0.75, 0.75],
+        text: "<s0>Director: </s0><s1>Avery and Sam</s1>",
+        drawingStyles: {
+          s0: { fontUri: "pkg:/bold.ttf", fontSize: 17 },
+          s1: { fontUri: "pkg:/regular.ttf", fontSize: 17 },
+          default: { fontSize: 17 },
+        },
+      });
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
 it("preserves cross-span tracking and ink colors in one leased native bitmap", async () => {
   const scene = new RecordingSceneGraph();
   const mask = vi.fn(async (spec: TextRasterSpec) =>
