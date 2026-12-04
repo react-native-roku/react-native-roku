@@ -60,6 +60,20 @@ export class DirectScene {
   readonly text: TextMetricProvider;
   readonly rasterDisplay?: { width: number; height: number; scale: number };
   private releasing?: Set<TextRasterLease>;
+  leaseCleanup?: import("../react-native/root/disposal").RetryableCleanup;
+  leaseFailure?: { error: unknown };
+  private readonly retryLeases = () => {
+    let failure: { error: unknown } | undefined;
+    for (const lease of this.releasing ?? []) {
+      try {
+        lease.release();
+        this.releasing!.delete(lease);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) throw failure.error;
+  };
   releaseAfterIssue(lease: TextRasterLease) {
     (this.releasing ??= new Set()).add(lease);
   }
@@ -67,8 +81,12 @@ export class DirectScene {
     try {
       lease.release();
       this.releasing?.delete(lease);
-    } catch {
+    } catch (error) {
       this.releaseAfterIssue(lease);
+      if (this.leaseCleanup) {
+        this.leaseFailure ??= { error };
+        this.leaseCleanup.add(this.retryLeases);
+      }
       warnOnce(
         "direct-raster-release",
         "C04_RASTER_RELEASE",
@@ -86,6 +104,7 @@ export class DirectScene {
   private readonly orders: { parent: Element; node: Element; before?: Element }[] = [];
   private readonly creating: Element[] = [];
   private readonly retiring: Element[] = [];
+  private stopping?: Element[];
   visits = 0;
   writes = 0;
   lastSolves = 0;
@@ -651,6 +670,8 @@ export class DirectScene {
     }
     node.layoutOwner?.paintChildren?.delete(node);
     node.orderLayout = false;
+    if (node.ref && (node.type === "video" || node.type === "audio" || node.type === "soundEffect"))
+      (this.stopping ??= []).push(node);
     this.retiring.push(node);
   }
   private trace(phase: string) {
@@ -772,6 +793,7 @@ export class DirectScene {
     }
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
+    this.writes += this.stopping?.length ?? 0;
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
     if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
     RNR_PERF: this.trace("fields-done");
@@ -876,6 +898,11 @@ export class DirectScene {
         node.nativeIndex = i;
       });
     this.beforeRemoval?.();
+    while (this.stopping?.length) {
+      const node = this.stopping[this.stopping.length - 1];
+      if (!node.attached && node.ref) this.port.set(node.ref, "control", "stop");
+      this.stopping.pop();
+    }
     for (const node of this.retiring) {
       node.compact?.retire();
       for (const unsub of node.subscriptions?.values() ?? []) unsub();

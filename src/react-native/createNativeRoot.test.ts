@@ -12,6 +12,8 @@ import { rokuColor, StyleSheet } from "./styleSheet";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { NativeSystemState } from "./NativeSystemState";
 
+const direct = process.env.RNR_TEST_ENGINE === "direct";
+
 const text: TextMetricProvider = {
   prepare: () => undefined,
   metrics: () => ({
@@ -230,15 +232,24 @@ describe("native primitive conformance (host evidence)", () => {
       viewport: { width: 800, height: 600 },
       text: {
         prepare: () => Promise.reject(new Error("font failed")),
-        metrics: text.metrics,
+        metrics: direct
+          ? () => {
+              throw new Error("font failed");
+            }
+          : text.metrics,
         dispose: () => {
           disposed++;
         },
       },
     });
-    root.render(createElement(Text, {}, "Unmeasurable"));
+    const render = () => root.render(createElement(Text, {}, "Unmeasurable"));
+    if (direct) expect(render).toThrow("font failed");
+    else render();
     await expect(root.whenCommitted()).rejects.toThrow("font failed");
-    expect(() => root.unmount()).toThrow("font failed");
+    // A synchronous failure has already reached the caller. An asynchronous
+    // preparation failure first surfaces through the barrier and retirement.
+    if (direct) root.unmount();
+    else expect(() => root.unmount()).toThrow("font failed");
     expect(root.mounted).toBe(false);
     expect(disposed).toBe(1);
     root.unmount();
@@ -330,8 +341,13 @@ describe("native primitive conformance (host evidence)", () => {
     const tag = findNodeHandle(ref.current);
     expect(tag).toBeTypeOf("number");
     ref.current!.requestTVFocus();
-    expect(measurements).toEqual([]);
-    expect(port.nodes.size).toBe(1);
+    if (direct) {
+      expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
+      expect(port.root.children[0].children[0].fields.gainFocus).toBe(true);
+    } else {
+      expect(measurements).toEqual([]);
+      expect(port.nodes.size).toBe(1);
+    }
     release();
     await root.whenCommitted();
     await Promise.resolve();
@@ -376,15 +392,23 @@ describe("native primitive conformance (host evidence)", () => {
       text: { ...text, prepare: () => (ready ? undefined : preparation) },
     });
     const ref = createRef<NativeViewHandle>();
-    root.render(
-      createElement(
+    const requestAndBackground = () => {
+      ref.current!.requestTVFocus();
+      system.publish({ appState: "background" });
+    };
+    function Target() {
+      useLayoutEffect(() => {
+        // Direct has a real pending focus request between this effect and issue.
+        if (direct) requestAndBackground();
+      }, []);
+      return createElement(
         Pressable,
         { ref, style: { width: 100, height: 50 } },
         createElement(Text, null, "pending"),
-      ),
-    );
-    ref.current!.requestTVFocus();
-    system.publish({ appState: "background" });
+      );
+    }
+    root.render(createElement(Target));
+    if (!direct) requestAndBackground();
     release();
     await root.whenCommitted();
     expect(port.operations.some((op) => op.field === "gainFocus")).toBe(false);
@@ -436,7 +460,8 @@ describe("native primitive conformance (host evidence)", () => {
     port.operations.length = 0;
     blocked = true;
     root.render(createElement(Retained, { enabled: true }));
-    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(false);
+    // Layout effects and eligibility publish in a single direct turn.
+    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(direct);
     release();
     await root.whenCommitted();
     await Promise.resolve();

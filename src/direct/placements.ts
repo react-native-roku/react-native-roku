@@ -399,7 +399,12 @@ export class DirectPlacements implements PlacementRegistry {
         release(node);
     for (const node of dirty) {
       const id = node.props.layout?.id;
-      if (!node.attached || !node.rect || id === undefined || node.placementID !== undefined)
+      if (
+        !node.attached ||
+        (!node.rect && !node.layoutOwner?.rect) ||
+        id === undefined ||
+        node.placementID !== undefined
+      )
         continue;
       let available = id,
         number = 2;

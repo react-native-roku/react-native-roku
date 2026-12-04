@@ -240,3 +240,23 @@ it("attaches a child mounted under display:none when its screen is first shown",
   expect(port.root.children[0].children[0].fields.text).toBe("Home");
   root.unmount();
 });
+
+it("counts decoder stops and fences synchronous SDK observations during ancestor retirement", () => {
+  const { root, scene, port } = setup();
+  const observe = vi.fn();
+  root.render(h("group", null, h("video", { events: { state: observe } })));
+  const decoder = port.root.children[0].children[0];
+  port.emit(decoder, "state", "playing");
+  expect(observe).toHaveBeenCalledOnce();
+  const set = port.set.bind(port);
+  vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+    set(ref, key, value);
+    if (ref === decoder && key === "control" && value === "stop")
+      port.emit(ref, "state", "stopped");
+  });
+  root.render(null);
+  expect(scene.writes).toBe(1);
+  expect(observe).toHaveBeenCalledOnce();
+  expect(port.root.children).toHaveLength(0);
+  root.unmount();
+});

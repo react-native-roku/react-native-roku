@@ -2,6 +2,7 @@ import { createElement, Fragment } from "react";
 import { expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { Text } from "./primitives";
+import { nativeAudioResources } from "./environment";
 import { NativeInput } from "./NativeInput";
 import { NativeSystemState } from "./NativeSystemState";
 import { TextRasterCache } from "../graphics/TextRasterCache";
@@ -111,7 +112,9 @@ it("preserves a latched render failure ahead of later cleanup failures", async (
   vi.spyOn(f.scene, "create").mockImplementationOnce(() => {
     throw primary;
   });
-  f.root.render(element("failed"));
+  if (process.env.RNR_TEST_ENGINE === "direct") {
+    expect(() => f.root.render(element("failed"))).toThrow(primary);
+  } else f.root.render(element("failed"));
   await expect(f.root.whenCommitted()).rejects.toBe(primary);
   f.state.fontFailures = 1;
   expect(() => f.root.unmount()).toThrow(primary);
@@ -186,4 +189,24 @@ it("attempts later leases and cache disposal after an earlier lease repeatedly r
   expect(first.release).toHaveBeenCalledTimes(3);
   expect(second.release).toHaveBeenCalledTimes(1);
   expect(scene.nodes.size).toBe(1);
+});
+
+it("restores the original audio owner when a second root is refused by the input port", () => {
+  const input = new NativeInput();
+  const options = {
+    input,
+    viewport: { width: 200, height: 100 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+  };
+  const first = createNativeRoot(new RecordingSceneGraph(), options);
+  const audio = nativeAudioResources();
+  try {
+    expect(audio).toBeDefined();
+    expect(() => createNativeRoot(new RecordingSceneGraph(), options)).toThrow("C07_INPUT_ROOT");
+    expect(nativeAudioResources()).toBe(audio);
+  } finally {
+    first.unmount();
+    input.dispose();
+  }
+  expect(nativeAudioResources()).toBeUndefined();
 });

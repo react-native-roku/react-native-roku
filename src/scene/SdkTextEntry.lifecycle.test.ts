@@ -1,4 +1,4 @@
-import { createElement as h, createRef, Fragment, useState } from "react";
+import { createElement as h, createRef, Fragment, useLayoutEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { DomNode } from "@roku-sdk/interfaces";
 const bridge = vi.hoisted(() => ({ fields: new Map<string, unknown>() }));
@@ -301,26 +301,33 @@ it("fences a pending background focus request when an editor opens before font c
       metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
     },
   });
-  const render = (label = "Background") =>
-    root.render(
-      h(
-        Fragment,
-        null,
-        h(Pressable, { nativeID: "background", ref: target }, h(Text, null, label)),
-        h(TextInput, { ref: editor }),
-      ),
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
+  function openEditor() {
+    target.current!.requestTVFocus();
+    editor.current!.focus();
+  }
+  function Screen({ label }: { label: string }) {
+    // Exercise the actual pending commit on each engine. Direct issues the first
+    // native batch after layout effects, while planned can still be preparing.
+    useLayoutEffect(() => {
+      if (direct) openEditor();
+    }, []);
+    return h(
+      Fragment,
+      null,
+      h(Pressable, { nativeID: "background", ref: target }, h(Text, null, label)),
+      h(TextInput, { ref: editor }),
     );
+  }
+  const render = (label = "Background") => root.render(h(Screen, { label }));
   try {
     render();
     await root.whenCommitted();
     pending = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    // A new label has text whose font is still being prepared; a render that changed nothing
-    // would be no commit to wait for.
     render("Background again");
-    target.current!.requestTVFocus();
-    editor.current!.focus();
+    if (!direct) openEditor();
     expect(editor.current!.isFocused()).toBe(true);
     finish();
     await root.whenCommitted();

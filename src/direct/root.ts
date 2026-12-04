@@ -1,4 +1,6 @@
 import { createElement, type ReactNode } from "react";
+import { AudioResources, AudioResourceView } from "../media/imperativeAudio";
+import { mediaCommands } from "./media";
 import { createFocusRequests } from "../react-native/root/focusRequests";
 import { NativeOverrides, type FocusDirection } from "../react-native/root/nativeOverrides";
 import { Announcer, systemAllowsInput } from "../react-native/root/announcer";
@@ -232,13 +234,6 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     },
     restoreScrollFields: root.restoreScrollFields,
   });
-  const command = (id: string, fields: Readonly<Record<string, string | number | boolean>>) => {
-    const ref = committed.get(id)?.handle.nativeRef;
-    if (!ref || lifetime.retired) return;
-    port.batch(() => {
-      for (const key in fields) port.set(ref, key, fields[key]);
-    });
-  };
   function scrollFields(id: string) {
     const fields: [FieldTarget, "translation" | "maskOffset"][] = [];
     const layer = committed.get(id)?.node as Element | undefined;
@@ -339,74 +334,107 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       }
       focus.topologyChanged();
     },
-    videoCommand: command,
-    audioCommand: command,
-    soundEffectCommand: command,
+    ...mediaCommands(port, committed, lifetime),
   };
   const cleanup = new RetryableCleanup();
-  cleanup.add(bindNativeEnvironment(options));
-  const input = options.input;
-  if (input) {
-    cleanup.add(
-      input.bindRenderer(root.runSync, {
-        run: root.runDeferred,
-        settle: root.settleDeferred,
-        placementId: host.placementId,
-        placementTag: committed.tag.bind(committed),
-        registeredTargets: (targets) => {
-          committed.registrations = targets;
-        },
-      }),
-    );
-    cleanup.add(input.bindNavigation(focus.navigate));
-    cleanup.add(
-      input.subscribeActivity((kind) => {
-        if (kind === "key") focus.cancelPrefetch();
-        else if (kind === "settled") focus.inputSettled();
-        else {
-          focus.focusObserved();
-          lab?.();
-        }
-      }),
+  const audioResources = new AudioResources();
+  let application: ReactNode;
+  let audioView: ReactNode;
+  function render() {
+    root.render(
+      audioView
+        ? createElement(NativeHostContext.Provider, { value: host }, application, audioView)
+        : createElement(NativeHostContext.Provider, { value: host }, application),
     );
   }
-  const system = options.system?.getSnapshot();
-  if (system?.screenReader) {
-    committed.reader(true);
-    committed.retireSpeech = (id) => announcer.retainPlaced(id);
-  }
-  input?.setActive(system?.appState !== "background" && system?.appState !== "inactive");
-  if (options.labFocus === "spatial-navigation" && lab) cleanup.add(subscribeSpatialFocus(lab));
-  cleanup.add(
-    registerImageProbe(
-      createImageProbe(
-        port,
-        () => !lifetime.retired,
-        options.graphics?.textureBounds ?? options.viewport,
+  // AudioResources publishes its initial decoder list after React returns.
+  // Only applications that open an imperative decoder mount its subscription.
+  try {
+    const firstAudio = audioResources.subscribe(() => {
+      if (lifetime.retired) return;
+      firstAudio();
+      audioView = createElement(AudioResourceView, { host: audioResources });
+      render();
+    });
+    cleanup.add(bindNativeEnvironment({ ...options, audioResources }));
+    cleanup.add(() => audioResources.dispose());
+    const input = options.input;
+    if (input) {
+      cleanup.add(
+        input.bindRenderer(root.runSync, {
+          run: root.runDeferred,
+          settle: root.settleDeferred,
+          placementId: host.placementId,
+          placementTag: committed.tag.bind(committed),
+          registeredTargets: (targets) => {
+            committed.registrations = targets;
+          },
+        }),
+      );
+      cleanup.add(input.bindNavigation(focus.navigate));
+      cleanup.add(
+        input.subscribeActivity((kind) => {
+          if (kind === "key") focus.cancelPrefetch();
+          else if (kind === "settled") focus.inputSettled();
+          else {
+            focus.focusObserved();
+            lab?.();
+          }
+        }),
+      );
+    }
+    const system = options.system?.getSnapshot();
+    if (system?.screenReader) {
+      committed.reader(true);
+      committed.retireSpeech = (id) => announcer.retainPlaced(id);
+    }
+    input?.setActive(system?.appState !== "background" && system?.appState !== "inactive");
+    if (options.labFocus === "spatial-navigation" && lab) cleanup.add(subscribeSpatialFocus(lab));
+    cleanup.add(
+      registerImageProbe(
+        createImageProbe(
+          port,
+          () => !lifetime.retired,
+          options.graphics?.textureBounds ?? options.viewport,
+        ),
       ),
-    ),
-  );
-  cleanup.add(
-    options.system?.subscribe((event) => {
-      if (event.type === "appState") {
-        const active = systemAllowsInput(options);
-        if (!active) focus.fence();
-        input?.setActive(active);
-      }
-      if (event.type === "screenReader") {
-        committed.reader(event.value === true);
-        committed.retireSpeech ??= (id) => announcer.retainPlaced(id);
-      }
-      if (committed.speech && event.type === "appState" && event.value === "active")
-        committed.speech.modalChanged();
-      if (committed.speech && (event.type === "screenReader" || event.type === "appState"))
-        committed.focusSpeech(options.input?.focusedID ?? undefined);
-      announcer.systemChanged(event);
-    }),
-  );
+    );
+    cleanup.add(
+      options.system?.subscribe((event) => {
+        if (event.type === "appState") {
+          const active = systemAllowsInput(options);
+          if (!active) focus.fence();
+          input?.setActive(active);
+        }
+        if (event.type === "screenReader") {
+          committed.reader(event.value === true);
+          committed.retireSpeech ??= (id) => announcer.retainPlaced(id);
+        }
+        if (committed.speech && event.type === "appState" && event.value === "active")
+          committed.speech.modalChanged();
+        if (committed.speech && (event.type === "screenReader" || event.type === "appState"))
+          committed.focusSpeech(options.input?.focusedID ?? undefined);
+        announcer.systemChanged(event);
+      }),
+    );
+  } catch (error) {
+    // The attempted root may have bound its environment before input admission
+    // failed. Leave the previously mounted renderer and all its services live.
+    lifetime.retired = true;
+    try {
+      cleanup.run((attempt) => {
+        fieldWriters.delete(root);
+        attempt(root.unmount, false);
+      });
+    } catch {
+      // Keep the initial admission error after attempting every release.
+    }
+    throw error;
+  }
   return {
     render(element: ReactNode) {
-      root.render(createElement(NativeHostContext.Provider, { value: host }, element));
+      application = element;
+      render();
     },
     portal: root.portal,
     runSync: root.runSync,
@@ -429,21 +457,31 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     },
     unmount() {
       if (cleanup.busy || (lifetime.retired && cleanup.empty)) return;
-      cleanup.run((attempt) => {
-        if (lifetime.retired) return;
-        lifetime.retired = true;
-        focus.fence();
-        focus.retire();
-        previews.dispose();
-        fieldWriters.delete(root);
-        scene.published = undefined;
-        scene.beforeRemoval = undefined;
-        scene.beforeFields = undefined;
-        attempt(root.unmount, false);
-        announcer.clear();
-        cleanup.add(() => options.text.dispose?.());
-        cleanup.add(() => options.textRaster?.dispose());
-      });
+      const primary = !lifetime.retired && scene.error;
+      try {
+        cleanup.run((attempt) => {
+          if (lifetime.retired) return;
+          scene.leaseCleanup = cleanup;
+          application = audioView = undefined;
+          lifetime.retired = true;
+          focus.fence();
+          focus.retire();
+          previews.dispose();
+          fieldWriters.delete(root);
+          scene.published = undefined;
+          scene.beforeRemoval = undefined;
+          scene.beforeFields = undefined;
+          attempt(() => {
+            root.unmount();
+            if (scene.leaseFailure) throw scene.leaseFailure.error;
+          }, false);
+          announcer.clear();
+          cleanup.add(() => options.text.dispose?.());
+          cleanup.add(() => options.textRaster?.dispose());
+        });
+      } catch (error) {
+        throw primary || error;
+      }
     },
   };
 };

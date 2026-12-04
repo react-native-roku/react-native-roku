@@ -274,7 +274,7 @@ export function syncEvents(node: Element) {
       subscriptions.set(
         key,
         node.scene.port.subscribe(ref, key, (value) => {
-          if (node.ref === ref) node.props.events?.[key]?.(value);
+          if (node.attached && node.ref === ref) node.props.events?.[key]?.(value);
         }),
       );
     }
