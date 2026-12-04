@@ -67,6 +67,7 @@ test("the reference app's journeys name controls the app declares", () => {
     /^nav:(?:home|search|library|settings|profile)$/,
     /^detail:(?:play|more)$/,
     /^modal:(?:ok|cancel)$/,
+    /^shape:(?:intended|play)$/,
   ];
   const names = new Set();
   for (const journey of Object.values(document.journeys)) {
@@ -78,7 +79,14 @@ test("the reference app's journeys name controls the app declares", () => {
       known.some((pattern) => pattern.test(name)),
       `${name} is not a control name the app declares`,
     );
-  for (const literal of ["detail:play", "detail:more", "modal:ok", "modal:cancel"])
+  for (const literal of [
+    "detail:play",
+    "detail:more",
+    "modal:ok",
+    "modal:cancel",
+    "shape:intended",
+    "shape:play",
+  ])
     assert.ok(text.includes(`"${literal}"`), `${literal} is in the source`);
   assert.ok(text.includes("`profile:${index}`") && text.includes("`rel`") === false);
   assert.equal(

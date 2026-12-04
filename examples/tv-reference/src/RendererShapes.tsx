@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackHandler, Pressable, Text, View } from "react-native-roku/react-native";
+import { BackHandler, Pressable, Text, View } from "react-native";
 import { colors, size } from "./theme";
 
 export const earlyRowMs = 100;
