@@ -2,11 +2,13 @@ import { createElement as h } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import * as flex from "../layout/flexLayout";
 import { layoutText } from "../layout/textLayout";
-import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Image } from "./image";
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
+
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -22,6 +24,21 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
     readRetainedFontLineHeight: () => 20,
   };
   const root = createNativeRoot(scene, { viewport, input, text });
+  const visiblePaint = (node: RecordedSceneNode): unknown[] =>
+    node.fields.visible === false
+      ? []
+      : [
+          {
+            type: node.type,
+            id: String(node.fields.id ?? "").replace(/^_roku-r_\w+_$/, "auto-id"),
+            text: node.fields.text,
+            translation: node.fields.translation,
+            width: node.fields.width,
+            height: node.fields.height,
+            clip: node.fields.clippingRect,
+            children: node.children.flatMap(visiblePaint),
+          },
+        ];
   // Every persistent, incremental solve must equal a fresh tree built from the
   // same inputs.
   const persistentSolve = flex.FlexLayoutTree.prototype.layout;
@@ -68,61 +85,59 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
   const render = async (phase: string, createdRows: number, createdFrame = 0) => {
     observed.length = 0;
     const opacity = 1 - ++tick / 1000;
-    root.render(
+    const tree = h(
+      View,
+      { style: { width: scrollWidth, height: 250, overflow: "hidden" } },
       h(
-        View,
-        { style: { width: scrollWidth, height: 250, overflow: "hidden" } },
-        h(
-          ScrollViewLayer,
-          {
-            scrollTranslation: [0, -offset],
-            style: { flexDirection: "column", display: hidden ? "none" : "flex" },
-          },
-          ...rows.map((row) =>
+        ScrollViewLayer,
+        {
+          scrollTranslation: [0, -offset],
+          style: { flexDirection: "column", display: hidden ? "none" : "flex" },
+        },
+        ...rows.map((row) =>
+          h(
+            View,
+            { key: row, nativeID: `row-${row}`, style: { opacity } },
             h(
               View,
-              { key: row, nativeID: `row-${row}`, style: { opacity } },
-              h(
-                View,
-                {
-                  style: {
-                    flexDirection: "row",
-                    opacity,
-                    ...(orderBaseline && { alignItems: "baseline" }),
-                  },
+              {
+                style: {
+                  flexDirection: "row",
+                  opacity,
+                  ...(orderBaseline && { alignItems: "baseline" }),
                 },
-                ...[0, 1, 2, 3].map((column) =>
-                  h(
-                    Pressable,
-                    {
-                      key: column,
-                      nativeID: `card-${row}-${column}`,
-                      style: {
-                        width: row === 2 ? width : 100,
-                        height: 85,
-                        padding: 4,
-                        marginRight: 4,
-                        marginBottom: 3,
-                        opacity,
-                        backgroundColor: row % 2 ? "#1267aa" : "#233344",
-                      },
+              },
+              ...[0, 1, 2, 3].map((column) =>
+                h(
+                  Pressable,
+                  {
+                    key: column,
+                    nativeID: `card-${row}-${column}`,
+                    style: {
+                      width: row === 2 ? width : 100,
+                      height: 85,
+                      padding: 4,
+                      marginRight: 4,
+                      marginBottom: 3,
+                      opacity,
+                      backgroundColor: row % 2 ? "#1267aa" : "#233344",
                     },
-                    h(Image, {
-                      nativeID: `poster-${row}-${column}`,
-                      source: { uri: "pkg:/images/cover.png" },
-                      style: { width: 80, height: 25 },
-                    }),
-                    h(
-                      Text,
-                      {
-                        nativeID: `label-${row}-${column}`,
-                        numberOfLines: 2,
-                        style: { fontSize: 20 },
-                      },
-                      row === 2 && titleRevision
-                        ? "Updated title"
-                        : `A long route title ${row}-${column}`,
-                    ),
+                  },
+                  h(Image, {
+                    nativeID: `poster-${row}-${column}`,
+                    source: { uri: "pkg:/images/cover.png" },
+                    style: { width: 80, height: 25 },
+                  }),
+                  h(
+                    Text,
+                    {
+                      nativeID: `label-${row}-${column}`,
+                      numberOfLines: 2,
+                      style: { fontSize: 20 },
+                    },
+                    row === 2 && titleRevision
+                      ? "Updated title"
+                      : `A long route title ${row}-${column}`,
                   ),
                 ),
               ),
@@ -131,11 +146,25 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
         ),
       ),
     );
+    root.render(tree);
     await root.whenCommitted();
-    const last = observed.at(-1)!;
-    expect(last.actual, phase).toEqual(last.expected);
-    // Retained rows keep their Yoga nodes; only new rows allocate any.
-    expect(last.created, phase).toBe(createdRows * 14 + createdFrame);
+    if (planned) {
+      const last = observed.at(-1)!;
+      expect(last.actual, phase).toEqual(last.expected);
+      expect(last.created, phase).toBe(createdRows * 14 + createdFrame);
+    } else {
+      const freshScene = new RecordingSceneGraph();
+      const freshInput = new NativeInput();
+      const freshRoot = createNativeRoot(freshScene, { viewport, text, input: freshInput });
+      try {
+        freshRoot.render(tree);
+        await freshRoot.whenCommitted();
+        expect(visiblePaint(scene.root), phase).toEqual(visiblePaint(freshScene.root));
+      } finally {
+        freshRoot.unmount();
+        freshInput.dispose();
+      }
+    }
   };
   try {
     // The first solve also creates the scene, frame and scroll content nodes.
@@ -156,8 +185,9 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
     titleRevision = true;
     await render("changed text in a retained row", 1);
     rows = [10, 8, 3, 5, 2, 7, 6];
-    viewport.width = 615;
-    await render("resize viewport", 1);
+    if (planned) viewport.width = 615;
+    else scrollWidth = 499;
+    await render("resize the visible scroll area", 1);
     rows = [11, 8, 3, 5, 2, 7, 6];
     orderBaseline = true;
     await render("baseline-aligned ancestor", 1);

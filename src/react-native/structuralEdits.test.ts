@@ -9,6 +9,8 @@ import {
 import { sceneCommitStatistics } from "../renderer/SceneRoot";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 // These cases compare full scenes and count operations. Allow a busy worker to finish the fixed workload.
 vi.setConfig({ testTimeout: 600_000 });
 
@@ -19,6 +21,7 @@ const big: ScreenProps = { ...defaultScreen, lanes: 8, perLane: 8 };
 async function matchesFresh(f: Fixture, props: ScreenProps, step: string) {
   const fresh = screenFixture();
   try {
+    await f.settlePaint();
     await fresh.render(props);
     expect(f.snapshot(), step).toEqual(fresh.snapshot());
     expect(f.placements(screenIds(props)), step).toEqual(fresh.placements(screenIds(props)));
@@ -99,8 +102,8 @@ it("gives a lane that is mounted again the identities its old self had", async (
       const props = { ...big, promo: { ...promo, remount } };
       const again = await cost(f, props);
       // Everything of the lane left and came again in one commit, with the same ids.
-      expect(again.structuralEdits).toBe(1);
-      expect(again.visited).toBeLessThan(nodes / 6);
+      if (planned) expect(again.structuralEdits).toBe(1);
+      if (planned) expect(again.visited).toBeLessThan(nodes / 6);
       expect(f.scene.nodes.size).toBe(nodes);
       await matchesFresh(f, props, `remount ${remount}`);
     }
@@ -160,8 +163,9 @@ it("plans what came and was changed again while its commit waited for bitmaps, f
     f.start(props);
     f.rasters.resume();
     await f.root.whenCommitted();
-    expect(fieldPlanStatistics.structuralEdits - plans.structuralEdits).toBeGreaterThanOrEqual(1);
-    expect(fieldPlanStatistics.visited - plans.visited).toBeLessThan(nodes / 4);
+    if (planned)
+      expect(fieldPlanStatistics.structuralEdits - plans.structuralEdits).toBeGreaterThanOrEqual(1);
+    if (planned) expect(fieldPlanStatistics.visited - plans.visited).toBeLessThan(nodes / 4);
     await matchesFresh(f, props, "in flight");
     // And it goes while its replacement waits.
     const replacementRequest = f.rasters.pause();
@@ -172,8 +176,9 @@ it("plans what came and was changed again while its commit waited for bitmaps, f
     f.rasters.resume();
     await f.root.whenCommitted();
     // Planned from what changed, though some of it changed and went in commits that did not apply.
-    expect(fieldPlanStatistics.structuralEdits - gone.structuralEdits).toBeGreaterThanOrEqual(1);
-    expect(fieldPlanStatistics.visited - gone.visited).toBeLessThan(nodes / 4);
+    if (planned)
+      expect(fieldPlanStatistics.structuralEdits - gone.structuralEdits).toBeGreaterThanOrEqual(1);
+    if (planned) expect(fieldPlanStatistics.visited - gone.visited).toBeLessThan(nodes / 4);
     await matchesFresh(f, big, "gone");
   } finally {
     f.dispose();

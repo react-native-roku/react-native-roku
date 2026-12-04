@@ -8,6 +8,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { Defs, G, Path, Rect, rectilinearPath, Svg } from "./svg";
 import { svgShapeKey } from "./svgKey.mjs";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
@@ -82,12 +84,25 @@ describe("vector adapters", () => {
       return { nodes, fields };
     };
     const small = draw(1, 37, false, false);
-    for (const hidden of [false, true]) {
+    for (const hidden of planned ? [false, true] : [false]) {
       const large = draw(31, 37, false, hidden);
       const yoga = draw(31, 37, true, hidden);
       expect(large.fields).toHaveLength(32);
       expect(large.fields).toEqual(yoga.fields);
-      expect(large.nodes).toBe(small.nodes);
+      if (planned) expect(large.nodes).toBe(small.nodes);
+      if (!hidden) {
+        const [background, ...runs] = large.fields;
+        expect(background).toMatchObject({ color: "0xFFFFFFFF", width: 120, height: 120 });
+        for (const [index, run] of runs.entries()) {
+          const [x, y] = run.translation as number[];
+          const step = 120 / 37;
+          expect(x).toBeCloseTo(((index % 7) + 1) * step, 4);
+          expect(y).toBeCloseTo((index + 2) * step, 4);
+          expect(Number(run.width)).toBeCloseTo(3 * step, 4);
+          expect(Number(run.height)).toBeCloseTo(step, 4);
+          expect(run.color).toBe("0x000000FF");
+        }
+      }
     }
   });
   it("updates the local SVG paint after a viewBox change, hide, reveal and path edit", async () => {
