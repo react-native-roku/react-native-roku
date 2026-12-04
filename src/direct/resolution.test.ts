@@ -75,6 +75,63 @@ it.each([
   }
 });
 
+it("fits an intrinsic HD label without widening an authored clip", () => {
+  const port = new RecordingSceneGraph();
+  const advances = new Uint16Array(128);
+  advances["G".charCodeAt(0)] = 1528;
+  advances["u".charCodeAt(0)] = 1211;
+  advances["e".charCodeAt(0)] = 1194;
+  advances["s".charCodeAt(0)] = 1081;
+  advances["t".charCodeAt(0)] = 670;
+  const scene = new DirectScene(port, {
+    viewport,
+    uiResolution,
+    text: {
+      prepare() {},
+      metrics: () => {
+        throw Error("SDK measurement");
+      },
+      fontAsset: () => "pkg:/inter.ttf",
+      fontFamily: () => "Inter",
+    },
+    packagedFontMetrics: {
+      Inter: {
+        units: 2048,
+        ascent: 1984,
+        descent: -494,
+        gap: 0,
+        missing: 1344,
+        ascii: String.fromCharCode(...advances),
+        ranges: [],
+      },
+    },
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    const layout = { scalarText: "Guest", style: { fontSize: 36, alignSelf: "flex-start" } };
+    root.render(
+      h(
+        "group",
+        null,
+        h("label", { layout }),
+        h("label", {
+          layout: { ...layout, style: { ...layout.style, maxWidth: 94.5, overflow: "hidden" } },
+        }),
+      ),
+    );
+    const [natural, constrained] = port.root.children.find(
+      (node) => node.type === "group",
+    )!.children;
+    // The Stick measured Guest at 64 physical pixels. Its packaged advances
+    // add up to 63, which the device marks as ellipsized.
+    expect(natural.fields.width).toBeCloseTo(64, 6);
+    expect(natural.fields.text).toBe("Guest");
+    expect(constrained.fields.width).toBeCloseTo(63, 6);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("uses Yoga’s physical pixel grid and paints a device-sized Label below a scaled card", () => {
   const port = new RecordingSceneGraph();
   const probe = vi.fn(() => {
