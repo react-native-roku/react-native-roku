@@ -11,11 +11,15 @@ it("registers direct Labels and first-paint raster text with a custom Canvas fon
     }),
   };
   const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
-  const factory = {
+  const factory: CanvasFactory = {
+    image: () => {
+      throw Error("Unexpected image load");
+    },
+    uri: (value) => value,
     canvas: () => canvas,
     requestFrame: () => 1,
     cancelFrame() {},
-  } as CanvasFactory;
+  };
   const scene = new CanvasSceneGraph(canvas, factory);
   const metrics = { lineHeight: 10, width: (s: string) => s.length * 5 };
   const ready = vi.fn(async () => {});
