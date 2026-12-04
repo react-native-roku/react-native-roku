@@ -10,11 +10,14 @@ import {
   synopsis,
 } from "../../examples/tv-reference/src/RendererShapes";
 import appConfig from "../../examples/tv-reference/roku.config.json";
+import Entry from "../../examples/tv-reference/src/Entry";
 import { FontResources } from "../layout/FontResources";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
 import { resolveUiResolution } from "../scene/uiResolution";
+import { routeOf } from "../scene/focusRouterEvent";
+import { RokuKeySession } from "../services/RokuKeySession";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import { mountApplication } from "./mountApplication";
@@ -29,8 +32,12 @@ const faces = packagedFontMetrics(
 );
 const viewport = { width: 1920, height: 1080 };
 
-function mount(scale: number) {
-  const scene = new RoutedSceneGraph(() => {});
+function mount(scale: number, fullApp = false) {
+  const keys = new RokuKeySession();
+  const scene = new RoutedSceneGraph(
+    (event) => keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
+    { cacheNativeNodes: fullApp },
+  );
   const screen = { width: viewport.width * scale, height: viewport.height * scale };
   const uiResolution = resolveUiResolution(screen, screen)!.resolution;
   const text = new FontResources(
@@ -76,7 +83,7 @@ function mount(scale: number) {
     {
       webRuntime: "host",
       errorScreen: false,
-      createContent: () => ({ element: h(RendererShapes, { onExit() {} }) }),
+      createContent: () => ({ element: fullApp ? h(Entry) : h(RendererShapes, { onExit() {} }) }),
     },
   );
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
@@ -111,6 +118,40 @@ function mount(scale: number) {
     },
   };
 }
+
+it("moves Right and Left on the new picker after leaving the renderer shapes", async () => {
+  vi.useFakeTimers();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const f = mount(1, true);
+  const press = async (key: string, id: string, ms = 30) => {
+    f.scene.router.press(key);
+    f.scene.router.press(key, false);
+    f.scene.router.flush();
+    await f.advance(ms);
+    f.scene.router.flush();
+    expect(f.scene.router.physical).toBe(f.node(id));
+    expect(f.app.inputSnapshot().focusedID).toBe(id);
+  };
+  try {
+    await f.advance(30);
+    f.acknowledge("profile:0");
+    const oldSecondProfile = f.node("profile:1");
+    await press("right", "profile:1");
+    await press("right", "profile:2");
+    await press("right", "profile:3");
+    await press("OK", "shape:intended", intendedRowMs + 40);
+    await press("OK", "shape:play");
+    await press("back", "shape:intended");
+    await press("back", "profile:0");
+    expect(f.node("profile:1")).not.toBe(oldSecondProfile);
+    await press("right", "profile:1");
+    await press("left", "profile:0");
+  } finally {
+    await f.app.dispose();
+    log.mockRestore();
+    vi.useRealTimers();
+  }
+});
 
 async function withShapes(
   scale: number,

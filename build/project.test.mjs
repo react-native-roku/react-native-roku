@@ -946,6 +946,11 @@ test("the focus router keeps the table logic to lookups, setFocus and field writ
   assert.match(router, /event\["session"\] = m\.session/);
   // A table older than the router's own moves puts the device's focus back on top of a stale commit.
   assert.match(router, /if table\.seq < m\.sequence/);
+  // Detached nodes retain their owning Scene. A full table may reuse their IDs.
+  assert.match(
+    router,
+    /if table\.full = true or m\.nodes = invalid\s+m\.nodes = \{\}[\s\S]*?m\.found = \{\}\s+end if/,
+  );
 });
 
 test("the text raster returns mask pixels with native calls only, never a regex over the bitmap", (t) => {
