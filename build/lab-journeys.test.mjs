@@ -375,3 +375,41 @@ test("a cold device waits only for its first physical focus and rejects a differ
     assert.equal(ms, first === null ? 2000 : 200);
   }
 });
+
+test("a screenshot checkpoint captures only settled focus and rechecks it before the next key", async () => {
+  const journey = {
+    start: "home",
+    steps: [{ wait: 10000, expect: "home", screenshot: "tight-labels" }],
+  };
+  assert.doesNotThrow(() => validateJourneys(document({ shapes: journey })));
+  assert.throws(
+    () =>
+      validateJourneys(
+        document({
+          shapes: { ...journey, steps: [{ ...journey.steps[0], screenshot: "../labels" }] },
+        }),
+      ),
+    /screenshot needs a lowercase name/,
+  );
+  const device = simulatedDevice({ start: "home", moves: {} });
+  device.screenshot = async (name) => {
+    assert.equal(name, "shapes-1-1-tight-labels");
+    assert.ok(device.now() >= 10000);
+    return name + ".jpg";
+  };
+  const captured = await runJourney("shapes", journey, device);
+  assert.equal(captured.status, "passed");
+  assert.equal(captured.steps[0].screenshot, "shapes-1-1-tight-labels.jpg");
+  assert.equal(device.queries, 3);
+  device.screenshot = async (name) => name + ".jpg";
+  const escaped = await runJourney("../shapes", journey, device);
+  assert.equal(escaped.steps[0].screenshot, "..%2Fshapes-1-1-tight-labels.jpg");
+  const wrong = simulatedDevice({ start: "home", moves: {} });
+  wrong.screenshot = async () => {
+    wrong.focus = async () => "wrong";
+    return "wrong.jpg";
+  };
+  const lost = await runJourney("shapes", journey, wrong);
+  assert.equal(lost.status, "failed");
+  assert.match(lost.failure, /Focus changed during tight-labels/);
+});

@@ -120,6 +120,14 @@ export function validateJourneys(document) {
     journey.steps.forEach((step, index) => {
       const at = `${where} step ${index + 1}`;
       if (
+        step.screenshot !== undefined &&
+        (!("wait" in step) ||
+          !isExact(step.expect) ||
+          typeof step.screenshot !== "string" ||
+          !/^[a-z][a-z0-9-]*$/.test(step.screenshot))
+      )
+        throw Error(`${at}: a screenshot needs a lowercase name and a wait with exact focus`);
+      if (
         (step.playback || step.expect?.playback) &&
         step.timeoutMs !== undefined &&
         !(Number.isFinite(step.timeoutMs) && step.timeoutMs > 0 && step.timeoutMs <= 120000)
@@ -226,6 +234,7 @@ export function summarizeSteps(steps) {
  *   focus()        the focused control's name, or null
  *   now()          a monotonic clock in milliseconds
  *   sleep(ms)      wait
+ *   screenshot?(name)  capture a named screenshot and return its relative filename
  *   mark?(event)   called with { kind: "key", journey, step, iteration, key, at } as each key goes out
  * Returns { name, status, steps, summary, failure? }. A failure stops the journey
  * and records what was found; nothing is pressed after it.
@@ -300,6 +309,21 @@ export async function runJourney(
             return finish(result);
           }
           known = definition.expect;
+        }
+        if (definition.screenshot && driver.screenshot) {
+          try {
+            step.screenshot = await driver.screenshot(
+              `${encodeURIComponent(name)}-${iteration}-${step.index}-${definition.screenshot}`,
+            );
+          } catch (error) {
+            stop(step, `Could not capture ${definition.screenshot}: ${error.message}`);
+            return finish(result);
+          }
+          seen = await driver.focus();
+          if (!matchesExpectation(definition.expect, seen)) {
+            stop(step, `Focus changed during ${definition.screenshot}: ${seen ?? "none"}`);
+            return finish(result);
+          }
         }
         step.status = "passed";
         step.waitMs = definition.wait;

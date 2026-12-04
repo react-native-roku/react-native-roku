@@ -1,5 +1,5 @@
 import { nativeInlineTextLines } from "../layout/nativeNodeFields";
-import { scaleTextPaint } from "../react-native/root/displayText";
+import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
 import type { SceneValue, SceneNodeRef } from "../scene/sceneGraph.types";
 import type { Element, FieldChange } from "./node";
 
@@ -19,10 +19,15 @@ export class InlineLines {
   private revision = -1;
   private width = -1;
   private height = -1;
+  private density?: number;
   private align: unknown;
   private complete = false;
 
-  prepare(node: Element, same: (a: unknown, b: unknown) => boolean) {
+  prepare(
+    node: Element,
+    same: (a: unknown, b: unknown) => boolean,
+    display: DisplayText | undefined,
+  ) {
     const { width, height } = node.rect!;
     const align = node.style.textAlign;
     if (
@@ -30,6 +35,7 @@ export class InlineLines {
       this.revision === node.rasterRevision &&
       this.width === width &&
       this.height === height &&
+      this.density === display?.density &&
       this.align === align
     )
       return 0;
@@ -37,14 +43,20 @@ export class InlineLines {
     this.revision = node.rasterRevision;
     this.width = width;
     this.height = height;
+    this.density = display?.density;
     this.align = align;
-    const fields = nativeInlineTextLines(node, node.style, node.rect!, node.scene.inlineMetrics());
+    const fields = nativeInlineTextLines(
+      node,
+      node.style,
+      node.rect!,
+      node.scene.inlineMetrics(display),
+    );
     this.count = fields.length;
     this.structural = this.count !== this.lines.length;
     let writes = 0;
     for (let i = 0; i < fields.length; i++) {
-      const next = node.scene.display
-        ? scaleTextPaint(Object.assign({}, fields[i]), node.scene.display.density)
+      const next = display
+        ? scaleTextPaint(Object.assign({}, fields[i]), display.density)
         : fields[i];
       const line = (this.lines[i] ??= { linked: false, fields: {}, writes: [] });
       if (!line.linked) this.structural = true;

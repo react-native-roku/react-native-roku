@@ -41,6 +41,93 @@ function setup(timeoutMs?: number) {
   return { scene, fonts };
 }
 
+it.each([1, 2 / 3])(
+  "keeps the authored italic face when its first drawing font is delayed at density %f",
+  async (scale) => {
+    vi.useFakeTimers();
+    const scene = Object.assign(new RecordingSceneGraph(), {
+      native: (node: SceneNodeRef) => ({ r: node }),
+    });
+    const uprightUri = "pkg:/regular.ttf";
+    const italicUri = "pkg:/italic.ttf";
+    const fonts = new SdkTextMetrics(scene as unknown as SdkSceneGraph, {
+      defaultFamily: "Body",
+      assets: { Upright: uprightUri, Italic: italicUri },
+      families: { Body: { normal: { 400: "Upright" }, italic: { 400: "Italic" } } },
+    });
+    const caption = (id: string) =>
+      [...scene.nodes.values()].find((node) => node.fields.id === id)!;
+    const fontUri = (font: SceneNodeRef | undefined) =>
+      font && scene.nodes.get(font.id)?.fields.uri;
+    const loading = () => new TypeError("Font is not yet loaded; check its loadStatus");
+    let italicReady = false;
+    setTimeout(() => {
+      italicReady = true;
+    }, 12);
+    sdk.height.mockImplementation((font) => {
+      if (fontUri(font) === italicUri && !italicReady) throw loading();
+      return 18;
+    });
+    const set = scene.set.bind(scene);
+    scene.set = (ref, key, value) => {
+      if (
+        ref.type === "label" &&
+        scene.nodes.get(ref.id)?.fields.opacity !== 0 &&
+        key === "font" &&
+        typeof value === "object" &&
+        value &&
+        "id" in value &&
+        fontUri(value as SceneNodeRef) === italicUri &&
+        !italicReady
+      )
+        throw loading();
+      set(ref, key, value);
+    };
+    const face = {
+      units: 100,
+      ascent: 75,
+      descent: -25,
+      gap: 0,
+      missing: 50,
+      ascii: String.fromCharCode(50).repeat(128),
+      ranges: [],
+    };
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      ...(scale !== 1 && {
+        uiResolution: {
+          width: 1280,
+          height: 720,
+          scale,
+          pixelScale: [scale, scale] as const,
+          offset: [0, 0] as const,
+        },
+      }),
+      text: fonts,
+      packagedFontMetrics: { Upright: face, Italic: face },
+    });
+    try {
+      root.render(
+        h(
+          View,
+          null,
+          h(Text, { nativeID: "upright", style: { fontSize: 15 } }, "Upright"),
+          h(Text, { nativeID: "italic", style: { fontSize: 15, fontStyle: "italic" } }, "Italic"),
+        ),
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      await root.whenCommitted();
+
+      expect(fontUri(caption("italic").fields.font as SceneNodeRef)).toBe(italicUri);
+      expect(fontUri(caption("upright").fields.font as SceneNodeRef)).toBe(uprightUri);
+      if (process.env.RNR_TEST_ENGINE === "direct") expect(sdk.height).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+      fonts.dispose();
+    }
+  },
+);
+
 it("attaches an invisible label for native font loading and retires it before using metrics", async () => {
   const { scene, fonts } = setup();
   sdk.height.mockImplementationOnce((font?: SceneNodeRef) => {

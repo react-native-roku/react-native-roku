@@ -170,6 +170,44 @@ test("prepares named ordinary/variant assets with exact source identity and refu
   }
 });
 
+test("packages colliding regular and italic faces under separate native family names", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "roku-font-assets-slant-"));
+  const legacyFamily = (bytes) =>
+    Buffer.from(names(bytes).find(({ id, key }) => id === 1 && key.startsWith("0003")).bytes)
+      .swap16()
+      .toString("utf16le");
+  try {
+    const regular = face();
+    const italic = face("400Regular_Italic");
+    const regularPath = resolve(directory, "regular.ttf");
+    const italicPath = resolve(directory, "italic.ttf");
+    writeFileSync(regularPath, regular);
+    writeFileSync(italicPath, italic);
+    assert.equal(legacyFamily(regular), legacyFamily(italic));
+    const { assets } = prepareRokuFontAssets({
+      assets: { Regular: regularPath, Italic: italicPath },
+      families: { Body: { normal: { 400: "Regular" }, italic: { 400: "Italic" } } },
+      outputDirectory: resolve(directory, "generated"),
+    });
+    const stagedRegular = readFileSync(assets.Regular);
+    const stagedItalic = readFileSync(assets.Italic);
+    assert.notEqual(legacyFamily(stagedItalic), legacyFamily(stagedRegular));
+    assert.deepEqual(stagedRegular, regular);
+    const originalTables = tables(italic);
+    const stagedTables = tables(stagedItalic);
+    for (const [tag, { bytes }] of originalTables)
+      if (!["name", "head", "DSIG"].includes(tag))
+        assert.deepEqual(stagedTables.get(tag).bytes, bytes, tag);
+    const originalStyle = names(italic).find(({ id }) => id === 2);
+    assert.deepEqual(
+      names(stagedItalic).find(({ key }) => key === originalStyle.key).bytes,
+      originalStyle.bytes,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("a second font set with its own file prefix shares no file name with the first", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "roku-font-assets-prefix-"));
   try {

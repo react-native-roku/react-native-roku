@@ -1,6 +1,32 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
+    "renderer-shapes": {
+      "description": "Open the fourth profile, wait for the intended Home row, then compare the settled text on Home and detail",
+      "start": "profile:0",
+      "startTimeoutMs": 30000,
+      "steps": [
+        { "key": "Right", "expect": "profile:1" },
+        { "key": "Right", "expect": "profile:2" },
+        { "key": "Right", "expect": "profile:3" },
+        {
+          "key": "Select",
+          "expect": "shape:intended",
+          "label": "late-home-focus",
+          "timeoutMs": 10000
+        },
+        { "wait": 10000, "expect": "shape:intended", "screenshot": "tight-labels" },
+        {
+          "key": "Select",
+          "expect": "shape:play",
+          "label": "open-text-shapes",
+          "timeoutMs": 15000
+        },
+        { "wait": 10000, "expect": "shape:play", "screenshot": "synopsis-credits" },
+        { "key": "Back", "expect": "shape:intended" },
+        { "key": "Back", "expect": "profile:0" }
+      ]
+    },
     "pick-profile": {
       "description": "Move across the profile cards, pick the first and wait for Home's first row to arrive",
       "start": "profile:0",

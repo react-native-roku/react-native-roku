@@ -123,6 +123,12 @@ export async function runLabDevice({
           return focus().catch(() => null);
         }
       },
+      screenshot: async (name) => {
+        const { data, format } = await session.client.screenshot(password);
+        const filename = `${name}.${format}`;
+        save(filename, data);
+        return filename;
+      },
       now: () => performance.now(),
       sleep,
       mark: (event) => marks.push(event),

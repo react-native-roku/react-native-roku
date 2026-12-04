@@ -434,3 +434,80 @@ it.each([1280, 1920, 3840])(
     }
   },
 );
+
+it.each([
+  { scale: 1, fontSize: 15, text: "Look out", nativeWidth: 59 },
+  { scale: 2 / 3, fontSize: 18, text: "See Veil", nativeWidth: 43 },
+])(
+  "fits an intrinsic Label with near-integral Inter advances at density $scale",
+  async ({ scale, fontSize, text, nativeWidth }) => {
+    const scene = new RecordingSceneGraph();
+    const screen = { width: window.width * scale, height: window.height * scale };
+    const { resolution } = resolveUiResolution(screen, screen)!;
+    const fonts = new FontResources(
+      scene,
+      {
+        async ready() {},
+        metrics: () => ({
+          lineHeight: 25 * scale,
+          width: (value) => (value === text ? nativeWidth : value.length * 6),
+        }),
+      },
+      { defaultFamily: "Inter", assets: { Inter: "pkg:/Inter.ttf" } },
+    );
+    const advances = new Uint16Array(128);
+    for (const [symbol, advance] of Object.entries({
+      " ": 576,
+      L: 1158,
+      o: 1228,
+      k: 1124,
+      u: 1211,
+      t: 670,
+      S: 1314,
+      e: 1194,
+      V: 1413,
+      i: 496,
+      l: 496,
+    }))
+      advances[symbol.charCodeAt(0)] = advance;
+    const width = (nativeWidth + 1) / scale;
+    const root = createNativeRoot(scene, {
+      viewport: window,
+      uiResolution: resolution,
+      text: fonts,
+      packagedFontMetrics: {
+        Inter: {
+          units: 2048,
+          ascent: 1984,
+          descent: -494,
+          gap: 0,
+          missing: 1344,
+          ascii: String.fromCharCode(...advances),
+          ranges: [],
+        },
+      },
+    });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { width, alignItems: "flex-start", overflow: "hidden" } },
+          createElement(Text, {
+            nativeID: "caption",
+            numberOfLines: 1,
+            style: { maxWidth: width, fontSize, lineHeight: 25 },
+            children: text,
+          }),
+        ),
+      );
+      await root.whenCommitted();
+      const caption = [...scene.nodes.values()].find((node) => node.fields.id === "caption")!;
+      expect(caption.fields.text).toBe(text);
+      expect(Number(caption.fields.width)).toBeGreaterThanOrEqual(nativeWidth);
+      expect(Number(caption.fields.width)).toBeLessThanOrEqual(nativeWidth + 1);
+    } finally {
+      root.unmount();
+      fonts.dispose();
+    }
+  },
+);

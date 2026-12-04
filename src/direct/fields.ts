@@ -14,14 +14,20 @@ import { surfaceFields } from "./surfaces";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
-export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
+export function measureLabel(
+  node: Element,
+  fonts: TextMetricProvider,
+  width?: number,
+  intrinsic = true,
+) {
   const props = node.props.layout;
   if (node.richText) {
     const runs = node.rasterContent().runs;
     const maxLines = props?.numberOfLines ?? 0;
+    const metrics = (node.mixedTextPath && node.scene.mixedTextDisplay(node)) || fonts;
     return node.type === "inlineText"
-      ? layoutInlineParagraph(runs, fonts, width, maxLines)
-      : measureInlineText(runs, fonts, width, maxLines);
+      ? layoutInlineParagraph(runs, metrics, width, maxLines)
+      : measureInlineText(runs, metrics, width, maxLines);
   }
   const metrics = fonts.metrics(node.style);
   const inline = props?.inlineRaster ? node.rasterContent() : undefined;
@@ -37,15 +43,29 @@ export function measureLabel(node: Element, fonts: TextMetricProvider, width?: n
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
   const density = node.scene.options.uiResolution?.scale ?? node.scene.options.text.displayScale;
   if (
+    intrinsic &&
     density &&
     density <= 1 &&
     node.type === "label" &&
     node.scene.options.text.fontAsset &&
     value.width
   ) {
-    // Native paint can need one more pixel than the sum of the packaged glyph
-    // advances. Reserve it in the intrinsic box while honoring Yoga's limit.
-    return { width: Math.min(width ?? Infinity, value.width + 1 / density), height: value.height };
+    // Keep the existing edge allowance when it already covers the native
+    // pixel rounding, and honor Yoga's limit in either case.
+    const limit = width ?? Infinity;
+    let naturalWidth = value.width + 1 / density;
+    if (naturalWidth < limit) {
+      const display = node.scene.display;
+      const physicalMetrics = display
+        ? node.scene.fonts.metrics(
+            Object.assign({}, node.style, { fontSize: display.fontSize(node.style) }),
+          )
+        : metrics;
+      if (physicalMetrics.labelWidth)
+        for (const line of value.lines)
+          naturalWidth = Math.max(naturalWidth, physicalMetrics.labelWidth(line) / density);
+    }
+    return { width: Math.min(limit, naturalWidth), height: value.height };
   }
   return value;
 }
@@ -107,12 +127,17 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const text = node.scene.text;
   if (node.nativeType === "label" && node.measured?.width !== rect.width)
-    measureLabel(node, text, rect.width);
+    measureLabel(node, text, rect.width, false);
+  const mixedDisplay = node.richText
+    ? node.mixedTextPath
+      ? node.scene.mixedTextDisplay(node)
+      : node.scene.display
+    : undefined;
   let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
     rect,
-    node.richText ? node.scene.inlineMetrics() : text,
+    node.richText ? node.scene.inlineMetrics(mixedDisplay) : text,
     node.measured,
   ) as Record<string, SceneValue>;
   if (node.nativeType === "label") {
@@ -172,18 +197,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
-  if (
-    (node.nativeType === "label" || node.nativeType === "multiStyleLabel") &&
-    node.scene.display
-  ) {
+  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : node.scene.display;
+  if ((node.nativeType === "label" || node.nativeType === "multiStyleLabel") && textDisplay) {
     // Focus, accessibility and window measurements use the authored transform.
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
-    scaleTextPaint(geometry, node.scene.display.density);
+    scaleTextPaint(geometry, textDisplay.density);
   }
   if (node.richText && node.type === "inlineText")
-    node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue);
+    node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);
   if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)

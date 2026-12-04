@@ -5,7 +5,7 @@ import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostProps
 import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
-import { displayText } from "../react-native/root/displayText";
+import { displayText, type DisplayText } from "../react-native/root/displayText";
 import type { TextMetricProvider } from "../layout/textLayout";
 import {
   indexScroll,
@@ -29,6 +29,13 @@ import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
 import { MaskRepaint } from "./maskRepaint";
+import {
+  indexMixedText,
+  forgetMixedText,
+  mixedTextDensity,
+  reparentMixedText,
+  updateMixedTextTransform,
+} from "./mixedTextDensity";
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
@@ -162,8 +169,21 @@ export class DirectScene {
     this.text = this.display ?? this.fonts;
   }
 
+  mixedTextDisplay(node: Element): DisplayText | undefined {
+    const display = this.display;
+    if (!node.mixedTextPath) return display;
+    const density = mixedTextDensity(node);
+    if (density === (display?.density ?? 1)) return display;
+    return node.mixedTextDisplay?.density === density
+      ? node.mixedTextDisplay
+      : (node.mixedTextDisplay = Object.assign(displayText(this.fonts, density), {
+          fontAsset: this.inlineMetrics().fontAsset,
+        }));
+  }
+
   private runMetrics?: TextMetricProvider;
-  inlineMetrics(): TextMetricProvider {
+  inlineMetrics(display?: DisplayText): TextMetricProvider {
+    if (display && display !== this.display) return display;
     const source = this.options.text;
     return (this.runMetrics ??= {
       prepare: this.fonts.prepare,
@@ -556,7 +576,10 @@ export class DirectScene {
     }
     if (node.attached) {
       if (newOwner || node.nativeParent !== parent) {
-        if (node.nativeParent && node.nativeParent !== parent) reparentMasks(node);
+        if (node.nativeParent && node.nativeParent !== parent) {
+          reparentMasks(node);
+          if (node.mixedTextNodes) reparentMixedText(node);
+        }
         if (newOwner && node.props.layout?.paintWrapper) this.mark(node, ORDER);
         if (!node.layout) (owner.paintChildren ??= new Set()).add(node);
         this.mark(node, FIELDS);
@@ -572,6 +595,7 @@ export class DirectScene {
     if (node.props.layout?.style?.display === "none") this.setCovered(node, true);
     if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
+    if (node.richText && this.options.uiResolution) indexMixedText(node);
     const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);
@@ -668,6 +692,7 @@ export class DirectScene {
     this.labelsWithExternalMetrics?.delete(node);
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
+    if (node.mixedTextPath) forgetMixedText(node);
     node.attached = false;
     for (const child of node.children)
       if (child.kind === "element" && child.attached) this.detach(child);
@@ -734,6 +759,7 @@ export class DirectScene {
         node.rasterRevision++;
       if (node.flags & STYLE) {
         setStyle(node);
+        if (node.mixedTextNodes) updateMixedTextTransform(node);
         if (node.layout) {
           const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
           this.layout.updateStyle(

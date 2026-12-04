@@ -29,12 +29,18 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   // The Roku card captures fit whole-pixel advances at each glyph. Carrying
   // fractions to the end of a run can add a complete glyph to its measured width.
   const ascii = new Uint32Array(128);
-  for (let i = 0; i < ascii.length; i++) ascii[i] = face.ascii.charCodeAt(i) * scale;
-  // Keep a space within half a 26.6 subpixel of the next integer on that
-  // pixel. At 15 px, flooring Inter Medium's 3.999 px space loses a pixel
-  // at each word break compared with the native Label.
+  const labelAscii = new Uint32Array(128);
+  // The native Label's 26.6 precision carries an advance within half a
+  // subpixel of the next whole pixel. Keep that edge on every glyph in
+  // the intrinsic box, as well as the established space rounding.
+  const halfSubpixel = 1 / 128;
+  for (let i = 0; i < ascii.length; i++) {
+    const advance = face.ascii.charCodeAt(i) * scale;
+    ascii[i] = advance;
+    labelAscii[i] = advance + halfSubpixel;
+  }
   const space = 0x20;
-  ascii[space] = face.ascii.charCodeAt(space) * scale + 1 / 128;
+  ascii[space] = labelAscii[space];
   // Keep the native line's top and bottom on whole physical pixels. The
   // extra edge pixel matches the SDK's measured Inter line boxes at both
   // display densities. A Label can suppress a line if its box is shorter.
@@ -43,21 +49,23 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
     Math.floor(face.descent * scale) +
     Math.ceil(face.gap * scale) +
     1;
+  function widthOf(text: string, advances = ascii, bias = 0) {
+    let width = 0;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      if (code < 128) width += advances[code];
+      else {
+        const scalar = text.codePointAt(i)!;
+        width += Math.floor(unicodeAdvance(face, scalar) * scale + bias);
+        if (scalar > 0xffff) i++;
+      }
+    }
+    return width;
+  }
   return {
     lineHeight: Math.max(1, lineHeight),
     paragraphs: new ParagraphLayoutCache(),
-    width(text) {
-      let width = 0;
-      for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        if (code < 128) width += ascii[code];
-        else {
-          const scalar = text.codePointAt(i)!;
-          width += Math.floor(unicodeAdvance(face, scalar) * scale);
-          if (scalar > 0xffff) i++;
-        }
-      }
-      return width;
-    },
+    width: widthOf,
+    labelWidth: (text) => widthOf(text, labelAscii, halfSubpixel),
   };
 }

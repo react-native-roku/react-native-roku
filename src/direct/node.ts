@@ -10,6 +10,8 @@ import type { NativeLayout } from "../react-native/nativeLayout";
 import type { DirectScene } from "./scene";
 
 import type { SharedFont } from "./fonts";
+import type { Affine } from "../layout/affine";
+import type { DisplayText } from "../react-native/root/displayText";
 
 export const emptyStyle: LayoutStyle = Object.freeze({});
 export const FIELDS = 1,
@@ -108,6 +110,11 @@ export class Element implements SceneTreeElement {
   lastEvents?: SceneElementProps["events"];
   readonly richText: boolean;
   lines?: import("./inlineLines").InlineLines;
+  mixedTextNodes?: Set<Element>;
+  mixedTextPath?: Element[];
+  mixedTextTransform?: Affine;
+  mixedTextDensity?: number;
+  mixedTextDisplay?: DisplayText;
   readonly nativeType: string;
   readonly labelView?: SceneTreeElement;
 

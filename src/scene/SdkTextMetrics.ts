@@ -17,7 +17,7 @@ import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 const cachedWidthsPerFont = 1024;
 const cacheableTextLength = 256;
 const unavailableFont =
-  /^(?:TypeError:\s*)?(?:Font (?:is (?:not (?:yet )?loaded|loading|unmeasurable)|has not (?:yet )?loaded)|Invalid Font host object)\b/i;
+  /^(?:TypeError:\s*)?(?:(Font (?:is (?:not (?:yet )?loaded|loading|unmeasurable)|has not (?:yet )?loaded))|Invalid Font host object)\b/i;
 
 function fontErrorReason(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
@@ -166,6 +166,10 @@ export class SdkTextMetrics extends FontResources {
 
   nativeLabelFont(style: LayoutStyle): string | undefined {
     return this.useSystem ? systemFont(style).asset : undefined;
+  }
+
+  loadingLabelFallback(error: unknown, style: LayoutStyle): string | undefined {
+    if (unavailableFont.exec(fontErrorReason(error) ?? "")?.[1]) return systemFont(style).asset;
   }
 
   /** Retry a lost packaged face, then draw standard Labels without native Font handles. */

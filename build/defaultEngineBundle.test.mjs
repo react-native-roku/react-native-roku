@@ -6,8 +6,9 @@ import { packageRoot } from "./index.mjs";
 import { prepareRokuProject } from "./project.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 
-// Recorded with the production esbuild frontend at c5cdd4b9.
-const maximumBytes = 1_788_520;
+// The original c5cdd4b9 budget plus 11,617 bytes for the TV Reference shapes
+// entry, preserving the previous headroom. The default excludes src/direct.
+const maximumBytes = 1_800_137;
 
 test("TV Reference keeps the direct engine out of the default bundle", async (t) => {
   const local = resolve(packageRoot, ".local");

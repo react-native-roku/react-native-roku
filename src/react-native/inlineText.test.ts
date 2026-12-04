@@ -80,6 +80,75 @@ it("keeps nested text styles and markup literals without allocating orphan nativ
   expect(scene.nodes.size).toBe(1);
 });
 
+it.each([
+  { scale: 1, numberOfLines: 1, fontSize: 26, paintHeight: 36 },
+  { scale: 1, numberOfLines: undefined, fontSize: 26, paintHeight: 36 },
+  { scale: 2 / 3, numberOfLines: 1, fontSize: 17, paintHeight: 24 },
+  { scale: 2 / 3, numberOfLines: undefined, fontSize: 17, paintHeight: 24 },
+])(
+  "paints nested credits below a 2x scale at density $scale, numberOfLines=$numberOfLines",
+  async ({ scale, numberOfLines, fontSize, paintHeight }) => {
+    const scene = new RecordingSceneGraph();
+    const face = {
+      units: 100,
+      ascent: 75,
+      descent: -25,
+      gap: 0,
+      missing: 50,
+      ascii: String.fromCharCode(50).repeat(128),
+      ranges: [],
+    };
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: {
+        width: 1920 * scale,
+        height: 1080 * scale,
+        scale,
+        pixelScale: [scale, scale],
+        offset: [0, 0],
+      },
+      text: {
+        prepare() {},
+        metrics: (style) => {
+          const size = Number(style.fontSize);
+          return { lineHeight: Math.ceil(size * 1.25), width: (s) => s.length * (size / 2) };
+        },
+        fontAsset: (style) => (style.fontWeight === "700" ? "pkg:/bold.ttf" : "pkg:/regular.ttf"),
+        fontFamily: (style) => (style.fontWeight === "700" ? "Bold" : "Regular"),
+      },
+      packagedFontMetrics: { Bold: face, Regular: face },
+    });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { transform: [{ scale: 2 }] } },
+          createElement(
+            Text,
+            { numberOfLines, style: { width: 300, fontSize: 13, lineHeight: 18 } },
+            createElement(Text, { style: { fontWeight: "700" } }, "Director: "),
+            "Avery and Sam",
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      const label = [...scene.nodes.values()].find((node) => node.type === "multiStyleLabel")!;
+      expect(label.fields).toMatchObject({
+        height: paintHeight,
+        scale: [1 / (scale * 2), 1 / (scale * 2)],
+        text: "<s0>Director: </s0><s1>Avery and Sam</s1>",
+        drawingStyles: {
+          s0: { fontUri: "pkg:/bold.ttf", fontSize },
+          s1: { fontUri: "pkg:/regular.ttf", fontSize },
+          default: { fontSize },
+        },
+      });
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
 it("preserves cross-span tracking and ink colors in one leased native bitmap", async () => {
   const scene = new RecordingSceneGraph();
   const mask = vi.fn(async (spec: TextRasterSpec) =>
