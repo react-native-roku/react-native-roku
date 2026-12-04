@@ -26,9 +26,14 @@ const face = {
   ranges: [],
 };
 
-it.each(["first draw", "resume"])(
-  "keeps readable text and observed focus after a firmware drawing Font failure at %s",
-  async (when) => {
+it.each([
+  { when: "first draw", scale: 1 },
+  { when: "resume", scale: 1 },
+  { when: "first draw", scale: 2 / 3 },
+  { when: "resume", scale: 2 / 3 },
+])(
+  "keeps readable text and observed focus after a firmware drawing Font failure at $when, root density $scale",
+  async ({ when, scale }) => {
     probes.mockClear();
     const port = Object.assign(new RecordingSceneGraph(), {
       native: (node: SceneNodeRef) => ({ r: node }),
@@ -41,7 +46,14 @@ it.each(["first draw", "resume"])(
       activate = vi.fn(),
       input = new NativeInput();
     const root = createDirectRoot(port, {
-      viewport: { width: 640, height: 360 },
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: {
+        width: 1920 * scale,
+        height: 1080 * scale,
+        scale,
+        pixelScale: [scale, scale],
+        offset: [0, 0],
+      },
       text: fonts,
       input,
       packagedFontMetrics: { Body: face },

@@ -80,19 +80,19 @@ export class DirectFonts implements TextMetricProvider {
   }
 
   /** Select the field and its owner during computation. Allocate only inside issue(). */
-  labelFont(node: Element): SceneNodeRef | string | undefined {
+  labelFont(node: Element, style: LayoutStyle = node.style): SceneNodeRef | string | undefined {
     const { source } = this;
     node.wantedFont = undefined;
     try {
-      const system = source.nativeLabelFont?.(node.style);
+      const system = source.nativeLabelFont?.(style);
       if (system || this.drawingFallback) return system ?? "font:MediumSystemFont";
-      if (!source.fontAsset) return source.font?.(node.style);
+      if (!source.fontAsset) return source.font?.(style);
     } catch (error) {
       unavailable(error);
       return undefined;
     }
-    const uri = source.fontAsset(node.style);
-    const size = source.fontSize?.(node.style) ?? Number(node.style.fontSize ?? 14);
+    const uri = source.fontAsset(style);
+    const size = source.fontSize?.(style) ?? Number(style.fontSize ?? 14);
     const key = uri + "\0" + size;
     let font = this.shared.get(key);
     if (!font) {

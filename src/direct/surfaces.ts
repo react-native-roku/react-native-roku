@@ -12,8 +12,13 @@ export function paintRect(node: Element, owner: LayoutRect): LayoutRect {
   const edge = props?.decoration;
   const horizontal = edge === "Top" || edge === "Bottom";
   const vertical = edge === "Left" || edge === "Right";
-  const thickness = Math.min(props?.thickness ?? 0, horizontal ? owner.height : owner.width);
-  const border = edge === "surface" ? (props?.border ?? 0) : 0;
+  let thickness = Math.min(props?.thickness ?? 0, horizontal ? owner.height : owner.width);
+  let border = edge === "surface" ? (props?.border ?? 0) : 0;
+  const density = node.scene.display?.density;
+  if (density && edge) {
+    thickness = Math.round(thickness * density) / density;
+    border = Math.round(border * density) / density;
+  }
   return {
     x: edge === "Right" ? owner.width - thickness : border,
     y: edge === "Bottom" ? owner.height - thickness : border,

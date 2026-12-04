@@ -19,9 +19,21 @@ function setup(opts = options) {
   const scene = new DirectScene(port, opts);
   return { port, scene, root: createDirectReconciler(scene) };
 }
-describe("direct commits", () => {
+describe.each([
+  { mode: "1080p", uiResolution: undefined },
+  {
+    mode: "G7 720p",
+    uiResolution: {
+      width: 1280,
+      height: 720,
+      scale: 2 / 3,
+      pixelScale: [2 / 3, 2 / 3] as const,
+      offset: [0, 0] as const,
+    },
+  },
+])("direct commits at $mode", ({ uiResolution }) => {
   it("G1 changes one leaf colour with one native write and no Yoga calculation", () => {
-    const { port, scene, root } = setup();
+    const { port, scene, root } = setup({ ...options, uiResolution });
     let change!: () => void;
     function Leaf() {
       const [color, setColor] = useState("0xff0000ff");
@@ -37,7 +49,7 @@ describe("direct commits", () => {
     root.unmount();
   });
   it("G2 remeasures a changed label within a fixed-size parent", () => {
-    const { port, scene, root } = setup();
+    const { port, scene, root } = setup({ ...options, uiResolution });
     const render = (text: string) =>
       root.render(
         h(
@@ -58,7 +70,7 @@ describe("direct commits", () => {
   });
   it("G3 mounts three nodes with equal visit counts at 500 and 5,000 unrelated nodes", () => {
     const counts = [500, 5000].map((n) => {
-      const { port, scene, root } = setup();
+      const { port, scene, root } = setup({ ...options, uiResolution });
       const other = h(
         "group",
         { layout: { style: { width: 100, height: 80 } } },
@@ -88,6 +100,9 @@ describe("direct commits", () => {
     });
     expect(counts).toEqual([3, 3]);
   });
+});
+
+describe("direct commits", () => {
   it("G4 issues a single native batch before render returns", () => {
     const { port, root } = setup();
     root.render(h("label", { layout: { scalarText: "already visible" } }));

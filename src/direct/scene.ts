@@ -4,6 +4,8 @@ import { captureStyleOf, sameHostProps } from "../renderer/hostPropsEquality";
 import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue } from "../layout/layoutReuse";
+import { displayText } from "../react-native/root/displayText";
+import type { TextMetricProvider } from "../layout/textLayout";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
 import { fieldsFor, measureLabel, setStyle, syncEvents } from "./fields";
@@ -43,6 +45,9 @@ export class DirectScene {
   readonly layout: DirectLayout;
   readonly root: Element;
   readonly fonts;
+  readonly display?: ReturnType<typeof displayText>;
+  readonly text: TextMetricProvider;
+  readonly rasterDisplay?: { width: number; height: number; scale: number };
   private releasing?: Set<TextRasterLease>;
   releaseAfterIssue(lease: TextRasterLease) {
     (this.releasing ??= new Set()).add(lease);
@@ -86,12 +91,22 @@ export class DirectScene {
     readonly port: SceneGraphPort,
     readonly options: NativeRootOptions,
   ) {
-    this.layout = new DirectLayout(options.viewport);
+    const density = options.uiResolution?.scale ?? options.text.displayScale;
+    this.layout = new DirectLayout(options.viewport, density ?? 0);
     this.root = new Element(this, "group", {});
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
     this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
+    if (density && density !== 1) {
+      this.display = displayText(this.fonts, density);
+      this.rasterDisplay = options.uiResolution ?? {
+        scale: density,
+        width: Math.max(1, Math.round(options.viewport.width * density)),
+        height: Math.max(1, Math.round(options.viewport.height * density)),
+      };
+    }
+    this.text = this.display ?? this.fonts;
   }
 
   private invalidatedFonts?: Set<Element>;
@@ -496,6 +511,8 @@ export class DirectScene {
           this.visits +
           " writes=" +
           this.writes +
+          " baselineSolves=" +
+          (phase === "commit-start" ? 0 : this.layout.baselineSolves) +
           " " +
           Date.now(),
       );
@@ -533,11 +550,19 @@ export class DirectScene {
         setStyle(node);
         if (node.layout) this.layout.updateStyle(node.layout, node.style);
       }
-      if (node.flags & TEXT && node.layout && node.labelView) {
-        node.measured = undefined;
-        if (!node.layout.measure)
-          this.layout.setMeasure(node.layout, (width) => measureLabel(node, this.fonts, width));
-        else this.layout.markTextDirty(node.layout);
+      if (
+        (node.flags & TEXT || (this.display && node.flags & STYLE)) &&
+        node.layout &&
+        node.labelView
+      ) {
+        if (node.flags & TEXT) node.measured = undefined;
+        // Yoga rounds a measured leaf outward for glyph ink. An explicitly
+        // sized Label owns an ordinary layout box and its siblings share its edge.
+        if (this.display && node.layout.fixedSize) {
+          if (node.layout.measure) this.layout.clearMeasure(node.layout);
+        } else if (!node.layout.measure) {
+          this.layout.setMeasure(node.layout, (width) => measureLabel(node, this.text, width));
+        } else if (node.flags & TEXT) this.layout.markTextDirty(node.layout);
       }
       if (node.flags & ORDER) this.structure(node);
     }

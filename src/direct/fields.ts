@@ -1,3 +1,4 @@
+import { scaleTextPaint } from "../react-native/root/displayText";
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
 import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts } from "./fonts";
@@ -77,16 +78,23 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
-  if (node.labelView && node.measured?.width !== rect.width) measureLabel(node, fonts, rect.width);
-  const geometry = nativeNodeFields(
+  const text = node.scene.text;
+  if (node.labelView && node.measured?.width !== rect.width) measureLabel(node, text, rect.width);
+  let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
     rect,
-    fonts,
+    text,
     node.measured,
   ) as Record<string, SceneValue>;
   if (node.labelView) {
-    const font = fonts.labelFont(node);
+    const display = node.scene.display;
+    const font = fonts.labelFont(
+      node,
+      display
+        ? Object.assign({}, node.style, { fontSize: display.fontSize(node.style) })
+        : node.style,
+    );
     if (font || node.wantedFont) geometry.font = font ?? null;
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
@@ -94,16 +102,36 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
   if (typeof focusable === "boolean") geometry.focusable = focusable;
-  if (node.nativeType === "poster" && props?.limitImageDecode) {
+  const resolution = node.scene.options.uiResolution;
+  const mode = node.props.fields?.loadDisplayMode;
+  const sizedImage =
+    resolution && (mode === "scaleToFill" || mode === "scaleToFit" || mode === "scaleToZoom");
+  if (node.nativeType === "poster" && (props?.limitImageDecode || sizedImage)) {
     if (rect.width <= 0 || rect.height <= 0) geometry.uri = "";
     else {
       const { viewport, graphics } = node.scene.options;
-      const bounds = graphics?.textureBounds ?? viewport;
-      const target = textureDecodeSize(rect, viewport, bounds);
-      if (graphics?.textureBounds && (target.width < rect.width || target.height < rect.height))
-        warnTextureReduction(bounds);
-      geometry.loadWidth = target.width;
-      geometry.loadHeight = target.height;
+      const bounds = graphics?.textureBounds ?? resolution ?? viewport;
+      if (resolution) {
+        geometry.loadWidth = Math.max(
+          1,
+          Math.min(2048, bounds.width, resolution.width, Math.round(rect.width * resolution.scale)),
+        );
+        geometry.loadHeight = Math.max(
+          1,
+          Math.min(
+            2048,
+            bounds.height,
+            resolution.height,
+            Math.round(rect.height * resolution.scale),
+          ),
+        );
+      } else {
+        const target = textureDecodeSize(rect, viewport, bounds);
+        if (graphics?.textureBounds && (target.width < rect.width || target.height < rect.height))
+          warnTextureReduction(bounds);
+        geometry.loadWidth = target.width;
+        geometry.loadHeight = target.height;
+      }
     }
   }
   node.baseTranslation = geometry.translation;
@@ -114,6 +142,13 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[0] + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
+  }
+  if (node.labelView && node.scene.display) {
+    // Focus, accessibility and window measurements use the authored transform.
+    // The native Label alone paints its physical font in reciprocal units.
+    node.logicalTextFields = geometry;
+    geometry = Object.assign({}, geometry);
+    scaleTextPaint(geometry, node.scene.display.density);
   }
   if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);

@@ -134,6 +134,8 @@ function fixture(width: number, height: number, enabled = true) {
     await root.whenCommitted();
     const avatar = byID("avatar");
     const mask = avatar.children.find((node) => node.type === "maskGroup")!;
+    // The native decode notification follows the node-local raster reply.
+    await vi.waitFor(() => expect(masks.has(String(mask.fields.maskUri))).toBe(true));
     const displayed = masks.get(String(mask.fields.maskUri))!;
     if (!mounted) expect(mask.children[0].fields.visible).toBe(false);
     mounted = true;
@@ -222,7 +224,10 @@ it.each([
 
     const label = f.byID("caption");
     const font = label.fields.font as SceneNodeRef;
-    expect(f.measureWidths).toHaveBeenCalledWith(font, textValue);
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      expect(f.measureWidths).not.toHaveBeenCalled();
+      expect(label.fields.text).toBe(textValue);
+    } else expect(f.measureWidths).toHaveBeenCalledWith(font, textValue);
     expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * scale));
     expect(f.world(label)[0]).toBeCloseTo(1);
     expect(f.world(label)[3]).toBeCloseTo(1);
