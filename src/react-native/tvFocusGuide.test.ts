@@ -1,5 +1,5 @@
 import { createElement, createRef, type ReactNode } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -35,8 +35,13 @@ function fixture() {
       root.flush();
     }
   };
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus" && op.value === true)
+      .map((op) => scene.nodes.get(op.node)?.fields.id);
   return {
     input,
+    requests,
     async render(children: ReactNode) {
       root.render(createElement(View, { style: { width: 640, height: 360 } }, children));
       await settle();
@@ -51,10 +56,7 @@ function fixture() {
       scene.operations.length = 0;
       const handled = input.dispatch({ key, phase: "down" });
       input.dispatch({ key, phase: "up" });
-      const requested = scene.operations
-        .filter((op) => op.field === "gainFocus" && op.value === true)
-        .map((op) => scene.nodes.get(op.node)!.fields.id);
-      return { handled, requested };
+      return { handled, requested: requests() };
     },
     close() {
       root.unmount();
@@ -218,3 +220,87 @@ it("removes a disabled guide and its descendants from directional navigation, th
     f.close();
   }
 });
+
+it("uses the outer guide on entry and keeps the inner guide's destination within its trap", async () => {
+  const f = fixture(),
+    outerTarget = createRef<NativeViewHandle>(),
+    innerTarget = createRef<NativeViewHandle>();
+  try {
+    await f.render([
+      tile("origin", 20, 20),
+      createElement(
+        TVFocusGuideView,
+        { key: "outer", destinations: [outerTarget], style: box(100, 0, 250, 200) },
+        tile("outer-target", 10, 20, { ref: outerTarget }),
+        createElement(
+          TVFocusGuideView,
+          {
+            destinations: [innerTarget],
+            trapFocusRight: true,
+            style: box(90, 0, 120, 180),
+          },
+          tile("inner-near", 0, 20),
+          tile("inner-target", 0, 100, { ref: innerTarget }),
+        ),
+      ),
+      tile("outside", 400, 100),
+    ]);
+    await f.focus("origin");
+    expect(f.press("right")).toEqual({ handled: true, requested: ["outer-target"] });
+    await f.focus("outer-target");
+    expect(f.press("right")).toEqual({ handled: true, requested: ["inner-target"] });
+    await f.focus("inner-target");
+    expect(f.press("right")).toEqual({ handled: true, requested: [] });
+    expect(f.press("up")).toEqual({ handled: true, requested: ["inner-near"] });
+  } finally {
+    f.close();
+  }
+});
+
+it.each(["hidden", "unmounted"] as const)(
+  "recovers from a %s destination and enters the guide through its next usable target",
+  async (state) => {
+    const f = fixture(),
+      primary = createRef<NativeViewHandle>(),
+      fallback = createRef<NativeViewHandle>();
+    let primaryTag: number | null = null;
+    const draw = (mode: "shown" | "hidden" | "unmounted", backup = true) =>
+      f.render([
+        tile("origin", 20, 20),
+        createElement(TVFocusGuideView, {
+          key: "guide",
+          destinations: [primaryTag ?? primary, fallback],
+          style: box(100, 0, 60, 60),
+        }),
+        tile("near", 190, 20),
+        mode !== "unmounted" &&
+          createElement(
+            View,
+            {
+              key: "target-parent",
+              style: [box(300, 150, 100, 80), mode === "hidden" && { display: "none" }],
+            },
+            tile("primary", 0, 0, { ref: primary }),
+          ),
+        backup && tile("fallback", 500, 150, { ref: fallback }),
+      ]);
+    try {
+      await draw("shown");
+      primaryTag = findNodeHandle(primary.current);
+      expect(typeof primaryTag).toBe("number");
+      await draw("shown");
+      await f.focus("origin");
+      expect(f.press("right")).toEqual({ handled: true, requested: ["primary"] });
+      await f.focus("primary");
+      await draw(state);
+      await vi.waitFor(() => expect(f.requests()).toEqual(["origin"]));
+      await f.focus("origin");
+      expect(f.press("right")).toEqual({ handled: true, requested: ["fallback"] });
+      await f.focus("origin");
+      await draw(state, false);
+      expect(f.press("right")).toEqual({ handled: true, requested: ["near"] });
+    } finally {
+      f.close();
+    }
+  },
+);
