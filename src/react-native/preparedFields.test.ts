@@ -8,6 +8,8 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { type TextMetricProvider } from "../layout/textLayout";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 it("prepares only the changed label and keeps geometry, paint, fonts and text current", async () => {
   const scene = new RecordingSceneGraph();
   let font = scene.create("font"),
@@ -41,24 +43,24 @@ it("prepares only the changed label and keeps geometry, paint, fonts and text cu
   const title = () => [...scene.nodes.values()].find((n) => n.fields.id === "title")!.fields;
   try {
     await render("Card 1");
-    expect(calls()).toBe(25);
+    if (planned) expect(calls()).toBe(25);
     prepare.mockClear();
     await render("Card 2");
-    expect(calls()).toBe(1);
+    if (planned) expect(calls()).toBe(1);
     expect(title().text).toBe("Card 2");
     prepare.mockClear();
     await render("Card 2", 0.6);
-    expect(calls()).toBe(1);
+    if (planned) expect(calls()).toBe(1);
     expect(title().opacity).toBe(0.6);
     // Metrics and fonts that change without a render are found by a native refresh; a render
     // that changes nothing is no commit at all.
     height = 14;
     prepare.mockClear();
     await render("Card 2", 0.6);
-    expect(calls()).toBe(0);
+    if (planned) expect(calls()).toBe(0);
     root.refreshNative();
     await root.whenCommitted();
-    expect(calls()).toBe(25);
+    if (planned) expect(calls()).toBe(25);
     expect(title().lineSpacing).toBe(2);
     font = scene.create("font");
     root.refreshNative();
@@ -194,28 +196,28 @@ it("skips unaffected placement branches while publishing ancestor names and exte
   const bounds = vi.spyOn(affine, "affineBounds");
   try {
     await render("First");
-    expect(bounds).toHaveBeenCalledTimes(4);
+    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
     bounds.mockClear();
     await render("Second");
-    expect(bounds).toHaveBeenCalledTimes(2);
+    if (planned) expect(bounds).toHaveBeenCalledTimes(2);
     expect(host.placement("ancestor")?.accessibilityLabel).toBe("Second Fixed");
     expect(fixed().lineSpacing).toBe(8);
 
     lineHeight = 16;
     bounds.mockClear();
     await render("Third");
-    expect(bounds).toHaveBeenCalledTimes(4);
+    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
     expect(fixed().lineSpacing).toBe(4);
 
     bounds.mockClear();
     expect(host.placement("fixed")?.pointerEvents).toBe("none");
     await render("Fourth", undefined, "auto");
-    expect(bounds).toHaveBeenCalledTimes(4);
+    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
     expect(host.placement("fixed")?.pointerEvents).toBe("auto");
 
     bounds.mockClear();
     await render("Fifth", "fixed", "auto");
-    expect(bounds).toHaveBeenCalledTimes(4);
+    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
     expect(host.placement("ancestor")?.accessibilityLabel).toBe("Fixed");
   } finally {
     bounds.mockRestore();
@@ -288,21 +290,21 @@ it("checks a committed layout and its live font once before reusing fixed labels
   };
   try {
     await render("One");
-    expect(prepare).toHaveBeenCalledTimes(2);
+    if (planned) expect(prepare).toHaveBeenCalledTimes(2);
     prepare.mockClear();
     await render("Two");
-    expect(readHeight).toHaveBeenCalledExactlyOnceWith(font);
-    expect(prepare).not.toHaveBeenCalled();
+    if (planned) expect(readHeight).toHaveBeenCalledExactlyOnceWith(font);
+    if (planned) expect(prepare).not.toHaveBeenCalled();
     expect(read("title").text).toBe("Two");
 
     style.opacity = 0.5;
     await render("Three");
     expect(read("fixed").opacity).toBe(0.5);
-    expect(prepare).not.toHaveBeenCalled();
+    if (planned) expect(prepare).not.toHaveBeenCalled();
 
     height = 16;
     await render("Four");
-    expect(prepare).toHaveBeenCalledTimes(2);
+    if (planned) expect(prepare).toHaveBeenCalledTimes(2);
     expect(read("fixed").lineSpacing).toBe(4);
 
     style.width = 120;

@@ -12,28 +12,17 @@
     "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
     "tests": [
       "reuses layout for declarative opacity while committing effects and replacement handlers",
-      "recalculates structural, width, text and line-limit changes and delivers the new layout callback",
-      "retains inline layout and remeasures a nested font change without new Yoga nodes",
-      "reuses plain raster label layout for opacity changes and remeasures new text",
-      "updates a progress width and measured label without new Yoga nodes",
       "keeps unaffected Yoga nodes when an overlay changes its children and frame",
       "moves measured bounds with a mutated view transform without a Yoga solve",
       "recalculates keyed structural reordering while retaining the same native nodes",
       "retains portal geometry and imperative/declarative opacity precedence with current measurements",
-      "waits for asynchronous font work and forces explicit native refresh even with equal props",
       "does not equate invalid numeric dimensions with null or hide in-place nested style changes",
-      "reuses fixed label geometry across text changes and solves after removing the height",
       "reuses view geometry for a recolor while still submitting paint and resizing on width changes",
       "matches full catalog layout across unseen titles and simultaneous React updates",
-      "combines a wrapping title with scroll placement and matches a full refresh across reversal",
       "keeps an image mounted while scrolling and publishes the latest load callback",
-      "keeps Yoga authoritative when an isolated label has layout constraints",
-      "retains a stretched status label's geometry while replacing text and remeasures dependent widths",
-      "retains sibling field plans during an isolated title solve and honors new geometry and handlers",
       "renders equivalent new Text props after a previous style changed during native refresh",
       "uses the latest equivalent Text style on an explicit native refresh"
-    ],
-    "testPatterns": ["^relayouts wrapping text with stable font identity (?:true|false)$"]
+    ]
   },
   "src/react-native/deepScrollGeometry.test.ts": {
     "reason": "Spies on FlexLayoutTree and asserts exact planned Yoga allocations for each layout."
@@ -78,11 +67,8 @@
       "reveals it while a page above it is removed, without planning the kept screen",
       "reveals it while an unrelated screen stays: the large page that stays is not planned again",
       "does not plan or lay out a large clean part when something small changes elsewhere",
-      "lays out and plans what changed while the screen was hidden, as a fresh render does",
       "keeps a screen hidden inside a hidden screen, and shows each unchanged",
       "keeps later changes inside a revealed screen local to what changed",
-      "lays a kept screen out again when its area is resized while it stays shown",
-      "plans a kept screen in full when what was kept is the wrong size on screen",
       "reveals a kept screen while one card changes, planning that card and not the screen",
       "plans the commits after a reveal that changed a card from the retained walk",
       "moves the cards of a kept screen with a scroll, and plans none of them again",
@@ -119,9 +105,6 @@
   "src/react-native/incrementalEfficiency.test.ts": {
     "reason": "Asserts planned sparse field and layout work counts."
   },
-  "src/react-native/layoutBoundary.test.ts": {
-    "reason": "Asserts planned scoped Yoga solve and measure counts."
-  },
   "src/react-native/movedContainers.test.ts": {
     "reason": "Asserts retained-plan and planned Yoga counts."
   },
@@ -135,10 +118,7 @@
   "src/react-native/preparedFields.test.ts": {
     "reason": "Spies on planned field preparation, shared background caches, affine-bounds counts or retained font reads.",
     "tests": [
-      "prepares only the changed label and keeps geometry, paint, fonts and text current",
-      "shares plain background geometry across siblings while committing each color and later size",
-      "skips unaffected placement branches while publishing ancestor names and external font changes",
-      "checks a committed layout and its live font once before reusing fixed labels"
+      "shares plain background geometry across siblings while committing each color and later size"
     ]
   },
   "src/react-native/root/textRasters.test.ts": {
