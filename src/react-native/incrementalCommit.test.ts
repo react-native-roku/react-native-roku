@@ -7,6 +7,8 @@ import {
   type ScreenProps,
 } from "./incrementalCommit.fixture";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 type Fixture = ReturnType<typeof screenFixture>;
 
 /** A fresh root rendering the same props from scratch is the reference. */
@@ -24,8 +26,9 @@ async function reference(props: ScreenProps) {
 function expectLeasesBalanced(f: Fixture) {
   let shown = 0;
   for (const node of f.scene.nodes.values())
-    for (const field of ["uri", "maskUri"] as const) {
-      const uri = node.fields[field];
+    for (const field of ["uri", "maskUri", "rnrBitmap"] as const) {
+      const value = node.fields[field];
+      const uri = field === "rnrBitmap" ? (value as { uri?: string } | undefined)?.uri : value;
       if (!f.rasters.isProvided(uri)) continue;
       shown++;
       expect(f.rasters.isReleased(uri), `${node.type} ${String(node.fields.id)} ${field}`).toBe(
@@ -104,10 +107,11 @@ it(
         const incremental = f.snapshot();
         f.root.refreshNative();
         await f.root.whenCommitted();
+        await f.settlePaint();
         expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
         expectLeasesBalanced(f);
       }
-      expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
+      if (planned) expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
     } finally {
       f.dispose();
     }
@@ -263,7 +267,7 @@ it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, ind
       }
       // Most commits are non-structural, so the sequence must have exercised
       // the incremental path and not only the full one.
-      expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(5);
+      if (planned) expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(5);
     } finally {
       f.dispose();
     }

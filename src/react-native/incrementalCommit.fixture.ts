@@ -321,8 +321,10 @@ export function recordingRasters(deferred = false) {
     for (const notify of requests.splice(0)) notify();
     return new Promise((resolve) => waiting.push(resolve));
   };
-  const resolvePending = () => {
-    for (const resolve of waiting.splice(0)) resolve();
+  const resolvePending = (order: "oldest-first" | "newest-first" = "oldest-first") => {
+    const replies = waiting.splice(0);
+    if (order === "newest-first") replies.reverse();
+    for (const resolve of replies) resolve();
   };
   const leases = new Map<string, { released: boolean; key: string }>();
   const releases = { count: 0, double: 0 };
@@ -443,6 +445,24 @@ export function screenFixture(
     host = useNativeHost();
     return null;
   };
+  async function settlePaint() {
+    // The direct commit can finish before its independent bitmap slots. Let
+    // completed replies publish before acknowledging the device mask fields.
+    if (process.env.RNR_TEST_ENGINE === "direct")
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    // The device reports each mask bitmap once; the gate above it then opens.
+    let reported = false;
+    for (const node of scene.nodes.values())
+      if (node.type === "maskGroup" && node.fields.maskUri && !observed.has(node)) {
+        observed.add(node);
+        reported = true;
+        root.runSync(() => {
+          scene.emit(node, "maskBitmapWidth", 100);
+          scene.emit(node, "maskBitmapHeight", 100);
+        });
+      }
+    if (reported) await root.whenCommitted();
+  }
   return {
     scene,
     input,
@@ -458,19 +478,9 @@ export function screenFixture(
     async render(props: ScreenProps) {
       root.render(h(View, null, h(Probe), h(Screen, props)));
       await root.whenCommitted();
-      // The device reports each mask bitmap once; the gate above it then opens.
-      let reported = false;
-      for (const node of scene.nodes.values())
-        if (node.type === "maskGroup" && !observed.has(node)) {
-          observed.add(node);
-          reported = true;
-          root.runSync(() => {
-            scene.emit(node, "maskBitmapWidth", 100);
-            scene.emit(node, "maskBitmapHeight", 100);
-          });
-        }
-      if (reported) await root.whenCommitted();
+      await settlePaint();
     },
+    settlePaint,
     node: (id: string) => [...scene.nodes.values()].find((node) => node.fields.id === id)!,
     /** Native tree with node references and lease numbers made comparable. */
     snapshot: () => normalizedSnapshot(scene),
