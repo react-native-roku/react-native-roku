@@ -1,5 +1,6 @@
 import { createElement as h, type ReactNode } from "react";
 import { expect, it } from "vitest";
+import { recordedFontField } from "../testing/recordedFont.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
@@ -130,6 +131,7 @@ const outside = (scene: RecordingSceneGraph) =>
             ([field]) => field !== "uri",
           ),
         ),
+        recordedFontField,
       ),
     ]),
   );

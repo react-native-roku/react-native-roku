@@ -503,11 +503,15 @@ export function screenFixture(
 }
 
 /** Plain-data copy of a native tree: references become DFS indices and leases lose their number. */
-export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
+export function normalizedSnapshot(scene: RecordingSceneGraph, visualFonts = false): unknown {
+  const children = (node: RecordedSceneNode) =>
+    visualFonts && node === scene.root
+      ? node.children.filter((child) => child.type !== "font")
+      : node.children;
   const order = new Map<RecordedSceneNode, number>();
   const index = (node: RecordedSceneNode) => {
     order.set(node, order.size);
-    for (const child of node.children) index(child);
+    for (const child of children(node)) index(child);
   };
   index(scene.root);
   const value = (field: unknown): unknown => {
@@ -517,6 +521,8 @@ export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
     if (Array.isArray(field)) return field.map(value);
     if (field && typeof field === "object") {
       const node = field as RecordedSceneNode;
+      if (visualFonts && node.type === "font" && scene.nodes.get(node.id) === node)
+        return { type: "font", fields: value(node.fields) };
       if (order.has(node)) return { node: order.get(node) };
       return Object.fromEntries(Object.entries(field).map(([key, item]) => [key, value(item)]));
     }
@@ -530,7 +536,7 @@ export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
         .filter(([key]) => key !== "gainFocus")
         .map(([key, item]) => [key, value(item)]),
     ),
-    children: node.children.map(copy),
+    children: children(node).map(copy),
   });
   return copy(scene.root);
 }

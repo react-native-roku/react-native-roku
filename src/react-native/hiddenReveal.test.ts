@@ -275,7 +275,7 @@ function visibleTree(scene: RecordingSceneGraph): unknown {
         ? []
         : (node.children ?? []).map((child) => prune(child as never)),
   });
-  return prune(normalizedSnapshot(scene) as never);
+  return prune(normalizedSnapshot(scene, true) as never);
 }
 
 /** The native tree of a screen rendered from scratch. */
