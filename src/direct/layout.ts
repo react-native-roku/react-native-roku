@@ -1,0 +1,305 @@
+import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
+import Yoga, { setMeasureFunc, type YogaNode } from "../layout/yoga";
+import { RokuHostError } from "../scene/sceneGraph.types";
+import { applyChangedStyle } from "./style";
+
+type Measure = (width?: number, height?: number) => { width: number; height: number };
+
+const empty: LayoutStyle = Object.freeze({});
+
+export class LayoutNode {
+  parent?: LayoutNode;
+  readonly children: LayoutNode[] = [];
+  style = empty;
+  readonly appliedStyle: Record<string, unknown> = Object.create(null);
+  rect?: LayoutRect;
+  dirty = true;
+  hidden = false;
+  ownerStyleChanged = false;
+  percentage = false;
+  percentageChildren = 0;
+  measure?: Measure;
+  // Yoga 2 does not key every cached size by the owner size it used (percent
+  // values, flex basis and margins on measured nodes). Index only the paths
+  // to those nodes so a change can invalidate the affected formatting scope.
+  sensitive = false;
+  sensitiveChildren?: Set<LayoutNode>;
+  fixedSize = false;
+  invalidatedAt = 0;
+  constructor(readonly yoga: YogaNode) {}
+}
+
+function mark(node: LayoutNode | undefined) {
+  while (node && !node.dirty) {
+    node.dirty = true;
+    if (node.hidden) break;
+    node = node.parent;
+  }
+}
+
+function hasSensitiveLayout(node: LayoutNode) {
+  return node.sensitive || !!node.sensitiveChildren?.size;
+}
+
+function indexSensitiveChild(parent: LayoutNode | undefined, child: LayoutNode, add: boolean) {
+  while (parent) {
+    const before = hasSensitiveLayout(parent);
+    if (add) (parent.sensitiveChildren ??= new Set()).add(child);
+    else parent.sensitiveChildren?.delete(child);
+    if (hasSensitiveLayout(parent) === before) break;
+    child = parent;
+    parent = parent.parent;
+  }
+}
+
+function updateSensitivity(node: LayoutNode) {
+  const style = node.style;
+  let needsCorrection =
+    node.percentage ||
+    (typeof style.flex === "number" && style.flex > 0) ||
+    (style.flexBasis != null && style.flexBasis !== "auto");
+  if (node.measure) {
+    for (const key in style) {
+      if (key.startsWith("margin") && style[key] != null && style[key] !== 0) {
+        needsCorrection = true;
+        break;
+      }
+    }
+  }
+  if (node.sensitive === needsCorrection) return;
+  node.sensitive = needsCorrection;
+  if (!node.sensitiveChildren?.size) indexSensitiveChild(node.parent, node, needsCorrection);
+}
+
+// A fully specified box whose inner dimensions cannot depend on a sibling or
+// owner. A percentage or flex constraint prevents it from isolating measures.
+function fixesSize(style: LayoutStyle) {
+  if (
+    !(typeof style.width === "number" && typeof style.height === "number") ||
+    style.flex ||
+    style.flexGrow ||
+    style.flexShrink ||
+    style.flexBasis != null ||
+    style.aspectRatio != null
+  )
+    return false;
+  for (const key in style) {
+    if (typeof style[key] === "string" && (style[key] as string).endsWith("%")) return false;
+  }
+  return true;
+}
+
+/** The host owns node lifetime. Insert/remove affect Yoga immediately, readback
+ * publishes parent-relative rectangles once after all mutations in the turn. */
+export class DirectLayout {
+  private readonly config = Yoga.Config.create();
+  readonly root: LayoutNode;
+  private readonly moved: LayoutNode[] = [];
+  private readonly changedScopes = new Set<LayoutNode>();
+  /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
+  visits = 0;
+  calculations = 0;
+  measures = 0;
+  constructor(private viewport: { width: number; height: number }) {
+    this.config.setPointScaleFactor(0);
+    this.root = this.create();
+    this.setViewport(viewport);
+  }
+
+  create(): LayoutNode {
+    const node = new LayoutNode(Yoga.Node.createWithConfig(this.config));
+    node.yoga.setPositionType(Yoga.POSITION_TYPE_RELATIVE);
+    return node;
+  }
+  setViewport(viewport: { width: number; height: number }) {
+    if (!(
+      viewport.width > 0 &&
+      viewport.height > 0 &&
+      Number.isFinite(viewport.width) &&
+      Number.isFinite(viewport.height)
+    ))
+      throw new RokuHostError("C03_VIEWPORT", "Layout requires a finite, positive viewport");
+    this.viewport = viewport;
+    this.invalidateScope(this.root);
+    this.root.yoga.setWidth(viewport.width);
+    this.root.yoga.setHeight(viewport.height);
+    mark(this.root);
+  }
+  updateStyle(node: LayoutNode, style: LayoutStyle) {
+    const changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
+    node.style = style;
+    if (changed) {
+      node.ownerStyleChanged = true;
+      let percentage = false;
+      for (const key in node.appliedStyle) {
+        const value = node.appliedStyle[key];
+        if (typeof value === "string" && value.endsWith("%")) {
+          percentage = true;
+          break;
+        }
+      }
+      if (percentage !== node.percentage) {
+        node.percentage = percentage;
+        if (node.parent) node.parent.percentageChildren += percentage ? 1 : -1;
+      }
+      const hidden = node !== this.root && style.display === "none";
+      if (node.hidden !== hidden) {
+        node.hidden = hidden;
+        // Yoga zeros attached descendants of a display:none node. Keep their
+        // last visible layout and pending edits until the owner rejoins Yoga.
+        for (let i = 0; i < node.children.length; i++) {
+          const child = node.children[i];
+          if (hidden) node.yoga.removeChild(child.yoga);
+          else node.yoga.insertChild(child.yoga, i);
+        }
+        mark(node.parent);
+      }
+      node.fixedSize = fixesSize(style);
+      updateSensitivity(node);
+      this.invalidateScope(node.parent ?? node);
+      if (node.rect && node.fixedSize && hasSensitiveLayout(node)) this.changedScopes.add(node);
+      mark(node);
+      if (node === this.root) this.setViewport(this.viewport);
+    }
+  }
+  setMeasure(node: LayoutNode, measure: Measure) {
+    if (node.children.length)
+      throw new RokuHostError("C03_TEXT_CHILDREN", "Measured text cannot also own layout children");
+    const first = !node.measure;
+    node.measure = measure;
+    updateSensitivity(node);
+    if (first)
+      setMeasureFunc(node.yoga, (w, wm, h, hm) => {
+        this.measures++;
+        const result = node.measure!(
+          wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
+          hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
+        );
+        if (
+          !Number.isFinite(result.width) ||
+          !Number.isFinite(result.height) ||
+          result.width < 0 ||
+          result.height < 0
+        )
+          throw new RokuHostError(
+            "C04_TEXT_METRICS",
+            "Text measurement returned invalid dimensions",
+          );
+        return result;
+      });
+    this.markTextDirty(node);
+  }
+  markTextDirty(node: LayoutNode) {
+    node.yoga.markDirty();
+    this.invalidateScope(node);
+    mark(node);
+  }
+  insert(parent: LayoutNode, child: LayoutNode, index: number) {
+    if (parent.measure)
+      throw new RokuHostError("C03_TEXT_CHILDREN", "Measured text cannot also own layout children");
+    if (child.parent) this.remove(child.parent, child);
+    if (!parent.hidden) parent.yoga.insertChild(child.yoga, index);
+    parent.children.splice(index, 0, child);
+    child.parent = parent;
+    if (child.percentage) parent.percentageChildren++;
+    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, true);
+    this.invalidateScope(parent);
+    if (child.rect && hasSensitiveLayout(child)) this.changedScopes.add(child);
+    child.dirty = true;
+    mark(parent);
+  }
+  remove(parent: LayoutNode, child: LayoutNode) {
+    const index = parent.children.indexOf(child);
+    if (index < 0) return;
+    if (!parent.hidden) parent.yoga.removeChild(child.yoga);
+    parent.children.splice(index, 1);
+    if (child.percentage) parent.percentageChildren--;
+    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
+    this.invalidateScope(parent);
+    child.parent = undefined;
+    mark(parent);
+  }
+
+  private invalidateScope(node: LayoutNode) {
+    if (!this.root.rect || !hasSensitiveLayout(this.root)) return;
+    let scope = node;
+    while (scope.parent && !scope.fixedSize) {
+      if (scope.hidden) return;
+      scope = scope.parent;
+    }
+    if (hasSensitiveLayout(scope)) this.changedScopes.add(scope);
+  }
+
+  private invalidateCaches(node: LayoutNode) {
+    this.visits++;
+    if (!node.rect || node.hidden || node.invalidatedAt === this.calculations) return;
+    node.invalidatedAt = this.calculations;
+    if (node.sensitive) {
+      if (node.measure) node.yoga.markDirty();
+      else {
+        // Only measured leaves accept markDirty. Both setters run before
+        // Yoga reads display, so the node keeps its style and drops its cache.
+        node.yoga.setDisplay(Yoga.DISPLAY_NONE);
+        node.yoga.setDisplay(Yoga.DISPLAY_FLEX);
+      }
+      mark(node);
+    }
+    if (node.sensitiveChildren) {
+      for (const child of node.sensitiveChildren) {
+        if (!child.fixedSize || node.ownerStyleChanged) this.invalidateCaches(child);
+        else this.visits++;
+      }
+    }
+  }
+
+  /** The changed rectangles remain available until the next calculation. */
+  calculate(): readonly LayoutNode[] {
+    this.visits = 0;
+    this.moved.length = 0;
+    if (!this.root.dirty) return this.moved;
+    this.calculations++;
+    for (const scope of this.changedScopes) this.invalidateCaches(scope);
+    this.changedScopes.clear();
+    this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    this.read(this.root, false);
+    return this.moved;
+  }
+
+  private read(node: LayoutNode, ownerChanged: boolean) {
+    this.visits++;
+    const { left: x, top: y, width, height } = node.yoga.getComputedLayout();
+    const prev = node.rect;
+    const resized = !prev || prev.width !== width || prev.height !== height;
+    if (resized || prev.x !== x || prev.y !== y) {
+      node.rect = { x, y, width, height };
+      this.moved.push(node);
+    }
+    // Yoga 2 can resolve a grandchild's percentage offset against constraints
+    // from above an unchanged-size child (notably a wrapping/reversing row).
+    const ownChanged = resized || node.ownerStyleChanged;
+    node.ownerStyleChanged = false;
+    if (ownChanged || node.dirty || (ownerChanged && node.percentageChildren > 0)) {
+      node.dirty = false;
+      if (!node.hidden) for (const child of node.children) this.read(child, ownChanged);
+    }
+  }
+  destroy(node: LayoutNode) {
+    if (node.parent) this.remove(node.parent, node);
+    this.release(node);
+  }
+  private release(node: LayoutNode) {
+    for (const child of node.children) {
+      if (!node.hidden) node.yoga.removeChild(child.yoga);
+      child.parent = undefined;
+      this.release(child);
+    }
+    node.children.length = 0;
+    node.sensitiveChildren = undefined;
+    this.changedScopes.delete(node);
+    Yoga.Node.destroy(node.yoga);
+  }
+  dispose() {
+    this.destroy(this.root);
+    Yoga.Config.destroy(this.config);
+  }
+}

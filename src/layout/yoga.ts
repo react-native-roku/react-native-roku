@@ -27,6 +27,7 @@ export interface YogaNode {
   setOverflow(value: number): void;
   setDisplay(value: number): void;
   setFlex(value: number): void;
+  setFlexBasisAuto(): void;
   setFlexBasis(value: number): void;
   setFlexBasisPercent(value: number): void;
   setFlexGrow(value: number): void;
