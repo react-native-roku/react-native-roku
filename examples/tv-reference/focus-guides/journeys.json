@@ -1,0 +1,21 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "focus-guides": {
+      "description": "Enter nested guides, stay inside the trap, then recover and enter via the fallback",
+      "start": "guide:origin",
+      "startTimeoutMs": 12000,
+      "steps": [
+        { "key": "Right", "expect": "guide:outer" },
+        { "key": "Right", "expect": "guide:inner" },
+        { "key": "Right", "expect": "guide:inner", "screenshot": "trapped" },
+        { "key": "Select", "expect": "guide:origin", "screenshot": "hidden-recovery" },
+        { "key": "Right", "expect": "guide:outer" },
+        { "key": "Right", "expect": "guide:fallback", "screenshot": "hidden-fallback" },
+        { "key": "Select", "expect": "guide:fallback", "screenshot": "unmounted" },
+        { "key": "Left", "expect": "guide:outer" },
+        { "key": "Right", "expect": "guide:fallback", "screenshot": "unmounted-fallback" }
+      ]
+    }
+  }
+}
