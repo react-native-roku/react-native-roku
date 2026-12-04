@@ -244,3 +244,38 @@ it.each(["resolved", "rejected"] as const)(
     expect(port.nodes.size).toBe(1);
   },
 );
+
+it("keeps a known system fallback when the firmware rejects the packaged font in the issuing batch", async () => {
+  const port = new RecordingSceneGraph();
+  const set = port.set.bind(port);
+  vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+    if (ref.type === "label" && key === "font" && typeof value === "object" && value)
+      throw Error("retired native font");
+    set(ref, key, value);
+  });
+  let useSystem = false;
+  const acquire = vi.fn(async () => bitmap("tmp:/unusable-face"));
+  const root = createDirectReconciler(
+    new DirectScene(port, {
+      viewport: { width: 160, height: 70 },
+      text: {
+        ...metrics,
+        fontAsset: () => "pkg:/face.ttf",
+        nativeLabelFont: () => (useSystem ? "font:SmallSystemFont" : undefined),
+        usesSystemFont: () => useSystem,
+        recoverReadiness: () => (useSystem = true),
+      },
+      textRaster: { acquire, dispose() {} },
+    }),
+  );
+  try {
+    root.render(title("Readable"));
+    await root.whenCommitted();
+    const label = port.root.children.find((n) => n.type === "label")!;
+    expect(label.fields).toMatchObject({ text: "Readable", font: "font:SmallSystemFont" });
+    expect(label.fields.rnrBitmap).toBeUndefined();
+    expect(acquire).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+  }
+});

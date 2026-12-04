@@ -170,7 +170,12 @@ export function startBitmap(node: Element, slot: Slot) {
   slot.started = true;
   const ref = node.ref!;
   const current = () => node.attached && node.ref === ref && node.bitmap === slot;
-  if (!slot.run) {
+  // Assigning the native drawing font can switch the provider to its system
+  // fallback between field preparation and the end of this batch.
+  if (
+    !slot.run ||
+    (typeof node.applied.font === "string" && node.scene.options.text.usesSystemFont?.())
+  ) {
     // Let the owning component reveal its ordinary fallback after the commit.
     queueMicrotask(() => {
       if (!current()) return;
