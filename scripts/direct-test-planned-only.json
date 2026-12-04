@@ -11,44 +11,17 @@
   "src/react-native/declarativeLayoutReuse.test.ts": {
     "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
     "tests": [
-      "reuses layout for declarative opacity while committing effects and replacement handlers",
-      "recalculates structural, width, text and line-limit changes and delivers the new layout callback",
-      "retains inline layout and remeasures a nested font change without new Yoga nodes",
-      "reuses plain raster label layout for opacity changes and remeasures new text",
-      "updates a progress width and measured label without new Yoga nodes",
-      "keeps unaffected Yoga nodes when an overlay changes its children and frame",
-      "moves measured bounds with a mutated view transform without a Yoga solve",
-      "recalculates keyed structural reordering while retaining the same native nodes",
-      "retains portal geometry and imperative/declarative opacity precedence with current measurements",
-      "waits for asynchronous font work and forces explicit native refresh even with equal props",
-      "does not equate invalid numeric dimensions with null or hide in-place nested style changes",
-      "reuses fixed label geometry across text changes and solves after removing the height",
       "reuses view geometry for a recolor while still submitting paint and resizing on width changes",
-      "matches full catalog layout across unseen titles and simultaneous React updates",
-      "combines a wrapping title with scroll placement and matches a full refresh across reversal",
-      "keeps an image mounted while scrolling and publishes the latest load callback",
-      "keeps Yoga authoritative when an isolated label has layout constraints",
-      "retains a stretched status label's geometry while replacing text and remeasures dependent widths",
-      "retains sibling field plans during an isolated title solve and honors new geometry and handlers",
       "renders equivalent new Text props after a previous style changed during native refresh",
       "uses the latest equivalent Text style on an explicit native refresh"
-    ],
-    "testPatterns": ["^relayouts wrapping text with stable font identity (?:true|false)$"]
-  },
-  "src/react-native/deepScrollGeometry.test.ts": {
-    "reason": "Spies on FlexLayoutTree and asserts exact planned Yoga allocations for each layout."
+    ]
   },
   "src/react-native/equalUpdates.test.ts": {
     "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
     "tests": [
       "costs nothing to render again with the same values, whatever the application memoizes",
-      "plans only what changed when everything else renders again",
       "keeps a covered screen while it renders again in the commit that covers it, and reveals it again"
     ]
-  },
-  "src/react-native/flatListRekey.test.ts": {
-    "reason": "Induces a latched commit failure through planned font preparation.",
-    "tests": ["reports a failed commit to a call made after a render that changed nothing"]
   },
   "src/react-native/focusPresentation.pending.test.ts": {
     "reason": "Counts plan-wide font preparations while a commit is waiting.",
@@ -60,14 +33,6 @@
     "reason": "Requires a suspended whole plan and re-publication of retained placements.",
     "tests": ["does not run while a commit is being prepared, and resumes after it"]
   },
-  "src/react-native/focusStyleLayout.test.ts": {
-    "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
-    "tests": [
-      "moves TV focus with border color and scale without any Yoga work",
-      "lays out again when a focus style changes the border width",
-      "keeps descendants' window bounds current when a retained card scales"
-    ]
-  },
   "src/react-native/fontPreparation.failure.test.ts": {
     "reason": "Asserts the planned commit's asynchronous font preparation and retry behavior."
   },
@@ -76,69 +41,32 @@
     "tests": [
       "reveals an unchanged screen at a cost that does not grow with its size",
       "reveals it while a page above it is removed, without planning the kept screen",
-      "reveals it while an unrelated screen stays: the large page that stays is not planned again",
       "does not plan or lay out a large clean part when something small changes elsewhere",
-      "lays out and plans what changed while the screen was hidden, as a fresh render does",
       "keeps a screen hidden inside a hidden screen, and shows each unchanged",
-      "keeps later changes inside a revealed screen local to what changed",
-      "lays a kept screen out again when its area is resized while it stays shown",
-      "plans a kept screen in full when what was kept is the wrong size on screen",
-      "reveals a kept screen while one card changes, planning that card and not the screen",
-      "plans the commits after a reveal that changed a card from the retained walk",
-      "moves the cards of a kept screen with a scroll, and plans none of them again",
-      "keeps a screen that changed in the commit that hid it, from the next commit on",
-      "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full",
-      "shows a screen that changed in the commit that shows it by planning what changed, not the screen",
-      "shows a screen that changed while it was hidden by planning what changed, not the screen",
-      "plans the commits after such a reveal from what changed in them",
-      "covers a screen that changed in the commit that covers it by planning what changed",
-      "moves a kept screen's placements with it when it comes back somewhere else"
+      "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full"
     ]
-  },
-  "src/react-native/holdoutLayout.test.ts": {
-    "reason": "Measures planned Yoga solves and rectangle reads."
   },
   "src/react-native/holdoutWindowGrowth.test.ts": {
     "reason": "Mocks planned layout/field/apply phases to profile the holdout window."
   },
   "src/react-native/imperativeOpacity.test.ts": {
     "reason": "Asserts planned Yoga passes or commit-wide font/raster preparation.",
-    "tests": [
-      "changes, repeats and restores opacity with coherent fields and no layout",
-      "keeps geometry overrides and uses full layout for mixed updates",
-      "falls back during retained-target font preparation and keeps whenCommitted pending",
-      "retains raster leases on the stable path and retires superseded asynchronous preparation"
-    ]
-  },
-  "src/react-native/inFlightCommits.test.ts": {
-    "reason": "Uses the planned preparation window to compare superseded commits and asserts planned field statistics."
-  },
-  "src/react-native/incrementalCommit.test.ts": {
-    "reason": "Compares the planned retained and forced-full render paths and asserts sparse-plan counts."
+    "tests": ["falls back during retained-target font preparation and keeps whenCommitted pending"]
   },
   "src/react-native/incrementalEfficiency.test.ts": {
     "reason": "Asserts planned sparse field and layout work counts."
   },
-  "src/react-native/layoutBoundary.test.ts": {
-    "reason": "Asserts planned scoped Yoga solve and measure counts."
-  },
-  "src/react-native/movedContainers.test.ts": {
-    "reason": "Asserts retained-plan and planned Yoga counts."
-  },
   "src/react-native/paintEdits.test.ts": {
-    "reason": "Asserts planned paint-edit selection and commit/field statistics."
-  },
-  "src/react-native/placementPublicationProbe.test.ts": {
-    "reason": "Checks the planned cached font line-height read before exercising the directional tag.",
-    "tests": ["publishes updated directional tags while retaining the committed layout"]
+    "reason": "Asserts planned paint-edit selection and commit/field statistics.",
+    "tests": [
+      "plans borders and a background that come and go from the elements that have them",
+      "does not use a paint edit for a commit that adds or removes anything laid out"
+    ]
   },
   "src/react-native/preparedFields.test.ts": {
     "reason": "Spies on planned field preparation, shared background caches, affine-bounds counts or retained font reads.",
     "tests": [
-      "prepares only the changed label and keeps geometry, paint, fonts and text current",
-      "shares plain background geometry across siblings while committing each color and later size",
-      "skips unaffected placement branches while publishing ancestor names and external font changes",
-      "checks a committed layout and its live font once before reusing fixed labels"
+      "shares plain background geometry across siblings while committing each color and later size"
     ]
   },
   "src/react-native/root/textRasters.test.ts": {
@@ -158,24 +86,14 @@
   "src/react-native/structuralEdits.test.ts": {
     "reason": "Asserts planned scene, Yoga, or retained-field statistics.",
     "tests": [
-      "plans a lane that comes among the others from the lane and what moved, not the screen",
-      "gives a lane that is mounted again the identities its old self had",
-      "plans what came and was changed again while its commit waited for bitmaps, from the one commit's worth of change"
+      "plans a lane that comes among the others from the lane and what moved, not the screen"
     ]
   },
   "src/react-native/textRaster.failure.test.ts": {
-    "reason": "Exercises planned bitmap cohorts or starts a bitmap in the same planned walk that throws. Direct commits finish layout before starting bitmap work. Direct failed-layout coverage lives in src/direct/bitmap.test.ts.",
+    "reason": "Starts bitmap work in the same planned walk that throws. Direct completes layout before starting bitmap work.",
     "tests": [
-      "plans only the latest replacement while a visible screen waits for new text",
       "retires pending rasters when a later synchronous layout walk fails",
-      "observes a late rejected raster after a synchronous walk failure without a second error",
-      "preserves the preceding visible cohort until a failed replacement is recovered"
-    ]
-  },
-  "src/react-native/textRaster.test.ts": {
-    "reason": "Requires the native tree to remain empty while a replacement bitmap awaits a whole commit.",
-    "tests": [
-      "keeps raster leases through commit, retires superseded preparation, and preserves transform geometry"
+      "observes a late rejected raster after a synchronous walk failure without a second error"
     ]
   },
   "src/renderer/SceneRoot.test.ts": {
@@ -198,9 +116,5 @@
       "lays text out again after resume instead of reusing an invalidated font",
       "recovers a commit when Roku drops a prepared font during layout"
     ]
-  },
-  "src/vector/svg.test.ts": {
-    "reason": "Asserts the exact number of planned Yoga nodes.",
-    "tests": ["keeps the exact QR paint fields while one Yoga box lays out the entire graphic"]
   }
 }

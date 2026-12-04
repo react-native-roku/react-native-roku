@@ -22,6 +22,65 @@ const table = {
   ascii: "2".repeat(128),
   ranges: [],
 };
+
+const interLine = {
+  // Inter 400's hhea values from the face used by TV Reference. Hold glyph
+  // advances constant so this case isolates the line box.
+  units: 2048,
+  ascent: 1984,
+  descent: -494,
+  gap: 0,
+  missing: 1024,
+  ascii: String.fromCharCode(1024).repeat(128),
+  ranges: [],
+};
+
+it.each([
+  { caption: "Play", size: 28, nativeLineHeight: 36 },
+  { caption: "Mira Kest", size: 26, nativeLineHeight: 34 },
+  { caption: "Alex", size: 36, nativeLineHeight: 45 },
+])(
+  "fits the TV Reference $caption caption in its native Label",
+  async ({ caption, size, nativeLineHeight }) => {
+    const scene = new RecordingSceneGraph();
+    // The drawing face needs the line box observed in the planned device
+    // control. The host port records Label fields without clipping glyphs.
+    const text = new FontResources(
+      scene,
+      {
+        async ready() {},
+        metrics: () => ({
+          lineHeight: nativeLineHeight,
+          width: (line) => line.length * size * 0.5,
+        }),
+      },
+      { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" } },
+    );
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      text,
+      packagedFontMetrics: { Inter: interLine },
+    });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { width: 300, alignItems: "center" } },
+          createElement(Text, { nativeID: "caption", style: { fontSize: size } }, caption),
+        ),
+      );
+      await root.whenCommitted();
+      const label = [...scene.nodes.values()].find((node) => node.fields.id === "caption");
+      expect(label?.type).toBe("label");
+      expect(label?.fields).toMatchObject({ text: caption });
+      expect(label?.fields.visible).not.toBe(false);
+      expect(Number(label?.fields.height)).toBeGreaterThanOrEqual(nativeLineHeight);
+    } finally {
+      root.unmount();
+      text.dispose();
+    }
+  },
+);
 function fixture(
   displayScale: number,
   {

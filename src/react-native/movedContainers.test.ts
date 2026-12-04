@@ -8,6 +8,8 @@ import { NativeInput } from "./NativeInput";
 import { Text, View } from "./primitives";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 /** A wrapping text above containers that move, and one that is resized, when the text wraps. */
 interface Props {
   readonly text: string;
@@ -124,9 +126,10 @@ it("plans the containers a text moves and resizes by what moved, not the whole p
       await f.render({ text });
       // Planned from the committed walk: the six rows moved and the last one resized,
       // each with what is in it applied as it was.
-      expect(fieldPlanStatistics.sparse - plans.sparse, text).toBe(1);
-      expect(flexLayoutStatistics.nodes - flex.nodes).toBe(0);
-      expect(fieldPlanStatistics.visited - plans.visited, text).toBeLessThan(nodes / 2);
+      if (planned) expect(fieldPlanStatistics.sparse - plans.sparse, text).toBe(1);
+      if (planned) expect(flexLayoutStatistics.nodes - flex.nodes).toBe(0);
+      if (planned)
+        expect(fieldPlanStatistics.visited - plans.visited, text).toBeLessThan(nodes / 2);
       expect(f.scene.nodes.size).toBe(nodes);
       expect(normalizedSnapshot(f.scene), text).toEqual(await fresh({ text }));
     }

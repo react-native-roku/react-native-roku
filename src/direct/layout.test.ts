@@ -483,3 +483,97 @@ it("updates the baseline index across mutable styles, cover, reparenting and ret
     engine.dispose();
   }
 });
+
+it("keeps margin-free text aligned with a fresh screen as its ancestors resize", () => {
+  const f = fixture();
+  try {
+    const container = f.insert(f.root, f.create({ width: 280, padding: 9 }));
+    const row = f.insert(container, f.create({ flexDirection: "row", flexWrap: "wrap", gap: 6 }));
+    f.insert(row, f.create({ width: "57%", flexShrink: 1 }, "A changing catalog heading"));
+    f.insert(row, f.create({ maxWidth: "50%" }, "A longer subtitle wraps onto the next line"));
+    const nested = f.insert(row, f.create({ flexGrow: 1, minWidth: 44 }));
+    f.insert(nested, f.create({ width: "100%" }, "The final card under the same row"));
+    for (const width of [280, 170, 480, 99, 210, 280]) {
+      f.style(container, { width, padding: 9 });
+      f.verify(`ancestor width ${width}`);
+    }
+  } finally {
+    f.engine.dispose();
+  }
+});
+
+it("lays out auto-margin text beside a resized aspect-ratio sibling in a wrapping row", () => {
+  const f = fixture();
+  try {
+    const row = f.insert(
+      f.root,
+      f.create({ width: 135, flexDirection: "row", flexWrap: "wrap", gap: 6 }),
+    );
+    f.insert(row, f.create({ maxHeight: 30, marginLeft: "auto", width: "40%" }, "a"));
+    const flexible = f.insert(
+      row,
+      f.create({ flex: 1, width: 40, height: 44, alignSelf: "center" }),
+    );
+    f.insert(
+      flexible,
+      f.create({
+        minWidth: "25%",
+        aspectRatio: 1.5,
+        borderWidth: 2,
+        width: 50,
+        height: 44,
+        flexShrink: 1,
+      }),
+    );
+    f.verify("initial wrapping row");
+    f.style(flexible, { flex: 1, width: 50, height: 20, alignSelf: "center", flexShrink: 0 });
+    f.verify("replacement width and height");
+    f.style(flexible, { flex: 1, width: 40, height: 44, alignSelf: "center" });
+    f.verify("resized sibling restored");
+  } finally {
+    f.engine.dispose();
+  }
+});
+
+it("keeps text at the fresh baseline when an aspect-ratio sibling shrinks or changes order", () => {
+  const f = fixture();
+  try {
+    const row = f.insert(
+      f.root,
+      f.create({ width: 145, flexDirection: "row", alignItems: "baseline" }),
+    );
+    const box = f.insert(row, f.create({ aspectRatio: 1.5 }));
+    f.insert(box, f.create({ width: 50, height: 44, flexShrink: 1 }, "a"));
+    f.insert(row, f.create({}, "a"));
+    f.verify("two baseline items");
+    const inserted = f.insert(
+      row,
+      f.create({ width: 40, height: 44, alignSelf: "center" }, "a"),
+      0,
+    );
+    f.verify("clamped aspect ratio after inserting the centered leaf");
+    f.remove(row, inserted);
+    f.insert(row, inserted);
+    f.verify("centered leaf moves after the baseline items");
+
+    const clipped = f.insert(
+      row,
+      f.create({ width: 50, height: 20, flexShrink: 0, overflow: "hidden" }),
+      0,
+    );
+    f.verify("clipped baseline box without hidden content");
+    const visibleBounds = row.children.map((item) => ({ ...item.node.rect }));
+    const hidden = f.insert(clipped, f.create({ display: "none" }));
+    const hiddenRow = f.insert(hidden, f.create({}));
+    const text = f.insert(hiddenRow, f.create({}, "a"));
+    f.insert(hiddenRow, f.create({ position: "absolute", width: 30 }));
+    f.engine.calculate();
+    expect(row.children.map((item) => item.node.rect)).toEqual(visibleBounds);
+    f.remove(hiddenRow, text);
+    f.insert(hiddenRow, text);
+    f.engine.calculate();
+    expect(row.children.map((item) => item.node.rect)).toEqual(visibleBounds);
+  } finally {
+    f.engine.dispose();
+  }
+});

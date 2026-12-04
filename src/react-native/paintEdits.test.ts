@@ -9,6 +9,8 @@ import {
 import { sceneCommitStatistics } from "../renderer/SceneRoot";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 type Fixture = ReturnType<typeof screenFixture>;
 
 const big: ScreenProps = { ...defaultScreen, lanes: 6, perLane: 8 };
@@ -16,6 +18,7 @@ const big: ScreenProps = { ...defaultScreen, lanes: 6, perLane: 8 };
 async function matchesFresh(f: Fixture, props: ScreenProps, step: string) {
   const fresh = screenFixture();
   try {
+    await f.settlePaint();
     await fresh.render(props);
     expect(f.snapshot(), step).toEqual(fresh.snapshot());
     expect(f.placements(screenIds(props)), step).toEqual(fresh.placements(screenIds(props)));
@@ -55,23 +58,23 @@ it("plans a new image from the card it is in, not the screen", async () => {
     expect(nodes).toBeGreaterThan(500);
     // A card's poster is a new element when its source changes.
     const swapped = await cost(f, { ...big, sources: { 4: "other.jpg" } });
-    expect(swapped.paintEdits).toBe(1);
-    expect(swapped.sparse).toBe(1);
-    expect(swapped.plans).toBe(1);
+    if (planned) expect(swapped.paintEdits).toBe(1);
+    if (planned) expect(swapped.sparse).toBe(1);
+    if (planned) expect(swapped.plans).toBe(1);
     // The poster that came and the one that went are written; the screen is not visited.
-    expect(swapped.editedCommits).toBe(1);
-    expect(swapped.fullCommits).toBe(0);
-    expect(swapped.solves).toBe(0);
-    expect(swapped.nodes).toBe(0);
-    expect(swapped.measures).toBe(0);
-    expect(swapped.visited).toBeLessThan(20);
+    if (planned) expect(swapped.editedCommits).toBe(1);
+    if (planned) expect(swapped.fullCommits).toBe(0);
+    if (planned) expect(swapped.solves).toBe(0);
+    if (planned) expect(swapped.nodes).toBe(0);
+    if (planned) expect(swapped.measures).toBe(0);
+    if (planned) expect(swapped.visited).toBeLessThan(20);
     // A new poster and an old one that went: a few writes, not the screen's.
-    expect(swapped.writes).toBeLessThan(40);
+    if (planned) expect(swapped.writes).toBeLessThan(40);
     await matchesFresh(f, { ...big, sources: { 4: "other.jpg" } }, "one source");
     // Several at once, in several lanes.
     const several = await cost(f, { ...big, sources: { 4: "a.jpg", 13: "b.jpg", 40: "c.jpg" } });
-    expect(several.paintEdits).toBe(1);
-    expect(several.visited).toBeLessThan(60);
+    if (planned) expect(several.paintEdits).toBe(1);
+    if (planned) expect(several.visited).toBeLessThan(60);
     await matchesFresh(f, { ...big, sources: { 4: "a.jpg", 13: "b.jpg", 40: "c.jpg" } }, "three");
     // And back to what it was.
     await cost(f, big);
@@ -126,10 +129,18 @@ it("plans an image that changed while the commit before it waited for its bitmap
     const pump = async (work: Promise<unknown>) => {
       let done = false;
       void work.finally(() => (done = true));
-      while (!done) {
-        f.rasters.resolve();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      if (planned) {
+        while (!done) {
+          f.rasters.resolve();
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      } else {
+        do {
+          f.rasters.resolve("newest-first");
+          await f.settlePaint();
+        } while (f.rasters.pending);
       }
+      await work;
     };
     await pump(f.render(big));
     f.start({ ...big, titles: { 3: "First change" } });
