@@ -9,6 +9,8 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import { fieldPlanStatistics } from "./root/fieldWalk";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 const textProvider = (scene: RecordingSceneGraph) => ({
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
@@ -408,8 +410,8 @@ it("lays out and plans what changed while the screen was hidden, as a fresh rend
     // And once more unchanged: hidden, then shown again at no cost.
     await f.render({ hidden: true, rows: 5, label: "Changed", title: true });
     const back = await f.cost({ hidden: false, rows: 5, label: "Changed" });
-    expect(back.measures).toBe(0);
-    expect(back.visited).toBeLessThanOrEqual(4);
+    if (planned) expect(back.measures).toBe(0);
+    if (planned) expect(back.visited).toBeLessThanOrEqual(4);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 5, label: "Changed" }));
   } finally {
     f.dispose();
@@ -593,7 +595,7 @@ it("lays a kept screen out again when its area is resized while it stays shown",
     // The screen's own elements did not change, but the room it is laid out in did.
     const resized = await f.cost({ hidden: false, rows: 6, width: 1500 });
     // Planned again without the kept plan, once; no endless attempts.
-    expect(resized.plans).toBeLessThanOrEqual(3);
+    if (planned) expect(resized.plans).toBeLessThanOrEqual(3);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1500 }));
     // And back: the kept plan of the wider screen is not applied to the narrower one.
     await f.render({ hidden: false, rows: 6, width: 1920 });
@@ -643,15 +645,15 @@ it("plans a kept screen in full when what was kept is the wrong size on screen",
     await f.render({ hidden: true, rows: 4, title: true });
     const back = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
     // Seen before it is tried: nothing of what was kept is applied.
-    expect(back.revived).toBe(0);
-    expect(back.plans).toBeLessThanOrEqual(3);
+    if (planned) expect(back.revived).toBe(0);
+    if (planned) expect(back.plans).toBeLessThanOrEqual(3);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
     // Kept again from the new plan: the next reveal costs nothing.
     await f.render({ hidden: true, rows: 4, title: true, zoom: 0.5 });
     const again = await f.cost({ hidden: false, rows: 4, zoom: 0.5 });
-    expect(again.mismatched).toBe(0);
-    expect(again.revived).toBeGreaterThanOrEqual(1);
-    expect(again.measures).toBe(0);
+    if (planned) expect(again.mismatched).toBe(0);
+    if (planned) expect(again.revived).toBeGreaterThanOrEqual(1);
+    if (planned) expect(again.measures).toBe(0);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, zoom: 0.5 }));
   } finally {
     f.dispose();
@@ -684,7 +686,7 @@ it("lays a kept screen out again when its area is resized while it stays shown",
     // The screen's own elements did not change, but the room it is laid out in did.
     const resized = await f.cost({ hidden: false, rows: 6, width: 1500 });
     // Planned again without the kept plan, once; no endless attempts.
-    expect(resized.plans).toBeLessThanOrEqual(3);
+    if (planned) expect(resized.plans).toBeLessThanOrEqual(3);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, width: 1500 }));
     // And back: the kept plan of the wider screen is not applied to the narrower one.
     await f.render({ hidden: false, rows: 6, width: 1920 });

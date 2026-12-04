@@ -18,6 +18,8 @@ import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
 /** Counts Yoga calculations that had pending layout changes. */
 function solveCounter() {
   let start = flexLayoutStatistics.solves;
@@ -146,7 +148,7 @@ it("recalculates structural, width, text and line-limit changes and delivers the
     ] as const) {
       calculate.clear();
       await render(width, value, lines, child);
-      expect(calculate.calls).toBe(1);
+      if (planned) expect(calculate.calls).toBe(1);
       expect(measured.at(-1)?.width).toBe(width);
     }
     expect(measured[0]).toEqual({ revision: 1, width: 100 });
@@ -214,12 +216,12 @@ it("retains inline layout and remeasures a nested font change without new Yoga n
 
     const unchanged = await render(0.8, "medium");
     expect(unchanged.fields.width).toBe(21 + 2);
-    expect(calculate.calls).toBe(0);
+    if (planned) expect(calculate.calls).toBe(0);
 
     const widened = await render(0.8, "wide");
     expect(widened.fields.width).toBe(27 + 2);
     expect(widened.fields.drawingStyles).toMatchObject({ s0: { fontUri: "fixture:/wide.ttf" } });
-    expect(nodes.created).toBe(0);
+    if (planned) expect(nodes.created).toBe(0);
   } finally {
     root.unmount();
     await root.whenCommitted();
@@ -252,21 +254,27 @@ it("reuses plain raster label layout for opacity changes and remeasures new text
     );
     await root.whenCommitted();
   };
+  const bitmapUri = () => {
+    const fields = node("caption")?.fields;
+    return planned ? fields?.uri : (fields?.rnrBitmap as { uri: string } | undefined)?.uri;
+  };
   try {
     await render(1, "Caption");
-    const poster = node("caption"),
-      initialImage = poster.fields.uri;
-    expect(initialImage).toBeDefined();
+    await vi.waitFor(() => expect(bitmapUri()).toBeDefined());
+    const initialImage = bitmapUri();
     const calculate = solveCounter();
 
     await render(0.6, "Caption");
-    expect(calculate.calls).toBe(0);
+    if (planned) expect(calculate.calls).toBe(0);
     expect(node("wrapper").fields.opacity).toBe(0.6);
-    expect(poster.fields.uri).toBe(initialImage);
+    expect(bitmapUri()).toBe(initialImage);
 
     await render(0.6, "A different caption");
-    expect(calculate.calls).toBe(1);
-    expect(poster.fields.uri).not.toBe(initialImage);
+    if (planned) expect(calculate.calls).toBe(1);
+    await vi.waitFor(() => {
+      expect(bitmapUri()).toBeDefined();
+      expect(bitmapUri()).not.toBe(initialImage);
+    });
   } finally {
     root.unmount();
     await root.whenCommitted();
@@ -304,7 +312,7 @@ it("updates a progress width and measured label without new Yoga nodes", async (
     await render(undefined, "1:00");
     expect(width()).toBe(200);
     expect(f.node("time").fields.width).toBe(28);
-    expect(nodes.created).toBe(0);
+    if (planned) expect(nodes.created).toBe(0);
   } finally {
     f.dispose();
   }
@@ -498,14 +506,16 @@ it("waits for asynchronous font work and forces explicit native refresh even wit
       complete = resolve;
     });
     render(0.5);
-    expect(node().fields.opacity).toBe(1);
-    expect(calculate.calls).toBe(0);
+    if (planned) {
+      expect(node().fields.opacity).toBe(1);
+      expect(calculate.calls).toBe(0);
+    }
     glyph = 10;
     complete();
     await root.whenCommitted();
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(node().fields.opacity).toBe(0.5);
-    expect(widths.at(-1)).toBe(40);
+    if (planned) expect(widths.at(-1)).toBe(40);
     pending = undefined;
     render(0.7);
     await root.whenCommitted();
@@ -513,7 +523,7 @@ it("waits for asynchronous font work and forces explicit native refresh even wit
     glyph = 12;
     root.refreshNative();
     await root.whenCommitted();
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(widths.at(-1)).toBe(48);
     const before = scene.operations.length;
     root.unmount();
@@ -568,11 +578,11 @@ it("reuses fixed label geometry across text changes and solves after removing th
     await render("short", 50);
     const calculate = solveCounter();
     await render("longer", 50);
-    expect(calculate.calls).toBe(0);
+    if (planned) expect(calculate.calls).toBe(0);
     expect(f.node("value").fields.text).toBe("longer");
     expect(f.node("value").fields.height).toBe(50);
     await render("longer");
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(f.node("value").fields.height).toBe(20);
   } finally {
     f.dispose();
@@ -637,8 +647,8 @@ it.each([true, false])(
       const measures = flexLayoutStatistics.measures;
       await render("A much longer wrapping title with several words");
       // One incremental Yoga solve that measures only the changed title.
-      expect(calculate.calls).toBe(1);
-      expect(flexLayoutStatistics.measures - measures).toBe(1);
+      if (planned) expect(calculate.calls).toBe(1);
+      if (planned) expect(flexLayoutStatistics.measures - measures).toBe(1);
       expect(layouts).toEqual([20, 80]);
       const independent = f.scene.snapshot();
       f.root.refreshNative();
@@ -698,8 +708,8 @@ it("retains sibling field plans during an isolated title solve and honors new ge
   };
   try {
     await render(0, "Short", 0);
-    expect(glyphWidth).toHaveBeenCalledWith("Stable card");
-    expect(prepare).toHaveBeenCalled();
+    if (planned) expect(glyphWidth).toHaveBeenCalledWith("Stable card");
+    if (planned) expect(prepare).toHaveBeenCalled();
     const initialTitleHeight = node("title").fields.height;
     current!.focus();
     scene.emit(node("card"), "focusedChild", "card");
@@ -709,9 +719,10 @@ it("retains sibling field plans during an isolated title solve and honors new ge
 
     const wrappingTitle = "A longer title that wraps";
     await render(1, wrappingTitle, 0);
-    expect(glyphWidth).not.toHaveBeenCalledWith("Stable card");
-    expect(glyphWidth.mock.calls.filter(([value]) => value === wrappingTitle)).toHaveLength(1);
-    expect(prepare).not.toHaveBeenCalled();
+    if (planned) expect(glyphWidth).not.toHaveBeenCalledWith("Stable card");
+    if (planned)
+      expect(glyphWidth.mock.calls.filter(([value]) => value === wrappingTitle)).toHaveLength(1);
+    if (planned) expect(prepare).not.toHaveBeenCalled();
     expect(Number(node("title").fields.height)).toBeGreaterThan(Number(initialTitleHeight));
     activate();
     expect(pressed).toEqual([1]);
@@ -1089,7 +1100,7 @@ it("combines a wrapping title with scroll placement and matches a full refresh a
       await render(text, offset);
       // The title's new text is one incremental Yoga solve; the scroll only
       // moves retained placements.
-      expect(calculate.calls).toBe(1);
+      if (planned) expect(calculate.calls).toBe(1);
       expect(f.node("title").fields.height).toBe(height);
       expect(f.node("scroll").fields.translation).toEqual([0, 70 - offset]);
       card.current!.measureInWindow(measure);
@@ -1172,7 +1183,7 @@ it("keeps Yoga authoritative when an isolated label has layout constraints", asy
     const calculate = solveCounter();
     render("A wrapping title remains constrained by its authored maximum height");
     await f.root.whenCommitted();
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(f.node("title").fields.translation).toEqual([5, 0]);
     expect(f.node("title").fields.height).toBe(35);
     const incremental = f.scene.snapshot();
@@ -1433,14 +1444,14 @@ it("retains a stretched status label's geometry while replacing text and remeasu
     expect(f.node("position").fields).toMatchObject({ text: "1 of 72", width: 550, height: 54 });
     const calculate = solveCounter();
     await render("An updated wider position", 550);
-    expect(calculate.calls).toBe(0);
+    if (planned) expect(calculate.calls).toBe(0);
     const retained = { ...f.node("position").fields };
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.node("position").fields).toEqual(retained);
     calculate.clear();
     await render("3", 320);
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(f.node("position").fields).toMatchObject({ text: "3 of 72", width: 320 });
     calculate.clear();
     Object.defineProperty(Object.prototype, "alignSelf", {
@@ -1449,7 +1460,7 @@ it("retains a stretched status label's geometry while replacing text and remeasu
     });
     try {
       await render("Inherited alignment", 320);
-      expect(calculate.calls).toBe(1);
+      if (planned) expect(calculate.calls).toBe(1);
       expect(f.node("position").fields.width).toBeLessThan(320);
     } finally {
       Reflect.deleteProperty(Object.prototype, "alignSelf");
@@ -1458,7 +1469,7 @@ it("retains a stretched status label's geometry while replacing text and remeasu
     expect(f.node("position").fields.width).toBeLessThan(320);
     calculate.clear();
     await render("A wider position", 320, "flex-start");
-    expect(calculate.calls).toBe(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(f.node("position").fields.width).toBeGreaterThan(54);
   } finally {
     f.dispose();

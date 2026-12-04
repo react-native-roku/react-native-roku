@@ -17,7 +17,7 @@ const window = { width: 1920, height: 1080 };
 const asset = { uri: "pkg:/images/avatar.png", width: 256, height: 256 };
 const textValue = "The profile";
 
-function fixture(width: number, height: number, enabled = true) {
+function fixture(width: number, height: number, enabled = true, nestedAvatar = false) {
   const scene = new RecordingSceneGraph();
   const { scale, resolution } = resolveUiResolution({ width, height }, { width, height })!;
   if (enabled && scale !== 1) scene.batch(() => scene.set(scene.root, "scale", [scale, scale]));
@@ -89,7 +89,14 @@ function fixture(width: number, height: number, enabled = true) {
         View,
         {
           nativeID: "clip",
-          style: { left, top: 20.2, width: 180.3, height: 120.1, overflow: "hidden" },
+          style: {
+            left,
+            top: 20.2,
+            ...(nestedAvatar
+              ? { width: 240, height: 340, borderRadius: 28 }
+              : { width: 180.3, height: 120.1 }),
+            overflow: "hidden",
+          },
         },
         createElement(View, {
           nativeID: "front",
@@ -100,10 +107,10 @@ function fixture(width: number, height: number, enabled = true) {
           {
             nativeID: "avatar",
             style: {
-              width: 71.4,
-              height: 71.4,
               backgroundColor: "blue",
-              borderRadius: 16,
+              ...(nestedAvatar
+                ? { width: 180, height: 180, borderRadius: 90 }
+                : { width: 71.4, height: 71.4, borderRadius: 16 }),
               overflow: "hidden",
             },
           },
@@ -165,6 +172,47 @@ function fixture(width: number, height: number, enabled = true) {
     },
   };
 }
+
+it.each([
+  [1920, 1080],
+  [1280, 720],
+])("shows the avatar only after both rounded clips decode at %ix%i", async (width, height) => {
+  const f = fixture(width, height, true, true);
+  try {
+    const inside = await f.render(11.4, false);
+    const outside = f.byID("clip").children.find((node) => node.type === "maskGroup")!;
+    const poster = [...f.scene.nodes.values()].find((node) => node.fields.uri === asset.uri)!;
+    const masked = (node: RecordedSceneNode) => {
+      for (let current: RecordedSceneNode | null = node; current; current = current.parent)
+        if (current.fields.visible === false) return true;
+      return false;
+    };
+    const ready = async (mask: RecordedSceneNode) => {
+      await vi.waitFor(() => expect(f.masks.has(String(mask.fields.maskUri))).toBe(true));
+      const raster = f.masks.get(String(mask.fields.maskUri))!;
+      expect(raster.pixels[3]).toBe(0);
+      const center = Math.floor(raster.height / 2) * raster.width + Math.floor(raster.width / 2);
+      expect(raster.pixels[center * 4 + 3]).toBe(255);
+      f.scene.emit(mask, "maskBitmapWidth", raster.width);
+      f.scene.emit(mask, "maskBitmapHeight", raster.height);
+    };
+    expect(poster.type).toBe("poster");
+    f.scene.emit(poster, "bitmapWidth", asset.width);
+    f.scene.emit(poster, "bitmapHeight", asset.height);
+    f.scene.emit(poster, "loadStatus", "ready");
+
+    expect(masked(poster)).toBe(true);
+    await ready(outside);
+    await vi.waitFor(() => expect(outside.children[0].fields.visible).toBe(true));
+    expect(masked(poster)).toBe(true);
+    await ready(inside);
+    await vi.waitFor(() => expect(masked(poster)).toBe(false));
+    expect(inside.fields.maskUri).toBeTruthy();
+    expect(outside.fields.maskUri).toBeTruthy();
+  } finally {
+    f.dispose();
+  }
+});
 
 it.each([
   [1280, 720],
