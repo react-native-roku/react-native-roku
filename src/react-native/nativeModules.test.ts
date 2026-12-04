@@ -141,6 +141,17 @@ describe("TurboModuleRegistry", () => {
 });
 
 describe("NativeModules", () => {
+  it("answers React's element type probe without creating a missing native module or method", () => {
+    const modules = NativeModules as Record<string, unknown>;
+    expect(modules.$$typeof).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    const stub = modules.RNAbsent as Record<string, unknown>;
+    expect(stub.$$typeof).toBeUndefined();
+    expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      "RNR_NATIVE_MODULE_UNAVAILABLE",
+    ]);
+  });
+
   it("lets Mixpanel choose its JavaScript SDK when the native SDK is absent", () => {
     const modules = NativeModules as Record<string, unknown>;
     expect(modules.MixpanelReactNative).toBeNull();

@@ -26,6 +26,9 @@ const emptyConstants = Object.freeze({});
 const asyncMethod = /(?:Async|^(?:request|fetch|authenticate|prompt)(?:[A-Z].*)?)$/;
 const constantName = /^[A-Z][A-Z0-9_]*$/;
 const probes = new Set(["then", "toJSON", "default", "constructor", "prototype", "length", "name"]);
+// React checks this tag on arbitrary objects, including NativeModules and
+// individual stubs. It is never a native module name or a callable method.
+RNR_DIRECT: probes.add("$$typeof");
 const quietListenerMethods = new Set(["addListener", "removeListeners"]);
 const stubs = new Map<string, object>();
 /**
