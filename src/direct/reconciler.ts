@@ -59,7 +59,7 @@ function issueCommit(scene: DirectScene) {
   scene.issuing = true;
   let failure: Error | undefined;
   try {
-    scene.flush();
+    scene.flush(true);
     scene.error = undefined;
     if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       console.log(

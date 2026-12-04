@@ -29,6 +29,7 @@ import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
 import { MaskRepaint } from "./maskRepaint";
+import type { RawSceneFields } from "./rawRoot";
 import { performanceTrace } from "../scene/performanceTrace";
 import {
   indexMixedText,
@@ -44,6 +45,7 @@ declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
 type ComparableLayout = Parameters<typeof sameLayout>[0];
 const isGenerated = generatedFields.has.bind(generatedFields);
 const exceptOpacity = new Set(["opacity"]);
+const rawBox = { x: 0, y: 0, width: 0, height: 0 };
 const metricKeys = [
   "fontFamily",
   "fontSize",
@@ -145,6 +147,7 @@ export class DirectScene {
   constructor(
     readonly port: SceneGraphPort,
     readonly options: NativeRootOptions,
+    readonly raw?: RawSceneFields,
   ) {
     const density = options.uiResolution?.scale ?? options.text.displayScale;
     this.layout = new DirectLayout(options.viewport, density ?? 0);
@@ -444,7 +447,9 @@ export class DirectScene {
       );
   }
   textChanged(parent?: Element) {
-    if (parent) this.ownerOfText(parent);
+    if (!parent) return;
+    if (this.raw && !parent.labelView) this.mark(parent, ORDER);
+    else this.ownerOfText(parent);
   }
   update(node: Element, props: SceneElementProps) {
     const old = node.props;
@@ -489,6 +494,16 @@ export class DirectScene {
       : sameHostProps(old, props, node.styleCapture, node.radiusCapture, isGenerated);
     node.props = props;
     if (equal) return;
+    if (this.raw) {
+      if (node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex && node.parent)
+        this.mark(node.parent, ORDER);
+      node.styleCapture = captureStyleOf(props.layout?.style);
+      node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+      if (node.background || props.backgroundFields) this.background(node);
+      this.ownerOfText(node);
+      this.mark(node, FIELDS);
+      return;
+    }
     // A native focus batch may have already issued exactly this opacity.
     // Verify everything outside it against the accepted prop snapshot before
     // acknowledging the write. Layout, references and other field changes still
@@ -569,6 +584,14 @@ export class DirectScene {
     this.mark(node, FIELDS | STYLE | (textChanged ? TEXT : 0));
   }
   private attach(parent: Element, node: Element) {
+    if (this.raw) {
+      if (!node.attached) {
+        node.attached = true;
+        node.rect = rawBox;
+        this.mark(node, FIELDS | (node.children.length && !node.labelView ? ORDER : 0));
+      }
+      return;
+    }
     const owner = parent.layout ? parent : parent.layoutOwner!;
     const newOwner = node.layoutOwner !== owner;
     if (newOwner) {
@@ -625,9 +648,13 @@ export class DirectScene {
     for (const child of parent.children) {
       if (child.kind === "text") {
         if (child.text.trim())
-          throw new RokuHostError("RAW_TEXT", "Scene text must be inside a Label");
+          throw new RokuHostError(
+            "RAW_TEXT",
+            this.raw ? "Scene text must be inside a label" : "Scene text must be inside a Label",
+          );
       } else this.attach(parent, child);
     }
+    if (this.raw) return;
     const owner = parent.layout ? parent : parent.layoutOwner!;
     if (!owner.orderLayout) {
       owner.orderLayout = true;
@@ -728,7 +755,7 @@ export class DirectScene {
       for (const node of this.labelsWithExternalMetrics) this.mark(node, FIELDS | TEXT);
   }
 
-  flush() {
+  flush(reactCommit = false) {
     this.beforeFlush?.();
     if (this.invalidatedFonts) {
       const flags = this.options.text.usesSystemFont?.() ? FIELDS | TEXT : FIELDS;
@@ -800,7 +827,7 @@ export class DirectScene {
     this.layoutOrders.length = 0;
     const tracing = typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__;
     const started = tracing ? Date.now() : 0;
-    const movedNodes = this.layout.calculate() as readonly OwnedLayout[];
+    const movedNodes = this.raw ? [] : (this.layout.calculate() as readonly OwnedLayout[]);
     if (tracing && this.layout.calculations !== solves)
       console.log("RNR_COST yoga " + started + " " + Date.now());
     for (const moved of movedNodes) {
@@ -818,6 +845,8 @@ export class DirectScene {
     this.lastSolves = this.layout.calculations - solves;
     RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring, moved);
+    if (this.raw && (!reactCommit || this.dirty.length || this.retiring.length))
+      this.raw.prepare(this, reactCommit);
     let derivedStructure = false;
     let creatingComposedMask = false;
     for (const node of this.fieldNodes) {
@@ -833,7 +862,7 @@ export class DirectScene {
         if (node.type === "maskGroup" && node.props.layout?.composedMask)
           creatingComposedMask = true;
       }
-      node.pendingFields = fieldsFor(node, this.fonts);
+      node.pendingFields = this.raw ? this.raw.changes(node) : fieldsFor(node, this.fonts);
       this.writes += node.pendingFields.length;
       if (node.lines?.structural) derivedStructure = true;
     }
@@ -903,7 +932,7 @@ export class DirectScene {
     const repaint = this.maskRepaint;
     for (const node of this.creating) {
       node.ref =
-        node.props.layout?.textRaster && this.port.createBitmapLabel
+        !this.raw && node.props.layout?.textRaster && this.port.createBitmapLabel
           ? this.port.createBitmapLabel()
           : this.port.create(node.nativeType);
       // Allocate each physical corner chain together before a descendant claims

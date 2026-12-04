@@ -69,6 +69,7 @@ export class Element implements SceneTreeElement {
   paintChildren?: Set<Element>;
   background?: Element;
   overrides?: OwnedOverrides;
+  rawPreparedFields?: SceneFields;
   style: LayoutStyle = emptyStyle;
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture = null;
@@ -132,6 +133,18 @@ export class Element implements SceneTreeElement {
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
+    if (scene.raw) {
+      this.richText = false;
+      this.nativeType = type === "inlineText" ? "group" : type;
+      if (
+        type === "label" ||
+        type === "multiStyleLabel" ||
+        type === "inlineText" ||
+        props.layout?.textRaster
+      )
+        this.labelView = this;
+      return;
+    }
     const mixed = type === "multiStyleLabel" || type === "inlineText";
     this.richText = mixed && !!scene.options.text.fontAsset;
     this.nativeType = this.richText
