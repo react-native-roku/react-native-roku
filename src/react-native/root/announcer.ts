@@ -69,9 +69,13 @@ export class Announcer {
   }
 
   /** Announce changed live regions. Returns false when `current` turned false. */
-  announceLiveRegions(focused: string | null | undefined, current: () => boolean): boolean {
+  announceLiveRegions(
+    focused: string | null | undefined,
+    current: () => boolean,
+    placements: Iterable<readonly [string, NativePlacement]> = this.committed.placements,
+  ): boolean {
     const { options } = this;
-    for (const [id, placement] of this.committed.placements) {
+    for (const [id, placement] of placements) {
       if (!current()) return false;
       const semantics = placement.accessibility;
       if (
@@ -105,7 +109,12 @@ export class Announcer {
   }
 
   /** Forget speech of views that were removed or replaced. */
-  retainPlaced(): void {
+  retainPlaced(retiredID?: string): void {
+    RNR_DIRECT: if (retiredID !== undefined) {
+      this.live.delete(retiredID);
+      this.blur(retiredID);
+      return;
+    }
     const { placements } = this.committed;
     for (const [id, previous] of this.live)
       if (placements.get(id)?.handle !== previous.handle) this.live.delete(id);

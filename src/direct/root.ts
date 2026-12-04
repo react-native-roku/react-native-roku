@@ -125,11 +125,35 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       if (committed.navigationChanged) focus.placementsChanged();
       focus.retryDeferred();
     } else focus.renderSettled();
-    if (callbacks.length) {
+    const speech = committed.speech;
+    if (callbacks.length || speech?.pending.size) {
+      const generation = lifetime.publication;
       scene.pendingLayouts++;
       queueMicrotask(() => {
         try {
-          if (!lifetime.retired) root.runSync(() => committed.deliver(callbacks));
+          if (
+            speech &&
+            speech === committed.speech &&
+            speech.pending.size &&
+            !lifetime.retired &&
+            generation === lifetime.publication
+          ) {
+            const nodes = Array.from(speech.pending);
+            const focused = options.input?.focusedID;
+            const current = () =>
+              !lifetime.retired &&
+              lifetime.publication === generation &&
+              speech === committed.speech;
+            const entries = committed.speechEntries(nodes, focused);
+            if (focused && nodes.some((node) => node.placementID === focused))
+              announcer.refreshFocus(focused);
+            if (current()) announcer.announceLiveRegions(focused, current, entries);
+            // A reentrant publication inherits the unprocessed regions. The shared
+            // announcer deduplicates any messages that were already delivered.
+            if (current()) speech.pending.clear();
+          }
+          if (callbacks.length && !lifetime.retired)
+            root.runSync(() => committed.deliver(callbacks));
         } catch (error) {
           scene.error = error instanceof Error ? error : new Error(String(error));
         } finally {
@@ -281,7 +305,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         owner = committed.get(layer)?.node;
       return node && owner ? contentExtent(committed.walk, node, owner) : undefined;
     },
-    announceFocus: (id) => announcer.speak(id),
+    announceFocus(id) {
+      if (committed.speech) committed.focusSpeech(id);
+      announcer.speak(id);
+    },
     setNativeProps(id, props, view) {
       const placement = committed.get(id);
       const node = (!view || placement?.view === view ? placement?.node : undefined) as
@@ -342,8 +369,13 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         }
       }),
     );
-    input.setActive(systemAllowsInput(options));
   }
+  const system = options.system?.getSnapshot();
+  if (system?.screenReader) {
+    committed.reader(true);
+    committed.retireSpeech = (id) => announcer.retainPlaced(id);
+  }
+  input?.setActive(system?.appState !== "background" && system?.appState !== "inactive");
   if (options.labFocus === "spatial-navigation" && lab) cleanup.add(subscribeSpatialFocus(lab));
   cleanup.add(
     registerImageProbe(
@@ -361,6 +393,14 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         if (!active) focus.fence();
         input?.setActive(active);
       }
+      if (event.type === "screenReader") {
+        committed.reader(event.value === true);
+        committed.retireSpeech ??= (id) => announcer.retainPlaced(id);
+      }
+      if (committed.speech && event.type === "appState" && event.value === "active")
+        committed.speech.modalChanged();
+      if (committed.speech && (event.type === "screenReader" || event.type === "appState"))
+        committed.focusSpeech(options.input?.focusedID ?? undefined);
       announcer.systemChanged(event);
     }),
   );

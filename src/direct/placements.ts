@@ -10,7 +10,11 @@ import { paintedAbove } from "../react-native/root/accessibilityScope";
 import { DuplicateIDs } from "./duplicateIDs";
 import { warnOnce } from "../host/degrade";
 
+import { accessibleName, SpeechChanges, type AccessibleName } from "./accessibility";
+
 interface PlacementState {
+  name?: AccessibleName;
+  nameEpoch?: number;
   id?: string;
   reservedFor?: string;
   order?: number;
@@ -53,6 +57,56 @@ function sameRect(a: LayoutRect, b: LayoutRect) {
 }
 export class DirectPlacements implements PlacementRegistry {
   private epoch = 0;
+  speech?: SpeechChanges;
+  retireSpeech?: (id: string) => void;
+  private live?: Set<PlacedElement>;
+  private focusedSpeech?: PlacedElement;
+  private readonly lookup = (id: string) => this.get(id);
+  reader(enabled: boolean) {
+    if (!enabled) {
+      this.speech = undefined;
+      this.focusedSpeech = undefined;
+    } else if (!this.speech) {
+      this.speech = new SpeechChanges();
+      if (this.live) for (const node of this.live) this.speech.pending.add(node);
+    }
+  }
+  focusSpeech(id?: string) {
+    if (!this.speech) return;
+    const next = id === undefined ? undefined : this.ids.get(id);
+    const old = this.focusedSpeech;
+    if (old && old !== next && !this.live?.has(old)) this.speech.forget(old);
+    this.focusedSpeech = next;
+    if (next) this.trackSpeech(next);
+  }
+  private trackSpeech(node: PlacedElement) {
+    const state = node.publishedPlacement!;
+    state.name = this.speech!.track(node, this.lookup);
+    state.nameEpoch = this.epoch;
+  }
+  speechEntries(nodes: readonly PlacedElement[], focused?: string | null) {
+    const entries: [string, NativePlacement][] = [];
+    for (const node of nodes) {
+      const id = node.publishedPlacement?.id;
+      if (!id || (!this.live?.has(node) && this.focusedSpeech !== node)) continue;
+      this.trackSpeech(node);
+      const placement = this.get(id);
+      if (placement && id !== focused) entries.push([id, placement]);
+    }
+    entries.sort(
+      (a, b) =>
+        (a[1].node as PlacedElement).publishedPlacement!.order! -
+        (b[1].node as PlacedElement).publishedPlacement!.order!,
+    );
+    return entries;
+  }
+  private name(node: PlacedElement, state: PlacementState) {
+    if (!state.name || state.nameEpoch !== this.epoch) {
+      state.name = accessibleName(node, this.lookup);
+      state.nameEpoch = this.epoch;
+    }
+    return state.name;
+  }
   navigationChanged = false;
   eligibilityChanged = false;
   private nextOrder = 0;
@@ -224,7 +278,8 @@ export class DirectPlacements implements PlacementRegistry {
     }
     if (state.placement) return state.placement;
     const blocked = this.activeModal && !inside(node, this.activeModal);
-    return (state.placement ??= {
+    const registry = this;
+    const placement: NativePlacement = {
       node,
       handle: node.handle,
       local: state.local,
@@ -239,7 +294,9 @@ export class DirectPlacements implements PlacementRegistry {
       focusTargets: p?.focusTargets,
       view: p?.view,
       accessibility: p?.accessibility,
-      accessibilityLabel: p?.accessibilityLabel ?? p?.accessibility?.label,
+      get accessibilityLabel() {
+        return registry.name(node, state).label;
+      },
       pointerEvents: blocked || state.pointerHidden ? "none" : p?.pointerEvents,
       accessibilityHidden:
         !!blocked ||
@@ -248,10 +305,19 @@ export class DirectPlacements implements PlacementRegistry {
         p?.accessible === false,
       modalBlocked: !!blocked,
       containsActiveModalScope: !!blocked && inside(this.activeModal!, node),
-    });
+    };
+    if (p?.accessibility?.labelledBy.length || p?.accessibility?.describedBy.length)
+      Object.defineProperty(placement, "accessibility", {
+        enumerable: true,
+        get: () => this.name(node, state).semantics,
+      });
+    return (state.placement = placement);
   }
   private forget(node: PlacedElement, state: PlacementState) {
-    if (state.id !== undefined && this.ids.get(state.id) === node) this.ids.delete(state.id);
+    if (state.id !== undefined && this.ids.get(state.id) === node) {
+      this.ids.delete(state.id);
+      this.retireSpeech?.(state.id);
+    }
     if (state.tag != null && this.placedTags.get(state.tag) === state.id)
       this.placedTags.delete(state.tag);
     state.id = undefined;
@@ -346,7 +412,7 @@ export class DirectPlacements implements PlacementRegistry {
         warnOnce(
           "direct-duplicate-id",
           "C03_VIEW_ID",
-          "Repeated nativeID " + id + " uses a suffixed placement ID.",
+          'Repeated nativeID "' + id + '" uses a suffixed placement ID.',
         );
       this.removedIDs.delete(available);
       this.owners.set(available, node);
@@ -391,6 +457,7 @@ export class DirectPlacements implements PlacementRegistry {
     if (changed) {
       this.activeModal = active;
       this.modalVersion++;
+      this.speech?.modalChanged();
       this.presentedGeometry = true;
       this.presentedIneligible ||= active !== undefined;
     }
@@ -421,6 +488,15 @@ export class DirectPlacements implements PlacementRegistry {
     this.walk = this.geometry();
     for (const node of retired) {
       const state = node.publishedPlacement;
+      if (this.speech) {
+        this.speech.changed(node);
+        this.speech.changed(node, true);
+        if (state?.id !== undefined) this.speech.changed(state.id);
+        this.speech.forget(node);
+        this.speech.pending.delete(node);
+        if (this.focusedSpeech === node) this.focusedSpeech = undefined;
+      }
+      this.live?.delete(node);
       if (state?.layout?.focusPresentation?.label) this.focusTitleCount--;
       if (state?.id !== undefined || state?.tag !== undefined) this.forget(node, state);
       node.publishedPlacement = undefined;
@@ -432,11 +508,31 @@ export class DirectPlacements implements PlacementRegistry {
         p = node.overrides?.layout ?? node.props.layout;
       const id = node.placementID;
       const old = state.layout;
+      const live = p?.accessibility?.live;
+      if (live && live !== "none" && id !== undefined) {
+        if (!this.live?.has(node)) {
+          (this.live ??= new Set()).add(node);
+          this.speech?.pending.add(node);
+        }
+      } else if (this.live?.delete(node) && node !== this.focusedSpeech) this.speech?.forget(node);
+      if (this.speech) {
+        this.speech.changed(node);
+        if (id !== state.id) {
+          if (id !== undefined) this.speech.changed(id);
+          if (state.id !== undefined) this.speech.changed(state.id);
+        }
+      }
       if (!!old?.focusPresentation?.label !== !!p?.focusPresentation?.label)
         this.focusTitleCount += p?.focusPresentation?.label ? 1 : -1;
       const changedBox =
         state.solved !== node.rect &&
         (!state.solved || !node.rect || !sameRect(state.solved, node.rect));
+      let changedExposure =
+        state.parent !== node.parent ||
+        old?.importantForAccessibility !== p?.importantForAccessibility ||
+        old?.accessibilityElementsHidden !== p?.accessibilityElementsHidden ||
+        old?.accessible !== p?.accessible ||
+        old?.style?.display !== p?.style?.display;
       let changedSpace = state.parent !== node.parent || state.id !== id;
       // Registration cleanup already retires presses and requests on unmount.
       // A surviving control can also lose admission through its own fields or a
@@ -447,6 +543,7 @@ export class DirectPlacements implements PlacementRegistry {
         for (const { key, value } of node.pendingFields) {
           if (state.parent && (key === "focusable" || key === "visible") && value === false)
             this.eligibilityChanged = true;
+          if (key === "visible") changedExposure = true;
           if (key === "focusable") changedEligibility = true;
           else if (
             key === "visible" ||
@@ -462,12 +559,8 @@ export class DirectPlacements implements PlacementRegistry {
       // A new snapshot of this node can carry different event handlers or
       // accessibility semantics even when its box has stayed in place.
       state.placement = undefined;
-      if (
-        changedSpace ||
-        old?.importantForAccessibility !== p?.importantForAccessibility ||
-        old?.accessibilityElementsHidden !== p?.accessibilityElementsHidden ||
-        old?.pointerEvents !== p?.pointerEvents
-      )
+      if (changedExposure) this.speech?.changed(node, true);
+      if (changedSpace || changedExposure || old?.pointerEvents !== p?.pointerEvents)
         state.worldDirty = true;
       if (!this.navigationChanged) {
         const prev = old?.focusTargets,
