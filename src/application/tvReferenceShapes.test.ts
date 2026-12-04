@@ -5,10 +5,16 @@ import {
   RendererShapes,
   actionLabels,
   earlyRowMs,
+  greeting,
   intendedRowMs,
+  scaledClip,
+  scaledLabel,
   subtitle,
   synopsis,
-} from "../../examples/tv-reference/src/RendererShapes";
+  trackedMeta,
+  wrapBoundary,
+  wrappedCredits,
+} from "../../examples/tv-reference/text-parity/RendererShapes";
 import appConfig from "../../examples/tv-reference/roku.config.json";
 import Entry from "../../examples/tv-reference/src/Entry";
 import { FontResources } from "../layout/FontResources";
@@ -192,12 +198,39 @@ it.each([1, 2 / 3])("paints the synopsis with the authored italic face at scale 
     const [draw] = f.rasters.get(recordedBitmapUri(f.node("shape:synopsis")) ?? "") ?? [];
     expect(draw?.commands.map((line) => line.text).join("")).toBe(synopsis);
     expect(draw?.fontFamily).toBe("InterItalic");
-    const upright = [...f.rasters.values()]
-      .flat()
-      .find((spec) => spec.fontFamily === "InterRegular");
+    const [upright] =
+      f.rasters.get(recordedBitmapUri(f.node("shape:synopsis-upright")) ?? "") ?? [];
     expect(upright?.commands.map((line) => line.text).join("")).toBe(synopsis);
+    expect(upright?.fontFamily).toBe("InterRegular");
   }),
 );
+
+it.each([1, 2 / 3])("draws a bitmap containing the complete colour glyph at scale %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const [draw] = f.rasters.get(recordedBitmapUri(f.node(greeting.id)) ?? "") ?? [];
+    expect(draw?.commands.map(({ text }) => text).join("")).toBe(greeting.text);
+    expect(draw?.color).toBe("0x7AA2FFFF");
+  }),
+);
+
+it("preserves the authored tracking on the 720p date and runtime", () =>
+  withShapes(2 / 3, async (f) => {
+    await f.open();
+    const [draw] = f.rasters.get(recordedBitmapUri(f.node(trackedMeta.id)) ?? "") ?? [];
+    expect(draw).toBeDefined();
+    const value = [...trackedMeta.text];
+    expect(draw.commands.map(({ text }) => text)).toEqual(value);
+    expect(draw.scale).toBeCloseTo(2 / 3);
+    const { width } = measurePackagedFace(faces[draw.fontFamily], draw.layoutSize);
+    for (const [position, command] of draw.commands.entries()) {
+      const prefix = value.slice(0, position + 1).join("");
+      const natural = width(prefix) - width(command.text);
+      expect(command.x - draw.commands[0].x - natural).toBeCloseTo(
+        position * trackedMeta.spacing * draw.scale,
+      );
+    }
+  }));
 
 it.each([1, 2 / 3])(
   "fits the bold and regular credits into the displayed line at scale %s",
@@ -221,6 +254,15 @@ it.each([1, 2 / 3])(
     }),
 );
 
+it("wraps the 720p synopsis and card before the shared pixel edge is rounded", () =>
+  withShapes(2 / 3, async (f) => {
+    await f.open();
+    expect(f.node(wrapBoundary.synopsis.id)?.fields.text).toBe(
+      "The last ferry from North\nPier crosses the bay.",
+    );
+    expect(f.node(wrapBoundary.card.id)?.fields.text).toBe("The final ferry\nleaves before dawn.");
+  }));
+
 it.each([
   [1, [152, 149, 425]],
   [2 / 3, [96, 94, 269]],
@@ -237,4 +279,76 @@ it.each([
         expect(Number(node.fields.width)).toBeLessThanOrEqual(Math.ceil(label.width * scale));
       }
     }),
+);
+
+it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const label = f.node(scaledLabel.id)!;
+    const font = label.fields.font as import("../scene/sceneGraph.types").SceneNodeRef;
+    const physical = 2 * scale;
+    expect(label.fields.text).toBe(scaledLabel.text);
+    expect(label.parent?.fields.scale).toEqual([2, 2]);
+    expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * physical));
+    expect(label.fields.scale).toEqual([1 / physical, 1 / physical]);
+    expect(Math.abs(Number(label.fields.height) - 28 * physical)).toBeLessThanOrEqual(1);
+  }),
+);
+
+it.each([
+  [2 / 3, 47],
+  [2, 141],
+] as const)("aligns the 2× Label clip to output pixels at density %s", (scale, width) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const label = f.node(scaledClip.id)!;
+    const [, , clipWidth] = label.fields.clippingRect as number[];
+    const [paintScale] = label.fields.scale as number[];
+    expect(label.fields.text).toBe("Play");
+    expect(clipWidth * 2 * scale * paintScale).toBeCloseTo(width, 6);
+  }),
+);
+
+it.each([1, 2 / 3])("fits every styled word in the scaled wrapped paragraph at scale %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const paragraph = f.node(wrappedCredits.id)!;
+    expect(paragraph.type).toBe("group");
+    const lines = paragraph.children;
+    const outside = [...f.scene.nodes.values()].find((node) => node.children.includes(paragraph));
+    expect(outside?.fields.scale).toEqual([2, 2]);
+    expect(lines).toHaveLength(3);
+    const words = lines
+      .map((line) =>
+        String(line.fields.text)
+          .replace(/<\/?s\d+>/g, "")
+          .trim(),
+      )
+      .join(" ");
+    const { lead, plain, italic, tail } = wrappedCredits;
+    expect(words).toBe([lead, plain, italic, tail].join(" "));
+    const usedFaces = new Set<string>();
+    for (const [index, line] of lines.entries()) {
+      expect(line.type).toBe("multiStyleLabel");
+      expect(line.fields.translation).toEqual([0, index * 24]);
+      expect(line.fields.scale).toEqual([1 / (2 * scale), 1 / (2 * scale)]);
+      expect(Number(line.fields.height)).toBeGreaterThanOrEqual(24 * 2 * scale);
+      const styles = line.fields.drawingStyles as Record<
+        string,
+        { fontUri: string; fontSize: number }
+      >;
+      const runs = String(line.fields.text).matchAll(/<(s\d+)>([^<]+)<\/\1>/g);
+      let width = 0;
+      for (const [, key, run] of runs) {
+        const { fontUri, fontSize } = styles[key];
+        usedFaces.add(fontUri);
+        expect(fontSize).toBe(Math.round(18 * 2 * scale));
+        const metrics = measurePackagedFace(faces[fontUri.slice(5)], fontSize);
+        width += metrics.width(run);
+        expect(Number(line.fields.height)).toBeGreaterThanOrEqual(metrics.lineHeight);
+      }
+      expect(Number(line.fields.width)).toBeGreaterThanOrEqual(Math.ceil(width));
+    }
+    expect(usedFaces).toEqual(new Set(["pkg:/InterBold", "pkg:/InterRegular", "pkg:/InterItalic"]));
+  }),
 );

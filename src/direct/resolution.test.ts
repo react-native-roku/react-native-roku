@@ -341,9 +341,15 @@ it("uses Yoga’s physical pixel grid and paints a device-sized Label below a sc
     expect((label.fields.clippingRect as number[])[2]).toBeCloseTo(paintWidth, 6);
     port.operations.length = 0;
     render(1.25);
-    expect(label.fields.font).toBe(font);
-    expect(label.fields.scale).toEqual([1.5, 1.5]);
-    expect(port.operations.filter((op) => op.node === label.id)).toHaveLength(0);
+    expect(parent.children[0]).toBe(label);
+    const magnifiedFont = label.fields.font as SceneNodeRef;
+    expect(magnifiedFont).not.toBe(font);
+    expect(port.nodes.get(magnifiedFont.id)?.fields.size).toBe(16);
+    const reciprocal = 1 / (density * 1.25);
+    expect(label.fields.scale).toEqual([reciprocal, reciprocal]);
+    expect(
+      port.operations.filter((op) => op.node === label.id && op.field === "font"),
+    ).toHaveLength(1);
     const location = placements.get("caption")!;
     expect(location.world?.[0]).toBe(1.25);
     expect(location.global.width).toBeCloseTo(location.local.width * 1.25);

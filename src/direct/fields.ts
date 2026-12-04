@@ -1,6 +1,6 @@
 import { InlineLines } from "./inlineLines";
 import { layoutInlineParagraph } from "../layout/inlineParagraph";
-import { scaleTextPaint } from "../react-native/root/displayText";
+import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
 import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts } from "./fonts";
@@ -11,6 +11,7 @@ import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { PaintResources } from "./compactPaint";
 import { surfaceFields } from "./surfaces";
+import { setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
@@ -24,10 +25,9 @@ export function measureLabel(
   if (node.richText) {
     const runs = node.rasterContent().runs;
     const maxLines = props?.numberOfLines ?? 0;
-    const metrics = (node.mixedTextPath && node.scene.mixedTextDisplay(node)) || fonts;
     return node.type === "inlineText"
-      ? layoutInlineParagraph(runs, metrics, width, maxLines)
-      : measureInlineText(runs, metrics, width, maxLines);
+      ? layoutInlineParagraph(runs, fonts, width, maxLines)
+      : measureInlineText(runs, fonts, width, maxLines);
   }
   const metrics = fonts.metrics(node.style);
   const inline = props?.inlineRaster ? node.rasterContent() : undefined;
@@ -40,9 +40,11 @@ export function measureLabel(
     props?.ellipsizeMode,
   );
   node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
+  if (intrinsic) node.layoutTextWidth = width;
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
   const source = node.scene.options.text;
-  const density = node.scene.options.uiResolution?.scale ?? source.displayScale;
+  const display = "density" in fonts ? (fonts as DisplayText) : undefined;
+  const density = display?.density ?? node.scene.options.uiResolution?.scale ?? source.displayScale;
   if (
     intrinsic &&
     density &&
@@ -57,7 +59,6 @@ export function measureLabel(
     const limit = width ?? Infinity;
     let naturalWidth = value.width + 1 / density;
     if (naturalWidth < limit) {
-      const display = node.scene.display;
       const physicalMetrics = display
         ? node.scene.fonts.metrics(
             Object.assign({}, node.style, { fontSize: display.fontSize(node.style) }),
@@ -127,23 +128,47 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
-  const text = node.scene.text;
-  if (node.nativeType === "label" && node.measured?.width !== rect.width)
-    measureLabel(node, text, rect.width, false);
-  const mixedDisplay = node.richText
-    ? node.mixedTextPath
-      ? node.scene.mixedTextDisplay(node)
-      : node.scene.display
-    : undefined;
+  const display = node.displayTextPath ? node.scene.displayForText(node) : node.scene.display;
+  const text = display ?? node.scene.text;
+  let wrapWidth = rect.width;
+  let measured = node.measured;
+  if (node.nativeType === "label") {
+    if (display && node.type === "label" && node.props.layout?.numberOfLines !== 1) {
+      const authored = node.style.width;
+      const preferred =
+        node.layout?.fixedSize &&
+        typeof authored === "number" &&
+        node.style.minWidth == null &&
+        node.style.maxWidth == null
+          ? authored
+          : node.layoutTextWidth;
+      // The same Yoga edge can round outward for paint. The line still
+      // belongs to the logical width Yoga offered the text measure.
+      const pixel = 1 / (node.scene.display?.density ?? 1);
+      if (
+        preferred !== undefined &&
+        preferred > 0 &&
+        preferred > rect.width - pixel &&
+        preferred < rect.width + pixel
+      )
+        wrapWidth = preferred;
+    }
+    if (measured?.width !== wrapWidth) {
+      measureLabel(node, text, wrapWidth, false);
+      measured = node.measured;
+    }
+    if (measured && wrapWidth !== rect.width)
+      measured = { width: rect.width, lineHeight: measured.lineHeight, layout: measured.layout };
+  }
+  const mixedDisplay = node.richText ? display : undefined;
   let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
     rect,
     node.richText ? node.scene.inlineMetrics(mixedDisplay) : text,
-    node.measured,
+    measured,
   ) as Record<string, SceneValue>;
   if (node.nativeType === "label") {
-    const display = node.scene.display;
     const font = fonts.labelFont(
       node,
       display
@@ -199,18 +224,29 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
-  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : node.scene.display;
+  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : display;
   if ((node.nativeType === "label" || node.nativeType === "multiStyleLabel") && textDisplay) {
     // Focus, accessibility and window measurements use the authored transform.
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
+    if (node.type === "label" && node.displayTextPath) {
+      const scaledClip =
+        textDisplay.density !== (node.scene.display?.density ?? 1) &&
+        Array.isArray(geometry.clippingRect);
+      if (scaledClip || node.hasScaledLabelClip) setScaledLabelClip(node, scaledClip);
+      if (scaledClip) snapScaledLabelClip(node, geometry);
+    }
     scaleTextPaint(geometry, textDisplay.density);
+    if (wrapWidth > rect.width && typeof geometry.font !== "string") {
+      geometry.clippingRect ??= [0, 0, Number(geometry.width), Number(geometry.height)];
+      geometry.width = Math.ceil(wrapWidth * textDisplay.density);
+    }
   }
   if (node.richText && node.type === "inlineText")
     node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))
-    prepareSystemFit(node, geometry);
+    prepareSystemFit(node, geometry, textDisplay?.density);
   if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)
     surfaceFields(node, geometry);
   if (props?.textRaster || props?.composedMask) prepareBitmap(node, geometry);
