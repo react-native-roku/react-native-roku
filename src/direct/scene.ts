@@ -1,0 +1,336 @@
+import type { NativeRootOptions } from "../react-native/nativeRoot.types";
+import type { SceneElementProps } from "../renderer/SceneRoot";
+import { captureStyleOf, sameHostProps } from "../renderer/hostPropsEquality";
+import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
+import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
+import { sameCapturedValue } from "../layout/layoutReuse";
+import { DirectLayout } from "./layout";
+import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
+import { fieldsFor, measureLabel, paintRect, setStyle, syncEvents } from "./fields";
+import { synchronousFonts } from "./fonts";
+
+declare const __RNR_PERF_TRACE__: boolean;
+declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
+
+const metricKeys = [
+  "fontFamily",
+  "fontSize",
+  "fontStyle",
+  "fontVariant",
+  "fontWeight",
+  "letterSpacing",
+  "lineHeight",
+  "textTransform",
+];
+export class DirectScene {
+  readonly layout: DirectLayout;
+  readonly root: Element;
+  readonly fonts;
+  private readonly dirty: Element[] = [];
+  private readonly fieldNodes: Element[] = [];
+  private readonly removed: Element[] = [];
+  private readonly layoutOrders: Element[] = [];
+  private readonly orders: { parent: Element; node: Element; before?: Element }[] = [];
+  private readonly retiring: Element[] = [];
+  visits = 0;
+  writes = 0;
+  lastSolves = 0;
+  lastStructural = false;
+  error?: Error;
+  published?: (dirty: readonly Element[], removed: readonly Element[]) => void;
+  constructor(
+    readonly port: SceneGraphPort,
+    readonly options: NativeRootOptions,
+  ) {
+    this.layout = new DirectLayout(options.viewport);
+    this.root = new Element(this, "group", {});
+    this.root.layout = this.layout.root;
+    this.root.ref = port.root;
+    this.root.attached = true;
+    this.fonts = synchronousFonts(options.text);
+  }
+
+  mark(node: Element, flags: number) {
+    if (!node.attached) return;
+    if (!node.flags) this.dirty.push(node);
+    if (flags & FIELDS && !(node.flags & FIELDS)) this.fieldNodes.push(node);
+    node.flags |= flags;
+  }
+  create(type: string, props: SceneElementProps) {
+    const node = new Element(this, type, props);
+    this.background(node);
+    return node;
+  }
+  private background(node: Element) {
+    const fields = node.props.backgroundFields;
+    const bg = node.background;
+    if (fields && bg) this.update(bg, { fields, layout: plainBackgroundLayout });
+    else if (fields) {
+      const child = new Element(this, "rectangle", { fields, layout: plainBackgroundLayout });
+      node.background = child;
+      this.insert(node, child, node.children[0]);
+    } else if (bg) {
+      node.background = undefined;
+      this.remove(node, bg);
+    }
+  }
+  private ownerOfText(node: Element) {
+    let at = node;
+    while (!at.attached && at.parent) at = at.parent;
+    if (at.labelView) this.mark(at, TEXT | FIELDS);
+  }
+  insert(parent: Element, child: Child, before?: Child) {
+    if (child === before) return;
+    if (child.parent) this.remove(child.parent, child);
+    const at = before ? parent.children.indexOf(before) : -1;
+    if (at < 0) parent.children.push(child);
+    else parent.children.splice(at, 0, child);
+    child.parent = parent;
+    if (parent.labelView || !parent.attached) this.ownerOfText(parent);
+    else this.mark(parent, ORDER);
+  }
+  remove(parent: Element, child: Child) {
+    const index = parent.children.indexOf(child);
+    if (index < 0) return;
+    parent.children.splice(index, 1);
+    child.parent = undefined;
+    if (child.kind === "element" && child.attached) this.removed.push(child);
+    if (parent.labelView || !parent.attached) this.ownerOfText(parent);
+    else this.mark(parent, ORDER);
+  }
+  textChanged(parent?: Element) {
+    if (parent) this.ownerOfText(parent);
+  }
+  update(node: Element, props: SceneElementProps) {
+    const old = node.props;
+    const equal = sameHostProps(old, props, node.styleCapture, node.radiusCapture, (fields) =>
+      generatedFields.has(fields),
+    );
+    node.props = props;
+    if (equal) return;
+    const textChanged =
+      node.labelView &&
+      (old.layout?.scalarText !== props.layout?.scalarText ||
+        old.layout?.ellipsizeMode !== props.layout?.ellipsizeMode ||
+        old.layout?.numberOfLines !== props.layout?.numberOfLines ||
+        old.fields?.text !== props.fields?.text ||
+        metricKeys.some(
+          (key) => !sameCapturedValue(props.layout?.style?.[key], node.styleCapture?.values[key]),
+        ));
+    const oldZ = node.styleCapture?.values.zIndex;
+    node.styleCapture = captureStyleOf(props.layout?.style);
+    node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+    if (oldZ !== props.layout?.style?.zIndex && node.parent) this.mark(node.parent, ORDER);
+    this.background(node);
+    if (!node.attached) {
+      this.ownerOfText(node);
+      return;
+    }
+    this.mark(node, FIELDS | STYLE | (textChanged ? TEXT : 0));
+  }
+  private attach(parent: Element, node: Element) {
+    const owner = parent.layout ? parent : parent.layoutOwner!;
+    if (node.layoutOwner !== owner) {
+      node.layoutOwner?.paintChildren?.delete(node);
+      node.layoutOwner = owner;
+    }
+    if (node.attached) return;
+    node.attached = true;
+    const props = node.props.layout;
+    if (props?.decoration || props?.resource || props?.paintWrapper)
+      (owner.paintChildren ??= new Set()).add(node);
+    else {
+      node.layout = this.layout.create() as OwnedLayout;
+      node.layout.element = node;
+    }
+    this.mark(node, FIELDS | STYLE | TEXT | (node.children.length && !node.labelView ? ORDER : 0));
+  }
+  private structure(parent: Element) {
+    for (const child of parent.children) {
+      if (child.kind === "text") {
+        if (child.text.trim())
+          throw new RokuHostError("RAW_TEXT", "Scene text must be inside a Label");
+      } else this.attach(parent, child);
+    }
+    const owner = parent.layout ? parent : parent.layoutOwner!;
+    if (!owner.orderLayout) {
+      owner.orderLayout = true;
+      this.layoutOrders.push(owner);
+    }
+  }
+  private prepareNativeOrder(parent: Element) {
+    const wanted: Element[] = [];
+    let stacked = false;
+    for (const child of parent.children) {
+      if (child.kind !== "element" || !child.rect) continue;
+      wanted.push(child);
+      if (child.props.layout?.style?.zIndex) stacked = true;
+    }
+    if (stacked)
+      wanted.sort(
+        (a, b) =>
+          Number(a.props.layout?.style?.zIndex ?? 0) - Number(b.props.layout?.style?.zIndex ?? 0),
+      );
+    let maxIndex = Infinity;
+    for (let i = wanted.length - 1; i >= 0; i--) {
+      const node = wanted[i];
+      if (node.nativeParent !== parent || node.nativeIndex >= maxIndex)
+        this.orders.push({ parent, node, before: wanted[i + 1] });
+      else maxIndex = node.nativeIndex;
+    }
+    parent.pendingOrder = wanted;
+  }
+  private orderLayout(owner: Element) {
+    let index = 0;
+    const collect = (parent: Element) => {
+      for (const child of parent.children) {
+        if (child.kind !== "element") continue;
+        if (child.layout) {
+          if (owner.layout!.children[index] !== child.layout)
+            this.layout.insert(owner.layout!, child.layout, index);
+          index++;
+        } else if (child.props.layout?.paintWrapper) collect(child);
+      }
+    };
+    collect(owner);
+  }
+  private detach(node: Element) {
+    node.attached = false;
+    for (const child of node.children)
+      if (child.kind === "element" && child.attached) this.detach(child);
+    if (node.layout) {
+      this.layout.destroy(node.layout);
+      node.layout = undefined;
+    }
+    node.layoutOwner?.paintChildren?.delete(node);
+    node.orderLayout = false;
+    this.retiring.push(node);
+  }
+  private trace(phase: string) {
+    if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      console.log(
+        "RNR_T direct-" +
+          phase +
+          " visits=" +
+          this.visits +
+          " writes=" +
+          this.writes +
+          " " +
+          Date.now(),
+      );
+  }
+
+  flush() {
+    this.visits = this.writes = this.lastSolves = 0;
+    this.trace("commit-start");
+    const solves = this.layout.calculations,
+      measures = this.layout.measures;
+    this.orders.length = 0;
+    for (const node of this.removed) if (!node.parent && node.attached) this.detach(node);
+    for (const node of this.dirty) {
+      if (!node.attached) continue;
+      if (node.flags & STYLE) {
+        setStyle(node);
+        if (node.layout) this.layout.updateStyle(node.layout, node.style);
+      }
+      if (node.flags & TEXT && node.layout && node.labelView) {
+        node.measured = undefined;
+        if (!node.layout.measure)
+          this.layout.setMeasure(node.layout, (width) => measureLabel(node, this.fonts, width));
+        else this.layout.markTextDirty(node.layout);
+      }
+      if (node.flags & ORDER) this.structure(node);
+    }
+    for (const owner of this.layoutOrders) {
+      if (owner.attached && owner.orderLayout) this.orderLayout(owner);
+      owner.orderLayout = false;
+    }
+    this.layoutOrders.length = 0;
+    const tracing = typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__;
+    const started = tracing ? Date.now() : 0;
+    const movedNodes = this.layout.calculate() as readonly OwnedLayout[];
+    if (tracing && this.layout.calculations !== solves)
+      console.log("RNR_COST yoga " + started + " " + Date.now());
+    for (const moved of movedNodes) {
+      const node = moved.element ?? this.root;
+      const rect = moved.rect!;
+      if (rect.width !== node.rect?.width || rect.height !== node.rect?.height) {
+        if (node.paintChildren) for (const child of node.paintChildren) this.mark(child, FIELDS);
+      }
+      node.rect = rect;
+      if (node !== this.root) this.mark(node, FIELDS);
+    }
+    this.lastSolves = this.layout.calculations - solves;
+    this.trace("yoga-done");
+    for (const node of this.fieldNodes) {
+      this.visits++;
+      if (!node.attached || node === this.root) continue;
+      if (!node.layout && node.layoutOwner?.rect)
+        node.rect = paintRect(node, node.layoutOwner.rect);
+      if (!node.rect) continue;
+      if (!node.ref && node.parent) this.mark(node.parent, ORDER);
+      node.pendingFields = fieldsFor(node, this.fonts);
+      this.writes += node.pendingFields.length;
+    }
+    for (const parent of this.dirty)
+      if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
+    this.lastStructural = !!(this.orders.length || this.retiring.length);
+    this.trace("fields-done");
+    if (this.dirty.length || this.retiring.length) this.port.batch(() => this.issue());
+    this.trace("batch-issued");
+    if (typeof __RNR_HOST_COMMIT_COUNTERS__ !== "undefined" && __RNR_HOST_COMMIT_COUNTERS__)
+      (
+        globalThis as {
+          __RNR_HOST_COUNTERS__?: { recordCommit(n: number, y: number, t: number): void };
+        }
+      ).__RNR_HOST_COUNTERS__?.recordCommit(
+        this.visits,
+        this.lastSolves,
+        this.layout.measures - measures,
+      );
+    this.published?.(this.dirty, this.retiring);
+    for (const node of this.dirty) {
+      node.flags = 0;
+      node.pendingFields = undefined;
+      node.pendingOrder = undefined;
+    }
+    this.fieldNodes.length =
+      this.dirty.length =
+      this.removed.length =
+      this.retiring.length =
+      this.orders.length =
+        0;
+  }
+
+  private issue() {
+    for (const node of this.dirty) {
+      if (!node.attached || node === this.root || !node.rect) continue;
+      node.ref ??= this.port.create(node.nativeType);
+      syncEvents(node);
+      for (const change of node.pendingFields ?? []) {
+        this.port.set(node.ref, change.key, change.value);
+        if (change.remove) delete node.applied[change.key];
+        else node.applied[change.key] = change.value;
+      }
+    }
+    for (const { parent, node, before } of this.orders) {
+      if (!node.ref || !parent.ref) continue;
+      this.port.insert(parent.ref, node.ref, before?.ref ?? undefined);
+      node.nativeParent = parent;
+    }
+    for (const parent of this.dirty)
+      parent.pendingOrder?.forEach((node, i) => {
+        node.nativeIndex = i;
+      });
+    for (const node of this.retiring) {
+      for (const unsub of node.subscriptions?.values() ?? []) unsub();
+      node.subscriptions?.clear();
+    }
+    for (const node of this.removed)
+      if (!node.attached && node.nativeParent?.ref && node.ref) {
+        this.port.remove(node.nativeParent.ref, node.ref);
+        node.nativeParent = undefined;
+      }
+    for (const node of this.retiring) node.ref = null;
+  }
+}

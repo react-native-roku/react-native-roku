@@ -1,0 +1,83 @@
+import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
+import type { MeasuredLabel } from "../layout/nativeNodeFields";
+import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
+import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
+import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
+import type { LayoutNode } from "./layout";
+import type { DirectScene } from "./scene";
+
+export const emptyStyle: LayoutStyle = Object.freeze({});
+export const FIELDS = 1,
+  STYLE = 2,
+  TEXT = 4,
+  ORDER = 8;
+export type OwnedLayout = LayoutNode & { element?: Element };
+export type Child = Element | TextChild;
+export interface TextChild {
+  kind: "text";
+  text: string;
+  hidden: boolean;
+  parent?: Element;
+}
+export interface FieldChange {
+  key: string;
+  value: SceneValue;
+  remove: boolean;
+}
+
+export class Element implements SceneTreeElement {
+  readonly kind = "element";
+  readonly children: Child[] = [];
+  readonly handle: SceneHandle & { readonly element: Element };
+  parent?: Element;
+  ref: SceneNodeRef | null = null;
+  nativeParent?: Element;
+  nativeIndex = -1;
+  flags = 0;
+  attached = false;
+  hidden = false;
+  layout?: OwnedLayout;
+  layoutOwner?: Element;
+  rect?: LayoutRect;
+  paintChildren?: Set<Element>;
+  background?: Element;
+  style: LayoutStyle = emptyStyle;
+  styleCapture: StyleCapture;
+  radiusCapture: StyleCapture;
+  measured?: MeasuredLabel;
+  baseTranslation?: SceneValue;
+  readonly applied: Record<string, SceneValue> = Object.create(null);
+  subscriptions?: Map<string, () => void>;
+  pendingFields?: FieldChange[];
+  pendingOrder?: Element[];
+  orderLayout = false;
+  lastEvents?: SceneElementProps["events"];
+  readonly nativeType: string;
+  readonly labelView?: SceneTreeElement;
+
+  constructor(
+    readonly scene: DirectScene,
+    readonly type: string,
+    public props: SceneElementProps,
+  ) {
+    const node = this;
+    this.handle = {
+      element: this,
+      get nativeRef() {
+        return node.ref;
+      },
+    };
+    this.styleCapture = captureStyleOf(props.layout?.style);
+    this.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+    this.nativeType =
+      type === "maskGroup"
+        ? "group"
+        : props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
+          ? "label"
+          : type;
+    if (this.nativeType === "label") {
+      if (type === "label") this.labelView = this;
+      else this.labelView = Object.assign(Object.create(this), { type: "label" });
+    }
+  }
+}
