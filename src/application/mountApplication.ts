@@ -14,7 +14,7 @@ import type { NativeCommitRoot } from "../direct/engine.types";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { WebTransport } from "../services/webRuntime";
 import type { ConnectSecureTextSocket } from "../scene/SdkSecureTextSocket";
-import { startupMark } from "../scene/startupTrace";
+import { startupMark } from "../scene/performanceTrace";
 import { RokuErrorScreen } from "./errorScreen";
 
 export interface RokuApplicationContent {

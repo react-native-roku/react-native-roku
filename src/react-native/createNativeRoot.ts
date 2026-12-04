@@ -2,7 +2,7 @@ import { withLabelShadows } from "../renderer/labelShadows";
 declare const __RNR_PERF_TRACE__: boolean;
 import { createElement, type ReactNode } from "react";
 import { AudioResources, AudioResourceView } from "../media/imperativeAudio";
-import { startupMark } from "../scene/startupTrace";
+import { startupMark } from "../scene/performanceTrace";
 import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
 import {

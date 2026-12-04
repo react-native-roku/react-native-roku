@@ -23,7 +23,7 @@ import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
 import { degraded } from "../host/degrade";
 import { routeOf, RouterSelectHold } from "./focusRouterEvent";
-import { performanceTrace, traceFocus } from "./performanceTrace";
+import { performanceTrace, startupMark, traceFocus } from "./performanceTrace";
 import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
@@ -40,7 +40,6 @@ import { SdkTextEntry } from "./SdkTextEntry";
 import { nativeTextureBounds, type TextureBounds } from "../graphics/textureBounds";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
-import { startupMark } from "./startupTrace";
 import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
 

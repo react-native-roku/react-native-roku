@@ -45,6 +45,9 @@ export async function buildRokuReactModules(
     throw Error("Invalid frontend module budget");
   configuration = {
     ...configuration,
+    ...(configuration.define?.__RNR_PERF_TRACE__ === "false" && {
+      dropLabels: [...(configuration.dropLabels ?? []), "RNR_PERF"],
+    }),
     plugins: [nativeRootEnginePlugin, ...(configuration.plugins ?? [])],
   };
   let result = await build({ ...configuration, metafile: true });

@@ -1,4 +1,4 @@
-import { startupMark } from "../scene/startupTrace";
+import { startupMark } from "../scene/performanceTrace";
 // The vendored build with its float-bit helpers inlined (scripts/derive-yoga.mjs):
 // the same layout, about 15% faster on Roku's interpreter.
 import loadYoga from "./yogaAssembly.inlined.mjs";
