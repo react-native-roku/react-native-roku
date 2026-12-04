@@ -16,13 +16,15 @@ import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 // recently used widths so revisiting a row does not re-measure it.
 const cachedWidthsPerFont = 1024;
 const cacheableTextLength = 256;
+const unavailableFont =
+  /^(?:TypeError:\s*)?(?:Font (?:is (?:not (?:yet )?loaded|loading|unmeasurable)|has not (?:yet )?loaded)|Invalid Font host object)\b/i;
 
 function fontNotReady(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   try {
     const { message, stack } = error as { message?: unknown; stack?: unknown };
     const reason = message === "TypeError" ? stack : message;
-    return reason === "Font is not yet loaded" || reason === "Invalid Font host object";
+    return typeof reason === "string" && unavailableFont.test(reason.trim());
   } catch {
     return false;
   }
@@ -73,8 +75,12 @@ function waitForMeasurableFont(scene: SdkSceneGraph, font: SceneNodeRef, signal:
       let height: number | undefined;
       try {
         height = getFontMeasure().getOneLineHeight(scene.native(font).r);
-      } catch {
-        // The native API can throw until the Label's font is initialized.
+      } catch (error) {
+        if (!fontNotReady(error)) {
+          finish();
+          reject(error);
+          return;
+        }
       }
       if (height !== undefined && Number.isFinite(height) && height > 0) {
         finish();
