@@ -1,65 +1,76 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
-    "home-focus-right": {
-      "description": "Home with the demo server connected (a launch after choosing the Demo face on Who's watching; needs network): the first library card has focus (:rp8:); Right moves to the next card (:rp9:) and Left comes back. Control names such as :rp8: come from React useId and hold for one build of the app's tree.",
-      "start": {
-        "pattern": "^(?!roku-error)."
-      },
+    "enter-demo-library": {
+      "description": "From the untouched account picker, select the Demo face and wait for the first live demo library card. A fresh Demo sign-in can allocate that card the next native ID.",
+      "start": ":rp4:",
+      "startTimeoutMs": 30000,
       "steps": [
         {
-          "wait": 30000,
-          "expect": ":rp8:",
-          "label": "settle"
-        },
+          "key": "Select",
+          "from": ":rp4:",
+          "expect": [":rp8:", ":rp9:"],
+          "label": "enter-demo",
+          "timeoutMs": 90000
+        }
+      ]
+    },
+    "home-focus-right": {
+      "description": "From the first live demo library card, go Right to the next card and Left back. If the account picker is on screen, start with the guarded Demo sign-in.",
+      "start": [":rp8:", ":rp9:"],
+      "steps": [
         {
           "key": "Right",
-          "expect": ":rp9:",
+          "expect": {
+            "relative": "changed"
+          },
           "label": "right"
         },
         {
           "key": "Left",
-          "expect": ":rp8:",
-          "label": "left"
+          "expect": {
+            "relative": "start"
+          },
+          "label": "left",
+          "from": [":rp9:", ":rp10:"]
         }
-      ]
+      ],
+      "startTimeoutMs": 30000,
+      "requires": ["enter-demo-library"]
     },
     "home-open-back": {
-      "description": "Home with the demo server connected (needs network; see home-focus-right): Select on the first library card (:rp8:) opens its folder screen, a pause lets it load, Back returns to the same card. The folder screen's own control names change from build to build, so they are matched as 'not the card'. It rests 2.5 s on the card before Select: right after another focus move the app sometimes ignored the press.",
-      "start": {
-        "pattern": "^(?!roku-error)."
-      },
+      "description": "Open the folder from the first live demo library card, allow its view to settle, then return to the same card. If the account picker is on screen, start with the guarded Demo sign-in.",
+      "start": [":rp8:", ":rp9:"],
       "steps": [
         {
-          "wait": 30000,
-          "expect": ":rp8:",
-          "label": "settle"
-        },
-        {
           "wait": 2500,
-          "expect": ":rp8:",
+          "expect": [":rp8:", ":rp9:"],
           "label": "rest"
         },
         {
           "key": "Select",
           "expect": {
-            "pattern": "^(?!:rp8:$)."
+            "relative": "changed"
           },
           "label": "open"
         },
         {
           "wait": 6000,
           "expect": {
-            "pattern": "^(?!:rp8:$)."
+            "pattern": "^:rp[0-9]+:$"
           },
           "label": "load"
         },
         {
           "key": "Back",
-          "expect": ":rp8:",
+          "expect": {
+            "relative": "start"
+          },
           "label": "back"
         }
-      ]
+      ],
+      "startTimeoutMs": 30000,
+      "requires": ["enter-demo-library"]
     },
     "explore": {
       "description": "Arrow keys only, on whatever screen the app shows; it passes on any screen except the error screen, so it proves only that the channel starts and takes keys. Runs last: it moves focus away from the first card.",

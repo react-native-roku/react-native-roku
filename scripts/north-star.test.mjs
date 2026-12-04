@@ -167,48 +167,75 @@ test("TomoTV's restored live catalog rejects a library card in place of the Live
   }
 });
 
-test("Open Tarteel's cold journey waits for catalog cards and restores the first card", async () => {
-  const plan = JSON.parse(
-    readFileSync(join(dataDirectory, "open-tarteel-tv/journeys.json"), "utf8"),
+test("TomoTV enters Demo from the account picker and preserves an existing library start", async () => {
+  const plan = validateJourneys(
+    JSON.parse(readFileSync(join(dataDirectory, "tomotv/journeys.json"), "utf8")),
+  );
+  for (const [initial, transitions] of [
+    [":rp4:", { Select: ":rp9:", Right: ":rp10:", Left: ":rp9:" }],
+    [":rp8:", { Right: ":rp9:", Left: ":rp8:" }],
+    [":rp5:", {}],
+  ]) {
+    let ms = 0;
+    let focus = initial;
+    const keys = [];
+    const results = await runJourneys(plan, ["home-focus-right"], {
+      now: () => ms,
+      sleep: async (delay) => {
+        ms += delay;
+      },
+      focus: async () => focus,
+      key: async (key) => {
+        keys.push(key);
+        focus = transitions[key];
+      },
+    });
+    const journey = results.at(-1);
+    assert.equal(journey.status, initial === ":rp5:" ? "failed" : "passed", journey.failure);
+    assert.deepEqual(keys, Object.keys(transitions));
+  }
+});
+
+test("Open Tarteel's journeys wait for catalog cards and restore the first card", async () => {
+  const plan = validateJourneys(
+    JSON.parse(readFileSync(join(dataDirectory, "open-tarteel-tv/journeys.json"), "utf8")),
   );
   const cards = ["Reciter First, Moshaf Hafs", "Reciter Second, Moshaf Hafs"];
-  let ms = 0,
-    position = 0;
-  const keys = [];
-  const driver = {
-    now: () => ms,
-    sleep: async (delay) => {
-      ms += delay;
-    },
-    focus: async () => (ms < 25000 ? "Retry" : cards[position]),
-    key: async (key) => {
-      assert.ok(ms >= 25000, "a loading or Retry control received a key");
-      keys.push(key);
-      position = key === "Right" ? 1 : 0;
-    },
-  };
-  const [warm] = await runJourneys(plan, ["top-navigation"], driver);
-  assert.equal(warm.status, "failed");
-  assert.deepEqual(warm.steps, []);
-  assert.equal(ms, 0);
-  const [cold] = await runJourneys(plan, ["cold-catalog-navigation"], driver);
-  assert.equal(cold.status, "passed", cold.failure);
-  assert.deepEqual(keys, ["Right", "Left"]);
-  assert.deepEqual(
-    cold.steps.map(({ before, observed }) => [before, observed]),
-    [
-      [cards[0], cards[1]],
-      [cards[1], cards[0]],
-    ],
-  );
+  for (const name of ["top-navigation", "cold-catalog-navigation"]) {
+    let ms = 0;
+    let position = 0;
+    const keys = [];
+    const driver = {
+      now: () => ms,
+      sleep: async (delay) => {
+        ms += delay;
+      },
+      focus: async () => (ms < 40000 ? "Retry" : cards[position]),
+      key: async (key) => {
+        assert.ok(ms >= 40000, "a loading or Retry control received a key");
+        keys.push(key);
+        position = key === "Right" ? 1 : 0;
+      },
+    };
+    const [catalog] = await runJourneys(plan, [name], driver);
+    assert.equal(catalog.status, "passed", catalog.failure);
+    assert.deepEqual(keys, ["Right", "Left"]);
+    assert.deepEqual(
+      catalog.steps.map(({ before, observed }) => [before, observed]),
+      [
+        [cards[0], cards[1]],
+        [cards[1], cards[0]],
+      ],
+    );
 
-  ms = 0;
-  keys.length = 0;
-  const [missing] = await runJourneys(plan, ["cold-catalog-navigation"], {
-    ...driver,
-    focus: async () => "Retry",
-  });
-  assert.equal(missing.status, "failed");
-  assert.deepEqual(keys, []);
-  assert.equal(ms, 120000);
+    ms = 0;
+    keys.length = 0;
+    const [missing] = await runJourneys(plan, [name], {
+      ...driver,
+      focus: async () => "Retry",
+    });
+    assert.equal(missing.status, "failed");
+    assert.deepEqual(keys, []);
+    assert.equal(ms, 120000);
+  }
 });

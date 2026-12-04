@@ -1,5 +1,5 @@
 {
-  "reason": "Use the C7 phase and total caps with the measured C8 four-visit Back and the corresponding lower open-back visit total.",
+  "reason": "Ratchet the fixed-clock direct journey phase and total caps on d8e97ada.",
   "schema": "rnr-host-reference-journey-caps/v1",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -36,116 +36,116 @@
   "phases": {
     "tv-reference-open-back": {
       "startup": {
-        "jsFunctionCalls": 30810,
+        "jsFunctionCalls": 30525,
         "nodeVisits": 52
       },
       "pick-profile": {
-        "jsFunctionCalls": 637857,
+        "jsFunctionCalls": 619411,
         "nodeVisits": 805
       },
       "open-1": {
-        "jsFunctionCalls": 30549,
+        "jsFunctionCalls": 24976,
         "nodeVisits": 21
       },
       "data-waves-1": {
-        "jsFunctionCalls": 142690,
+        "jsFunctionCalls": 125356,
         "nodeVisits": 153
       },
       "back-1": {
-        "jsFunctionCalls": 24343,
+        "jsFunctionCalls": 19866,
         "nodeVisits": 4
       },
       "open-2": {
-        "jsFunctionCalls": 30494,
+        "jsFunctionCalls": 24927,
         "nodeVisits": 21
       },
       "data-waves-2": {
-        "jsFunctionCalls": 142129,
+        "jsFunctionCalls": 124790,
         "nodeVisits": 153
       },
       "back-2": {
-        "jsFunctionCalls": 24343,
+        "jsFunctionCalls": 19866,
         "nodeVisits": 4
       },
       "open-3": {
-        "jsFunctionCalls": 30494,
+        "jsFunctionCalls": 24927,
         "nodeVisits": 21
       },
       "data-waves-3": {
-        "jsFunctionCalls": 142124,
+        "jsFunctionCalls": 124785,
         "nodeVisits": 153
       },
       "back-3": {
-        "jsFunctionCalls": 24348,
+        "jsFunctionCalls": 19871,
         "nodeVisits": 4
       }
     },
     "tv-reference-row-move": {
       "startup": {
-        "jsFunctionCalls": 30810,
+        "jsFunctionCalls": 30525,
         "nodeVisits": 52
       },
       "pick-profile": {
-        "jsFunctionCalls": 637857,
+        "jsFunctionCalls": 619411,
         "nodeVisits": 805
       },
       "right-1": {
-        "jsFunctionCalls": 24991,
+        "jsFunctionCalls": 23278,
         "nodeVisits": 9
       },
       "right-2": {
-        "jsFunctionCalls": 25592,
+        "jsFunctionCalls": 23875,
         "nodeVisits": 9
       },
       "right-3": {
-        "jsFunctionCalls": 25879,
+        "jsFunctionCalls": 24258,
         "nodeVisits": 9
       },
       "right-4": {
-        "jsFunctionCalls": 26527,
+        "jsFunctionCalls": 25062,
         "nodeVisits": 9
       },
       "right-5": {
-        "jsFunctionCalls": 26127,
+        "jsFunctionCalls": 24662,
         "nodeVisits": 9
       },
       "right-6": {
-        "jsFunctionCalls": 26129,
+        "jsFunctionCalls": 24664,
         "nodeVisits": 9
       },
       "left-1": {
-        "jsFunctionCalls": 25894,
+        "jsFunctionCalls": 24406,
         "nodeVisits": 9
       },
       "left-2": {
-        "jsFunctionCalls": 26315,
+        "jsFunctionCalls": 24827,
         "nodeVisits": 9
       },
       "left-3": {
-        "jsFunctionCalls": 25687,
+        "jsFunctionCalls": 24044,
         "nodeVisits": 9
       },
       "left-4": {
-        "jsFunctionCalls": 25397,
+        "jsFunctionCalls": 23659,
         "nodeVisits": 9
       },
       "left-5": {
-        "jsFunctionCalls": 24988,
+        "jsFunctionCalls": 23255,
         "nodeVisits": 9
       },
       "left-6": {
-        "jsFunctionCalls": 24993,
+        "jsFunctionCalls": 23110,
         "nodeVisits": 9
       }
     }
   },
   "totals": {
     "tv-reference-open-back": {
-      "jsFunctionCalls": 1260181,
+      "jsFunctionCalls": 1159300,
       "nodeVisits": 1391
     },
     "tv-reference-row-move": {
-      "jsFunctionCalls": 977186,
+      "jsFunctionCalls": 939036,
       "nodeVisits": 965
     }
   }

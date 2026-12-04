@@ -2,7 +2,7 @@
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
     "top-navigation": {
-      "description": "Start on a reciter card in a loaded catalog. Right must move to another control, and Left from a reciter card must restore the original focused card.",
+      "description": "Wait up to 120 s for the first real reciter card. Right must move to another control, and Left from a reciter card must restore the original focused card.",
       "start": {
         "pattern": "^Reciter .+, Moshaf .+$"
       },
@@ -22,7 +22,8 @@
             "relative": "start"
           }
         }
-      ]
+      ],
+      "startTimeoutMs": 120000
     },
     "cold-catalog-navigation": {
       "description": "On an empty catalog cache, wait up to 120 s for the first real reciter card, move Right to a neighbor, then return to that exact first card.",
