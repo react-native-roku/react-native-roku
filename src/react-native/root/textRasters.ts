@@ -5,6 +5,9 @@ import { layoutText } from "../../layout/textLayout";
 import { degraded, warnOnce } from "../../host/degrade";
 import { roundedMask } from "../../graphics/surfaces";
 import { acquireRaster } from "../../graphics/acquireRaster";
+import { traceRasterRequest } from "../../scene/performanceTrace";
+
+declare const __RNR_PERF_TRACE__: boolean;
 import type { TextRasterLease } from "../../graphics/textRaster.types";
 import type { SceneTreeElement } from "../../renderer/SceneRoot";
 import { RokuHostError, type SceneValue } from "../../scene/sceneGraph.types";
@@ -202,7 +205,7 @@ export async function acquireTextRaster(
             "C04_INLINE_RASTER",
             "Mixed tracking requires the inline raster port",
           );
-        return provider.acquireInline({
+        const request = {
           width: rect.width,
           height: rect.height,
           display,
@@ -215,9 +218,12 @@ export async function acquireTextRaster(
             },
             metrics: textMetrics.metrics(run.style),
           })),
-        });
+        };
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          traceRasterRequest(request, entry);
+        return provider.acquireInline(request);
       }
-      return provider.acquire({
+      const request = {
         style: {
           ...style,
           fontFamily: options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault",
@@ -227,7 +233,10 @@ export async function acquireTextRaster(
         layout: value,
         width: rect.width,
         height: rect.height,
-      });
+      };
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        traceRasterRequest(request, entry);
+      return provider.acquire(request);
     },
     () => pass.current,
     (lease) => {
@@ -278,6 +287,8 @@ export async function acquireMask(
     rect.height,
     resolution && density ? { ...resolution, scale: density } : undefined,
   );
+  RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+    traceRasterRequest(mask, entry);
   return acquireRaster(
     "mask",
     () => provider.acquirePixels!(mask),

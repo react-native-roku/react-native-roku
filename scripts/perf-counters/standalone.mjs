@@ -194,9 +194,13 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
       tsconfig: join(runtime, "tsconfig.json"),
       loader: { ".png": "dataurl" },
       nodePaths: [join(runtime, "node_modules")],
+      // Match the ordinary SDK build. Trace-only modules must not initialize
+      // in the work counted by the performance gates.
+      dropLabels: ["RNR_PERF"],
       define: {
         ...rokuBuildProfile().defines,
         __RNR_STARTUP_TRACE__: "true",
+        __RNR_PERF_TRACE__: "false",
         __RNR_EXPERIMENT_DIRECT_COMMIT__: String(direct),
         __RNR_HOST_COMMIT_COUNTERS__: String(extended),
       },

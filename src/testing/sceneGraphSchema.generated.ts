@@ -2747,6 +2747,7 @@ export const sceneGraphSchema = {
       "fields": [
         "focusTable",
         "keyEvent",
+        "performanceTrace",
         "selectHoldCheck"
       ]
     },

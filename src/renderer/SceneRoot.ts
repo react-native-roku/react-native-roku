@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { performanceTrace, traceFocus } from "../scene/performanceTrace";
 import { createContext, version as reactVersion, type ReactNode } from "react";
 import Reconciler from "react-reconciler";
 import {
@@ -19,6 +20,7 @@ import {
   generatedFields,
   hasGeneratedSceneFields,
   isRasterText,
+  placementId,
   plainBackgroundLayout,
   resolveReferences,
   sceneReferences,
@@ -1271,6 +1273,8 @@ export function createPreparedSceneRoot(
     },
     commit(reactCommit = false, changes, structure) {
       const generation = ++state.generation;
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        performanceTrace(port).planStarted();
       const followsApplied = committedGeneration === generation - 1;
       if (!changes || state.error || (!followsApplied && !sinceApplied)) sinceApplied = undefined;
       else {
@@ -1361,6 +1365,12 @@ export function createPreparedSceneRoot(
         }
         options.afterCommit?.(tree);
         committedGeneration = generation;
+        RNR_PERF: if (
+          typeof __RNR_PERF_TRACE__ !== "undefined" &&
+          __RNR_PERF_TRACE__ &&
+          generation === state.generation
+        )
+          performanceTrace(port).planApplied();
         sinceApplied = undefined;
         committedFields = base ?? fields;
         if (
@@ -1737,6 +1747,8 @@ export function createPreparedSceneRoot(
       const preview = openPreview(holdRollback);
       port.batch(() => {
         writePreview(preview, staged);
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          traceFocus("issued", placementId(target) ?? String(focus.ref!.id), "js");
         port.set(focus.ref!, "gainFocus", true);
       });
       return true;

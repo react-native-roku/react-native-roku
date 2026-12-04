@@ -251,6 +251,12 @@ it.each(["outer", "inner"] as const)(
 );
 
 it("delivers a pending focus request after the control's two masks reveal", async () => {
+  vi.stubGlobal("__RNR_PERF_TRACE__", true);
+  const trace = vi.spyOn(console, "log").mockImplementation(() => {});
+  const marks = (name: string) =>
+    trace.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.startsWith(`RNR_T ${name} `));
   const f = fixture();
   const outside = createRef<NativeViewHandle>();
   const inside = createRef<NativeViewHandle>();
@@ -270,6 +276,7 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     await f.turns();
     expect(f.input.focusedID).toBe("outside");
 
+    trace.mockClear();
     f.root.render(screen(true));
     await f.turns();
     const { outer, inner } = f.pair();
@@ -278,6 +285,10 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     if (direct) inside.current!.requestTVFocus();
     await f.turns();
     expect(f.input.focusedID).toBe("outside");
+    expect(marks("focus-deferred")).toEqual(
+      direct ? [expect.stringContaining("id=inside count=1")] : [],
+    );
+    expect(marks("settled")).toHaveLength(0);
 
     outer.reply();
     inner.reply();
@@ -285,6 +296,7 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     await f.turns();
     await f.decode(outer.bitmap);
     expect(f.input.focusedID).toBe("outside");
+    if (direct) expect(marks("settled")).toHaveLength(0);
     await f.decode(inner.bitmap);
     expect(f.scene.drawable(f.node("inside"))).toBe(true);
     if (!direct) {
@@ -294,8 +306,16 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     }
     expect(f.input.focusedID).toBe("inside");
     expect(f.scene.acceptedFocus).toEqual(["outside", "inside"]);
+    expect(marks("settled").at(-1)).toContain("pending=0");
+    expect(marks("focus-issued")).toEqual([expect.stringContaining("id=inside via=js")]);
+    expect(marks("focus-acknowledged")).toEqual([
+      expect.stringContaining("id=inside via=observation"),
+    ]);
+    expect(marks("focus-deferred")).toHaveLength(direct ? 1 : 0);
   } finally {
     f.close();
+    trace.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
 
