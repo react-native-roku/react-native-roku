@@ -413,3 +413,60 @@ test("a screenshot checkpoint captures only settled focus and rechecks it before
   assert.equal(lost.status, "failed");
   assert.match(lost.failure, /Focus changed during tight-labels/);
 });
+
+test("the prerequisite runs before timing and the focus capture runs before the next key", async () => {
+  const device = simulatedDevice({
+    start: "card:0:0",
+    moves: { "card:0:0/Select": ["detail:play", 40], "detail:play/Back": ["card:0:0", 40] },
+  });
+  device.beforeKey = async ({ step }) => {
+    if (step.key === "Select") {
+      await device.sleep(500);
+      return { drained: true };
+    }
+  };
+  device.afterFocus = async ({ step, observedAt }) => {
+    assert.equal(observedAt, device.now());
+    await device.sleep(2000);
+    assert.equal(await device.focus(), step.observed);
+    return ["500.png", "2000.png"];
+  };
+  const first = await runJourney(
+    "open",
+    {
+      start: "card:0:0",
+      steps: [
+        { key: "Select", expect: "detail:play" },
+        { key: "Back", expect: "card:0:0" },
+      ],
+    },
+    device,
+  );
+  assert.equal(first.status, "passed");
+  assert.equal(first.steps[0].prerequisite.drained, true);
+  assert.ok(first.steps.every((step) => step.ms < 100 && step.focusCapture.length === 2));
+  assert.ok(device.marks[1].at - device.marks[0].at >= 2000);
+  assert.ok(device.marks[0].at >= 500);
+});
+
+test("a prerequisite that loses focus prohibits Select", async () => {
+  const device = simulatedDevice({ start: "card:0:0", moves: {} });
+  let sent = 0;
+  device.key = async () => {
+    sent++;
+  };
+  device.beforeKey = async () => {
+    device.focus = async () => "other-card";
+    return { drained: true };
+  };
+  const result = await runJourney(
+    "open",
+    {
+      start: "card:0:0",
+      steps: [{ key: "Select", expect: "detail:play" }],
+    },
+    device,
+  );
+  assert.match(result.failure, /Focus changed from card:0:0 to other-card/);
+  assert.equal(sent, 0);
+});

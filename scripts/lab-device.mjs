@@ -51,6 +51,7 @@ export async function runLabDevice({
   profile = "production",
   pollMs = labDefaults.pollMs,
   journeyTimeoutMs = labDefaults.journeyTimeoutMs,
+  journeyEvidence,
   dryRun = false,
   build = buildApp,
   root = repositoryRoot,
@@ -133,9 +134,26 @@ export async function runLabDevice({
       sleep,
       mark: (event) => marks.push(event),
     };
+    let evidenceContext;
+    if (journeyEvidence) {
+      const consoleLines = () =>
+        session.console.snapshot().timed.filter(({ t }) => t >= session.launchStartedAt);
+      evidenceContext = {
+        consoleLines,
+        focus: driver.focus,
+        screenshot: driver.screenshot,
+        now: driver.now,
+        sleep: driver.sleep,
+      };
+      if (journeyEvidence.beforeKey)
+        driver.beforeKey = (details) => journeyEvidence.beforeKey(details, evidenceContext);
+      if (journeyEvidence.afterFocus)
+        driver.afterFocus = (details) => journeyEvidence.afterFocus(details, evidenceContext);
+    }
     await session
       .step("run journeys", async () => {
         runStartedMs = Date.now();
+        if (journeyEvidence) options.journeyStartedEpochMs = runStartedMs;
         results = await runJourneys(document, names, driver, {
           pollMs,
           defaultTimeoutMs: journeyTimeoutMs,
@@ -145,6 +163,8 @@ export async function runLabDevice({
         const failed = results.filter((result) => result.status !== "passed");
         if (failed.length)
           throw Error(`${failed.map((result) => `${result.name}: ${result.failure}`).join("; ")}`);
+        if (journeyEvidence?.observeTailMs) await sleep(journeyEvidence.observeTailMs);
+        if (journeyEvidence?.afterRun) await journeyEvidence.afterRun(evidenceContext);
         return { journeys: results.length };
       })
       .catch(() => {});
