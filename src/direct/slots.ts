@@ -241,7 +241,18 @@ export function startBitmap(node: Element, slot: Slot) {
         return;
       }
       try {
-        node.scene.port.batch(() => node.scene.port.set(ref, key, field));
+        const { port } = node.scene;
+        if (mask) {
+          const { maskSize, maskOffset } = node.applied;
+          node.props.layout?.onMaskBitmap?.(image.width, image.height);
+          // Activate the bitmap with its current frame in the same native
+          // transaction, including the offset in an outer MaskGroup's space.
+          port.batch(() => {
+            if (maskSize !== undefined) port.set(ref, "maskSize", maskSize);
+            if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
+            port.set(ref, key, field);
+          });
+        } else port.batch(() => port.set(ref, key, field));
       } catch (error) {
         node.scene.releaseLease(lease);
         warnRasterFallback(slot.kind, error);
@@ -250,8 +261,7 @@ export function startBitmap(node: Element, slot: Slot) {
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
-      if (mask) node.props.layout?.onMaskBitmap?.(image.width, image.height);
-      else node.props.layout?.onRasterSource?.(image.uri);
+      if (!mask) node.props.layout?.onRasterSource?.(image.uri);
     },
     () => node.props.layout?.onRasterFailure?.(),
   ).catch((error) => {
