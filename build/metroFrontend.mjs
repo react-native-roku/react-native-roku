@@ -169,7 +169,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root, routerNavigation, defines },
+      { root, routerNavigation, defines, outputDirectory: dirname(outfile) },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(

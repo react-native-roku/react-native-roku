@@ -1,5 +1,5 @@
 import { RokuHostError, type SceneNodeRef, type SceneValue } from "../scene/sceneGraph.types";
-import { FontResources, type FontResourcesOptions } from "../layout/FontResources";
+import { FontResources, type FontEngine, type FontResourcesOptions } from "../layout/FontResources";
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { encodeBase64 } from "../services/base64";
@@ -167,6 +167,26 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
     const node = this.nodes.get(child.id);
     if (node) retire(node);
     super.remove(parent, child);
+  }
+  /** A custom Canvas factory registers its own physical fonts (for example,
+   * Skia). Drawing a direct Label needs that registration even though layout
+   * reads its advances from the application bundle. */
+  bindDrawingFontEngine(source: TextMetricProvider, engine: FontEngine): void {
+    if (source.observeLabelFont) return;
+    source.observeLabelFont = (ref) => {
+      const controller = new AbortController();
+      void Promise.resolve()
+        .then(() => {
+          if (!controller.signal.aborted) return engine.ready(ref, controller.signal);
+        })
+        .then(
+          () => {
+            if (!controller.signal.aborted) this.batch(() => {});
+          },
+          () => {},
+        );
+      return () => controller.abort();
+    };
   }
   fontDescription(ref: SceneNodeRef) {
     const font = this.nodes.get(ref.id);
@@ -493,10 +513,30 @@ export function createCanvasTextRaster(
   return new TextRasterCache({
     async mask(spec) {
       const style = { fontFamily: spec.fontFamily, fontSize: spec.fontSize / spec.scale };
-      const paint =
-        direct && text.fontAsset ? scene.retainBitmapFont(text.fontAsset(style)) : undefined;
+      let paint: ReturnType<CanvasSceneGraph["retainBitmapFont"]> | undefined;
+      let ref: SceneNodeRef | undefined;
       try {
-        const ref = paint ? undefined : text.font?.(style);
+        // Custom previews can construct their raster provider before the
+        // renderer mounts. A Label in direct mode has no prepared metric Font.
+        if (!direct) {
+          try {
+            ref = text.font?.(style);
+          } catch (error) {
+            if (
+              !error ||
+              typeof error !== "object" ||
+              !("code" in error) ||
+              error.code !== "C04_FONT_PENDING"
+            )
+              throw error;
+          }
+        }
+        if (!ref && text.fontAsset && scene.factory === browserFactory)
+          paint = scene.retainBitmapFont(text.fontAsset(style));
+        else if (!ref) {
+          await text.prepare(style);
+          ref = text.font?.(style);
+        }
         const family = paint
           ? (await paint.ready).family
           : ref && scene.fontDescription(ref).family;

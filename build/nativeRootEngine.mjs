@@ -1,11 +1,22 @@
+import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const plannedEntry = resolve(import.meta.dirname, "../src/react-native/nativeRootEngine");
 const directEntry = resolve(import.meta.dirname, "../src/direct/index.ts");
 
-export function nativeRootEngineModule(specifier, importer, defines) {
+const metricsEntry = resolve(import.meta.dirname, "../src/direct/bundledFontMetrics");
+
+export function nativeRootEngineModule(specifier, importer, defines, outputDirectory) {
+  if (defines?.__RNR_EXPERIMENT_DIRECT_COMMIT__ !== "true") return;
   if (
-    defines?.__RNR_EXPERIMENT_DIRECT_COMMIT__ === "true" &&
+    specifier.endsWith("/bundledFontMetrics") &&
+    outputDirectory &&
+    resolve(dirname(importer), specifier) === metricsEntry
+  ) {
+    const module = resolve(outputDirectory, "fonts/packaged-advances.js");
+    if (existsSync(module)) return module;
+  }
+  if (
     specifier.endsWith("/nativeRootEngine") &&
     resolve(dirname(importer), specifier) === plannedEntry
   )
@@ -23,9 +34,14 @@ export const nativeRootEnginePlugin = {
       !options.dropLabels?.includes("RNR_DIRECT")
     )
       options.dropLabels = [...(options.dropLabels ?? []), "RNR_DIRECT"];
-    build.onResolve({ filter: /\/nativeRootEngine$/ }, ({ path, importer }) => {
-      const selected = nativeRootEngineModule(path, importer, build.initialOptions.define);
-      return selected ? { path: selected } : undefined;
-    });
+    const directory = options.outdir ?? (options.outfile && dirname(options.outfile));
+    const outputDirectory = directory && resolve(options.absWorkingDir ?? process.cwd(), directory);
+    build.onResolve(
+      { filter: /\/(nativeRootEngine|bundledFontMetrics)$/ },
+      ({ path, importer }) => {
+        const selected = nativeRootEngineModule(path, importer, options.define, outputDirectory);
+        return selected ? { path: selected } : undefined;
+      },
+    );
   },
 };

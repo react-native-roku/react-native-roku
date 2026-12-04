@@ -1,4 +1,6 @@
 import { readFontTables, characterMap } from "./openType.mjs";
+import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
+import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -279,6 +281,7 @@ export function prepareRokuFontAssets({
   variants = [],
   outputDirectory,
   filePrefix = "font",
+  emitMetrics = environmentPerformanceOptions().experiments.includes("direct-commit"),
 }) {
   variants ??= [];
   requireValue(
@@ -325,8 +328,14 @@ export function prepareRokuFontAssets({
     writeFileSync(path, bytes);
     return { ...face, path, sha256: hash(bytes) };
   });
+  const paths = Object.fromEntries(prepared.map((face) => [face.family, face.path]));
+  if (emitMetrics)
+    writeFileSync(
+      resolve(outputDirectory, "packaged-advances.js"),
+      "export default " + JSON.stringify(packagedFontMetrics(paths)) + ";\n",
+    );
   return {
-    assets: Object.fromEntries(prepared.map((face) => [face.family, face.path])),
+    assets: paths,
     families: preparedFamilies,
     faces: prepared,
   };

@@ -1,3 +1,4 @@
+import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostPropsEquality";
@@ -114,7 +115,11 @@ export class DirectScene {
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
-    this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
+    this.fonts = new DirectFonts(
+      options.text,
+      port,
+      options.packagedFontMetrics ?? bundledFontMetrics,
+    );
     if (density && density !== 1) {
       this.display = displayText(this.fonts, density);
       this.rasterDisplay = options.uiResolution ?? {

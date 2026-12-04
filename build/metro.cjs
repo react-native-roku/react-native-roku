@@ -35,7 +35,7 @@ exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBab
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(
   config,
-  { root = config.projectRoot ?? process.cwd(), routerNavigation, defines } = {},
+  { root = config.projectRoot ?? process.cwd(), routerNavigation, defines, outputDirectory } = {},
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
@@ -69,7 +69,12 @@ exports.withRoku = function withRoku(
       },
       resolveRequest(context, name, platform) {
         if (platform === "roku") {
-          const engine = nativeRootEngineModule(name, context.originModulePath, defines);
+          const engine = nativeRootEngineModule(
+            name,
+            context.originModulePath,
+            defines,
+            outputDirectory,
+          );
           if (engine) return { type: "sourceFile", filePath: engine };
           // The app's own Roku version of a package (roku.config.json "modules").
           const own = ownModules.get(name);

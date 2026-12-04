@@ -600,6 +600,7 @@ export async function prepareRokuProject(
     variants: config.fonts.variants,
     families: config.fonts.families,
     outputDirectory: resolve(generated, "fonts"),
+    emitMetrics: false, // The package mount also includes icon faces discovered during bundling.
   });
   const writeFontAssets = () => {
     const assets = Object.entries(preparedFonts.assets);
@@ -740,6 +741,7 @@ export async function prepareRokuProject(
       variants: [],
       families: {},
       outputDirectory: resolve(generated, "fonts-icons"),
+      emitMetrics: false,
       filePrefix: "icon-font",
     });
     preparedFonts = {

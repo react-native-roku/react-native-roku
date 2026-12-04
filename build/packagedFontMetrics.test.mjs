@@ -4,7 +4,8 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { deriveTabularFont } from "./fontVariants.mjs";
+import { nativeRootEngineModule } from "./nativeRootEngine.mjs";
+import { prepareRokuFontAssets, deriveTabularFont } from "./fontVariants.mjs";
 import { extractFontMetrics, packagedFontMetrics } from "./packagedFontMetrics.mjs";
 
 const require = createRequire(import.meta.url);
@@ -36,4 +37,30 @@ test("keeps readable faces and aliases when a sibling has no usable table", (t) 
   const faces = packagedFontMetrics({ Body: path, Alternate: path, Invalid: invalid });
   assert.deepEqual(Object.keys(faces), ["Body", "Alternate"]);
   assert.equal(faces.Body, faces.Alternate);
+});
+
+test("links the custom frontend to its own staged physical advances only in a direct build", async (t) => {
+  const output = mkdtempSync(join(tmpdir(), "rnr-custom-fonts-"));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  const importer = new URL("../src/direct/scene.ts", import.meta.url).pathname;
+  const specifier = "./bundledFontMetrics";
+  const defines = { __RNR_EXPERIMENT_DIRECT_COMMIT__: "true" };
+  assert.equal(nativeRootEngineModule(specifier, importer, defines, output), undefined);
+  const fonts = prepareRokuFontAssets({
+    assets: { Body: path },
+    variants: ["tabular-nums"],
+    outputDirectory: join(output, "fonts"),
+    emitMetrics: true,
+  });
+  const linked = nativeRootEngineModule(specifier, importer, defines, output);
+  assert.equal(linked, join(output, "fonts/packaged-advances.js"));
+  const { default: faces } = await import(linked);
+  assert.deepEqual(Object.keys(faces), Object.keys(fonts.assets));
+  for (const [family, file] of Object.entries(fonts.assets))
+    assert.deepEqual(faces[family], extractFontMetrics(readFileSync(file)));
+  assert.equal(nativeRootEngineModule(specifier, importer, {}, output), undefined);
+  assert.equal(
+    nativeRootEngineModule(specifier, join(output, "other.ts"), defines, output),
+    undefined,
+  );
 });
