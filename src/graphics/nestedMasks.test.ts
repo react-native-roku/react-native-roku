@@ -2,9 +2,11 @@ import { createElement, createRef, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "../react-native/createNativeRoot";
+import { createDirectRoot } from "../direct/root";
 import { View } from "../react-native/primitives";
 import { ScrollView, type ScrollViewHandle } from "../react-native/scrollView";
 import type { roundedMask } from "./surfaces";
+import type { TextRasterLease } from "./textRaster.types";
 
 // Roku places the mask of a MaskGroup nested in another MaskGroup from the
 // outermost one's origin (OS 16, Roku Ultra). A Player profile card (a
@@ -50,6 +52,93 @@ const card = (avatarStyle: Record<string, unknown> = {}, between?: Record<string
 };
 
 describe("nested rounded clipping", () => {
+  it.each([
+    { mode: "1080p", outerWidth: 112, outerHeight: 148, avatarSize: 72 },
+    { mode: "720p", outerWidth: 75, outerHeight: 99, avatarSize: 48 },
+  ])(
+    "activates a queued avatar mask with its frame at $mode",
+    async ({ mode, outerWidth, outerHeight, avatarSize }) => {
+      vi.useFakeTimers();
+      vi.stubGlobal("__RNR_EXPERIMENT_DIRECT_COMMIT__", true);
+      const scene = new RecordingSceneGraph();
+      const reply = new Map<number, () => void>();
+      const acquirePixels = vi.fn(
+        (mask: ReturnType<typeof roundedMask>) =>
+          new Promise<TextRasterLease>((resolve) => {
+            reply.set(mask.width, () =>
+              resolve({
+                image: {
+                  uri: "fixture:/" + mask.key,
+                  width: mask.width,
+                  height: mask.height,
+                  inset: 0,
+                },
+                release() {},
+              }),
+            );
+          }),
+      );
+      const root = createDirectRoot(scene, {
+        text,
+        viewport: { width: 1920, height: 1080 },
+        uiResolution:
+          mode === "1080p"
+            ? undefined
+            : {
+                width: 1280,
+                height: 720,
+                scale: 2 / 3,
+                pixelScale: [2 / 3, 2 / 3],
+                offset: [0, 0],
+              },
+        graphics: { effects: true, composedMasks: true },
+        textRaster: { acquire: vi.fn(), acquirePixels, dispose() {} },
+      });
+      try {
+        root.render(card());
+        await root.whenCommitted();
+        const [outer, inner] = [...scene.nodes.values()].filter(
+          (node) => node.type === "maskGroup",
+        );
+        const gate = inner.children[0];
+        const child = gate.children[0];
+        reply.get(outerWidth)!();
+        await vi.advanceTimersByTimeAsync(1);
+        root.runSync(() => {
+          scene.emit(outer, "maskBitmapWidth", outerWidth);
+          scene.emit(outer, "maskBitmapHeight", outerHeight);
+        });
+        await vi.advanceTimersByTimeAsync(1700);
+        expect(gate.fields.visible).toBe(false);
+        expect(inner.fields.maskUri).toBeUndefined();
+        const offset = inner.fields.maskOffset;
+        const before = scene.operations.length;
+        reply.get(avatarSize)!();
+        await vi.advanceTimersByTimeAsync(1);
+        const activation = scene.operations.slice(before).filter((op) => op.node === inner.id);
+        expect(activation).toEqual([
+          expect.objectContaining({ field: "maskSize", value: [72, 72] }),
+          expect.objectContaining({ field: "maskOffset", value: offset }),
+          expect.objectContaining({
+            field: "maskUri",
+            value: expect.stringContaining("rounded-mask"),
+          }),
+        ]);
+        root.runSync(() => {
+          scene.emit(inner, "maskBitmapWidth", avatarSize);
+          scene.emit(inner, "maskBitmapHeight", avatarSize);
+        });
+        await root.whenCommitted();
+        expect(gate.fields.visible).toBe(true);
+        expect(gate.children[0]).toBe(child);
+      } finally {
+        root.unmount();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("places a nested composed mask from the outermost mask's origin", async () => {
     const f = composedFixture();
     try {
