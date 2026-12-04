@@ -1,4 +1,4 @@
-import type { ImageSource } from "react-native-roku/image";
+import type { ImageSourcePropType } from "react-native-roku/image";
 import poster0 from "./assets/poster-0.png";
 import poster1 from "./assets/poster-1.png";
 import poster2 from "./assets/poster-2.png";
@@ -25,10 +25,14 @@ export type Item = {
   readonly title: string;
   readonly subtitle: string;
   readonly synopsis: string;
-  readonly art: ImageSource;
-  readonly backdrop: ImageSource;
+  readonly art: ImageSourcePropType;
+  readonly backdrop: ImageSourcePropType;
 };
-export type Person = { readonly name: string; readonly role: string; readonly avatar: ImageSource };
+export type Person = {
+  readonly name: string;
+  readonly role: string;
+  readonly avatar: ImageSourcePropType;
+};
 
 const posters = [poster0, poster1, poster2, poster3, poster4, poster5, poster6, poster7];
 const backdrops = [backdrop0, backdrop1, backdrop2];
