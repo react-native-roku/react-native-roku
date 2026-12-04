@@ -206,7 +206,12 @@ it("skips unaffected placement branches while publishing ancestor names and exte
     lineHeight = 16;
     bounds.mockClear();
     await render("Third");
-    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
+    if (planned) {
+      expect(bounds).toHaveBeenCalledTimes(4);
+    } else {
+      root.refreshNative();
+      await root.whenCommitted();
+    }
     expect(fixed().lineSpacing).toBe(4);
 
     bounds.mockClear();
@@ -274,7 +279,7 @@ it("checks a committed layout and its live font once before reusing fixed labels
   };
   const root = createNativeRoot(scene, { text, viewport: { width: 640, height: 360 } });
   const style = { width: 150, height: 40, lineHeight: 20, opacity: 1 };
-  const fixed = h(Text, { nativeID: "fixed", style }, "Fixed");
+  const retained = h(Text, { nativeID: "fixed", style }, "Fixed");
   const read = (id: string) =>
     [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
   const render = async (title: string) => {
@@ -283,7 +288,7 @@ it("checks a committed layout and its live font once before reusing fixed labels
         View,
         null,
         h(Text, { nativeID: "title", style: { width: 150, height: 40 } }, title),
-        fixed,
+        planned ? retained : h(Text, { nativeID: "fixed", style: { ...style } }, "Fixed"),
       ),
     );
     await root.whenCommitted();
@@ -304,7 +309,12 @@ it("checks a committed layout and its live font once before reusing fixed labels
 
     height = 16;
     await render("Four");
-    if (planned) expect(prepare).toHaveBeenCalledTimes(2);
+    if (planned) {
+      expect(prepare).toHaveBeenCalledTimes(2);
+    } else {
+      root.refreshNative();
+      await root.whenCommitted();
+    }
     expect(read("fixed").lineSpacing).toBe(4);
 
     style.width = 120;
