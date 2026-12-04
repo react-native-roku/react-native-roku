@@ -42,6 +42,7 @@ try {
     join(scratch, "package.json"),
     JSON.stringify({ name: "tv-reference-custom-mount", private: true, type: "module" }),
   );
+  mkdirSync(join(scratch, "node_modules"), { recursive: true });
   symlinkSync(resolve(root, "../../.."), join(scratch, "node_modules/react-native-roku"), "dir");
   const tooling = sdkToolchain.toolchainDirectory(root, "@roku-sdk/tooling");
   execFileSync(process.execPath, [join(tooling, "bin/rk.mjs"), ...rokuSdkBuildArguments()], {
