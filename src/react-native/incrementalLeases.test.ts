@@ -6,6 +6,8 @@ import {
   type ScreenProps,
 } from "./incrementalCommit.fixture";
 
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
+
 type Fixture = ReturnType<typeof screenFixture>;
 
 /** Every bitmap a node shows is held, and every held bitmap is shown. */
@@ -13,7 +15,7 @@ function expectBalanced(f: Fixture) {
   let shown = 0;
   for (const node of f.scene.nodes.values())
     for (const field of ["uri", "maskUri"] as const) {
-      const uri = node.fields[field];
+      const uri = field === "uri" ? recordedBitmapUri(node) : node.fields.maskUri;
       if (!f.rasters.isProvided(uri)) continue;
       shown++;
       expect(f.rasters.isReleased(uri), `${node.type} ${String(node.fields.id)} ${field}`).toBe(

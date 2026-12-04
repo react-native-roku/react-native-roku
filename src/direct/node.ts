@@ -24,6 +24,7 @@ export interface TextChild {
 }
 export interface FieldChange {
   key: string;
+  reference?: Element;
   value: SceneValue;
   remove: boolean;
 }
@@ -62,6 +63,10 @@ export class Element implements SceneTreeElement {
       text: runs.map((run) => run.text).join(""),
     });
   }
+  compact?: import("./compactPaint").PaintResources;
+  relativeMasks?: Set<Element>;
+  maskPath?: Element[];
+  maskShape?: readonly number[];
   fallbackStyle?: LayoutStyle;
   systemFit?: import("./slots").SystemFit;
   wantedFont?: SharedFont;
@@ -92,11 +97,9 @@ export class Element implements SceneTreeElement {
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
     this.nativeType =
-      type === "maskGroup"
-        ? "group"
-        : props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
-          ? "label"
-          : type;
+      props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
+        ? "label"
+        : type;
     if (this.nativeType === "label") {
       if (type === "label") this.labelView = this;
       else this.labelView = Object.assign(Object.create(this), { type: "label" });

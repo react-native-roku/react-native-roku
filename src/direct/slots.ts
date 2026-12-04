@@ -1,4 +1,5 @@
 import { acquireRaster, warnRasterFallback } from "../graphics/acquireRaster";
+import { roundedMask } from "../graphics/surfaces";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { fitSystemLabels, type SystemLabelPaint } from "../react-native/root/systemLabel";
@@ -95,9 +96,10 @@ export function startSystemFit(node: Element, fit: SystemFit) {
 }
 
 interface Slot {
+  readonly kind: "text" | "mask";
   readonly width: number;
   readonly height: number;
-  readonly revision: number;
+  readonly input: unknown;
   readonly run?: () => Promise<TextRasterLease>;
   started?: boolean;
   lease?: TextRasterLease;
@@ -120,28 +122,42 @@ export function retireBitmap(node: Element) {
 }
 
 export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
+  const layout = node.props.layout!;
   const provider = node.scene.options.textRaster;
   const { width, height } = node.rect!;
+  const mask = !!layout.composedMask;
+  const kind = mask ? "mask" : "text";
   if (width <= 0 || height <= 0) {
     retireBitmap(node);
     return;
   }
   let slot = node.bitmap;
+  // For a mask, readiness-only React updates preserve the shape. The key is
+  // generated only on changed dimensions or changed resolved radii.
+  const input = mask ? node.maskShape : node.rasterRevision;
   if (
     !slot ||
     slot.width !== width ||
     slot.height !== height ||
-    slot.revision !== node.rasterRevision
+    slot.input !== input ||
+    slot.kind !== kind
   ) {
     retireBitmap(node);
-    const run =
-      provider && node.scene.port.createBitmapLabel && !node.scene.options.text.usesSystemFont?.()
-        ? textRequest(node, width, height)
-        : undefined;
-    slot = node.bitmap = { width, height, revision: node.rasterRevision, run };
+    let run: Slot["run"];
+    if (mask && provider?.acquirePixels)
+      run = () => provider.acquirePixels!(roundedMask(layout.radiusStyle!, width, height));
+    else if (
+      !mask &&
+      provider &&
+      node.scene.port.createBitmapLabel &&
+      !node.scene.options.text.usesSystemFont?.()
+    )
+      run = textRequest(node, width, height);
+    slot = node.bitmap = { kind, width, height, input, run };
   }
-  if (slot.field) fields.rnrBitmap = slot.field;
-  else if ("rnrBitmap" in node.applied) fields.rnrBitmap = emptyBitmap;
+  const key = mask ? "maskUri" : "rnrBitmap";
+  if (slot.field) fields[key] = slot.field;
+  else if (key in node.applied) fields[key] = mask ? "" : emptyBitmap;
 }
 
 const emptyBitmap = Object.freeze({});
@@ -174,17 +190,20 @@ export function startBitmap(node: Element, slot: Slot) {
   // fallback between field preparation and the end of this batch.
   if (
     !slot.run ||
-    (typeof node.applied.font === "string" && node.scene.options.text.usesSystemFont?.())
+    (slot.kind === "text" &&
+      typeof node.applied.font === "string" &&
+      node.scene.options.text.usesSystemFont?.())
   ) {
     // Let the owning component reveal its ordinary fallback after the commit.
     queueMicrotask(() => {
       if (!current()) return;
+      if (slot.kind === "mask") warnRasterFallback("mask");
       node.props.layout?.onRasterFailure?.();
     });
     return;
   }
   void acquireRaster(
-    "text",
+    slot.kind,
     slot.run,
     current,
     (lease) => {
@@ -193,29 +212,34 @@ export function startBitmap(node: Element, slot: Slot) {
         return;
       }
       const image = lease.image;
-      const field = {
-        uri: image.uri,
-        width: image.width,
-        height: image.height,
-        x: (image.offsetX ?? 0) - image.inset,
-        y: -image.inset,
-      };
+      const mask = slot.kind === "mask";
+      const key = mask ? "maskUri" : "rnrBitmap";
+      const field = mask
+        ? image.uri
+        : {
+            uri: image.uri,
+            width: image.width,
+            height: image.height,
+            x: (image.offsetX ?? 0) - image.inset,
+            y: -image.inset,
+          };
       try {
-        node.scene.port.batch(() => node.scene.port.set(ref, "rnrBitmap", field));
+        node.scene.port.batch(() => node.scene.port.set(ref, key, field));
       } catch (error) {
         node.scene.releaseLease(lease);
-        warnRasterFallback("text", error);
+        warnRasterFallback(slot.kind, error);
         node.props.layout?.onRasterFailure?.();
         return;
       }
       slot.lease = lease;
-      slot.field = node.applied.rnrBitmap = field;
-      node.props.layout?.onRasterSource?.(image.uri);
+      slot.field = node.applied[key] = field;
+      if (mask) node.props.layout?.onMaskBitmap?.(image.width, image.height);
+      else node.props.layout?.onRasterSource?.(image.uri);
     },
     () => node.props.layout?.onRasterFailure?.(),
   ).catch((error) => {
     if (!current()) return;
-    warnRasterFallback("text", error);
+    warnRasterFallback(slot.kind, error);
     node.scene.options.onError?.(error, "recoverable");
   });
 }

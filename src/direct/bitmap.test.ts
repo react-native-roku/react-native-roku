@@ -113,6 +113,46 @@ it("keeps a pending bitmap across presentation changes and supersedes it when it
   root.unmount();
 });
 
+it("releases a late mask after its owner switches to unmasked paint", async () => {
+  const port = new RecordingSceneGraph();
+  let finish!: (image: TextRasterLease) => void;
+  const scene = new DirectScene(port, {
+    viewport: { width: 48, height: 48 },
+    text: metrics,
+    textRaster: {
+      acquire: vi.fn(),
+      acquirePixels: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      dispose() {},
+    },
+  });
+  const root = createDirectReconciler(scene);
+  const onMaskBitmap = vi.fn();
+  const render = (composedMask: boolean) =>
+    root.render(
+      h("maskGroup", {
+        layout: {
+          style: { width: 40, height: 40 },
+          radiusStyle: { borderRadius: 4 },
+          composedMask,
+          onMaskBitmap,
+        },
+      }),
+    );
+  render(true);
+  render(false);
+  const stale = bitmap("tmp:/mask");
+  port.operations.length = 0;
+  finish(stale);
+  await Promise.resolve();
+  expect(port.operations).toEqual([]);
+  expect(onMaskBitmap).not.toHaveBeenCalled();
+  expect(stale.release).toHaveBeenCalledTimes(1);
+  root.unmount();
+});
+
 it("sizes a mixed bitmap by the fonts in every run and reuses those runs until their ink changes", async () => {
   const port = new RecordingSceneGraph();
   const acquireInline = vi.fn(async () => bitmap("tmp:/mixed"));
@@ -188,6 +228,34 @@ it("releases a refused native bitmap write and keeps the foreground label usable
   } finally {
     root.unmount();
   }
+});
+
+it("updates nested mask coordinates when their containing branch is moved between owners", () => {
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { viewport: { width: 150, height: 90 }, text: metrics });
+  const box = { width: 40, height: 30 };
+  const outer = scene.create("maskGroup", { layout: { style: box } });
+  const branch = scene.create("group", {
+    layout: { style: { ...box, transform: [{ translateX: 20 }] } },
+  });
+  const mask = scene.create("maskGroup", {
+    layout: { style: box, composedMask: true, radiusStyle: { borderRadius: 4 } },
+  });
+  scene.insert(scene.root, outer);
+  scene.insert(outer, branch);
+  scene.insert(branch, mask);
+  scene.flush();
+  const recorded = port.nodes.get(mask.ref!.id)!;
+  expect(recorded.fields.maskOffset).toEqual([20, 0]);
+  scene.insert(scene.root, branch);
+  scene.flush();
+  expect(recorded.fields.maskOffset).toEqual([0, 0]);
+  scene.insert(outer, branch);
+  scene.flush();
+  expect(recorded.fields.maskOffset).toEqual([20, 0]);
+  scene.remove(scene.root, outer);
+  scene.flush();
+  expect(port.nodes.size).toBe(1);
 });
 
 it.each(["resolved", "rejected"] as const)(

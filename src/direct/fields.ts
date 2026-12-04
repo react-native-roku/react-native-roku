@@ -6,9 +6,10 @@ import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
 import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
 import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
-import type { LayoutRect } from "../layout/flexLayout";
-import { resolveReferences } from "../renderer/sceneElements";
-import { type Element, type FieldChange, emptyStyle } from "./node";
+import { PaintResources } from "./compactPaint";
+import { surfaceFields } from "./surfaces";
+import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
+import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
 export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
   const props = node.props.layout;
@@ -52,22 +53,6 @@ export function setStyle(node: Element) {
     node.fallbackStyle = Object.assign({}, style, { letterSpacing: 0 });
     node.style = node.props.layout?.textRaster ? style : node.fallbackStyle;
   } else node.style = style;
-}
-
-export function paintRect(node: Element, owner: LayoutRect): LayoutRect {
-  const props = node.props.layout;
-  if (props?.vectorRect) return props.vectorRect;
-  const edge = props?.decoration;
-  const horizontal = edge === "Top" || edge === "Bottom";
-  const vertical = edge === "Left" || edge === "Right";
-  const thickness = Math.min(props?.thickness ?? 0, horizontal ? owner.height : owner.width);
-  const border = edge === "surface" ? (props?.border ?? 0) : 0;
-  return {
-    x: edge === "Right" ? owner.width - thickness : border,
-    y: edge === "Bottom" ? owner.height - thickness : border,
-    width: vertical ? thickness : Math.max(0, owner.width - 2 * border),
-    height: horizontal ? thickness : Math.max(0, owner.height - 2 * border),
-  };
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -132,8 +117,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   }
   if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
     prepareSystemFit(node, geometry);
-  if (props?.textRaster) prepareBitmap(node, geometry);
+  if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)
+    surfaceFields(node, geometry);
+  if (props?.textRaster || props?.composedMask) prepareBitmap(node, geometry);
   else if (node.bitmap) retireBitmap(node);
+  if (props?.compactPaint)
+    node.scene.writes += (node.compact ??= new PaintResources()).prepare(
+      node,
+      props.compactPaint,
+      geometry,
+    );
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   for (let pass = 0; pass < 2; pass++) {
@@ -147,13 +140,20 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
           ["uri", "loadDisplayMode", "loadWidth", "loadHeight"].includes(key)
         )
           continue;
-        if (node.type === "maskGroup" && key.startsWith("mask")) continue;
       }
       const value = source[key],
         before = node.applied[key];
       if (Object.is(before, value)) continue;
       let snapshot = value;
       if (value && typeof value === "object") {
+        if (pass === 1 || key === "effect" || key === "content") {
+          const handle = sceneReferences.get(value);
+          const target = handle && !handle.nativeRef && nodeForHandle.get(handle);
+          if (target && target.attached && target.scene === node.scene) {
+            changes.push({ key, value: null, remove: false, reference: target });
+            continue;
+          }
+        }
         // Layout owns its numeric geometry vectors, while authored values
         // and resource references need a detached snapshot for mutable props.
         if (

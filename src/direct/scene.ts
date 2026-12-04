@@ -6,7 +6,14 @@ import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue } from "../layout/layoutReuse";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
-import { fieldsFor, measureLabel, paintRect, setStyle, syncEvents } from "./fields";
+import { fieldsFor, measureLabel, setStyle, syncEvents } from "./fields";
+import {
+  paintRect,
+  invalidateMasks,
+  registerMask,
+  unregisterMask,
+  reparentMasks,
+} from "./surfaces";
 import { startBitmap, retireBitmap, startSystemFit } from "./slots";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
@@ -61,6 +68,7 @@ export class DirectScene {
   private readonly removed: Element[] = [];
   private readonly layoutOrders: Element[] = [];
   private readonly orders: { parent: Element; node: Element; before?: Element }[] = [];
+  private readonly creating: Element[] = [];
   private readonly retiring: Element[] = [];
   visits = 0;
   writes = 0;
@@ -142,7 +150,14 @@ export class DirectScene {
     else parent.children.splice(at, 0, child);
     child.parent = parent;
     if (parent.labelView || !parent.attached) this.ownerOfText(parent);
-    else this.mark(parent, ORDER);
+    else
+      this.mark(
+        parent,
+        ORDER |
+          (child.kind === "element" && (child.type === "effect" || child.type === "contentNode")
+            ? FIELDS
+            : 0),
+      );
   }
   remove(parent: Element, child: Child) {
     const index = parent.children.indexOf(child);
@@ -151,7 +166,14 @@ export class DirectScene {
     child.parent = undefined;
     if (child.kind === "element" && child.attached) this.removed.push(child);
     if (parent.labelView || !parent.attached) this.ownerOfText(parent);
-    else this.mark(parent, ORDER);
+    else
+      this.mark(
+        parent,
+        ORDER |
+          (child.kind === "element" && (child.type === "effect" || child.type === "contentNode")
+            ? FIELDS
+            : 0),
+      );
   }
   textChanged(parent?: Element) {
     if (parent) this.ownerOfText(parent);
@@ -172,6 +194,16 @@ export class DirectScene {
         metricKeys.some(
           (key) => !sameCapturedValue(props.layout?.style?.[key], node.styleCapture?.values[key]),
         ));
+    if (
+      node.relativeMasks &&
+      (!sameCapturedValue(props.layout?.style?.transform, node.styleCapture?.values.transform) ||
+        !sameCapturedValue(
+          props.layout?.style?.transformOrigin,
+          node.styleCapture?.values.transformOrigin,
+        ) ||
+        !sameCapturedValue(old.layout?.scrollTranslation, props.layout?.scrollTranslation))
+    )
+      invalidateMasks(node);
     if (
       props.layout?.textRaster &&
       !textChanged &&
@@ -200,12 +232,14 @@ export class DirectScene {
     }
     if (node.attached) {
       if (node.nativeParent !== parent) {
+        if (node.nativeParent) reparentMasks(node);
         if (!node.layout) (owner.paintChildren ??= new Set()).add(node);
         this.mark(node, FIELDS);
       }
       return;
     }
     node.attached = true;
+    if (node.type === "maskGroup") registerMask(node);
     const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);
@@ -266,6 +300,7 @@ export class DirectScene {
   }
   private detach(node: Element) {
     retireBitmap(node);
+    if (node.maskPath) unregisterMask(node);
     node.attached = false;
     for (const child of node.children)
       if (child.kind === "element" && child.attached) this.detach(child);
@@ -301,7 +336,7 @@ export class DirectScene {
     RNR_PERF: this.trace("commit-start");
     const solves = this.layout.calculations,
       measures = this.layout.measures;
-    this.orders.length = 0;
+    this.orders.length = this.creating.length = 0;
     for (const node of this.removed) if (!node.parent && node.attached) this.detach(node);
     for (const node of this.dirty) {
       if (!node.attached) continue;
@@ -334,6 +369,7 @@ export class DirectScene {
       if (rect.width !== node.rect?.width || rect.height !== node.rect?.height) {
         if (node.paintChildren) for (const child of node.paintChildren) this.mark(child, FIELDS);
       }
+      if (node.relativeMasks) invalidateMasks(node);
       node.rect = rect;
       if (node !== this.root) this.mark(node, FIELDS);
     }
@@ -346,7 +382,10 @@ export class DirectScene {
       if (!node.layout && node.layoutOwner?.rect)
         node.rect = paintRect(node, node.layoutOwner.rect);
       if (!node.rect) continue;
-      if (!node.ref && node.parent) this.mark(node.parent, ORDER);
+      if (!node.ref && node.parent) {
+        this.mark(node.parent, ORDER);
+        this.creating.push(node);
+      }
       node.pendingFields = fieldsFor(node, this.fonts);
       this.writes += node.pendingFields.length;
     }
@@ -390,15 +429,27 @@ export class DirectScene {
   }
 
   private issue() {
-    for (const node of this.dirty) {
-      if (!node.attached || node === this.root || !node.rect) continue;
-      node.ref ??=
+    for (const node of this.creating) {
+      node.ref =
         node.props.layout?.textRaster && this.port.createBitmapLabel
           ? this.port.createBitmapLabel()
           : this.port.create(node.nativeType);
+      // Allocate each physical corner chain together before a descendant claims
+      // its first MaskGroup. Native creation order preserves nested clip ownership.
+      if (node.compact && node.props.layout?.compactPaint)
+        node.compact.allocate(node, node.props.layout.compactPaint);
+    }
+    for (const node of this.dirty) {
+      if (!node.attached || node === this.root || !node.ref) continue;
       if (node.props.events !== node.lastEvents) syncEvents(node);
+      if (node.compact && node.props.layout?.compactPaint)
+        node.compact.issue(node, node.props.layout.compactPaint);
+      else if (node.compact) {
+        node.compact.removeLeafPaint(node);
+        node.compact = undefined;
+      }
       for (const change of node.pendingFields ?? []) {
-        let value = change.value;
+        let value = change.reference?.ref ?? change.value;
         if (change.key === "font" && node.wantedFont)
           value = this.fonts.writeDrawingFont(node, node.wantedFont);
         else this.port.set(node.ref, change.key, value);
@@ -409,7 +460,7 @@ export class DirectScene {
     }
     for (const { parent, node, before } of this.orders) {
       if (!node.ref || !parent.ref) continue;
-      this.port.insert(parent.ref, node.ref, before?.ref ?? undefined);
+      this.port.insert(parent.compact?.content ?? parent.ref, node.ref, before?.ref ?? undefined);
       node.nativeParent = parent;
     }
     for (const parent of this.dirty)
@@ -418,12 +469,13 @@ export class DirectScene {
       });
     this.beforeRemoval?.();
     for (const node of this.retiring) {
+      node.compact?.retire();
       for (const unsub of node.subscriptions?.values() ?? []) unsub();
       node.subscriptions?.clear();
     }
     for (const node of this.removed)
       if (!node.attached && node.nativeParent?.ref && node.ref) {
-        this.port.remove(node.nativeParent.ref, node.ref);
+        this.port.remove(node.nativeParent.compact?.content ?? node.nativeParent.ref, node.ref);
         node.nativeParent = undefined;
       }
     for (const node of this.retiring) {
