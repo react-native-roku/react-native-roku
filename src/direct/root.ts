@@ -3,7 +3,11 @@ import { createFocusRequests } from "../react-native/root/focusRequests";
 import { NativeOverrides } from "../react-native/root/nativeOverrides";
 import { Announcer, systemAllowsInput } from "../react-native/root/announcer";
 import { presentScrollLayers } from "../react-native/root/scrollPresentation";
-import { contentExtent } from "../react-native/root/scrollPlans";
+import {
+  contentExtent,
+  nestedMaskShifts,
+  type ScrollAlignment,
+} from "../react-native/root/scrollPlans";
 import { bindNativeEnvironment } from "../react-native/environment";
 import { NativeHostContext, type NativeHostContextValue } from "../react-native/nativeHostContext";
 import { dispatchNativeFocus } from "../react-native/focusEvents";
@@ -14,8 +18,11 @@ import { RetryableCleanup } from "../react-native/root/disposal";
 import type { CreateNativeRoot } from "./engine.types";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
+import { DirectFocusPresentation, directTitle } from "./focusPresentation";
 import { preparedSpatialFocus } from "./spatialFocus";
+import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectPlacements } from "./placements";
+import { hintTitleNotPresented } from "../react-native/root/focusHints";
 import { nodeForHandle, type Element } from "./node";
 import { withLabelShadows } from "../renderer/labelShadows";
 import { fieldWriters } from "../renderer/fieldWriter";
@@ -44,7 +51,33 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     root: () => root,
     whenCommitted: root.whenCommitted,
     preparedSpatialFocus: preparedSpatialFocus(),
-    presentedLabel: () => undefined,
+    focusCandidates: committed.focusCandidates.bind(committed),
+    recoveryCandidate: committed.recoveryCandidate.bind(committed),
+    submitReturn: (target, writes, hold) => previews.submit(writes, target, hold, true),
+    watchTitle(target) {
+      scene.beforeIssue = target
+        ? (nodes) => {
+            if (options.input?.focusedID !== target) return;
+            scene.beforeIssue = undefined;
+            for (const node of nodes) {
+              const id = node.props.layout?.id;
+              if (!id || node.type !== "label" || typeof node.applied.text !== "string") continue;
+              if (
+                node.pendingFields?.some(
+                  (change) =>
+                    change.key === "text" &&
+                    typeof change.value === "string" &&
+                    change.value !== node.applied.text,
+                )
+              ) {
+                hintTitleNotPresented(id, target);
+                return;
+              }
+            }
+          }
+        : undefined;
+    },
+    presentedLabel: (walk, id) => directTitle(committed, walk, id),
     paint: {
       get settled() {
         return !scene.commitPending;
@@ -83,7 +116,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       });
     lab?.();
   };
-  const write = (node: Element, key: string, value: SceneValue) => {
+  const write = (node: FieldTarget, key: string, value: SceneValue) => {
     if (!node.ref || Object.is(value, node.applied[key])) return;
     port.set(node.ref, key, value);
     node.applied[key] = value;
@@ -97,18 +130,31 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       key === "scaleRotateCenter" ||
       key === "focusable"
     )
-      committed.presentationChanged(node);
+      committed.presentationChanged(node instanceof CornerMask ? node.owner : node);
   };
+  const previews = new DirectFocusPresentation(
+    scene,
+    () => !lifetime.retired && root.mounted,
+    write,
+  );
   fieldWriters.set(root, {
-    canSubmitFocusPresentation: () => false,
-    trySubmitFocusPresentation: () => false,
+    canSubmitFocusPresentation: previews.ready,
+    trySubmitFocusPresentation: (target, writes, hold) => previews.submit(writes, target, hold),
     trySubmitSceneFields(writes) {
-      if (lifetime.retired || writes.some((item) => !item.node.handle.nativeRef)) return false;
-      port.batch(() => {
-        for (const item of writes)
-          for (const key in item.fields) write(item.node as Element, key, item.fields[key]);
-      });
-      return true;
+      let moving: ScrollAlignment[] | undefined;
+      for (const { node, fields } of writes) {
+        if ((node as Element).relativeMasks?.size && Array.isArray(fields.translation))
+          (moving ??= []).push({
+            layer: node,
+            translation: fields.translation as unknown as readonly [number, number],
+          });
+      }
+      if (!moving) return previews.submit(writes);
+      const shifted = nestedMaskShifts(committed.walk, moving);
+      return previews.submit([
+        ...writes,
+        ...shifted.map(({ mask, maskOffset }) => ({ node: mask, fields: { maskOffset } })),
+      ]);
     },
     tryUpdateCommittedOpacity(handle, opacity) {
       const node = nodeForHandle.get(handle);
@@ -129,6 +175,16 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       for (const key in fields) port.set(ref, key, fields[key]);
     });
   };
+  function scrollFields(id: string) {
+    const fields: [FieldTarget, "translation" | "maskOffset"][] = [];
+    const layer = committed.get(id)?.node as Element | undefined;
+    if (layer) {
+      fields.push([layer, "translation"]);
+      if (layer.relativeMasks)
+        for (const mask of committed.masks(layer)) fields.push([mask, "maskOffset"]);
+    }
+    return fields;
+  }
   const host: NativeHostContextValue = {
     get active() {
       return !lifetime.retired;
@@ -155,11 +211,31 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     },
     dispatchFocus(id, focused) {
       if (!focused) announcer.blur(id);
-      dispatchNativeFocus(committed.placements, id, focused, () => !lifetime.retired);
+      const cancelled = dispatchNativeFocus(
+        committed.placements,
+        id,
+        focused,
+        () => !lifetime.retired,
+      );
+      if (focused && cancelled && port.publishFocusTable && !lifetime.retired) {
+        const fields: [FieldTarget, "translation" | "maskOffset"][] = [];
+        for (let at = committed.get(id)?.node as Element | undefined; at; at = at.parent) {
+          const layout = at.props.layout;
+          if (layout?.focusScroll?.inferred && layout.view?.nativeID)
+            fields.push(...scrollFields(layout.view.nativeID));
+        }
+        if (fields.length) root.restoreScrollFields(fields);
+      }
     },
     requestFocus: focus.requestFocus,
     registerFocusGuide: focus.registerFocusGuide,
     focusTopologyChanged: focus.topologyChanged,
+    restoreScroll(id) {
+      root.restoreScrollFields(scrollFields(id));
+    },
+    forgetScroll(id) {
+      for (const [node, key] of scrollFields(id)) delete node.applied[key];
+    },
     focusScrollExtent(id, layer) {
       const node = committed.get(id)?.node,
         owner = committed.get(layer)?.node;
@@ -187,6 +263,9 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         settle: root.settleDeferred,
         placementId: host.placementId,
         placementTag: committed.tag.bind(committed),
+        registeredTargets: (targets) => {
+          committed.registrations = targets;
+        },
       }),
     );
     cleanup.add(input.bindNavigation(focus.navigate));
@@ -241,6 +320,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         lifetime.retired = true;
         focus.fence();
         focus.retire();
+        previews.dispose();
         fieldWriters.delete(root);
         scene.published = undefined;
         scene.beforeRemoval = undefined;

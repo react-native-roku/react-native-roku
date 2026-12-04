@@ -203,6 +203,10 @@ function masksUnder(walk: CommittedGeometry, layer: SceneTreeElement): LayerMask
     if (space) {
       const masks: SceneTreeElement[] = [];
       const visit = (node: SceneTreeElement) => {
+        RNR_DIRECT: if (node === layer && walk.relativeMasks) {
+          masks.push(...walk.relativeMasks(layer));
+          return;
+        }
         for (const child of node.children)
           if (child.kind === "element") {
             if (child.type === "maskGroup") masks.push(child);

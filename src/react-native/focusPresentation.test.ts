@@ -67,6 +67,7 @@ async function mountShelf({
     readRetainedFontLineHeight: () => 20,
     // Only tracked text, shadows and nested text use these.
     fontAsset: () => "pkg:/fonts/test.ttf",
+    fontFamily: () => "Test",
     metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * charWidth }),
   };
   const textRaster = {
@@ -81,6 +82,17 @@ async function mountShelf({
     input,
     text,
     textRaster,
+    packagedFontMetrics: {
+      Test: {
+        units: 14,
+        ascent: 16,
+        descent: -4,
+        gap: 0,
+        missing: charWidth,
+        ascii: String.fromCharCode(charWidth).repeat(128),
+        ranges: [],
+      },
+    },
   });
   const focused: number[] = [];
   const pressed: number[] = [];

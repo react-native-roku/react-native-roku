@@ -102,7 +102,11 @@ it("does not start a second full commit while the observed focus is still being 
     shelf.observe(1);
     await vi.advanceTimersByTimeAsync(0);
     const before = shelf.prepared.filter((size) => size === 21).length;
-    expect(before).toBeGreaterThan(0);
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      expect(before).toBe(0);
+      expect(shelf.node("title").fields.text).toBe("Card 2");
+      expect(shelf.color(1)).toBe(highlight);
+    } else expect(before).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(400);
     // The presentation's own 250 ms timer must leave that commit alone. A second
     // commit would prepare the font again and supersede the first one.

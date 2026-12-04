@@ -81,6 +81,10 @@ export class Element implements SceneTreeElement {
   wantedFont?: SharedFont;
   ownedFont?: SharedFont;
   placementID?: string;
+  modalBlocked?: boolean;
+  earlyBase?: Record<string, SceneValue>;
+  earlyFields?: Set<string>;
+  uncertainFields?: Set<string>;
   baseTranslation?: SceneValue;
   logicalTextFields?: SceneFields;
   readonly applied: Record<string, SceneValue> = Object.create(null);

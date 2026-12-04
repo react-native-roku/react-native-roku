@@ -85,6 +85,8 @@ export interface CommittedGeometry {
   readonly bases: Pick<ReadonlyMap<SceneTreeElement, SceneFields>, "get">;
   /** Present when the engine can reproduce committed geometry for early writes. */
   readonly retained?: unknown;
+  /** Physical masks whose offsets are relative to a mask above this scroll layer. */
+  readonly relativeMasks?: (layer: SceneTreeElement) => readonly SceneTreeElement[];
   /** Present while the planned engine is applying a sparse geometry update. */
   readonly local?: unknown;
 }

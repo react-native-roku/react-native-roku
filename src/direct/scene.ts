@@ -1,9 +1,9 @@
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneElementProps } from "../renderer/SceneRoot";
-import { captureStyleOf, sameHostProps } from "../renderer/hostPropsEquality";
+import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostPropsEquality";
 import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
-import { sameCapturedValue } from "../layout/layoutReuse";
+import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
 import { displayText } from "../react-native/root/displayText";
 import type { TextMetricProvider } from "../layout/textLayout";
 import { DirectLayout } from "./layout";
@@ -24,6 +24,9 @@ import { DirectFonts } from "./fonts";
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
 
+type ComparableLayout = Parameters<typeof sameLayout>[0];
+const isGenerated = generatedFields.has.bind(generatedFields);
+const exceptOpacity = new Set(["opacity"]);
 const metricKeys = [
   "fontFamily",
   "fontSize",
@@ -84,6 +87,9 @@ export class DirectScene {
   waiters?: { resolve: () => void; reject: (error: Error) => void }[];
   syncEntryDepth = 0;
   error?: Error;
+  confirmingEarly = false;
+  beforeFlush?: () => void;
+  beforeIssue?: (nodes: readonly Element[]) => void;
   beforeRemoval?: () => void;
   beforeFields?: (dirty: readonly Element[], removed: readonly Element[]) => void;
   published?: (dirty: readonly Element[], removed: readonly Element[]) => void;
@@ -135,6 +141,9 @@ export class DirectScene {
 
   private boundary(node?: Element): Element | undefined {
     for (let at = node; at; at = at.parent ?? at.nativeParent) if (at.covered) return at;
+  }
+  underCover(node: Element) {
+    return this.coveredScreens > 0 && !!this.boundary(node);
   }
   private hold(node: Element, screen: Element, flags: number) {
     if (node.heldBy !== screen) {
@@ -340,11 +349,72 @@ export class DirectScene {
   }
   update(node: Element, props: SceneElementProps) {
     const old = node.props;
-    const equal = sameHostProps(old, props, node.styleCapture, node.radiusCapture, (fields) =>
-      generatedFields.has(fields),
-    );
+    if (
+      node.earlyFields?.has("color") &&
+      !node.flags &&
+      !node.uncertainFields &&
+      old.layout === plainBackgroundLayout &&
+      props.layout === plainBackgroundLayout &&
+      !props.events &&
+      !old.events &&
+      !props.backgroundFields &&
+      !old.backgroundFields &&
+      props.fields &&
+      old.fields &&
+      Object.keys(props.fields).length === 1 &&
+      Object.keys(old.fields).length === 1 &&
+      typeof props.fields.color === "string" &&
+      props.fields.color === node.applied.color
+    ) {
+      node.earlyFields.delete("color");
+      node.props = props;
+      return;
+    }
+    // A host component often changes just its style. Stable generated fields
+    // and event identities need no property-by-property comparison.
+    const stableBags =
+      old.events === props.events &&
+      old.fields === props.fields &&
+      (!old.fields || generatedFields.has(old.fields) || Object.isFrozen(old.fields)) &&
+      old.backgroundFields === props.backgroundFields &&
+      (!old.backgroundFields ||
+        generatedFields.has(old.backgroundFields) ||
+        Object.isFrozen(old.backgroundFields));
+    const equal = stableBags
+      ? sameLayout(
+          old.layout as ComparableLayout,
+          props.layout as ComparableLayout,
+          node.styleCapture,
+          node.radiusCapture,
+        )
+      : sameHostProps(old, props, node.styleCapture, node.radiusCapture, isGenerated);
     node.props = props;
     if (equal) return;
+    // A native focus batch may have already issued exactly this opacity.
+    // Verify everything outside it against the accepted prop snapshot before
+    // acknowledging the write. Layout, references and other field changes still
+    // use the ordinary commit, including a simultaneous resize or reparent.
+    const style = props.layout?.style;
+    if (
+      node.earlyFields?.has("opacity") &&
+      !node.flags &&
+      !node.uncertainFields &&
+      node.type === "group" &&
+      node.styleCapture &&
+      style &&
+      typeof style.opacity === "number" &&
+      Object.is(style.opacity, node.applied.opacity) &&
+      sameStyle(style, node.styleCapture, exceptOpacity)
+    ) {
+      const captured = captureStyleOf(style);
+      const previous = Object.assign({}, old, { layout: Object.assign({}, old.layout, { style }) });
+      if (sameHostProps(previous, props, captured, node.radiusCapture, isGenerated)) {
+        node.earlyFields.delete("opacity");
+        node.style = style;
+        node.styleCapture = captured;
+        return;
+      }
+    }
     const covered = props.layout?.style?.display === "none";
     if (node.attached && node.covered !== covered) this.setCovered(node, covered);
     const textChanged =
@@ -519,6 +589,7 @@ export class DirectScene {
   }
 
   flush() {
+    this.beforeFlush?.();
     if (this.invalidatedFonts) {
       const flags = this.options.text.usesSystemFont?.() ? FIELDS | TEXT : FIELDS;
       for (const node of this.invalidatedFonts) this.mark(node, flags);
@@ -592,8 +663,10 @@ export class DirectScene {
     this.lastSolves = this.layout.calculations - solves;
     RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring);
+    let droppingPaint = false;
     for (const node of this.fieldNodes) {
       this.visits++;
+      if (node.compact && !node.props.layout?.compactPaint) droppingPaint = true;
       if (!node.attached || node === this.root) continue;
       if (!node.layout && node.layoutOwner?.rect)
         node.rect = paintRect(node, node.layoutOwner.rect);
@@ -608,9 +681,25 @@ export class DirectScene {
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
     this.lastStructural = !!(this.orders.length || this.retiring.length);
+    if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
     RNR_PERF: this.trace("fields-done");
     const issued = this.dirty.length > 0 || this.retiring.length > 0;
-    if (issued) this.port.batch(() => this.issue());
+    if (issued) {
+      if (
+        this.confirmingEarly &&
+        !this.writes &&
+        !this.lastStructural &&
+        !this.creating.length &&
+        !droppingPaint
+      ) {
+        // The previous focus batch already issued every paint field. Event
+        // listeners read current props, and deferred focus retries on publication.
+        for (const node of this.dirty)
+          if (node.attached && node.ref && node.props.events !== node.lastEvents) syncEvents(node);
+        this.releaseRetiredLeases();
+      } else this.port.batch(() => this.issue());
+    }
+    this.confirmingEarly = false;
     RNR_PERF: this.trace("batch-issued");
     if (
       issued &&
@@ -635,6 +724,7 @@ export class DirectScene {
       node.covering = false;
       node.flags = 0;
       node.pendingFields = undefined;
+      if (node.uncertainFields && !node.earlyFields) node.uncertainFields = undefined;
       node.pendingOrder = undefined;
     }
     this.fieldNodes.length =

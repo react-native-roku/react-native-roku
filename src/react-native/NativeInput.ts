@@ -58,6 +58,9 @@ export interface DeferredRenderer {
   settle(): void;
   placementId?(tag: number): string | undefined;
   placementTag?(id: string): number | undefined;
+  registeredTargets?(
+    targets: ReadonlyMap<string | symbol, Pick<NativeInputTarget, "tag" | "enabled">>,
+  ): void;
 }
 
 /**
@@ -474,6 +477,7 @@ export class NativeInput {
       throw new RokuHostError("C07_INPUT_ROOT", "An input port already belongs to a mounted root");
     this.renderer = batch;
     this.deferredRenderer = deferred;
+    RNR_DIRECT: deferred?.registeredTargets?.(this.targets);
     return () => {
       if (this.renderer === batch) {
         this.renderer = undefined;

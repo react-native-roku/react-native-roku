@@ -68,6 +68,17 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly preparedSpatialFocus?: ReturnType<
     typeof import("../../direct/spatialFocus").preparedSpatialFocus
   >;
+  readonly focusCandidates?: (
+    guides: ReadonlyMap<string, FocusGuide>,
+    enabled: (id: string) => boolean,
+  ) => (readonly [string, NativePlacement])[];
+  readonly recoveryCandidate?: (enabled: (id: string) => boolean) => string | undefined;
+  readonly submitReturn?: (
+    target: SceneTreeElement,
+    writes: readonly FocusPresentationWrite[],
+    hold: () => boolean,
+  ) => boolean;
+  readonly watchTitle?: (target: string | undefined) => void;
   readonly presentedLabel: (walk: Geometry, id: string) => PresentedLabel | undefined;
   readonly paint: { readonly settled: boolean };
   readonly root: () => NativeCommitRoot;
@@ -150,6 +161,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const recoveryTarget = (): string | undefined => {
     for (let index = recent.length - 1; index >= 0; index--)
       if (covered.has(recent[index]) && usable(recent[index])) return recent[index];
+    RNR_DIRECT: if (context.recoveryCandidate) return context.recoveryCandidate(enabled);
     let best: string | undefined,
       top = Infinity,
       left = Infinity;
@@ -321,15 +333,16 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     if (tag === null) return { handled: true, dynamic: false };
     if (tag === undefined) {
       if (!placement) return { handled: false, dynamic: false };
+      RNR_DIRECT: if (context.focusCandidates && pool === committed.placements)
+        pool = candidates ??= context.focusCandidates(guides, enabled);
       RNR_DIRECT: if (
         (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
           __RNR_EXPERIMENT_DIRECT_COMMIT__) &&
         context.preparedSpatialFocus &&
-        candidates &&
-        pool === candidates &&
+        Array.isArray(pool) &&
         !guides.size
       ) {
-        const target = context.preparedSpatialFocus(candidates, placement.global, direction);
+        const target = context.preparedSpatialFocus(pool, placement.global, direction);
         return { handled: target !== undefined, target, dynamic: false };
       }
       // An empty guide region can catch a move too, when it has somewhere to send it.
@@ -521,6 +534,8 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
           writes: tableWrites,
           refresh: () => {
             candidates = undefined;
+            RNR_DIRECT: if (context.focusCandidates)
+              candidates = context.focusCandidates(guides, enabled);
           },
           stamp: () => `${placementRevision}|${guideKey()}|${options.input!.enabledTargetsKey()}`,
         },
@@ -615,6 +630,24 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
           !committed.placements.get(id)?.node?.props.layout?.focusPresentation?.label
             ? id
             : undefined;
+      RNR_DIRECT: if (typeof __DEV__ !== "undefined" && __DEV__) context.watchTitle?.(titleWatch);
+      RNR_DIRECT: if (
+        origin !== "directional" &&
+        covered.has(id) &&
+        context.submitReturn &&
+        context.overrides.empty
+      ) {
+        const plan = returnPaint(committed, id, handingOver);
+        if (
+          plan &&
+          context.submitReturn(
+            plan.target,
+            plan.writes,
+            () => options.input?.focusRequestPending === true,
+          )
+        )
+          return;
+      }
       // Only a device observation may acknowledge focus ownership.
       if (origin !== "directional" || !submitDirectionalPresentation(context, id))
         port.batch(() => port.set(ref, "gainFocus", true));
@@ -649,10 +682,12 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     /** Register a TVFocusGuideView's rules for directional moves. */
     registerFocusGuide(id: string, guide: FocusGuide): () => void {
       guides.set(id, guide);
+      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
       engine?.topologyChanged();
       return () => {
         if (guides.get(id) === guide) {
           guides.delete(id);
+          RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
           engine?.topologyChanged();
         }
       };
@@ -664,6 +699,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     /** A commit changed what a directional search reads of a placement. */
     placementsChanged() {
       placementRevision++;
+      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
     },
     /** A render changed no node, but what the table answers can still be different (a guide's destinations). */
     renderSettled() {
@@ -671,6 +707,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     },
     /** A guide's destinations or a node's focus links changed outside a commit. */
     topologyChanged() {
+      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
       engine?.topologyChanged();
     },
     /** Supersede every pending request, for input cancellation or suspension. */
@@ -706,6 +743,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
     retryDeferred() {
+      RNR_DIRECT: if (!engine && context.focusCandidates) candidates = undefined;
       // The newest control a commit covers is the one its screen or modal was
       // opened from.
       let opener: string | undefined;
@@ -766,11 +804,41 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         return true;
       }
       remember(id);
+      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
       const { handled, target } = destination(id, direction);
       if (target) requestNow(target, undefined, undefined, "directional", usable(target));
       return handled;
     },
   };
+}
+
+/** Draw a covered opener at its requested appearance when a native transfer
+ * brings it back. Its old handle and every named presence must still denote the
+ * same physical controls. A newer observation or a rejected request reconciles
+ * the preview through the same field writer as a directional move. */
+function returnPaint(
+  committed: PlacementSource,
+  id: string,
+  pending?: (id: string) => NativePlacement | undefined,
+) {
+  const target = (pending?.(id) ?? committed.placements.get(id))?.node;
+  const walk = committed.walk;
+  if (!target || !walk || committed.placements.get(id)?.node !== target) return;
+  try {
+    const presence = presenceOf(target);
+    if (
+      pending &&
+      presence.some((p) => pending(p.nativeID)?.node !== committed.placements.get(p.nativeID)?.node)
+    )
+      return;
+    const presentation = presentationOf(target);
+    const gain = presentation ? cardWrites(walk, target, presentation, true) : [];
+    const visible = presenceWrites(committed, walk, presence, true, true);
+    if (gain && visible && (gain.length || visible.length))
+      return { target, writes: gain.concat(visible) };
+  } catch {
+    // Invalid authored paint is diagnosed by the normal commit.
+  }
 }
 
 /**
