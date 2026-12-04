@@ -27,6 +27,7 @@ export const wrapBoundary = {
   synopsis: { id: "shape:wrap-synopsis", text: "The last ferry from North Pier crosses the bay." },
   card: { id: "shape:wrap-card", text: "The final ferry leaves before dawn." },
 };
+export const scaledLabel = { id: "shape:scaled-label", text: "Library audio" };
 
 const heading = { fontSize: 46, fontWeight: "700", color: colors.text } as const;
 const copy = { fontSize: 15, fontWeight: "500", color: colors.text } as const;
@@ -123,6 +124,15 @@ function ShapeDetail() {
             style={{ fontSize: 22, lineHeight: 28, color: colors.text }}
           >
             {wrapBoundary.card.text}
+          </Text>
+        </View>
+        <View style={{ width: 180, transform: [{ scale: 2 }], transformOrigin: "left top" }}>
+          <Text
+            nativeID={scaledLabel.id}
+            numberOfLines={1}
+            style={{ width: 180, height: 28, fontSize: 19, lineHeight: 28, color: colors.text }}
+          >
+            {scaledLabel.text}
           </Text>
         </View>
       </View>

@@ -1,6 +1,6 @@
 import { InlineLines } from "./inlineLines";
 import { layoutInlineParagraph } from "../layout/inlineParagraph";
-import { scaleTextPaint } from "../react-native/root/displayText";
+import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
 import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts } from "./fonts";
@@ -24,10 +24,9 @@ export function measureLabel(
   if (node.richText) {
     const runs = node.rasterContent().runs;
     const maxLines = props?.numberOfLines ?? 0;
-    const metrics = (node.mixedTextPath && node.scene.mixedTextDisplay(node)) || fonts;
     return node.type === "inlineText"
-      ? layoutInlineParagraph(runs, metrics, width, maxLines)
-      : measureInlineText(runs, metrics, width, maxLines);
+      ? layoutInlineParagraph(runs, fonts, width, maxLines)
+      : measureInlineText(runs, fonts, width, maxLines);
   }
   const metrics = fonts.metrics(node.style);
   const inline = props?.inlineRaster ? node.rasterContent() : undefined;
@@ -43,7 +42,8 @@ export function measureLabel(
   if (intrinsic) node.layoutTextWidth = width;
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
   const source = node.scene.options.text;
-  const density = node.scene.options.uiResolution?.scale ?? source.displayScale;
+  const display = "density" in fonts ? (fonts as DisplayText) : undefined;
+  const density = display?.density ?? node.scene.options.uiResolution?.scale ?? source.displayScale;
   if (
     intrinsic &&
     density &&
@@ -58,7 +58,6 @@ export function measureLabel(
     const limit = width ?? Infinity;
     let naturalWidth = value.width + 1 / density;
     if (naturalWidth < limit) {
-      const display = node.scene.display;
       const physicalMetrics = display
         ? node.scene.fonts.metrics(
             Object.assign({}, node.style, { fontSize: display.fontSize(node.style) }),
@@ -128,8 +127,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
-  const text = node.scene.text;
-  const display = node.scene.display;
+  const display = node.displayTextPath ? node.scene.displayForText(node) : node.scene.display;
+  const text = display ?? node.scene.text;
   let wrapWidth = rect.width;
   let measured = node.measured;
   if (node.nativeType === "label") {
@@ -144,7 +143,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
           : node.layoutTextWidth;
       // The same Yoga edge can round outward for paint. The line still
       // belongs to the logical width Yoga offered the text measure.
-      const pixel = 1 / display.density;
+      const pixel = 1 / (node.scene.display?.density ?? 1);
       if (
         preferred !== undefined &&
         preferred > 0 &&
@@ -160,11 +159,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     if (measured && wrapWidth !== rect.width)
       measured = { width: rect.width, lineHeight: measured.lineHeight, layout: measured.layout };
   }
-  const mixedDisplay = node.richText
-    ? node.mixedTextPath
-      ? node.scene.mixedTextDisplay(node)
-      : node.scene.display
-    : undefined;
+  const mixedDisplay = node.richText ? display : undefined;
   let geometry = nativeNodeFields(
     node.labelView ?? node,
     node.fallbackStyle ?? node.style,
@@ -228,7 +223,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
-  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : node.scene.display;
+  const textDisplay = node.nativeType === "multiStyleLabel" ? mixedDisplay : display;
   if ((node.nativeType === "label" || node.nativeType === "multiStyleLabel") && textDisplay) {
     // Focus, accessibility and window measurements use the authored transform.
     // The native Label alone paints its physical font in reciprocal units.
@@ -243,7 +238,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   if (node.richText && node.type === "inlineText")
     node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))
-    prepareSystemFit(node, geometry);
+    prepareSystemFit(node, geometry, textDisplay?.density);
   if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)
     surfaceFields(node, geometry);
   if (props?.textRaster || props?.composedMask) prepareBitmap(node, geometry);

@@ -7,6 +7,7 @@ import {
   earlyRowMs,
   greeting,
   intendedRowMs,
+  scaledLabel,
   subtitle,
   synopsis,
   trackedMeta,
@@ -277,6 +278,20 @@ it.each([
         expect(Number(node.fields.width)).toBeLessThanOrEqual(Math.ceil(label.width * scale));
       }
     }),
+);
+
+it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s", (scale) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const label = f.node(scaledLabel.id)!;
+    const font = label.fields.font as import("../scene/sceneGraph.types").SceneNodeRef;
+    const physical = 2 * scale;
+    expect(label.fields.text).toBe(scaledLabel.text);
+    expect(label.parent?.fields.scale).toEqual([2, 2]);
+    expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * physical));
+    expect(label.fields.scale).toEqual([1 / physical, 1 / physical]);
+    expect(Math.abs(Number(label.fields.height) - 28 * physical)).toBeLessThanOrEqual(1);
+  }),
 );
 
 it.each([1, 2 / 3])("fits every styled word in the scaled wrapped paragraph at scale %s", (scale) =>

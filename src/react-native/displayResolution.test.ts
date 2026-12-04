@@ -17,6 +17,58 @@ const window = { width: 1920, height: 1080 };
 const asset = { uri: "pkg:/images/avatar.png", width: 256, height: 256 };
 const textValue = "The profile";
 
+it("updates a retained Label when its ancestor magnifies and returns at 720p", async () => {
+  const scene = new RecordingSceneGraph();
+  const screen = { width: 1280, height: 720 };
+  const uiResolution = resolveUiResolution(screen, screen)!.resolution;
+  const text = new FontResources(
+    scene,
+    {
+      async ready() {},
+      metrics: (font) => {
+        const size = Number(scene.nodes.get(font.id)?.fields.size);
+        return { lineHeight: size, width: (value) => value.length * size * 0.5 };
+      },
+    },
+    { defaultFamily: "Face", assets: { Face: "pkg:/fonts/Face.ttf" } },
+  );
+  const root = createNativeRoot(scene, { viewport: window, uiResolution, text });
+  const render = async (scale: number) => {
+    root.render(
+      createElement(
+        View,
+        { style: { transform: [{ scale }], transformOrigin: "left top" } },
+        createElement(
+          Text,
+          {
+            nativeID: "scaled",
+            numberOfLines: 1,
+            style: { width: 275, height: 32, fontSize: 18, lineHeight: 32 },
+          },
+          "Library audio",
+        ),
+      ),
+    );
+    await root.whenCommitted();
+    const label = [...scene.nodes.values()].find((node) => node.fields.id === "scaled")!;
+    const font = label.fields.font as SceneNodeRef;
+    expect(scene.nodes.get(font.id)?.fields.size).toBe(12 * scale);
+    expect(label.fields.scale).toEqual([
+      1 / (uiResolution.scale * scale),
+      1 / (uiResolution.scale * scale),
+    ]);
+    return label;
+  };
+  try {
+    const label = await render(1);
+    expect(await render(2)).toBe(label);
+    expect(await render(1)).toBe(label);
+  } finally {
+    root.unmount();
+    text.dispose();
+  }
+});
+
 function fixture(width: number, height: number, enabled = true, nestedAvatar = false) {
   const scene = new RecordingSceneGraph();
   const { scale, resolution } = resolveUiResolution({ width, height }, { width, height })!;

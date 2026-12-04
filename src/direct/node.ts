@@ -111,11 +111,11 @@ export class Element implements SceneTreeElement {
   lastEvents?: SceneElementProps["events"];
   readonly richText: boolean;
   lines?: import("./inlineLines").InlineLines;
-  mixedTextNodes?: Set<Element>;
-  mixedTextPath?: Element[];
-  mixedTextTransform?: Affine;
-  mixedTextDensity?: number;
-  mixedTextDisplay?: DisplayText;
+  displayTextNodes?: Set<Element>;
+  displayTextPath?: Element[];
+  displayTextTransform?: Affine;
+  displayTextDensity?: number;
+  displayTextMetrics?: DisplayText;
   readonly nativeType: string;
   readonly labelView?: SceneTreeElement;
 
