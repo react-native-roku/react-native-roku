@@ -43,6 +43,9 @@ export class Element implements SceneTreeElement {
   attached = false;
   coverEpoch = -1;
   coveredAncestor?: Element;
+  scrollLayers?: Set<Element>;
+  scrollPath?: Element[];
+  scrollByYoga?: boolean;
   covered = false;
   covering = false;
   heldFlags = 0;

@@ -136,7 +136,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   }
   node.baseTranslation = geometry.translation;
   const scroll = props?.scrollTranslation;
-  if (scroll && (scroll[0] || scroll[1])) {
+  if (!node.scrollByYoga && scroll && (scroll[0] || scroll[1])) {
     const offset = geometry.translation as number[];
     geometry.translation = [
       offset[0] + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),

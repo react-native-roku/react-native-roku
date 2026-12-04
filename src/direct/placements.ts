@@ -380,7 +380,7 @@ export class DirectPlacements implements PlacementRegistry {
     for (const node of retired) {
       const state = node.publishedPlacement;
       if (state?.layout?.focusPresentation?.label) this.focusTitleCount--;
-      if (state) this.forget(node, state);
+      if (state?.id !== undefined || state?.tag !== undefined) this.forget(node, state);
       node.publishedPlacement = undefined;
     }
     const callbacks: PlacedElement[] = [];
@@ -432,7 +432,7 @@ export class DirectPlacements implements PlacementRegistry {
       }
       state.solved = node.rect;
       if (state.id !== id || state.tag !== (p?.nativeTag ?? undefined)) {
-        this.forget(node, state);
+        if (state.id !== undefined || state.tag !== undefined) this.forget(node, state);
         if (id !== undefined) {
           this.ids.set(id, node);
           state.order = this.nextOrder++;
@@ -450,7 +450,7 @@ export class DirectPlacements implements PlacementRegistry {
       state.scrollX = scroll?.[0];
       state.scrollY = scroll?.[1];
       state.local =
-        scroll && r
+        scroll && !node.scrollByYoga && r
           ? {
               x: Math.fround(r.x + Math.fround(scroll[0])),
               y: Math.fround(r.y + Math.fround(scroll[1])),

@@ -6,6 +6,13 @@ import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
 import { displayText } from "../react-native/root/displayText";
 import type { TextMetricProvider } from "../layout/textLayout";
+import {
+  indexScroll,
+  forgetScroll,
+  alignScrolls,
+  reparentScrolls,
+  baselineScrollStyle,
+} from "./scrollLayout";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
 import { fieldsFor, measureLabel, setStyle, syncEvents } from "./fields";
@@ -297,11 +304,13 @@ export class DirectScene {
       child.kind === "element" &&
       child.attached &&
       this.boundary(child.nativeParent);
+    const movedScroll = child.kind === "element" && child.scrollLayers && child.parent !== parent;
     if (child.parent) this.remove(child.parent, child);
     const at = before ? parent.children.indexOf(before) : -1;
     if (at < 0) parent.children.push(child);
     else parent.children.splice(at, 0, child);
     child.parent = parent;
+    if (movedScroll && child.kind === "element") reparentScrolls(child);
     if (child.kind === "element" && child.attached) {
       (this.crossing ??= new Set()).add(child);
       if (this.coveredScreens) this.coverEpoch++;
@@ -415,6 +424,17 @@ export class DirectScene {
         return;
       }
     }
+    if (node.attached && !!old.layout?.scrollTranslation !== !!props.layout?.scrollTranslation) {
+      if (node.scrollPath) forgetScroll(node);
+      if (props.layout?.scrollTranslation) indexScroll(node);
+    }
+    if (
+      node.scrollLayers &&
+      ((node.styleCapture?.values.alignItems === "baseline") !==
+        (style?.alignItems === "baseline") ||
+        (node.styleCapture?.values.alignSelf === "baseline") !== (style?.alignSelf === "baseline"))
+    )
+      alignScrolls(node);
     const covered = props.layout?.style?.display === "none";
     if (node.attached && node.covered !== covered) this.setCovered(node, covered);
     const textChanged =
@@ -478,6 +498,7 @@ export class DirectScene {
       node.coveredAncestor = parent.covered ? parent : parent.coveredAncestor;
     }
     if (node.props.layout?.style?.display === "none") this.setCovered(node, true);
+    if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
     const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
@@ -560,6 +581,7 @@ export class DirectScene {
     }
     node.heldNodes = undefined;
     retireBitmap(node);
+    if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
     node.attached = false;
     for (const child of node.children)
@@ -619,7 +641,15 @@ export class DirectScene {
       if (node.props.layout?.textRaster && node.flags & TEXT) node.rasterRevision++;
       if (node.flags & STYLE) {
         setStyle(node);
-        if (node.layout) this.layout.updateStyle(node.layout, node.style);
+        if (node.layout) {
+          const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
+          this.layout.updateStyle(
+            node.layout,
+            scroll && (scroll[0] || scroll[1])
+              ? baselineScrollStyle(node.style, scroll)
+              : node.style,
+          );
+        }
       }
       if (
         (node.flags & TEXT || (this.display && node.flags & STYLE)) &&
