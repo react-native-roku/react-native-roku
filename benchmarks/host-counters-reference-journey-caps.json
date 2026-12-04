@@ -1,5 +1,5 @@
 {
-  "reason": "Keep the d8e97ada JS and visit caps and restore the four qualified H6 phase and total caps from c0046292.",
+  "reason": "Record e9b9d627 with the reviewed six first-entry increases from startup-focus recovery.",
   "schema": "rnr-host-reference-journey-caps/v2",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -41,7 +41,7 @@
         "nativeFieldWrites": 464,
         "nativeNodeCreates": 100,
         "yogaCalculations": 1,
-        "firstJsFunctionCalls": 1055
+        "firstJsFunctionCalls": 1056
       },
       "pick-profile": {
         "jsFunctionCalls": 619411,
@@ -49,7 +49,7 @@
         "nativeFieldWrites": 6426,
         "nativeNodeCreates": 1319,
         "yogaCalculations": 11,
-        "firstJsFunctionCalls": 290
+        "firstJsFunctionCalls": 289
       },
       "open-1": {
         "jsFunctionCalls": 24976,
@@ -64,7 +64,7 @@
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
-        "yogaCalculations": 4,
+        "yogaCalculations": 3,
         "firstJsFunctionCalls": 3
       },
       "back-1": {
@@ -88,7 +88,7 @@
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
-        "yogaCalculations": 4,
+        "yogaCalculations": 3,
         "firstJsFunctionCalls": 0
       },
       "back-2": {
@@ -112,7 +112,7 @@
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
-        "yogaCalculations": 4,
+        "yogaCalculations": 3,
         "firstJsFunctionCalls": 0
       },
       "back-3": {
@@ -131,7 +131,7 @@
         "nativeFieldWrites": 464,
         "nativeNodeCreates": 100,
         "yogaCalculations": 1,
-        "firstJsFunctionCalls": 1055
+        "firstJsFunctionCalls": 1056
       },
       "pick-profile": {
         "jsFunctionCalls": 619411,
@@ -139,7 +139,7 @@
         "nativeFieldWrites": 6426,
         "nativeNodeCreates": 1319,
         "yogaCalculations": 11,
-        "firstJsFunctionCalls": 290
+        "firstJsFunctionCalls": 289
       },
       "right-1": {
         "jsFunctionCalls": 23278,
@@ -245,7 +245,7 @@
       "nodeVisits": 1391,
       "nativeFieldWrites": 11156,
       "nativeNodeCreates": 2271,
-      "yogaCalculations": 30,
+      "yogaCalculations": 27,
       "firstJsFunctionCalls": 1420
     },
     "tv-reference-row-move": {
