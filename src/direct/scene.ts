@@ -56,6 +56,7 @@ export class DirectScene {
   readonly layout: DirectLayout;
   readonly root: Element;
   readonly fonts;
+  private readonly labelsWithExternalMetrics?: Set<Element>;
   readonly display?: ReturnType<typeof displayText>;
   readonly text: TextMetricProvider;
   readonly rasterDisplay?: { width: number; height: number; scale: number };
@@ -141,6 +142,7 @@ export class DirectScene {
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
+    if (!options.text.fontAsset) this.labelsWithExternalMetrics = new Set();
     this.fonts = new DirectFonts(
       options.text,
       port,
@@ -559,6 +561,7 @@ export class DirectScene {
       return;
     }
     node.attached = true;
+    if (node.labelView) this.labelsWithExternalMetrics?.add(node);
     if (this.coveredScreens && parent.coverEpoch === this.coverEpoch) {
       node.coverEpoch = this.coverEpoch;
       node.coveredAncestor = parent.covered ? parent : parent.coveredAncestor;
@@ -659,6 +662,7 @@ export class DirectScene {
       this.overridden?.delete(node);
     }
     retireBitmap(node);
+    this.labelsWithExternalMetrics?.delete(node);
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
     node.attached = false;
@@ -688,6 +692,11 @@ export class DirectScene {
           " " +
           Date.now(),
       );
+  }
+
+  invalidateExternalMetrics() {
+    if (this.labelsWithExternalMetrics)
+      for (const node of this.labelsWithExternalMetrics) this.mark(node, FIELDS | TEXT);
   }
 
   flush() {

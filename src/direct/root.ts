@@ -440,6 +440,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     runSync: root.runSync,
     flush: root.flush,
     refreshNative() {
+      scene.invalidateExternalMetrics();
       if (scene.overridden) {
         for (const node of scene.overridden) {
           const declared = node.props.layout?.style;

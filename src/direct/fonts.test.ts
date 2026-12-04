@@ -7,6 +7,8 @@ import type { SystemLabelSize, TextMetricProvider } from "../layout/textLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
+import { createDirectRoot } from "./root";
+import { Text } from "../react-native/primitives";
 
 const face = {
   units: 100,
@@ -20,6 +22,51 @@ const face = {
 const label = (key: string, text: string, style: LayoutStyle) =>
   h("label", { key, layout: { scalarText: text, style } });
 const viewport = { width: 600, height: 300 };
+
+it("refreshes a custom font's measurements and drawing handle without changing React props", async () => {
+  const port = new RecordingSceneGraph();
+  let width = 7;
+  let height = 12;
+  let font = port.create("font");
+  const layout = vi.fn();
+  const root = createDirectRoot(port, {
+    viewport,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: height, width: (value) => value.length * width }),
+      font: () => font,
+    },
+  });
+  try {
+    root.render(
+      h(
+        Text,
+        {
+          nativeID: "caption",
+          style: { alignSelf: "flex-start", lineHeight: 20 },
+          onLayout: layout,
+        },
+        "abcd",
+      ),
+    );
+    await root.whenCommitted();
+    const caption = [...port.nodes.values()].find((node) => node.fields.id === "caption")!;
+    expect(caption.fields).toMatchObject({ width: 28, lineSpacing: 8, font });
+    width = 12;
+    height = 16;
+    font = port.create("font");
+    root.refreshNative();
+    await root.whenCommitted();
+    expect(caption.fields).toMatchObject({ width: 48, lineSpacing: 4, font });
+    expect(layout).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({ layout: expect.objectContaining({ width: 48 }) }),
+      }),
+    );
+  } finally {
+    root.unmount();
+  }
+});
 
 it("measures from selected physical tables and shares an immediately paintable font until its last label leaves", () => {
   const port = new RecordingSceneGraph();
