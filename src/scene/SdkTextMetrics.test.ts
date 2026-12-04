@@ -9,7 +9,7 @@ import type { SdkSceneGraph } from "./SdkSceneGraph";
 const sdk = vi.hoisted(() => ({
   ready: vi.fn(),
   height: vi.fn((_font?: SceneNodeRef) => 16),
-  width: vi.fn(() => 120),
+  width: vi.fn((_font?: SceneNodeRef) => 120),
 }));
 vi.mock("@roku-sdk/runtime/font", () => ({
   whenFontReady: sdk.ready,
@@ -20,6 +20,7 @@ import { SdkTextMetrics } from "./SdkTextMetrics";
 beforeEach(() => {
   sdk.ready.mockReset();
   sdk.height.mockReset().mockReturnValue(16);
+  sdk.width.mockReset().mockReturnValue(120);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -101,19 +102,47 @@ it("skips a stalled SDK readiness promise when direct font measurement succeeds"
   }
 });
 
-it("retries native measurement while the attached font is loading", async () => {
+const oldFontError = { message: "TypeError", stack: "Font is not yet loaded" };
+const newFontError = new TypeError("Font is not loaded; check its loadStatus (loading or failed)");
+const invalidFontError = {
+  message: "TypeError",
+  stack: "TypeError: Invalid Font host object (retired)\n    at getOneLineHeight (native)",
+};
+
+it.each([oldFontError, newFontError, invalidFontError])(
+  "retries a native readiness error: $message",
+  async (error) => {
+    vi.useFakeTimers();
+    const { scene, fonts } = setup(100);
+    sdk.height.mockImplementationOnce(() => {
+      throw error;
+    });
+    try {
+      const prepared = fonts.prepare({ fontSize: 12 });
+      await vi.advanceTimersByTimeAsync(17);
+      await prepared;
+      expect(sdk.height).toHaveBeenCalledTimes(3);
+      expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      fonts.dispose();
+    }
+  },
+);
+
+it("rejects an unrelated native TypeError during readiness without polling again", async () => {
   vi.useFakeTimers();
   const { scene, fonts } = setup(100);
+  const failure = new TypeError("Cannot access node");
   sdk.height.mockImplementationOnce(() => {
-    throw new Error("Font is loading");
+    throw failure;
   });
   try {
-    const prepared = fonts.prepare({ fontSize: 12 });
-    await vi.advanceTimersByTimeAsync(17);
-    await prepared;
-    expect(sdk.height).toHaveBeenCalledTimes(3);
-    expect(scene.root.children.map((node) => node.type)).toEqual(["font"]);
+    await expect(fonts.prepare({ fontSize: 12 })).rejects.toBe(failure);
+    expect(sdk.height).toHaveBeenCalledTimes(1);
+    expect(scene.root.children).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
+    expect(fonts.recoverReadiness(failure)).toBe(false);
   } finally {
     fonts.dispose();
   }
@@ -219,38 +248,72 @@ it("lays text out again after resume instead of reusing an invalidated font", as
   }
 });
 
-it("recovers a commit when Roku drops a prepared font during layout", async () => {
+it.each([
+  ["height", newFontError],
+  ["width", oldFontError],
+  ["width", invalidFontError],
+] as const)(
+  "recovers a commit when native %s loses a prepared font: %s",
+  async (operation, error) => {
+    const { scene, fonts } = setup();
+    const errors = vi.fn();
+    const root = createNativeRoot(scene, {
+      text: fonts,
+      viewport: { width: 640, height: 360 },
+      onError: errors,
+    });
+    const style = { fontSize: 12 };
+    const render = async (title: string) => {
+      root.render(
+        h(Text, { nativeID: "title", style: { ...style, alignSelf: "flex-start" } }, title),
+      );
+      await root.whenCommitted();
+    };
+    const label = () =>
+      [...scene.nodes.values()].find((node) => node.fields.id === "title")!.fields;
+    try {
+      await render("One");
+      const lost = fonts.font(style);
+      // Native video can drop the font without a suspend; the SDK then throws
+      // its plain font error for every measurement of that font.
+      sdk[operation].mockImplementation((font) => {
+        if (font === lost) throw error;
+        return operation === "height" ? 16 : 120;
+      });
+      await render("Two");
+      expect(errors).not.toHaveBeenCalled();
+      const replacement = fonts.font(style);
+      expect(replacement).not.toBe(lost);
+      expect(label()).toMatchObject({ text: "Two", font: replacement });
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+it("rejects an unrelated native width TypeError during commit", async () => {
   const { scene, fonts } = setup();
-  const errors = vi.fn();
+  const onError = vi.fn(() => true);
   const root = createNativeRoot(scene, {
     text: fonts,
     viewport: { width: 640, height: 360 },
-    onError: errors,
+    onError,
   });
-  const style = { fontSize: 12 };
-  const render = async (title: string) => {
-    root.render(
-      h(Text, { nativeID: "title", style: { ...style, alignSelf: "flex-start" } }, title),
-    );
-    await root.whenCommitted();
-  };
-  const label = () => [...scene.nodes.values()].find((node) => node.fields.id === "title")!.fields;
+  const failure = new TypeError("Cannot access native font width");
   try {
-    await render("One");
-    const lost = fonts.font(style);
-    // Native video can drop the font without a suspend; the SDK then throws
-    // its plain font error for every measurement of that font.
-    sdk.width.mockImplementation(((font: SceneNodeRef) => {
-      if (font === lost) throw { message: "TypeError", stack: "Font is not yet loaded" };
-      return 120;
-    }) as () => number);
-    await render("Two");
-    expect(errors).not.toHaveBeenCalled();
-    const replacement = fonts.font(style);
-    expect(replacement).not.toBe(lost);
-    expect(label()).toMatchObject({ text: "Two", font: replacement });
+    root.render(h(Text, { style: { fontSize: 12, alignSelf: "flex-start" } }, "One"));
+    await root.whenCommitted();
+    const font = fonts.font({ fontSize: 12 });
+    sdk.width.mockImplementationOnce(() => {
+      throw failure;
+    });
+    await expect(async () => {
+      root.render(h(Text, { style: { fontSize: 12, alignSelf: "flex-start" } }, "Two"));
+      await root.whenCommitted();
+    }).rejects.toBe(failure);
+    expect(onError).toHaveBeenCalledWith(failure, "uncaught");
+    expect(fonts.font({ fontSize: 12 })).toBe(font);
   } finally {
-    sdk.width.mockReset().mockReturnValue(120);
     root.unmount();
   }
 });
