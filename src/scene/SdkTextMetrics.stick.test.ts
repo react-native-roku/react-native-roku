@@ -225,12 +225,7 @@ it.each([720, 1080, 2160])(
         expect(clip[2]).toBeGreaterThanOrEqual(52 - 1e-6);
         const physicalScale = 2 * scale * (caption.fields.scale as number[])[0];
         const advance = 4 * 0.62 * Math.round(14 * 2 * scale);
-        // Direct rounds the measured text box on the root pixel grid, then
-        // the card's 2x compositor transform scales those pixels together.
-        const expectedWidth =
-          process.env.RNR_TEST_ENGINE === "direct"
-            ? 2 * Math.ceil(advance / 2)
-            : Math.round(advance);
+        const expectedWidth = Math.round(advance);
         expect(clip[2] * physicalScale).toBeCloseTo(expectedWidth, 6);
         expect(fonts.fontAsset({ fontWeight: "bold" })).toBe("font:BoldSystemFontFile");
       }

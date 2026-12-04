@@ -28,6 +28,7 @@ export const wrapBoundary = {
   card: { id: "shape:wrap-card", text: "The final ferry leaves before dawn." },
 };
 export const scaledLabel = { id: "shape:scaled-label", text: "Library audio" };
+export const scaledClip = { id: "shape:scaled-clip", width: 35.34, height: 18 };
 
 const heading = { fontSize: 46, fontWeight: "700", color: colors.text } as const;
 const copy = { fontSize: 15, fontWeight: "500", color: colors.text } as const;
@@ -133,6 +134,20 @@ function ShapeDetail() {
             style={{ width: 180, height: 28, fontSize: 19, lineHeight: 28, color: colors.text }}
           >
             {scaledLabel.text}
+          </Text>
+          <Text
+            nativeID={scaledClip.id}
+            numberOfLines={1}
+            style={{
+              width: scaledClip.width,
+              height: scaledClip.height,
+              fontSize: 14,
+              lineHeight: 18,
+              color: colors.accent,
+              overflow: "hidden",
+            }}
+          >
+            Play
           </Text>
         </View>
       </View>

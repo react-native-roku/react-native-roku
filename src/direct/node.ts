@@ -112,6 +112,8 @@ export class Element implements SceneTreeElement {
   readonly richText: boolean;
   lines?: import("./inlineLines").InlineLines;
   displayTextNodes?: Set<Element>;
+  scaledLabelClips?: Set<Element>;
+  hasScaledLabelClip?: boolean;
   displayTextPath?: Element[];
   displayTextTransform?: Affine;
   displayTextDensity?: number;

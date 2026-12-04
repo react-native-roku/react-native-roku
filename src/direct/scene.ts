@@ -361,8 +361,14 @@ export class DirectScene {
     )
       return;
     if (!node.flags) this.dirty.push(node);
-    if (flags & FIELDS && !(node.flags & FIELDS)) this.fieldNodes.push(node);
+    const newFields = flags & FIELDS && !(node.flags & FIELDS);
     node.flags |= flags;
+    if (newFields) {
+      this.fieldNodes.push(node);
+      if (node.scaledLabelClips)
+        for (const label of node.scaledLabelClips)
+          if (!(label.flags & FIELDS)) this.mark(label, FIELDS);
+    }
   }
   create(type: string, props: SceneElementProps) {
     const node = new Element(this, type, props);

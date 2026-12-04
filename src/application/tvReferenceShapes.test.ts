@@ -7,6 +7,7 @@ import {
   earlyRowMs,
   greeting,
   intendedRowMs,
+  scaledClip,
   scaledLabel,
   subtitle,
   synopsis,
@@ -291,6 +292,20 @@ it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s
     expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * physical));
     expect(label.fields.scale).toEqual([1 / physical, 1 / physical]);
     expect(Math.abs(Number(label.fields.height) - 28 * physical)).toBeLessThanOrEqual(1);
+  }),
+);
+
+it.each([
+  [2 / 3, 47],
+  [2, 141],
+] as const)("aligns the 2× Label clip to output pixels at density %s", (scale, width) =>
+  withShapes(scale, async (f) => {
+    await f.open();
+    const label = f.node(scaledClip.id)!;
+    const [, , clipWidth] = label.fields.clippingRect as number[];
+    const [paintScale] = label.fields.scale as number[];
+    expect(label.fields.text).toBe("Play");
+    expect(clipWidth * 2 * scale * paintScale).toBeCloseTo(width, 6);
   }),
 );
 

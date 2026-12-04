@@ -11,6 +11,7 @@ import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { PaintResources } from "./compactPaint";
 import { surfaceFields } from "./surfaces";
+import { setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
@@ -229,6 +230,13 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
+    if (node.type === "label" && node.displayTextPath) {
+      const scaledClip =
+        textDisplay.density !== (node.scene.display?.density ?? 1) &&
+        Array.isArray(geometry.clippingRect);
+      if (scaledClip || node.hasScaledLabelClip) setScaledLabelClip(node, scaledClip);
+      if (scaledClip) snapScaledLabelClip(node, geometry);
+    }
     scaleTextPaint(geometry, textDisplay.density);
     if (wrapWidth > rect.width && typeof geometry.font !== "string") {
       geometry.clippingRect ??= [0, 0, Number(geometry.width), Number(geometry.height)];
