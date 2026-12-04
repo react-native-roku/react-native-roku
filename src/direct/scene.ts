@@ -171,9 +171,9 @@ export class DirectScene {
 
   mixedTextDisplay(node: Element): DisplayText | undefined {
     const display = this.display;
-    if (!display || !node.mixedTextPath) return display;
+    if (!node.mixedTextPath) return display;
     const density = mixedTextDensity(node);
-    if (density === display.density) return display;
+    if (density === (display?.density ?? 1)) return display;
     return node.mixedTextDisplay?.density === density
       ? node.mixedTextDisplay
       : (node.mixedTextDisplay = Object.assign(displayText(this.fonts, density), {
@@ -595,7 +595,7 @@ export class DirectScene {
     if (node.props.layout?.style?.display === "none") this.setCovered(node, true);
     if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
-    if (node.richText && this.display && this.options.uiResolution) indexMixedText(node);
+    if (node.richText && this.options.uiResolution) indexMixedText(node);
     const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);

@@ -19,7 +19,7 @@ export function measureLabel(node: Element, fonts: TextMetricProvider, width?: n
   if (node.richText) {
     const runs = node.rasterContent().runs;
     const maxLines = props?.numberOfLines ?? 0;
-    const metrics = node.mixedTextPath ? node.scene.mixedTextDisplay(node)! : fonts;
+    const metrics = (node.mixedTextPath && node.scene.mixedTextDisplay(node)) || fonts;
     return node.type === "inlineText"
       ? layoutInlineParagraph(runs, metrics, width, maxLines)
       : measureInlineText(runs, metrics, width, maxLines);

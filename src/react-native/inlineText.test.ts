@@ -80,11 +80,15 @@ it("keeps nested text styles and markup literals without allocating orphan nativ
   expect(scene.nodes.size).toBe(1);
 });
 
-it.each([1, undefined])(
-  "paints nested credit styles at 720p under the authored 2x scale, numberOfLines=%s",
-  async (numberOfLines) => {
+it.each([
+  { scale: 1, numberOfLines: 1, fontSize: 26, paintHeight: 36 },
+  { scale: 1, numberOfLines: undefined, fontSize: 26, paintHeight: 36 },
+  { scale: 2 / 3, numberOfLines: 1, fontSize: 17, paintHeight: 24 },
+  { scale: 2 / 3, numberOfLines: undefined, fontSize: 17, paintHeight: 24 },
+])(
+  "paints nested credits below a 2x scale at density $scale, numberOfLines=$numberOfLines",
+  async ({ scale, numberOfLines, fontSize, paintHeight }) => {
     const scene = new RecordingSceneGraph();
-    const scale = 2 / 3;
     const face = {
       units: 100,
       ascent: 75,
@@ -97,8 +101,8 @@ it.each([1, undefined])(
     const root = createNativeRoot(scene, {
       viewport: { width: 1920, height: 1080 },
       uiResolution: {
-        width: 1280,
-        height: 720,
+        width: 1920 * scale,
+        height: 1080 * scale,
         scale,
         pixelScale: [scale, scale],
         offset: [0, 0],
@@ -130,13 +134,13 @@ it.each([1, undefined])(
       await root.whenCommitted();
       const label = [...scene.nodes.values()].find((node) => node.type === "multiStyleLabel")!;
       expect(label.fields).toMatchObject({
-        height: 24,
-        scale: [0.75, 0.75],
+        height: paintHeight,
+        scale: [1 / (scale * 2), 1 / (scale * 2)],
         text: "<s0>Director: </s0><s1>Avery and Sam</s1>",
         drawingStyles: {
-          s0: { fontUri: "pkg:/bold.ttf", fontSize: 17 },
-          s1: { fontUri: "pkg:/regular.ttf", fontSize: 17 },
-          default: { fontSize: 17 },
+          s0: { fontUri: "pkg:/bold.ttf", fontSize },
+          s1: { fontUri: "pkg:/regular.ttf", fontSize },
+          default: { fontSize },
         },
       });
     } finally {
