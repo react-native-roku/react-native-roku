@@ -4,6 +4,7 @@ import { identityAffine, nestedMaskSpace, sceneWorld } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { Element, FIELDS } from "./node";
+import { reorderPendingMask } from "./slots";
 import type { LayoutRect } from "../layout/flexLayout";
 
 export function paintRect(node: Element, owner: LayoutRect): LayoutRect {
@@ -51,6 +52,7 @@ export function registerMask(node: Element) {
 /** A reparented branch can gain or lose an outer mask anywhere above it. */
 export function reparentMasks(node: Element) {
   if (node.type === "maskGroup") {
+    if (node.props.layout?.composedMask) reorderPendingMask(node);
     registerMask(node);
     node.scene.mark(node, FIELDS);
   }

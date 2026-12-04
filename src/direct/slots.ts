@@ -112,6 +112,7 @@ interface Slot {
   maskSize?: SceneValue;
   maskOffset?: SceneValue;
   held?: boolean;
+  failed?: boolean;
 }
 
 function paintStyle(node: Element, style: LayoutStyle) {
@@ -126,7 +127,12 @@ function retire(node: Element) {
 }
 
 export function retireBitmap(node: Element) {
-  if (node.bitmap) retire(node);
+  if (!node.bitmap) return;
+  const outer =
+    node.bitmap.kind === "mask" && !node.maskActivated ? initialMaskOwner(node) : undefined;
+  retire(node);
+  if (outer && outer !== node && pendingMask(outer)?.lease)
+    queueMicrotask(() => publishMaskFamily(outer));
 }
 
 export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
@@ -200,6 +206,97 @@ function textRequest(node: Element, width: number, height: number): Slot["run"] 
   return () => provider.acquire({ style, metrics, layout, width, height, display });
 }
 
+/** The first set of textures in a nested composed clip shares one native batch. */
+function initialMaskOwner(node: Element, native = !node.parent) {
+  let outer = node;
+  for (
+    let at = native ? node.nativeParent : node.parent;
+    at;
+    at = native ? at.nativeParent : at.parent
+  ) {
+    if (at.props.layout?.composedMask) outer = at;
+  }
+  return outer;
+}
+
+function pendingMask(node: Element): Slot | undefined {
+  const slot = node.bitmap;
+  if (
+    node.attached &&
+    node.ref &&
+    slot?.kind === "mask" &&
+    slot.run &&
+    !slot.held &&
+    !slot.failed &&
+    !slot.field &&
+    !node.scene.underCover(node)
+  )
+    return slot;
+}
+
+export function reorderPendingMask(node: Element) {
+  if (node.maskActivated) return;
+  const previous = initialMaskOwner(node, true);
+  if (pendingMask(previous)?.lease) queueMicrotask(() => publishMaskFamily(previous));
+  if (previous !== node && pendingMask(node)?.lease) queueMicrotask(() => publishMaskFamily(node));
+}
+
+function publishMaskFamily(node: Element) {
+  const owner = node.maskActivated ? node : initialMaskOwner(node);
+  const outer = owner.maskActivated ? node : owner;
+  const inside = outer.children[0];
+  // The content wrapper already indexes its nested masks for relative offsets.
+  const nested =
+    outer.maskActivated || inside?.kind !== "element" ? undefined : inside.relativeMasks;
+  const group: Element[] = [];
+  for (const child of nested ?? []) {
+    if (child.maskActivated) continue;
+    const slot = pendingMask(child);
+    if (!slot) continue;
+    if (!slot.lease) return;
+    group.push(child);
+  }
+  const outerSlot = pendingMask(outer);
+  if (outerSlot) {
+    if (!outerSlot.lease) return;
+    group.push(outer);
+  }
+  if (!group.length) return;
+  // A child is deeper than each of its containing masks. The outer mask has
+  // no position in its own mask space, so it sorts last.
+  group.sort((a, b) => (b.maskPath?.length ?? 0) - (a.maskPath?.length ?? 0));
+  node.scene.port.batch(() => {
+    for (const mask of group) {
+      const slot = pendingMask(mask);
+      if (slot?.lease) publishMask(mask, slot, slot.lease);
+    }
+  });
+}
+
+function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
+  const { maskSize, maskOffset } = slot;
+  const { image } = lease;
+  const { port } = node.scene;
+  const ref = node.ref!;
+  try {
+    node.props.layout?.onMaskBitmap?.(image.width, image.height);
+    if (maskSize !== undefined) port.set(ref, "maskSize", maskSize);
+    if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
+    port.set(ref, "maskUri", image.uri);
+  } catch (error) {
+    slot.lease = undefined;
+    slot.failed = true;
+    node.scene.releaseLease(lease);
+    warnRasterFallback("mask", error);
+    node.props.layout?.onRasterFailure?.();
+    return;
+  }
+  node.maskActivated = true;
+  if (maskSize !== undefined) node.applied.maskSize = maskSize;
+  if (maskOffset !== undefined) node.applied.maskOffset = maskOffset;
+  slot.field = node.applied.maskUri = image.uri;
+}
+
 export function startBitmap(node: Element, slot: Slot) {
   if (slot.started) return;
   slot.started = true;
@@ -249,21 +346,14 @@ export function startBitmap(node: Element, slot: Slot) {
         slot.held = true;
         return;
       }
+      if (mask) {
+        slot.lease = lease;
+        publishMaskFamily(node);
+        return;
+      }
       try {
         const { port } = node.scene;
-        if (mask) {
-          const { maskSize, maskOffset } = slot;
-          node.props.layout?.onMaskBitmap?.(image.width, image.height);
-          // Activate the bitmap with its current frame in the same native
-          // transaction, including the offset in an outer MaskGroup's space.
-          port.batch(() => {
-            if (maskSize !== undefined) port.set(ref, "maskSize", maskSize);
-            if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
-            port.set(ref, key, field);
-          });
-          if (maskSize !== undefined) node.applied.maskSize = maskSize;
-          if (maskOffset !== undefined) node.applied.maskOffset = maskOffset;
-        } else port.batch(() => port.set(ref, key, field));
+        port.batch(() => port.set(ref, key, field));
       } catch (error) {
         node.scene.releaseLease(lease);
         warnRasterFallback(slot.kind, error);
@@ -272,9 +362,13 @@ export function startBitmap(node: Element, slot: Slot) {
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
-      if (!mask) node.props.layout?.onRasterSource?.(image.uri);
+      node.props.layout?.onRasterSource?.(image.uri);
     },
-    () => node.props.layout?.onRasterFailure?.(),
+    () => {
+      slot.failed = true;
+      if (slot.kind === "mask") publishMaskFamily(node);
+      node.props.layout?.onRasterFailure?.();
+    },
   ).catch((error) => {
     if (!current()) return;
     warnRasterFallback(slot.kind, error);
@@ -296,6 +390,7 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
     return false;
   }
   slot.held = false;
+  if (slot.kind === "mask") node.maskActivated = true;
   queueMicrotask(() => {
     if (!node.attached || node.bitmap !== slot) return;
     if (slot.kind === "mask")
