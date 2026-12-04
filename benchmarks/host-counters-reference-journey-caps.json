@@ -1,5 +1,5 @@
 {
-  "reason": "Tighten phase and total caps to C7 58099e71. Focus blur writes wait until Home is revealed on Back.",
+  "reason": "Use the C7 phase and total caps with the measured C8 four-visit Back and the corresponding lower open-back visit total.",
   "schema": "rnr-host-reference-journey-caps/v1",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -53,7 +53,7 @@
       },
       "back-1": {
         "jsFunctionCalls": 24343,
-        "nodeVisits": 5
+        "nodeVisits": 4
       },
       "open-2": {
         "jsFunctionCalls": 30494,
@@ -65,7 +65,7 @@
       },
       "back-2": {
         "jsFunctionCalls": 24343,
-        "nodeVisits": 5
+        "nodeVisits": 4
       },
       "open-3": {
         "jsFunctionCalls": 30494,
@@ -77,7 +77,7 @@
       },
       "back-3": {
         "jsFunctionCalls": 24348,
-        "nodeVisits": 5
+        "nodeVisits": 4
       }
     },
     "tv-reference-row-move": {
@@ -142,7 +142,7 @@
   "totals": {
     "tv-reference-open-back": {
       "jsFunctionCalls": 1260181,
-      "nodeVisits": 1394
+      "nodeVisits": 1391
     },
     "tv-reference-row-move": {
       "jsFunctionCalls": 977186,

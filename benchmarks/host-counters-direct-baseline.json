@@ -1,5 +1,5 @@
 {
-  "reason": "Record TV Reference and Native Stack at C7 58099e71 and the title at 7a1eed9e. Router Stack keeps the original runtime.",
+  "reason": "Use C7 TV Reference and Native Stack with C8 Back rows from 8eb0e271. Title uses 7a1eed9e and Router Stack keeps the original runtime.",
   "schema": "rnr-host-counters/v3",
   "engine": "direct",
   "runtime": "ab85e0b0d1d8f30b114432d5316e6050fc07bb4f",
@@ -80,15 +80,15 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 24372,
-        "firstJsFunctionCalls": 19,
+        "jsFunctionCalls": 19970,
+        "firstJsFunctionCalls": 25,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0,
-        "nodeVisits": 5,
+        "nodeVisits": 4,
         "yogaCalculations": 1,
         "textMeasures": 0,
         "nativeNodeCreates": 0,
-        "nodeVisitsPerCommit": [3, 2]
+        "nodeVisitsPerCommit": [3, 1]
       },
       "warm-open": {
         "commits": 6,
@@ -114,15 +114,15 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 24372,
+        "jsFunctionCalls": 19970,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0,
-        "nodeVisits": 5,
+        "nodeVisits": 4,
         "yogaCalculations": 1,
         "textMeasures": 0,
         "nativeNodeCreates": 0,
-        "nodeVisitsPerCommit": [3, 2]
+        "nodeVisitsPerCommit": [3, 1]
       }
     },
     "router-stack": {
@@ -288,15 +288,15 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 8428,
-        "firstJsFunctionCalls": 45,
+        "jsFunctionCalls": 8414,
+        "firstJsFunctionCalls": 50,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0,
-        "nodeVisits": 5,
+        "nodeVisits": 4,
         "yogaCalculations": 1,
         "textMeasures": 0,
         "nativeNodeCreates": 0,
-        "nodeVisitsPerCommit": [3, 2]
+        "nodeVisitsPerCommit": [3, 1]
       },
       "warm-open": {
         "commits": 1,
@@ -322,15 +322,15 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 8428,
+        "jsFunctionCalls": 8414,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0,
-        "nodeVisits": 5,
+        "nodeVisits": 4,
         "yogaCalculations": 1,
         "textMeasures": 0,
         "nativeNodeCreates": 0,
-        "nodeVisitsPerCommit": [3, 2]
+        "nodeVisitsPerCommit": [3, 1]
       }
     },
     "player-like-title": {
