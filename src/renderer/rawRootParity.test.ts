@@ -48,7 +48,8 @@ it("mounts, updates, hides and unmounts retained raw nodes and keyed portals", a
             },
             events: { selected: () => selected(revision) },
           }),
-          portal && h(Activity, { mode }, root.portal(h(PortalLabel, { revision }), "overlay")),
+          portal &&
+            h(Activity, { mode, children: root.portal(h(PortalLabel, { revision }), "overlay") }),
         ),
       ),
     );

@@ -24,10 +24,9 @@ function draw(root: SceneRoot, phase: number) {
         },
       }),
       phase < 4 &&
-        h(
-          Activity,
-          { mode: phase === 2 ? "hidden" : "visible" },
-          root.portal(
+        h(Activity, {
+          mode: phase === 2 ? "hidden" : "visible",
+          children: root.portal(
             h("rectangle", {
               fields: {
                 id: "raw:overlay",
@@ -39,7 +38,7 @@ function draw(root: SceneRoot, phase: number) {
             }),
             "overlay",
           ),
-        ),
+        }),
     ),
   );
 }
