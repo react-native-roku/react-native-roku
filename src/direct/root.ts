@@ -120,8 +120,8 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     textFonts: options.text,
     textEntry: options.textEntry ?? options.services?.textEntry,
     portal: root.portal,
-    placement: (id) => committed.get(id),
-    placementId: (tag) => committed.placedTags.get(tag),
+    placement: committed.get.bind(committed),
+    placementId: committed.placedTags.get.bind(committed.placedTags),
     whenCommitted: root.whenCommitted,
     runSync: root.runSync,
     hasNativeFocusRouter: !!port.publishFocusTable,
@@ -164,7 +164,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         run: root.runDeferred,
         settle: root.settleDeferred,
         placementId: host.placementId,
-        placementTag: (id) => committed.get(id)?.nativeTag,
+        placementTag: committed.tag.bind(committed),
       }),
     );
     cleanup.add(input.bindNavigation(focus.navigate));

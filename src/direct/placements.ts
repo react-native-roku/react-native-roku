@@ -34,7 +34,7 @@ const stateOf = (node: PlacedElement) =>
 function sameRect(a: LayoutRect | undefined, b: LayoutRect) {
   return !!a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
-export class DirectPlacements {
+export class DirectPlacements implements PlacementRegistry {
   private epoch = 0;
   navigationChanged = false;
   readonly removedIDs = new Set<string>();
@@ -42,21 +42,22 @@ export class DirectPlacements {
   // Reservations follow the pending host tree. Readers see only issued placements.
   private readonly owners = new Map<string, PlacedElement>();
   readonly placedTags = new Map<number, string>();
-  readonly placements: PlacementRegistry;
+  readonly placements: PlacementRegistry = this;
   walk: CommittedGeometry;
   constructor() {
-    const owner = this;
-    this.placements = {
-      has: (id) => this.ids.has(id),
-      get: (id) => this.get(id),
-      *[Symbol.iterator]() {
-        for (const id of owner.ids.keys()) {
-          const placement = owner.get(id);
-          if (placement) yield [id, placement];
-        }
-      },
-    };
     this.walk = this.geometry();
+  }
+  has(id: string) {
+    return this.ids.has(id);
+  }
+  *[Symbol.iterator](): Iterator<readonly [string, NativePlacement]> {
+    for (const id of this.ids.keys()) {
+      const placement = this.get(id);
+      if (placement) yield [id, placement];
+    }
+  }
+  tag(id: string) {
+    return this.ids.get(id)?.publishedPlacement?.tag;
   }
   private geometry(): CommittedGeometry {
     return {
@@ -91,6 +92,8 @@ export class DirectPlacements {
   get(id: string): NativePlacement | undefined {
     const node = this.ids.get(id);
     if (!node) return;
+    const cached = node.publishedPlacement;
+    if (cached && cached.epoch === this.epoch && cached.placement) return cached.placement;
     const state = this.resolve(node);
     if (!state.local || !node.ref) return;
     const p = state.layout;
@@ -202,7 +205,7 @@ export class DirectPlacements {
         this.navigationChanged =
           state.id !== id ||
           state.parent !== node.parent ||
-          state.solved !== node.rect ||
+          (state.solved !== node.rect && (!node.rect || !sameRect(state.solved, node.rect))) ||
           old?.view !== p?.view ||
           old?.nativeTag !== p?.nativeTag ||
           old?.focusable !== p?.focusable ||
