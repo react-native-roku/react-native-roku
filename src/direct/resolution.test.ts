@@ -75,6 +75,64 @@ it.each([
   }
 });
 
+it("reserves the missing physical pixel for the intrinsic 1080p Library label", () => {
+  const port = new RecordingSceneGraph();
+  const advances = new Uint16Array(128);
+  for (const [letter, advance] of Object.entries({
+    L: 1158,
+    i: 496,
+    b: 1254,
+    r: 771,
+    a: 1150,
+    y: 1151,
+  }))
+    advances[letter.charCodeAt(0)] = advance;
+  const root = createDirectReconciler(
+    new DirectScene(port, {
+      viewport,
+      text: {
+        displayScale: 1,
+        prepare() {},
+        metrics: () => {
+          throw Error("SDK measurement");
+        },
+        fontAsset: () => "pkg:/inter.ttf",
+        fontFamily: () => "Inter",
+      },
+      packagedFontMetrics: {
+        Inter: {
+          units: 2048,
+          ascent: 1984,
+          descent: -494,
+          gap: 0,
+          missing: 1344,
+          ascii: String.fromCharCode(...advances),
+          ranges: [],
+        },
+      },
+    }),
+  );
+  try {
+    const style = { fontSize: 18, alignSelf: "flex-start" as const };
+    root.render(
+      h(
+        "group",
+        null,
+        h("label", { layout: { scalarText: "Library", style } }),
+        h("label", { layout: { scalarText: "Library", style: { ...style, maxWidth: 57 } } }),
+      ),
+    );
+    const [intrinsic, constrained] = port.root.children.find(
+      (node) => node.type === "group",
+    )!.children;
+    expect(intrinsic.fields.width).toBe(58);
+    expect(intrinsic.fields.text).toBe("Library");
+    expect(constrained.fields.width).toBe(57);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("fits an intrinsic HD label without widening an authored clip", () => {
   const port = new RecordingSceneGraph();
   const advances = new Uint16Array(128);
