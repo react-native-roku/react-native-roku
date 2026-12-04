@@ -9,11 +9,9 @@
     "reason": "Reads the planned layout implementation's text measure counter."
   },
   "src/react-native/declarativeLayoutReuse.test.ts": {
-    "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
+    "reason": "Asserts the planned layout pass count.",
     "tests": [
-      "reuses view geometry for a recolor while still submitting paint and resizing on width changes",
-      "renders equivalent new Text props after a previous style changed during native refresh",
-      "uses the latest equivalent Text style on an explicit native refresh"
+      "reuses view geometry for a recolor while still submitting paint and resizing on width changes"
     ]
   },
   "src/react-native/equalUpdates.test.ts": {

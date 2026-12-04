@@ -1218,19 +1218,20 @@ it("keeps Yoga authoritative when an isolated label has layout constraints", asy
 
 it("renders equivalent new Text props after a previous style changed during native refresh", async () => {
   const f = fixture(true);
-  const original = { width: 75, height: 30 };
+  const original = { width: 75, height: 30, color: "#123456" };
   const label = (style: typeof original) => h(Text, { nativeID: "title", style }, "Same title");
   try {
     f.root.render(label(original));
     await f.root.whenCommitted();
-    expect(f.node("title").fields.width).toBe(75);
+    expect(f.node("title").fields).toMatchObject({ width: 75, color: "0x123456FF" });
     original.width = 125;
+    original.color = "#ABCDEF";
     f.root.refreshNative();
     await f.root.whenCommitted();
-    expect(f.node("title").fields.width).toBe(125);
-    f.root.render(label({ width: 75, height: 30 }));
+    expect(f.node("title").fields).toMatchObject({ width: 125, color: "0xABCDEFFF" });
+    f.root.render(label({ width: 75, height: 30, color: "#123456" }));
     await f.root.whenCommitted();
-    expect(f.node("title").fields.width).toBe(75);
+    expect(f.node("title").fields).toMatchObject({ width: 75, color: "0x123456FF" });
   } finally {
     f.dispose();
   }
@@ -1238,7 +1239,7 @@ it("renders equivalent new Text props after a previous style changed during nati
 
 it("uses the latest equivalent Text style on an explicit native refresh", async () => {
   const f = fixture(true);
-  const first = { width: 75, height: 30 };
+  const first = { width: 75, height: 30, color: "#123456" };
   const latest = { ...first };
   const label = (style: typeof first) => h(Text, { nativeID: "title", style }, "Same title");
   try {
@@ -1249,11 +1250,44 @@ it("uses the latest equivalent Text style on an explicit native refresh", async 
     first.width = 98;
     f.root.refreshNative();
     await f.root.whenCommitted();
-    expect(f.node("title").fields.width).toBe(75);
+    expect(f.node("title").fields).toMatchObject({ width: 75, color: "0x123456FF" });
     latest.width = 125;
+    latest.color = "#ABCDEF";
     f.root.refreshNative();
     await f.root.whenCommitted();
-    expect(f.node("title").fields.width).toBe(125);
+    expect(f.node("title").fields).toMatchObject({ width: 125, color: "0xABCDEFFF" });
+  } finally {
+    f.dispose();
+  }
+});
+
+it("refreshes each owner of a mutated shared style without rewriting a clean sibling", async () => {
+  const f = fixture(true);
+  const style = { width: 75, height: 30, color: "#123456" };
+  const clean = { width: 80, height: 30, color: "#223344" };
+  try {
+    f.root.render(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "left", style }, "Left"),
+        h(Text, { nativeID: "right", style }, "Right"),
+        h(Text, { nativeID: "clean", style: clean }, "Clean"),
+      ),
+    );
+    await f.root.whenCommitted();
+    const left = f.node("left");
+    const right = f.node("right");
+    const unrelated = f.node("clean");
+    const before = f.scene.operations.length;
+    style.width = 125;
+    style.color = "#ABCDEF";
+    f.root.refreshNative();
+    await f.root.whenCommitted();
+    expect(left.fields).toMatchObject({ width: 125, color: "0xABCDEFFF" });
+    expect(right.fields).toMatchObject({ width: 125, color: "0xABCDEFFF" });
+    expect(unrelated.fields).toMatchObject({ width: 80, color: "0x223344FF" });
+    expect(f.scene.operations.slice(before).filter((op) => op.node === unrelated.id)).toEqual([]);
   } finally {
     f.dispose();
   }
