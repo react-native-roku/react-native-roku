@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { BackHandler, View } from "react-native";
 import { Detail } from "./Detail";
 import { Home } from "./Home";
@@ -15,16 +15,26 @@ import { colors, size } from "./theme";
  * that covers it. Home stays mounted but hidden under the detail screen and the
  * picker, as a covered native screen would.
  */
-export default function App() {
+export default function App({
+  shapes: Shapes,
+}: { readonly shapes?: ComponentType<{ readonly onExit: () => void }> } = {}) {
   const [pickerOpen, setPickerOpen] = useState(true);
   const [shellMounted, setShellMounted] = useState(false);
-  const [route, setRoute] = useState<Route>("home");
+  const [route, setRoute] = useState<Route | "shapes">("home");
   const [detail, setDetail] = useState<Item | null>(null);
-  const pick = useCallback(() => {
-    console.log("RNR_TV_SCREEN home");
-    setShellMounted(true);
-    setPickerOpen(false);
-  }, []);
+  const pick = useCallback(
+    (index: number) => {
+      if (index === 3 && Shapes) {
+        setRoute("shapes");
+        setPickerOpen(false);
+        return;
+      }
+      console.log("RNR_TV_SCREEN home");
+      setShellMounted(true);
+      setPickerOpen(false);
+    },
+    [Shapes],
+  );
   const open = useCallback((item: Item) => {
     console.log(`RNR_TV_SCREEN detail ${item.id}`);
     setDetail(item);
@@ -40,12 +50,22 @@ export default function App() {
   useEffect(() => {
     // Back on a section other than Home goes to Home; on Home it closes the app.
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (pickerOpen || route === "home") return false;
+      if (pickerOpen || route === "home" || route === "shapes") return false;
       setRoute("home");
       return true;
     });
     return () => subscription.remove();
   }, [pickerOpen, route]);
+  if (route === "shapes" && Shapes) {
+    return (
+      <Shapes
+        onExit={() => {
+          setRoute("home");
+          setPickerOpen(true);
+        }}
+      />
+    );
+  }
   return (
     <View style={{ width: size.width, height: size.height, backgroundColor: colors.background }}>
       {shellMounted ? (
@@ -58,7 +78,7 @@ export default function App() {
         >
           <Home
             visible={!pickerOpen && !detail}
-            route={route}
+            route={route === "shapes" ? "home" : route}
             onSelectNav={selectNav}
             onOpen={open}
           />
