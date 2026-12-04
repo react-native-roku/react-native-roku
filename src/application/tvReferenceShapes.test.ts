@@ -10,6 +10,7 @@ import {
   subtitle,
   synopsis,
   trackedMeta,
+  wrapBoundary,
   wrappedCredits,
 } from "../../examples/tv-reference/text-parity/RendererShapes";
 import appConfig from "../../examples/tv-reference/roku.config.json";
@@ -250,6 +251,15 @@ it.each([1, 2 / 3])(
       }
     }),
 );
+
+it("wraps the 720p synopsis and card before the shared pixel edge is rounded", () =>
+  withShapes(2 / 3, async (f) => {
+    await f.open();
+    expect(f.node(wrapBoundary.synopsis.id)?.fields.text).toBe(
+      "The last ferry from North\nPier crosses the bay.",
+    );
+    expect(f.node(wrapBoundary.card.id)?.fields.text).toBe("The final ferry\nleaves before dawn.");
+  }));
 
 it.each([
   [1, [152, 149, 425]],

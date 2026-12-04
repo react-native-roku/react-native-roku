@@ -73,6 +73,7 @@ export class Element implements SceneTreeElement {
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture = null;
   measured?: MeasuredLabel;
+  layoutTextWidth?: number;
   bitmap?: import("./slots").BitmapSlot;
   rasterRevision = 0;
   private inlineInk?: { revision: number; runs: InlineTextRun[]; text: string };

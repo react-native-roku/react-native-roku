@@ -40,6 +40,7 @@ export function measureLabel(
     props?.ellipsizeMode,
   );
   node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
+  if (intrinsic) node.layoutTextWidth = width;
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
   const source = node.scene.options.text;
   const density = node.scene.options.uiResolution?.scale ?? source.displayScale;
@@ -128,8 +129,37 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const text = node.scene.text;
-  if (node.nativeType === "label" && node.measured?.width !== rect.width)
-    measureLabel(node, text, rect.width, false);
+  const display = node.scene.display;
+  let wrapWidth = rect.width;
+  let measured = node.measured;
+  if (node.nativeType === "label") {
+    if (display && node.type === "label" && node.props.layout?.numberOfLines !== 1) {
+      const authored = node.style.width;
+      const preferred =
+        node.layout?.fixedSize &&
+        typeof authored === "number" &&
+        node.style.minWidth == null &&
+        node.style.maxWidth == null
+          ? authored
+          : node.layoutTextWidth;
+      // The same Yoga edge can round outward for paint. The line still
+      // belongs to the logical width Yoga offered the text measure.
+      const pixel = 1 / display.density;
+      if (
+        preferred !== undefined &&
+        preferred > 0 &&
+        preferred > rect.width - pixel &&
+        preferred < rect.width + pixel
+      )
+        wrapWidth = preferred;
+    }
+    if (measured?.width !== wrapWidth) {
+      measureLabel(node, text, wrapWidth, false);
+      measured = node.measured;
+    }
+    if (measured && wrapWidth !== rect.width)
+      measured = { width: rect.width, lineHeight: measured.lineHeight, layout: measured.layout };
+  }
   const mixedDisplay = node.richText
     ? node.mixedTextPath
       ? node.scene.mixedTextDisplay(node)
@@ -140,10 +170,9 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     node.fallbackStyle ?? node.style,
     rect,
     node.richText ? node.scene.inlineMetrics(mixedDisplay) : text,
-    node.measured,
+    measured,
   ) as Record<string, SceneValue>;
   if (node.nativeType === "label") {
-    const display = node.scene.display;
     const font = fonts.labelFont(
       node,
       display
@@ -206,6 +235,10 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
     scaleTextPaint(geometry, textDisplay.density);
+    if (wrapWidth > rect.width && typeof geometry.font !== "string") {
+      geometry.clippingRect ??= [0, 0, Number(geometry.width), Number(geometry.height)];
+      geometry.width = Math.ceil(wrapWidth * textDisplay.density);
+    }
   }
   if (node.richText && node.type === "inlineText")
     node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);

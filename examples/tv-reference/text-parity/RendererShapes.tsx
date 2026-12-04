@@ -23,6 +23,10 @@ export const wrappedCredits = {
 };
 export const greeting = { id: "shape:colour-glyph", text: "Hello 👋 from the North Pier" };
 export const trackedMeta = { id: "shape:tracked-meta", text: "2008 · 88 MIN", spacing: 4 };
+export const wrapBoundary = {
+  synopsis: { id: "shape:wrap-synopsis", text: "The last ferry from North Pier crosses the bay." },
+  card: { id: "shape:wrap-card", text: "The final ferry leaves before dawn." },
+};
 
 const heading = { fontSize: 46, fontWeight: "700", color: colors.text } as const;
 const copy = { fontSize: 15, fontWeight: "500", color: colors.text } as const;
@@ -103,6 +107,24 @@ function ShapeDetail() {
           <Text style={{ fontStyle: "italic", color: colors.accent }}>{wrappedCredits.italic}</Text>{" "}
           {wrappedCredits.tail}
         </Text>
+      </View>
+      <View style={{ position: "absolute", left: 975.4, top: 105, gap: 35 }}>
+        <Text
+          nativeID={wrapBoundary.synopsis.id}
+          numberOfLines={2}
+          style={{ width: 312.5, height: 90, fontSize: 24, lineHeight: 32, color: colors.text }}
+        >
+          {wrapBoundary.synopsis.text}
+        </Text>
+        <View style={{ width: 224.5, padding: 10, backgroundColor: colors.panel }}>
+          <Text
+            nativeID={wrapBoundary.card.id}
+            numberOfLines={2}
+            style={{ fontSize: 22, lineHeight: 28, color: colors.text }}
+          >
+            {wrapBoundary.card.text}
+          </Text>
+        </View>
       </View>
     </View>
   );
