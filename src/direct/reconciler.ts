@@ -194,6 +194,9 @@ const reconciler = Reconciler(config);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot {
   let mounted = true,
     depth = 0;
+  // React can commit an empty recovery tree immediately after reporting an
+  // uncaught render error. That successful native batch must preserve the error.
+  let renderFailure: { error: unknown } | undefined;
   const onError = scene.options.onError;
   const container = reconciler.createContainer(
     scene,
@@ -203,7 +206,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     null,
     "roku-",
     (error) => {
-      if (onError?.(error, "uncaught") !== true) scene.error = error;
+      if (onError?.(error, "uncaught") !== true) renderFailure = { error };
     },
     (error) => onError?.(error, "caught"),
     (error) => onError?.(error, "recoverable"),
@@ -223,6 +226,11 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       scene.syncEntryDepth--;
       issueCommit(scene);
       depth--;
+    }
+    if (renderFailure) {
+      const { error } = renderFailure;
+      renderFailure = undefined;
+      throw error;
     }
     if (scene.error) throw scene.error;
   };

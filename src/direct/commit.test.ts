@@ -140,6 +140,28 @@ describe("direct commits", () => {
   });
 });
 
+it("restores the last committed field after a native setter mutates and throws", async () => {
+  const { port, root } = setup();
+  const tile = (color: string) => h("rectangle", { fields: { color } });
+  root.render(tile("red"));
+  const original = port.set.bind(port);
+  const setter = vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+    original(ref, key, value);
+    if (key === "color" && value === "blue") throw Error("after native write");
+  });
+  try {
+    expect(() => root.render(tile("blue"))).toThrow("after native write");
+    await expect(root.whenCommitted()).rejects.toThrow("after native write");
+    expect(port.root.children[0].fields.color).toBe("blue");
+    root.render(tile("red"));
+    await root.whenCommitted();
+    expect(port.root.children[0].fields.color).toBe("red");
+  } finally {
+    setter.mockRestore();
+    root.unmount();
+  }
+});
+
 it("updates decorations, subscriptions and stacking in one tree", () => {
   const { port, root } = setup();
   const old = vi.fn(),

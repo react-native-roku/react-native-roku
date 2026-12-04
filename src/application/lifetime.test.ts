@@ -363,23 +363,51 @@ it("fences late text preparation while a successor root commits", async () => {
   const system = new NativeSystemState(),
     first = fixture(system),
     second = fixture(system);
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
   let ready!: () => void;
+  const releaseBitmap = vi.fn();
+  const prepare = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        ready = done;
+      }),
+  );
   const older = mountApplication(
     {
       ...first.context,
-      text: {
-        ...first.context.text,
-        prepare: () =>
-          new Promise<void>((done) => {
-            ready = done;
-          }),
-      },
+      text: { ...first.context.text, prepare },
+      textRaster: direct
+        ? {
+            acquire: () =>
+              new Promise((done) => {
+                ready = () =>
+                  done({
+                    image: { uri: "fixture:/late", width: 320, height: 24, inset: 0 },
+                    release: releaseBitmap,
+                  });
+              }),
+            dispose: first.disposeRaster,
+          }
+        : first.context.textRaster,
     },
     {
       webRuntime: "host",
-      createContent: () => ({ element: createElement(Text, {}, "Old pending text") }),
+      createContent: () => ({
+        element: createElement(
+          Text,
+          direct ? { style: { width: 320, height: 24, letterSpacing: 1 } } : {},
+          "Old pending text",
+        ),
+      }),
     },
   );
+  if (direct) {
+    await older.whenCommitted();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(
+      [...first.scene.nodes.values()].some((node) => node.fields.text === "Old pending text"),
+    ).toBe(true);
+  }
   const pending = older.whenCommitted().catch(() => undefined);
   await older.dispose();
   const newer = mountApplication(second.context, {
@@ -389,6 +417,10 @@ it("fences late text preparation while a successor root commits", async () => {
   ready();
   await pending;
   await newer.whenCommitted();
+  if (direct) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(releaseBitmap).toHaveBeenCalledOnce();
+  }
   expect(first.scene.nodes.size).toBe(1);
   expect(
     [...second.scene.nodes.values()].some((node) => node.fields.text === "New committed text"),

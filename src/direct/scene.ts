@@ -788,16 +788,25 @@ export class DirectScene {
         node.compact.removeLeafPaint(node);
         node.compact = undefined;
       }
-      for (const change of node.pendingFields ?? []) {
-        let value = change.reference?.ref ?? change.value;
-        if (change.key === "font" && node.wantedFont)
-          value = this.fonts.writeDrawingFont(node, node.wantedFont);
-        else if (node.bitmap?.held && (change.key === "rnrBitmap" || change.key === "maskUri")) {
-          if (!issueHeldBitmap(node, node.bitmap, change.key, value)) continue;
-        } else this.port.set(node.ref, change.key, value);
-        if (change.key === "font") this.fonts.own(node, node.wantedFont);
-        if (change.remove) delete node.applied[change.key];
-        else node.applied[change.key] = value;
+      let field: string | undefined;
+      try {
+        for (const change of node.pendingFields ?? []) {
+          field = change.key;
+          let value = change.reference?.ref ?? change.value;
+          if (change.key === "font" && node.wantedFont)
+            value = this.fonts.writeDrawingFont(node, node.wantedFont);
+          else if (node.bitmap?.held && (change.key === "rnrBitmap" || change.key === "maskUri")) {
+            if (!issueHeldBitmap(node, node.bitmap, change.key, value)) continue;
+          } else this.port.set(node.ref, change.key, value);
+          if (change.key === "font") this.fonts.own(node, node.wantedFont);
+          if (change.remove) delete node.applied[change.key];
+          else node.applied[change.key] = value;
+        }
+      } catch (error) {
+        // A transport may throw after mutating the field. The next commit must
+        // reissue it even when React restores the value in our old snapshot.
+        if (field !== undefined) (node.uncertainFields ??= new Set()).add(field);
+        throw error;
       }
     }
     for (const { parent, node, before } of this.orders) {
