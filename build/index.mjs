@@ -51,11 +51,14 @@ export const nativeComponents = Object.freeze(
 );
 
 /** Copy package-owned native mechanics into the consumer's generated tree. */
-export function prepareNativeComponents(generatedDirectory) {
+export function prepareNativeComponents(generatedDirectory, { bitmapLabels = false } = {}) {
+  const components = bitmapLabels
+    ? { ...nativeComponents, BitmapLabel: "RNRBitmapLabel" }
+    : nativeComponents;
   const directory = resolve(generatedDirectory, "native-components");
   mkdirSync(directory, { recursive: true });
   const files = [];
-  for (const name of Object.values(nativeComponents))
+  for (const name of Object.values(components))
     for (const extension of ["xml", "brs"]) {
       const source = resolve(packageRoot, "native/components", `${name}.${extension}`);
       const target = resolve(directory, `${name}.${extension}`);
@@ -67,11 +70,11 @@ export function prepareNativeComponents(generatedDirectory) {
     }
   writeFileSync(
     resolve(generatedDirectory, "nativeComponents.ts"),
-    Object.entries(nativeComponents)
+    Object.entries(components)
       .map(([key, name]) => `export {default as ${key}} from "./native-components/${name}.xml";`)
       .join("\n") + "\n",
   );
-  return { components: nativeComponents, files };
+  return { components, files };
 }
 
 /** The `MAJOR.MINOR` of the React Native release the registry pins for `react-native`. */

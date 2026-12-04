@@ -1,4 +1,5 @@
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
+import { prepareSystemFit } from "./systemLabel";
 import type { DirectFonts } from "./fonts";
 import { warnOnce } from "../host/degrade";
 import type { LayoutRect } from "../layout/flexLayout";
@@ -91,8 +92,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     node.measured,
   ) as Record<string, SceneValue>;
   if (node.labelView) {
-    const font = fonts.labelFont(node.style);
-    if (font) geometry.font = font;
+    const font = fonts.labelFont(node);
+    if (font || node.wantedFont) geometry.font = font ?? null;
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
   const props = node.props.layout;
@@ -120,26 +121,45 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
     ];
   }
+  if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
+    prepareSystemFit(node, geometry);
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
-  function change(key: string, value: SceneValue) {
-    const snapshot =
-      value && typeof value === "object" ? (resolveReferences(value) as SceneValue) : value;
-    if (!sameValue(node.applied[key], snapshot))
+  for (let pass = 0; pass < 2; pass++) {
+    const source = pass === 0 ? geometry : authored;
+    for (const key in source) {
+      if (pass === 1) {
+        if (key in geometry) continue;
+        if (
+          node.nativeType === "label" &&
+          node.type !== "label" &&
+          ["uri", "loadDisplayMode", "loadWidth", "loadHeight"].includes(key)
+        )
+          continue;
+        if (node.type === "maskGroup" && key.startsWith("mask")) continue;
+      }
+      const value = source[key],
+        before = node.applied[key];
+      if (Object.is(before, value)) continue;
+      let snapshot = value;
+      if (value && typeof value === "object") {
+        // Layout owns its numeric geometry vectors, while authored values
+        // and resource references need a detached snapshot for mutable props.
+        if (
+          pass !== 0 ||
+          !(
+            key === "translation" ||
+            key === "scale" ||
+            key === "scaleRotateCenter" ||
+            key === "clippingRect"
+          )
+        )
+          snapshot = resolveReferences(value) as SceneValue;
+        if (before && typeof before === "object" && sameValue(before, snapshot)) continue;
+      }
       changes.push({ key, value: snapshot, remove: false });
-  }
-  for (const key in geometry) change(key, geometry[key]);
-  for (const key in authored)
-    if (!(key in geometry)) {
-      if (
-        node.nativeType === "label" &&
-        node.type !== "label" &&
-        ["uri", "loadDisplayMode", "loadWidth", "loadHeight"].includes(key)
-      )
-        continue;
-      if (node.type === "maskGroup" && key.startsWith("mask")) continue;
-      change(key, authored[key]);
     }
+  }
   for (const key in node.applied)
     if (!(key in geometry) && !(authored && key in authored))
       changes.push({ key, value: null, remove: true });
@@ -148,7 +168,6 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
 
 export function syncEvents(node: Element) {
   const events = node.props.events;
-  if (events === node.lastEvents) return;
   if (node.subscriptions)
     for (const [key, unsubscribe] of node.subscriptions) {
       if (!events?.[key]) {

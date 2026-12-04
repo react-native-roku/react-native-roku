@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="RNRBitmapLabel" extends="Group">
+  <interface>
+    <field id="text" type="string" alias="fallback.text" />
+    <field id="color" type="color" alias="fallback.color" />
+    <field id="font" type="node" alias="fallback.font" />
+    <field id="width" type="float" alias="fallback.width" />
+    <field id="height" type="float" alias="fallback.height" />
+    <field id="horizAlign" type="string" alias="fallback.horizAlign" />
+    <field id="vertAlign" type="string" alias="fallback.vertAlign" />
+    <field id="wrap" type="boolean" alias="fallback.wrap" />
+    <field id="numLines" type="integer" alias="fallback.numLines" />
+    <field id="lineSpacing" type="float" alias="fallback.lineSpacing" />
+    <field id="displayPartialLines" type="boolean" alias="fallback.displayPartialLines" />
+    <field id="rnrBitmap" type="assocarray" onChange="setBitmap" />
+    <field id="loadStatus" type="string" alwaysNotify="true" />
+  </interface>
+  <children><Label id="fallback" /></children>
+  <script type="text/brightscript" uri="RNRBitmapLabel.brs" />
+</component>

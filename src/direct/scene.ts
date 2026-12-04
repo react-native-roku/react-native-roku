@@ -7,7 +7,8 @@ import { sameCapturedValue } from "../layout/layoutReuse";
 import { DirectLayout } from "./layout";
 import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
 import { fieldsFor, measureLabel, paintRect, setStyle, syncEvents } from "./fields";
-import { synchronousFonts } from "./fonts";
+import { startSystemFit } from "./systemLabel";
+import { DirectFonts } from "./fonts";
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
@@ -53,9 +54,28 @@ export class DirectScene {
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
-    this.fonts = synchronousFonts(options.text);
+    this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
   }
 
+  private invalidatedFonts?: Set<Element>;
+  invalidateDrawingFont(node: Element) {
+    if (this.invalidatedFonts) {
+      this.invalidatedFonts.add(node);
+      return;
+    }
+    this.invalidatedFonts = new Set([node]);
+    // A synchronous render may have already replaced every invalidated handle.
+    queueMicrotask(() => {
+      if (!this.invalidatedFonts || this.commitPending || this.issuing) return;
+      try {
+        this.flush();
+      } catch (cause) {
+        const error = cause instanceof Error ? cause : new Error(String(cause));
+        this.error = error;
+        if (this.options.onError?.(error, "recoverable") === true) this.error = undefined;
+      }
+    });
+  }
   mark(node: Element, flags: number) {
     if (!node.attached) return;
     if (!node.flags) this.dirty.push(node);
@@ -64,7 +84,7 @@ export class DirectScene {
   }
   create(type: string, props: SceneElementProps) {
     const node = new Element(this, type, props);
-    this.background(node);
+    if (props.backgroundFields) this.background(node);
     return node;
   }
   private background(node: Element) {
@@ -127,7 +147,7 @@ export class DirectScene {
     node.styleCapture = captureStyleOf(props.layout?.style);
     node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
     if (oldZ !== props.layout?.style?.zIndex && node.parent) this.mark(node.parent, ORDER);
-    this.background(node);
+    if (node.background || props.backgroundFields) this.background(node);
     if (!node.attached) {
       this.ownerOfText(node);
       return;
@@ -233,8 +253,13 @@ export class DirectScene {
   }
 
   flush() {
+    if (this.invalidatedFonts) {
+      const flags = this.options.text.usesSystemFont?.() ? FIELDS | TEXT : FIELDS;
+      for (const node of this.invalidatedFonts) this.mark(node, flags);
+      this.invalidatedFonts = undefined;
+    }
     this.visits = this.writes = this.lastSolves = 0;
-    this.trace("commit-start");
+    RNR_PERF: this.trace("commit-start");
     const solves = this.layout.calculations,
       measures = this.layout.measures;
     this.orders.length = 0;
@@ -273,7 +298,7 @@ export class DirectScene {
       if (node !== this.root) this.mark(node, FIELDS);
     }
     this.lastSolves = this.layout.calculations - solves;
-    this.trace("yoga-done");
+    RNR_PERF: this.trace("yoga-done");
     this.beforeFields?.(this.fieldNodes, this.retiring);
     for (const node of this.fieldNodes) {
       this.visits++;
@@ -288,10 +313,10 @@ export class DirectScene {
     for (const parent of this.dirty)
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
     this.lastStructural = !!(this.orders.length || this.retiring.length);
-    this.trace("fields-done");
+    RNR_PERF: this.trace("fields-done");
     const issued = this.dirty.length > 0 || this.retiring.length > 0;
     if (issued) this.port.batch(() => this.issue());
-    this.trace("batch-issued");
+    RNR_PERF: this.trace("batch-issued");
     if (
       issued &&
       typeof __RNR_HOST_COMMIT_COUNTERS__ !== "undefined" &&
@@ -308,6 +333,8 @@ export class DirectScene {
       );
     this.published?.(this.dirty, this.retiring);
     for (const node of this.dirty) {
+      if (node.attached && node.ref && node.systemFit && !node.systemFit.started)
+        startSystemFit(node, node.systemFit);
       node.flags = 0;
       node.pendingFields = undefined;
       node.pendingOrder = undefined;
@@ -324,11 +351,15 @@ export class DirectScene {
     for (const node of this.dirty) {
       if (!node.attached || node === this.root || !node.rect) continue;
       node.ref ??= this.port.create(node.nativeType);
-      syncEvents(node);
+      if (node.props.events !== node.lastEvents) syncEvents(node);
       for (const change of node.pendingFields ?? []) {
-        this.port.set(node.ref, change.key, change.value);
+        let value = change.value;
+        if (change.key === "font" && node.wantedFont)
+          value = this.fonts.writeDrawingFont(node, node.wantedFont);
+        else this.port.set(node.ref, change.key, value);
+        if (change.key === "font") this.fonts.own(node, node.wantedFont);
         if (change.remove) delete node.applied[change.key];
-        else node.applied[change.key] = change.value;
+        else node.applied[change.key] = value;
       }
     }
     for (const { parent, node, before } of this.orders) {
@@ -350,6 +381,10 @@ export class DirectScene {
         this.port.remove(node.nativeParent.ref, node.ref);
         node.nativeParent = undefined;
       }
-    for (const node of this.retiring) node.ref = null;
+    for (const node of this.retiring) {
+      if (node.ownedFont) this.fonts.own(node);
+      node.ref = null;
+    }
+    this.fonts.releaseUnused();
   }
 }

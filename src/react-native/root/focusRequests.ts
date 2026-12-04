@@ -38,6 +38,7 @@ import { systemAllowsInput } from "./announcer";
 import { changedTitle, hintStyleNotPresented, hintTitleNotPresented } from "./focusHints";
 
 declare const __DEV__: boolean;
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
 /** What a TVFocusGuideView tells directional navigation, read when a key arrives. */
 export interface FocusGuide {
@@ -64,6 +65,9 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly lifetime: RootLifetime;
   readonly committed: PlacementSource<Geometry>;
   readonly overrides: NativeOverrides;
+  readonly preparedSpatialFocus?: ReturnType<
+    typeof import("../../direct/spatialFocus").preparedSpatialFocus
+  >;
   readonly presentedLabel: (walk: Geometry, id: string) => PresentedLabel | undefined;
   readonly paint: { readonly settled: boolean };
   readonly root: () => NativeCommitRoot;
@@ -317,6 +321,17 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     if (tag === null) return { handled: true, dynamic: false };
     if (tag === undefined) {
       if (!placement) return { handled: false, dynamic: false };
+      RNR_DIRECT: if (
+        (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
+          __RNR_EXPERIMENT_DIRECT_COMMIT__) &&
+        context.preparedSpatialFocus &&
+        candidates &&
+        pool === candidates &&
+        !guides.size
+      ) {
+        const target = context.preparedSpatialFocus(candidates, placement.global, direction);
+        return { handled: target !== undefined, target, dynamic: false };
+      }
       // An empty guide region can catch a move too, when it has somewhere to send it.
       const search = (assume?: boolean) => {
         const seen: Trace = assume === undefined ? trace : { dynamic: false, volatile: false };

@@ -14,6 +14,7 @@ import { RetryableCleanup } from "../react-native/root/disposal";
 import type { CreateNativeRoot } from "./engine.types";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
+import { preparedSpatialFocus } from "./spatialFocus";
 import { DirectPlacements } from "./placements";
 import { nodeForHandle, type Element } from "./node";
 import { fieldWriters } from "../renderer/fieldWriter";
@@ -33,6 +34,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     overrides,
     root: () => root,
     whenCommitted: root.whenCommitted,
+    preparedSpatialFocus: preparedSpatialFocus(),
     presentedLabel: () => undefined,
     paint: {
       get settled() {
@@ -76,6 +78,17 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     if (!node.ref || Object.is(value, node.applied[key])) return;
     port.set(node.ref, key, value);
     node.applied[key] = value;
+    // The confirming commit sees an already-applied field. Carry the geometry
+    // invalidation through to its publication, including descendants of a scroll layer.
+    if (
+      key === "translation" ||
+      key === "visible" ||
+      key === "scale" ||
+      key === "rotation" ||
+      key === "scaleRotateCenter" ||
+      key === "focusable"
+    )
+      committed.presentationChanged(node);
   };
   fieldWriters.set(root, {
     canSubmitFocusPresentation: () => false,

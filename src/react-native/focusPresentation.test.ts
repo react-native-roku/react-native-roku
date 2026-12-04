@@ -1,6 +1,7 @@
 import { createElement as h, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { RokuKeySession } from "../services/RokuKeySession";
+import { recordedFontField } from "../testing/recordedFont.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -307,10 +308,10 @@ it("lets the commit own the presented fields once the device reports a different
 function normalized(scene: RecordingSceneGraph) {
   const generated = new Map<string, string>();
   return JSON.parse(
-    JSON.stringify(scene.snapshot(), (_key, value) =>
+    JSON.stringify(scene.snapshot(), (key, value) =>
       typeof value === "string" && value.startsWith("_roku-")
         ? (generated.get(value) ?? generated.set(value, `generated-${generated.size}`).get(value))
-        : value,
+        : recordedFontField(key, value),
     ),
   );
 }

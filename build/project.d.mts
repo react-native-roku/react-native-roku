@@ -149,6 +149,7 @@ export declare function prepareRokuProject(
   generated: string;
   profile: RokuBuildProfile;
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
+  fontMetrics?: Record<string, import("../dist/types/layout/packagedFontMetrics").PackagedFontFace>;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
   soundAssets: Record<string, { source: string; type: "wav" }>;
   audioAssets: Record<string, { source: string; type: "mp3" }>;

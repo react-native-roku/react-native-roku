@@ -100,7 +100,10 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
     return root.create(type, props);
   },
   createTextInstance: (text) => ({ kind: "text", text, hidden: false }),
-  appendInitialChild: (parent, child) => parent.scene.insert(parent, child),
+  appendInitialChild(parent, child) {
+    parent.children.push(child);
+    child.parent = parent;
+  },
   finalizeInitialChildren: () => false,
   shouldSetTextContent: () => false,
   getRootHostContext: () => context,

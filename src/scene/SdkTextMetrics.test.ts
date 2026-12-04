@@ -1,5 +1,6 @@
 import { createElement as h } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createDirectRoot } from "../direct/root";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text, View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -253,4 +254,69 @@ it("recovers a commit when Roku drops a prepared font during layout", async () =
     sdk.width.mockReset().mockReturnValue(120);
     root.unmount();
   }
+});
+
+it("renews shared drawing fonts on SDK invalidation without querying native readiness or glyph metrics", async () => {
+  const { scene, fonts } = setup();
+  const heights = sdk.height.mock.calls.length,
+    widths = sdk.width.mock.calls.length;
+  const root = createDirectRoot(scene, {
+    text: fonts,
+    viewport: { width: 640, height: 360 },
+    packagedFontMetrics: {
+      Inter: {
+        units: 1000,
+        ascent: 900,
+        descent: -200,
+        gap: 100,
+        missing: 500,
+        ascii: String.fromCharCode(500).repeat(128),
+        ranges: [],
+      },
+    },
+  });
+  const byId = (id: string) => [...scene.nodes.values()].find((node) => node.fields.id === id)!;
+  try {
+    root.render(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "one", style: { fontSize: 12 } }, "One"),
+        h(Text, { nativeID: "two", style: { fontSize: 12 } }, "Two"),
+      ),
+    );
+    const first = byId("one").fields.font as SceneNodeRef;
+    expect(first).toBe(byId("two").fields.font);
+    expect(scene.nodes.get(first.id)?.fields).toMatchObject({
+      uri: "pkg:/fonts/font.ttf",
+      size: 12,
+    });
+    fonts.invalidatePreparedFonts();
+    await root.whenCommitted();
+    const next = byId("one").fields.font as SceneNodeRef;
+    expect(next).not.toBe(first);
+    expect(next).toBe(byId("two").fields.font);
+    expect(scene.nodes.has(first.id)).toBe(false);
+    expect(byId("two").fields.text).toBe("Two");
+    // Even if firmware rejects every future native width query, the next text
+    // edit uses packaged metrics and the retained drawing handle.
+    const previousWidth = sdk.width.getMockImplementation();
+    sdk.width.mockImplementation(() => {
+      throw new Error("Invalid Font host object");
+    });
+    try {
+      root.render(h(View, null, h(Text, { nativeID: "one", style: { fontSize: 12 } }, "Changed")));
+      expect(byId("one").fields.text).toBe("Changed");
+      expect(byId("one").fields.font).toBe(next);
+    } finally {
+      if (previousWidth) sdk.width.mockImplementation(previousWidth);
+      else sdk.width.mockReset().mockReturnValue(120);
+    }
+    expect(sdk.height.mock.calls.length).toBe(heights);
+    expect(sdk.width.mock.calls.length).toBe(widths);
+  } finally {
+    root.unmount();
+    fonts.dispose();
+  }
+  expect(scene.nodes.size).toBe(1);
 });

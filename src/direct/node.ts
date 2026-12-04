@@ -6,6 +6,8 @@ import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { LayoutNode } from "./layout";
 import type { DirectScene } from "./scene";
 
+import type { SharedFont } from "./fonts";
+
 export const emptyStyle: LayoutStyle = Object.freeze({});
 export const FIELDS = 1,
   STYLE = 2,
@@ -45,8 +47,11 @@ export class Element implements SceneTreeElement {
   background?: Element;
   style: LayoutStyle = emptyStyle;
   styleCapture: StyleCapture;
-  radiusCapture: StyleCapture;
+  radiusCapture: StyleCapture = null;
   measured?: MeasuredLabel;
+  systemFit?: import("./systemLabel").SystemFit;
+  wantedFont?: SharedFont;
+  ownedFont?: SharedFont;
   placementID?: string;
   baseTranslation?: SceneValue;
   readonly applied: Record<string, SceneValue> = Object.create(null);
@@ -71,7 +76,7 @@ export class Element implements SceneTreeElement {
     };
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
-    this.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+    if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
     this.nativeType =
       type === "maskGroup"
         ? "group"
