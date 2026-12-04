@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "mutable-style": {
+      "description": "Refresh two titles with a shared style without rendering React again",
+      "start": "mutable:refresh",
+      "startTimeoutMs": 12000,
+      "steps": [
+        { "wait": 500, "expect": "mutable:refresh", "screenshot": "initial" },
+        { "key": "Select", "expect": "mutable:refresh" },
+        { "wait": 500, "expect": "mutable:refresh", "screenshot": "wide-orange" },
+        { "key": "Select", "expect": "mutable:refresh" },
+        { "wait": 500, "expect": "mutable:refresh", "screenshot": "narrow-blue" }
+      ]
+    }
+  }
+}

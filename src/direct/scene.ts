@@ -2,7 +2,7 @@ import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneElementProps } from "../renderer/SceneRoot";
 import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostPropsEquality";
-import { generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
+import { authoredStyles, generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
 import { displayText, type DisplayText } from "../react-native/root/displayText";
@@ -110,6 +110,8 @@ export class DirectScene {
     if (this.releasing) for (const lease of this.releasing) this.releaseLease(lease);
   }
   private readonly dirty: Element[] = [];
+  /** Attached owners that can still reach an application-owned style object. */
+  private styleOwners?: Set<Element>;
   private readonly fieldNodes: Element[] = [];
   private readonly removed: Element[] = [];
   private readonly layoutOrders: Element[] = [];
@@ -493,6 +495,14 @@ export class DirectScene {
         )
       : sameHostProps(old, props, node.styleCapture, node.radiusCapture, isGenerated);
     node.props = props;
+    const style = props.layout?.style;
+    const radiusStyle = props.layout?.radiusStyle;
+    if (
+      node.attached &&
+      old.layout !== props.layout &&
+      ((style && authoredStyles.has(style)) || (radiusStyle && authoredStyles.has(radiusStyle)))
+    )
+      (this.styleOwners ??= new Set()).add(node);
     if (equal) return;
     if (this.raw) {
       if (node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex && node.parent)
@@ -508,7 +518,6 @@ export class DirectScene {
     // Verify everything outside it against the accepted prop snapshot before
     // acknowledging the write. Layout, references and other field changes still
     // use the ordinary commit, including a simultaneous resize or reparent.
-    const style = props.layout?.style;
     if (
       !node.overrides &&
       node.earlyFields?.has("opacity") &&
@@ -611,6 +620,15 @@ export class DirectScene {
       return;
     }
     node.attached = true;
+    const props = node.props.layout;
+    const style = props?.style;
+    const radiusStyle = props?.radiusStyle;
+    if (
+      (style && authoredStyles.has(style)) ||
+      (radiusStyle && authoredStyles.has(radiusStyle)) ||
+      (node.labelView && node.children.length)
+    )
+      (this.styleOwners ??= new Set()).add(node);
     if (node.labelView) this.labelsWithExternalMetrics?.add(node);
     if (this.coveredScreens && parent.coverEpoch === this.coverEpoch) {
       node.coverEpoch = this.coverEpoch;
@@ -620,7 +638,6 @@ export class DirectScene {
     if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
     if (node.richText && this.options.uiResolution) indexMixedText(node);
-    const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);
     else {
@@ -718,6 +735,7 @@ export class DirectScene {
     }
     retireBitmap(node);
     this.labelsWithExternalMetrics?.delete(node);
+    this.styleOwners?.delete(node);
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
     if (node.mixedTextPath) forgetMixedText(node);
@@ -748,6 +766,27 @@ export class DirectScene {
           " " +
           Date.now(),
       );
+  }
+
+  refreshAuthoredStyles() {
+    // Plain objects give no mutation signal. Inspect only their live owners
+    // on explicit refresh, and feed changed inputs through normal host updates.
+    for (const owner of this.styleOwners ?? []) this.refreshStyle(owner);
+  }
+
+  private refreshStyle(node: Element) {
+    const layout = node.props.layout as ComparableLayout;
+    const style = layout?.style;
+    const radiusStyle = layout?.radiusStyle;
+    if (
+      ((style && authoredStyles.has(style)) || (radiusStyle && authoredStyles.has(radiusStyle))) &&
+      !sameLayout(layout, layout, node.styleCapture, node.radiusCapture)
+    )
+      this.update(node, node.props);
+    // Nested Text is virtual. Its owning native Label is marked by update().
+    if (node.labelView || !node.attached)
+      for (const child of node.children)
+        if (child.kind === "element" && !child.attached) this.refreshStyle(child);
   }
 
   invalidateExternalMetrics() {
