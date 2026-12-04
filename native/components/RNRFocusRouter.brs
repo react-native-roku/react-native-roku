@@ -78,7 +78,12 @@ sub onFocusTable(event as object)
     session = table.ses
     if session = invalid then session = ""
     if session <> m.session then resetSession(session)
-    if table.full = true or m.nodes = invalid then m.nodes = {}
+    if table.full = true or m.nodes = invalid
+        m.nodes = {}
+        ' A new table can reuse IDs from a retired screen. A detached node
+        ' still reports its owning Scene, so that cannot invalidate this cache.
+        m.found = {}
+    end if
     ' A newly prepared table carries JS scroll positions in its entries.
     ' Keep later native moves on top of a table that has not heard of them yet.
     if table.full = true or (table.prepared = true and table.seq >= m.sequence) then m.scrollPositions = {}
@@ -88,6 +93,7 @@ sub onFocusTable(event as object)
     if table.drop <> invalid
         for each id in table.drop
             m.nodes.delete(id)
+            m.found.delete(id)
         end for
     end if
     m.generation = table.gen
@@ -223,7 +229,7 @@ sub applyWrites(id as string, kind as string)
     end for
 end sub
 
-' Finds a node by its id once; a node that left the tree is looked up again.
+' Reuse lookups within the current table. Full tables retire cached identities.
 function nodeFor(id as string) as dynamic
     node = m.found[id]
     if node <> invalid

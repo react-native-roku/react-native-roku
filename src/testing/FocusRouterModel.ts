@@ -8,6 +8,7 @@ export interface JourneyFocusTransport {
   render?(work: () => void): void;
   observeFocus?(work: () => void): void;
   readonly classicHandler?: boolean;
+  readonly cacheNativeNodes?: boolean;
 }
 
 interface Write {
@@ -43,6 +44,7 @@ const directions: Readonly<Record<string, number>> = { up: 0, down: 1, left: 2, 
  */
 export class FocusRouterModel {
   nodes: Map<string, Entry> | undefined;
+  private readonly found?: Map<string, RecordedSceneNode>;
   private readonly scrollPositions = new Map<string, number>();
   /** The JavaScript session whose table this is. */
   session = "";
@@ -70,10 +72,16 @@ export class FocusRouterModel {
     private readonly scene: RecordingSceneGraph,
     private readonly keyEvent: (event: Record<string, unknown>) => void,
     private readonly transport?: JourneyFocusTransport,
-  ) {}
+  ) {
+    if (transport?.cacheNativeNodes) this.found = new Map();
+  }
 
   private find(id: string): RecordedSceneNode | undefined {
-    return [...this.scene.nodes.values()].find((node) => node.fields.id === id);
+    const cached = this.found?.get(id);
+    if (cached) return cached;
+    const found = [...this.scene.nodes.values()].find((node) => node.fields.id === id);
+    if (found) this.found?.set(id, found);
+    return found;
   }
 
   /** onFocusTable */
@@ -84,15 +92,22 @@ export class FocusRouterModel {
     if (session !== this.session) {
       this.session = session;
       this.nodes = undefined;
+      this.found?.clear();
       this.generation = 0;
       this.acknowledged = 0;
       this.sequence = 0;
       this.forwarded = 0;
     }
     if (table.full || (table.prepared && table.seq >= this.sequence)) this.scrollPositions.clear();
-    if (table.full === true || !this.nodes) this.nodes = new Map();
+    if (table.full === true || !this.nodes) {
+      this.nodes = new Map();
+      this.found?.clear();
+    }
     for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
-    for (const id of table.drop ?? []) this.nodes.delete(id);
+    for (const id of table.drop ?? []) {
+      this.nodes.delete(id);
+      this.found?.delete(id);
+    }
     this.generation = table.gen;
     this.acknowledged = table.ack;
     if (table.seq < this.sequence) {

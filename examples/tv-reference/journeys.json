@@ -27,6 +27,15 @@
         { "key": "Back", "expect": "profile:0" }
       ]
     },
+    "renderer-shapes-reentry": {
+      "description": "Move across the picker after returning from the shapes fixture",
+      "requires": ["renderer-shapes"],
+      "start": "profile:0",
+      "steps": [
+        { "key": "Right", "expect": "profile:1" },
+        { "key": "Left", "expect": "profile:0" }
+      ]
+    },
     "pick-profile": {
       "description": "Move across the profile cards, pick the first and wait for Home's first row to arrive",
       "start": "profile:0",
