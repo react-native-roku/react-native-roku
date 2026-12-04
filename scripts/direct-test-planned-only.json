@@ -11,15 +11,7 @@
   "src/react-native/declarativeLayoutReuse.test.ts": {
     "reason": "Asserts planned layout pass or Yoga node counts, or relies on authored style mutations discovered by refreshNative.",
     "tests": [
-      "reuses layout for declarative opacity while committing effects and replacement handlers",
-      "keeps unaffected Yoga nodes when an overlay changes its children and frame",
-      "moves measured bounds with a mutated view transform without a Yoga solve",
-      "recalculates keyed structural reordering while retaining the same native nodes",
-      "retains portal geometry and imperative/declarative opacity precedence with current measurements",
-      "does not equate invalid numeric dimensions with null or hide in-place nested style changes",
       "reuses view geometry for a recolor while still submitting paint and resizing on width changes",
-      "matches full catalog layout across unseen titles and simultaneous React updates",
-      "keeps an image mounted while scrolling and publishes the latest load callback",
       "renders equivalent new Text props after a previous style changed during native refresh",
       "uses the latest equivalent Text style on an explicit native refresh"
     ]
@@ -65,20 +57,9 @@
     "tests": [
       "reveals an unchanged screen at a cost that does not grow with its size",
       "reveals it while a page above it is removed, without planning the kept screen",
-      "reveals it while an unrelated screen stays: the large page that stays is not planned again",
       "does not plan or lay out a large clean part when something small changes elsewhere",
       "keeps a screen hidden inside a hidden screen, and shows each unchanged",
-      "keeps later changes inside a revealed screen local to what changed",
-      "reveals a kept screen while one card changes, planning that card and not the screen",
-      "plans the commits after a reveal that changed a card from the retained walk",
-      "moves the cards of a kept screen with a scroll, and plans none of them again",
-      "keeps a screen that changed in the commit that hid it, from the next commit on",
-      "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full",
-      "shows a screen that changed in the commit that shows it by planning what changed, not the screen",
-      "shows a screen that changed while it was hidden by planning what changed, not the screen",
-      "plans the commits after such a reveal from what changed in them",
-      "covers a screen that changed in the commit that covers it by planning what changed",
-      "moves a kept screen's placements with it when it comes back somewhere else"
+      "covers a screen with a page that comes and uncovers it as the page goes, planning neither screen in full"
     ]
   },
   "src/react-native/holdoutLayout.test.ts": {

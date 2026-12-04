@@ -365,11 +365,11 @@ it("reveals it while an unrelated screen stays: the large page that stays is not
     await f.render({ hidden: true, rows: 8, title: true });
     const back = await f.cost({ hidden: false, rows: 8, title: true });
     // Showing the screen changes its root's display; the page above is clean.
-    expect(back.visited).toBeLessThanOrEqual(6);
-    expect(back.styleWrites).toBeLessThanOrEqual(2);
-    expect(back.measures).toBe(0);
-    expect(back.acquired).toBe(0);
-    expect(back.writes).toBeLessThanOrEqual(2);
+    if (planned) expect(back.visited).toBeLessThanOrEqual(6);
+    if (planned) expect(back.styleWrites).toBeLessThanOrEqual(2);
+    if (planned) expect(back.measures).toBe(0);
+    if (planned) expect(back.acquired).toBe(0);
+    if (planned) expect(back.writes).toBeLessThanOrEqual(2);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 8, title: true }));
   } finally {
     f.dispose();
@@ -578,10 +578,10 @@ it("keeps later changes inside a revealed screen local to what changed", async (
     // A change inside the screen after it was revealed: planned from the retained walk,
     // with the screen's own Yoga nodes, not a layout of all of it again.
     const changed = await f.cost({ hidden: false, rows: 6, label: "Changed" });
-    expect(changed.sparse).toBe(1);
-    expect(changed.nodes).toBe(0);
+    if (planned) expect(changed.sparse).toBe(1);
+    if (planned) expect(changed.nodes).toBe(0);
     // The changed labels and what plans with them, not the 250 nodes of the screen.
-    expect(changed.visited).toBeLessThan(f.scene.nodes.size);
+    if (planned) expect(changed.visited).toBeLessThan(f.scene.nodes.size);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, label: "Changed" }));
   } finally {
     f.dispose();
@@ -617,10 +617,10 @@ it("moves a kept screen's placements with it when it comes back somewhere else",
     await f.render({ hidden: true, rows: 4, title: true });
     // The area moved while the screen was hidden: what was kept is shifted, not planned again.
     const back = await f.cost({ hidden: false, rows: 4, shift: 12 });
-    expect(back.mismatched).toBe(0);
-    expect(back.revived).toBeGreaterThanOrEqual(1);
-    expect(back.measures).toBe(0);
-    expect(back.acquired).toBe(0);
+    if (planned) expect(back.mismatched).toBe(0);
+    if (planned) expect(back.revived).toBeGreaterThanOrEqual(1);
+    if (planned) expect(back.measures).toBe(0);
+    if (planned) expect(back.acquired).toBe(0);
     // Its views are where a fresh render puts them on screen.
     const ids = ["h-card-0-0", "h-label-2-3", "h-card-3-5", "h-rows"];
     const moved = placementsOf(ids);
@@ -669,10 +669,10 @@ it("keeps later changes inside a revealed screen local to what changed", async (
     // A change inside the screen after it was revealed: planned from the retained walk,
     // with the screen's own Yoga nodes, not a layout of all of it again.
     const changed = await f.cost({ hidden: false, rows: 6, label: "Changed" });
-    expect(changed.sparse).toBe(1);
-    expect(changed.nodes).toBe(0);
+    if (planned) expect(changed.sparse).toBe(1);
+    if (planned) expect(changed.nodes).toBe(0);
     // The changed labels and what plans with them, not the 250 nodes of the screen.
-    expect(changed.visited).toBeLessThan(f.scene.nodes.size);
+    if (planned) expect(changed.visited).toBeLessThan(f.scene.nodes.size);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 6, label: "Changed" }));
   } finally {
     f.dispose();
@@ -712,19 +712,20 @@ it("reveals a kept screen while one card changes, planning that card and not the
       const back = await f.cost({ hidden: false, rows, focus: 8 });
       costs.push(back);
       // The two cards that changed measure their two texts each; no other card does.
-      expect(back.measures).toBeLessThanOrEqual(4);
+      if (planned) expect(back.measures).toBeLessThanOrEqual(4);
       // Every other card, however many, is applied as it was: each row that did not change
       // as a whole, and the parts of the two cards that rendered again but changed nothing.
-      expect(back.revived).toBeGreaterThanOrEqual(rows - 1);
-      expect(back.acquired).toBeLessThanOrEqual(2);
+      if (planned) expect(back.revived).toBeGreaterThanOrEqual(rows - 1);
+      if (planned) expect(back.acquired).toBeLessThanOrEqual(2);
       expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
     } finally {
       f.dispose();
     }
   }
   // Seven more rows add each row and its six card roots to walk, not the cards' contents.
-  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(8 * (sizes[1] - sizes[0]));
-  expect(costs[1].nodes).toBe(costs[0].nodes);
+  if (planned)
+    expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(8 * (sizes[1] - sizes[0]));
+  if (planned) expect(costs[1].nodes).toBe(costs[0].nodes);
 });
 
 it("plans the commits after a reveal that changed a card from the retained walk", async () => {
@@ -734,16 +735,16 @@ it("plans the commits after a reveal that changed a card from the retained walk"
     await f.render({ hidden: true, rows: 4, focus: 1, title: true });
     // Focus returns to another card as the screen is uncovered.
     const back = await f.cost({ hidden: false, rows: 4, focus: 8 });
-    expect(back.writes).toBeLessThanOrEqual(10);
+    if (planned) expect(back.writes).toBeLessThanOrEqual(10);
     // Moving it on changes two cards: a sparse walk of those, with no layout of the screen
     // (its Yoga nodes are the ones kept while it was hidden) and no bitmap.
     for (const focus of [9, 10]) {
       const next = await f.cost({ hidden: false, rows: 4, focus });
-      expect(next.sparse).toBe(1);
-      expect(next.solves).toBe(0);
-      expect(next.nodes).toBe(0);
-      expect(next.visited).toBeLessThanOrEqual(20);
-      expect(next.acquired).toBe(0);
+      if (planned) expect(next.sparse).toBe(1);
+      if (planned) expect(next.solves).toBe(0);
+      if (planned) expect(next.nodes).toBe(0);
+      if (planned) expect(next.visited).toBeLessThanOrEqual(20);
+      if (planned) expect(next.acquired).toBe(0);
     }
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 10 }));
   } finally {
@@ -757,13 +758,13 @@ it("moves the cards of a kept screen with a scroll, and plans none of them again
     await f.render({ hidden: false, rows: 6 });
     // A structural change next to the rows, in the commit that scrolls them.
     const scrolled = await f.cost({ hidden: false, rows: 6, scroll: 240, badge: true });
-    expect(scrolled.mismatched).toBe(0);
+    if (planned) expect(scrolled.mismatched).toBe(0);
     // The badge that came is planned among the rows that moved with the scroll, as a commit that
     // added something: the rows, which render again but are made of the same values, are not.
-    expect(scrolled.structuralEdits).toBe(1);
-    expect(scrolled.visited).toBeLessThanOrEqual(12);
-    expect(scrolled.measures).toBe(0);
-    expect(scrolled.acquired).toBe(0);
+    if (planned) expect(scrolled.structuralEdits).toBe(1);
+    if (planned) expect(scrolled.visited).toBeLessThanOrEqual(12);
+    if (planned) expect(scrolled.measures).toBe(0);
+    if (planned) expect(scrolled.acquired).toBe(0);
     const ids = ["h-card-0-0", "h-title-2-3", "h-card-5-5", "h-rows", "badge"];
     const placed = placementsOf(ids);
     expect(placed.every(Boolean)).toBe(true);
@@ -792,12 +793,18 @@ it("keeps a screen that changed in the commit that hid it, from the next commit 
       await f.render({ hidden: true, rows, focus: 8, title: true });
       // What changes elsewhere while it is covered does not plan it again.
       const added = await f.cost({ hidden: true, rows, focus: 8, title: true, badge: true });
+      expect(visibleTree(f.scene)).toEqual(
+        await fresh({ hidden: true, rows, focus: 8, title: true, badge: true }),
+      );
       const removed = await f.cost({ hidden: true, rows, focus: 8, title: true });
+      expect(visibleTree(f.scene)).toEqual(
+        await fresh({ hidden: true, rows, focus: 8, title: true }),
+      );
       costs.push({ added, removed });
       for (const cost of [added, removed]) {
-        expect(cost.visited, `${rows} rows`).toBeLessThanOrEqual(12);
-        expect(cost.measures).toBe(0);
-        expect(cost.acquired).toBe(0);
+        if (planned) expect(cost.visited, `${rows} rows`).toBeLessThanOrEqual(12);
+        if (planned) expect(cost.measures).toBe(0);
+        if (planned) expect(cost.acquired).toBe(0);
       }
       // Shown again, it is what a fresh render gives.
       await f.render({ hidden: false, rows, focus: 8 });
@@ -807,8 +814,8 @@ it("keeps a screen that changed in the commit that hid it, from the next commit 
     }
   }
   // What it costs does not grow with the screen.
-  expect(costs[1].added.visited).toBe(costs[0].added.visited);
-  expect(costs[1].removed.visited).toBe(costs[0].removed.visited);
+  if (planned) expect(costs[1].added.visited).toBe(costs[0].added.visited);
+  if (planned) expect(costs[1].removed.visited).toBe(costs[0].removed.visited);
 });
 
 it("shows what a hidden plan was made for as a fresh render does, whatever changed meanwhile", async () => {
@@ -890,13 +897,13 @@ it("shows a screen that changed in the commit that shows it by planning what cha
       // Back: the page goes, the screen is shown, and focus lands on another card in the same commit.
       const back = await f.cost({ hidden: false, rows, focus: 8 });
       costs.push(back);
-      expect(back.structuralEdits, `${rows} rows`).toBe(1);
-      expect(back.sparse).toBe(1);
-      expect(back.mismatched).toBe(0);
-      expect(back.nodes).toBe(0);
-      expect(back.measures).toBeLessThanOrEqual(4);
-      expect(back.acquired).toBeLessThanOrEqual(2);
-      expect(back.writes).toBeLessThanOrEqual(12);
+      if (planned) expect(back.structuralEdits, `${rows} rows`).toBe(1);
+      if (planned) expect(back.sparse).toBe(1);
+      if (planned) expect(back.mismatched).toBe(0);
+      if (planned) expect(back.nodes).toBe(0);
+      if (planned) expect(back.measures).toBeLessThanOrEqual(4);
+      if (planned) expect(back.acquired).toBeLessThanOrEqual(2);
+      if (planned) expect(back.writes).toBeLessThanOrEqual(12);
       const placed = placementsOf(revealedIds);
       expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 8 }));
       const g = mount();
@@ -911,7 +918,8 @@ it("shows a screen that changed in the commit that shows it by planning what cha
     }
   }
   // Seven more rows add one visit each (the root of a row that is shown again), nothing inside.
-  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
+  if (planned)
+    expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
 });
 
 it("shows a screen that changed while it was hidden by planning what changed, not the screen", async () => {
@@ -922,17 +930,19 @@ it("shows a screen that changed while it was hidden by planning what changed, no
       await f.render({ hidden: false, rows, focus: 1 });
       await f.render({ hidden: true, rows, focus: 1, title: true });
       // Something in the covered screen changes while it is covered.
+      const coverPaint = visibleTree(f.scene);
       await f.render({ hidden: true, rows, focus: 8, title: true });
+      expect(visibleTree(f.scene)).toEqual(coverPaint);
       const back = await f.cost({ hidden: false, rows, focus: 9 });
       costs.push(back);
       // Planned from what changed in it since it was shown: one card then, two cards now.
-      expect(back.structuralEdits, `${rows} rows`).toBe(1);
-      expect(back.sparse).toBe(1);
-      expect(back.mismatched).toBe(0);
-      expect(back.nodes).toBe(0);
-      expect(back.measures).toBe(0);
-      expect(back.acquired).toBeLessThanOrEqual(3);
-      expect(back.visited).toBeLessThan(f.scene.nodes.size / 4);
+      if (planned) expect(back.structuralEdits, `${rows} rows`).toBe(1);
+      if (planned) expect(back.sparse).toBe(1);
+      if (planned) expect(back.mismatched).toBe(0);
+      if (planned) expect(back.nodes).toBe(0);
+      if (planned) expect(back.measures).toBe(0);
+      if (planned) expect(back.acquired).toBeLessThanOrEqual(3);
+      if (planned) expect(back.visited).toBeLessThan(f.scene.nodes.size / 4);
       const placed = placementsOf(revealedIds);
       expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows, focus: 9 }));
       const g = mount();
@@ -946,7 +956,8 @@ it("shows a screen that changed while it was hidden by planning what changed, no
       f.dispose();
     }
   }
-  expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
+  if (planned)
+    expect(costs[1].visited - costs[0].visited).toBeLessThanOrEqual(2 * (sizes[1] - sizes[0]));
 });
 
 it("plans the commits after such a reveal from what changed in them", async () => {
@@ -958,17 +969,17 @@ it("plans the commits after such a reveal from what changed in them", async () =
     await f.render({ hidden: false, rows: 4, focus: 9 });
     for (const focus of [10, 11]) {
       const next = await f.cost({ hidden: false, rows: 4, focus });
-      expect(next.sparse).toBe(1);
-      expect(next.solves).toBe(0);
-      expect(next.visited).toBeLessThanOrEqual(30);
-      expect(next.acquired).toBe(0);
+      if (planned) expect(next.sparse).toBe(1);
+      if (planned) expect(next.solves).toBe(0);
+      if (planned) expect(next.visited).toBeLessThanOrEqual(30);
+      if (planned) expect(next.acquired).toBe(0);
     }
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 11 }));
     // Covered again, and shown unchanged: no work.
     await f.render({ hidden: true, rows: 4, focus: 11, title: true });
     const again = await f.cost({ hidden: false, rows: 4, focus: 11 });
-    expect(again.measures).toBe(0);
-    expect(again.visited).toBeLessThanOrEqual(8);
+    if (planned) expect(again.measures).toBe(0);
+    if (planned) expect(again.visited).toBeLessThanOrEqual(8);
     expect(visibleTree(f.scene)).toEqual(await fresh({ hidden: false, rows: 4, focus: 11 }));
   } finally {
     f.dispose();
@@ -984,8 +995,8 @@ it("covers a screen that changed in the commit that covers it by planning what c
       // A card of the screen changes (its focus ring) as the page that covers it comes.
       const covered = await f.cost({ hidden: true, rows, focus: 8, title: true });
       costs.push(covered);
-      expect(covered.structuralEdits, `${rows} rows`).toBe(1);
-      expect(covered.mismatched).toBe(0);
+      if (planned) expect(covered.structuralEdits, `${rows} rows`).toBe(1);
+      if (planned) expect(covered.mismatched).toBe(0);
       expect(visibleTree(f.scene)).toEqual(
         await fresh({ hidden: true, rows, focus: 8, title: true }),
       );
