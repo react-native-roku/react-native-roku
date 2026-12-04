@@ -125,7 +125,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       lifetime.publication++;
       if (committed.eligibilityChanged) reconcile = reconcileInput;
       if (committed.navigationChanged) focus.placementsChanged();
-      focus.retryDeferred();
+      focus.retryDeferred(!scene.syncEntryDepth && committed.navigationChanged);
     } else focus.renderSettled();
     const speech = committed.speech;
     if (callbacks.length || speech?.pending.size) {
