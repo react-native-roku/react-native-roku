@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import {
   assertRendererProbes,
   createCounters,
+  engineTolerances,
   instrumentRenderer,
   standaloneTolerances,
 } from "./counters.mjs";
-import { standaloneSchema, verifyReport } from "./report.mjs";
+import { engineSchema, standaloneSchema, verifyReport } from "./report.mjs";
 import { nativeRasterCosts } from "./native-raster.mjs";
 import { startJsCalls } from "./js-calls.mjs";
 
@@ -68,7 +69,43 @@ const workloads = {
 const js = (path) => JSON.stringify(path);
 const load = (runtime, file) => import(pathToFileURL(join(runtime, file)).href);
 
-async function bundle(runtime, directory, name, workload) {
+function probe(source, pattern, count, instrument) {
+  const matches = [...source.matchAll(pattern)];
+  assert.equal(matches.length, count, `Host counter probe moved: ${pattern}`);
+  return source.replace(pattern, instrument);
+}
+
+function instrumentPlannedWork(source, file) {
+  const add = (name) => `globalThis.__RNR_HOST_COUNTERS__.add("${name}")`;
+  if (file === "fieldWalk") {
+    source = probe(
+      source,
+      /paintedParent: Affine = parentWorld,\s*\) => \{/g,
+      1,
+      (match) => `${match}\n${add("nodeVisits")};`,
+    );
+    return probe(
+      source,
+      /const relocate = \(entry: SceneTreeElement[^\n]*=> \{/g,
+      1,
+      (match) => `${match}\n${add("nodeVisits")};`,
+    );
+  }
+  source = probe(
+    source,
+    /flexLayoutStatistics\.measures\+\+;/g,
+    1,
+    (match) => `${match}\n${add("textMeasures")};`,
+  );
+  return probe(
+    source,
+    /(?:boundary|this\.root!)\.node(?=\.calculateLayout\()/g,
+    2,
+    (match) => `(${add("yogaCalculations")}, ${match})`,
+  );
+}
+
+async function bundle(runtime, directory, name, workload, engine, extended) {
   const [{ buildRokuReactModules }, { rokuPlugin }, { rokuBuildProfile }] = await Promise.all(
     ["build/frontend.mjs", "build/esbuild.mjs", "build/environment.mjs"].map((file) =>
       load(runtime, file),
@@ -106,7 +143,14 @@ async function bundle(runtime, directory, name, workload) {
     ].join("\n"),
   );
   const installed = new Set();
-  await buildRokuReactModules(
+  const direct = engine === "direct";
+  const probes = direct
+    ? { "react-native/root/focusTable.ts": ["focusTableRebuilds"] }
+    : {
+        "react-native/createNativeRoot.ts": extended ? ["commits"] : ["commits", "layoutEntries"],
+        "react-native/root/focusTable.ts": ["focusTableRebuilds"],
+      };
+  const result = await buildRokuReactModules(
     {
       absWorkingDir: runtime,
       entryPoints: [entry],
@@ -118,24 +162,40 @@ async function bundle(runtime, directory, name, workload) {
       tsconfig: join(runtime, "tsconfig.json"),
       loader: { ".png": "dataurl" },
       nodePaths: [join(runtime, "node_modules")],
-      define: { ...rokuBuildProfile().defines, __RNR_STARTUP_TRACE__: "true" },
+      define: {
+        ...rokuBuildProfile().defines,
+        __RNR_STARTUP_TRACE__: "true",
+        __RNR_EXPERIMENT_DIRECT_COMMIT__: String(direct),
+        __RNR_HOST_COMMIT_COUNTERS__: String(extended),
+      },
       plugins: [
         {
           name: "host-counter-probes",
           setup(build) {
-            build.onLoad({ filter: /(?:createNativeRoot|focusTable)\.ts$/ }, ({ path }) => {
-              const names =
-                path === join(runtime, "src/react-native/createNativeRoot.ts")
-                  ? ["commits", "layoutEntries"]
-                  : path === join(runtime, "src/react-native/root/focusTable.ts")
-                    ? ["focusTableRebuilds"]
-                    : [];
-              if (!names.length) return;
-              return {
-                loader: "ts",
-                contents: instrumentRenderer(readFileSync(path, "utf8"), names, installed),
-              };
-            });
+            build.onLoad(
+              { filter: /(?:createNativeRoot|focusTable|fieldWalk|flexLayout)\.ts$/ },
+              ({ path }) => {
+                const file = relative(join(runtime, "src"), path).split(sep).join("/");
+                const names = probes[file];
+                const workFile =
+                  !direct &&
+                  extended &&
+                  (file === "react-native/root/fieldWalk.ts" || file === "layout/flexLayout.ts");
+                if (!names && !workFile) return;
+                let contents = readFileSync(path, "utf8");
+                if (workFile) {
+                  installed.add(file);
+                  contents = instrumentPlannedWork(contents, basename(file, ".ts"));
+                }
+                if (names) contents = instrumentRenderer(contents, names, installed);
+                if (!direct && extended && names?.includes("commits"))
+                  contents = contents.replace(
+                    'globalThis.__RNR_HOST_COUNTERS__.add("commits");',
+                    "globalThis.__RNR_HOST_COUNTERS__.recordCommit();",
+                  );
+                return { loader: "ts", contents };
+              },
+            );
           },
         },
         rokuPlugin({ root: runtime, generatedDirectory: directory, routerNavigation }),
@@ -143,7 +203,18 @@ async function bundle(runtime, directory, name, workload) {
     },
     { partition: false },
   );
-  assertRendererProbes(installed);
+  if (!extended) assertRendererProbes(installed);
+  else {
+    const expected = Object.values(probes).flat();
+    if (!direct) expected.push("react-native/root/fieldWalk.ts", "layout/flexLayout.ts");
+    else if (
+      !Object.keys(result.metafile.inputs).some((file) =>
+        /src[/\\]react-native[/\\]root[/\\]focusTable\.ts$/.test(file),
+      )
+    )
+      expected.pop();
+    assert.deepEqual([...installed].sort(), expected.sort(), "Missing extended host counter probe");
+  }
   return output;
 }
 
@@ -243,10 +314,10 @@ function host(api, counters, useRouter, nativeCosts) {
   };
 }
 
-async function replay(output, name, workload, nativeCosts) {
+async function replay(output, name, workload, nativeCosts, engine, extended) {
   const url = pathToFileURL(output).href;
   const jsCalls = await startJsCalls(url);
-  const counters = createCounters(standaloneTolerances);
+  const counters = createCounters(extended ? engineTolerances : standaloneTolerances);
   const step = (label, run) =>
     counters.step(label, async () => {
       await run();
@@ -272,8 +343,9 @@ async function replay(output, name, workload, nativeCosts) {
       port.mount();
       await port.settle();
       port.checkFocus(workload.start);
-      for (const phase of ["render-start", "commit-layout-solved"])
-        assert.ok(marks.includes(phase), `Missing startup trace phase ${phase}`);
+      assert.ok(marks.includes("render-start"), "Missing startup trace phase render-start");
+      if (engine === "planned")
+        assert.ok(marks.includes("commit-layout-solved"), "Missing planned layout marker");
     });
     for (const { label, key, expect, advance = 0 } of workload.steps) {
       const run = async () => {
@@ -307,17 +379,31 @@ async function replay(output, name, workload, nativeCosts) {
   }
 }
 
-export async function recordStandalone({ runtime = root, workload: filter } = {}) {
+export async function recordStandalone({
+  runtime = root,
+  workload: filter,
+  engine = "planned",
+  extended = engine === "direct",
+} = {}) {
   assert.ok(!filter || Object.hasOwn(workloads, filter), `Unknown workload ${filter}`);
   const directory = mkdtempSync(join(root, ".local", "perf-counters-"));
-  const report = { schema: standaloneSchema, workloads: {} };
+  const report = extended
+    ? { schema: engineSchema, engine, workloads: {} }
+    : { schema: standaloneSchema, workloads: {} };
   try {
     const nativeCosts = nativeRasterCosts(runtime);
     for (const [name, workload] of Object.entries(workloads)) {
       if (filter && filter !== name) continue;
       try {
-        const output = await bundle(runtime, directory, name, workload);
-        report.workloads[name] = await replay(output, name, workload, nativeCosts);
+        const output = await bundle(runtime, directory, name, workload, engine, extended);
+        report.workloads[name] = await replay(
+          output,
+          name,
+          workload,
+          nativeCosts,
+          engine,
+          extended,
+        );
       } catch (error) {
         throw Error(`Host counter workload ${name} failed`, { cause: error });
       }
