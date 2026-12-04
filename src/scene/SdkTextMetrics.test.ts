@@ -1,5 +1,6 @@
 import { createElement as h } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createDirectRoot } from "../direct/root";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text, View } from "../react-native/primitives";
@@ -17,6 +18,8 @@ vi.mock("@roku-sdk/runtime/font", () => ({
   getFontMeasure: () => ({ getOneLineHeight: sdk.height, getOneLineWidth: sdk.width }),
 }));
 import { SdkTextMetrics } from "./SdkTextMetrics";
+
+const warnings = developmentWarnings();
 
 beforeEach(() => {
   sdk.ready.mockReset();
@@ -131,19 +134,27 @@ it.each([oldFontError, newFontError, invalidFontError])(
   },
 );
 
-it("rejects an unrelated native TypeError during readiness without polling again", async () => {
+it("warns once for an unknown readiness error and can prepare the same font after timeout", async () => {
   vi.useFakeTimers();
   const { scene, fonts } = setup(100);
   const failure = new TypeError("Cannot access node");
-  sdk.height.mockImplementationOnce(() => {
+  sdk.height.mockImplementation(() => {
     throw failure;
   });
   try {
-    await expect(fonts.prepare({ fontSize: 12 })).rejects.toBe(failure);
-    expect(sdk.height).toHaveBeenCalledTimes(1);
+    const style = { fontSize: 12 };
+    const pending = Promise.resolve(fonts.prepare(style)).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(101);
+    expect(await pending).toMatchObject({ code: "C04_FONT_TIMEOUT" });
+    expect(sdk.height.mock.calls.length).toBeGreaterThan(1);
+    expect(warnings.count("C04_FONT_PROBE")).toBe(1);
+    expect(warnings.all()[0]).toContain(failure.message);
     expect(scene.root.children).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
     expect(fonts.recoverReadiness(failure)).toBe(false);
+    sdk.height.mockReturnValue(16);
+    await fonts.prepare(style);
+    expect(fonts.metrics(style).lineHeight).toBe(16);
   } finally {
     fonts.dispose();
   }

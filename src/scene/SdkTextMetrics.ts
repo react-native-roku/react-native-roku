@@ -19,15 +19,19 @@ const cacheableTextLength = 256;
 const unavailableFont =
   /^(?:TypeError:\s*)?(?:Font (?:is (?:not (?:yet )?loaded|loading|unmeasurable)|has not (?:yet )?loaded)|Invalid Font host object)\b/i;
 
-function fontNotReady(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
+function fontErrorReason(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
   try {
     const { message, stack } = error as { message?: unknown; stack?: unknown };
     const reason = message === "TypeError" ? stack : message;
-    return typeof reason === "string" && unavailableFont.test(reason.trim());
+    return typeof reason === "string" ? reason.trim() : undefined;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function fontNotReady(error: unknown): boolean {
+  return unavailableFont.test(fontErrorReason(error) ?? "");
 }
 
 function systemFont(style: LayoutStyle) {
@@ -77,9 +81,15 @@ function waitForMeasurableFont(scene: SdkSceneGraph, font: SceneNodeRef, signal:
         height = getFontMeasure().getOneLineHeight(scene.native(font).r);
       } catch (error) {
         if (!fontNotReady(error)) {
-          finish();
-          reject(error);
-          return;
+          const reason =
+            fontErrorReason(error) ?? (typeof error === "string" ? error : "Unknown error");
+          warnOnce(
+            "native-font-readiness-probe",
+            "C04_FONT_PROBE",
+            'Roku font measurement is still pending after the native probe reported "' +
+              reason +
+              '".',
+          );
         }
       }
       if (height !== undefined && Number.isFinite(height) && height > 0) {
