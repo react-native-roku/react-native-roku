@@ -6,13 +6,12 @@ import { fileURLToPath } from "node:url";
 import { recordStandalone } from "./perf-counters/standalone.mjs";
 import { printComparison } from "./perf-counters/report.mjs";
 
-const baselinePath = fileURLToPath(
-  new URL("../benchmarks/host-counters-baseline.json", import.meta.url),
-);
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     reason: { type: "string" },
+    engine: { type: "string" },
+    extended: { type: "boolean" },
     runtime: { type: "string" },
     workload: { type: "string" },
   },
@@ -33,6 +32,12 @@ if (command === "compare") {
 } else {
   assert.deepEqual(files, [], "Unexpected file argument");
   assert.ok(["check", "record", "update"].includes(command), `Unknown command ${command}`);
+  const engine = values.engine ?? "planned";
+  assert.ok(["planned", "direct"].includes(engine), "Choose --engine=planned or --engine=direct");
+  assert.ok(!values.extended || command === "record", "--extended requires record");
+  const baselineName =
+    engine === "direct" ? "host-counters-direct-baseline.json" : "host-counters-baseline.json";
+  const baselinePath = resolve(root, "benchmarks", baselineName);
   const reason = values.reason?.trim();
   if (command === "update")
     assert.ok(reasonLine(reason), "Supply --reason with one line explaining the baseline change");
@@ -46,6 +51,8 @@ if (command === "compare") {
   const report = await recordStandalone({
     runtime: values.runtime && resolve(values.runtime),
     workload: values.workload,
+    engine,
+    extended: values.extended || engine === "direct",
   });
   if (command === "record") process.stdout.write(json(report));
   if (command === "check") {
@@ -57,6 +64,6 @@ if (command === "compare") {
     const path = resolve(dirname(baselinePath), `.host-counters-baseline-${process.pid}.json`);
     writeFileSync(path, json({ reason, ...report }), { flag: "wx" });
     renameSync(path, baselinePath);
-    console.log("Updated benchmarks/host-counters-baseline.json");
+    console.log("Updated benchmarks/" + baselineName);
   }
 }

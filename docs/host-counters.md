@@ -41,6 +41,38 @@ The gate checks acknowledged focus and cleans up the fixture after the second
 return. It scores work on the simulated host path. Device startup, font and
 bitmap transport, and time to visible focus require device measurements.
 
+## Compare the commit engines
+
+```sh
+pnpm perf:counters record --extended > planned.json
+pnpm perf:counters record --engine=direct > direct.json
+pnpm perf:counters compare planned.json direct.json
+```
+
+Both extended reports use schema v3 and include the existing commit, field
+write, JavaScript call, focus, and raster counters. They also report these
+operational counts.
+
+| Counter               | Work counted in each step                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `nodeVisits`          | Host nodes examined by field traversal, including nodes inspected and skipped and repeated visits |
+| `nodeVisitsPerCommit` | Field visits since the previous issued commit in that step, in commit order                       |
+| `yogaCalculations`    | Calls to Yoga's `calculateLayout`, including repeated and scoped calculations                     |
+| `textMeasures`        | Calls into the engine's Yoga text-measure callback                                                |
+| `nativeNodeCreates`   | Successful SceneGraph `create` calls, including font resources                                    |
+
+The extended planned replay counts work in preparations later discarded. Its
+per-commit counts include any such visits before the next issued commit. The
+legacy `layoutEntries` counter remains in v2 and describes the planned
+layout's result entries. The direct build reports its own visits at the
+end of each issued commit. The comparison gates aggregate step counts and
+reports per-commit visits in the JSON.
+
+Use `pnpm perf:counters update --engine=direct --reason="..."` to record the
+direct baseline after the direct engine completes every replay journey. Check
+it with `pnpm perf:counters --engine=direct`. The default command checks the
+existing planned baseline and report schema.
+
 ## Read a failure
 
 ```text

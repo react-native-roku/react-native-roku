@@ -5,11 +5,12 @@ import { describeNativeRasterCosts } from "./perf-counters/native-raster.mjs";
 import {
   assertRendererProbes,
   createCounters,
+  engineTolerances,
   instrumentRenderer,
   standaloneTolerances,
   tolerances,
 } from "./perf-counters/counters.mjs";
-import { compareReports, schema, standaloneSchema } from "./perf-counters/report.mjs";
+import { compareReports, engineSchema, schema, standaloneSchema } from "./perf-counters/report.mjs";
 
 const row = (overrides = {}) => ({
   ...Object.fromEntries(Object.keys(tolerances).map((name) => [name, 0])),
@@ -173,4 +174,37 @@ test("JavaScript call counters report actual entries and only count first calls 
   } finally {
     coverage.close();
   }
+});
+
+test("extended counters record visits for each issued commit and count native creates", async () => {
+  const counters = createCounters(engineTolerances);
+  const port = counters.scene({ set() {}, create: () => "native-node" });
+  await counters.step("startup", () => {
+    assert.equal(port.create(), "native-node");
+    port.set();
+    counters.add("nodeVisits", 2);
+    counters.recordCommit();
+    counters.recordCommit(3, 1, 2);
+  });
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(counters.steps.startup).filter(
+        ([, value]) => typeof value !== "number" || value !== 0,
+      ),
+    ),
+    {
+      commits: 2,
+      nativeFieldWrites: 1,
+      nodeVisits: 5,
+      yogaCalculations: 1,
+      textMeasures: 2,
+      nativeNodeCreates: 1,
+      nodeVisitsPerCommit: [2, 3],
+    },
+  );
+  const result = { schema: engineSchema, engine: "direct", workloads: { title: counters.steps } };
+  assert.deepEqual(compareReports(result, result), []);
+  const wrong = structuredClone(result);
+  wrong.workloads.title.startup.nodeVisitsPerCommit = [5];
+  assert.throws(() => compareReports(result, wrong), /invalid nodeVisitsPerCommit/);
 });

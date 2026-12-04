@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
-import { standaloneTolerances, tolerances } from "./counters.mjs";
+import { engineTolerances, standaloneTolerances, tolerances } from "./counters.mjs";
 
 export const schema = "rnr-host-counters/v1";
 export const standaloneSchema = "rnr-host-counters/v2";
+export const engineSchema = "rnr-host-counters/v3";
 
 function limitsFor(report) {
-  assert.ok([schema, standaloneSchema].includes(report.schema), "Counter report schema mismatch");
-  return report.schema === standaloneSchema ? standaloneTolerances : tolerances;
+  switch (report.schema) {
+    case schema:
+      return tolerances;
+    case standaloneSchema:
+      return standaloneTolerances;
+    case engineSchema:
+      assert.ok(["planned", "direct"].includes(report.engine), "Counter report engine missing");
+      return engineTolerances;
+    default:
+      throw Error("Counter report schema mismatch");
+  }
 }
 
 export function verifyReport(report) {
@@ -16,16 +26,28 @@ export function verifyReport(report) {
   for (const [workload, steps] of workloads) {
     assert.ok(steps.startup?.commits > 0, `${workload} did not commit at startup`);
     for (const [step, counters] of Object.entries(steps)) {
+      const expected = Object.keys(limits);
+      if (report.schema === engineSchema) expected.push("nodeVisitsPerCommit");
       assert.deepEqual(
         Object.keys(counters).sort(),
-        Object.keys(limits).sort(),
+        expected.sort(),
         `${workload}/${step} counter names`,
       );
-      for (const [counter, value] of Object.entries(counters))
+      for (const counter of Object.keys(limits))
         assert.ok(
-          Number.isSafeInteger(value) && value >= 0,
+          Number.isSafeInteger(counters[counter]) && counters[counter] >= 0,
           `${workload}/${step} invalid ${counter}`,
         );
+      if (report.schema === engineSchema) {
+        const visits = counters.nodeVisitsPerCommit;
+        assert.ok(
+          Array.isArray(visits) &&
+            visits.length === counters.commits &&
+            visits.every((value) => Number.isSafeInteger(value) && value >= 0) &&
+            visits.reduce((total, value) => total + value, 0) <= counters.nodeVisits,
+          `${workload}/${step} invalid nodeVisitsPerCommit`,
+        );
+      }
     }
   }
 }
