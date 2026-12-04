@@ -414,3 +414,10 @@ excluded from the matrix counts. The checked-in list names the reason and,
 for mixed files, the affected tests. These tests still run in the default
 suite. The matrix command succeeds once it has written a valid report,
 including when it records direct-engine test failures.
+
+With `RNR_TEST_ENGINE=direct`, `pnpm check:fast` and `pnpm check` run
+Vitest in two passes. The cases named in `direct-test-planned-only.json` run
+under the planned engine. Every other case runs under the direct engine.
+The check verifies that each case ran exactly once under its assigned engine
+and rejects additions to the planned-only manifest. The plain `pnpm check`
+continues to run Vitest once under the planned engine.

@@ -16,7 +16,12 @@ function run(program, args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 if (group === "tests") {
-  run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  if (process.env.RNR_TEST_ENGINE === "direct") {
+    run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
+    run(process.execPath, ["scripts/check-direct-tests.mjs"]);
+  } else {
+    run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  }
   run(process.execPath, [
     "--test",
     ...readdirSync(resolve(packageRoot, "build"))

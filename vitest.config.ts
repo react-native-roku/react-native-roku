@@ -41,6 +41,9 @@ export default defineConfig({
   cacheDir: ".local/vite-cache",
   test: {
     include: ["src/**/*.test.ts", "benchmarks/shelf/*.test.ts"],
+    ...(process.env.RNR_TEST_ROUTING_DIR
+      ? { runner: fileURLToPath(new URL("./scripts/direct-check-runner.mjs", import.meta.url)) }
+      : {}),
     // React Navigation ships untranspiled imports of `react-native`; load it
     // through Vite so the aliases below apply to it.
     server: { deps: { inline: [/@react-navigation[\\/]/] } },
