@@ -1,6 +1,7 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
 import Yoga, { setMeasureFunc, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
 
 type Measure = (width?: number, height?: number) => { width: number; height: number };
@@ -28,6 +29,7 @@ export class LayoutNode {
   sensitive = false;
   sensitiveChildren?: Set<LayoutNode>;
   fixedSize = false;
+  baseline?: BaselineIndex;
   invalidatedAt = 0;
   constructor(readonly yoga: YogaNode) {}
 }
@@ -112,6 +114,8 @@ export class DirectLayout {
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
+  baselineSolves = 0;
+  private baselines?: BaselineScopes;
   measures = 0;
   constructor(
     private viewport: { width: number; height: number },
@@ -136,15 +140,19 @@ export class DirectLayout {
     ))
       throw new RokuHostError("C03_VIEWPORT", "Layout requires a finite, positive viewport");
     this.viewport = viewport;
-    this.invalidateScope(this.root);
     this.root.yoga.setWidth(viewport.width);
     this.root.yoga.setHeight(viewport.height);
-    mark(this.root);
+    if (this.root.rect) {
+      this.invalidateScope(this.root);
+      mark(this.root);
+    }
   }
   updateStyle(node: LayoutNode, style: LayoutStyle) {
     const changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
     node.style = style;
     if (changed) {
+      if (this.baselines || style.alignItems === "baseline" || style.alignSelf === "baseline")
+        (this.baselines ??= new BaselineScopes()).styled(node);
       const geometryChanged = (changed & 1) !== 0;
       if (geometryChanged) {
         node.ownerStyleChanged = true;
@@ -206,6 +214,7 @@ export class DirectLayout {
       throw new RokuHostError("C03_TEXT_CHILDREN", "Measured text cannot also own layout children");
     const first = !node.measure;
     node.measure = measure;
+    this.baselines?.measurement(node);
     updateSensitivity(node);
     if (first)
       setMeasureFunc(node.yoga, (w, wm, h, hm) => {
@@ -231,6 +240,7 @@ export class DirectLayout {
   clearMeasure(node: LayoutNode) {
     node.yoga.unsetMeasureFunc();
     node.measure = undefined;
+    this.baselines?.measurement(node);
     updateSensitivity(node);
     this.invalidateScope(node);
     mark(node);
@@ -252,6 +262,7 @@ export class DirectLayout {
       );
     parent.children.splice(index, 0, child);
     child.parent = parent;
+    this.baselines?.link(parent, child, true);
     if (child.percentage) parent.percentageChildren++;
     if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, true);
     this.invalidateScope(parent);
@@ -265,6 +276,7 @@ export class DirectLayout {
     if (child.hidden) parent.hiddenChildren--;
     else parent.yoga.removeChild(child.yoga);
     parent.children.splice(index, 1);
+    this.baselines?.link(parent, child, false);
     if (child.percentage) parent.percentageChildren--;
     if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
     this.invalidateScope(parent);
@@ -273,6 +285,7 @@ export class DirectLayout {
   }
 
   private invalidateScope(node: LayoutNode) {
+    this.baselines?.change(node, this.root);
     if (!this.root.rect || !hasSensitiveLayout(this.root)) return;
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
@@ -282,7 +295,7 @@ export class DirectLayout {
     if (hasSensitiveLayout(scope)) this.changedScopes.add(scope);
   }
 
-  private invalidateCaches(node: LayoutNode) {
+  private invalidateCaches(node: LayoutNode, inheritedOwnerChange = false) {
     this.visits++;
     if (!node.rect || node.hidden || node.invalidatedAt === this.calculations) return;
     node.invalidatedAt = this.calculations;
@@ -297,8 +310,11 @@ export class DirectLayout {
       mark(node);
     }
     if (node.sensitiveChildren) {
+      // Yoga can measure a percentage minimum against the available size above
+      // a fixed row. Carry a changed constraint through intervening auto boxes.
+      const changed = node.ownerStyleChanged || (inheritedOwnerChange && !node.fixedSize);
       for (const child of node.sensitiveChildren) {
-        if (!child.fixedSize || node.ownerStyleChanged) this.invalidateCaches(child);
+        if (!child.fixedSize || changed) this.invalidateCaches(child, changed);
         else this.visits++;
       }
     }
@@ -307,12 +323,25 @@ export class DirectLayout {
   /** The changed rectangles remain available until the next calculation. */
   calculate(): readonly LayoutNode[] {
     this.visits = 0;
+    this.baselineSolves = 0;
     this.moved.length = 0;
     if (!this.root.dirty) return this.moved;
     this.calculations++;
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
+    this.baselines?.prepare(this.root);
     this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    if (this.baselines) {
+      this.baselineSolves = this.baselines.settle(() =>
+        this.root.yoga.calculateLayout(
+          this.viewport.width,
+          this.viewport.height,
+          Yoga.DIRECTION_LTR,
+        ),
+      );
+      this.calculations += this.baselineSolves;
+      this.visits += this.baselines.visits;
+    }
     this.read(this.root, false);
     return this.moved;
   }
@@ -365,10 +394,13 @@ export class DirectLayout {
     node.children.length = 0;
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
+    this.baselines?.forget(node);
+    node.baseline = undefined;
     Yoga.Node.destroy(node.yoga);
   }
   dispose() {
     this.destroy(this.root);
+    this.baselines = undefined;
     Yoga.Config.destroy(this.config);
   }
 }

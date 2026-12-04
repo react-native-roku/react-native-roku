@@ -98,6 +98,7 @@ describe("direct layout", () => {
         { marginLeft: 4, maxWidth: 83 },
         { width: "auto", paddingHorizontal: 3 },
         { minWidth: "25%", flexShrink: 1 },
+        { alignSelf: "baseline", width: 36, height: 21 },
         { padding: "15%", left: "5%" },
         { width: "30%", aspectRatio: 1.5 },
         { height: "35%", flexGrow: 1 },
@@ -105,6 +106,7 @@ describe("direct layout", () => {
       ];
       const groupStyles: LayoutStyle[] = [
         { width: 160, height: 80, flexDirection: "row", alignItems: "flex-end" },
+        { flexDirection: "row", alignItems: "baseline", gap: 2 },
         { width: "80%", flexDirection: "row-reverse", gap: 3, flexWrap: "wrap" },
         { width: 200, height: 100, padding: 5, rowGap: 4 },
         { padding: "5%", flexDirection: "row", alignItems: "center" },
@@ -381,6 +383,102 @@ it("preserves wrapping gaps and sibling order while detached hidden children mov
       style(cells[i], size);
       verify("restore sibling " + i);
     }
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("includes both ascent and descent in an auto-height baseline row", () => {
+  const { engine, create, insert, root, verify } = fixture();
+  try {
+    const row = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+    const group = insert(row, create({ width: 50, height: 40 }));
+    insert(group, create({ width: 25, height: 10 }));
+    insert(row, create({ width: 30, height: 35 }));
+    verify("baseline row");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("converges a baseline line only in the changed formatting scope", () => {
+  const work = [];
+  for (const size of [500, 5000]) {
+    const { engine, create, insert, root, style } = fixture();
+    try {
+      const row = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+      const group = insert(row, create({ width: 50, height: 40 }));
+      insert(group, create({ width: 25, height: 10 }));
+      const sibling = insert(row, create({ width: 30, height: 35 }));
+      const elsewhere = insert(root, create({ width: 50, height: 50 }));
+      const change = insert(elsewhere, create({ width: 3, height: 3 }));
+      for (let i = 0; i < size; i++) insert(elsewhere, create({ width: 1, height: 1 }));
+      engine.calculate();
+      expect(row.node.rect?.height).toBe(65);
+      style(change, { width: 6, height: 3 });
+      engine.calculate();
+      expect(engine.baselineSolves).toBe(0);
+      style(sibling, { width: 30, height: 45 });
+      engine.calculate();
+      expect(row.node.rect?.height).toBe(75);
+      expect(engine.baselineSolves).toBeGreaterThan(0);
+      expect(engine.baselineSolves).toBeLessThanOrEqual(8);
+      work.push([engine.visits, engine.baselineSolves]);
+    } finally {
+      engine.dispose();
+    }
+  }
+  expect(work[0]).toEqual(work[1]);
+});
+
+it("remeasures a percentage minimum across an auto ancestor when a fixed row's available width changes", () => {
+  const { engine, root, create, insert, style, verify } = fixture();
+  try {
+    const owner = insert(root, create({ width: 200, height: 100, padding: 5 }));
+    const column = insert(owner, create({ flexDirection: "column-reverse", paddingTop: "6%" }));
+    const row = insert(
+      column,
+      create({ width: 160, height: 80, flexDirection: "row", alignItems: "flex-end" }),
+    );
+    insert(row, create({ minWidth: "25%", flexShrink: 1 }, "small title"));
+    verify("fixed owner");
+    style(owner, { maxWidth: "60%", minHeight: 16, flex: 1 });
+    verify("wider formatting context");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("updates the baseline index across mutable styles, cover, reparenting and retirement", () => {
+  const { engine, root, create, insert, remove, style, verify } = fixture();
+  try {
+    const home = insert(root, create({ width: 180, height: 90 }));
+    const row = insert(home, create({ flexDirection: "row" }));
+    const live = insert(root, create({ width: 180, height: 90 }));
+    const aligned: LayoutStyle = { width: 36, height: 35, alignSelf: "baseline" };
+    const title = insert(row, create(aligned));
+    const card = insert(row, create({ width: 40, height: 40 }));
+    insert(card, create({ width: 12, height: 10 }));
+    verify("baseline self initially in home");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    Object.assign(aligned, { alignSelf: "center" });
+    style(title, aligned);
+    verify("same style object releases last baseline");
+    expect(engine.baselineSolves).toBe(0);
+    style(home, { width: 180, height: 90, display: "none" });
+    engine.calculate();
+    style(title, { ...aligned, alignSelf: "baseline" });
+    engine.calculate();
+    expect(engine.baselineSolves).toBe(0);
+    remove(home, row);
+    insert(live, row);
+    style(home, { width: 180, height: 90 });
+    verify("moved subtree restores baseline in the new location");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    remove(live, row);
+    engine.destroy(row.node);
+    verify("retired final line");
+    expect(engine.baselineSolves).toBe(0);
   } finally {
     engine.dispose();
   }

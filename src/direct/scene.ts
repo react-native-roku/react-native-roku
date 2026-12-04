@@ -511,6 +511,8 @@ export class DirectScene {
           this.visits +
           " writes=" +
           this.writes +
+          " baselineSolves=" +
+          (phase === "commit-start" ? 0 : this.layout.baselineSolves) +
           " " +
           Date.now(),
       );
