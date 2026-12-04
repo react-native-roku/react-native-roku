@@ -142,3 +142,46 @@ it("fits just the current system label after its commit, retains the fit on reco
   await Promise.resolve();
   expect(port.operations).toEqual([]);
 });
+
+it("retains a readable estimated system Label after its size request fails", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  resetDevWarnings();
+  const port = new RecordingSceneGraph(),
+    errors = vi.fn();
+  const measureSystemLabels = vi.fn(async () => {
+    throw new Error("measurement unavailable");
+  });
+  const scene = new DirectScene(port, {
+    viewport,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value) => value.length * 10 }),
+      nativeLabelFont: () => "font:SmallSystemFont",
+      measureSystemLabels,
+    },
+    onError: errors,
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    root.render(label("caption", "Play", { fontSize: 16, width: 80, height: 20 }));
+    const ref = port.root.children[0],
+      before = { ...ref.fields };
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(ref.fields).toEqual(before);
+    expect(ref.fields).toMatchObject({
+      text: "Play",
+      width: 80,
+      height: 20,
+      font: "font:SmallSystemFont",
+    });
+    expect(measureSystemLabels).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.map(([code]) => code)).toEqual(["C04_SYSTEM_FONT_MEASURE"]);
+    expect(errors).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
+    resetDevWarnings();
+  }
+});

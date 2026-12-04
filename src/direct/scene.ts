@@ -57,15 +57,16 @@ export class DirectScene {
     this.fonts = new DirectFonts(options.text, port, options.packagedFontMetrics);
   }
 
-  private fontRefreshQueued = false;
+  private invalidatedFonts?: Set<Element>;
   invalidateDrawingFont(node: Element) {
-    this.mark(node, FIELDS | TEXT);
-    if (this.fontRefreshQueued) return;
-    this.fontRefreshQueued = true;
+    if (this.invalidatedFonts) {
+      this.invalidatedFonts.add(node);
+      return;
+    }
+    this.invalidatedFonts = new Set([node]);
     // A synchronous render may have already replaced every invalidated handle.
     queueMicrotask(() => {
-      this.fontRefreshQueued = false;
-      if (!this.dirty.length || this.commitPending || this.issuing) return;
+      if (!this.invalidatedFonts || this.commitPending || this.issuing) return;
       try {
         this.flush();
       } catch (cause) {
@@ -252,6 +253,11 @@ export class DirectScene {
   }
 
   flush() {
+    if (this.invalidatedFonts) {
+      const flags = this.options.text.usesSystemFont?.() ? FIELDS | TEXT : FIELDS;
+      for (const node of this.invalidatedFonts) this.mark(node, flags);
+      this.invalidatedFonts = undefined;
+    }
     this.visits = this.writes = this.lastSolves = 0;
     RNR_PERF: this.trace("commit-start");
     const solves = this.layout.calculations,
@@ -348,8 +354,9 @@ export class DirectScene {
       if (node.props.events !== node.lastEvents) syncEvents(node);
       for (const change of node.pendingFields ?? []) {
         let value = change.value;
-        if (change.key === "font" && node.wantedFont) value = this.fonts.reference(node.wantedFont);
-        this.port.set(node.ref, change.key, value);
+        if (change.key === "font" && node.wantedFont)
+          value = this.fonts.writeDrawingFont(node, node.wantedFont);
+        else this.port.set(node.ref, change.key, value);
         if (change.key === "font") this.fonts.own(node, node.wantedFont);
         if (change.remove) delete node.applied[change.key];
         else node.applied[change.key] = value;

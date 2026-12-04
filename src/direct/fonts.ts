@@ -85,7 +85,7 @@ export class DirectFonts implements TextMetricProvider {
     node.wantedFont = undefined;
     try {
       const system = source.nativeLabelFont?.(node.style);
-      if (system) return system;
+      if (system || this.drawingFallback) return system ?? "font:MediumSystemFont";
       if (!source.fontAsset) return source.font?.(node.style);
     } catch (error) {
       unavailable(error);
@@ -104,24 +104,40 @@ export class DirectFonts implements TextMetricProvider {
     return font.ref;
   }
 
-  reference(font: SharedFont) {
-    const { port } = this;
-    const ref = (font.ref ??= port.create("font"));
-    if (!font.attached) {
-      port.insert(port.root, ref);
-      font.attached = true;
+  private drawingFallback = false;
+  writeDrawingFont(node: Element, font: SharedFont): SceneNodeRef | string {
+    if (!this.drawingFallback) {
+      try {
+        const { port } = this;
+        const ref = (font.ref ??= port.create("font"));
+        if (!font.attached) {
+          port.insert(port.root, ref);
+          font.attached = true;
+        }
+        if (!font.configured) {
+          port.set(ref, "uri", font.uri);
+          port.set(ref, "size", font.size);
+          font.releaseObservation = this.source.observeLabelFont?.(ref, () => {
+            if (this.shared.get(font.key) !== font) return;
+            this.shared.delete(font.key);
+            for (const label of font.labels) label.scene.invalidateDrawingFont(label);
+          });
+          font.configured = true;
+        }
+        this.port.set(node.ref!, "font", ref);
+        return ref;
+      } catch (error) {
+        // Only the font provider can classify firmware's stale drawing handles.
+        // Transport and ordinary commit failures still reach the root barrier.
+        if (!this.source.recoverReadiness?.(error, true)) throw error;
+        this.drawingFallback = true;
+      }
     }
-    if (!font.configured) {
-      port.set(ref, "uri", font.uri);
-      port.set(ref, "size", font.size);
-      font.releaseObservation = this.source.observeLabelFont?.(ref, () => {
-        if (this.shared.get(font.key) !== font) return;
-        this.shared.delete(font.key);
-        for (const label of font.labels) label.scene.invalidateDrawingFont(label);
-      });
-      font.configured = true;
-    }
-    return ref;
+    const fallback = this.source.nativeLabelFont?.(node.style) ?? "font:MediumSystemFont";
+    this.port.set(node.ref!, "font", fallback);
+    node.wantedFont = undefined;
+    node.scene.invalidateDrawingFont(node);
+    return fallback;
   }
 
   own(node: Element, font?: SharedFont) {
