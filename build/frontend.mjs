@@ -1,5 +1,6 @@
 import { basename, dirname, resolve } from "node:path";
 import { realpathSync, rmSync } from "node:fs";
+import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 export { buildRokuMetroModules } from "./metroFrontend.mjs";
 export { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
 
@@ -42,6 +43,10 @@ export async function buildRokuReactModules(
     throw Error("A Roku React frontend needs one file entry and an outfile");
   if (!Number.isSafeInteger(maxModuleBytes) || maxModuleBytes <= 0)
     throw Error("Invalid frontend module budget");
+  configuration = {
+    ...configuration,
+    plugins: [nativeRootEnginePlugin, ...(configuration.plugins ?? [])],
+  };
   let result = await build({ ...configuration, metafile: true });
   if (!partition) return result;
   const written = new Set();

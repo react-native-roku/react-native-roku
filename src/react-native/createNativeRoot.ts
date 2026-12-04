@@ -7,14 +7,13 @@ import { FlexLayoutTree } from "../layout/flexLayout";
 import { PreparedFieldCache } from "../layout/preparedFields";
 import {
   createPreparedSceneRoot,
-  forgetAppliedFields,
   reuseKeptSubtrees,
   reuseSceneGeometry,
-  tryUpdateCommittedOpacity,
-  type SceneRoot,
   type SceneStructure,
   type SceneTreeElement,
 } from "../renderer/SceneRoot";
+import type { NativeCommitRoot } from "../direct/engine.types";
+import { forgetAppliedFields, tryUpdateCommittedOpacity } from "../renderer/fieldWriter";
 import { RokuHostError, type SceneFields, type SceneGraphPort } from "../scene/sceneGraph.types";
 import {
   NativeHostContext,
@@ -38,6 +37,7 @@ import { Announcer, PublicationQueue, systemAllowsInput } from "./root/publicati
 import { contentExtent } from "./root/scrollPlans";
 import { presentScrollLayers } from "./root/scrollPresentation";
 import { RasterLeases } from "./root/textRasters";
+import { createPresentedLabel } from "./root/presentedLabel";
 export type { NativeRootOptions } from "./nativeRoot.types";
 
 const mediaCommandFields = {
@@ -72,7 +72,10 @@ function sameForNavigation(a: NativePlacement | undefined, b: NativePlacement): 
 
 declare const __RNR_NATIVE_TEXT__: boolean;
 
-export function createNativeRoot(port: SceneGraphPort, options: NativeRootOptions): SceneRoot {
+export function createNativeRoot(
+  port: SceneGraphPort,
+  options: NativeRootOptions,
+): NativeCommitRoot {
   const lifetime: RootLifetime = { retired: false, publication: 0 };
   const committed: CommittedPlacements = {
     placements: new Map(),
@@ -109,9 +112,8 @@ export function createNativeRoot(port: SceneGraphPort, options: NativeRootOption
     lifetime,
     committed,
     overrides,
-    preparedFields,
-    layoutTree,
-    rasters,
+    paint: rasters,
+    presentedLabel: createPresentedLabel({ options, committed, preparedFields, layoutTree }),
     root: () => root,
     whenCommitted: whenNativeCommitted,
   });

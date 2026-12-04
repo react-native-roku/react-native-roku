@@ -1,5 +1,5 @@
 /** Each experiment branch registers the switches implemented by its runtime. */
-export const experimentNames = Object.freeze([]);
+export const experimentNames = Object.freeze(["direct-commit"]);
 
 export function performanceOptions(
   { experiments = [], perfTrace = false } = {},

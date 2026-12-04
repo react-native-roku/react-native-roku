@@ -1,8 +1,13 @@
-import { canSubmitFocusPresentation, type SceneRoot } from "../../renderer/SceneRoot";
+import type {
+  CommittedGeometry,
+  NativeCommitRoot,
+  PlacementSource,
+  RootLifetime,
+} from "../../direct/engine.types";
+import { canSubmitFocusPresentation } from "../../renderer/fieldWriter";
+import type { NativeRootOptions } from "../nativeRoot.types";
+import { layoutPresentedLabel, type PresentedLabel } from "../../layout/nativeNodeFields";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
-import { layoutPresentedLabel, presentedLabel, type PresentedLabelContext } from "./presentedLabel";
-import type { RootLifetime } from "./placementWalk";
-import type { RasterLeases } from "./textRasters";
 
 /** Wait this long after focus settles before the first neighbour. */
 export const prefetchSettleDelay = 32;
@@ -10,11 +15,14 @@ export const prefetchSettleDelay = 32;
 export const prefetchSliceDelay = 4;
 const directions: readonly FocusDirection[] = ["right", "down", "left", "up"];
 
-export interface LabelPrefetchContext extends PresentedLabelContext {
+export interface LabelPrefetchContext<Geometry extends CommittedGeometry> {
+  readonly options: NativeRootOptions;
+  readonly committed: PlacementSource<Geometry>;
+  readonly presentedLabel: (walk: Geometry, id: string) => PresentedLabel | undefined;
   readonly lifetime: RootLifetime;
   readonly overrides: NativeOverrides;
-  readonly rasters: RasterLeases;
-  readonly root: () => SceneRoot;
+  readonly paint: { readonly settled: boolean };
+  readonly root: () => NativeCommitRoot;
   /** The card a key in this direction would move focus to, from the committed
    * placements. It requests nothing and touches no native state. */
   readonly destination: (id: string, direction: FocusDirection) => string | undefined;
@@ -30,7 +38,9 @@ export interface LabelPrefetchContext extends PresentedLabelContext {
  * of focus cancels it, and it never runs while a commit is being prepared. It
  * only fills the paragraph cache: no native field is written and no focus moves.
  */
-export function createLabelPrefetch(context: LabelPrefetchContext) {
+export function createLabelPrefetch<Geometry extends CommittedGeometry>(
+  context: LabelPrefetchContext<Geometry>,
+) {
   const { options, committed, lifetime } = context;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -49,7 +59,7 @@ export function createLabelPrefetch(context: LabelPrefetchContext) {
       input !== undefined &&
       input.focusedID === source &&
       !input.inputPending &&
-      context.rasters.settled &&
+      context.paint.settled &&
       context.overrides.empty &&
       committed.walk?.retained !== undefined &&
       canSubmitFocusPresentation(context.root())
@@ -63,7 +73,7 @@ export function createLabelPrefetch(context: LabelPrefetchContext) {
       ? committed.placements.get(target)?.node?.props.layout?.focusPresentation?.label
       : undefined;
     if (!walk || !label || typeof label.text !== "string") return;
-    const plan = presentedLabel(context, walk, label.nativeID);
+    const plan = context.presentedLabel(walk, label.nativeID);
     if (plan) layoutPresentedLabel(plan, label.text);
   };
 

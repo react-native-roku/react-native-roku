@@ -26,6 +26,7 @@ const work = mkdtempSync(resolve(local, "bench-host-"));
 
 async function replay(source, experiments, label) {
   const output = resolve(work, label + ".mjs");
+  const defines = performanceDefines({ experiments });
   await build({
     entryPoints: [resolve(root, "benchmarks/title-workload.mjs")],
     outfile: output,
@@ -33,9 +34,14 @@ async function replay(source, experiments, label) {
     format: "esm",
     platform: "node",
     target: "node24",
-    alias: { "@runtime": resolve(source, "src") },
+    alias: {
+      "@runtime": resolve(source, "src"),
+      ...(defines.__RNR_EXPERIMENT_DIRECT_COMMIT__ === "true"
+        ? { "@runtime/react-native/createNativeRoot.ts": resolve(source, "src/direct/index.ts") }
+        : {}),
+    },
     define: {
-      ...performanceDefines({ experiments }),
+      ...defines,
       __DEV__: "false",
       "process.env.NODE_ENV": '"development"',
     },

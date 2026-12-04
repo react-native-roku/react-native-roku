@@ -1,7 +1,7 @@
 import { createElement, forwardRef, isValidElement, useState, type ReactNode } from "react";
 import { hasRoundedCorners } from "../graphics/surfaces";
 import { degraded } from "../host/degrade";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { Image, type ImageProps } from "./image";
 import { useNativeHost } from "./nativeHostContext";

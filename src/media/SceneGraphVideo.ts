@@ -13,7 +13,7 @@ import {
 import type { NativeStyle } from "../react-native/styleSheet";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { createVideoSession, type VideoObservation } from "./videoSession";
 import { createDownloadedVideoRanges, type DownloadedVideoRanges } from "./downloadedVideoRanges";

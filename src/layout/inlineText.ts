@@ -1,4 +1,4 @@
-import type { SceneTreeElement } from "../renderer/SceneRoot";
+import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { LayoutStyle } from "./flexLayout";
 import { layoutText, type TextMetricProvider } from "./textLayout";
 import { degraded } from "../host/degrade";

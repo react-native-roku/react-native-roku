@@ -2,7 +2,7 @@ import { degraded } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
 import { surfaceRadii } from "./surfaces";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";

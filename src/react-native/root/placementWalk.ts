@@ -14,15 +14,12 @@ import {
 } from "../../renderer/SceneRoot";
 import type { SceneFields, SceneNodeRef } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
+import type { CommittedGeometry, PlacementSource } from "../../direct/engine.types";
 
-/** Lifetime of one native root: retirement and the latest placement publication. */
-export interface RootLifetime {
-  retired: boolean;
-  publication: number;
-}
+export type { RootLifetime } from "../../direct/engine.types";
 
 /** Placements and walk state of the last applied native commit. */
-export interface CommittedPlacements {
+export interface CommittedPlacements extends PlacementSource<PlacementWalk> {
   placements: Map<string, NativePlacement>;
   placedTags: Map<number, string>;
   walk?: PlacementWalk;
@@ -83,7 +80,7 @@ export interface PreservedSubtree {
   readonly hasMask: boolean;
 }
 
-export interface PlacementWalk {
+export interface PlacementWalk extends CommittedGeometry {
   /** The mutation stamp this walk was planned at (see `subtreeUnchangedSince`). */
   plannedAt?: number;
   /** Hidden subtrees whose last visible plan is kept, by root. */
@@ -162,28 +159,12 @@ export function textMeasureKey(element: SceneTreeElement) {
   };
 }
 
-/**
- * The identity of an element in the committed placements. It is the element's
- * `nativeID`, except for a view whose `nativeID` another mounted view already
- * had: that one is placed and given its SceneGraph node id under a suffixed id,
- * so the first view keeps the id that relations and `findNodeHandle` use.
- */
-export const duplicateIds = new WeakMap<SceneTreeElement, string>();
-export const placementId = (element: SceneTreeElement): string | undefined =>
-  duplicateIds.get(element) ?? (element.props.layout?.id as string | undefined);
+export { duplicateIds, placementId } from "../../renderer/sceneElements";
 
 export const isElement = (child: SceneTreeElement["children"][number]): child is SceneTreeElement =>
   child.kind === "element";
 
-export function sameFieldValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  return (
-    Array.isArray(a) &&
-    Array.isArray(b) &&
-    a.length === b.length &&
-    a.every((value, index) => Object.is(value, b[index]))
-  );
-}
+export { sameFieldValue } from "../../renderer/fieldWriter";
 
 export type LayoutDelivery = {
   id: string;

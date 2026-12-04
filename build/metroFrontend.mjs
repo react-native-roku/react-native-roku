@@ -10,6 +10,7 @@ import { writeMetroModules } from "./metroModules.mjs";
 import { withRoku } from "./metro.cjs";
 import { createMetroMetadata } from "./metroMetadata.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
+import { environmentPerformanceOptions, performanceDefines } from "./performanceOptions.mjs";
 import { projectMetroCache } from "./metroCacheStore.mjs";
 
 const platformRequire = createRequire(import.meta.url);
@@ -41,6 +42,7 @@ export async function buildRokuMetroModules({
   outfile,
   profile = "production",
   perfTrace = process.env.RNR_PERF_TRACE === "1",
+  experiments = environmentPerformanceOptions().experiments,
   configPath,
   configuration,
   workDirectory,
@@ -56,6 +58,7 @@ export async function buildRokuMetroModules({
   outfile = resolve(root, outfile);
   workDirectory = resolve(root, workDirectory ?? resolve(dirname(outfile), ".metro"));
   const compilation = rokuBuildProfile(profile);
+  const defines = performanceDefines({ experiments, perfTrace });
   if (
     refresh &&
     (!compilation.development || typeof refresh.session?.createModuleIdFactory !== "function")
@@ -166,7 +169,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root, routerNavigation },
+      { root, routerNavigation, defines },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(

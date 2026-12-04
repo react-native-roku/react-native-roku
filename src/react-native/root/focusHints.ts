@@ -1,5 +1,5 @@
 import { automaticDisqualification } from "../automaticFocusPresentation";
-import type { SceneTreeElement } from "../../renderer/SceneRoot";
+import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { SceneFields } from "../../scene/sceneGraph.types";
 
 declare const __DEV__: boolean;

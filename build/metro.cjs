@@ -1,3 +1,4 @@
+const { nativeRootEngineModule } = require("./nativeRootEngine.mjs");
 const { storeAndCrashEntry } = require("./storeAndCrashEntries.mjs");
 const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
@@ -34,7 +35,7 @@ exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBab
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(
   config,
-  { root = config.projectRoot ?? process.cwd(), routerNavigation } = {},
+  { root = config.projectRoot ?? process.cwd(), routerNavigation, defines } = {},
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
@@ -68,6 +69,8 @@ exports.withRoku = function withRoku(
       },
       resolveRequest(context, name, platform) {
         if (platform === "roku") {
+          const engine = nativeRootEngineModule(name, context.originModulePath, defines);
+          if (engine) return { type: "sourceFile", filePath: engine };
           // The app's own Roku version of a package (roku.config.json "modules").
           const own = ownModules.get(name);
           if (own) return { type: "sourceFile", filePath: own };

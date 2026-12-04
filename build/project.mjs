@@ -673,6 +673,7 @@ export async function prepareRokuProject(
         root,
         entry: entryPath,
         perfTrace: config.perfTrace,
+        experiments: config.experiments,
         outfile: resolve(generated, "application.mjs"),
         profile,
         workDirectory: refresh

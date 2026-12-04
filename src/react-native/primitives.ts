@@ -28,7 +28,7 @@ import {
   generatedSceneFields,
   plainBackgroundLayout,
   type SceneElementProps,
-} from "../renderer/SceneRoot";
+} from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { hasOnlyBuiltinObjectPrototypeFields, sameCapturedValue } from "../layout/layoutReuse";
 import { degraded } from "../host/degrade";

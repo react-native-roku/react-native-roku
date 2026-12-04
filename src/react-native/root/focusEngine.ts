@@ -1,7 +1,7 @@
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import type { NativeInput } from "../NativeInput";
 import { focusTableAround, type FocusTableEntry, type FocusTableSource } from "./focusTable";
-import type { RootLifetime } from "./placementWalk";
+import type { RootLifetime } from "../../direct/engine.types";
 
 /**
  * JavaScript's half of the render-thread focus engine.

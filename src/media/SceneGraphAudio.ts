@@ -2,7 +2,7 @@ import { notifyMediaObserver } from "./mediaObserver";
 import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { SceneGraphSoundEffect } from "./SceneGraphSoundEffect";
 import { createAudioSession, type AudioObservation } from "./audioSession";
