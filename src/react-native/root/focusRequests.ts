@@ -778,7 +778,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     /** Retry waiting requests after a commit was published. A modal can lose
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
-    retryDeferred(mayRegisterTargets: boolean) {
+    retryDeferred(mayRegisterTargets?: boolean) {
       RNR_DIRECT: if (!engine && context.focusCandidates) candidates = undefined;
       // The newest control a commit covers is the one its screen or modal was
       // opened from.
