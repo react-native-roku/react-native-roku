@@ -29,11 +29,18 @@ export const engineTolerances = Object.freeze({
   nativeNodeCreates: 0,
 });
 
+export const journeyTolerances = Object.freeze({
+  ...engineTolerances,
+  preparationsStarted: 0,
+  preparationsDiscarded: 0,
+  focusWaitMs: 0,
+});
+
 export function createCounters(limits = tolerances) {
   let current;
   let activity = 0;
   let countedVisits = 0;
-  const extended = limits === engineTolerances;
+  const extended = limits === engineTolerances || limits === journeyTolerances;
   const steps = {};
   const add = (counter, quantity = 1) => {
     if (!current) return;

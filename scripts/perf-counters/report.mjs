@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
-import { engineTolerances, standaloneTolerances, tolerances } from "./counters.mjs";
+import {
+  engineTolerances,
+  journeyTolerances,
+  standaloneTolerances,
+  tolerances,
+} from "./counters.mjs";
 
 export const schema = "rnr-host-counters/v1";
 export const standaloneSchema = "rnr-host-counters/v2";
 export const engineSchema = "rnr-host-counters/v3";
+export const journeySchema = "rnr-host-reference-journeys/v1";
 
 function limitsFor(report) {
   switch (report.schema) {
@@ -14,6 +20,9 @@ function limitsFor(report) {
     case engineSchema:
       assert.ok(["planned", "direct"].includes(report.engine), "Counter report engine missing");
       return engineTolerances;
+    case journeySchema:
+      assert.ok(["planned", "direct"].includes(report.engine), "Counter report engine missing");
+      return journeyTolerances;
     default:
       throw Error("Counter report schema mismatch");
   }
@@ -27,7 +36,7 @@ export function verifyReport(report) {
     assert.ok(steps.startup?.commits > 0, `${workload} did not commit at startup`);
     for (const [step, counters] of Object.entries(steps)) {
       const expected = Object.keys(limits);
-      if (report.schema === engineSchema) expected.push("nodeVisitsPerCommit");
+      if ("nodeVisits" in limits) expected.push("nodeVisitsPerCommit");
       assert.deepEqual(
         Object.keys(counters).sort(),
         expected.sort(),
@@ -38,7 +47,7 @@ export function verifyReport(report) {
           Number.isSafeInteger(counters[counter]) && counters[counter] >= 0,
           `${workload}/${step} invalid ${counter}`,
         );
-      if (report.schema === engineSchema) {
+      if ("nodeVisits" in limits) {
         const visits = counters.nodeVisitsPerCommit;
         assert.ok(
           Array.isArray(visits) &&

@@ -73,6 +73,33 @@ direct baseline after the direct engine completes every replay journey. Check
 it with `pnpm perf:counters --engine=direct`. The default command checks the
 existing planned baseline and report schema.
 
+## TV Reference journeys with late replies
+
+```sh
+pnpm perf:counters --journeys
+pnpm perf:counters --journeys --reply-delay-ms=200
+pnpm perf:counters record --journeys --engine=direct
+```
+
+The paired replay reads `open-back`, `row-move` and their profile setup from
+`examples/tv-reference/journeys.json`. Both engines run the same application and
+key sequence from the current checkout. Select ends when the app and the native
+focus model acknowledge `detail:play`. The journey's subsequent wait measures
+the work from the remaining detail data waves. Each row move reports
+acknowledgement and then settles the work the key started.
+
+The default font and raster responders deliver pending replies on the timer
+turn after the next commit. A 1,000 ms virtual deadline lets a stable screen
+receive its final replies. `--reply-delay-ms` replaces that policy with a fixed
+virtual delay between 0 and 5,000 ms. Focus milliseconds describe this virtual
+schedule. Use D1 on the TVs to measure device latency.
+
+The planned replay counts each preparation start and each outstanding
+preparation superseded before publication, through load-time probes. For a new
+paired baseline run
+`pnpm perf:counters update --journeys --reason="Describe the measurement"`.
+The records go to `benchmarks/host-counters-reference-journeys-baseline.json`.
+
 ## Read a failure
 
 ```text

@@ -9,11 +9,13 @@ import {
   createCounters,
   engineTolerances,
   instrumentRenderer,
+  journeyTolerances,
   standaloneTolerances,
 } from "./counters.mjs";
-import { engineSchema, standaloneSchema, verifyReport } from "./report.mjs";
+import { engineSchema, journeySchema, standaloneSchema, verifyReport } from "./report.mjs";
 import { nativeRasterCosts } from "./native-raster.mjs";
 import { startJsCalls } from "./js-calls.mjs";
+import { createReplyGate, referenceJourneys } from "./reference-journeys.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const title = "player-like-title";
@@ -105,7 +107,25 @@ function instrumentPlannedWork(source, file) {
   );
 }
 
-async function bundle(runtime, directory, name, workload, engine, extended) {
+function instrumentPreparation(source, file) {
+  const event = (operation) => `globalThis.__RNR_HOST_COUNTERS__.${operation}();`;
+  if (file === "renderer/SceneRoot.ts")
+    return probe(
+      source,
+      /const generation = \+\+state\.generation;/g,
+      1,
+      (match) => match + "\nif (reactCommit) " + event("reactCommit"),
+    );
+  for (const [pattern, operation] of [
+    [/begin\(tree:[^\n]+\{/g, "startPreparation"],
+    [/commit\(tree:[^\n]+\{/g, "applyPreparation"],
+    [/invalidate\(\): void \{/g, "discardPreparation"],
+  ])
+    source = probe(source, pattern, 1, (match) => match + "\n" + event(operation));
+  return source;
+}
+
+async function bundle(runtime, directory, name, workload, engine, extended, journeys) {
   const [{ buildRokuReactModules }, { rokuPlugin }, { rokuBuildProfile }] = await Promise.all(
     ["build/frontend.mjs", "build/esbuild.mjs", "build/environment.mjs"].map((file) =>
       load(runtime, file),
@@ -150,6 +170,8 @@ async function bundle(runtime, directory, name, workload, engine, extended) {
         "react-native/createNativeRoot.ts": extended ? ["commits"] : ["commits", "layoutEntries"],
         "react-native/root/focusTable.ts": ["focusTableRebuilds"],
       };
+  const preparationFiles =
+    journeys && !direct ? ["renderer/SceneRoot.ts", "react-native/root/textRasters.ts"] : [];
   const result = await buildRokuReactModules(
     {
       absWorkingDir: runtime,
@@ -173,7 +195,10 @@ async function bundle(runtime, directory, name, workload, engine, extended) {
           name: "host-counter-probes",
           setup(build) {
             build.onLoad(
-              { filter: /(?:createNativeRoot|focusTable|fieldWalk|flexLayout)\.ts$/ },
+              {
+                filter:
+                  /(?:createNativeRoot|focusTable|fieldWalk|flexLayout|SceneRoot|textRasters)\.ts$/,
+              },
               ({ path }) => {
                 const file = relative(join(runtime, "src"), path).split(sep).join("/");
                 const names = probes[file];
@@ -181,11 +206,16 @@ async function bundle(runtime, directory, name, workload, engine, extended) {
                   !direct &&
                   extended &&
                   (file === "react-native/root/fieldWalk.ts" || file === "layout/flexLayout.ts");
-                if (!names && !workFile) return;
+                const preparationFile = preparationFiles.includes(file);
+                if (!names && !workFile && !preparationFile) return;
                 let contents = readFileSync(path, "utf8");
                 if (workFile) {
                   installed.add(file);
                   contents = instrumentPlannedWork(contents, basename(file, ".ts"));
+                }
+                if (preparationFile) {
+                  installed.add(file);
+                  contents = instrumentPreparation(contents, file);
                 }
                 if (names) contents = instrumentRenderer(contents, names, installed);
                 if (!direct && extended && names?.includes("commits"))
@@ -205,7 +235,7 @@ async function bundle(runtime, directory, name, workload, engine, extended) {
   );
   if (!extended) assertRendererProbes(installed);
   else {
-    const expected = Object.values(probes).flat();
+    const expected = [...Object.values(probes).flat(), ...preparationFiles];
     if (!direct) expected.push("react-native/root/fieldWalk.ts", "layout/flexLayout.ts");
     else if (
       !Object.keys(result.metafile.inputs).some((file) =>
@@ -218,7 +248,7 @@ async function bundle(runtime, directory, name, workload, engine, extended) {
   return output;
 }
 
-function host(api, counters, useRouter, nativeCosts) {
+function host(api, counters, useRouter, nativeCosts, replies) {
   let application;
   const errors = [];
   const keys = new api.RokuKeySession();
@@ -234,7 +264,9 @@ function host(api, counters, useRouter, nativeCosts) {
   const text = new api.FontResources(
     scene,
     {
-      async ready() {},
+      async ready() {
+        if (replies) await replies.wait();
+      },
       metrics(ref) {
         const size = scene.nodes.get(ref.id).fields.size;
         return { lineHeight: size * 1.2, width: (value) => Array.from(value).length * size * 0.52 };
@@ -252,15 +284,25 @@ function host(api, counters, useRouter, nativeCosts) {
           specs.length * nativeCosts.interfacesPerRun,
         );
         counters.add("nativeDrawReplyCalls", nativeCosts.eventCallsPerReply);
-        return "tmp:/" + name;
+        const uri = "tmp:/" + name;
+        return replies ? replies.wait(uri) : uri;
       },
       async write(name) {
-        return "tmp:/" + name;
+        const uri = "tmp:/" + name;
+        return replies ? replies.wait(uri) : uri;
       },
       async delete() {},
       dispose() {},
     }),
   );
+  const focused = (expected) =>
+    application.input.focusedID === expected && scene.router.physical?.fields.id === expected;
+  const turn = async (ms) => {
+    scene.router.flush();
+    mock.timers.tick(ms);
+    await setImmediate();
+    assert.deepEqual(errors, []);
+  };
   return {
     mount() {
       application = api.mount({
@@ -293,6 +335,29 @@ function host(api, counters, useRouter, nativeCosts) {
       }
       throw Error("Host work did not settle in 40 turns");
     },
+    async waitForFocus(expected, wait = 0) {
+      const start = Date.now();
+      await turn(0);
+      while (Date.now() - start <= wait + 12_000) {
+        if (Date.now() - start >= wait && focused(expected)) return Date.now() - start;
+        await turn(5);
+      }
+      this.checkFocus(expected);
+      throw Error("Host focus did not reach its observation barrier");
+    },
+    async finishJourneyStep() {
+      let quiet = 0;
+      for (let elapsed = 0; elapsed <= 12_000; elapsed += 5) {
+        const before = counters.activity;
+        await turn(5);
+        quiet =
+          before === counters.activity && !replies.pending && !scene.router.outbox.length
+            ? quiet + 1
+            : 0;
+        if (quiet === 5) return;
+      }
+      throw Error("Late-reply host work did not settle");
+    },
     key(name) {
       const key = name === "Select" ? "OK" : name.toLowerCase();
       for (const press of [true, false]) {
@@ -314,10 +379,37 @@ function host(api, counters, useRouter, nativeCosts) {
   };
 }
 
-async function replay(output, name, workload, nativeCosts, engine, extended) {
+async function replay(output, name, workload, nativeCosts, engine, extended, journeys, delayMs) {
   const url = pathToFileURL(output).href;
   const jsCalls = await startJsCalls(url);
-  const counters = createCounters(extended ? engineTolerances : standaloneTolerances);
+  const counters = createCounters(
+    journeys ? journeyTolerances : extended ? engineTolerances : standaloneTolerances,
+  );
+  const replies = journeys ? createReplyGate(delayMs) : undefined;
+  if (replies) {
+    let preparing = false;
+    const recordCommit = counters.recordCommit;
+    const discardPreparation = () => {
+      if (preparing) counters.add("preparationsDiscarded");
+      preparing = false;
+    };
+    Object.assign(counters, {
+      reactCommit: () => replies.commit(),
+      recordCommit(...args) {
+        recordCommit(...args);
+        if (engine === "direct") replies.commit();
+      },
+      startPreparation() {
+        discardPreparation();
+        preparing = true;
+        counters.add("preparationsStarted");
+      },
+      discardPreparation,
+      applyPreparation() {
+        preparing = false;
+      },
+    });
+  }
   const step = (label, run) =>
     counters.step(label, async () => {
       await run();
@@ -339,14 +431,43 @@ async function replay(output, name, workload, nativeCosts, engine, extended) {
   try {
     await step("startup", async () => {
       const api = await import(url);
-      port = host(api, counters, name !== "native-stack" && name !== "router-stack", nativeCosts);
+      port = host(
+        api,
+        counters,
+        name !== "native-stack" && name !== "router-stack",
+        nativeCosts,
+        replies,
+      );
       port.mount();
-      await port.settle();
+      if (journeys) {
+        await port.waitForFocus(workload.start);
+        await port.finishJourneyStep();
+      } else await port.settle();
       port.checkFocus(workload.start);
       assert.ok(marks.includes("render-start"), "Missing startup trace phase render-start");
       if (engine === "planned")
         assert.ok(marks.includes("commit-layout-solved"), "Missing planned layout marker");
     });
+    if (journeys) {
+      await step("pick-profile", async () => {
+        for (const { key, expect } of workload.setup) {
+          port.key(key);
+          await port.waitForFocus(expect, key === "Select" ? 500 : 0);
+          await port.finishJourneyStep();
+        }
+      });
+      for (const { label, key, expect, wait } of workload.steps) {
+        await step(label, async () => {
+          if (key) port.key(key);
+          const elapsed = await port.waitForFocus(expect, wait);
+          if (key) counters.add("focusWaitMs", elapsed);
+          // Delimit Select at its focus acknowledgement. Later app waves are
+          // charged to the journey's existing wait phase.
+          if (key !== "Select") await port.finishJourneyStep();
+        });
+      }
+      return counters.steps;
+    }
     for (const { label, key, expect, advance = 0 } of workload.steps) {
       const run = async () => {
         port.key(key);
@@ -368,6 +489,7 @@ async function replay(output, name, workload, nativeCosts, engine, extended) {
     return counters.steps;
   } finally {
     try {
+      replies?.close();
       await port?.close();
     } finally {
       jsCalls.close();
@@ -384,18 +506,24 @@ export async function recordStandalone({
   workload: filter,
   engine = "planned",
   extended = engine === "direct",
+  journeys = false,
+  replyDelayMs,
 } = {}) {
-  assert.ok(!filter || Object.hasOwn(workloads, filter), `Unknown workload ${filter}`);
+  extended ||= journeys;
+  const selected = journeys ? referenceJourneys(root) : workloads;
+  assert.ok(!filter || Object.hasOwn(selected, filter), `Unknown workload ${filter}`);
   const directory = mkdtempSync(join(root, ".local", "perf-counters-"));
-  const report = extended
-    ? { schema: engineSchema, engine, workloads: {} }
-    : { schema: standaloneSchema, workloads: {} };
+  const report = journeys
+    ? { schema: journeySchema, engine, replyDelayMs: replyDelayMs ?? "next-commit", workloads: {} }
+    : extended
+      ? { schema: engineSchema, engine, workloads: {} }
+      : { schema: standaloneSchema, workloads: {} };
   try {
     const nativeCosts = nativeRasterCosts(runtime);
-    for (const [name, workload] of Object.entries(workloads)) {
+    for (const [name, workload] of Object.entries(selected)) {
       if (filter && filter !== name) continue;
       try {
-        const output = await bundle(runtime, directory, name, workload, engine, extended);
+        const output = await bundle(runtime, directory, name, workload, engine, extended, journeys);
         report.workloads[name] = await replay(
           output,
           name,
@@ -403,6 +531,8 @@ export async function recordStandalone({
           nativeCosts,
           engine,
           extended,
+          journeys,
+          replyDelayMs,
         );
       } catch (error) {
         throw Error(`Host counter workload ${name} failed`, { cause: error });

@@ -11,6 +11,7 @@ import {
   tolerances,
 } from "./perf-counters/counters.mjs";
 import { compareReports, engineSchema, schema, standaloneSchema } from "./perf-counters/report.mjs";
+import { createReplyGate } from "./perf-counters/reference-journeys.mjs";
 
 const row = (overrides = {}) => ({
   ...Object.fromEntries(Object.keys(tolerances).map((name) => [name, 0])),
@@ -110,6 +111,38 @@ test("instrumentation fails closed if probe sites move or duplicate", () => {
     () => instrumentRenderer("const solved = layout.solve();", ["layoutEntries"], installed),
     /Duplicate host counter probe/,
   );
+});
+
+test("late replies cross a commit boundary and stable screens get their final reply", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gate = createReplyGate();
+  const font = gate.wait("font");
+  t.mock.timers.tick(100);
+  assert.equal(gate.pending, 1);
+  gate.commit();
+  const bitmap = gate.wait("bitmap");
+  assert.equal(gate.pending, 2);
+  t.mock.timers.tick(1);
+  assert.equal(await font, "font");
+  assert.equal(gate.pending, 1);
+  t.mock.timers.tick(999);
+  assert.equal(await bitmap, "bitmap");
+  assert.equal(gate.pending, 0);
+});
+
+test("a fixed reply delay ignores intervening commits and cleanup releases waiters", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gate = createReplyGate(25);
+  const bitmap = gate.wait("bitmap");
+  gate.commit();
+  t.mock.timers.tick(24);
+  assert.equal(gate.pending, 1);
+  t.mock.timers.tick(1);
+  assert.equal(await bitmap, "bitmap");
+  const font = gate.wait("font");
+  gate.close();
+  assert.equal(await font, "font");
+  assert.equal(gate.pending, 0);
 });
 
 test("native raster counts family validation and live reply calls from source", () => {

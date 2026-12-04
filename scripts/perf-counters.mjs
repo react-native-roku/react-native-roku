@@ -14,6 +14,8 @@ const { values, positionals } = parseArgs({
     extended: { type: "boolean" },
     runtime: { type: "string" },
     workload: { type: "string" },
+    journeys: { type: "boolean" },
+    "reply-delay-ms": { type: "string" },
   },
 });
 const [command = "check", ...files] = positionals;
@@ -22,6 +24,32 @@ const json = (report) => JSON.stringify(report, null, 2) + "\n";
 const root = resolve(import.meta.dirname, "..");
 const reasonLine = (reason) =>
   typeof reason === "string" && reason.trim() && !/[\r\n]/.test(reason);
+
+function printJourneyPair(planned, direct) {
+  console.log("TV Reference with late replies (planned/direct)");
+  console.log(
+    "Journey / phase | JS calls | Visits | Yoga | Writes | Creates | Focus ms | Planned starts/discards",
+  );
+  for (const [name, phases] of Object.entries(planned.workloads))
+    for (const [label, from] of Object.entries(phases)) {
+      const to = direct.workloads[name][label];
+      const pair = (counter) => from[counter] + "/" + to[counter];
+      console.log(
+        [
+          name + "/" + label,
+          ...[
+            "jsFunctionCalls",
+            "nodeVisits",
+            "yogaCalculations",
+            "nativeFieldWrites",
+            "nativeNodeCreates",
+            "focusWaitMs",
+          ].map(pair),
+          from.preparationsStarted + "/" + from.preparationsDiscarded,
+        ].join(" | "),
+      );
+    }
+}
 
 if (command === "compare") {
   assert.ok(
@@ -47,23 +75,43 @@ if (command === "compare") {
       !values.runtime && !values.workload,
       "Historical runtime and workload overrides require record",
     );
+  const delay = values["reply-delay-ms"];
+  assert.ok(delay === undefined || values.journeys, "Reply delay requires --journeys");
+  assert.ok(delay === undefined || /^\d+$/.test(delay), "Supply a reply delay in milliseconds");
+  if (values.journeys && command === "update")
+    assert.ok(!values.engine && delay === undefined, "Record both engines with default replies");
   mkdirSync(resolve(root, ".local"), { recursive: true });
-  const report = await recordStandalone({
-    runtime: values.runtime && resolve(values.runtime),
-    workload: values.workload,
-    engine,
-    extended: values.extended || engine === "direct",
-  });
-  if (command === "record") process.stdout.write(json(report));
-  if (command === "check") {
-    const baseline = read(baselinePath);
-    assert.ok(reasonLine(baseline.reason), "Expected a one-line reason in the baseline");
-    if (!printComparison(baseline, report)) process.exitCode = 1;
-  }
-  if (command === "update") {
-    const path = resolve(dirname(baselinePath), `.host-counters-baseline-${process.pid}.json`);
-    writeFileSync(path, json({ reason, ...report }), { flag: "wx" });
-    renameSync(path, baselinePath);
-    console.log("Updated benchmarks/" + baselineName);
+  const record = (engine) =>
+    recordStandalone({
+      runtime: values.runtime && resolve(values.runtime),
+      workload: values.workload,
+      engine,
+      extended: values.extended || engine === "direct",
+      journeys: values.journeys,
+      replyDelayMs: delay === undefined ? undefined : Number(delay),
+    });
+  const save = (name, body) => {
+    const destination = resolve(root, "benchmarks", name);
+    const path = resolve(dirname(destination), `.host-counters-baseline-${process.pid}.json`);
+    writeFileSync(path, json({ reason, ...body }), { flag: "wx" });
+    renameSync(path, destination);
+    console.log("Updated benchmarks/" + name);
+  };
+  if (values.journeys && (command === "update" || (command === "check" && !values.engine))) {
+    const planned = await record("planned");
+    const direct = await record("direct");
+    printJourneyPair(planned, direct);
+    if (command === "update")
+      save("host-counters-reference-journeys-baseline.json", { planned, direct });
+  } else {
+    assert.ok(!values.journeys || command === "record", "Use record for one journey engine");
+    const report = await record(engine);
+    if (command === "record") process.stdout.write(json(report));
+    if (command === "check") {
+      const baseline = read(baselinePath);
+      assert.ok(reasonLine(baseline.reason), "Expected a one-line reason in the baseline");
+      if (!printComparison(baseline, report)) process.exitCode = 1;
+    }
+    if (command === "update") save(baselineName, report);
   }
 }
