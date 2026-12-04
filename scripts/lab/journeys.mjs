@@ -235,6 +235,8 @@ export function summarizeSteps(steps) {
  *   now()          a monotonic clock in milliseconds
  *   sleep(ms)      wait
  *   screenshot?(name)  capture a named screenshot and return its relative filename
+ *   beforeKey?(step)  wait for an optional prerequisite and return its evidence
+ *   afterFocus?(step)  capture optional evidence before the next key
  *   mark?(event)   called with { kind: "key", journey, step, iteration, key, at } as each key goes out
  * Returns { name, status, steps, summary, failure? }. A failure stops the journey
  * and records what was found; nothing is pressed after it.
@@ -362,6 +364,23 @@ export async function runJourney(
           return finish(result);
         }
       }
+      if (driver.beforeKey) {
+        try {
+          step.prerequisite = await driver.beforeKey({ journey: name, step });
+          // A wait may outlive the focus it was initiated on. Never send a
+          // Select based on the observation from before that wait.
+          if (step.prerequisite && !precondition?.playback) {
+            const current = await driver.focus();
+            if (!matchesExpectation(precondition, current))
+              throw Error(
+                `Focus changed from ${step.before} to ${current ?? "none"} while waiting`,
+              );
+          }
+        } catch (error) {
+          stop(step, `not pressing ${definition.key}: ${error.message}`);
+          return finish(result);
+        }
+      }
       const sentAt = driver.now();
       await driver.key(definition.key);
       const ackedAt = driver.now();
@@ -422,6 +441,18 @@ export async function runJourney(
       step.lowMs = Math.max(0, Math.round(previousPollAt - sentAt));
       step.status = "passed";
       known = definition.expect?.relative ? seen : definition.expect;
+      if (driver.afterFocus) {
+        try {
+          step.focusCapture = await driver.afterFocus({
+            journey: name,
+            step,
+            observedAt: matched.receivedAt,
+          });
+        } catch (error) {
+          stop(step, `Could not capture focus evidence: ${error.message}`);
+          return finish(result);
+        }
+      }
       if (definition.settleMs) await driver.sleep(definition.settleMs);
     }
   }
