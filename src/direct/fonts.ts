@@ -1,7 +1,7 @@
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { TextMetricProvider } from "../layout/textLayout";
-import { RokuHostError, type SceneNodeRef } from "../scene/sceneGraph.types";
+import type { SceneNodeRef } from "../scene/sceneGraph.types";
 
 /** Native font readiness never holds a React commit. Layout can use ready
  * metrics immediately and otherwise measures the plain Label at its design size. */
@@ -10,7 +10,14 @@ export interface DirectFonts extends TextMetricProvider {
 }
 export function synchronousFonts(source: TextMetricProvider): DirectFonts {
   function pending(error: unknown, style: LayoutStyle) {
-    if (!(error instanceof RokuHostError && error.code === "C04_FONT_PENDING")) throw error;
+    // Canvas and the app can come from distinct bundles, with separate Error constructors.
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("code" in error) ||
+      error.code !== "C04_FONT_PENDING"
+    )
+      throw error;
     warnOnce(
       "direct-font-estimate",
       "C04_FONT_ESTIMATE",

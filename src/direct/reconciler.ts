@@ -48,6 +48,42 @@ const types = new Set([
   "contentNode",
   "RNRAnimatedImage",
 ]);
+// React runs layout effects after resetAfterCommit. When we own the synchronous
+// entry, collect those focus requests before issuing the batch. A new React
+// commit always drains its predecessor before mutating even one attached node.
+// Scheduler-owned commits have no outer entry and issue inside resetAfterCommit.
+function issueCommit(scene: DirectScene) {
+  if (!scene.commitPending) return;
+  scene.commitPending = false;
+  scene.issuing = true;
+  let failure: Error | undefined;
+  try {
+    scene.flush();
+    scene.error = undefined;
+    if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      console.log(
+        "RNR_T react-commit-end s=" +
+          scene.lastStructural +
+          " n=" +
+          scene.visits +
+          " " +
+          Date.now(),
+      );
+  } catch (reason) {
+    failure = reason instanceof Error ? reason : new Error(String(reason));
+    scene.error = failure;
+    if (scene.options.onError?.(failure, "uncaught") === true) scene.error = undefined;
+  } finally {
+    scene.issuing = false;
+    const waiters = scene.waiters;
+    scene.waiters = undefined;
+    if (waiters)
+      for (const waiter of waiters) {
+        if (failure) waiter.reject(failure);
+        else waiter.resolve();
+      }
+  }
+}
 const config: HostConfig & { rendererVersion: string; rendererPackageName: string } = {
   rendererVersion: version,
   rendererPackageName: "react-native-roku",
@@ -70,29 +106,15 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   getRootHostContext: () => context,
   getChildHostContext: (c) => c,
   getPublicInstance: (node) => (node.kind === "element" ? node.handle : { nativeRef: null }),
-  prepareForCommit() {
+  prepareForCommit(scene) {
+    issueCommit(scene);
     if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       console.log("RNR_T react-commit-start " + Date.now());
     return null;
   },
   resetAfterCommit(scene) {
-    try {
-      scene.flush();
-      scene.error = undefined;
-      if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
-        console.log(
-          "RNR_T react-commit-end s=" +
-            scene.lastStructural +
-            " n=" +
-            scene.visits +
-            " " +
-            Date.now(),
-        );
-    } catch (reason) {
-      const error = reason instanceof Error ? reason : new Error(String(reason));
-      scene.error = error;
-      if (scene.options.onError?.(error, "uncaught") === true) scene.error = undefined;
-    }
+    scene.commitPending = true;
+    if (!scene.syncEntryDepth) issueCommit(scene);
   },
   appendChild: (p, n) => p.scene.insert(p, n),
   appendChildToContainer: (s, n) => s.insert(s.root, n),
@@ -188,10 +210,14 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
   };
   const flush = () => {
     depth++;
+    scene.syncEntryDepth++;
     try {
       reconciler.flushSyncWork();
+      issueCommit(scene);
       reconciler.flushPassiveEffects();
     } finally {
+      scene.syncEntryDepth--;
+      issueCommit(scene);
       depth--;
     }
     if (scene.error) throw scene.error;
@@ -202,10 +228,14 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       work();
       return;
     }
+    settleDeferred();
     depth++;
+    scene.syncEntryDepth++;
     try {
       reconciler.flushSyncFromReconciler(work);
     } finally {
+      scene.syncEntryDepth--;
+      issueCommit(scene);
       depth--;
     }
     flush();
@@ -229,7 +259,11 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       reconciler.updateContainerSync(element, container, null, null);
       flush();
     },
-    flush,
+    flush() {
+      check();
+      if (deferred) settleDeferred();
+      else flush();
+    },
     runSync,
     runDeferred(work, after) {
       check();
@@ -239,11 +273,13 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
         return;
       }
       const old = priority;
+      depth++;
       priority = DiscreteEventPriority;
       try {
         work();
       } finally {
         priority = old;
+        depth--;
         if (after) afters.push(after);
         if (!deferred) {
           deferred = true;
@@ -266,7 +302,15 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       scene.flush();
     },
     whenCommitted() {
-      settleDeferred();
+      try {
+        settleDeferred();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      if (scene.commitPending || scene.issuing)
+        return new Promise<void>((resolve, reject) =>
+          (scene.waiters ??= []).push({ resolve, reject }),
+        );
       return scene.error ? Promise.reject(scene.error) : Promise.resolve();
     },
     unmount() {

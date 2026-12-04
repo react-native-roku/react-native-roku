@@ -96,6 +96,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
   const props = node.props.layout;
+  if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
   if (typeof focusable === "boolean") geometry.focusable = focusable;
   if (node.nativeType === "poster" && props?.limitImageDecode) {

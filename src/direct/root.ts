@@ -1,0 +1,233 @@
+import { createElement, type ReactNode } from "react";
+import { createFocusRequests } from "../react-native/root/focusRequests";
+import { NativeOverrides } from "../react-native/root/nativeOverrides";
+import { Announcer, systemAllowsInput } from "../react-native/root/announcer";
+import { presentScrollLayers } from "../react-native/root/scrollPresentation";
+import { contentExtent } from "../react-native/root/scrollPlans";
+import { bindNativeEnvironment } from "../react-native/environment";
+import { NativeHostContext, type NativeHostContextValue } from "../react-native/nativeHostContext";
+import { dispatchNativeFocus } from "../react-native/focusEvents";
+import { labFocusReporter } from "../react-native/root/labFocus";
+import { subscribeSpatialFocus } from "../react-native/root/spatialActive";
+import { createImageProbe, registerImageProbe } from "../react-native/imageProbe";
+import { RetryableCleanup } from "../react-native/root/disposal";
+import type { CreateNativeRoot } from "./engine.types";
+import { DirectScene } from "./scene";
+import { createDirectReconciler } from "./reconciler";
+import { DirectPlacements } from "./placements";
+import { nodeForHandle, type Element } from "./node";
+import { fieldWriters } from "../renderer/fieldWriter";
+import type { SceneValue } from "../scene/sceneGraph.types";
+
+export const createDirectRoot: CreateNativeRoot = (port, options) => {
+  const scene = new DirectScene(port, options);
+  const root = createDirectReconciler(scene);
+  const committed = new DirectPlacements();
+  const lifetime = { retired: false, publication: 0 };
+  const overrides = new NativeOverrides();
+  const focus = createFocusRequests({
+    port,
+    options,
+    lifetime,
+    committed,
+    overrides,
+    root: () => root,
+    whenCommitted: root.whenCommitted,
+    presentedLabel: () => undefined,
+    paint: {
+      get settled() {
+        return !scene.commitPending;
+      },
+    },
+  });
+  const announcer = new Announcer(
+    options,
+    committed,
+    () => !lifetime.retired && systemAllowsInput(options),
+  );
+  const lab =
+    options.labFocus &&
+    labFocusReporter(
+      options.labFocus,
+      () => committed.placements,
+      () => options.input?.focusedID ?? null,
+    );
+  const pendingFocus = {
+    placements: { get: (id: string) => committed.pending(id) },
+    removedIds: committed.removedIDs,
+    local: false,
+  };
+  scene.beforeRemoval = () => focus.handover(pendingFocus);
+  scene.beforeFields = (nodes, removed) => committed.reserve(nodes, removed);
+  scene.published = (nodes, removed) => {
+    const callbacks = committed.publish(nodes, removed);
+    if (nodes.length || removed.length) {
+      lifetime.publication++;
+      if (committed.navigationChanged) focus.placementsChanged();
+      focus.retryDeferred();
+    } else focus.renderSettled();
+    if (callbacks.length)
+      queueMicrotask(() => {
+        if (!lifetime.retired) root.runSync(() => committed.deliver(callbacks));
+      });
+    lab?.();
+  };
+  const write = (node: Element, key: string, value: SceneValue) => {
+    if (!node.ref || Object.is(value, node.applied[key])) return;
+    port.set(node.ref, key, value);
+    node.applied[key] = value;
+  };
+  fieldWriters.set(root, {
+    canSubmitFocusPresentation: () => false,
+    trySubmitFocusPresentation: () => false,
+    trySubmitSceneFields(writes) {
+      if (lifetime.retired || writes.some((item) => !item.node.handle.nativeRef)) return false;
+      port.batch(() => {
+        for (const item of writes)
+          for (const key in item.fields) write(item.node as Element, key, item.fields[key]);
+      });
+      return true;
+    },
+    tryUpdateCommittedOpacity(handle, opacity) {
+      const node = nodeForHandle.get(handle);
+      if (!node?.ref || node.scene !== scene) return false;
+      write(node, "opacity", opacity);
+      return true;
+    },
+    forgetAppliedFields(handle, fields) {
+      const node = nodeForHandle.get(handle);
+      if (node?.scene === scene) for (const key of fields) delete node.applied[key];
+    },
+    restoreScrollFields: root.restoreScrollFields,
+  });
+  const command = (id: string, fields: Readonly<Record<string, string | number | boolean>>) => {
+    const ref = committed.get(id)?.handle.nativeRef;
+    if (!ref || lifetime.retired) return;
+    port.batch(() => {
+      for (const key in fields) port.set(ref, key, fields[key]);
+    });
+  };
+  const host: NativeHostContextValue = {
+    get active() {
+      return !lifetime.retired;
+    },
+    input: options.input,
+    viewport: options.viewport,
+    uiResolution: options.uiResolution,
+    svgAtlas: options.svgAtlas,
+    graphics: { effects: false, textureBounds: options.graphics?.textureBounds },
+    raster: options.textRaster,
+    textFonts: options.text,
+    textEntry: options.textEntry ?? options.services?.textEntry,
+    portal: root.portal,
+    placement: (id) => committed.get(id),
+    placementId: (tag) => committed.placedTags.get(tag),
+    whenCommitted: root.whenCommitted,
+    runSync: root.runSync,
+    hasNativeFocusRouter: !!port.publishFocusTable,
+    presentScroll: (layers) =>
+      presentScrollLayers({ committed, overrides, root: () => root }, layers),
+    cancelInput() {
+      focus.fence();
+      options.input?.cancelPendingInput();
+    },
+    dispatchFocus(id, focused) {
+      if (!focused) announcer.blur(id);
+      dispatchNativeFocus(committed.placements, id, focused, () => !lifetime.retired);
+    },
+    requestFocus: focus.requestFocus,
+    registerFocusGuide: focus.registerFocusGuide,
+    focusTopologyChanged: focus.topologyChanged,
+    focusScrollExtent(id, layer) {
+      const node = committed.get(id)?.node,
+        owner = committed.get(layer)?.node;
+      return node && owner ? contentExtent(committed.walk, node, owner) : undefined;
+    },
+    announceFocus: (id) => announcer.speak(id),
+    setNativeProps(id, props) {
+      const change = overrides.set(id, props),
+        node = committed.get(id)?.node as Element | undefined;
+      if (node && change.opacity !== undefined)
+        port.batch(() => write(node, "opacity", change.opacity!));
+      focus.topologyChanged();
+    },
+    videoCommand: command,
+    audioCommand: command,
+    soundEffectCommand: command,
+  };
+  const cleanup = new RetryableCleanup();
+  cleanup.add(bindNativeEnvironment(options));
+  const input = options.input;
+  if (input) {
+    cleanup.add(
+      input.bindRenderer(root.runSync, {
+        run: root.runDeferred,
+        settle: root.settleDeferred,
+        placementId: host.placementId,
+        placementTag: (id) => committed.get(id)?.nativeTag,
+      }),
+    );
+    cleanup.add(input.bindNavigation(focus.navigate));
+    cleanup.add(
+      input.subscribeActivity((kind) => {
+        if (kind === "key") focus.cancelPrefetch();
+        else if (kind === "settled") focus.inputSettled();
+        else {
+          focus.focusObserved();
+          lab?.();
+        }
+      }),
+    );
+    input.setActive(systemAllowsInput(options));
+  }
+  if (options.labFocus === "spatial-navigation" && lab) cleanup.add(subscribeSpatialFocus(lab));
+  cleanup.add(
+    registerImageProbe(
+      createImageProbe(
+        port,
+        () => !lifetime.retired,
+        options.graphics?.textureBounds ?? options.viewport,
+      ),
+    ),
+  );
+  cleanup.add(
+    options.system?.subscribe((event) => {
+      if (event.type === "appState") {
+        const active = systemAllowsInput(options);
+        if (!active) focus.fence();
+        input?.setActive(active);
+      }
+      announcer.systemChanged(event);
+    }),
+  );
+  return {
+    render(element: ReactNode) {
+      root.render(createElement(NativeHostContext.Provider, { value: host }, element));
+    },
+    portal: root.portal,
+    runSync: root.runSync,
+    flush: root.flush,
+    refreshNative: root.refreshNative,
+    whenCommitted: root.whenCommitted,
+    get mounted() {
+      return root.mounted;
+    },
+    unmount() {
+      if (cleanup.busy || (lifetime.retired && cleanup.empty)) return;
+      cleanup.run((attempt) => {
+        if (lifetime.retired) return;
+        lifetime.retired = true;
+        focus.fence();
+        focus.retire();
+        fieldWriters.delete(root);
+        scene.published = undefined;
+        scene.beforeRemoval = undefined;
+        scene.beforeFields = undefined;
+        attempt(root.unmount, false);
+        announcer.clear();
+        cleanup.add(() => options.text.dispose?.());
+        cleanup.add(() => options.textRaster?.dispose());
+      });
+    },
+  };
+};

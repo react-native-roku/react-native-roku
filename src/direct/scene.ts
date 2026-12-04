@@ -36,7 +36,13 @@ export class DirectScene {
   writes = 0;
   lastSolves = 0;
   lastStructural = false;
+  commitPending = false;
+  issuing = false;
+  waiters?: { resolve: () => void; reject: (error: Error) => void }[];
+  syncEntryDepth = 0;
   error?: Error;
+  beforeRemoval?: () => void;
+  beforeFields?: (dirty: readonly Element[], removed: readonly Element[]) => void;
   published?: (dirty: readonly Element[], removed: readonly Element[]) => void;
   constructor(
     readonly port: SceneGraphPort,
@@ -134,7 +140,13 @@ export class DirectScene {
       node.layoutOwner?.paintChildren?.delete(node);
       node.layoutOwner = owner;
     }
-    if (node.attached) return;
+    if (node.attached) {
+      if (node.nativeParent !== parent) {
+        if (!node.layout) (owner.paintChildren ??= new Set()).add(node);
+        this.mark(node, FIELDS);
+      }
+      return;
+    }
     node.attached = true;
     const props = node.props.layout;
     if (props?.decoration || props?.resource || props?.paintWrapper)
@@ -262,6 +274,7 @@ export class DirectScene {
     }
     this.lastSolves = this.layout.calculations - solves;
     this.trace("yoga-done");
+    this.beforeFields?.(this.fieldNodes, this.retiring);
     for (const node of this.fieldNodes) {
       this.visits++;
       if (!node.attached || node === this.root) continue;
@@ -276,9 +289,14 @@ export class DirectScene {
       if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
     this.lastStructural = !!(this.orders.length || this.retiring.length);
     this.trace("fields-done");
-    if (this.dirty.length || this.retiring.length) this.port.batch(() => this.issue());
+    const issued = this.dirty.length > 0 || this.retiring.length > 0;
+    if (issued) this.port.batch(() => this.issue());
     this.trace("batch-issued");
-    if (typeof __RNR_HOST_COMMIT_COUNTERS__ !== "undefined" && __RNR_HOST_COMMIT_COUNTERS__)
+    if (
+      issued &&
+      typeof __RNR_HOST_COMMIT_COUNTERS__ !== "undefined" &&
+      __RNR_HOST_COMMIT_COUNTERS__
+    )
       (
         globalThis as {
           __RNR_HOST_COUNTERS__?: { recordCommit(n: number, y: number, t: number): void };
@@ -322,6 +340,7 @@ export class DirectScene {
       parent.pendingOrder?.forEach((node, i) => {
         node.nativeIndex = i;
       });
+    this.beforeRemoval?.();
     for (const node of this.retiring) {
       for (const unsub of node.subscriptions?.values() ?? []) unsub();
       node.subscriptions?.clear();

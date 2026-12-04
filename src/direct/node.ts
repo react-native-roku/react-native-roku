@@ -25,10 +25,12 @@ export interface FieldChange {
   remove: boolean;
 }
 
+export const nodeForHandle = new WeakMap<SceneHandle, Element>();
+
 export class Element implements SceneTreeElement {
   readonly kind = "element";
   readonly children: Child[] = [];
-  readonly handle: SceneHandle & { readonly element: Element };
+  readonly handle: SceneHandle;
   parent?: Element;
   ref: SceneNodeRef | null = null;
   nativeParent?: Element;
@@ -45,6 +47,7 @@ export class Element implements SceneTreeElement {
   styleCapture: StyleCapture;
   radiusCapture: StyleCapture;
   measured?: MeasuredLabel;
+  placementID?: string;
   baseTranslation?: SceneValue;
   readonly applied: Record<string, SceneValue> = Object.create(null);
   subscriptions?: Map<string, () => void>;
@@ -62,11 +65,11 @@ export class Element implements SceneTreeElement {
   ) {
     const node = this;
     this.handle = {
-      element: this,
       get nativeRef() {
         return node.ref;
       },
     };
+    nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     this.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
     this.nativeType =

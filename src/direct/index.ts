@@ -1,17 +1,12 @@
-import type { CreateNativeRoot } from "./engine.types";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
-export const createDirectRoot: CreateNativeRoot = createUnavailableRoot;
+export { createDirectRoot, createDirectRoot as createNativeRoot } from "./root";
 
-export { createDirectRoot as createNativeRoot };
-
-// The raw SceneGraph entry shares the selected reconciler in a Roku bundle.
-export const createSceneRoot: typeof import("../renderer/SceneRoot").createSceneRoot =
-  createUnavailableRoot;
-
-function createUnavailableRoot(): never {
+// The raw root's caller-supplied prepareFields protocol still belongs to the
+// planned renderer. It has no per-node equivalent in the M1 RN experiment.
+export const createSceneRoot: typeof import("../renderer/SceneRoot").createSceneRoot = () => {
   throw new RokuHostError(
-    "DIRECT_COMMIT_PENDING",
-    "The direct commit engine is not implemented yet",
+    "DIRECT_RAW_ROOT",
+    "The direct-commit experiment currently supports React Native roots only.",
   );
-}
+};
