@@ -342,8 +342,14 @@ test("a newly anchored passed summary cannot conceal omitted retained consumer p
   }
 });
 
-test("the packed check names the lane it lacks disk space for", async () => {
+test("the packed check names the lane it lacks disk space for", async (t) => {
   const { assertQualificationSpace } = await import("../scripts/qualificationRun.mjs");
+  const key = "RNR_QUALIFICATION_MIN_FREE_GIB";
+  const configuredMinimum = process.env[key];
+  delete process.env[key];
+  t.after(() => {
+    if (configuredMinimum !== undefined) process.env[key] = configuredMinimum;
+  });
   const statfs = (gib) => () => ({ bavail: gib * 1024, bsize: 1024 ** 2 });
   assert.doesNotThrow(() => assertQualificationSpace({ statfs: statfs(3) }));
   assert.throws(

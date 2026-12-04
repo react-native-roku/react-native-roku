@@ -29,6 +29,7 @@ import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
 import { MaskRepaint } from "./maskRepaint";
+import { performanceTrace } from "../scene/performanceTrace";
 import {
   indexMixedText,
   forgetMixedText,
@@ -890,6 +891,8 @@ export class DirectScene {
     // Releasing a held press can run user code and synchronously render again.
     // The new commit must begin with empty work lists and the current placements.
     afterPublication?.();
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      performanceTrace(this.port).checkpoint("commit");
   }
 
   private issue() {

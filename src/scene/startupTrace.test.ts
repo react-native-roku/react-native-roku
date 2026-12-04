@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { startupMark } from "./startupTrace";
+import { startupMark } from "./performanceTrace";
 
 afterEach(() => {
   delete (globalThis as Record<string, unknown>).__rnrStartupTrace;

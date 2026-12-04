@@ -1,5 +1,8 @@
 import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { traceFocus } from "../scene/performanceTrace";
+
+declare const __RNR_PERF_TRACE__: boolean;
 
 export type NativeRemoteKey =
   | "up"
@@ -534,6 +537,13 @@ export class NativeInput {
         const acknowledgesRequest = this.requestedFocus?.id === id;
         const landedExpired = expired?.id === id && this.requestedFocus === null;
         if (this.focused === id && this.requestedFocus && !acknowledgesRequest) return;
+        RNR_PERF: if (
+          typeof __RNR_PERF_TRACE__ !== "undefined" &&
+          __RNR_PERF_TRACE__ &&
+          !followed &&
+          (this.focused !== id || acknowledgesRequest)
+        )
+          traceFocus("acknowledged", id, "observation");
         if (acknowledgesRequest) this.clearFocusRequest();
         if (this.recovery && this.requestedFocus) {
           // An observation for another target can arrive while a recovery retry

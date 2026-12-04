@@ -17,7 +17,7 @@ const buildProfiles = Object.freeze(
         defines: Object.freeze({
           global: "globalThis",
           __DEV__: JSON.stringify(name === "development"),
-          // Startup phase markers for benchmarks/startup.mjs (src/scene/startupTrace.ts).
+          // Startup phase markers for benchmarks/startup.mjs (src/scene/performanceTrace.ts).
           __RNR_STARTUP_TRACE__: JSON.stringify(process.env.RNR_STARTUP_TRACE === "1"),
           "process.env.NODE_ENV": JSON.stringify(name),
           "process.env": JSON.stringify({ NODE_ENV: name }),

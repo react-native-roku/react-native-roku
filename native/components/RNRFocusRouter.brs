@@ -118,6 +118,7 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     event = { "key": key, "press": press }
+    if m.top.performanceTrace then event["tracekeyat"] = traceMilliseconds()
     if key = "OK" or key = "enter" then timeSelect(event, press)
     if m.nodes <> invalid
         event["session"] = m.session
@@ -127,6 +128,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     m.top.keyEvent = event
     return true
+end function
+
+function traceMilliseconds() as double
+    if m.traceClock = invalid then m.traceClock = CreateObject("roDateTime")
+    m.traceClock.mark()
+    return m.traceClock.asSeconds() * 1000# + m.traceClock.getMilliseconds()
 end function
 
 ' JavaScript can be busy after a tap has already ended on the render thread.
@@ -160,8 +167,10 @@ sub routeArrow(event as object, index as integer)
             if targetId <> ""
                 target = nodeFor(targetId)
                 if target <> invalid
+                    if event.tracekeyat <> invalid then event["tracefocusissued"] = traceMilliseconds()
                     target.setFocus(true)
                     if target.hasFocus()
+                        if event.tracekeyat <> invalid then event["tracefocusacknowledged"] = traceMilliseconds()
                         m.sequence = m.sequence + 1
                         event["moved"] = true
                         event["focus"] = targetId

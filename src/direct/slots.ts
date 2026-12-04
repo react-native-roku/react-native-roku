@@ -4,7 +4,24 @@ import type { TextRasterLease } from "../graphics/textRaster.types";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { fitSystemLabels, type SystemLabelPaint } from "../react-native/root/systemLabel";
 import type { SceneValue } from "../scene/sceneGraph.types";
+import { performanceTrace, traceRasterRequest } from "../scene/performanceTrace";
 import type { Element } from "./node";
+
+declare const __RNR_PERF_TRACE__: boolean;
+
+function traceVisibility(node: Element) {
+  for (let at: Element | undefined = node; at; at = at.parent) {
+    if (
+      at.hidden ||
+      at.covered ||
+      at.style.display === "none" ||
+      at.props.fields?.visible === false
+    )
+      return "covered";
+    if (at.applied.visible === false && at.props.layout?.maskReadiness !== false) return "covered";
+  }
+  return "visible";
+}
 
 type Fields = Record<string, SceneValue>;
 const fitKeys = [
@@ -72,7 +89,7 @@ export function startSystemFit(node: Element, fit: SystemFit) {
   if (fit.started) return;
   fit.started = true;
   const ref = node.ref!;
-  void fitSystemLabels([fit.paint], node.scene.options.text.measureSystemLabels!)
+  const result = fitSystemLabels([fit.paint], node.scene.options.text.measureSystemLabels!)
     .then(() => {
       if (!node.attached || node.ref !== ref || node.systemFit !== fit) return;
       const corrections: Fields = {};
@@ -98,6 +115,14 @@ export function startSystemFit(node: Element, fit: SystemFit) {
       if (node.attached && node.systemFit === fit)
         node.scene.options.onError?.(error, "recoverable");
     });
+  RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+    const trace = performanceTrace(node.scene.port);
+    trace.watch(fit, () =>
+      node.attached && node.systemFit === fit ? traceVisibility(node) : undefined,
+    );
+    const complete = () => trace.complete(fit);
+    void result.then(complete, complete);
+  }
 }
 
 interface Slot {
@@ -159,10 +184,17 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     retireBitmap(node);
     let run: Slot["run"];
     if (mask && provider?.acquirePixels)
-      run = () =>
-        provider.acquirePixels!(
-          roundedMask(layout.radiusStyle!, width, height, node.scene.options.uiResolution),
+      run = () => {
+        const request = roundedMask(
+          layout.radiusStyle!,
+          width,
+          height,
+          node.scene.options.uiResolution,
         );
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          traceRasterRequest(request, node);
+        return provider.acquirePixels!(request);
+      };
     else if (
       !mask &&
       provider &&
@@ -197,13 +229,21 @@ function textRequest(node: Element, width: number, height: number): Slot["run"] 
     }));
     return () => {
       if (!provider.acquireInline) throw Error("Inline text rasterization is unavailable");
-      return provider.acquireInline({ runs, width, height, display });
+      const request = { runs, width, height, display };
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        traceRasterRequest(request, node);
+      return provider.acquireInline(request);
     };
   }
   const style = paintStyle(node, node.style);
   const metrics = fonts.metrics(node.style);
   const layout = node.measured!.layout;
-  return () => provider.acquire({ style, metrics, layout, width, height, display });
+  return () => {
+    const request = { style, metrics, layout, width, height, display };
+    RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      traceRasterRequest(request, node);
+    return provider.acquire(request);
+  };
 }
 
 /** The first set of textures in a nested composed clip shares one native batch. */
@@ -271,6 +311,8 @@ function publishMaskFamily(node: Element) {
       if (slot?.lease) publishMask(mask, slot, slot.lease);
     }
   });
+  RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+    performanceTrace(node.scene.port).checkpoint("slot");
 }
 
 function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
@@ -318,6 +360,18 @@ export function startBitmap(node: Element, slot: Slot) {
     });
     return;
   }
+  RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+    performanceTrace(node.scene.port).watch(slot, () => {
+      if (!current()) return;
+      const content = node.children[0];
+      const awaitingReveal =
+        slot.kind === "mask" &&
+        content?.kind === "element" &&
+        content.props.layout?.maskReadiness === false;
+      if (awaitingReveal || (!slot.failed && (!slot.field || slot.held)))
+        return traceVisibility(node);
+    });
+  }
   void acquireRaster(
     slot.kind,
     slot.run,
@@ -358,16 +412,22 @@ export function startBitmap(node: Element, slot: Slot) {
         node.scene.releaseLease(lease);
         warnRasterFallback(slot.kind, error);
         node.props.layout?.onRasterFailure?.();
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          performanceTrace(node.scene.port).complete(slot);
         return;
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
       node.props.layout?.onRasterSource?.(image.uri);
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        performanceTrace(node.scene.port).checkpoint("slot");
     },
     () => {
       slot.failed = true;
       if (slot.kind === "mask") publishMaskFamily(node);
       node.props.layout?.onRasterFailure?.();
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        performanceTrace(node.scene.port).checkpoint("slot");
     },
   ).catch((error) => {
     if (!current()) return;

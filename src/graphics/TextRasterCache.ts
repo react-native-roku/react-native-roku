@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type {
   TextRasterProvider,
@@ -47,7 +48,12 @@ export class TextRasterCache implements TextRasterProvider {
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
     const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
-    return this.acquireImage(key, spec.width * spec.height * 4, (name) => this.render(spec, name));
+    return this.acquireImage(
+      key,
+      spec.width * spec.height * 4,
+      (name) => this.render(spec, name),
+      request,
+    );
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
     const specs = inlineRasterSpecs(request, true, this.bounds),
@@ -86,6 +92,7 @@ export class TextRasterCache implements TextRasterProvider {
           ...(spec.offsetX && { offsetX: spec.offsetX }),
         };
       },
+      request,
     );
   }
   async acquirePixels(request: {
@@ -140,12 +147,14 @@ export class TextRasterCache implements TextRasterProvider {
           inset: 0,
         };
       },
+      request,
     );
   }
   private async acquireImage(
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
+    request: object,
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
@@ -165,15 +174,24 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.set(key, entry);
       const owned = entry;
       let started!: number;
-      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
         started = Date.now();
+        console.log(
+          `RNR_T raster-reserved id=${name} owner=${rasterRequestOwner(request)} ${started}`,
+        );
+      }
       void pending.then(
         (image) => {
-          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
-            console.log("RNR_COST raster " + started + " " + Date.now());
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+            const ended = Date.now();
+            console.log("RNR_COST raster " + started + " " + ended);
+            console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
+          }
           owned.image = image;
         },
         () => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+            console.log(`RNR_T raster-ended id=${name} status=failed ${Date.now()}`);
           if (this.entries.get(key) === owned) {
             this.entries.delete(key);
             this.bytes -= size;

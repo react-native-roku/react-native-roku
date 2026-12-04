@@ -1,6 +1,6 @@
 import type { LayoutStyle } from "../layout/flexLayout";
 import { warnOnce } from "../host/degrade";
-import { startupMark } from "./startupTrace";
+import { startupMark } from "./performanceTrace";
 import { getFontMeasure } from "@roku-sdk/runtime/font";
 import {
   FontResources,

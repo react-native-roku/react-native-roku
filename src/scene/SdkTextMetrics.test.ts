@@ -347,50 +347,42 @@ it("lays text out again after resume instead of reusing an invalidated font", as
   }
 });
 
-it.each([
-  ["height", newFontError],
-  ["width", oldFontError],
-  ["width", invalidFontError],
-] as const)(
-  "recovers a commit when native %s loses a prepared font: %s",
-  async (operation, error) => {
-    const { scene, fonts } = setup();
-    const errors = vi.fn();
-    const root = createNativeRoot(scene, {
-      text: fonts,
-      viewport: { width: 640, height: 360 },
-      onError: errors,
+async function expectPreparedFontRecovery(operation: "height" | "width", error: unknown) {
+  const { scene, fonts } = setup();
+  const errors = vi.fn();
+  const root = createNativeRoot(scene, {
+    text: fonts,
+    viewport: { width: 640, height: 360 },
+    onError: errors,
+  });
+  const style = { fontSize: 12 };
+  const render = async (title: string) => {
+    root.render(
+      h(Text, { nativeID: "title", style: { ...style, alignSelf: "flex-start" } }, title),
+    );
+    await root.whenCommitted();
+  };
+  const label = () => [...scene.nodes.values()].find((node) => node.fields.id === "title")!.fields;
+  try {
+    await render("One");
+    const lost = fonts.font(style);
+    // Native video can drop the font without a suspend; the SDK then throws
+    // its plain font error for every measurement of that font.
+    sdk[operation].mockImplementation((font) => {
+      if (font === lost) throw error;
+      return operation === "height" ? 16 : 120;
     });
-    const style = { fontSize: 12 };
-    const render = async (title: string) => {
-      root.render(
-        h(Text, { nativeID: "title", style: { ...style, alignSelf: "flex-start" } }, title),
-      );
-      await root.whenCommitted();
-    };
-    const label = () =>
-      [...scene.nodes.values()].find((node) => node.fields.id === "title")!.fields;
-    try {
-      await render("One");
-      const lost = fonts.font(style);
-      // Native video can drop the font without a suspend; the SDK then throws
-      // its plain font error for every measurement of that font.
-      sdk[operation].mockImplementation((font) => {
-        if (font === lost) throw error;
-        return operation === "height" ? 16 : 120;
-      });
-      await render("Two");
-      expect(errors).not.toHaveBeenCalled();
-      const replacement = fonts.font(style);
-      expect(replacement).not.toBe(lost);
-      expect(label()).toMatchObject({ text: "Two", font: replacement });
-    } finally {
-      root.unmount();
-    }
-  },
-);
+    await render("Two");
+    expect(errors).not.toHaveBeenCalled();
+    const replacement = fonts.font(style);
+    expect(replacement).not.toBe(lost);
+    expect(label()).toMatchObject({ text: "Two", font: replacement });
+  } finally {
+    root.unmount();
+  }
+}
 
-it("rejects an unrelated native width TypeError during commit", async () => {
+async function expectUnrelatedWidthError() {
   const { scene, fonts } = setup();
   const onError = vi.fn(() => true);
   const root = createNativeRoot(scene, {
@@ -415,6 +407,21 @@ it("rejects an unrelated native width TypeError during commit", async () => {
   } finally {
     root.unmount();
   }
+}
+
+it("recovers a commit when Roku drops a prepared font during layout", async () => {
+  for (const [operation, error] of [
+    ["height", newFontError],
+    ["width", oldFontError],
+    ["width", invalidFontError],
+  ] as const) {
+    try {
+      await expectPreparedFontRecovery(operation, error);
+    } finally {
+      sdk[operation].mockReset().mockReturnValue(operation === "height" ? 16 : 120);
+    }
+  }
+  await expectUnrelatedWidthError();
 });
 
 it("renews shared drawing fonts on SDK invalidation without querying native readiness or glyph metrics", async () => {

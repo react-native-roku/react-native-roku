@@ -23,6 +23,7 @@ import { getSignalBeacon } from "@roku-sdk/runtime/signal-beacon";
 import { beginLaunch, launchCommitted } from "../application/launchComplete";
 import { degraded } from "../host/degrade";
 import { routeOf, RouterSelectHold } from "./focusRouterEvent";
+import { performanceTrace, startupMark, traceFocus } from "./performanceTrace";
 import { SdkRequestNode } from "./SdkRequestNode";
 import { SdkFileTask } from "./SdkFileTask";
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
@@ -39,7 +40,6 @@ import { SdkTextEntry } from "./SdkTextEntry";
 import { nativeTextureBounds, type TextureBounds } from "../graphics/textureBounds";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
-import { startupMark } from "./startupTrace";
 import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
 
@@ -464,7 +464,24 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       started = Date.now();
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
-      console.log("RNR_K " + event.key + " " + event.press + " " + started);
+      console.log(
+        "RNR_K " +
+          event.key +
+          " " +
+          event.press +
+          " " +
+          (typeof event.tracekeyat === "number" ? event.tracekeyat : started),
+      );
+    RNR_PERF: if (
+      typeof __RNR_PERF_TRACE__ !== "undefined" &&
+      __RNR_PERF_TRACE__ &&
+      typeof event.focus === "string" &&
+      typeof event.tracefocusissued === "number" &&
+      typeof event.tracefocusacknowledged === "number"
+    ) {
+      traceFocus("issued", event.focus, "router", event.tracefocusissued);
+      traceFocus("acknowledged", event.focus, "router", event.tracefocusacknowledged);
+    }
     keys.handle(
       String(event.key),
       event.press === true,
@@ -487,11 +504,21 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     );
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       console.log("RNR_COST jsInput " + started + " " + Date.now());
+    RNR_PERF: if (
+      typeof __RNR_PERF_TRACE__ !== "undefined" &&
+      __RNR_PERF_TRACE__ &&
+      event.press === true
+    )
+      performanceTrace(scene).checkpoint("key");
   };
   if (router) {
     // The router sends every key through its keyEvent field, as KeyHandler does
     // with handleAllKeys, and the keys it moved focus for carry that move.
-    scene.batch(() => tmTransaction.setProperty(router, "onKeyEvent", onKeyEvent as never));
+    scene.batch(() => {
+      tmTransaction.setProperty(router, "onKeyEvent", onKeyEvent as never);
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        tmTransaction.setProperty(router, "performanceTrace", true);
+    });
     return router as unknown as JSX.Element;
   }
   return KeyHandler({

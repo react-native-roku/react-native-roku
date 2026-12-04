@@ -13,10 +13,19 @@ const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice
 function run(program, args) {
   const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) {
+    const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
+    console.error(`Check stopped in ${group}: ${program} ${args.join(" ")} (${reason})`);
+    process.exit(result.status ?? 1);
+  }
 }
 if (group === "tests") {
-  run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  if (process.env.RNR_TEST_ENGINE === "direct") {
+    run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
+    run(process.execPath, ["scripts/check-direct-tests.mjs"]);
+  } else {
+    run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  }
   run(process.execPath, [
     "--test",
     ...readdirSync(resolve(packageRoot, "build"))

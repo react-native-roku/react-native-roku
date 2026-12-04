@@ -18,6 +18,7 @@ import {
   type SceneTreeElement,
 } from "../../renderer/sceneElements";
 import type { SceneFields, SceneGraphPort, SceneNodeRef } from "../../scene/sceneGraph.types";
+import { performanceMark, traceFocus, traceId } from "../../scene/performanceTrace";
 import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
 import type {
@@ -39,6 +40,7 @@ import { changedTitle, hintStyleNotPresented, hintTitleNotPresented } from "./fo
 
 declare const __DEV__: boolean;
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+declare const __RNR_PERF_TRACE__: boolean;
 
 /** What a TVFocusGuideView tells directional navigation, read when a key arrives. */
 export interface FocusGuide {
@@ -660,7 +662,11 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       }
       // Only a device observation may acknowledge focus ownership.
       if (origin !== "directional" || !submitDirectionalPresentation(context, id))
-        port.batch(() => port.set(ref, "gainFocus", true));
+        port.batch(() => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+            traceFocus("issued", id, "js");
+          port.set(ref, "gainFocus", true);
+        });
     };
     if (eligible()) submit();
     else {
@@ -687,6 +693,8 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
                   waitingForMask = undefined;
               };
               waitingForMask = retry;
+              RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+                performanceMark("focus-deferred", `id=${traceId(id)} count=1`);
             }
           }
           // Sent above, or waiting for presentation: later directions may proceed.

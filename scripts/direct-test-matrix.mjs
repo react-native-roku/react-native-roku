@@ -3,11 +3,14 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+  plannedOnlyTest,
+  readPlannedOnlyManifest,
+  wholePlannedFile,
+} from "./direct-test-routing.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const manifest = JSON.parse(
-  readFileSync(new URL("./direct-test-planned-only.json", import.meta.url), "utf8"),
-);
+const manifest = readPlannedOnlyManifest();
 
 function firstLine(message) {
   return message?.trim().split("\n")[0] || null;
@@ -19,7 +22,7 @@ function summarize(report) {
   for (const result of report.testResults) {
     const file = relative(root, result.name).replaceAll("\\", "/");
     const exclusion = manifest[file];
-    if (exclusion && !exclusion.tests && !exclusion.testPatterns) {
+    if (wholePlannedFile(exclusion)) {
       plannedOnly.push({ file, reason: exclusion.reason });
       continue;
     }
@@ -27,12 +30,8 @@ function summarize(report) {
     let failed = 0;
     let firstFailure = null;
     const excluded = new Set();
-    const patterns = (exclusion?.testPatterns ?? []).map((pattern) => new RegExp(pattern));
     for (const test of result.assertionResults) {
-      if (
-        exclusion?.tests?.includes(test.title) ||
-        patterns.some((pattern) => pattern.test(test.title))
-      ) {
+      if (plannedOnlyTest(exclusion, test.title)) {
         excluded.add(test.title);
       } else if (test.status === "passed") {
         passed++;

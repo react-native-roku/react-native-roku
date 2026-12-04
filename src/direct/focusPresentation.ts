@@ -3,13 +3,16 @@ import type { PresentedLabel } from "../layout/nativeNodeFields";
 import type { CommittedGeometry } from "./engine.types";
 import type { DirectPlacements } from "./placements";
 
-import type { SceneTreeElement } from "../renderer/sceneElements";
+import { placementId, type SceneTreeElement } from "../renderer/sceneElements";
 import { sameFieldValue } from "../renderer/fieldWriter";
+import { traceFocus } from "../scene/performanceTrace";
 import type { SceneFields, SceneValue } from "../scene/sceneGraph.types";
 import type { SceneFieldWrite } from "./engine.types";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { FIELDS, type Element } from "./node";
 import type { DirectScene } from "./scene";
+
+declare const __RNR_PERF_TRACE__: boolean;
 
 // While the TV owns a focus request, only its presented fields are protected.
 // The next confirming commit or the timeout reconciles those nodes through the
@@ -107,7 +110,12 @@ export class DirectFocusPresentation {
           staged.push({ node, key, value: fields[key] });
     }
     if (!staged.length) {
-      if (focus) this.scene.port.batch(() => this.scene.port.set(focus.ref!, "gainFocus", true));
+      if (focus)
+        this.scene.port.batch(() => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+            traceFocus("issued", placementId(target!) ?? String(focus.ref!.id), "js");
+          this.scene.port.set(focus.ref!, "gainFocus", true);
+        });
       return true;
     }
     this.start(holds);
@@ -127,7 +135,11 @@ export class DirectFocusPresentation {
           throw error;
         }
       }
-      if (focus) this.scene.port.set(focus.ref!, "gainFocus", true);
+      if (focus) {
+        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+          traceFocus("issued", placementId(target!) ?? String(focus.ref!.id), "js");
+        this.scene.port.set(focus.ref!, "gainFocus", true);
+      }
     });
     return true;
   }
