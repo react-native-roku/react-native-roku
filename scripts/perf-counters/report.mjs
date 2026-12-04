@@ -10,8 +10,16 @@ export const schema = "rnr-host-counters/v1";
 export const standaloneSchema = "rnr-host-counters/v2";
 export const engineSchema = "rnr-host-counters/v3";
 export const journeySchema = "rnr-host-reference-journeys/v2";
-const journeyCapsSchema = "rnr-host-reference-journey-caps/v1";
-const journeyCounters = ["jsFunctionCalls", "nodeVisits"];
+const journeyCapsSchema = "rnr-host-reference-journey-caps/v2";
+export const directGateCounters = new Set([
+  "jsFunctionCalls",
+  "nodeVisits",
+  "nativeFieldWrites",
+  "nativeNodeCreates",
+  "yogaCalculations",
+  "firstJsFunctionCalls",
+]);
+const journeyCounters = [...directGateCounters];
 
 function limitsFor(report) {
   switch (report.schema) {

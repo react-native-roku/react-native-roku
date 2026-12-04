@@ -14,6 +14,7 @@ import {
 import {
   compareJourneyCaps,
   compareReports,
+  directGateCounters,
   engineSchema,
   journeyCapsFromReport,
   journeySchema,
@@ -252,7 +253,16 @@ test("extended counters record visits for each issued commit and count native cr
   assert.throws(() => compareReports(result, wrong), /invalid nodeVisitsPerCommit/);
 });
 
-test("direct JS entry and visit bounds reject a one-count increase", async (t) => {
+const expectedDirectCounters = [
+  "jsFunctionCalls",
+  "nodeVisits",
+  "nativeFieldWrites",
+  "nativeNodeCreates",
+  "yogaCalculations",
+  "firstJsFunctionCalls",
+];
+
+test("every direct standalone bound rejects a one-count increase", async (t) => {
   t.mock.method(console, "log", () => {});
   const counters = createCounters(engineTolerances);
   await counters.step("startup", () => {
@@ -260,16 +270,15 @@ test("direct JS entry and visit bounds reject a one-count increase", async (t) =
     counters.add("jsFunctionCalls", 10);
   });
   const base = { schema: engineSchema, engine: "direct", workloads: { title: counters.steps } };
-  const limits = new Set(["jsFunctionCalls", "nodeVisits"]);
   const candidate = structuredClone(base);
   const counts = candidate.workloads.title.startup;
-  counts.nativeFieldWrites = 10;
-  assert.equal(printComparison(base, candidate, limits), true);
-  counts.jsFunctionCalls = 11;
-  assert.equal(printComparison(base, candidate, limits), false);
-  counts.jsFunctionCalls = 9;
-  counts.nodeVisits = 4;
-  assert.equal(printComparison(base, candidate, limits), false);
+  counts.rasterRequests = 10;
+  assert.equal(printComparison(base, candidate, directGateCounters), true);
+  for (const counter of expectedDirectCounters) {
+    counts[counter]++;
+    assert.equal(printComparison(base, candidate, directGateCounters), false, counter);
+    counts[counter]--;
+  }
 });
 
 test("fixed journey phases end at the next key or first detail timer", () => {
@@ -293,7 +302,7 @@ test("fixed journey phases end at the next key or first detail timer", () => {
   assert.equal(back.endMs, back.keys[0].atMs + 35);
 });
 
-test("a journey total catches growth even when every phase is within its cap", async () => {
+test("every direct journey counter keeps an independent phase and total cap", async () => {
   const counters = createCounters(journeyTolerances);
   for (const phase of ["startup", "move"]) {
     await counters.step(phase, () => {
@@ -309,17 +318,23 @@ test("a journey total catches growth even when every phase is within its cap", a
     workloads: { reference: counters.steps },
   };
   const caps = journeyCapsFromReport(report);
-  caps.phases.reference.move = { jsFunctionCalls: 6, nodeVisits: 3 };
-  report.workloads.reference.move.jsFunctionCalls++;
-  report.workloads.reference.move.nodeVisits++;
-  const failures = compareJourneyCaps(caps, report).filter((row) => row.regression);
-  assert.deepEqual(
-    failures.map(({ step, counter }) => [step, counter]),
-    [
-      ["total", "jsFunctionCalls"],
-      ["total", "nodeVisits"],
-    ],
-  );
+  const failures = () =>
+    compareJourneyCaps(caps, report)
+      .filter((row) => row.regression)
+      .map(({ step, counter }) => [step, counter]);
+  for (const counter of expectedDirectCounters) {
+    report.workloads.reference.move[counter]++;
+    assert.deepEqual(failures(), [
+      ["move", counter],
+      ["total", counter],
+    ]);
+    caps.phases.reference.move[counter]++;
+    assert.deepEqual(failures(), [["total", counter]]);
+    caps.phases.reference.move[counter]--;
+    report.workloads.reference.move[counter]--;
+  }
+  delete caps.phases.reference.move.nativeFieldWrites;
+  assert.throws(() => compareJourneyCaps(caps, report), /reference\/move caps/);
   const changedClock = { ...report, phaseEndsMs: { reference: { startup: 15, move: 20 } } };
   assert.throws(() => compareJourneyCaps(caps, changedClock), /phase deadlines changed/);
 });
