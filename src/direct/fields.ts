@@ -35,15 +35,15 @@ export function measureLabel(node: Element, fonts: TextMetricProvider, width?: n
   );
   node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
   if (inline) return measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true);
-  const density = node.scene.display?.density;
+  const density = node.scene.options.uiResolution?.scale ?? node.scene.options.text.displayScale;
   if (
     density &&
-    density < 1 &&
+    density <= 1 &&
     node.type === "label" &&
     node.scene.options.text.fontAsset &&
     value.width
   ) {
-    // HD paint can need one more pixel than the sum of the packaged glyph
+    // Native paint can need one more pixel than the sum of the packaged glyph
     // advances. Reserve it in the intrinsic box while honoring Yoga's limit.
     return { width: Math.min(width ?? Infinity, value.width + 1 / density), height: value.height };
   }
