@@ -1,0 +1,17 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "heavy-open-back": {
+      "description": "Settle the six Home waves, open a title, settle its six waves, and return to retained Home",
+      "start": "profile:0",
+      "startTimeoutMs": 30000,
+      "steps": [
+        { "key": "Select", "expect": "heavy:home:card:0:0", "label": "home", "timeoutMs": 30000 },
+        { "wait": 3000, "expect": "heavy:home:card:0:0", "screenshot": "heavy-home" },
+        { "key": "Select", "expect": "heavy:play", "label": "first-open", "timeoutMs": 30000 },
+        { "wait": 3000, "expect": "heavy:play", "screenshot": "heavy-title" },
+        { "key": "Back", "expect": "heavy:home:card:0:0", "label": "back", "timeoutMs": 30000 }
+      ]
+    }
+  }
+}

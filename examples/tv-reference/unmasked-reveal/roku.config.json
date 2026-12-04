@@ -1,0 +1,11 @@
+{
+  "name": "TvReferenceUnmaskedReveal",
+  "displayName": "RNR TV Reference · Unmasked Reveal",
+  "entry": "Entry.tsx",
+  "background": "#0b0d12",
+  "focusEngine": true,
+  "fonts": {
+    "defaultFamily": "Inter",
+    "assets": { "Inter": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf" }
+  }
+}
