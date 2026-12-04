@@ -1,0 +1,125 @@
+import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
+import { inlineTextRuns, type InlineTextRun } from "../layout/inlineText";
+import type { MeasuredLabel } from "../layout/nativeNodeFields";
+import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
+import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
+import type { SceneFields, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
+import type { LayoutNode } from "./layout";
+import type { DirectScene } from "./scene";
+
+import type { SharedFont } from "./fonts";
+
+export const emptyStyle: LayoutStyle = Object.freeze({});
+export const FIELDS = 1,
+  STYLE = 2,
+  TEXT = 4,
+  ORDER = 8;
+export type OwnedLayout = LayoutNode & { element?: Element };
+export type Child = Element | TextChild;
+export interface TextChild {
+  kind: "text";
+  text: string;
+  hidden: boolean;
+  parent?: Element;
+}
+export interface FieldChange {
+  key: string;
+  reference?: Element;
+  value: SceneValue;
+  remove: boolean;
+}
+
+export const nodeForHandle = new WeakMap<SceneHandle, Element>();
+
+export class Element implements SceneTreeElement {
+  readonly kind = "element";
+  readonly children: Child[] = [];
+  readonly handle: SceneHandle;
+  parent?: Element;
+  ref: SceneNodeRef | null = null;
+  nativeParent?: Element;
+  nativeIndex = -1;
+  flags = 0;
+  attached = false;
+  coverEpoch = -1;
+  coveredAncestor?: Element;
+  scrollLayers?: Set<Element>;
+  scrollPath?: Element[];
+  scrollByYoga?: boolean;
+  covered = false;
+  covering = false;
+  heldFlags = 0;
+  heldBy?: Element;
+  heldNodes?: Set<Element>;
+  heldRemovals?: Set<Element>;
+  lastVisibleRect?: LayoutRect;
+  hidden = false;
+  layout?: OwnedLayout;
+  layoutOwner?: Element;
+  rect?: LayoutRect;
+  paintChildren?: Set<Element>;
+  background?: Element;
+  style: LayoutStyle = emptyStyle;
+  styleCapture: StyleCapture;
+  radiusCapture: StyleCapture = null;
+  measured?: MeasuredLabel;
+  bitmap?: import("./slots").BitmapSlot;
+  rasterRevision = 0;
+  private inlineInk?: { revision: number; runs: InlineTextRun[]; text: string };
+  rasterContent() {
+    if (this.inlineInk?.revision === this.rasterRevision) return this.inlineInk;
+    const runs = inlineTextRuns(this);
+    return (this.inlineInk = {
+      revision: this.rasterRevision,
+      runs,
+      text: runs.map((run) => run.text).join(""),
+    });
+  }
+  compact?: import("./compactPaint").PaintResources;
+  relativeMasks?: Set<Element>;
+  maskPath?: Element[];
+  maskShape?: readonly number[];
+  fallbackStyle?: LayoutStyle;
+  systemFit?: import("./slots").SystemFit;
+  wantedFont?: SharedFont;
+  ownedFont?: SharedFont;
+  placementID?: string;
+  modalBlocked?: boolean;
+  earlyBase?: Record<string, SceneValue>;
+  earlyFields?: Set<string>;
+  uncertainFields?: Set<string>;
+  baseTranslation?: SceneValue;
+  logicalTextFields?: SceneFields;
+  readonly applied: Record<string, SceneValue> = Object.create(null);
+  subscriptions?: Map<string, () => void>;
+  pendingFields?: FieldChange[];
+  pendingOrder?: Element[];
+  orderLayout = false;
+  lastEvents?: SceneElementProps["events"];
+  readonly nativeType: string;
+  readonly labelView?: SceneTreeElement;
+
+  constructor(
+    readonly scene: DirectScene,
+    readonly type: string,
+    public props: SceneElementProps,
+  ) {
+    const node = this;
+    this.handle = {
+      get nativeRef() {
+        return node.ref;
+      },
+    };
+    nodeForHandle.set(this.handle, this);
+    this.styleCapture = captureStyleOf(props.layout?.style);
+    if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
+    this.nativeType =
+      props.layout?.textRaster || type === "multiStyleLabel" || type === "inlineText"
+        ? "label"
+        : type;
+    if (this.nativeType === "label") {
+      if (type === "label") this.labelView = this;
+      else this.labelView = Object.assign(Object.create(this), { type: "label" });
+    }
+  }
+}

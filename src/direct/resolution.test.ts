@@ -1,0 +1,142 @@
+import { createElement as h } from "react";
+import { expect, it, vi } from "vitest";
+import type { LayoutStyle } from "../layout/flexLayout";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import { createDirectReconciler } from "./reconciler";
+import { DirectPlacements } from "./placements";
+import type { TextRasterRequest } from "../graphics/textRaster.types";
+import { DirectScene } from "./scene";
+
+const viewport = { width: 1920, height: 1080 };
+const density = 2 / 3;
+const uiResolution = {
+  width: 1280,
+  height: 720,
+  scale: density,
+  pixelScale: [density, density] as const,
+  offset: [0, 0] as const,
+};
+it("uses Yoga’s physical pixel grid and paints a device-sized Label below a scaled card", () => {
+  const port = new RecordingSceneGraph();
+  const probe = vi.fn(() => {
+    throw Error("SDK measurement");
+  });
+  const text = {
+    prepare: probe,
+    metrics: probe,
+    fontAsset: () => "pkg:/body.ttf",
+    fontFamily: () => "Body",
+  };
+  const scene = new DirectScene(port, {
+      viewport,
+      uiResolution,
+      text,
+      packagedFontMetrics: {
+        Body: {
+          units: 100,
+          ascent: 75,
+          descent: -25,
+          gap: 0,
+          missing: 50,
+          ascii: "2".repeat(128),
+          ranges: [],
+        },
+      },
+    }),
+    root = createDirectReconciler(scene);
+  const placements = new DirectPlacements();
+  scene.beforeFields = (dirty, retired) => placements.reserve(dirty, retired);
+  scene.published = (dirty, retired) => {
+    placements.publish(dirty, retired);
+  };
+  const style: LayoutStyle = { width: 71.4, height: 30, fontSize: 19, overflow: "hidden" };
+  const render = (scale: number) =>
+    root.render(
+      h(
+        "group",
+        {
+          layout: {
+            style: { left: 11.4, top: 5.25, flexDirection: "row", transform: [{ scale }] },
+          },
+        },
+        h("label", { layout: { id: "caption", scalarText: "Play", numberOfLines: 1, style } }),
+        h("rectangle", { layout: { style: { width: 35.25, height: 30 } } }),
+      ),
+    );
+  try {
+    render(1);
+    const parent = port.root.children.find((n) => n.type === "group")!,
+      [label, next] = parent.children;
+    const font = label.fields.font as SceneNodeRef;
+    expect(port.nodes.get(font.id)?.fields.size).toBe(13);
+    expect(label.fields.scale).toEqual([1.5, 1.5]);
+    const paintWidth = Number(label.fields.width);
+    expect(paintWidth).toBeCloseTo(Math.round(paintWidth), 6);
+    // At this fractional owner offset Yoga 2 rounds the Label width from its
+    // absolute edges and its sibling position from its local edge.
+    expect(paintWidth).toBe(47);
+    expect(Number((next.fields.translation as number[])[0]) * density).toBe(48);
+    expect((label.fields.clippingRect as number[])[2]).toBeCloseTo(paintWidth, 6);
+    port.operations.length = 0;
+    render(1.25);
+    expect(label.fields.font).toBe(font);
+    expect(label.fields.scale).toEqual([1.5, 1.5]);
+    expect(port.operations.filter((op) => op.node === label.id)).toHaveLength(0);
+    const location = placements.get("caption")!;
+    expect(location.world?.[0]).toBe(1.25);
+    expect(location.global.width).toBeCloseTo(location.local.width * 1.25);
+    expect(placements.pending("caption")?.global).toEqual(location.global);
+    expect(probe).not.toHaveBeenCalled();
+  } finally {
+    root.unmount();
+  }
+});
+
+it("draws a tracked title at the root density and preserves the bitmap's logical offset and extent", async () => {
+  const port = new RecordingSceneGraph(),
+    release = vi.fn();
+  const acquire = vi.fn(async (_request: TextRasterRequest) => ({
+    image: { uri: "ready", width: 33, height: 18, inset: 3, offsetX: 6 },
+    release,
+  }));
+  const scene = new DirectScene(port, {
+    viewport,
+    uiResolution,
+    text: {
+      prepare() {},
+      metrics: (style) => ({
+        lineHeight: Number(style.fontSize),
+        width: (s) => (s.length * Number(style.fontSize)) / 2,
+      }),
+    },
+    textRaster: { acquire, dispose() {} },
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    root.render(
+      h(
+        "poster",
+        {
+          layout: {
+            textRaster: true,
+            style: { width: 96, height: 36, fontSize: 18, letterSpacing: 1 },
+          },
+        },
+        "Play",
+      ),
+    );
+    const label = port.root.children[0];
+    expect(label.fields.text).toBe("Play");
+    expect(label.fields.scale).toEqual([1.5, 1.5]);
+    const request = acquire.mock.calls[0][0];
+    expect(request.display).toMatchObject({ width: 1280, height: 720, scale: density });
+    expect(request.metrics.lineHeight).toBe(18);
+    await vi.waitFor(() =>
+      expect(label.fields.rnrBitmap).toEqual({ uri: "ready", width: 22, height: 12, x: 2, y: -2 }),
+    );
+  } finally {
+    root.unmount();
+  }
+  expect(release).toHaveBeenCalledTimes(1);
+});

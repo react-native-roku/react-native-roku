@@ -18,9 +18,13 @@ export interface NativeComponents {
   readonly SecureTextSocketTask: string;
   readonly Audio: string;
   readonly AnimatedImage: string;
+  readonly BitmapLabel?: string;
 }
 export declare const nativeComponents: NativeComponents;
-export declare function prepareNativeComponents(generatedDirectory: string): {
+export declare function prepareNativeComponents(
+  generatedDirectory: string,
+  options?: { bitmapLabels?: boolean },
+): {
   components: NativeComponents;
   files: RuntimeInput[];
 };

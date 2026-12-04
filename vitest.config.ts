@@ -2,8 +2,32 @@ import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 import { reactNavigationLeaf } from "./build/reactNavigation.mjs";
 
+const engine = process.env.RNR_TEST_ENGINE ?? "planned";
+if (engine !== "planned" && engine !== "direct")
+  throw Error("RNR_TEST_ENGINE must be planned or direct");
+
+const plannedRoot = fileURLToPath(
+  new URL("./src/react-native/createNativeRoot.ts", import.meta.url),
+);
+const rootEntry = fileURLToPath(new URL("./src/react-native/nativeRootEngine.ts", import.meta.url));
+const directRoot = fileURLToPath(new URL("./src/direct/index.ts", import.meta.url));
+
 export default defineConfig({
+  define: engine === "direct" ? { __RNR_EXPERIMENT_DIRECT_COMMIT__: "true" } : {},
   plugins: [
+    {
+      name: "native-root-under-test",
+      enforce: "pre",
+      async resolveId(source, importer) {
+        if (
+          engine !== "direct" ||
+          !/(?:^|\/)(?:createNativeRoot|nativeRootEngine)(?:\.ts)?$/.test(source)
+        )
+          return;
+        const resolved = await this.resolve(source, importer, { skipSelf: true });
+        if (resolved?.id === plannedRoot || resolved?.id === rootEntry) return directRoot;
+      },
+    },
     {
       // Take the same React Native variants of React Navigation's platform
       // files that the Roku build takes.

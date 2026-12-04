@@ -5,11 +5,23 @@ import { describeNativeRasterCosts } from "./perf-counters/native-raster.mjs";
 import {
   assertRendererProbes,
   createCounters,
+  engineTolerances,
   instrumentRenderer,
+  journeyTolerances,
   standaloneTolerances,
   tolerances,
 } from "./perf-counters/counters.mjs";
-import { compareReports, schema, standaloneSchema } from "./perf-counters/report.mjs";
+import {
+  compareJourneyCaps,
+  compareReports,
+  engineSchema,
+  journeyCapsFromReport,
+  journeySchema,
+  printComparison,
+  schema,
+  standaloneSchema,
+} from "./perf-counters/report.mjs";
+import { createReplyGate, referenceJourneyPhases } from "./perf-counters/reference-journeys.mjs";
 
 const row = (overrides = {}) => ({
   ...Object.fromEntries(Object.keys(tolerances).map((name) => [name, 0])),
@@ -111,6 +123,38 @@ test("instrumentation fails closed if probe sites move or duplicate", () => {
   );
 });
 
+test("late replies cross a commit boundary and stable screens get their final reply", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gate = createReplyGate();
+  const font = gate.wait("font");
+  t.mock.timers.tick(100);
+  assert.equal(gate.pending, 1);
+  gate.commit();
+  const bitmap = gate.wait("bitmap");
+  assert.equal(gate.pending, 2);
+  t.mock.timers.tick(1);
+  assert.equal(await font, "font");
+  assert.equal(gate.pending, 1);
+  t.mock.timers.tick(999);
+  assert.equal(await bitmap, "bitmap");
+  assert.equal(gate.pending, 0);
+});
+
+test("a fixed reply delay ignores intervening commits and cleanup releases waiters", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gate = createReplyGate(25);
+  const bitmap = gate.wait("bitmap");
+  gate.commit();
+  t.mock.timers.tick(24);
+  assert.equal(gate.pending, 1);
+  t.mock.timers.tick(1);
+  assert.equal(await bitmap, "bitmap");
+  const font = gate.wait("font");
+  gate.close();
+  assert.equal(await font, "font");
+  assert.equal(gate.pending, 0);
+});
+
 test("native raster counts family validation and live reply calls from source", () => {
   const originalWorker = `
 function prepareTextRun(spec as object) as object
@@ -173,4 +217,109 @@ test("JavaScript call counters report actual entries and only count first calls 
   } finally {
     coverage.close();
   }
+});
+
+test("extended counters record visits for each issued commit and count native creates", async () => {
+  const counters = createCounters(engineTolerances);
+  const port = counters.scene({ set() {}, create: () => "native-node" });
+  await counters.step("startup", () => {
+    assert.equal(port.create(), "native-node");
+    port.set();
+    counters.add("nodeVisits", 2);
+    counters.recordCommit();
+    counters.recordCommit(3, 1, 2);
+  });
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(counters.steps.startup).filter(
+        ([, value]) => typeof value !== "number" || value !== 0,
+      ),
+    ),
+    {
+      commits: 2,
+      nativeFieldWrites: 1,
+      nodeVisits: 5,
+      yogaCalculations: 1,
+      textMeasures: 2,
+      nativeNodeCreates: 1,
+      nodeVisitsPerCommit: [2, 3],
+    },
+  );
+  const result = { schema: engineSchema, engine: "direct", workloads: { title: counters.steps } };
+  assert.deepEqual(compareReports(result, result), []);
+  const wrong = structuredClone(result);
+  wrong.workloads.title.startup.nodeVisitsPerCommit = [5];
+  assert.throws(() => compareReports(result, wrong), /invalid nodeVisitsPerCommit/);
+});
+
+test("direct JS entry and visit bounds reject a one-count increase", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const counters = createCounters(engineTolerances);
+  await counters.step("startup", () => {
+    counters.recordCommit(3);
+    counters.add("jsFunctionCalls", 10);
+  });
+  const base = { schema: engineSchema, engine: "direct", workloads: { title: counters.steps } };
+  const limits = new Set(["jsFunctionCalls", "nodeVisits"]);
+  const candidate = structuredClone(base);
+  const counts = candidate.workloads.title.startup;
+  counts.nativeFieldWrites = 10;
+  assert.equal(printComparison(base, candidate, limits), true);
+  counts.jsFunctionCalls = 11;
+  assert.equal(printComparison(base, candidate, limits), false);
+  counts.jsFunctionCalls = 9;
+  counts.nodeVisits = 4;
+  assert.equal(printComparison(base, candidate, limits), false);
+});
+
+test("fixed journey phases end at the next key or first detail timer", () => {
+  const phases = referenceJourneyPhases(
+    {
+      setup: [{ key: "Right" }, { key: "Left" }, { key: "Select" }],
+      steps: [
+        { key: "Select", label: "open-1" },
+        { wait: 1_500, label: "data-waves-1" },
+        { key: "Back", label: "back-1" },
+      ],
+    },
+    150,
+  );
+  const [startup, home, open, data, back] = phases;
+  assert.equal(startup.endMs, home.keys[0].atMs);
+  assert.equal(home.endMs, open.keys[0].atMs);
+  assert.equal(open.endMs, open.keys[0].atMs + 150);
+  assert.deepEqual(data.keys, []);
+  assert.equal(data.endMs, back.keys[0].atMs);
+  assert.equal(back.endMs, back.keys[0].atMs + 35);
+});
+
+test("a journey total catches growth even when every phase is within its cap", async () => {
+  const counters = createCounters(journeyTolerances);
+  for (const phase of ["startup", "move"]) {
+    await counters.step(phase, () => {
+      counters.add("jsFunctionCalls", 5);
+      counters.recordCommit(2);
+    });
+  }
+  const report = {
+    schema: journeySchema,
+    engine: "direct",
+    replyDelayMs: "next-commit",
+    phaseEndsMs: { reference: { startup: 10, move: 20 } },
+    workloads: { reference: counters.steps },
+  };
+  const caps = journeyCapsFromReport(report);
+  caps.phases.reference.move = { jsFunctionCalls: 6, nodeVisits: 3 };
+  report.workloads.reference.move.jsFunctionCalls++;
+  report.workloads.reference.move.nodeVisits++;
+  const failures = compareJourneyCaps(caps, report).filter((row) => row.regression);
+  assert.deepEqual(
+    failures.map(({ step, counter }) => [step, counter]),
+    [
+      ["total", "jsFunctionCalls"],
+      ["total", "nodeVisits"],
+    ],
+  );
+  const changedClock = { ...report, phaseEndsMs: { reference: { startup: 15, move: 20 } } };
+  assert.throws(() => compareJourneyCaps(caps, changedClock), /phase deadlines changed/);
 });

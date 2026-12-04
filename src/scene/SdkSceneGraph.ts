@@ -60,6 +60,8 @@ export class SdkSceneGraph implements SceneGraphPort {
   private readonly refs = new WeakMap<DomNode, SceneNodeRef>();
   private readonly issuedRefs = new WeakSet<object>();
 
+  readonly createBitmapLabel?: () => SceneNodeRef;
+
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
 
@@ -78,8 +80,14 @@ export class SdkSceneGraph implements SceneGraphPort {
     private readonly focusControl?: DomNode,
     private readonly audioComponent?: string,
     focusRouter?: DomNode,
+    bitmapLabel?: string,
   ) {
     this.root = this.retain(container);
+    if (bitmapLabel)
+      this.createBitmapLabel = () => {
+        joinSdkTransaction();
+        return this.retain(tmTransaction.createElement(bitmapLabel), "label");
+      };
     if (focusRouter)
       this.publishFocusTable = (table) =>
         this.batch(() => tmTransaction.setProperty(focusRouter, "focusTable", table));

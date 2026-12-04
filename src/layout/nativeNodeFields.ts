@@ -3,14 +3,15 @@ import {
   layoutText,
   type EllipsizeMode,
   type TextLayout,
+  type TextMetrics,
   type TextMetricProvider,
 } from "./textLayout";
-import type { SceneTreeElement } from "../renderer/SceneRoot";
+import type { SceneTreeElement } from "../renderer/sceneElements";
 import { RokuHostError, type SceneFields, type SceneValue } from "../scene/sceneGraph.types";
 import { degraded } from "../host/degrade";
 import { rokuColor } from "../react-native/styleSheet";
 import { styleTransformFields } from "./transform";
-import { sceneNodeReference } from "../renderer/SceneRoot";
+import { sceneNodeReference } from "../renderer/sceneElements";
 import { inlineTextRuns } from "./inlineText";
 import { layoutInlineParagraph } from "./inlineParagraph";
 
@@ -270,4 +271,36 @@ export function nativeInlineTextLines(
       vertAlign: "top",
     };
   });
+}
+
+/**
+ * A committed label that a focus presentation can write a new text into, and
+ * the inputs of that text's layout. Key time and idle prefetching both lay out
+ * through `layoutPresentedLabel`, so they ask the paragraph cache the same
+ * question.
+ */
+export interface PresentedLabel {
+  readonly node: SceneTreeElement;
+  /** The label is a fixed-size one: its geometry does not depend on its text. */
+  readonly fixed: boolean;
+  readonly style: LayoutStyle;
+  readonly metrics: TextMetrics;
+  readonly width: number;
+  readonly lines: number;
+  readonly ellipsizeMode: NonNullable<SceneTreeElement["props"]["layout"]>["ellipsizeMode"];
+}
+
+/** Lay out `text` for the label. The result stays in the font's paragraph
+ * cache for the commit that follows a presentation, and for the next visit. */
+export function layoutPresentedLabel(label: PresentedLabel, text: string): TextLayout {
+  return layoutText(
+    text,
+    label.style,
+    label.metrics,
+    label.width,
+    label.lines,
+    label.ellipsizeMode,
+    // React's commit lays out this same text next. Keep the layout for it.
+    true,
+  );
 }

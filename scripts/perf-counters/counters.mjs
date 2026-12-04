@@ -20,9 +20,27 @@ export const standaloneTolerances = Object.freeze({
   nativeDrawReplyCalls: 0,
 });
 
+const { layoutEntries: _plannedLayoutEntries, ...sharedTolerances } = standaloneTolerances;
+export const engineTolerances = Object.freeze({
+  ...sharedTolerances,
+  nodeVisits: 0,
+  yogaCalculations: 0,
+  textMeasures: 0,
+  nativeNodeCreates: 0,
+});
+
+export const journeyTolerances = Object.freeze({
+  ...engineTolerances,
+  preparationsStarted: 0,
+  preparationsDiscarded: 0,
+  focusWaitMs: 0,
+});
+
 export function createCounters(limits = tolerances) {
   let current;
   let activity = 0;
+  let countedVisits = 0;
+  const extended = limits === engineTolerances || limits === journeyTolerances;
   const steps = {};
   const add = (counter, quantity = 1) => {
     if (!current) return;
@@ -34,12 +52,25 @@ export function createCounters(limits = tolerances) {
   return {
     steps,
     add,
+    recordCommit(nodeVisits = 0, yogaCalculations = 0, textMeasures = 0) {
+      if (!current) return;
+      add("nodeVisits", nodeVisits);
+      add("yogaCalculations", yogaCalculations);
+      add("textMeasures", textMeasures);
+      add("commits");
+      current.nodeVisitsPerCommit.push(current.nodeVisits - countedVisits);
+      countedVisits = current.nodeVisits;
+    },
     get activity() {
       return activity;
     },
     async step(name, work) {
       assert.ok(!current && !Object.hasOwn(steps, name), `Duplicate or overlapping step ${name}`);
       current = Object.fromEntries(Object.keys(limits).map((key) => [key, 0]));
+      if (extended) {
+        current.nodeVisitsPerCommit = [];
+        countedVisits = 0;
+      }
       try {
         const result = await work();
         steps[name] = current;
@@ -54,6 +85,14 @@ export function createCounters(limits = tolerances) {
         set(...args);
         add("nativeFieldWrites");
       };
+      if (extended) {
+        const create = scene.create.bind(scene);
+        scene.create = (...args) => {
+          const ref = create(...args);
+          add("nativeNodeCreates");
+          return ref;
+        };
+      }
       return scene;
     },
     raster(cache) {

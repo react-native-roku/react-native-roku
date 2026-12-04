@@ -1,0 +1,485 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateFlexLayout,
+  type LayoutInput,
+  type LayoutRect,
+  type LayoutStyle,
+} from "../layout/flexLayout";
+import { DirectLayout, type LayoutNode } from "./layout";
+
+const viewport = { width: 640, height: 360 };
+const measure = (text: string, width?: number) => {
+  const length = text.length * 7;
+  const line = Math.max(1, width ?? length);
+  return { width: Math.min(length, line), height: 16 * Math.max(1, Math.ceil(length / line)) };
+};
+
+interface Model extends LayoutInput {
+  style: LayoutStyle;
+  children: Model[];
+  text?: string;
+  node: LayoutNode;
+}
+
+function fixture() {
+  const engine = new DirectLayout(viewport);
+  function create(style: LayoutStyle, text?: string, root = false): Model {
+    const item: Model = { style, text, children: [], node: root ? engine.root : engine.create() };
+    engine.updateStyle(item.node, style);
+    if (text !== undefined) engine.setMeasure(item.node, (width) => measure(item.text!, width));
+    return item;
+  }
+  const root = create({}, undefined, true);
+  function insert(parent: Model, child: Model, index = parent.children.length) {
+    parent.children.splice(index, 0, child);
+    engine.insert(parent.node, child.node, index);
+    return child;
+  }
+  function remove(parent: Model, child: Model) {
+    parent.children.splice(parent.children.indexOf(child), 1);
+    engine.remove(parent.node, child.node);
+  }
+  function style(item: Model, value: LayoutStyle) {
+    item.style = value;
+    engine.updateStyle(item.node, value);
+  }
+  function verify(step: string) {
+    const fresh = calculateFlexLayout(root, viewport, (input, width) =>
+      measure(input.text!, width),
+    );
+    const expected = new Set<LayoutNode>();
+    const previous = new Map<Model, LayoutRect | undefined>();
+    for (const entry of fresh.keys()) previous.set(entry as Model, (entry as Model).node.rect);
+    const moved = engine.calculate();
+    for (const [entry, rect] of fresh) {
+      const item = entry as Model;
+      const actual = item.node.rect!;
+      const before = previous.get(item);
+      for (const key of ["x", "y", "width", "height"] as const) {
+        expect(actual[key], step + " " + JSON.stringify(entry.style) + " " + key).toBeCloseTo(
+          rect[key],
+          3,
+        );
+      }
+      // Detect every actual change, including new nodes. Compare exact stored
+      // rectangles here because incremental and cold Yoga can differ by a ULP.
+      if (
+        !before ||
+        before.x !== actual.x ||
+        before.y !== actual.y ||
+        before.width !== actual.width ||
+        before.height !== actual.height
+      )
+        expected.add(item.node);
+    }
+    expect(moved.length, step).toBe(expected.size);
+    for (const node of moved) expect(expected.delete(node), step).toBe(true);
+  }
+  return { engine, create, root, insert, remove, style, verify };
+}
+
+describe("direct layout", () => {
+  it("matches a fresh full layout and reports changed rectangles after each random mutation", () => {
+    for (let seed = 1; seed <= 32; seed++) {
+      let state = seed;
+      function random(n: number) {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return Math.floor((state / 0x100000000) * n);
+      }
+      const { engine, create, root, insert, remove, style, verify } = fixture();
+      const groups = [root];
+      const leaves: { parent: Model; item: Model }[] = [];
+      const leafStyles: LayoutStyle[] = [
+        { width: "40%", height: 24 },
+        { flex: 1, minWidth: 8 },
+        { width: 52, height: 22 },
+        { position: "absolute", inset: 2, insetInlineStart: 5 },
+        { flexBasis: "25%", height: 14 },
+        { marginLeft: 4, maxWidth: 83 },
+        { width: "auto", paddingHorizontal: 3 },
+        { minWidth: "25%", flexShrink: 1 },
+        { alignSelf: "baseline", width: 36, height: 21 },
+        { padding: "15%", left: "5%" },
+        { width: "30%", aspectRatio: 1.5 },
+        { height: "35%", flexGrow: 1 },
+        { borderWidth: 2, maxWidth: "55%", marginRight: 7 },
+      ];
+      const groupStyles: LayoutStyle[] = [
+        { width: 160, height: 80, flexDirection: "row", alignItems: "flex-end" },
+        { flexDirection: "row", alignItems: "baseline", gap: 2 },
+        { width: "80%", flexDirection: "row-reverse", gap: 3, flexWrap: "wrap" },
+        { width: 200, height: 100, padding: 5, rowGap: 4 },
+        { padding: "5%", flexDirection: "row", alignItems: "center" },
+        { maxWidth: "60%", minHeight: 16, flex: 1 },
+        { flexDirection: "column-reverse", paddingTop: "6%" },
+        { width: 100, flexDirection: "row", justifyContent: "center", columnGap: "3%" },
+      ];
+      function addLeaf() {
+        const parent = groups[random(groups.length)];
+        const item = create(
+          leafStyles[random(leafStyles.length)],
+          random(2) ? "small title" : undefined,
+        );
+        insert(parent, item, random(parent.children.length + 1));
+        leaves.push({ parent, item });
+      }
+      try {
+        for (let i = 0; i < 6; i++) {
+          const parent = groups[random(groups.length)];
+          groups.push(insert(parent, create(groupStyles[random(groupStyles.length)])));
+        }
+        for (let i = 0; i < 12; i++) addLeaf();
+        verify("seed " + seed + " mount");
+        for (let i = 0; i < 40; i++) {
+          const index = random(leaves.length);
+          const leaf = leaves[index];
+          switch (random(6)) {
+            case 0:
+              addLeaf();
+              break;
+            case 1:
+              if (leaves.length > 1) {
+                remove(leaf.parent, leaf.item);
+                engine.destroy(leaf.item.node);
+                leaves.splice(index, 1);
+              }
+              break;
+            case 2:
+              remove(leaf.parent, leaf.item);
+              leaf.parent = groups[random(groups.length)];
+              insert(leaf.parent, leaf.item, random(leaf.parent.children.length + 1));
+              break;
+            case 3:
+              style(leaf.item, leafStyles[random(leafStyles.length)]);
+              break;
+            case 4:
+              style(groups[1 + random(groups.length - 1)], groupStyles[random(groupStyles.length)]);
+              break;
+            case 5:
+              if (leaf.item.text !== undefined) {
+                leaf.item.text = "a longer wrapping title ".repeat(1 + random(5));
+                engine.markTextDirty(leaf.item.node);
+              }
+              break;
+          }
+          verify("seed " + seed + " step " + i);
+        }
+      } finally {
+        engine.dispose();
+      }
+    }
+  });
+
+  it("reads the same number of rectangles after a local edit at 500 and 5,000 unrelated leaves", () => {
+    const counts = [500, 5000].map((size) => {
+      const { engine, root, create, insert, style } = fixture();
+      try {
+        const branch = insert(root, create({ width: 64, height: 64 }));
+        const leaf = insert(branch, create({ width: 20, height: 20 }));
+        const unrelated = insert(root, create({ width: 32, height: 32 }));
+        for (let i = 0; i < size; i++)
+          insert(unrelated, create({ height: 1, marginRight: 2 }, "label"));
+        engine.calculate();
+        style(leaf, { width: 21, height: 20 });
+        expect(engine.calculate()).toEqual([leaf.node]);
+        const editVisits = engine.visits;
+        const subtree = create({ width: 10 });
+        insert(subtree, create({ height: 5 }));
+        insert(subtree, create({ height: 8 }));
+        insert(branch, subtree);
+        expect(engine.calculate()).toHaveLength(3);
+        expect(engine.visits).toBe(7);
+        return editVisits;
+      } finally {
+        engine.dispose();
+      }
+    });
+    expect(counts).toEqual([4, 4]);
+  });
+});
+
+it("recomputes a wrapping label's measurement when its margin changes the available width", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const parent = insert(root, create({ width: 72, alignItems: "flex-start" }));
+    insert(parent, create({ marginRight: 7 }, "short title"));
+    verify("narrow parent");
+    style(parent, { width: 78, alignItems: "flex-start" });
+    verify("wider parent");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("diffs in-place style edits and leaves Yoga idle for paint-only changes", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  const authored = { width: 42, height: 21, color: "red" };
+  try {
+    const leaf = insert(root, create(authored));
+    verify("initial style");
+    authored.width = 59;
+    style(leaf, authored);
+    verify("same style object edited");
+    const before = engine.calculations;
+    authored.color = "blue";
+    style(leaf, authored);
+    expect(engine.calculate()).toEqual([]);
+    expect(engine.calculations).toBe(before);
+    expect(engine.visits).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("resolves edge aliases, gap overrides and flex basis resets on the same Yoga nodes", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const group = insert(
+      root,
+      create({ width: 160, height: 100, flexDirection: "row", flexWrap: "wrap", gap: 2 }),
+    );
+    const overlay = insert(
+      group,
+      create({ position: "absolute", inset: 1, insetInline: "5%", start: 8, insetBlockEnd: 12 }),
+    );
+    for (let i = 0; i < 4; i++) insert(group, create({ width: 70, height: 9, flexBasis: "auto" }));
+    verify("initial aliases");
+    style(overlay, { position: "absolute", insetInlineStart: 12, start: 9, inset: 8, bottom: 1 });
+    verify("replace aliases");
+    style(overlay, { position: "absolute", inset: 8, left: 12 });
+    verify("remove logical aliases");
+    style(group, {
+      width: 150,
+      height: 100,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: "4%",
+      columnGap: 7,
+    });
+    verify("replace gutters");
+    style(group.children[1], { width: 74, height: 12, flexBasis: 90 });
+    verify("explicit basis");
+    style(group.children[1], { width: 74, height: 12, flexBasis: "auto" });
+    verify("automatic basis");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("keeps last visible rectangles under a hidden owner and applies edits when shown", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const home = insert(root, create({ width: 200, height: 110 }));
+    const title = insert(home, create({ width: "60%" }, "title"));
+    insert(root, create({ width: 240, height: 125 }));
+    verify("visible home");
+    const previous = title.node.rect;
+    style(home, { width: 200, height: 110, display: "none" });
+    expect(engine.calculate()).toContain(home.node);
+    expect(home.node.rect?.height).toBe(0);
+    expect(title.node.rect).toBe(previous);
+    const solves = engine.calculations;
+    style(title, { width: "45%" });
+    const added = insert(home, create({ width: 100, height: 20 }));
+    remove(home, title);
+    insert(home, title);
+    expect(engine.calculate()).toEqual([]);
+    expect(engine.calculations).toBe(solves);
+    expect(added.node.rect).toBeUndefined();
+    style(home, { width: 200, height: 110 });
+    verify("shown after edits");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("reflows percentage minimums when a sibling joins a wrapping line", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const row = insert(root, create({ flexDirection: "row", flexWrap: "wrap", gap: 6 }));
+    const relative = insert(row, create({ minWidth: "25%" }));
+    insert(
+      relative,
+      create({ width: "auto", maxWidth: 80, position: "absolute" }, "a longer wrapping title"),
+    );
+    const sibling = insert(row, create({ position: "absolute", width: 120, height: 44 }));
+    insert(sibling, create({}, "a"));
+    verify("absolute sibling");
+    style(sibling, { width: 120, height: 20, marginLeft: 5, marginTop: 3 });
+    verify("sibling in flow");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("reads percentage offsets below an unchanged-size child when its owner's constraints move", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const row = insert(root, create({ flexDirection: "row", alignItems: "center" }));
+    const spacer = insert(row, create({ width: 50, height: 200 }));
+    const box = insert(row, create({ width: 100, flexDirection: "row", justifyContent: "center" }));
+    const label = insert(box, create({ padding: "15%", left: "5%" }, "small title"));
+    verify("taller row");
+    const before = label.node.rect!;
+    const beforeBox = box.node.rect!;
+    style(spacer, { width: 50, height: 160 });
+    verify("shorter row");
+    expect(box.node.rect?.width).toBe(beforeBox.width);
+    expect(box.node.rect?.height).toBe(beforeBox.height);
+    expect(label.node.rect?.x).not.toBe(before.x);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("matches fresh layout after concealed row changes, owner resizes and nested percentage edits", () => {
+  const { engine, create, insert, style, root, verify } = fixture();
+  try {
+    const frame = insert(root, create({ width: 260, height: 140 }));
+    const home = insert(frame, create({ width: "85%", height: 110, flexDirection: "row" }));
+    const item = insert(home, create({ width: "25%", height: 30 }));
+    insert(home, create({ flex: 1, height: 25 }));
+    const sibling = insert(root, create({ width: 10, height: 20 }));
+    verify("before first cover");
+    for (let i = 1; i <= 32; i++) {
+      const inner = {
+        width: i % 2 ? "80%" : "65%",
+        height: 110,
+        paddingLeft: i % 9,
+        flexDirection: "row" as const,
+      };
+      style(home, { ...inner, display: "none" });
+      engine.calculate();
+      style(item, { width: i % 2 ? "45%" : "10%", height: 20 + i });
+      style(frame, { width: 200 + i, height: 140 });
+      style(sibling, { width: 15, height: 30 + i });
+      engine.calculate();
+      style(home, inner);
+      verify("rows changed while hidden " + i);
+    }
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("preserves wrapping gaps and sibling order while detached hidden children move", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const row = insert(
+      root,
+      create({ width: 120, flexDirection: "row-reverse", flexWrap: "wrap", gap: 7 }),
+    );
+    const size = { width: 46, height: 30 };
+    const cells = Array.from({ length: 6 }, () => insert(row, create(size)));
+    verify("all cells visible");
+    for (let i = 0; i < cells.length; i++) {
+      style(cells[i], { ...size, display: "none" });
+      const next = cells[(i + 2) % cells.length];
+      remove(row, next);
+      insert(row, next, 1);
+      verify("conceal and reorder " + i);
+    }
+    for (let i = cells.length - 1; i >= 0; i--) {
+      style(cells[i], size);
+      verify("restore sibling " + i);
+    }
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("includes both ascent and descent in an auto-height baseline row", () => {
+  const { engine, create, insert, root, verify } = fixture();
+  try {
+    const row = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+    const group = insert(row, create({ width: 50, height: 40 }));
+    insert(group, create({ width: 25, height: 10 }));
+    insert(row, create({ width: 30, height: 35 }));
+    verify("baseline row");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("converges a baseline line only in the changed formatting scope", () => {
+  const work = [];
+  for (const size of [500, 5000]) {
+    const { engine, create, insert, root, style } = fixture();
+    try {
+      const row = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+      const group = insert(row, create({ width: 50, height: 40 }));
+      insert(group, create({ width: 25, height: 10 }));
+      const sibling = insert(row, create({ width: 30, height: 35 }));
+      const elsewhere = insert(root, create({ width: 50, height: 50 }));
+      const change = insert(elsewhere, create({ width: 3, height: 3 }));
+      for (let i = 0; i < size; i++) insert(elsewhere, create({ width: 1, height: 1 }));
+      engine.calculate();
+      expect(row.node.rect?.height).toBe(65);
+      style(change, { width: 6, height: 3 });
+      engine.calculate();
+      expect(engine.baselineSolves).toBe(0);
+      style(sibling, { width: 30, height: 45 });
+      engine.calculate();
+      expect(row.node.rect?.height).toBe(75);
+      expect(engine.baselineSolves).toBeGreaterThan(0);
+      expect(engine.baselineSolves).toBeLessThanOrEqual(8);
+      work.push([engine.visits, engine.baselineSolves]);
+    } finally {
+      engine.dispose();
+    }
+  }
+  expect(work[0]).toEqual(work[1]);
+});
+
+it("remeasures a percentage minimum across an auto ancestor when a fixed row's available width changes", () => {
+  const { engine, root, create, insert, style, verify } = fixture();
+  try {
+    const owner = insert(root, create({ width: 200, height: 100, padding: 5 }));
+    const column = insert(owner, create({ flexDirection: "column-reverse", paddingTop: "6%" }));
+    const row = insert(
+      column,
+      create({ width: 160, height: 80, flexDirection: "row", alignItems: "flex-end" }),
+    );
+    insert(row, create({ minWidth: "25%", flexShrink: 1 }, "small title"));
+    verify("fixed owner");
+    style(owner, { maxWidth: "60%", minHeight: 16, flex: 1 });
+    verify("wider formatting context");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("updates the baseline index across mutable styles, cover, reparenting and retirement", () => {
+  const { engine, root, create, insert, remove, style, verify } = fixture();
+  try {
+    const home = insert(root, create({ width: 180, height: 90 }));
+    const row = insert(home, create({ flexDirection: "row" }));
+    const live = insert(root, create({ width: 180, height: 90 }));
+    const aligned: LayoutStyle = { width: 36, height: 35, alignSelf: "baseline" };
+    const title = insert(row, create(aligned));
+    const card = insert(row, create({ width: 40, height: 40 }));
+    insert(card, create({ width: 12, height: 10 }));
+    verify("baseline self initially in home");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    Object.assign(aligned, { alignSelf: "center" });
+    style(title, aligned);
+    verify("same style object releases last baseline");
+    expect(engine.baselineSolves).toBe(0);
+    style(home, { width: 180, height: 90, display: "none" });
+    engine.calculate();
+    style(title, { ...aligned, alignSelf: "baseline" });
+    engine.calculate();
+    expect(engine.baselineSolves).toBe(0);
+    remove(home, row);
+    insert(live, row);
+    style(home, { width: 180, height: 90 });
+    verify("moved subtree restores baseline in the new location");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    remove(live, row);
+    engine.destroy(row.node);
+    verify("retired final line");
+    expect(engine.baselineSolves).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});

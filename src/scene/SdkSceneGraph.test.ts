@@ -93,6 +93,29 @@ beforeEach(async () => {
 });
 
 describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
+  it("exposes a bitmap label only when its native component is registered", async () => {
+    const ordinary = createScene();
+    expect(ordinary.createBitmapLabel).toBeUndefined();
+    const port = new SdkSceneGraph(
+      tmTransaction.createElement("group"),
+      undefined,
+      undefined,
+      undefined,
+      "RNRBitmapLabel",
+    );
+    const label = port.createBitmapLabel!();
+    port.set(label, "text", "Preface");
+    port.insert(port.root, label);
+    const field = { uri: "tmp:/preface.png", width: 48, height: 19, x: -1, y: -1 };
+    port.set(label, "rnrBitmap", field);
+    expect(port.native(label).t).toBe("RNRBitmapLabel");
+    expect(fieldsOf(port.native(label)).text).toBe("Preface");
+    expect(label.type).toBe("label");
+    port.remove(port.root, label);
+    await settle();
+    expect(() => port.native(label)).toThrow(/retired/);
+  });
+
   it("restores visible opacity when a translucent or hidden style is removed", () => {
     const scene = createScene();
     const node = scene.create("group");

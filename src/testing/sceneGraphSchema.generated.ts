@@ -2701,6 +2701,24 @@ export const sceneGraphSchema = {
         "rnrRequestedMute"
       ]
     },
+    "RNRBitmapLabel": {
+      "extends": "Group",
+      "fields": [
+        "color",
+        "displayPartialLines",
+        "font",
+        "height",
+        "horizAlign",
+        "lineSpacing",
+        "loadStatus",
+        "numLines",
+        "rnrBitmap",
+        "text",
+        "vertAlign",
+        "width",
+        "wrap"
+      ]
+    },
     "RNRDeviceFacts": {
       "extends": "Group",
       "fields": [

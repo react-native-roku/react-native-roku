@@ -10,34 +10,49 @@ import {
 import {
   RokuHostError,
   type SceneFields,
-  type SceneFieldListener,
   type SceneGraphPort,
   type SceneNodeRef,
   type SceneValue,
 } from "../scene/sceneGraph.types";
-import type { NativeLayout } from "../react-native/nativeLayout";
 import { captureStyleOf, sameHostProps, type StyleCapture } from "./hostPropsEquality";
+import {
+  generatedFields,
+  hasGeneratedSceneFields,
+  isRasterText,
+  plainBackgroundLayout,
+  resolveReferences,
+  sceneReferences,
+  type SceneElementProps,
+  type SceneHandle,
+  type SceneTreeElement,
+} from "./sceneElements";
+import type { NativeReconcilerRoot, NativeCommitRoot as SceneRoot } from "../direct/engine.types";
+import { fieldWriters, forgetAppliedFields } from "./fieldWriter";
 
-export interface SceneElementProps {
-  readonly children?: ReactNode;
-  readonly fields?: SceneFields;
-  readonly events?: Readonly<Record<string, SceneFieldListener>>;
-  readonly layout?: NativeLayout;
-  readonly backgroundFields?: SceneFields;
-}
-
-export interface SceneTreeElement {
-  readonly kind: "element";
-  readonly hidden?: boolean;
-  readonly type: string;
-  readonly props: SceneElementProps;
-  readonly handle: SceneHandle;
-  /** The element it is a child of, if that is an element. */
-  readonly parent?: SceneTreeElement;
-  readonly children: readonly (
-    SceneTreeElement | { readonly kind: "text"; readonly text: string; readonly hidden: boolean }
-  )[];
-}
+export {
+  generatedSceneFields,
+  hasGeneratedSceneFields,
+  isRasterText,
+  plainBackgroundLayout,
+  plainImageLayout,
+  sceneNodeReference,
+  type SceneElementProps,
+  type SceneHandle,
+  type SceneTreeElement,
+} from "./sceneElements";
+export type {
+  FocusPresentationWrite,
+  NativeCommitRoot as SceneRoot,
+  NativeReconcilerRoot as InternalSceneRoot,
+  SceneFieldWrite,
+} from "../direct/engine.types";
+export {
+  canSubmitFocusPresentation,
+  forgetAppliedFields,
+  trySubmitFocusPresentation,
+  trySubmitSceneFields,
+  tryUpdateCommittedOpacity,
+} from "./fieldWriter";
 
 export interface SceneRootOptions {
   /** Opt into React's development StrictMode effect/ref replay at the root. */
@@ -88,7 +103,6 @@ export const sceneCommitStatistics = {
 };
 
 const stableGeometry = new WeakMap<PreparedFields, Map<SceneTreeElement, SceneFields> | null>();
-const generatedFields = new WeakSet<SceneFields>();
 const keptSubtrees = new WeakMap<
   PreparedFields,
   ReadonlyMap<SceneTreeElement, readonly SceneTreeElement[]>
@@ -112,18 +126,6 @@ export function reuseSceneGeometry(
   base?: Map<SceneTreeElement, SceneFields>,
 ): void {
   stableGeometry.set(fields, base ?? null);
-}
-
-/** Renderer-owned scalar inputs, detached from application objects. */
-export function generatedSceneFields<T extends Readonly<Record<string, boolean | number | string>>>(
-  fields: T,
-): T {
-  generatedFields.add(fields);
-  return Object.freeze(fields);
-}
-
-export interface SceneHandle {
-  readonly nativeRef: SceneNodeRef | null;
 }
 
 interface TextNode {
@@ -206,108 +208,7 @@ const HOST_TYPES = new Set([
   "effect",
   "maskGroup",
 ]);
-const references = new WeakMap<object, SceneHandle>();
 const elementsByHandle = new WeakMap<SceneHandle, ElementNode>();
-const fieldForgets = new WeakMap<SceneRoot, (handle: SceneHandle, fields: string[]) => void>();
-const opacityUpdates = new WeakMap<SceneRoot, (handle: SceneHandle, value: number) => boolean>();
-
-export type FocusPresentationWrite = {
-  readonly node: SceneTreeElement;
-  readonly fields: Readonly<
-    | { color: string }
-    | { visible: boolean }
-    | { text: string; numLines: number; height?: number }
-    | {
-        opacity?: number;
-        visible?: boolean;
-        translation?: readonly number[];
-        maskOffset?: readonly number[];
-        scale?: readonly number[];
-        rotation?: number;
-        scaleRotateCenter?: readonly number[];
-      }
-  >;
-};
-const focusPresentations = new WeakMap<
-  SceneRoot,
-  (
-    target: SceneTreeElement,
-    writes: readonly FocusPresentationWrite[],
-    holdRollback?: () => boolean,
-  ) => boolean
->();
-const focusPresentationReadiness = new WeakMap<SceneRoot, () => boolean>();
-export type SceneFieldWrite = {
-  readonly node: SceneTreeElement;
-  readonly fields: Readonly<Record<string, SceneValue>>;
-};
-const sceneFieldWrites = new WeakMap<SceneRoot, (writes: readonly SceneFieldWrite[]) => boolean>();
-
-/** True when a presentation would not be declined for the root's own state: no
- * unfinished commit and no earlier presentation waiting for React. Callers check
- * it before doing any work to plan one. */
-export function canSubmitFocusPresentation(root: SceneRoot): boolean {
-  return focusPresentationReadiness.get(root)?.() ?? false;
-}
-
-/** Submit layout-owner-approved fields without synthesizing a focus observation. */
-export function trySubmitFocusPresentation(
-  root: SceneRoot,
-  target: SceneTreeElement,
-  writes: readonly FocusPresentationWrite[],
-  holdRollback?: () => boolean,
-): boolean {
-  return focusPresentations.get(root)?.(target, writes, holdRollback) ?? false;
-}
-
-/**
- * Write layout-owner-approved fields of committed nodes in one native batch,
- * ahead of the React commit that owns them. Joins the presentation that is
- * waiting for React, if any. Declines (writing nothing) while a commit is
- * unfinished or a node is not realized. Writing nothing because every field
- * already has its value also succeeds.
- */
-export function trySubmitSceneFields(root: SceneRoot, writes: readonly SceneFieldWrite[]): boolean {
-  return sceneFieldWrites.get(root)?.(writes) ?? false;
-}
-
-/**
- * The render thread wrote these fields of a node behind the renderer's back:
- * stop treating them as applied, so the next write or commit asserts them again
- * instead of finding them equal to what it believes is there.
- */
-export function forgetAppliedFields(root: SceneRoot, handle: SceneHandle, fields: string[]): void {
-  fieldForgets.get(root)?.(handle, fields);
-}
-
-/** Internal native-host bridge. Decline unless the entire native commit is stable. */
-export function tryUpdateCommittedOpacity(
-  root: SceneRoot,
-  handle: SceneHandle,
-  value: number,
-): boolean {
-  return opacityUpdates.get(root)?.(handle, value) ?? false;
-}
-
-export function sceneNodeReference(handle: SceneHandle): Readonly<Record<string, unknown>> {
-  const token = Object.freeze({});
-  references.set(token, handle);
-  return token;
-}
-function resolveReferences(value: unknown): unknown {
-  if (value && typeof value === "object" && references.has(value)) {
-    const ref = references.get(value)!.nativeRef;
-    if (!ref)
-      throw new RokuHostError("TREE_REFERENCE", "A field references an unrealized scene node");
-    return ref;
-  }
-  if (Array.isArray(value)) return value.map(resolveReferences);
-  if (value && typeof value === "object" && !("id" in value && "type" in value))
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, resolveReferences(entry)]),
-    );
-  return value;
-}
 const EMPTY_CONTEXT = Object.freeze({});
 const ACTIVATION_FIELDS = new Set(["uri", "maskUri", "control"]);
 let currentPriority: Reconciler.EventPriority = NoEventPriority;
@@ -377,7 +278,7 @@ function sameScalarFieldInputs(fields: SceneFields, applied: SceneFields): boole
     } else if (
       value &&
       typeof value === "object" &&
-      (references.has(value) || !("id" in value && "type" in value))
+      (sceneReferences.has(value) || !("id" in value && "type" in value))
     ) {
       return false;
     }
@@ -613,27 +514,6 @@ function applyActivationFields(
     if (field in fields && !equalField(fields[field], child.appliedFields[field]))
       port.set(ref, field, fields[field]);
   child.appliedFields = fields;
-}
-
-/** Text that the renderer draws as one bitmap: a poster of a single text style. */
-export function isRasterText(node: SceneTreeElement): boolean {
-  const layout = node.props.layout;
-  return node.type === "poster" && layout?.textRaster === true && !layout.inlineRaster;
-}
-
-/** These generated host nodes carry immutable scalar native inputs. */
-export function hasGeneratedSceneFields(node: SceneTreeElement): boolean {
-  const { fields, events } = node.props;
-  return (
-    !!fields &&
-    generatedFields.has(fields) &&
-    (!events || Object.isFrozen(events)) &&
-    (node.type === "group" ||
-      node.type === "rectangle" ||
-      node.type === "label" ||
-      (node.type === "poster" && node.props.layout === plainImageLayout) ||
-      isRasterText(node))
-  );
 }
 
 /**
@@ -1087,12 +967,6 @@ type HostConfig = Reconciler.HostConfig<
 
 declare const __DEV__: boolean;
 
-// Plain group paint has the same placement and lifetime as a decoration
-// child, without scheduling a separate React element for every style callback.
-export const plainBackgroundLayout = Object.freeze({ decoration: "background" });
-// A square-corner Image poster paints inside its semantic wrapper.
-export const plainImageLayout = Object.freeze({ decoration: "background" });
-
 function sceneNode(type: string, props: SceneElementProps): ElementNode {
   const node: ElementNode = {
     kind: "element",
@@ -1321,36 +1195,6 @@ if (typeof __DEV__ !== "undefined" && __DEV__) {
   (reconciler.injectIntoDevTools as unknown as () => boolean)();
 }
 
-export interface SceneRoot {
-  portal(element: ReactNode, key: string): ReactNode;
-  render(element: ReactNode): void;
-  runSync(work: () => void): void;
-  flush(): void;
-  refreshNative(): void;
-  whenCommitted(): Promise<void>;
-  unmount(): void;
-  readonly mounted: boolean;
-}
-
-/** What the native root and `NativeInput` use beyond the public `SceneRoot`. */
-export interface InternalSceneRoot extends SceneRoot {
-  /**
-   * Run event handlers whose React updates render afterwards, from a microtask
-   * queued once they have run, so the native writes the handlers make commit
-   * as a transaction before the render writes anything (see queueDeferredFlush).
-   * `after` runs once that render has finished. Inside a synchronous batch it is
-   * the same as running the work and then `after`. Any other entry to the root
-   * renders the waiting updates first, so nothing is reordered.
-   */
-  runDeferred(work: () => void, after?: () => void): void;
-  /** Restore coordinates the native focus router may have written behind React's back. */
-  restoreScrollFields(
-    fields: readonly (readonly [SceneTreeElement, "translation" | "maskOffset"])[],
-  ): void;
-  /** Render updates that deferred handlers are waiting to render, if any. */
-  settleDeferred(): void;
-}
-
 export function createSceneRoot(
   port: SceneGraphPort,
   onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown = () => undefined,
@@ -1388,7 +1232,7 @@ export function createPreparedSceneRoot(
   port: SceneGraphPort,
   onError: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown = () => undefined,
   options: PreparedSceneRootOptions = {},
-): InternalSceneRoot {
+): NativeReconcilerRoot {
   let mounted = true;
   let retiring = false;
   let syncDepth = 0;
@@ -1682,7 +1526,7 @@ export function createPreparedSceneRoot(
       }
     });
   };
-  const root: InternalSceneRoot = {
+  const root: NativeReconcilerRoot = {
     portal(element, key) {
       assertMounted();
       return reconciler.createPortal(element, state, null, key) as unknown as ReactNode;
@@ -1814,7 +1658,6 @@ export function createPreparedSceneRoot(
     !state.error &&
     committedGeneration === state.generation &&
     !state.focusPresentation;
-  focusPresentationReadiness.set(root, presentationReady);
   /** Start waiting for React to commit what an early write changed. Reconcile an
    * unacknowledged write through the ordinary layout/field path. The rollback
    * is a full commit. It is first considered 250 ms after the write, and then
@@ -1882,56 +1725,60 @@ export function createPreparedSceneRoot(
     }
     return staged;
   };
-  focusPresentations.set(root, (target, writes, holdRollback) => {
-    if (!presentationReady()) return false;
-    const focus = elementsByHandle.get(target.handle);
-    if (!focus?.ref || state.realized.get(focus) !== focus.ref) return false;
-    const staged = stage(writes);
-    if (!staged) return false;
-    const preview = openPreview(holdRollback);
-    port.batch(() => {
-      writePreview(preview, staged);
-      port.set(focus.ref!, "gainFocus", true);
-    });
-    return true;
-  });
-  sceneFieldWrites.set(root, (writes) => {
-    if (!mounted || retiring || state.error || committedGeneration !== state.generation)
-      return false;
-    const staged = stage(writes);
-    if (!staged) return false;
-    if (
-      staged.every(({ element, fields }) =>
-        Object.entries(fields).every(([field, value]) =>
-          equalField(value, element.appliedFields[field]),
-        ),
-      )
-    )
+  fieldWriters.set(root, {
+    canSubmitFocusPresentation: presentationReady,
+    restoreScrollFields: root.restoreScrollFields,
+    trySubmitFocusPresentation(target, writes, holdRollback) {
+      if (!presentationReady()) return false;
+      const focus = elementsByHandle.get(target.handle);
+      if (!focus?.ref || state.realized.get(focus) !== focus.ref) return false;
+      const staged = stage(writes);
+      if (!staged) return false;
+      const preview = openPreview(holdRollback);
+      port.batch(() => {
+        writePreview(preview, staged);
+        port.set(focus.ref!, "gainFocus", true);
+      });
       return true;
-    const preview = state.focusPresentation ?? openPreview();
-    port.batch(() => writePreview(preview, staged));
-    return true;
-  });
-  fieldForgets.set(root, (handle, fields) => {
-    const node = elementsByHandle.get(handle);
-    if (!node) return;
-    const applied = { ...node.appliedFields };
-    for (const field of fields) delete applied[field];
-    node.appliedFields = applied;
-    node.appliedAuthoredFields = undefined;
-  });
-  opacityUpdates.set(root, (handle, value) => {
-    if (!mounted || retiring || state.error || committedGeneration !== state.generation)
-      return false;
-    const node = elementsByHandle.get(handle);
-    if (!node || !node.ref || state.realized.get(node) !== node.ref) return false;
-    if (!Object.is(node.appliedFields.opacity, value)) {
+    },
+    trySubmitSceneFields(writes) {
+      if (!mounted || retiring || state.error || committedGeneration !== state.generation)
+        return false;
+      const staged = stage(writes);
+      if (!staged) return false;
+      if (
+        staged.every(({ element, fields }) =>
+          Object.entries(fields).every(([field, value]) =>
+            equalField(value, element.appliedFields[field]),
+          ),
+        )
+      )
+        return true;
+      const preview = state.focusPresentation ?? openPreview();
+      port.batch(() => writePreview(preview, staged));
+      return true;
+    },
+    forgetAppliedFields(handle, fields) {
+      const node = elementsByHandle.get(handle);
+      if (!node) return;
+      const applied = { ...node.appliedFields };
+      for (const field of fields) delete applied[field];
+      node.appliedFields = applied;
       node.appliedAuthoredFields = undefined;
-      port.batch(() => port.set(node.ref!, "opacity", value));
-      // A later full commit must compare against the field actually written.
-      node.appliedFields = { ...node.appliedFields, opacity: value };
-    }
-    return true;
+    },
+    tryUpdateCommittedOpacity(handle, value) {
+      if (!mounted || retiring || state.error || committedGeneration !== state.generation)
+        return false;
+      const node = elementsByHandle.get(handle);
+      if (!node || !node.ref || state.realized.get(node) !== node.ref) return false;
+      if (!Object.is(node.appliedFields.opacity, value)) {
+        node.appliedAuthoredFields = undefined;
+        port.batch(() => port.set(node.ref!, "opacity", value));
+        // A later full commit must compare against the field actually written.
+        node.appliedFields = { ...node.appliedFields, opacity: value };
+      }
+      return true;
+    },
   });
   return root;
 }

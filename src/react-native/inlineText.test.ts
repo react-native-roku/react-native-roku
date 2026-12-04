@@ -30,7 +30,9 @@ it("keeps text around an inline spinner and preserves text inside a nested view"
       ),
     );
     await root.whenCommitted();
-    const text = String(scene.root.children[0].fields.text).replace(/<[^>]*>/g, "");
+    const text = String(
+      scene.root.children.find((child) => child.type !== "font")!.fields.text,
+    ).replace(/<[^>]*>/g, "");
     expect(text).toBe(" Thinking… please wait");
     expect(warnings.count("C04_INLINE_ATTACHMENT")).toBe(1);
   } finally {

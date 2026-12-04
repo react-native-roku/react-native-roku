@@ -1,0 +1,524 @@
+import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
+import type { LayoutRect } from "../layout/flexLayout";
+import type { NativeInputTarget } from "../react-native/NativeInput";
+import type { NativeLayout } from "../react-native/nativeLayout";
+import type { NativePlacement } from "../react-native/nativeHostContext";
+import type { CommittedGeometry, PlacementRegistry } from "./engine.types";
+import type { FieldTarget } from "./compactPaint";
+import { FIELDS, type Element } from "./node";
+import { paintedAbove } from "../react-native/root/accessibilityScope";
+import { warnOnce } from "../host/degrade";
+
+interface PlacementState {
+  id?: string;
+  reservedFor?: string;
+  order?: number;
+  modalVersion?: number;
+  tag?: number;
+  local?: LayoutRect;
+  layout?: NativeLayout;
+  solved?: LayoutRect;
+  parent?: PlacedElement;
+  scrollX?: number;
+  scrollY?: number;
+  epoch: number;
+  worldVersion: number;
+  parentVersion?: number;
+  worldDirty?: boolean;
+  world: Affine;
+  shown: boolean;
+  nearestID?: string;
+  placement?: NativePlacement;
+  delivered?: LayoutRect;
+}
+interface PlacedElement extends Element {
+  publishedPlacement?: PlacementState;
+}
+const initialState = (): PlacementState => ({
+  epoch: -1,
+  worldVersion: -1,
+  worldDirty: true,
+  world: identityAffine,
+  shown: false,
+});
+
+const noGuides = new Map<string, never>();
+
+function sameRect(a: LayoutRect, b: LayoutRect) {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+export class DirectPlacements implements PlacementRegistry {
+  private epoch = 0;
+  navigationChanged = false;
+  eligibilityChanged = false;
+  private nextOrder = 0;
+  private readonly modalScopes = new Set<PlacedElement>();
+  private readonly focusableNodes = new Set<PlacedElement>();
+  private activeModal?: PlacedElement;
+  private modalVersion = 0;
+  registrations?: ReadonlyMap<string | symbol, Pick<NativeInputTarget, "enabled" | "tag">>;
+  focusTitleCount = 0;
+  focusCandidates(guides: ReadonlyMap<string, unknown>, enabled: (id: string) => boolean) {
+    const pool: [string, NativePlacement][] = [];
+    let previous = -1,
+      ordered = true;
+    for (const [registration, target] of this.registrations ?? []) {
+      const tagged = target.tag != null ? this.placedTags.get(target.tag) : undefined;
+      const id = tagged ?? (typeof registration === "string" ? registration : undefined);
+      if (
+        id === undefined ||
+        guides.has(id) ||
+        !(tagged !== undefined ? target.enabled() : enabled(id))
+      )
+        continue;
+      const placement = this.get(id);
+      if (placement) {
+        const order = (placement.node as PlacedElement).publishedPlacement!.order!;
+        if (previous > order) ordered = false;
+        previous = order;
+        pool.push([id, placement]);
+      }
+    }
+    for (const id of guides.keys()) {
+      const placement = this.get(id);
+      if (placement) pool.push([id, placement]);
+    }
+    // Equal spatial scores follow the registry's insertion order, independent
+    // of the order in which React registered the corresponding input effects.
+    if (!ordered || guides.size)
+      pool.sort(
+        (a, b) =>
+          (a[1].node as PlacedElement).publishedPlacement!.order! -
+          (b[1].node as PlacedElement).publishedPlacement!.order!,
+      );
+    return pool;
+  }
+  recoveryCandidate(enabled: (id: string) => boolean) {
+    let best: string | undefined,
+      top = Infinity,
+      left = Infinity;
+    for (const [id, placement] of this.focusCandidates(noGuides, enabled)) {
+      if (placement.visible === false || placement.modalBlocked || placement.focusable === false)
+        continue;
+      const { x, y } = placement.global;
+      if (y < top - 0.5 || (y <= top + 0.5 && x < left)) {
+        best = id;
+        top = y;
+        left = x;
+      }
+    }
+    return best;
+  }
+  private presentedGeometry = false;
+  private presentedIneligible = false;
+  presentationChanged(node: PlacedElement, ineligible = false) {
+    if (!node.publishedPlacement) return;
+    node.publishedPlacement.worldDirty = true;
+    this.presentedGeometry = true;
+    this.presentedIneligible ||= ineligible;
+  }
+  readonly removedIDs = new Set<string>();
+  private readonly ids = new Map<string, PlacedElement>();
+  // Reservations follow the pending host tree. Readers see only issued placements.
+  private readonly owners = new Map<string, PlacedElement>();
+  readonly placedTags = new Map<number, string>();
+  readonly placements: PlacementRegistry = this;
+  walk: CommittedGeometry;
+  constructor() {
+    this.walk = this.geometry();
+  }
+  has(id: string) {
+    return this.ids.has(id);
+  }
+  *[Symbol.iterator](): Iterator<readonly [string, NativePlacement]> {
+    for (const id of this.ids.keys()) {
+      const placement = this.get(id);
+      if (placement) yield [id, placement];
+    }
+  }
+  tag(id: string) {
+    return this.ids.get(id)?.publishedPlacement?.tag;
+  }
+  masks(layer: Element): FieldTarget[] {
+    const result: FieldTarget[] = [];
+    if (layer.relativeMasks)
+      for (const mask of layer.relativeMasks) {
+        if (mask.compact && mask.props.layout?.compactPaint?.kind === "corners")
+          result.push(...mask.compact.masks(mask));
+        else result.push(mask);
+      }
+    return result;
+  }
+  private geometry(): CommittedGeometry {
+    return {
+      retained: true,
+      relativeMasks: (layer) => this.masks(layer as Element),
+      rectangles: { get: (node) => (node as Element).rect },
+      parents: {
+        get: (node) => (node as PlacedElement).publishedPlacement,
+      },
+      fields: { get: (node) => (node as Element).earlyBase ?? (node as Element).applied },
+      bases: { get: (node) => ({ translation: (node as Element).baseTranslation ?? [0, 0] }) },
+    };
+  }
+  private resolve(node: PlacedElement): PlacementState {
+    const state = (node.publishedPlacement ??= initialState());
+    if (state.epoch === this.epoch) return state;
+    const parent = state.parent;
+    let above = parent?.publishedPlacement;
+    if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
+    if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
+      state.world = sceneWorld(
+        above?.world ?? identityAffine,
+        node.logicalTextFields ?? node.applied,
+      );
+      state.shown =
+        (above?.shown ?? true) &&
+        !node.hidden &&
+        (node.applied.visible !== false ||
+          (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
+        state.layout?.style?.display !== "none";
+      state.nearestID = state.id ?? above?.nearestID;
+      state.worldVersion = this.epoch;
+      state.parentVersion = above?.worldVersion;
+      state.worldDirty = false;
+      state.placement = undefined;
+    }
+    state.epoch = this.epoch;
+    return state;
+  }
+  get(id: string): NativePlacement | undefined {
+    const node = this.ids.get(id);
+    if (!node) return;
+    const cached = node.publishedPlacement;
+    if (
+      cached &&
+      cached.epoch === this.epoch &&
+      cached.modalVersion === this.modalVersion &&
+      cached.placement
+    )
+      return cached.placement;
+    const state = this.resolve(node);
+    if (!state.local || !node.ref) return;
+    const p = state.layout;
+    if (state.modalVersion !== this.modalVersion) {
+      state.modalVersion = this.modalVersion;
+      state.placement = undefined;
+    }
+    if (state.placement) return state.placement;
+    const blocked = this.activeModal && !inside(node, this.activeModal);
+    return (state.placement ??= {
+      node,
+      handle: node.handle,
+      local: state.local,
+      global: affineBounds(state.world, state.local.width, state.local.height),
+      world: state.world,
+      visible: state.shown,
+      parentID: state.parent?.publishedPlacement?.nearestID,
+      focusable:
+        typeof node.applied.focusable === "boolean" ? node.applied.focusable : p?.focusable,
+      nativeTag: state.tag,
+      focusEvents: p?.focusEvents,
+      focusTargets: p?.focusTargets,
+      view: p?.view,
+      accessibility: p?.accessibility,
+      accessibilityLabel: p?.accessibilityLabel ?? p?.accessibility?.label,
+      pointerEvents: blocked ? "none" : p?.pointerEvents,
+      accessibilityHidden: blocked || undefined,
+      modalBlocked: !!blocked,
+      containsActiveModalScope: !!blocked && inside(this.activeModal!, node),
+    });
+  }
+  private forget(node: PlacedElement, state: PlacementState) {
+    if (state.id !== undefined && this.ids.get(state.id) === node) this.ids.delete(state.id);
+    if (state.tag != null && this.placedTags.get(state.tag) === state.id)
+      this.placedTags.delete(state.tag);
+    state.id = undefined;
+    state.tag = undefined;
+  }
+  // Called inside the native batch only when focus has a pending request.
+  // The new handle exists here, and the old focused node is still attached.
+  pending(id: string): NativePlacement | undefined {
+    const node = this.owners.get(id);
+    if (!node?.attached || !node.ref || !node.rect) return;
+    let visible = true,
+      parentID: string | undefined;
+    for (let at: Element | undefined = node; at; at = at.parent) {
+      if (at.hidden || at.applied.visible === false || at.compact?.gateHidden) visible = false;
+      if (at !== node && parentID === undefined) parentID = at.placementID;
+    }
+    const rect = node.rect;
+    let world: Affine | undefined;
+    const readWorld = () => {
+      if (world) return world;
+      const chain: Element[] = [];
+      for (let at: Element | undefined = node; at; at = at.parent) chain.push(at);
+      world = identityAffine;
+      for (let i = chain.length - 1; i >= 0; i--)
+        world = sceneWorld(world, chain[i].logicalTextFields ?? chain[i].applied);
+      return world;
+    };
+    return {
+      node,
+      handle: node.handle,
+      view: node.props.layout?.view,
+      modalBlocked: !!this.activeModal && !inside(node, this.activeModal),
+      visible,
+      parentID,
+      focusable: typeof node.applied.focusable === "boolean" ? node.applied.focusable : undefined,
+      local: rect,
+      get global() {
+        return affineBounds(readWorld(), rect.width, rect.height);
+      },
+      get world() {
+        return readWorld();
+      },
+    };
+  }
+  reserve(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
+    const release = (node: PlacedElement) => {
+      if (node.placementID !== undefined && this.owners.get(node.placementID) === node)
+        this.owners.delete(node.placementID);
+      node.placementID = undefined;
+    };
+    for (const node of retired) {
+      this.modalScopes.delete(node);
+      this.focusableNodes.delete(node);
+    }
+    for (const node of dirty) {
+      if (node.props.layout?.accessibility?.modal && node.attached) this.modalScopes.add(node);
+      else if (this.modalScopes.size) this.modalScopes.delete(node);
+      if (node.attached && (node.props.fields?.focusable ?? node.props.layout?.focusable) === true)
+        this.focusableNodes.add(node);
+      else if (this.focusableNodes.size) this.focusableNodes.delete(node);
+    }
+    if (this.modalScopes.size || this.activeModal) this.updateModal(dirty);
+    this.removedIDs.clear();
+    for (const node of retired) {
+      if (node.placementID !== undefined) this.removedIDs.add(node.placementID);
+      release(node);
+    }
+    for (const node of dirty)
+      if (
+        node.placementID !== undefined &&
+        node.publishedPlacement?.reservedFor !== node.props.layout?.id
+      )
+        release(node);
+    for (const node of dirty) {
+      const id = node.props.layout?.id;
+      if (!node.attached || !node.rect || id === undefined || node.placementID !== undefined)
+        continue;
+      let available = id,
+        number = 2;
+      while (this.owners.has(available)) available = id + "~" + number++;
+      if (available !== id)
+        warnOnce(
+          "direct-duplicate-id",
+          "C03_VIEW_ID",
+          "Repeated nativeID " + id + " uses a suffixed placement ID.",
+        );
+      this.removedIDs.delete(available);
+      this.owners.set(available, node);
+      node.placementID = available;
+      (node.publishedPlacement ??= initialState()).reservedFor = id;
+    }
+  }
+  private updateModal(dirty: readonly PlacedElement[]) {
+    let active: PlacedElement | undefined;
+    let highest: number[] | undefined;
+    for (const node of this.modalScopes) {
+      let hidden = false;
+      for (let at: Element | undefined = node; at; at = at.parent) {
+        const layout = at.props.layout;
+        if (
+          at.hidden ||
+          at.covered ||
+          at.props.fields?.visible === false ||
+          layout?.accessibilityElementsHidden ||
+          layout?.importantForAccessibility === "no-hide-descendants"
+        ) {
+          hidden = true;
+          break;
+        }
+      }
+      if (hidden) continue;
+      if (!active) {
+        active = node;
+        continue;
+      }
+      const path = modalPath(node);
+      if (paintedAbove(path, (highest ??= modalPath(active)))) {
+        active = node;
+        highest = path;
+      }
+    }
+    const changed = active !== this.activeModal;
+    if (changed) {
+      this.activeModal = active;
+      this.modalVersion++;
+      this.presentedGeometry = true;
+      this.presentedIneligible ||= active !== undefined;
+    }
+    // An ownership or ancestry change can move existing controls across the
+    // scope. Otherwise only newly eligible or edited controls need a fence.
+    const moved =
+      changed ||
+      dirty.some(
+        (node) => node.publishedPlacement?.parent && node.publishedPlacement.parent !== node.parent,
+      );
+    for (const node of moved ? this.focusableNodes : dirty) {
+      if (!moved && !this.focusableNodes.has(node)) continue;
+      const blocked = !!active && !inside(node, active);
+      if (!!node.modalBlocked === blocked) continue;
+      node.modalBlocked = blocked;
+      node.scene.mark(node, FIELDS);
+    }
+  }
+  publish(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
+    if (!dirty.length && !retired.length) return [];
+    this.navigationChanged =
+      this.presentedGeometry || retired.some((node) => node.publishedPlacement?.id !== undefined);
+    this.presentedGeometry = false;
+    this.eligibilityChanged = this.presentedIneligible;
+    this.presentedIneligible = false;
+    this.epoch++;
+    this.walk = this.geometry();
+    for (const node of retired) {
+      const state = node.publishedPlacement;
+      if (state?.layout?.focusPresentation?.label) this.focusTitleCount--;
+      if (state?.id !== undefined || state?.tag !== undefined) this.forget(node, state);
+      node.publishedPlacement = undefined;
+    }
+    const callbacks: PlacedElement[] = [];
+    for (const node of dirty) {
+      if (!node.attached || !node.ref) continue;
+      const state = (node.publishedPlacement ??= initialState()),
+        p = node.props.layout;
+      const id = node.placementID;
+      const old = state.layout;
+      if (!!old?.focusPresentation?.label !== !!p?.focusPresentation?.label)
+        this.focusTitleCount += p?.focusPresentation?.label ? 1 : -1;
+      const changedBox =
+        state.solved !== node.rect &&
+        (!state.solved || !node.rect || !sameRect(state.solved, node.rect));
+      let changedSpace = state.parent !== node.parent || state.id !== id;
+      // Registration cleanup already retires presses and requests on unmount.
+      // A surviving control can also lose admission through its own fields or a
+      // hidden/reparented ancestor. Only those publications need an input check.
+      if (state.parent && changedSpace) this.eligibilityChanged = true;
+      let changedEligibility = false;
+      if (!changedSpace && node.pendingFields) {
+        for (const { key, value } of node.pendingFields) {
+          if (state.parent && (key === "focusable" || key === "visible") && value === false)
+            this.eligibilityChanged = true;
+          if (key === "focusable") changedEligibility = true;
+          else if (
+            key === "visible" ||
+            key === "translation" ||
+            key === "scale" ||
+            key === "rotation" ||
+            key === "scaleRotateCenter"
+          ) {
+            changedSpace = true;
+          }
+        }
+      }
+      // A new snapshot of this node can carry different event handlers or
+      // accessibility semantics even when its box has stayed in place.
+      state.placement = undefined;
+      if (changedSpace) state.worldDirty = true;
+      if (!this.navigationChanged) {
+        const prev = old?.focusTargets,
+          next = p?.focusTargets;
+        this.navigationChanged =
+          changedSpace ||
+          changedBox ||
+          changedEligibility ||
+          old?.view !== p?.view ||
+          old?.nativeTag !== p?.nativeTag ||
+          old?.focusable !== p?.focusable ||
+          prev?.left !== next?.left ||
+          prev?.right !== next?.right ||
+          prev?.up !== next?.up ||
+          prev?.down !== next?.down;
+      }
+      state.solved = node.rect;
+      if (state.id !== id || state.tag !== (p?.nativeTag ?? undefined)) {
+        if (state.id !== undefined || state.tag !== undefined) this.forget(node, state);
+        if (id !== undefined) {
+          this.ids.set(id, node);
+          state.order = this.nextOrder++;
+          state.id = id;
+          if (p?.nativeTag != null) {
+            state.tag = p.nativeTag;
+            this.placedTags.set(p.nativeTag, id);
+          }
+        }
+      }
+      state.parent = node.parent;
+      state.layout = p;
+      const scroll = p?.scrollTranslation,
+        r = node.rect;
+      state.scrollX = scroll?.[0];
+      state.scrollY = scroll?.[1];
+      state.local =
+        scroll && !node.scrollByYoga && r
+          ? {
+              x: Math.fround(r.x + Math.fround(scroll[0])),
+              y: Math.fround(r.y + Math.fround(scroll[1])),
+              width: r.width,
+              height: r.height,
+            }
+          : r;
+      if (
+        p?.onLayout &&
+        state.local &&
+        (!state.delivered || !sameRect(state.delivered, state.local))
+      )
+        callbacks.push(node);
+    }
+    return callbacks;
+  }
+  deliver(nodes: readonly PlacedElement[]) {
+    for (const node of nodes) {
+      if (!node.attached) continue;
+      const state = this.resolve(node),
+        rect = state.local,
+        callback = node.props.layout?.onLayout;
+      if (
+        !rect ||
+        !callback ||
+        !state.shown ||
+        (state.delivered && sameRect(state.delivered, rect))
+      )
+        continue;
+      state.delivered = rect;
+      const failure = () =>
+        warnOnce(
+          "layout-callback",
+          "C03_LAYOUT_CALLBACK",
+          "A layout callback failed. Other observers still receive their measurements.",
+        );
+      try {
+        const result: unknown = callback({
+          nativeEvent: { layout: { x: rect.x, y: rect.y, width: rect.width, height: rect.height } },
+        });
+        if (result && (typeof result === "object" || typeof result === "function"))
+          void Promise.resolve(result).catch(failure);
+      } catch {
+        failure();
+      }
+    }
+  }
+}
+
+function inside(node: Element, ancestor: Element) {
+  for (let at: Element | undefined = node; at; at = at.parent) if (at === ancestor) return true;
+  return false;
+}
+function modalPath(node: Element) {
+  const path: number[] = [];
+  for (let at: Element | undefined = node; at?.parent; at = at.parent)
+    path.push(at.parent.children.indexOf(at), Number(at.style.zIndex ?? 0));
+  return path.reverse();
+}

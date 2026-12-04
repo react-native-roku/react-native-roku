@@ -18,6 +18,8 @@ export type SceneFieldListener = (value: unknown) => void;
 export interface SceneGraphPort {
   readonly root: SceneNodeRef;
   create(type: string): SceneNodeRef;
+  /** A Label with an optional decoded bitmap in the same layout and focus box. */
+  createBitmapLabel?(): SceneNodeRef;
   set(node: SceneNodeRef, field: string, value: SceneValue): void;
   /** Seek a paused Audio node without starting playback. Ports without it set `seek`. */
   setPausedAudioSeek?(node: SceneNodeRef, seconds: number): void;

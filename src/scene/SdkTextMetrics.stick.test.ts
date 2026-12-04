@@ -214,16 +214,23 @@ it.each([720, 1080, 2160])(
         expect(observations).not.toHaveBeenCalled();
         expect(caption.fields.font).toBe("font:SmallestSystemFont");
       } else {
-        expect(observations).toHaveBeenCalledWith("Play");
+        // The commit has issued. A direct Label receives its size in a later
+        // node-local paint, which must be observable before checking its clip.
+        await vi.waitFor(() => {
+          expect(observations).toHaveBeenCalledWith("Play");
+          expect((caption.fields.clippingRect as number[])[3]).toBeGreaterThanOrEqual(36 - 1e-6);
+        });
         expect(caption.fields.wrap).toBe(false);
         const clip = caption.fields.clippingRect as number[];
         expect(clip[2]).toBeGreaterThanOrEqual(52 - 1e-6);
-        expect(clip[3]).toBeGreaterThanOrEqual(36 - 1e-6);
         const physicalScale = 2 * scale * (caption.fields.scale as number[])[0];
-        expect(clip[2] * physicalScale).toBeCloseTo(
-          Math.round(4 * 0.62 * Math.round(14 * 2 * scale)),
-          0,
-        );
+        // Direct rounds the measured text box on the root pixel grid, then
+        // the card's 2x compositor transform scales those pixels together.
+        const expectedWidth =
+          process.env.RNR_TEST_ENGINE === "direct"
+            ? 2 * Math.ceil(4 * 0.62 * Math.round(14 * scale))
+            : Math.round(4 * 0.62 * Math.round(14 * 2 * scale));
+        expect(clip[2] * physicalScale).toBeCloseTo(expectedWidth, 6);
         expect(fonts.fontAsset({ fontWeight: "bold" })).toBe("font:BoldSystemFontFile");
       }
     } finally {

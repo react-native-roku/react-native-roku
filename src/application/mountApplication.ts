@@ -1,4 +1,4 @@
-import { createNativeRoot } from "../react-native/createNativeRoot";
+import { createNativeRoot } from "../react-native/nativeRootEngine";
 import { NativeInput } from "../react-native/NativeInput";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import { installNativeAnimationFrames } from "../services/nativeTimers";
@@ -10,7 +10,7 @@ import { registeredApplication } from "./AppRegistry";
 import { createElement, Fragment, type ReactNode } from "react";
 import { AlertHost, clearAlerts } from "../react-native/alertQueue";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
-import type { SceneRoot } from "../renderer/SceneRoot";
+import type { NativeCommitRoot } from "../direct/engine.types";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { WebTransport } from "../services/webRuntime";
 import type { ConnectSecureTextSocket } from "../scene/SdkSecureTextSocket";
@@ -90,7 +90,7 @@ export function mountApplication<Content extends RokuApplicationContent>(
   installNativeAnimationFrames();
   const input = new NativeInput();
   const system = context.system ?? new NativeSystemState({ appState: "active" });
-  let root: SceneRoot | undefined, content: Content | undefined;
+  let root: NativeCommitRoot | undefined, content: Content | undefined;
   let releaseWeb: (() => void) | undefined,
     releaseSetup: (() => void) | void,
     ownedWeb: OwnedWebTransport | undefined;

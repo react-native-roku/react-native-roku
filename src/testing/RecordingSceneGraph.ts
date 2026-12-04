@@ -74,6 +74,12 @@ export class RecordingSceneGraph implements SceneGraphPort {
     this.strict = options.strict ?? true;
   }
 
+  private bitmapLabels?: WeakSet<SceneNodeRef>;
+  createBitmapLabel(): RecordedSceneNode {
+    const label = this.create("label");
+    (this.bitmapLabels ??= new WeakSet()).add(label);
+    return label;
+  }
   create(type: string): RecordedSceneNode {
     if (this.strict && !fieldsByType.has(type))
       throw new RokuHostError(
@@ -95,7 +101,7 @@ export class RecordingSceneGraph implements SceneGraphPort {
   set(ref: SceneNodeRef, field: string, value: SceneValue): void {
     const node = this.lookup(ref);
     if (this.strict) {
-      const fields = fieldsByType.get(node.type);
+      const fields = fieldsByType.get(this.bitmapLabels?.has(node) ? "RNRBitmapLabel" : node.type);
       if (fields && !fields.has(field))
         throw new RokuHostError(
           "TEST_UNKNOWN_FIELD",

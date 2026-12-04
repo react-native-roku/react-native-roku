@@ -398,3 +398,19 @@ result for the selected archive and target.
 | Input, overlays and accessibility                   | Settings modal, editable field, preferred focus, accessible labels, dismissal and focus return, host text-input and accessibility tests | Text entry with a physical keyboard or dialog, and spoken focus.                                                                                                |
 | Animation, surfaces, navigation, services and media | Registry-linked tests, public composed UI and SDK fixtures                                                                              | Per device and firmware: animation pacing, playback and speech.                                                                                                 |
 | Developer experience                                | Packed initializer, clean builds, both bundlers, reload, public compatibility checks, device smoke                                      | Cold launch, lower-end hardware, memory, long sessions and failure recovery.                                                                                    |
+
+## Direct engine parity
+
+Vitest uses the planned engine by default. Set `RNR_TEST_ENGINE=direct` to
+exercise the direct engine in existing tests that mount through the native
+root. For example, run
+`RNR_TEST_ENGINE=direct pnpm exec vitest run src/react-native/createNativeRoot.test.ts`.
+
+Run `pnpm test:direct --output=/path/to/test-matrix.json` for the full host
+matrix. Without an output path it writes `.local/direct-test-matrix.json`.
+Each file lists its pass and failure counts and the first failure message.
+Tests tied to planned-engine internals are listed in `plannedOnly` and
+excluded from the matrix counts. The checked-in list names the reason and,
+for mixed files, the affected tests. These tests still run in the default
+suite. The matrix command succeeds once it has written a valid report,
+including when it records direct-engine test failures.

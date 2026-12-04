@@ -503,20 +503,32 @@ export function screenFixture(
 }
 
 /** Plain-data copy of a native tree: references become DFS indices and leases lose their number. */
-export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
+export function normalizedSnapshot(scene: RecordingSceneGraph, visualFonts = false): unknown {
+  const children = (node: RecordedSceneNode) =>
+    visualFonts && node === scene.root
+      ? node.children.filter((child) => child.type !== "font")
+      : node.children;
   const order = new Map<RecordedSceneNode, number>();
   const index = (node: RecordedSceneNode) => {
     order.set(node, order.size);
-    for (const child of node.children) index(child);
+    for (const child of children(node)) index(child);
   };
   index(scene.root);
-  const value = (field: unknown): unknown => {
+  const value = (field: unknown, owner?: RecordedSceneNode): unknown => {
     // React's generated ids and lease numbers differ between roots.
     if (typeof field === "string")
       return field.replace(/(fixture:\/.*)#\d+$/, "$1").replace(/^_roku-r_\w+_$/, "auto-id");
-    if (Array.isArray(field)) return field.map(value);
+    if (Array.isArray(field)) return field.map((item) => value(item));
     if (field && typeof field === "object") {
       const node = field as RecordedSceneNode;
+      if (visualFonts && node.type === "font" && scene.nodes.get(node.id) === node)
+        return { type: "font", fields: value(node.fields) };
+      // The visible tree omits retained hidden descendants. A rectangle's
+      // Effect is its own child even when another, hidden page precedes it.
+      if (visualFonts && node.type === "effect" && owner && node.parent === owner) {
+        const child = owner.children.indexOf(node);
+        if (child >= 0) return { child, type: node.type };
+      }
       if (order.has(node)) return { node: order.get(node) };
       return Object.fromEntries(Object.entries(field).map(([key, item]) => [key, value(item)]));
     }
@@ -528,9 +540,9 @@ export function normalizedSnapshot(scene: RecordingSceneGraph): unknown {
     fields: Object.fromEntries(
       Object.entries(node.fields)
         .filter(([key]) => key !== "gainFocus")
-        .map(([key, item]) => [key, value(item)]),
+        .map(([key, item]) => [key, value(item, node)]),
     ),
-    children: node.children.map(copy),
+    children: children(node).map(copy),
   });
   return copy(scene.root);
 }

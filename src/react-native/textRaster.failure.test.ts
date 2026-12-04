@@ -5,6 +5,8 @@ import { Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
+
 function fixture() {
   const pending: {
       text: string;
@@ -91,7 +93,7 @@ it("holds a ready sibling while a refused draw retries and releases both on unmo
     expect(f.pending.map((request) => request.text)).toEqual(["first", "second", "second"]);
     f.pending[2].resolve(retry);
     await f.root.whenCommitted();
-    expect(f.scene.root.children.map((node) => node.fields.uri)).toEqual([
+    expect(f.scene.root.children.map(recordedBitmapUri)).toEqual([
       "fixture:/first",
       "fixture:/retry",
     ]);
@@ -197,9 +199,7 @@ it("keeps obsolete failures from releasing a newer committed raster cohort", asy
     expect(stale.release).toHaveBeenCalledTimes(1);
     expect(current.release).not.toHaveBeenCalled();
     expect(
-      [...f.scene.nodes.values()]
-        .filter((node) => node.type === "poster")
-        .map((node) => node.fields.uri),
+      [...f.scene.nodes.values()].map(recordedBitmapUri).filter((uri) => uri !== undefined),
     ).toEqual(["fixture:/current"]);
   } finally {
     f.cleanup();

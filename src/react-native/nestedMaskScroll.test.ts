@@ -1,4 +1,4 @@
-import { createElement as h } from "react";
+import { createElement as h, createRef, type RefObject } from "react";
 import { expect, it, vi } from "vitest";
 import type { roundedMask } from "../graphics/surfaces";
 import { routeOf } from "../scene/focusRouterEvent";
@@ -9,7 +9,7 @@ import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import type { TVFocusScrollTarget } from "./nativeHostContext";
 import { Pressable, View } from "./primitives";
-import { ScrollView } from "./scrollView";
+import { ScrollView, type ScrollViewHandle } from "./scrollView";
 
 // A Roku places a nested mask from the outermost mask's origin. When the
 // render thread scrolls a row inside a rounded clip, the rounded clips of the
@@ -33,7 +33,13 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
 };
 
 /** A rounded panel holding a row of six 100-point cards, each with a rounded 80-point clip. */
-function Panel({ plan }: { plan: (target: TVFocusScrollTarget) => number | undefined }) {
+function Panel({
+  plan,
+  scroll,
+}: {
+  plan: (target: TVFocusScrollTarget) => number | undefined;
+  scroll: RefObject<ScrollViewHandle | null>;
+}) {
   return h(
     View,
     { style: { width: 300, height: 120, borderRadius: 8, overflow: "hidden", padding: 10 } },
@@ -41,6 +47,7 @@ function Panel({ plan }: { plan: (target: TVFocusScrollTarget) => number | undef
       ScrollView,
       {
         nativeID: "row",
+        ref: scroll,
         horizontal: true,
         style: { width: 280, height: 100, flexGrow: 0 },
         tvFocusScrollPlan: plan,
@@ -56,7 +63,10 @@ function Panel({ plan }: { plan: (target: TVFocusScrollTarget) => number | undef
   );
 }
 
-async function routed(plan: (target: TVFocusScrollTarget) => number | undefined) {
+async function routed(
+  plan: (target: TVFocusScrollTarget) => number | undefined,
+  composedMasks = true,
+) {
   const input = new NativeInput();
   const keys = new RokuKeySession();
   const scene: RoutedSceneGraph = new RoutedSceneGraph((event) =>
@@ -70,13 +80,14 @@ async function routed(plan: (target: TVFocusScrollTarget) => number | undefined)
     input,
     text: textFor(scene),
     viewport: { width: 640, height: 360 },
-    graphics: { effects: true, composedMasks: true },
+    graphics: { effects: true, composedMasks, cornerMasks: ["tl", "tr", "br", "bl"] },
     textRaster: { acquire: vi.fn(), acquirePixels, dispose() {} },
   });
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
   const masks = () =>
     [...scene.nodes.values()].filter((entry) => entry.type === "maskGroup") as RecordedSceneNode[];
-  root.render(h(Panel, { plan }));
+  const scroll = createRef<ScrollViewHandle>();
+  root.render(h(Panel, { plan, scroll }));
   await settle(root);
   // Readiness gates each clip's content on the mask bitmap's dimensions.
   for (const mask of masks()) {
@@ -94,7 +105,14 @@ async function routed(plan: (target: TVFocusScrollTarget) => number | undefined)
     scene,
     root,
     // The card clips, in row order; the panel's own mask is the outermost.
+    scroll: scroll.current!,
     cardMasks: () => masks().filter((mask) => mask.fields.maskOffset !== undefined),
+    cornerMasks: () =>
+      masks().filter((mask) => {
+        for (let at: RecordedSceneNode | undefined = mask; at; at = at.parent ?? undefined)
+          if (typeof at.fields.id === "string" && /^c[0-5]$/.test(at.fields.id)) return true;
+        return false;
+      }),
     close() {
       root.unmount();
       input.dispose();
@@ -140,6 +158,32 @@ it("puts the masks back with the row when JavaScript limits an offset beyond the
     f.scene.router.flush();
     await settle(f.root);
     expect(offsets(f.cardMasks())).toEqual(shifted(-320));
+  } finally {
+    f.close();
+  }
+});
+
+it("moves all four physical masks of each nested card and restores a clamped scroll", async () => {
+  const f = await routed((target) => (target.start === 0 ? 0 : 1000), false);
+  try {
+    const masks = f.cornerMasks();
+    expect(masks).toHaveLength(24);
+    const initial = masks.map((mask) => mask.fields.maskOffset as readonly number[]);
+    const translated = (dx: number) => initial.map(([x, y]) => [x + dx, y]);
+    f.scene.router.press("right");
+    expect(offsets(masks)).toEqual(translated(-1000));
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(offsets(masks)).toEqual(translated(-320));
+    f.scene.router.press("right");
+    expect(offsets(masks)).toEqual(translated(-1000));
+    f.scene.router.flush();
+    await settle(f.root);
+    expect(offsets(masks)).toEqual(translated(-320));
+    f.scroll.scrollTo({ x: 130 });
+    if (process.env.RNR_TEST_ENGINE === "direct") expect(offsets(masks)).toEqual(translated(-130));
+    await settle(f.root);
+    expect(offsets(masks)).toEqual(translated(-130));
   } finally {
     f.close();
   }

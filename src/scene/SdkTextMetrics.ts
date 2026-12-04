@@ -102,6 +102,17 @@ export class SdkTextMetrics extends FontResources {
   readonly measureSystemLabels?: SdkSystemLabelMetrics["measure"];
   private useSystem = false;
   private interactive = false;
+  private drawInvalidations?: Set<() => void>;
+
+  observeLabelFont(_font: SceneNodeRef, invalidate: () => void): () => void {
+    (this.drawInvalidations ??= new Set()).add(invalidate);
+    return () => this.drawInvalidations?.delete(invalidate);
+  }
+
+  override invalidatePreparedFonts(): void {
+    super.invalidatePreparedFonts();
+    if (this.drawInvalidations) for (const invalidate of this.drawInvalidations) invalidate();
+  }
 
   /** The first scene has rendered and native text no longer needs the startup allowance. */
   markInteractive(): void {

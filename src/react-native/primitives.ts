@@ -28,7 +28,7 @@ import {
   generatedSceneFields,
   plainBackgroundLayout,
   type SceneElementProps,
-} from "../renderer/SceneRoot";
+} from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { hasOnlyBuiltinObjectPrototypeFields, sameCapturedValue } from "../layout/layoutReuse";
 import { degraded } from "../host/degrade";
@@ -279,6 +279,27 @@ function useNativeElement(
   };
 }
 
+// Paint resources depend on corner geometry, independently of the owning
+// View's layout, opacity and focus transform.
+function roundedPaintStyle(style: LayoutStyle): LayoutStyle {
+  if (
+    style.borderTopLeftRadius == null &&
+    style.borderTopRightRadius == null &&
+    style.borderBottomLeftRadius == null &&
+    style.borderBottomRightRadius == null
+  )
+    return { borderRadius: style.borderRadius };
+  return {
+    borderRadius: style.borderRadius,
+    borderTopLeftRadius: style.borderTopLeftRadius,
+    borderTopRightRadius: style.borderTopRightRadius,
+    borderBottomRightRadius: style.borderBottomRightRadius,
+    borderBottomLeftRadius: style.borderBottomLeftRadius,
+  };
+}
+
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 export function background(style: LayoutStyle, graphics?: NativeGraphics): ReactNode[] {
   const result: ReactNode[] = [];
   const rounded = hasRoundedCorners(style);
@@ -289,6 +310,29 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
     );
   if (rounded && graphics?.effects) {
     const { width: border, asymmetric } = roundedBorder(style);
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      return [
+        createElement("rectangle", {
+          key: "direct-rounded-surface",
+          fields: {
+            color: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+          },
+          layout: {
+            decoration: "surface",
+            border,
+            radiusStyle: roundedPaintStyle(style),
+            compactPaint: {
+              kind: "border",
+              color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+            },
+          },
+        } satisfies SceneElementProps & { key: string }),
+        ...(asymmetric ? [createElement(RoundedBorder, { key: "asymmetric-border", style })] : []),
+      ];
+    }
     return [
       createElement(
         "rectangle",
@@ -349,6 +393,32 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    props.children == null &&
+    !props.scrollTranslation &&
+    !props.focusScroll &&
+    element.style.overflow !== "hidden" &&
+    host.graphics?.effects &&
+    hasRoundedCorners(element.style)
+  ) {
+    const style = element.style;
+    const { width: border, asymmetric } = roundedBorder(style);
+    if (!asymmetric)
+      return createElement("group", {
+        fields: element.fields,
+        layout: {
+          ...element.layout,
+          border,
+          compactPaint: {
+            kind: "surface",
+            color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+            fill: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+          },
+        },
+      } satisfies SceneElementProps);
+  }
   return createElement(
     "group",
     {
@@ -492,6 +562,39 @@ export function SurfaceClip({
       "Rounded child clipping needs the OpenGL corner-mask assets, which this build lacks; children are not clipped to the rounded corners.",
     );
     return createElement(Fragment, null, children);
+  }
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__
+  ) {
+    return createElement(
+      "maskGroup",
+      {
+        key: "direct-corners",
+        layout: {
+          decoration: "background",
+          paintWrapper: true,
+          radiusStyle: roundedPaintStyle(style),
+          compactPaint: {
+            kind: "corners",
+            corners: masks,
+            ready: complete,
+            enabled: !maskFailed && load !== "clear",
+            observe(corner, axis, value) {
+              if (complete || load === "clear" || !(Number(value) > 0)) return;
+              const seen = dimensions.current;
+              let entry = seen.get(corner);
+              if (!entry) seen.set(corner, (entry = { width: false, height: false }));
+              entry[axis] = true;
+              if (seen.size < 4) return;
+              for (const item of seen.values()) if (!item.width || !item.height) return;
+              setReady(15);
+            },
+          },
+        },
+      } satisfies SceneElementProps & { key: string },
+      children,
+    );
   }
   let content: ReactNode = createElement(
     "group",

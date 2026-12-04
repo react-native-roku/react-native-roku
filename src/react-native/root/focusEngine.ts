@@ -1,7 +1,8 @@
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import type { NativeInput } from "../NativeInput";
 import { focusTableAround, type FocusTableEntry, type FocusTableSource } from "./focusTable";
-import type { RootLifetime } from "./placementWalk";
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+import type { RootLifetime } from "../../direct/engine.types";
 
 /**
  * JavaScript's half of the render-thread focus engine.
@@ -186,6 +187,19 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     const origin = input.focusedID;
     if (!origin) return;
     stats.computations++;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      const eligibility = new Map<string, boolean>();
+      source.usable = (id) => {
+        const prior = eligibility.get(id);
+        if (prior !== undefined) return prior;
+        const value = context.source.usable(id);
+        eligibility.set(id, value);
+        return value;
+      };
+    }
     const entries = focusTableAround(source, origin);
     stats.lastEntries = entries.size;
     const next = new Map<string, string>();

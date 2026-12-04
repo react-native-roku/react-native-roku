@@ -9,6 +9,7 @@ import { developmentWarnings } from "../host/degrade.fixture";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import { mountApplication } from "./mountApplication";
 
 const warnings = developmentWarnings();
@@ -85,9 +86,11 @@ it("keeps a refused heading usable when the attached development console throws"
       ).toBe(true),
     );
     expect(reject).toHaveBeenCalledTimes(2);
-    expect(warnings.warn).toHaveBeenCalledExactlyOnceWith(
-      "C04_TEXT_RASTER",
-      expect.stringContaining("C04_RASTER_TIMEOUT"),
+    await vi.waitFor(() =>
+      expect(warnings.warn).toHaveBeenCalledExactlyOnceWith(
+        "C04_TEXT_RASTER",
+        expect.stringContaining("C04_RASTER_TIMEOUT"),
+      ),
     );
     await f.stillUsable();
   } finally {
@@ -102,7 +105,7 @@ it("retries a refused heading once and keeps a successful bitmap and working inp
   try {
     await f.stillUsable();
     expect(acquire).toHaveBeenCalledTimes(2);
-    expect(f.nodes().some((n) => n.fields.uri === lease.image.uri)).toBe(true);
+    expect(f.nodes().some((n) => recordedBitmapUri(n) === lease.image.uri)).toBe(true);
     expect(warnings.warn).not.toHaveBeenCalled();
   } finally {
     await f.app.dispose();
@@ -133,7 +136,9 @@ it.each([false, true])(
       );
       expect(refuse).toHaveBeenCalledTimes(2);
       await f.stillUsable();
-      expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+      await vi.waitFor(() =>
+        expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
+      );
     } finally {
       await f.app.dispose();
     }
@@ -222,7 +227,9 @@ it("keeps mixed shadowed headings readable when the native raster format cannot 
       ).toEqual(expect.arrayContaining(["Home heading", "Library heading"])),
     );
     expect(draw).toHaveBeenCalledTimes(4);
-    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await vi.waitFor(() =>
+      expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
+    );
     expect(raster.diagnostics().leased).toBe(0);
     await f.stillUsable();
   } finally {
@@ -283,12 +290,14 @@ it("does not restart an exhausted mixed heading when an unrelated sibling update
     await f.app.whenCommitted();
     expect(f.nodes().some((n) => n.fields.text === "Home heading")).toBe(true);
     expect(acquireInline).toHaveBeenCalledTimes(2);
-    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await vi.waitFor(() =>
+      expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
+    );
     const lease = image();
     acquireInline.mockResolvedValue(lease);
     update(2);
     await vi.waitFor(() =>
-      expect(f.nodes().some((n) => n.fields.uri === lease.image.uri)).toBe(true),
+      expect(f.nodes().some((n) => recordedBitmapUri(n) === lease.image.uri)).toBe(true),
     );
     expect(acquireInline).toHaveBeenCalledTimes(3);
     await f.stillUsable();
@@ -304,20 +313,26 @@ it("retries native display of a generated heading and shows readable text if bot
     acquire,
     dispose() {},
   });
-  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  const poster = () => f.nodes().find((n) => n.fields.id === "heading" && !!recordedBitmapUri(n));
   try {
     await f.app.whenCommitted();
+    await vi.waitFor(() => expect(recordedBitmapUri(poster())).toBe(lease.image.uri));
     const first = poster()!;
-    expect(first.fields.uri).toBe(lease.image.uri);
+    expect(recordedBitmapUri(first)).toBe(lease.image.uri);
     f.scene.emit(first, "loadStatus", "failed");
-    await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+    await vi.waitFor(() => {
+      expect(poster()).toBeDefined();
+      expect(poster()!.id).not.toBe(first.id);
+    });
     const second = poster()!;
-    expect(second.fields.uri).toBe(lease.image.uri);
+    expect(recordedBitmapUri(second)).toBe(lease.image.uri);
     f.scene.emit(second, "loadStatus", "failed");
     await vi.waitFor(() =>
       expect(f.nodes().some((n) => n.type === "label" && n.fields.text === "Home")).toBe(true),
     );
-    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await vi.waitFor(() =>
+      expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
+    );
     await f.stillUsable();
   } finally {
     await f.app.dispose();
@@ -339,13 +354,16 @@ it.each([true, false])(
       }),
       { acquire: vi.fn(), acquirePixels, dispose() {} },
     );
-    const poster = () => f.nodes().find((n) => n.fields.uri === lease.image.uri);
+    const poster = () => f.nodes().find((n) => recordedBitmapUri(n) === lease.image.uri);
     try {
       await vi.waitFor(() => expect(poster()).toBeDefined());
       const first = poster()!;
       if (reportsLoading) f.scene.emit(first, "loadStatus", "loading");
       await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
-      await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+      await vi.waitFor(() => {
+        expect(poster()).toBeDefined();
+        expect(poster()!.id).not.toBe(first.id);
+      });
       if (reportsLoading) f.scene.emit(poster()!, "loadStatus", "loading");
       await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs);
       await vi.waitFor(() => expect(poster()).toBeUndefined());
@@ -416,16 +434,19 @@ it("keeps a generated pressable heading when its second native display succeeds"
     createElement(Text, { style: headingStyle, onPress: press, nativeID: "heading" }, "Home"),
     { acquire: vi.fn().mockResolvedValue(lease), dispose() {} },
   );
-  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  const poster = () => f.nodes().find((n) => n.fields.id === "heading" && !!recordedBitmapUri(n));
   try {
-    await vi.waitFor(() => expect(poster()?.fields.uri).toBe(lease.image.uri));
+    await vi.waitFor(() => expect(recordedBitmapUri(poster())).toBe(lease.image.uri));
     const first = poster()!;
     f.scene.emit(first, "loadStatus", "failed");
-    await vi.waitFor(() => expect(poster()?.id).not.toBe(first.id));
+    await vi.waitFor(() => {
+      expect(poster()).toBeDefined();
+      expect(poster()!.id).not.toBe(first.id);
+    });
     f.scene.emit(poster()!, "loadStatus", "loading");
     f.scene.emit(poster()!, "loadStatus", "ready");
     await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs * 2);
-    expect(poster()?.fields.uri).toBe(lease.image.uri);
+    expect(recordedBitmapUri(poster())).toBe(lease.image.uri);
     expect(warnings.warn).not.toHaveBeenCalled();
     await f.app.whenCommitted();
     f.app.input.observeFocus("heading", true);
@@ -515,22 +536,27 @@ it("gives a replacement mixed heading its own display deadline after the first b
     release: vi.fn(),
   }));
   const f = mount(createElement(Heading), { acquire: vi.fn(), acquireInline, dispose() {} });
-  const poster = () => f.nodes().find((n) => n.type === "poster" && n.fields.id === "heading");
+  const poster = () => f.nodes().find((n) => n.fields.id === "heading" && !!recordedBitmapUri(n));
   try {
-    await vi.waitFor(() => expect(poster()?.fields.uri).toBe("fixture:/First heading.png"));
+    await vi.waitFor(() => expect(recordedBitmapUri(poster())).toBe("fixture:/First heading.png"));
     f.scene.emit(poster()!, "loadStatus", "ready");
     changeTitle("Second");
-    await vi.waitFor(() => expect(poster()?.fields.uri).toBe("fixture:/Second heading.png"));
+    await vi.waitFor(() => expect(recordedBitmapUri(poster())).toBe("fixture:/Second heading.png"));
     const id = poster()!.id;
     await f.app.whenCommitted();
     await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
-    await vi.waitFor(() => expect(poster()?.id).not.toBe(id));
+    await vi.waitFor(() => {
+      expect(poster()).toBeDefined();
+      expect(poster()!.id).not.toBe(id);
+    });
     await f.app.whenCommitted();
     await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 10);
     await vi.waitFor(() =>
       expect(f.nodes().some((n) => n.fields.text === "Second heading")).toBe(true),
     );
-    expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]);
+    await vi.waitFor(() =>
+      expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
+    );
     await f.stillUsable();
   } finally {
     await f.app.dispose();

@@ -10,6 +10,18 @@ import { createNativeRoot } from "./createNativeRoot";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Text, View } from "./primitives";
 
+const direct = process.env.RNR_TEST_ENGINE === "direct";
+// Direct paints at the root density. An ancestor transform is applied by the
+// compositor and never requests an additional native font.
+const table = {
+  units: 100,
+  ascent: 90,
+  descent: -30,
+  gap: 0,
+  missing: 50,
+  ascii: "2".repeat(128),
+  ranges: [],
+};
 function fixture(
   displayScale: number,
   {
@@ -51,6 +63,7 @@ function fixture(
   const root = createNativeRoot(scene, {
     viewport: { width: (viewportHeight * 16) / 9, height: viewportHeight },
     text,
+    packagedFontMetrics: { Inter: table },
     textRaster: { acquire: raster, dispose() {} },
     onError,
   });
@@ -100,12 +113,17 @@ it.each([
   const f = fixture(displayScale);
   try {
     const first = await f.render(2);
-    expect(first.size).toBe(densitySize);
-    expect(first.paint[0]).toBeCloseTo(1);
-    expect(first.paint[3]).toBeCloseTo(1);
+    expect(first.size).toBe(direct ? Math.round(10 * displayScale) : densitySize);
+    expect(first.paint[0]).toBeCloseTo(direct ? 2 : 1);
+    expect(first.paint[3]).toBeCloseTo(direct ? 2 : 1);
     expect(first.paint[4]).toBeCloseTo(Math.round(first.paint[4]));
     expect(first.paint[5]).toBeCloseTo(Math.round(first.paint[5]));
-    expect(first.layout).toMatchObject({ width: 300, height: 13 });
+    expect(first.layout).toMatchObject({
+      width: 300,
+      height: direct
+        ? (Math.round((5.25 + 13) * displayScale) - Math.round(5.25 * displayScale)) / displayScale
+        : 13,
+    });
 
     // A retained subtree must snap to the new origin without replacing the label.
     const moved = await f.render(2, 22.125);
@@ -125,7 +143,7 @@ it.each([
   expect(f.scene.nodes.size).toBe(1);
 });
 
-it("keeps the logical Label and warns once when a display-size font is unavailable", async () => {
+it("keeps the logical Label when an enlarged face is unavailable, warning only if it was requested", async () => {
   resetDegradedForTests();
   vi.stubGlobal("__DEV__", true);
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -135,7 +153,9 @@ it("keeps the logical Label and warns once when a display-size font is unavailab
     expect(fallback.size).toBe(10);
     expect(fallback.paint[0]).toBe(2);
     await f.render(2, 21);
-    expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(1);
+    expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(
+      direct ? 0 : 1,
+    );
   } finally {
     f.unmount();
     warnings.mockRestore();
@@ -148,8 +168,8 @@ it("applies the HD minimum in a native HD viewport", async () => {
   const f = fixture(1, { viewportHeight: 720 });
   try {
     const result = await f.render(4 / 3);
-    expect(result.size).toBe(16);
-    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.size).toBe(direct ? 10 : 16);
+    expect(result.paint[0]).toBeCloseTo(direct ? 4 / 3 : 1);
     expect(result.layout).toMatchObject({ width: 300, height: 13 });
   } finally {
     f.unmount();
@@ -160,8 +180,8 @@ it("uses the natural display-size font when the HD minimum would clip", async ()
   const f = fixture(2 / 3, { width: 132 });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(13);
-    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.size).toBe(direct ? 7 : 13);
+    expect(result.paint[0]).toBeCloseTo(direct ? 2 : 1);
     expect(result.label.fields.text).toBe("S3 E3 · The Book of Demi");
   } finally {
     f.unmount();
@@ -172,8 +192,8 @@ it("uses the natural display-size font when the HD minimum cannot be loaded", as
   const f = fixture(2 / 3, { failFont: (size) => size === 16 });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(13);
-    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.size).toBe(direct ? 7 : 13);
+    expect(result.paint[0]).toBeCloseTo(direct ? 2 : 1);
   } finally {
     f.unmount();
   }
@@ -189,10 +209,10 @@ it("keeps the measured caption sharp when the larger font has wider advances", a
   });
   try {
     const result = await f.render(2);
-    expect(result.paint.slice(0, 4)).toEqual([1, 0, 0, 1]);
-    expect(result.size).toBe(19);
+    expect(result.paint.slice(0, 4)).toEqual(direct ? [2, 0, 0, 2] : [1, 0, 0, 1]);
+    expect(result.size).toBe(direct ? 10 : 19);
     expect(result.label.fields.text).toBe(value);
-    expect(result.label.fields.width).toBe(width * 2);
+    expect(result.label.fields.width).toBe(direct ? width : width * 2);
     expect(result.layout).toMatchObject({ width, height: 13 });
   } finally {
     f.unmount();

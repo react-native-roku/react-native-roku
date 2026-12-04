@@ -1,8 +1,8 @@
-import type { SceneTreeElement } from "../../renderer/SceneRoot";
+import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { FocusScrollSource } from "../nativeLayout";
 import type { PreparedScrollRange } from "./focusTable";
 import type { TVFocusScrollTarget } from "../nativeHostContext";
-import type { PlacementWalk } from "./placementWalk";
+import type { CommittedGeometry } from "../../direct/engine.types";
 import { scrollTranslator } from "./scrollPresentation";
 import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../layout/affine";
 
@@ -48,7 +48,7 @@ function planned(plan: FocusScrollSource["plan"], target: TVFocusScrollTarget): 
  * included. Undefined when `layer` is not an ancestor or a rectangle is missing.
  */
 export function contentExtent(
-  walk: PlacementWalk,
+  walk: CommittedGeometry,
   node: SceneTreeElement,
   layer: SceneTreeElement,
 ): { x: number; y: number; width: number; height: number } | undefined {
@@ -77,7 +77,7 @@ export function contentExtent(
  * application adds later is JavaScript's to catch up with.
  */
 export function scrollAlignments(
-  walk: PlacementWalk,
+  walk: CommittedGeometry,
   node: SceneTreeElement,
   mode: "native" | "request" = "native",
 ): ScrollAlignment[] {
@@ -172,9 +172,9 @@ interface LayerMasks {
   readonly scale: readonly [number, number];
   readonly masks: readonly SceneTreeElement[];
 }
-const layerMasks = new WeakMap<PlacementWalk, Map<SceneTreeElement, LayerMasks | null>>();
+const layerMasks = new WeakMap<CommittedGeometry, Map<SceneTreeElement, LayerMasks | null>>();
 
-function masksUnder(walk: PlacementWalk, layer: SceneTreeElement): LayerMasks | null {
+function masksUnder(walk: CommittedGeometry, layer: SceneTreeElement): LayerMasks | null {
   let known = layerMasks.get(walk);
   if (!known) layerMasks.set(walk, (known = new Map()));
   const cached = known.get(layer);
@@ -203,6 +203,10 @@ function masksUnder(walk: PlacementWalk, layer: SceneTreeElement): LayerMasks | 
     if (space) {
       const masks: SceneTreeElement[] = [];
       const visit = (node: SceneTreeElement) => {
+        RNR_DIRECT: if (node === layer && walk.relativeMasks) {
+          masks.push(...walk.relativeMasks(layer));
+          return;
+        }
         for (const child of node.children)
           if (child.kind === "element") {
             if (child.type === "maskGroup") masks.push(child);
@@ -225,7 +229,7 @@ function masksUnder(walk: PlacementWalk, layer: SceneTreeElement): LayerMasks | 
  * several moving layers moves by all of them.
  */
 export function nestedMaskShifts(
-  walk: PlacementWalk,
+  walk: CommittedGeometry,
   alignments: readonly ScrollAlignment[],
 ): NestedMaskShift[] {
   const shifts = new Map<SceneTreeElement, [number, number]>();

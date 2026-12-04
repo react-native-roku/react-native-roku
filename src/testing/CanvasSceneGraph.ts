@@ -56,6 +56,12 @@ function releaseBitmap(image?: HTMLImageElement): void {
   image.removeAttribute("src");
 }
 
+function familyForURI(uri: string) {
+  let hash = 2166136261;
+  for (const character of uri) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return `react-native-roku-font-${(hash >>> 0).toString(36)}`;
+}
+
 /** A visual host harness using the same React and Yoga renderer. It is not a Roku emulator. */
 export class CanvasSceneGraph extends RecordingSceneGraph {
   readonly focusRequests: string[] = [];
@@ -123,7 +129,8 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
         image.src = this.factory.uri(String(value));
       }
     }
-    if (ref.type !== "poster" || field !== "uri") return;
+    if (field === "rnrBitmap") value = (value as { uri?: string } | null)?.uri ?? "";
+    else if (ref.type !== "poster" || field !== "uri") return;
     releaseBitmap(this.images.get(ref.id)?.image);
     this.images.delete(ref.id);
     if (!value) return;
@@ -165,27 +172,48 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
     const font = this.nodes.get(ref.id);
     if (!font || font !== ref)
       throw new RokuHostError("STALE_NODE", "The preview font was retired");
-    // A font family identifies the asset, while size remains a separate Canvas
-    // property. Stable names avoid re-registering the same font for every root
-    // and every text size in sustained host qualification.
-    let hash = 2166136261;
-    for (const character of String(font.fields.uri))
-      hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
     return {
-      family: `react-native-roku-font-${(hash >>> 0).toString(36)}`,
+      family: familyForURI(String(font.fields.uri)),
       size: Number(font.fields.size),
     };
   }
+  private readonly bitmapFonts = new Map<
+    string,
+    { uses: number; font: FontFace; ready: Promise<FontFace> }
+  >();
+  retainBitmapFont(uri: string) {
+    let entry = this.bitmapFonts.get(uri);
+    if (!entry) {
+      const font = new FontFace(familyForURI(uri), `url(${JSON.stringify(uri)})`);
+      document.fonts.add(font);
+      entry = { uses: 0, font, ready: font.load() };
+      this.bitmapFonts.set(uri, entry);
+    }
+    const owned = entry;
+    owned.uses++;
+    return {
+      ready: owned.ready,
+      release: () => {
+        if (--owned.uses === 0) {
+          this.bitmapFonts.delete(uri);
+          document.fonts.delete(owned.font);
+        }
+      },
+    };
+  }
   imageDiagnostics() {
-    return [...this.images].map(([id, entry]) => ({
-      id,
-      uri: String(this.nodes.get(id)?.fields.uri ?? "").startsWith("data:")
-        ? "data:image/[generated raster]"
-        : String(this.nodes.get(id)?.fields.uri ?? ""),
-      status: entry.failed ? "failed" : entry.ready ? "ready" : "loading",
-      width: entry.image.naturalWidth,
-      height: entry.image.naturalHeight,
-    }));
+    return [...this.images].map(([id, entry]) => {
+      const fields = this.nodes.get(id)?.fields;
+      const bitmap = fields?.rnrBitmap as { uri?: string } | undefined;
+      const uri = String(bitmap?.uri ?? fields?.uri ?? "");
+      return {
+        id,
+        uri: uri.startsWith("data:") ? "data:image/[generated raster]" : uri,
+        status: entry.failed ? "failed" : entry.ready ? "ready" : "loading",
+        width: entry.image.naturalWidth,
+        height: entry.image.naturalHeight,
+      };
+    });
   }
   dispose() {
     if (this.disposed) return;
@@ -425,6 +453,9 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
           x += ctx.measureText(value).width;
           if (truncated) break;
         }
+      } else if (node.type === "label" && fields.rnrBitmap && this.images.get(node.id)?.ready) {
+        const image = fields.rnrBitmap as { x: number; y: number; width: number; height: number };
+        ctx.drawImage(this.images.get(node.id)!.image, image.x, image.y, image.width, image.height);
       } else if (node.type === "label" && fields.font) {
         const { family, size } = this.fontDescription(fields.font as SceneNodeRef);
         ctx.font = `${size}px "${family}"`;
@@ -457,29 +488,33 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
 export function createCanvasTextRaster(
   scene: CanvasSceneGraph,
   text: TextMetricProvider,
+  direct = false,
 ): TextRasterCache {
   return new TextRasterCache({
     async mask(spec) {
-      const ref = text.font?.({
-        fontFamily: spec.fontFamily,
-        fontSize: spec.fontSize / spec.scale,
-      });
-      if (!ref)
-        throw new RokuHostError(
-          "PREVIEW_FONT",
-          "Canvas text rasterization requires a prepared font reference",
-        );
-      const { family } = scene.fontDescription(ref),
-        surface = scene.factory.canvas(spec.width, spec.height),
-        context = surface.getContext("2d")!;
-      context.font = `${spec.fontSize}px "${family}"`;
-      context.textBaseline = "top";
-      context.fillStyle = "white";
-      for (const command of spec.commands) context.fillText(command.text, command.x, command.y);
-      const pixels = context.getImageData(0, 0, spec.width, spec.height).data,
-        alpha = new Uint8Array(spec.width * spec.height);
-      for (let index = 0; index < alpha.length; index++) alpha[index] = pixels[index * 4 + 3];
-      return alpha;
+      const style = { fontFamily: spec.fontFamily, fontSize: spec.fontSize / spec.scale };
+      const paint =
+        direct && text.fontAsset ? scene.retainBitmapFont(text.fontAsset(style)) : undefined;
+      try {
+        const ref = paint ? undefined : text.font?.(style);
+        const family = paint
+          ? (await paint.ready).family
+          : ref && scene.fontDescription(ref).family;
+        if (!family)
+          throw new RokuHostError("PREVIEW_FONT", "Canvas text rasterization requires a font");
+        const surface = scene.factory.canvas(spec.width, spec.height),
+          context = surface.getContext("2d")!;
+        context.font = `${spec.fontSize}px "${family}"`;
+        context.textBaseline = "top";
+        context.fillStyle = "white";
+        for (const command of spec.commands) context.fillText(command.text, command.x, command.y);
+        const pixels = context.getImageData(0, 0, spec.width, spec.height).data,
+          alpha = new Uint8Array(spec.width * spec.height);
+        for (let index = 0; index < alpha.length; index++) alpha[index] = pixels[index * 4 + 3];
+        return alpha;
+      } finally {
+        paint?.release();
+      }
     },
     async write(_name, bytes) {
       return `data:image/png;base64,${encodeBase64(bytes)}`;
@@ -495,6 +530,20 @@ export function createCanvasTextMetrics(
 ): FontResources {
   const loaded = new Map<number, FontFace>();
   return new (class extends FontResources {
+    observeLabelFont(ref: SceneNodeRef) {
+      const paint = scene.retainBitmapFont(String(scene.nodes.get(ref.id)!.fields.uri));
+      let active = true;
+      void paint.ready.then(
+        () => {
+          if (active) scene.batch(() => {});
+        },
+        () => {},
+      );
+      return () => {
+        active = false;
+        paint.release();
+      };
+    }
     override dispose() {
       super.dispose();
       for (const font of loaded.values()) document.fonts.delete(font);

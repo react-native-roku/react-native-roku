@@ -1,0 +1,261 @@
+import { scaleTextPaint } from "../react-native/root/displayText";
+import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
+import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
+import type { DirectFonts } from "./fonts";
+import { warnOnce } from "../host/degrade";
+import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
+import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
+import { layoutText, type TextMetricProvider } from "../layout/textLayout";
+import type { SceneValue } from "../scene/sceneGraph.types";
+import { PaintResources } from "./compactPaint";
+import { surfaceFields } from "./surfaces";
+import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
+import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
+
+export function measureLabel(node: Element, fonts: TextMetricProvider, width?: number) {
+  const props = node.props.layout;
+  const metrics = fonts.metrics(node.style);
+  const inline = props?.inlineRaster ? node.rasterContent() : undefined;
+  const value = layoutText(
+    inline?.text ?? textOf(node),
+    inline ? (node.fallbackStyle ?? node.style) : node.style,
+    metrics,
+    width,
+    props?.numberOfLines,
+    props?.ellipsizeMode,
+  );
+  node.measured = { width, lineHeight: metrics.lineHeight, layout: value };
+  return inline
+    ? measureInlineText(inline.runs, fonts, width, props?.numberOfLines ?? 0, true)
+    : value;
+}
+
+function textOf(node: Element): string {
+  if (node.nativeType !== node.type && node.children.some((child) => child.kind === "element"))
+    return inlineTextRuns(node)
+      .map((run) => run.text)
+      .join("");
+  return labelText(node);
+}
+
+export function setStyle(node: Element) {
+  const style = node.props.layout?.style ?? emptyStyle;
+  if (node.labelView && node.type !== node.nativeType) {
+    if (
+      !node.props.layout?.textRaster ||
+      !node.scene.options.textRaster ||
+      !node.scene.port.createBitmapLabel
+    )
+      warnOnce(
+        "direct-plain-label",
+        "C04_TEXT_FALLBACK",
+        "Showing bitmap or styled text in a plain Label.",
+      );
+    node.fallbackStyle = Object.assign({}, style, { letterSpacing: 0 });
+    node.style = node.props.layout?.textRaster ? style : node.fallbackStyle;
+  } else node.style = style;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b))
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((v, i) => sameValue(v, b[i]))
+    );
+  if (("id" in a && "type" in a) || ("id" in b && "type" in b)) return false;
+  const left = a as Record<string, unknown>,
+    right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((k) => Object.hasOwn(right, k) && sameValue(left[k], right[k]))
+  );
+}
+
+export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
+  const rect = node.rect!;
+  const text = node.scene.text;
+  if (node.labelView && node.measured?.width !== rect.width) measureLabel(node, text, rect.width);
+  let geometry = nativeNodeFields(
+    node.labelView ?? node,
+    node.fallbackStyle ?? node.style,
+    rect,
+    text,
+    node.measured,
+  ) as Record<string, SceneValue>;
+  if (node.labelView) {
+    const display = node.scene.display;
+    const font = fonts.labelFont(
+      node,
+      display
+        ? Object.assign({}, node.style, { fontSize: display.fontSize(node.style) })
+        : node.style,
+    );
+    if (font || node.wantedFont) geometry.font = font ?? null;
+  }
+  if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
+  const props = node.props.layout;
+  if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
+  const focusable = node.props.fields?.focusable ?? props?.focusable;
+  if (typeof focusable === "boolean")
+    geometry.focusable = focusable && !node.modalBlocked && !node.covered && !node.hidden;
+  const resolution = node.scene.options.uiResolution;
+  const mode = node.props.fields?.loadDisplayMode;
+  const sizedImage =
+    resolution && (mode === "scaleToFill" || mode === "scaleToFit" || mode === "scaleToZoom");
+  if (node.nativeType === "poster" && (props?.limitImageDecode || sizedImage)) {
+    if (rect.width <= 0 || rect.height <= 0) geometry.uri = "";
+    else {
+      const { viewport, graphics } = node.scene.options;
+      const bounds = graphics?.textureBounds ?? resolution ?? viewport;
+      if (resolution) {
+        geometry.loadWidth = Math.max(
+          1,
+          Math.min(2048, bounds.width, resolution.width, Math.round(rect.width * resolution.scale)),
+        );
+        geometry.loadHeight = Math.max(
+          1,
+          Math.min(
+            2048,
+            bounds.height,
+            resolution.height,
+            Math.round(rect.height * resolution.scale),
+          ),
+        );
+      } else {
+        const target = textureDecodeSize(rect, viewport, bounds);
+        if (graphics?.textureBounds && (target.width < rect.width || target.height < rect.height))
+          warnTextureReduction(bounds);
+        geometry.loadWidth = target.width;
+        geometry.loadHeight = target.height;
+      }
+    }
+  }
+  node.baseTranslation = geometry.translation;
+  const scroll = props?.scrollTranslation;
+  if (!node.scrollByYoga && scroll && (scroll[0] || scroll[1])) {
+    const offset = geometry.translation as number[];
+    geometry.translation = [
+      offset[0] + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),
+      offset[1] + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
+    ];
+  }
+  if (node.labelView && node.scene.display) {
+    // Focus, accessibility and window measurements use the authored transform.
+    // The native Label alone paints its physical font in reciprocal units.
+    node.logicalTextFields = geometry;
+    geometry = Object.assign({}, geometry);
+    scaleTextPaint(geometry, node.scene.display.density);
+  }
+  if (node.labelView && (node.systemFit || typeof geometry.font === "string"))
+    prepareSystemFit(node, geometry);
+  if (node.type === "effect" || node.type === "maskGroup" || props?.maskReadiness != null)
+    surfaceFields(node, geometry);
+  if (props?.textRaster || props?.composedMask) prepareBitmap(node, geometry);
+  else if (node.bitmap) retireBitmap(node);
+  if (props?.compactPaint)
+    node.scene.writes += (node.compact ??= new PaintResources()).prepare(
+      node,
+      props.compactPaint,
+      geometry,
+    );
+  const changes: FieldChange[] = [];
+  const authored = node.props.fields;
+  for (let pass = 0; pass < 2; pass++) {
+    const source = pass === 0 ? geometry : authored;
+    for (const key in source) {
+      if (pass === 1) {
+        if (key in geometry) continue;
+        if (
+          node.nativeType === "label" &&
+          node.type !== "label" &&
+          ["uri", "loadDisplayMode", "loadWidth", "loadHeight"].includes(key)
+        )
+          continue;
+      }
+      const value = source[key],
+        before = node.applied[key];
+      if (Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
+      let snapshot = value;
+      if (value && typeof value === "object") {
+        if (pass === 1 || key === "effect" || key === "content") {
+          const handle = sceneReferences.get(value);
+          const target = handle && !handle.nativeRef && nodeForHandle.get(handle);
+          if (target && target.attached && target.scene === node.scene) {
+            changes.push({ key, value: null, remove: false, reference: target });
+            continue;
+          }
+        }
+        // Layout owns its numeric geometry vectors, while authored values
+        // and resource references need a detached snapshot for mutable props.
+        if (
+          pass !== 0 ||
+          !(
+            key === "translation" ||
+            key === "scale" ||
+            key === "scaleRotateCenter" ||
+            key === "clippingRect"
+          )
+        )
+          snapshot = resolveReferences(value) as SceneValue;
+        if (before && typeof before === "object" && sameValue(before, snapshot)) continue;
+      }
+      changes.push({ key, value: snapshot, remove: false });
+    }
+  }
+  for (const key in node.applied)
+    if (!(key in geometry) && !(authored && key in authored))
+      changes.push({ key, value: null, remove: true });
+  if (node.uncertainFields)
+    for (const key of node.uncertainFields) {
+      if (!(key in geometry) && !(authored && key in authored) && !(key in node.applied))
+        changes.push({ key, value: null, remove: true });
+    }
+  if (node.earlyFields) {
+    let keep = 0;
+    for (const change of changes) if (!node.earlyFields.has(change.key)) changes[keep++] = change;
+    changes.length = keep;
+  }
+  // The shadow port retains the foreground fields as they are issued. Establish
+  // the sibling before writing the foreground font, transform or label geometry.
+  if (authored?.rnrTextShadow) {
+    const shadow = changes.findIndex((change) => change.key === "rnrTextShadow");
+    if (shadow > 0) changes.unshift(changes.splice(shadow, 1)[0]);
+  }
+  return changes;
+}
+
+export function syncEvents(node: Element) {
+  const events = node.props.events;
+  if (node.subscriptions)
+    for (const [key, unsubscribe] of node.subscriptions) {
+      if (!events?.[key]) {
+        unsubscribe();
+        node.subscriptions.delete(key);
+      }
+    }
+  for (const key in events) {
+    if (
+      node.nativeType === "label" &&
+      node.type !== "label" &&
+      key === "loadStatus" &&
+      !node.scene.port.createBitmapLabel
+    )
+      continue;
+    const subscriptions = (node.subscriptions ??= new Map());
+    if (!subscriptions.has(key)) {
+      const ref = node.ref!;
+      subscriptions.set(
+        key,
+        node.scene.port.subscribe(ref, key, (value) => {
+          if (node.ref === ref) node.props.events?.[key]?.(value);
+        }),
+      );
+    }
+  }
+  node.lastEvents = events;
+}

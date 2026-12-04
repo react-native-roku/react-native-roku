@@ -1,7 +1,7 @@
-import type { SceneTreeElement } from "../../renderer/SceneRoot";
+import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { SceneFields } from "../../scene/sceneGraph.types";
 import type { NativePlacement } from "../nativeHostContext";
-import { placementId } from "./placementWalk";
+import { placementId } from "../../renderer/sceneElements";
 
 /** The topmost painted modal of a walk. */
 export interface ModalScope {

@@ -1,3 +1,4 @@
+import type { PlacementRegistry } from "../direct/engine.types";
 import { warnOnce } from "../host/degrade";
 import type { NativePlacement } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
@@ -45,7 +46,7 @@ export function observeNativeFocusCallback(callback: () => unknown): void {
 }
 
 export function dispatchNativeFocus(
-  placements: ReadonlyMap<string, NativePlacement>,
+  placements: PlacementRegistry,
   id: string,
   focused: boolean,
   active: () => boolean,

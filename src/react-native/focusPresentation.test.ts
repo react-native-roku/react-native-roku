@@ -1,6 +1,7 @@
 import { createElement as h, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { RokuKeySession } from "../services/RokuKeySession";
+import { recordedFontField } from "../testing/recordedFont.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
@@ -66,6 +67,7 @@ async function mountShelf({
     readRetainedFontLineHeight: () => 20,
     // Only tracked text, shadows and nested text use these.
     fontAsset: () => "pkg:/fonts/test.ttf",
+    fontFamily: () => "Test",
     metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * charWidth }),
   };
   const textRaster = {
@@ -80,6 +82,17 @@ async function mountShelf({
     input,
     text,
     textRaster,
+    packagedFontMetrics: {
+      Test: {
+        units: 14,
+        ascent: 16,
+        descent: -4,
+        gap: 0,
+        missing: charWidth,
+        ascii: String.fromCharCode(charWidth).repeat(128),
+        ranges: [],
+      },
+    },
   });
   const focused: number[] = [];
   const pressed: number[] = [];
@@ -307,10 +320,10 @@ it("lets the commit own the presented fields once the device reports a different
 function normalized(scene: RecordingSceneGraph) {
   const generated = new Map<string, string>();
   return JSON.parse(
-    JSON.stringify(scene.snapshot(), (_key, value) =>
+    JSON.stringify(scene.snapshot(), (key, value) =>
       typeof value === "string" && value.startsWith("_roku-")
         ? (generated.get(value) ?? generated.set(value, `generated-${generated.size}`).get(value))
-        : value,
+        : recordedFontField(key, value),
     ),
   );
 }

@@ -17,7 +17,7 @@ import {
   generatedSceneFields,
   plainImageLayout,
   type SceneElementProps,
-} from "../renderer/SceneRoot";
+} from "../renderer/sceneElements";
 import { encodeBase64 } from "../services/base64";
 import { encodeUtf8 } from "../services/utf8";
 
