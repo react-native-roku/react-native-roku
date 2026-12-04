@@ -18,6 +18,7 @@ import {
 import appConfig from "../../examples/tv-reference/roku.config.json";
 import Entry from "../../examples/tv-reference/src/Entry";
 import { FontResources } from "../layout/FontResources";
+import type { LayoutStyle } from "../layout/flexLayout";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
@@ -38,7 +39,13 @@ const faces = packagedFontMetrics(
 );
 const viewport = { width: 1920, height: 1080 };
 
-function mount(scale: number, fullApp = false) {
+class ShapeFontResources extends FontResources {
+  paintFont(style: LayoutStyle) {
+    return this.preparePaintFont(style);
+  }
+}
+
+function mount(scale: number, fullApp = false, sdkDisplay = false) {
   const keys = new RokuKeySession();
   const scene = new RoutedSceneGraph(
     (event) => keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
@@ -46,7 +53,7 @@ function mount(scale: number, fullApp = false) {
   );
   const screen = { width: viewport.width * scale, height: viewport.height * scale };
   const uiResolution = resolveUiResolution(screen, screen)!.resolution;
-  const text = new FontResources(
+  const text = new ShapeFontResources(
     scene,
     {
       async ready() {},
@@ -67,8 +74,8 @@ function mount(scale: number, fullApp = false) {
     {
       scene,
       viewport,
-      uiResolution,
-      text,
+      ...((!sdkDisplay || scale !== 1) && { uiResolution }),
+      text: sdkDisplay ? Object.assign(text, { displayScale: scale }) : text,
       packagedFontMetrics: faces,
       textRaster: new TextRasterCache({
         async draw(specs, name) {
@@ -162,10 +169,11 @@ it("moves Right and Left on the new picker after leaving the renderer shapes", a
 async function withShapes(
   scale: number,
   test: (fixture: ReturnType<typeof mount>) => Promise<void>,
+  sdkDisplay = false,
 ) {
   vi.useFakeTimers();
   const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
-  const fixture = mount(scale);
+  const fixture = mount(scale, false, sdkDisplay);
   try {
     await test(fixture);
   } finally {
@@ -282,17 +290,21 @@ it.each([
 );
 
 it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s", (scale) =>
-  withShapes(scale, async (f) => {
-    await f.open();
-    const label = f.node(scaledLabel.id)!;
-    const font = label.fields.font as import("../scene/sceneGraph.types").SceneNodeRef;
-    const physical = 2 * scale;
-    expect(label.fields.text).toBe(scaledLabel.text);
-    expect(label.parent?.fields.scale).toEqual([2, 2]);
-    expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * physical));
-    expect(label.fields.scale).toEqual([1 / physical, 1 / physical]);
-    expect(Math.abs(Number(label.fields.height) - 28 * physical)).toBeLessThanOrEqual(1);
-  }),
+  withShapes(
+    scale,
+    async (f) => {
+      await f.open();
+      const label = f.node(scaledLabel.id)!;
+      const font = label.fields.font as import("../scene/sceneGraph.types").SceneNodeRef;
+      const physical = 2 * scale;
+      expect(label.fields.text).toBe(scaledLabel.text);
+      expect(label.parent?.fields.scale).toEqual([2, 2]);
+      expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * physical));
+      expect(label.fields.scale).toEqual([1 / physical, 1 / physical]);
+      expect(Math.abs(Number(label.fields.height) - 28 * physical)).toBeLessThanOrEqual(1);
+    },
+    true,
+  ),
 );
 
 it.each([

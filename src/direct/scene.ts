@@ -1,3 +1,4 @@
+import type { UiResolution } from "../scene/uiResolution";
 import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneElementProps } from "../renderer/SceneRoot";
@@ -69,6 +70,7 @@ export class DirectScene {
   readonly fonts;
   private readonly labelsWithExternalMetrics?: Set<Element>;
   readonly display?: ReturnType<typeof displayText>;
+  readonly displayResolution?: UiResolution;
   readonly text: TextMetricProvider;
   readonly rasterDisplay?: { width: number; height: number; scale: number };
   private releasing?: Set<TextRasterLease>;
@@ -152,6 +154,17 @@ export class DirectScene {
     readonly raw?: RawSceneFields,
   ) {
     const density = options.uiResolution?.scale ?? options.text.displayScale;
+    // On a 1× SDK surface there is no root transform, so the host only
+    // supplies the font provider's scale. Descendants can still magnify text.
+    this.displayResolution = options.uiResolution;
+    if (!this.displayResolution && density === 1)
+      this.displayResolution = {
+        width: options.viewport.width,
+        height: options.viewport.height,
+        scale: 1,
+        pixelScale: [1, 1],
+        offset: [0, 0],
+      };
     this.layout = new DirectLayout(options.viewport, density ?? 0);
     this.root = new Element(this, "group", {});
     this.root.layout = this.layout.root;
@@ -643,8 +656,7 @@ export class DirectScene {
     if (node.props.layout?.style?.display === "none") this.setCovered(node, true);
     if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
-    if ((node.richText || node.type === "label") && this.options.uiResolution)
-      indexDisplayText(node);
+    if ((node.richText || node.type === "label") && this.displayResolution) indexDisplayText(node);
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);
     else {

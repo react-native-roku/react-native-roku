@@ -79,7 +79,7 @@ export function updateDisplayTextTransform(node: Element) {
 export function displayTextDensity(node: Element) {
   if (node.displayTextDensity !== undefined) return node.displayTextDensity;
   const path = node.displayTextPath!;
-  const resolution = node.scene.options.uiResolution!;
+  const resolution = node.scene.displayResolution!;
   let world = identityAffine;
   for (let i = path.length - 1; i >= 0; i--) {
     const transform = path[i].displayTextTransform;
@@ -111,7 +111,7 @@ function nearEdge(rounded: number, pixel: number, first: unknown, second?: numbe
 
 /** Keep a Label's clip to the output-pixel edges after its ancestor scales it. */
 export function snapScaledLabelClip(node: Element, fields: Record<string, SceneValue>) {
-  const resolution = node.scene.options.uiResolution!;
+  const resolution = node.scene.displayResolution!;
   const path = node.displayTextPath!;
   let parent = identityAffine;
   for (let i = path.length - 1; i >= 1; i--) {
