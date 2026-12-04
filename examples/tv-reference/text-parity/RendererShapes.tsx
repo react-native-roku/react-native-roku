@@ -22,6 +22,7 @@ export const wrappedCredits = {
   tail: "after midnight.",
 };
 export const greeting = { id: "shape:colour-glyph", text: "Hello 👋 from the North Pier" };
+export const trackedMeta = { id: "shape:tracked-meta", text: "2008 · 88 MIN", spacing: 4 };
 
 const heading = { fontSize: 46, fontWeight: "700", color: colors.text } as const;
 const copy = { fontSize: 15, fontWeight: "500", color: colors.text } as const;
@@ -42,6 +43,12 @@ function ShapeDetail() {
     <View nativeID="shape:detail" style={{ gap: 26 }}>
       <Text style={heading}>Last Ferry</Text>
       <Text
+        nativeID={trackedMeta.id}
+        style={{ color: colors.accent, fontSize: 22, letterSpacing: trackedMeta.spacing }}
+      >
+        {trackedMeta.text}
+      </Text>
+      <Text
         nativeID="shape:synopsis"
         style={{
           width: 850,
@@ -53,7 +60,10 @@ function ShapeDetail() {
       >
         {synopsis}
       </Text>
-      <Text style={{ width: 850, fontSize: 27, letterSpacing: 0.6, color: colors.muted }}>
+      <Text
+        nativeID="shape:synopsis-upright"
+        style={{ width: 850, fontSize: 27, letterSpacing: 0.6, color: colors.muted }}
+      >
         {synopsis}
       </Text>
       <View

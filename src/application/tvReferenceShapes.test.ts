@@ -9,6 +9,7 @@ import {
   intendedRowMs,
   subtitle,
   synopsis,
+  trackedMeta,
   wrappedCredits,
 } from "../../examples/tv-reference/text-parity/RendererShapes";
 import appConfig from "../../examples/tv-reference/roku.config.json";
@@ -194,10 +195,10 @@ it.each([1, 2 / 3])("paints the synopsis with the authored italic face at scale 
     const [draw] = f.rasters.get(recordedBitmapUri(f.node("shape:synopsis")) ?? "") ?? [];
     expect(draw?.commands.map((line) => line.text).join("")).toBe(synopsis);
     expect(draw?.fontFamily).toBe("InterItalic");
-    const upright = [...f.rasters.values()]
-      .flat()
-      .find((spec) => spec.fontFamily === "InterRegular");
+    const [upright] =
+      f.rasters.get(recordedBitmapUri(f.node("shape:synopsis-upright")) ?? "") ?? [];
     expect(upright?.commands.map((line) => line.text).join("")).toBe(synopsis);
+    expect(upright?.fontFamily).toBe("InterRegular");
   }),
 );
 
@@ -209,6 +210,24 @@ it.each([1, 2 / 3])("draws a bitmap containing the complete colour glyph at scal
     expect(draw?.color).toBe("0x7AA2FFFF");
   }),
 );
+
+it("preserves the authored tracking on the 720p date and runtime", () =>
+  withShapes(2 / 3, async (f) => {
+    await f.open();
+    const [draw] = f.rasters.get(recordedBitmapUri(f.node(trackedMeta.id)) ?? "") ?? [];
+    expect(draw).toBeDefined();
+    const value = [...trackedMeta.text];
+    expect(draw.commands.map(({ text }) => text)).toEqual(value);
+    expect(draw.scale).toBeCloseTo(2 / 3);
+    const { width } = measurePackagedFace(faces[draw.fontFamily], draw.layoutSize);
+    for (const [position, command] of draw.commands.entries()) {
+      const prefix = value.slice(0, position + 1).join("");
+      const natural = width(prefix) - width(command.text);
+      expect(command.x - draw.commands[0].x - natural).toBeCloseTo(
+        position * trackedMeta.spacing * draw.scale,
+      );
+    }
+  }));
 
 it.each([1, 2 / 3])(
   "fits the bold and regular credits into the displayed line at scale %s",
