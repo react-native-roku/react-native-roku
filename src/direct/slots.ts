@@ -34,7 +34,8 @@ function equal(a: SceneValue | undefined, b: SceneValue | undefined) {
 export function prepareSystemFit(node: Element, fields: Fields) {
   const font = fields.font;
   const text = fields.text;
-  const lineHeight = node.measured?.lineHeight;
+  const logicalLine = node.measured?.lineHeight;
+  const lineHeight = logicalLine && logicalLine * (node.scene.display?.density ?? 1);
   if (
     typeof font !== "string" ||
     !node.scene.options.text.measureSystemLabels ||
@@ -150,7 +151,10 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     retireBitmap(node);
     let run: Slot["run"];
     if (mask && provider?.acquirePixels)
-      run = () => provider.acquirePixels!(roundedMask(layout.radiusStyle!, width, height));
+      run = () =>
+        provider.acquirePixels!(
+          roundedMask(layout.radiusStyle!, width, height, node.scene.options.uiResolution),
+        );
     else if (
       !mask &&
       provider &&
@@ -168,7 +172,8 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
 const emptyBitmap = Object.freeze({});
 function textRequest(node: Element, width: number, height: number): Slot["run"] {
   const provider = node.scene.options.textRaster!;
-  const fonts = node.scene.fonts;
+  const fonts = node.scene.text;
+  const display = node.scene.rasterDisplay;
   if (node.props.layout?.inlineRaster) {
     const runs = node.rasterContent().runs.map((run) => ({
       text: run.text,
@@ -177,13 +182,13 @@ function textRequest(node: Element, width: number, height: number): Slot["run"] 
     }));
     return () => {
       if (!provider.acquireInline) throw Error("Inline text rasterization is unavailable");
-      return provider.acquireInline({ runs, width, height });
+      return provider.acquireInline({ runs, width, height, display });
     };
   }
   const style = paintStyle(node, node.style);
   const metrics = fonts.metrics(node.style);
   const layout = node.measured!.layout;
-  return () => provider.acquire({ style, metrics, layout, width, height });
+  return () => provider.acquire({ style, metrics, layout, width, height, display });
 }
 
 export function startBitmap(node: Element, slot: Slot) {
@@ -219,14 +224,15 @@ export function startBitmap(node: Element, slot: Slot) {
       const image = lease.image;
       const mask = slot.kind === "mask";
       const key = mask ? "maskUri" : "rnrBitmap";
+      const density = node.scene.display?.density ?? 1;
       const field = mask
         ? image.uri
         : {
             uri: image.uri,
-            width: image.width,
-            height: image.height,
-            x: (image.offsetX ?? 0) - image.inset,
-            y: -image.inset,
+            width: image.width * density,
+            height: image.height * density,
+            x: ((image.offsetX ?? 0) - image.inset) * density,
+            y: -image.inset * density,
           };
       if (node.scene.holdReply(node)) {
         slot.lease = lease;

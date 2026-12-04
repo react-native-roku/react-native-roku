@@ -3,7 +3,7 @@ import { inlineTextRuns, type InlineTextRun } from "../layout/inlineText";
 import type { MeasuredLabel } from "../layout/nativeNodeFields";
 import type { SceneElementProps, SceneHandle, SceneTreeElement } from "../renderer/SceneRoot";
 import { captureStyleOf, type StyleCapture } from "../renderer/hostPropsEquality";
-import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
+import type { SceneFields, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { LayoutNode } from "./layout";
 import type { DirectScene } from "./scene";
 
@@ -82,6 +82,7 @@ export class Element implements SceneTreeElement {
   ownedFont?: SharedFont;
   placementID?: string;
   baseTranslation?: SceneValue;
+  logicalTextFields?: SceneFields;
   readonly applied: Record<string, SceneValue> = Object.create(null);
   subscriptions?: Map<string, () => void>;
   pendingFields?: FieldChange[];

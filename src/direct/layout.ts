@@ -113,8 +113,11 @@ export class DirectLayout {
   visits = 0;
   calculations = 0;
   measures = 0;
-  constructor(private viewport: { width: number; height: number }) {
-    this.config.setPointScaleFactor(0);
+  constructor(
+    private viewport: { width: number; height: number },
+    pointScaleFactor = 0,
+  ) {
+    this.config.setPointScaleFactor(pointScaleFactor);
     this.root = this.create();
     this.setViewport(viewport);
   }
@@ -224,6 +227,13 @@ export class DirectLayout {
         return result;
       });
     this.markTextDirty(node);
+  }
+  clearMeasure(node: LayoutNode) {
+    node.yoga.unsetMeasureFunc();
+    node.measure = undefined;
+    updateSensitivity(node);
+    this.invalidateScope(node);
+    mark(node);
   }
   markTextDirty(node: LayoutNode) {
     node.yoga.markDirty();

@@ -91,7 +91,10 @@ export class DirectPlacements implements PlacementRegistry {
     let above = parent?.publishedPlacement;
     if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
     if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
-      state.world = sceneWorld(above?.world ?? identityAffine, node.applied);
+      state.world = sceneWorld(
+        above?.world ?? identityAffine,
+        node.logicalTextFields ?? node.applied,
+      );
       state.shown =
         (above?.shown ?? true) &&
         !node.hidden &&
@@ -155,7 +158,8 @@ export class DirectPlacements implements PlacementRegistry {
       chain.push(at);
     }
     let world = identityAffine;
-    for (let i = chain.length - 1; i >= 0; i--) world = sceneWorld(world, chain[i].applied);
+    for (let i = chain.length - 1; i >= 0; i--)
+      world = sceneWorld(world, chain[i].logicalTextFields ?? chain[i].applied);
     return {
       node,
       handle: node.handle,
