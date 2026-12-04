@@ -1,0 +1,15 @@
+{
+  "name": "TvReferenceStartupFocus",
+  "displayName": "RNR TV Reference · Startup Focus",
+  "entry": "Entry.tsx",
+  "background": "#0b0d12",
+  "focusEngine": true,
+  "fonts": {
+    "defaultFamily": "Inter",
+    "assets": {
+      "InterRegular": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+      "InterBold": "@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+    },
+    "families": { "Inter": { "normal": { "400": "InterRegular", "700": "InterBold" } } }
+  }
+}

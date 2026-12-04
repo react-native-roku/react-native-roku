@@ -778,7 +778,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     /** Retry waiting requests after a commit was published. A modal can lose
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
-    retryDeferred() {
+    retryDeferred(mayRegisterTargets: boolean) {
       RNR_DIRECT: if (!engine && context.focusCandidates) candidates = undefined;
       // The newest control a commit covers is the one its screen or modal was
       // opened from.
@@ -792,7 +792,12 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       for (const submit of [...deferred]) submit();
       RNR_DIRECT: waitingForMask?.();
       prefetch.schedule();
-      scheduleRecovery();
+      // Scheduler-owned commits issue before React runs target registration
+      // effects. Check once after those effects when this publication could
+      // have placed the first controls on the screen.
+      if (mayRegisterTargets && options.input && !options.input.hasTargets)
+        queueMicrotask(scheduleRecovery);
+      else scheduleRecovery();
       engine?.commit();
     },
     /** The device reported a focus change: remember the control for recovery. */

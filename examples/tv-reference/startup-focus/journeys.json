@@ -1,0 +1,15 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "startup-focus": {
+      "description": "Recover automatic first focus on the top tab before any key",
+      "start": "startup:tab:0",
+      "startTimeoutMs": 12000,
+      "steps": [
+        { "wait": 500, "expect": "startup:tab:0", "screenshot": "first-focus" },
+        { "key": "Right", "expect": "startup:tab:1" },
+        { "key": "Left", "expect": "startup:tab:0" }
+      ]
+    }
+  }
+}
