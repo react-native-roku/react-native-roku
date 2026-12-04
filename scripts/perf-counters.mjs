@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { recordStandalone } from "./perf-counters/standalone.mjs";
 import {
+  directGateCounters,
   journeyCapsFromReport,
   printComparison,
   printJourneyComparison,
@@ -30,7 +31,6 @@ const reasonLine = (reason) =>
   typeof reason === "string" && reason.trim() && !/[\r\n]/.test(reason);
 const journeyCapsName = "host-counters-reference-journey-caps.json";
 const directBaselineName = "host-counters-direct-baseline.json";
-const directGateCounters = new Set(["jsFunctionCalls", "nodeVisits"]);
 
 function printJourneyPair(planned, direct) {
   console.log("TV Reference with late replies (planned/direct)");
@@ -117,7 +117,7 @@ if (command === "gate-direct") {
       const previous = read(destination);
       assert.ok(
         printComparison(previous, body, directGateCounters),
-        "Direct JS call and node visit limits can only tighten",
+        "Direct counter limits can only tighten",
       );
     }
     const path = resolve(dirname(destination), `.host-counters-baseline-${process.pid}.json`);
@@ -130,7 +130,7 @@ if (command === "gate-direct") {
     const previous = read(resolve(root, "benchmarks", journeyCapsName));
     assert.ok(
       printJourneyComparison(previous, direct),
-      "Direct JS call and node visit limits can only tighten",
+      "Direct journey counter limits can only tighten",
     );
     save(journeyCapsName, journeyCapsFromReport(direct));
   } else if (values.journeys && command === "check" && !values.engine) {

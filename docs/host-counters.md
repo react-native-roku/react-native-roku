@@ -101,13 +101,16 @@ The fixed-clock reports include the per-phase deadlines alongside the raw
 counters. The earlier planned and direct recordings remain in
 `benchmarks/host-counters-reference-journeys-baseline.json`.
 
-Run `pnpm perf:counters gate-direct` to check the recorded JS function entries
-and node visits for both direct workload sets. `check:fast` runs this gate
+Run `pnpm perf:counters gate-direct` to cap JS calls, first JS function entries,
+node visits, Yoga calculations, native field writes and native node creates
+for both direct workload sets. `check:fast` runs this gate
 alongside the planned gate. The TV Reference gate checks each phase and the sum
 of all phases independently against
 `benchmarks/host-counters-reference-journey-caps.json`. Use
 `pnpm perf:counters update --journeys --reason="Describe the improvement"`
-to tighten that file against a new direct recording on the same clock.
+to tighten that file against a new direct recording on the same clock. Use
+`pnpm perf:counters update --engine=direct --reason="Describe the improvement"`
+to tighten the standalone direct baseline.
 
 ## Read a failure
 
