@@ -992,6 +992,7 @@ export class DirectScene {
     // Releasing a held press can run user code and synchronously render again.
     // The new commit must begin with empty work lists and the current placements.
     afterPublication?.();
+    this.options.textRaster?.resumeQueued?.();
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       performanceTrace(this.port).checkpoint("commit");
   }

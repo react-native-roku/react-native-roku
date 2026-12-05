@@ -2,6 +2,7 @@ import { createElement as h, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SystemLabelSize } from "../layout/textLayout";
+import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
@@ -323,3 +324,119 @@ it("applies a resolved system font fit only after its screen is visible", async 
     root.unmount();
   }
 });
+
+it.each([false, true])(
+  "admits raster jobs for the visible screen and resumes Home on Back (precedence: %s)",
+  async (prioritizeVisible) => {
+    const port = new RecordingSceneGraph();
+    const started: string[] = [];
+    const drawMs = 160;
+    let elapsed = 0;
+    let finish: (() => void) | undefined;
+    let tail = Promise.resolve();
+    const raster = new TextRasterCache(
+      {
+        draw(specs, name) {
+          const job = tail.then(
+            () =>
+              new Promise<string>((resolve) => {
+                started.push(specs[0].commands[0].text);
+                finish = () => resolve(`tmp:/${name}`);
+              }),
+          );
+          tail = job.then(() => undefined);
+          return job;
+        },
+        async mask() {
+          throw Error("Expected native text drawing");
+        },
+        async write() {
+          throw Error("Expected native text drawing");
+        },
+        async delete() {},
+        dispose() {
+          finish?.();
+        },
+      },
+      undefined,
+      undefined,
+      prioritizeVisible,
+    );
+    const acquisitions = vi.spyOn(raster, "acquire");
+    const scene = new DirectScene(port, {
+      viewport: { width: 400, height: 250 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 16, width: (value) => value.length * 8 }),
+      },
+      textRaster: raster,
+    });
+    const root = createDirectReconciler(scene);
+    const label = (text: string, key = text) =>
+      h("poster", { key, layout: { textRaster: true, style: { width: 320, height: 30 } } }, text);
+    const render = (open: boolean) =>
+      root.render(
+        h(
+          "group",
+          null,
+          h(
+            "group",
+            { key: "home", layout: { style: { display: open ? "none" : "flex" } } },
+            label("In flight"),
+            label("Home next"),
+            label("Shared"),
+          ),
+          open && h("group", { key: "detail" }, label("Shared"), label("Detail")),
+        ),
+      );
+    const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+    const reply = async () => {
+      expect(finish).toBeTypeOf("function");
+      const current = finish!;
+      finish = undefined;
+      elapsed += drawMs;
+      current();
+      await turn();
+    };
+    try {
+      render(false);
+      await turn();
+      expect(started).toEqual(["In flight"]);
+      render(true);
+      await turn();
+      expect(acquisitions).toHaveBeenCalledTimes(5);
+      // Detail's shared label joins the already pending Home entry.
+      expect(raster.diagnostics().entries).toBe(4);
+      expect(raster.diagnostics().bytes).toBe(200_192);
+      expect(started).toEqual(["In flight"]);
+      await reply();
+      if (!prioritizeVisible) await reply();
+      expect(started.at(-1)).toBe("Shared");
+      await reply();
+      expect(started.at(-1)).toBe("Detail");
+      await reply();
+      expect(started).toEqual(
+        prioritizeVisible
+          ? ["In flight", "Shared", "Detail"]
+          : ["In flight", "Home next", "Shared", "Detail"],
+      );
+      expect(raster.diagnostics().pending).toBe(prioritizeVisible ? 1 : 0);
+      expect(elapsed).toBe((prioritizeVisible ? 3 : 4) * drawMs);
+      const backAt = elapsed;
+      render(false);
+      await turn();
+      if (prioritizeVisible) {
+        expect(started).toEqual(["In flight", "Shared", "Detail", "Home next"]);
+        await reply();
+      }
+      expect(raster.diagnostics().pending).toBe(0);
+      expect(elapsed - backAt).toBe(prioritizeVisible ? drawMs : 0);
+      expect(
+        port.root.children[0].children[0].children.every((node) => node.fields.rnrBitmap),
+      ).toBe(true);
+    } finally {
+      root.unmount();
+      raster.dispose();
+    }
+  },
+);

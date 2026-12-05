@@ -341,7 +341,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           options.fonts.assets,
           rasterNamespace,
         );
-        textRaster = new TextRasterCache(rasterTransport, undefined, textureBounds);
+        textRaster = new TextRasterCache(
+          rasterTransport,
+          undefined,
+          textureBounds,
+          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__,
+        );
         const fontImages = createFontImages(text, (specs, name) =>
           rasterTransport.draw(specs, name),
         );

@@ -363,3 +363,49 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
     cache.dispose();
   }
 });
+
+it("releases covered reservations that become obsolete or are disposed before issuing", async () => {
+  const write = vi.fn(async () => "tmp:/queued.png");
+  const cache = new TextRasterCache(
+    {
+      async mask() {
+        throw Error("Expected a pixel request");
+      },
+      write,
+      async delete() {},
+      dispose() {},
+    },
+    4,
+    undefined,
+    true,
+  );
+  let obsolete = false;
+  const first = cache.acquirePixels({
+    key: "first",
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array(4),
+    priority: () => (obsolete ? "obsolete" : "covered"),
+  });
+  const retired = expect(first).rejects.toThrow("no longer has an owner");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(cache.diagnostics()).toMatchObject({ bytes: 4, pending: 1 });
+  expect(write).not.toHaveBeenCalled();
+
+  obsolete = true;
+  cache.resumeQueued?.();
+  await retired;
+  expect(cache.diagnostics()).toEqual({ bytes: 0, entries: 0, leased: 0, pending: 0 });
+  const second = cache.acquirePixels({
+    key: "second",
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array(4),
+    priority: () => "covered",
+  });
+  const disposed = expect(second).rejects.toThrow("resources have retired");
+  cache.dispose();
+  await disposed;
+  expect(write).not.toHaveBeenCalled();
+  expect(cache.diagnostics().entries).toBe(0);
+});
