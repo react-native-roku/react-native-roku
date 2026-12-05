@@ -89,8 +89,11 @@ interface YogaLibrary {
   MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
 }
 
+// The vendored allocator grows the arena and refreshes its views on demand.
+export const initialYogaArenaBytes = 2 * 1024 * 1024;
+
 startupMark("yoga-load-start");
-const lib = loadYoga() as unknown as YogaLibrary;
+const lib = loadYoga({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as YogaLibrary;
 startupMark("yoga-load-end");
 
 /** Sets a node's measure function through an embind callback, which Yoga owns. */
