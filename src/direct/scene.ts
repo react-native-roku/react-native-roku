@@ -64,6 +64,12 @@ const rasterPaintKeys = [
   "textShadowOffset",
   "textShadowRadius",
 ];
+// Yoga retains the measure callback across commits. Give it only its own label.
+function labelMeasure(scene: DirectScene, node: Element) {
+  return (width?: number) =>
+    measureLabel(node, (node.displayTextPath && scene.displayForText(node)) || scene.text, width);
+}
+
 export class DirectScene {
   readonly layout: DirectLayout;
   readonly root: Element;
@@ -871,13 +877,7 @@ export class DirectScene {
         if (this.display && node.layout.fixedSize) {
           if (node.layout.measure) this.layout.clearMeasure(node.layout);
         } else if (!node.layout.measure) {
-          this.layout.setMeasure(node.layout, (width) =>
-            measureLabel(
-              node,
-              (node.displayTextPath && this.displayForText(node)) || this.text,
-              width,
-            ),
-          );
+          this.layout.setMeasure(node.layout, labelMeasure(this, node));
         } else if (node.flags & TEXT && !node.layout.fixedSize) {
           // A fixed Label keeps its Yoga box when the text changes. Fields
           // measure the new text against that box in this same commit.

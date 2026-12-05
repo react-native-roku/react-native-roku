@@ -21,6 +21,15 @@ interface SharedFont {
 
 const drawingFontRetryDelay = [16, 32, 64, 128];
 
+// The SDK keeps this observer as long as the shared font is in use.
+function drawingFontInvalidation(shared: Map<string, SharedFont>, font: SharedFont) {
+  return () => {
+    if (shared.get(font.key) !== font) return;
+    shared.delete(font.key);
+    for (const label of font.labels) label.scene.invalidateDrawingFont(label);
+  };
+}
+
 function estimated(size: number): TextMetrics {
   return {
     lineHeight: size * 1.25,
@@ -126,11 +135,10 @@ export class DirectFonts implements TextMetricProvider {
         if (!font.configured) {
           port.set(ref, "uri", font.uri);
           port.set(ref, "size", font.size);
-          font.releaseObservation = this.source.observeLabelFont?.(ref, () => {
-            if (this.shared.get(font.key) !== font) return;
-            this.shared.delete(font.key);
-            for (const label of font.labels) label.scene.invalidateDrawingFont(label);
-          });
+          font.releaseObservation = this.source.observeLabelFont?.(
+            ref,
+            drawingFontInvalidation(this.shared, font),
+          );
           font.configured = true;
         }
         this.port.set(node.ref!, "font", ref);
