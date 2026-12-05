@@ -8,6 +8,7 @@ const steps = [
   { width: 462, lines: 1, child: false },
   { width: 462, lines: 1, child: true },
   { width: 462, lines: 1, child: true },
+  { width: 462.125, lines: 1, child: true },
 ] as const;
 
 const paragraph = "Read panel width.\nLimit to one line.\nAdd the blue child.";

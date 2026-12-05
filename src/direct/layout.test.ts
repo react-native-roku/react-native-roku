@@ -6,6 +6,7 @@ import {
   type LayoutStyle,
 } from "../layout/flexLayout";
 import { DirectLayout, type LayoutNode } from "./layout";
+import Yoga, { setMeasureFunc } from "../layout/yoga";
 
 const viewport = { width: 640, height: 360 };
 const measure = (text: string, width?: number) => {
@@ -77,6 +78,62 @@ function fixture() {
   }
   return { engine, create, root, insert, remove, style, verify };
 }
+
+it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale) => {
+  const direct = new DirectLayout(viewport, scale);
+  const group = direct.create();
+  const label = direct.create();
+  direct.insert(direct.root, group, 0);
+  direct.insert(group, label, 0);
+  direct.updateStyle(label, { marginLeft: 3.2, marginTop: -0.2 });
+  direct.setMeasure(label, () => ({ width: 35.34, height: 11.72 }));
+
+  const config = Yoga.Config.create();
+  config.setPointScaleFactor(scale);
+  const nativeRoot = Yoga.Node.createWithConfig(config);
+  const nativeGroup = Yoga.Node.createWithConfig(config);
+  const nativeLabel = Yoga.Node.createWithConfig(config);
+  nativeRoot.setWidth(viewport.width);
+  nativeRoot.setHeight(viewport.height);
+  nativeRoot.insertChild(nativeGroup, 0);
+  nativeGroup.insertChild(nativeLabel, 0);
+  nativeLabel.setMargin(Yoga.EDGE_LEFT, 3.2);
+  nativeLabel.setMargin(Yoga.EDGE_TOP, -0.2);
+  setMeasureFunc(nativeLabel, () => ({ width: 35.34, height: 11.72 }));
+  try {
+    // Alter the ancestor's subpixel phase while the measured child's inputs stay fixed.
+    for (const left of [-1.78, -0.32, 0, 0.12, 0.51, 1.24, 1.96, 3.3]) {
+      direct.updateStyle(group, {
+        alignItems: "flex-start",
+        width: 82.75,
+        height: 38.45,
+        left,
+      });
+      nativeGroup.setAlignItems(Yoga.ALIGN_FLEX_START);
+      nativeGroup.setWidth(82.75);
+      nativeGroup.setHeight(38.45);
+      nativeGroup.setPosition(Yoga.EDGE_LEFT, left);
+      direct.calculate();
+      nativeRoot.calculateLayout(viewport.width, viewport.height, Yoga.DIRECTION_LTR);
+      for (const [actual, expected] of [
+        [group, nativeGroup],
+        [label, nativeLabel],
+      ] as const) {
+        const { left: x, top: y, width, height } = expected.getComputedLayout();
+        expect(actual.rect).toEqual({ x, y, width, height });
+      }
+      expect(label.logicalRect?.width).toBeCloseTo(35.34);
+    }
+  } finally {
+    nativeGroup.removeChild(nativeLabel);
+    nativeRoot.removeChild(nativeGroup);
+    Yoga.Node.destroy(nativeLabel);
+    Yoga.Node.destroy(nativeGroup);
+    Yoga.Node.destroy(nativeRoot);
+    Yoga.Config.destroy(config);
+    direct.dispose();
+  }
+});
 
 describe("direct layout", () => {
   it("matches a fresh full layout and reports changed rectangles after each random mutation", () => {

@@ -14,6 +14,9 @@ export class LayoutNode {
   style = empty;
   readonly appliedStyle: Record<string, unknown> = Object.create(null);
   rect?: LayoutRect;
+  logicalRect?: LayoutRect;
+  absoluteX = 0;
+  absoluteY = 0;
   dirty = true;
   hidden = false;
   ownerStyleChanged = false;
@@ -122,11 +125,15 @@ export class DirectLayout {
   baselineSolves = 0;
   private baselines?: BaselineScopes;
   measures = 0;
+  private readonly paintScale: number;
   constructor(
     private viewport: { width: number; height: number },
     pointScaleFactor = 0,
   ) {
-    this.config.setPointScaleFactor(pointScaleFactor);
+    // Keep Yoga's logical edges for layout events. Apply its physical grid
+    // when reading the paint rectangle instead of rounding away that data.
+    this.paintScale = pointScaleFactor ? Math.fround(pointScaleFactor) : 0;
+    this.config.setPointScaleFactor(0);
     this.root = this.create();
     this.setViewport(viewport);
   }
@@ -351,20 +358,38 @@ export class DirectLayout {
     return this.moved;
   }
 
-  private read(node: LayoutNode, ownerChanged: boolean) {
+  private read(node: LayoutNode, ownerChanged: boolean, parentX = 0, parentY = 0) {
     this.visits++;
-    const {
+    let {
       left: x,
       top: y,
       width,
       height,
     } = node.hidden ? hiddenBox : node.yoga.getComputedLayout();
+    let logicalChanged = false;
+    let logicalSizeChanged = false;
+    let originChanged = false;
+    if (this.paintScale) {
+      const prior = node.logicalRect;
+      logicalSizeChanged = !prior || prior.width !== width || prior.height !== height;
+      logicalChanged = logicalSizeChanged || prior!.x !== x || prior!.y !== y;
+      if (logicalChanged) node.logicalRect = { x, y, width, height };
+      const absoluteX = parentX + x;
+      const absoluteY = parentY + y;
+      originChanged = node.absoluteX !== absoluteX || node.absoluteY !== absoluteY;
+      node.absoluteX = absoluteX;
+      node.absoluteY = absoluteY;
+      const text = node.measure !== undefined;
+      width = paintExtent(absoluteX, width, this.paintScale, text);
+      height = paintExtent(absoluteY, height, this.paintScale, text);
+      x = paintEdge(x, this.paintScale, text ? -1 : 0);
+      y = paintEdge(y, this.paintScale, text ? -1 : 0);
+    }
     const prev = node.rect;
     const resized = !prev || prev.width !== width || prev.height !== height;
-    if (resized || prev.x !== x || prev.y !== y) {
-      node.rect = { x, y, width, height };
-      this.moved.push(node);
-    }
+    const paintChanged = resized || prev!.x !== x || prev!.y !== y;
+    if (paintChanged) node.rect = { x, y, width, height };
+    if (paintChanged || logicalChanged) this.moved.push(node);
     // Yoga 2 can resolve a grandchild's percentage offset against constraints
     // from above an unchanged-size child (notably a wrapping/reversing row).
     // Background solves may visit this placeholder; keep edits on the detached real subtree.
@@ -379,11 +404,17 @@ export class DirectLayout {
       frozen.rect.width === width &&
       frozen.rect.height === height;
     node.frozen = undefined;
-    const ownChanged = (resized && !restored) || node.ownerStyleChanged;
+    const ownChanged = ((resized || logicalSizeChanged) && !restored) || node.ownerStyleChanged;
     node.ownerStyleChanged = false;
-    if (ownChanged || node.dirty || (ownerChanged && node.percentageChildren > 0)) {
+    if (
+      ownChanged ||
+      node.dirty ||
+      originChanged ||
+      (ownerChanged && node.percentageChildren > 0)
+    ) {
       node.dirty = false;
-      for (const child of node.children) this.read(child, ownChanged);
+      for (const child of node.children)
+        this.read(child, ownChanged, node.absoluteX, node.absoluteY);
     }
   }
   destroy(node: LayoutNode) {
@@ -408,4 +439,28 @@ export class DirectLayout {
     this.baselines = undefined;
     Yoga.Config.destroy(this.config);
   }
+}
+
+// Match the Yoga 2 physical edge policy. Measured leaves round toward the
+// outside of fractional text bounds, including when an origin is negative.
+const pixelEpsilon = 0.0001;
+
+function paintEdge(value: number, scale: number, direction: -1 | 0 | 1) {
+  const pixels = value * scale;
+  const floor = Math.floor(pixels);
+  const remainder = pixels - floor;
+  const roundUp =
+    remainder > 1 - pixelEpsilon ||
+    (remainder >= pixelEpsilon &&
+      (direction === 1 || (direction === 0 && remainder > 0.5 - pixelEpsilon)));
+  return Math.fround((floor + Number(roundUp)) / scale);
+}
+
+function paintExtent(origin: number, size: number, scale: number, text: boolean) {
+  const fraction = (size * scale) % 1;
+  const partial = fraction >= pixelEpsilon && fraction <= 1 - pixelEpsilon;
+  return Math.fround(
+    paintEdge(origin + size, scale, text ? (partial ? 1 : -1) : 0) -
+      paintEdge(origin, scale, text ? -1 : 0),
+  );
 }
