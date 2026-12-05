@@ -1,4 +1,4 @@
-import type { DomNode, TmArrayRef, TmValue } from "@roku-sdk/interfaces";
+import type { DomNode, TmObjectRef, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
 import {
@@ -210,17 +210,17 @@ export class SdkSceneGraph implements SceneGraphPort {
     // Solid's object conversion doesn't serialize node refs in nested values.
     // Send both native refs together, independent of deferred SDK insertion.
     const data = roku.StructuredDataApi;
-    const packet = data.createArray() as TmArrayRef;
-    data.appendNodeRef(packet, bitmap.poster.r);
-    data.appendNodeRef(packet, bitmap.label.r);
-    data.appendString(packet, uri);
+    const packet = data.createObject() as TmObjectRef;
+    data.insertNodeRef(packet, "poster", bitmap.poster.r);
+    data.insertNodeRef(packet, "label", bitmap.label.r);
+    data.insertString(packet, "uri", uri);
     if (uri) {
-      data.appendFloat(packet, image?.width ?? 0);
-      data.appendFloat(packet, image?.height ?? 0);
-      data.appendFloat(packet, image?.x ?? 0);
-      data.appendFloat(packet, image?.y ?? 0);
+      data.insertFloat(packet, "width", image?.width ?? 0);
+      data.insertFloat(packet, "height", image?.height ?? 0);
+      data.insertFloat(packet, "x", image?.x ?? 0);
+      data.insertFloat(packet, "y", image?.y ?? 0);
     }
-    roku.TreeManipulationApi.setNodePropArray(
+    roku.TreeManipulationApi.setNodePropObject(
       bitmapAnchor,
       this.focusControl!.r,
       roku.InternStringApi.internString("bitmapLabelPresentation"),

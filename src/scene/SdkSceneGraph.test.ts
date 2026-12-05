@@ -62,6 +62,7 @@ const tree: TreeManipulationApi = {
   setNodePropFloat: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropString: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropNodeRef: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropObject: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropArray: (_anchor, node, field, value) => recordField(node, field, value),
   registerFieldChangeHandler(anchor, node, field) {
     native.calls.push(`observe ${name(field)}`);
@@ -141,32 +142,29 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
         loadDisplayMode: "scaleToFill",
         visible: false,
       });
-      expect(fieldsOf(control).bitmapLabelPresentation).toEqual([
-        poster.r,
-        fallback.r,
-        image.uri,
-        48,
-        19,
-        -1,
-        -2,
-      ]);
+      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+        poster: poster.r,
+        label: fallback.r,
+        ...image,
+      });
       const other = port.native(second);
       port.set(second, "rnrBitmap", { ...image, uri: "tmp:/contents.png" });
-      expect(fieldsOf(control).bitmapLabelPresentation).toEqual([
-        other.c![1].r,
-        other.c![0].r,
-        "tmp:/contents.png",
-        48,
-        19,
-        -1,
-        -2,
-      ]);
+      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+        poster: other.c![1].r,
+        label: other.c![0].r,
+        ...image,
+        uri: "tmp:/contents.png",
+      });
     });
     await settle();
     expect(native.calls).toEqual(["start", "end"]);
     const poster = owner.c![1];
     port.set(first, "rnrBitmap", {});
-    expect(fieldsOf(control).bitmapLabelPresentation).toEqual([poster.r, fallback.r, ""]);
+    expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+      poster: poster.r,
+      label: fallback.r,
+      uri: "",
+    });
     port.set(first, "rnrBitmap", { ...image, uri: "tmp:/revised.png" });
     expect(owner.c).toEqual([fallback, poster]);
     port.remove(port.root, first);
@@ -228,15 +226,15 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
         const owner = port.native(port.root).c![0];
         if (direct) {
           expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
-          expect(fieldsOf(control).bitmapLabelPresentation).toEqual([
-            owner.c![1].r,
-            owner.c![0].r,
-            "tmp:/tracked.png",
-            120,
-            26,
-            -3,
-            -3,
-          ]);
+          expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+            poster: owner.c![1].r,
+            label: owner.c![0].r,
+            uri: "tmp:/tracked.png",
+            width: 120,
+            height: 26,
+            x: -3,
+            y: -3,
+          });
         } else {
           expect(owner.t).toBe("poster");
           expect(fieldsOf(owner).uri).toBe("tmp:/tracked.png");
