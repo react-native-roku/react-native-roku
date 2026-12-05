@@ -192,7 +192,11 @@ export class DirectScene {
     const display = this.display;
     if (!node.displayTextPath) return display;
     const density = displayTextDensity(node);
-    if (density === (display?.density ?? 1)) return display;
+    if (
+      density === (display?.density ?? 1) ||
+      (!this.options.uiResolution && this.options.text.usesSystemFont?.())
+    )
+      return display;
     return node.displayTextMetrics?.density === density
       ? node.displayTextMetrics
       : (node.displayTextMetrics = Object.assign(displayText(this.fonts, density), {

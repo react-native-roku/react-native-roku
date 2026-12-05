@@ -6,6 +6,7 @@ import {
   type Affine,
 } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
+import type { LayoutRect } from "../layout/flexLayout";
 import { displayDensity, snapDisplayFrame } from "../react-native/root/displayGeometry";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { FIELDS, type Element } from "./node";
@@ -102,73 +103,52 @@ export function setScaledLabelClip(node: Element, active: boolean) {
   }
 }
 
-function nearEdge(rounded: number, pixel: number, first: unknown, second?: number) {
-  for (const candidate of [first, second])
-    if (typeof candidate === "number" && candidate > 0 && Math.abs(rounded - candidate) < pixel)
-      return candidate;
-  return rounded;
+function transformAt(node: Element, rect: LayoutRect) {
+  const fields = styleTransformFields(node.style, rect) ?? { translation: [rect.x, rect.y] };
+  const scroll = node.props.layout?.scrollTranslation;
+  if (node.scrollByYoga || !scroll || (!scroll[0] && !scroll[1])) return fields;
+  const [x, y] = fields.translation as number[];
+  return Object.assign({}, fields, {
+    translation: [
+      x + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),
+      y + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
+    ],
+  });
 }
 
-/** Keep a Label's clip to the output-pixel edges after its ancestor scales it. */
+/** Snap the authored edges, then offset the Label from its painted parent. */
 export function snapScaledLabelClip(node: Element, fields: Record<string, SceneValue>) {
   const resolution = node.scene.displayResolution!;
   const path = node.displayTextPath!;
-  let parent = identityAffine;
+  let logicalParent = identityAffine;
+  let paintedParent = identityAffine;
   for (let i = path.length - 1; i >= 1; i--) {
     const ancestor = path[i];
-    const rect = ancestor.rect;
-    if (!rect) continue;
-    let local = styleTransformFields(ancestor.style, rect) ?? { translation: [rect.x, rect.y] };
-    const scroll = ancestor.props.layout?.scrollTranslation;
-    if (!ancestor.scrollByYoga && scroll && (scroll[0] || scroll[1])) {
-      const [x, y] = local.translation as number[];
-      local = Object.assign({}, local, {
-        translation: [
-          x + (Math.fround(rect.x + Math.fround(scroll[0])) - rect.x),
-          y + (Math.fround(rect.y + Math.fround(scroll[1])) - rect.y),
-        ],
-      });
-    }
-    parent = sceneWorld(parent, local);
+    const paintedRect = ancestor.rect;
+    if (!paintedRect) continue;
+    const logicalRect = ancestor.layout?.logicalRect ?? paintedRect;
+    const paintedFields = transformAt(ancestor, paintedRect);
+    const logicalFields =
+      logicalRect === paintedRect ? paintedFields : transformAt(ancestor, logicalRect);
+    logicalParent = sceneWorld(logicalParent, logicalFields);
+    paintedParent = sceneWorld(paintedParent, paintedFields);
   }
-  const logical = sceneWorld(parent, fields);
+  const rect = node.layout?.logicalRect ?? node.rect!;
+  const logical = sceneWorld(logicalParent, transformAt(node, rect));
   if (
     logical[1] !== 0 ||
     logical[2] !== 0 ||
     logical[0] <= 0 ||
     logical[3] <= 0 ||
-    parent[1] !== 0 ||
-    parent[2] !== 0 ||
-    parent[0] <= 0 ||
-    parent[3] <= 0
+    paintedParent[1] !== 0 ||
+    paintedParent[2] !== 0 ||
+    paintedParent[0] <= 0 ||
+    paintedParent[3] <= 0
   )
     return;
-  const rect = node.rect!;
-  const metrics = node.measured?.layout;
-  const widthHint =
-    node.style.alignSelf && node.style.alignSelf !== "stretch"
-      ? metrics?.width
-      : (node.layoutTextWidth ?? metrics?.width);
-  const pixel = 1 / resolution.scale;
-  const explicitWidth =
-    node.layout?.fixedSize && node.style.minWidth == null && node.style.maxWidth == null
-      ? node.style.width
-      : undefined;
-  const explicitHeight =
-    node.layout?.fixedSize && node.style.minHeight == null && node.style.maxHeight == null
-      ? node.style.height
-      : undefined;
-  const width = nearEdge(rect.width, pixel, explicitWidth, widthHint);
-  const height = nearEdge(rect.height, pixel, explicitHeight, metrics?.height);
-  fields.width = width;
-  fields.height = height;
-  fields.clippingRect = [0, 0, width, height];
-  snapDisplayFrame(
-    logical,
-    logical,
-    parent,
-    { x: rect.x, y: rect.y, width, height },
-    resolution,
-    fields,
-  );
+  const actual = sceneWorld(paintedParent, fields);
+  fields.width = rect.width;
+  fields.height = rect.height;
+  fields.clippingRect = [0, 0, rect.width, rect.height];
+  snapDisplayFrame(logical, actual, paintedParent, rect, resolution, fields);
 }

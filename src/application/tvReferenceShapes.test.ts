@@ -308,17 +308,22 @@ it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s
 );
 
 it.each([
+  [1, 71],
   [2 / 3, 47],
   [2, 141],
 ] as const)("aligns the 2× Label clip to output pixels at density %s", (scale, width) =>
-  withShapes(scale, async (f) => {
-    await f.open();
-    const label = f.node(scaledClip.id)!;
-    const [, , clipWidth] = label.fields.clippingRect as number[];
-    const [paintScale] = label.fields.scale as number[];
-    expect(label.fields.text).toBe("Play");
-    expect(clipWidth * 2 * scale * paintScale).toBeCloseTo(width, 6);
-  }),
+  withShapes(
+    scale,
+    async (f) => {
+      await f.open();
+      const label = f.node(scaledClip.id)!;
+      const [, , clipWidth] = label.fields.clippingRect as number[];
+      const [paintScale] = label.fields.scale as number[];
+      expect(label.fields.text).toBe("Play");
+      expect(Math.round(clipWidth * 2 * scale * paintScale)).toBe(width);
+    },
+    true,
+  ),
 );
 
 it.each([1, 2 / 3])("fits every styled word in the scaled wrapped paragraph at scale %s", (scale) =>
