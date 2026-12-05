@@ -20,6 +20,8 @@ interface SharedFont {
 }
 
 const drawingFontRetryDelay = [16, 32, 64, 128];
+// Reuse drawing faces across screen mounts. Active faces do not count toward the idle limit.
+const maximumIdleDrawingFonts = 24;
 
 // The SDK keeps this observer as long as the shared font is in use.
 function drawingFontInvalidation(shared: Map<string, SharedFont>, font: SharedFont) {
@@ -115,7 +117,9 @@ export class DirectFonts implements TextMetricProvider {
       this.unused.add(font);
     }
     node.wantedFont = font;
-    return font.loadingFallback ?? font.ref;
+    // Resolve an idle face at issue time, like a new face. The field diff
+    // does not need a cached native reference until a label owns it again.
+    return font.loadingFallback ?? (this.unused.has(font) ? undefined : font.ref);
   }
 
   fitDrawingLabel(node: Element, value: string, logicalWidth: number, physicalWidth: number) {
@@ -243,8 +247,19 @@ export class DirectFonts implements TextMetricProvider {
     }
   }
 
-  releaseUnused() {
+  releaseUnused(dispose = false) {
     for (const font of this.unused) {
+      if (
+        !dispose &&
+        !this.drawingFallback &&
+        this.unused.size <= maximumIdleDrawingFonts &&
+        font.attached &&
+        font.configured &&
+        !font.loadingFallback &&
+        font.retryTimer === undefined &&
+        this.shared.get(font.key) === font
+      )
+        continue;
       if (font.ref) {
         if (!font.attached) this.port.insert(this.port.root, font.ref);
         this.port.remove(this.port.root, font.ref);
@@ -255,6 +270,12 @@ export class DirectFonts implements TextMetricProvider {
       if (this.shared.get(font.key) === font) this.shared.delete(font.key);
       this.unused.delete(font);
     }
+  }
+
+  dispose() {
+    if (!this.shared.size && !this.unused.size) return;
+    for (const font of this.shared.values()) this.unused.add(font);
+    this.port.batch(() => this.releaseUnused(true));
   }
 }
 export type { SharedFont };

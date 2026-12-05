@@ -68,7 +68,7 @@ it("refreshes a custom font's measurements and drawing handle without changing R
   }
 });
 
-it("measures from selected physical tables and shares an immediately paintable font until its last label leaves", () => {
+it("measures from selected physical tables and retains an immediately paintable font across screen mounts", () => {
   const port = new RecordingSceneGraph();
   const never = vi.fn((): never => {
     throw Error("Native measurement requested");
@@ -93,18 +93,90 @@ it("measures from selected physical tables and shares an immediately paintable f
   const [a, b] = port.root.children.find((n) => n.type === "group")!.children;
   expect(a.fields.width).toBe(30);
   expect(a.fields.font).toBe(b.fields.font);
-  let fonts = port.root.children.filter((n) => n.type === "font");
+  const fonts = port.root.children.filter((n) => n.type === "font");
   expect(fonts).toHaveLength(1);
   expect(fonts[0].fields).toMatchObject({ uri: "pkg:/B.ttf", size: 20 });
   expect(never).not.toHaveBeenCalled();
   root.render(h("group", null, label("b", "new", style)));
   expect(port.root.children).toContain(fonts[0]);
   root.render(h("group", null, label("b", "new", { ...style, fontSize: 10 })));
-  expect(port.root.children).not.toContain(fonts[0]);
-  fonts = port.root.children.filter((n) => n.type === "font");
-  expect(fonts).toHaveLength(1);
-  expect(fonts[0].fields.size).toBe(10);
+  const sizes = () => port.root.children.filter((n) => n.type === "font").map((n) => n.fields.size);
+  expect(sizes()).toEqual([20, 10]);
+  root.render(h("group", null, label("again", "remount", style)));
+  const [remounted] = port.root.children.find((n) => n.type === "group")!.children;
+  expect(remounted.fields.font).toBe(a.fields.font);
+  expect(sizes()).toEqual([20, 10]);
   root.unmount();
+  expect(port.root.children).toHaveLength(0);
+});
+
+it("does not reuse an invalidated idle font and releases both observations", () => {
+  const port = new RecordingSceneGraph();
+  const observers = new Set<() => void>();
+  const source: TextMetricProvider = {
+    prepare() {},
+    metrics: () => ({ lineHeight: 20, width: () => 10 }),
+    fontAsset: () => "pkg:/R.ttf",
+    fontFamily: () => "Regular",
+    observeLabelFont(_font, invalidate) {
+      observers.add(invalidate);
+      return () => observers.delete(invalidate);
+    },
+  };
+  const root = createDirectReconciler(
+    new DirectScene(port, { viewport, text: source, packagedFontMetrics: { Regular: face } }),
+  );
+  const fonts = () => port.root.children.filter((node) => node.type === "font");
+  try {
+    root.render(label("a", "a", { fontSize: 20 }));
+    const first = fonts()[0];
+    root.render(null);
+    expect(fonts()).toEqual([first]);
+    expect(observers.size).toBe(1);
+    for (const invalidate of observers) invalidate();
+
+    root.render(label("b", "b", { fontSize: 20 }));
+    expect(fonts()).toHaveLength(1);
+    expect(fonts()[0]).not.toBe(first);
+    expect(observers.size).toBe(1);
+  } finally {
+    root.unmount();
+  }
+  expect(fonts()).toEqual([]);
+  expect(observers.size).toBe(0);
+});
+
+it("evicts the oldest idle drawing faces without removing a live face", () => {
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, {
+    viewport,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: () => 10 }),
+      fontAsset: () => "pkg:/R.ttf",
+      fontFamily: () => "Regular",
+    },
+    packagedFontMetrics: { Regular: face },
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    for (let size = 10; size <= 36; size++) {
+      root.render(
+        h(
+          "group",
+          null,
+          label("live", "live", { fontSize: 8 }),
+          label("current", "new", { fontSize: size }),
+        ),
+      );
+    }
+    const sizes = port.root.children
+      .filter((node) => node.type === "font")
+      .map((node) => node.fields.size);
+    expect(sizes).toEqual([8, ...Array.from({ length: 25 }, (_, i) => i + 12)]);
+  } finally {
+    root.unmount();
+  }
   expect(port.root.children).toHaveLength(0);
 });
 
