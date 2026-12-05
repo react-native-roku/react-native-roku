@@ -39,6 +39,7 @@ interface PlacementState {
   nearestID?: string;
   placement?: NativePlacement;
   delivered?: LayoutRect;
+  callbackRect?: LayoutRect;
 }
 export interface PlacedElement extends Element {
   publishedPlacement?: PlacementState;
@@ -625,12 +626,20 @@ export class DirectPlacements implements PlacementRegistry {
               height: r.height,
             }
           : r;
-      if (
-        p?.onLayout &&
-        state.local &&
-        (!state.delivered || !sameRect(state.delivered, state.local))
-      )
-        callbacks.push(node);
+      if (p?.onLayout && state.local) {
+        const logical = node.layout?.logicalRect;
+        const rect =
+          logical && scroll && !node.scrollByYoga
+            ? {
+                x: Math.fround(logical.x + Math.fround(scroll[0])),
+                y: Math.fround(logical.y + Math.fround(scroll[1])),
+                width: logical.width,
+                height: logical.height,
+              }
+            : (logical ?? state.local);
+        state.callbackRect = rect;
+        if (!state.delivered || !sameRect(state.delivered, rect)) callbacks.push(node);
+      }
     }
     return callbacks;
   }
@@ -638,7 +647,7 @@ export class DirectPlacements implements PlacementRegistry {
     for (const node of nodes) {
       if (!node.attached) continue;
       const state = this.resolve(node),
-        rect = state.local,
+        rect = state.callbackRect,
         callback = node.props.layout?.onLayout;
       if (
         !rect ||

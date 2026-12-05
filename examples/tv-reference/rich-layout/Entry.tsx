@@ -4,14 +4,14 @@ import { colors } from "../src/theme";
 
 const steps = [
   { width: 360, lines: 0, child: false },
-  { width: 460, lines: 0, child: false },
-  { width: 460, lines: 1, child: false },
-  { width: 460, lines: 1, child: true },
-  { width: 460, lines: 1, child: true },
+  { width: 462, lines: 0, child: false },
+  { width: 462, lines: 1, child: false },
+  { width: 462, lines: 1, child: true },
+  { width: 462, lines: 1, child: true },
+  { width: 462.125, lines: 1, child: true },
 ] as const;
 
-const paragraph =
-  "This paragraph wraps across the panel. The layout observer measures the whole panel, including any new child.";
+const paragraph = "Read panel width.\nLimit to one line.\nAdd the blue child.";
 const text = { color: colors.text, fontSize: 26 };
 
 export default function RichLayout() {
@@ -52,10 +52,10 @@ export default function RichLayout() {
           style={{ position: "absolute", width, height: 1 }}
           onLayout={() => Promise.reject(new Error("Fixture layout observer rejected"))}
         />
-        <Text style={text} numberOfLines={lines}>
+        <Text style={{ ...text, lineHeight: 36 }} numberOfLines={lines}>
           {paragraph}
         </Text>
-        {child && <View style={{ height: 50, backgroundColor: colors.accentFill }} />}
+        {child && <View style={{ height: 54, backgroundColor: colors.accentFill }} />}
       </View>
     </View>
   );

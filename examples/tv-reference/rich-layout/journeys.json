@@ -14,7 +14,9 @@
         { "key": "Select", "expect": "layout:next" },
         { "wait": 500, "expect": "layout:next", "screenshot": "child" },
         { "key": "Select", "expect": "layout:next" },
-        { "wait": 500, "expect": "layout:next", "screenshot": "callback-only" }
+        { "wait": 500, "expect": "layout:next", "screenshot": "callback-only" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "same-pixel-width" }
       ]
     }
   }
