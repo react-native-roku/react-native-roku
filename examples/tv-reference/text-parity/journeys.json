@@ -6,9 +6,103 @@
       "start": "shape:intended",
       "startTimeoutMs": 30000,
       "steps": [
-        { "wait": 10000, "expect": "shape:intended", "screenshot": "tight-labels" },
-        { "key": "Select", "expect": "shape:play", "timeoutMs": 15000 },
-        { "wait": 10000, "expect": "shape:play", "screenshot": "synopsis-credits" }
+        {
+          "wait": 10000,
+          "expect": "shape:intended",
+          "screenshot": "tight-labels"
+        },
+        {
+          "key": "Select",
+          "expect": "shape:play",
+          "timeoutMs": 15000
+        },
+        {
+          "wait": 10000,
+          "expect": "shape:play",
+          "screenshot": "synopsis-credits"
+        }
+      ]
+    },
+    "text-and-layout-parity": {
+      "description": "Capture both text screens and the six layout steps in one install",
+      "start": "shape:intended",
+      "startTimeoutMs": 30000,
+      "steps": [
+        {
+          "wait": 10000,
+          "expect": "shape:intended",
+          "screenshot": "tight-labels"
+        },
+        {
+          "key": "Select",
+          "expect": "shape:play",
+          "timeoutMs": 15000
+        },
+        {
+          "wait": 10000,
+          "expect": "shape:play",
+          "screenshot": "synopsis-credits"
+        },
+        {
+          "key": "Back",
+          "expect": "shape:intended",
+          "timeoutMs": 15000
+        },
+        {
+          "key": "Back",
+          "expect": "layout:next",
+          "timeoutMs": 12000
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "initial"
+        },
+        {
+          "key": "Select",
+          "expect": "layout:next"
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "wider"
+        },
+        {
+          "key": "Select",
+          "expect": "layout:next"
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "one-line"
+        },
+        {
+          "key": "Select",
+          "expect": "layout:next"
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "child"
+        },
+        {
+          "key": "Select",
+          "expect": "layout:next"
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "callback-only"
+        },
+        {
+          "key": "Select",
+          "expect": "layout:next"
+        },
+        {
+          "wait": 500,
+          "expect": "layout:next",
+          "screenshot": "same-pixel-width"
+        }
       ]
     }
   }

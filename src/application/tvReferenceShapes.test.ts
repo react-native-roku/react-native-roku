@@ -1,6 +1,8 @@
 import { createElement as h } from "react";
 import { createRequire } from "node:module";
 import { expect, it, vi } from "vitest";
+import TextParityEntry from "../../examples/tv-reference/text-parity/Entry";
+import textParityJourneys from "../../examples/tv-reference/text-parity/journeys.json";
 import {
   RendererShapes,
   actionLabels,
@@ -45,7 +47,7 @@ class ShapeFontResources extends FontResources {
   }
 }
 
-function mount(scale: number, fullApp = false, sdkDisplay = false) {
+function mount(scale: number, fullApp = false, sdkDisplay = false, includeLayout = false) {
   const keys = new RokuKeySession();
   const scene = new RoutedSceneGraph(
     (event) => keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
@@ -96,7 +98,13 @@ function mount(scale: number, fullApp = false, sdkDisplay = false) {
     {
       webRuntime: "host",
       errorScreen: false,
-      createContent: () => ({ element: fullApp ? h(Entry) : h(RendererShapes, { onExit() {} }) }),
+      createContent: () => ({
+        element: fullApp
+          ? h(Entry)
+          : includeLayout
+            ? h(TextParityEntry)
+            : h(RendererShapes, { onExit() {} }),
+      }),
     },
   );
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
@@ -161,6 +169,47 @@ it("moves Right and Left on the new picker after leaving the renderer shapes", a
     await press("left", "profile:0");
   } finally {
     await f.app.dispose();
+    log.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it("reaches the fractional layout step after the settled text captures on one install", async () => {
+  vi.useFakeTimers();
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const fixture = mount(2 / 3, false, false, true);
+  const route = textParityJourneys.journeys["text-and-layout-parity"];
+  const captions = [
+    "Step 1 · Observed 1 · 360 × 108",
+    "Step 2 · Observed 2 · 462 × 108",
+    "Step 3 · Observed 3 · 462 × 36",
+    "Step 4 · Observed 4 · 462 × 90",
+    "Step 5 · Observed 4 · 462 × 90",
+    "Step 6 · Observed 6 · 462.125 × 90",
+  ];
+  try {
+    await fixture.advance(intendedRowMs + 30);
+    fixture.acknowledge(route.start);
+    let caption = 0;
+    for (const step of route.steps) {
+      if ("key" in step) {
+        const key = step.key === "Back" ? "back" : "OK";
+        fixture.scene.router.press(key);
+        fixture.scene.router.press(key, false);
+        fixture.scene.router.flush();
+      }
+      await fixture.advance(step.wait ?? 30);
+      fixture.scene.router.flush();
+      expect(fixture.scene.router.physical).toBe(fixture.node(step.expect));
+      expect(fixture.app.inputSnapshot().focusedID).toBe(step.expect);
+      if (step.expect === "layout:next" && step.screenshot) {
+        const labels = [...fixture.scene.nodes.values()].map((node) => node.fields.text);
+        expect(labels).toContain(captions[caption++]);
+      }
+    }
+    expect(caption).toBe(captions.length);
+  } finally {
+    await fixture.app.dispose();
     log.mockRestore();
     vi.useRealTimers();
   }
