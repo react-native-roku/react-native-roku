@@ -1,9 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { directionalFocusTarget } from "../react-native/directionalFocus";
 import type { LayoutRect } from "../layout/flexLayout";
 import { preparedSpatialFocus } from "./spatialFocus";
 
 describe("prepared native focus directions", () => {
+  it("projects and reuses focus bounds without WeakRef or FinalizationRegistry", () => {
+    vi.stubGlobal("WeakRef", undefined);
+    vi.stubGlobal("FinalizationRegistry", undefined);
+    try {
+      const search = preparedSpatialFocus();
+      const origin = { x: 0, y: 0, width: 10, height: 10 };
+      const pool = [["right", { global: { ...origin, x: 20 } }]] as const;
+      expect(search(pool, origin, "right")).toBe("right");
+      expect(search(pool, origin, "left")).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("matches the live search on beams, overlaps, ties, invalid boxes and changed candidate sets", () => {
     const search = preparedSpatialFocus();
     let seed = 54;

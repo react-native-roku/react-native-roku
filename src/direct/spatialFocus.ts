@@ -27,15 +27,16 @@ function measurable(r: LayoutRect) {
  * eligible pool. Project its bounds once. Guides and live key handling still
  * use the shared search, including its dynamic eligibility checks. */
 export function preparedSpatialFocus() {
-  let previous: Candidates | undefined;
-  let bounds: Bounds[] = [];
+  // Each projection contains only IDs and bounds, with the pool as its weak key.
+  const projections = new WeakMap<Candidates, Bounds[]>();
   return (candidates: Candidates, origin: LayoutRect, direction: FocusDirection) => {
     if (!measurable(origin)) return;
-    if (previous !== candidates) {
-      const next: Bounds[] = [];
+    let bounds = projections.get(candidates);
+    if (!bounds) {
+      bounds = [];
       for (const [id, { global: r }] of candidates) {
         if (measurable(r))
-          next.push({
+          bounds.push({
             id,
             x: r.x,
             y: r.y,
@@ -45,8 +46,7 @@ export function preparedSpatialFocus() {
             height: r.height,
           });
       }
-      bounds = next;
-      previous = candidates;
+      projections.set(candidates, bounds);
     }
     const horizontal = direction === "left" || direction === "right";
     const forward = direction === "right" || direction === "down";

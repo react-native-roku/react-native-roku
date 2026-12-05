@@ -416,6 +416,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "perf:counters": "node scripts/perf-counters.mjs",
+    "perf:memory": "node benchmarks/memory/gate.mjs",
     "check:fast": "node scripts/checked-commands.mjs fast",
     "check:compatibility": "node scripts/check-compatibility.mjs",
     "check:rn-surface": "node scripts/check-rn-surface.mjs",
