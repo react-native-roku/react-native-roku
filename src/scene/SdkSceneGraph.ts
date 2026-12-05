@@ -23,8 +23,33 @@ function mediaTimeObservation(field: string, value: unknown): unknown {
   return value;
 }
 
-// Fields the native Audio component (native/components/RNRAudio.xml) owns in
-// place of the SDK Audio fields, so it can hold a seek until playback can take it.
+interface BitmapImage {
+  uri: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}
+
+// Tree calls identify the target by its native ref.
+const bitmapAnchor = Object.freeze({});
+
+// Glyph fields belong to the fallback Label; transforms and focus belong to its Group.
+const bitmapLabelFields = new Set([
+  "text",
+  "color",
+  "font",
+  "width",
+  "height",
+  "horizAlign",
+  "vertAlign",
+  "wrap",
+  "numLines",
+  "lineSpacing",
+  "displayPartialLines",
+]);
+
+// Fields the native Audio component owns so it can hold a seek until playback takes it.
 const AUDIO_COMPONENT_FIELDS = new Map([
   ["control", "rnrAudioControl"],
   ["mute", "rnrRequestedMute"],
@@ -62,6 +87,7 @@ export class SdkSceneGraph implements SceneGraphPort {
   private readonly issuedRefs = new WeakSet<object>();
 
   readonly createBitmapLabel?: () => SceneNodeRef;
+  private bitmapLabels?: WeakMap<DomNode, { label: DomNode; poster?: DomNode }>;
 
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
@@ -81,14 +107,20 @@ export class SdkSceneGraph implements SceneGraphPort {
     private readonly focusControl?: DomNode,
     private readonly audioComponent?: string,
     focusRouter?: DomNode,
-    bitmapLabel?: string,
+    bitmapLabels = false,
   ) {
     this.root = this.retain(container);
-    if (bitmapLabel)
+    RNR_DIRECT: if (bitmapLabels && focusControl) {
+      const labels = (this.bitmapLabels = new WeakMap());
       this.createBitmapLabel = () => {
         joinSdkTransaction();
-        return this.retain(tmTransaction.createElement(bitmapLabel), "label");
+        const group = tmTransaction.createElement("group");
+        const label = tmTransaction.createElement("label");
+        tmTransaction.insertNode(group, label);
+        labels.set(group, { label });
+        return this.retain(group, "label");
       };
+    }
     if (focusRouter)
       this.publishFocusTable = (table) =>
         this.batch(() => tmTransaction.setProperty(focusRouter, "focusTable", table));
@@ -144,10 +176,56 @@ export class SdkSceneGraph implements SceneGraphPort {
     // The SDK coerces a cleared float to zero and leaves a cleared vector as it
     // was, so a style that stops setting one of these restores SceneGraph's default.
     const nativeValue = value === null ? (clearedDefaults.get(property) ?? null) : value;
-    const nativeNode = this.native(node),
-      converted = this.convert(nativeValue) as TmValue;
+    let nativeNode = this.native(node);
+    RNR_DIRECT: if (this.bitmapLabels) {
+      const bitmap = this.bitmapLabels.get(nativeNode);
+      if (bitmap) {
+        if (property === "rnrBitmap") {
+          joinSdkTransaction();
+          this.setBitmapLabel(nativeNode, bitmap, nativeValue);
+          return;
+        }
+        if (bitmapLabelFields.has(property)) nativeNode = bitmap.label;
+      }
+    }
+    const converted = this.convert(nativeValue) as TmValue;
     joinSdkTransaction();
     tmTransaction.setProperty(nativeNode, property, converted);
+  }
+  private setBitmapLabel(
+    owner: DomNode,
+    bitmap: { label: DomNode; poster?: DomNode },
+    value: SceneValue,
+  ) {
+    const image = value && typeof value === "object" ? (value as Partial<BitmapImage>) : undefined;
+    const uri = image?.uri ?? "";
+    if (!bitmap.poster && !uri) return;
+    if (!bitmap.poster) {
+      bitmap.poster = tmTransaction.createElement("poster");
+      tmTransaction.setProperty(bitmap.poster, "loadSync", true);
+      tmTransaction.setProperty(bitmap.poster, "loadDisplayMode", "scaleToFill");
+      tmTransaction.setProperty(bitmap.poster, "visible", false);
+      tmTransaction.insertNode(owner, bitmap.poster);
+    }
+    // Solid's object conversion doesn't serialize node refs in nested values.
+    // Send both native refs together, independent of deferred SDK insertion.
+    const data = roku.StructuredDataApi;
+    const packet = data.createArray();
+    data.appendNodeRef(packet, bitmap.poster.r);
+    data.appendNodeRef(packet, bitmap.label.r);
+    data.appendString(packet, uri);
+    if (uri) {
+      data.appendFloat(packet, image?.width ?? 0);
+      data.appendFloat(packet, image?.height ?? 0);
+      data.appendFloat(packet, image?.x ?? 0);
+      data.appendFloat(packet, image?.y ?? 0);
+    }
+    roku.TreeManipulationApi.setNodePropArray(
+      bitmapAnchor,
+      this.focusControl!.r,
+      roku.InternStringApi.internString("bitmapLabelPresentation"),
+      packet,
+    );
   }
   /** Seek a paused Audio node without starting playback. */
   setPausedAudioSeek(node: SceneNodeRef, seconds: number): void {

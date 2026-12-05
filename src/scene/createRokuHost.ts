@@ -107,7 +107,10 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const control = createElement(names.AppControl),
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
-  const scene = new SdkSceneGraph(container, control, names.Audio, router, names.BitmapLabel),
+  let bitmapLabels = false;
+  RNR_DIRECT: bitmapLabels =
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+  const scene = new SdkSceneGraph(container, control, names.Audio, router, bitmapLabels),
     keys = new RokuKeySession(),
     selectHold = new RouterSelectHold((serial) => {
       if (router) scene.batch(() => tmTransaction.setProperty(router, "selectHoldCheck", serial));

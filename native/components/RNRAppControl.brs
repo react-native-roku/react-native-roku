@@ -1,3 +1,28 @@
+' Local text rasters are decoded synchronously in the existing host control.
+' Each presentation has its own pair of refs, even when many share a batch.
+sub onBitmapLabelPresentation(event as object)
+    image = event.getData()
+    if type(image) <> "roArray" then return
+    if image.count() < 3 then return
+    m.top.bitmapLabelPresentation = []
+    poster = image[0]
+    label = image[1]
+    uri = image[2]
+    if uri = ""
+        poster.visible = false
+        poster.uri = ""
+        label.visible = true
+        return
+    end if
+    poster.width = image[3]
+    poster.height = image[4]
+    poster.translation = [image[5], image[6]]
+    poster.uri = uri
+    ready = poster.loadStatus = "ready"
+    poster.visible = ready
+    label.visible = not ready
+end sub
+
 sub onFocusSample(event as object)
     target = m.top.focusSampleTarget
     previous = m.top.focusSamplePrevious
