@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { Element } from "./node";
 import { DirectScene } from "./scene";
+import { preparedSpatialFocus } from "./spatialFocus";
 
 const viewport = { width: 640, height: 360 };
 
@@ -90,4 +91,39 @@ it("collects a retired tree while Yoga still measures a replacement label", asyn
   scene.remove(scene.root, current);
   scene.flush();
   scene.layout.dispose();
+});
+
+it("collects a dismissed focus candidate before preparing another candidate pool", async () => {
+  const scene = new DirectScene(new RecordingSceneGraph(), {
+    viewport,
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 16, width: () => 8 }),
+    },
+  });
+  const findTarget = preparedSpatialFocus();
+  const origin = { x: 0, y: 0, width: 20, height: 20 };
+  const target = { ...origin, x: 40 };
+  function dismiss() {
+    const dialog = new Element(scene, "group", {});
+    const button = new Element(scene, "group", {});
+    scene.insert(dialog, button);
+    scene.insert(scene.root, dialog);
+    scene.flush();
+    expect(button.ref).not.toBeNull();
+    const placement = { global: target, node: button };
+    expect(findTarget([["dismiss", placement]], origin, "right")).toBe("dismiss");
+    scene.remove(scene.root, dialog);
+    scene.flush();
+    expect(button.attached).toBe(false);
+    expect(button.ref).toBeNull();
+    return new WeakRef(dialog);
+  }
+
+  try {
+    await expectCollected(dismiss());
+    expect(findTarget([["current", { global: target }]], origin, "right")).toBe("current");
+  } finally {
+    scene.layout.dispose();
+  }
 });
