@@ -166,7 +166,8 @@ export class NativeInput {
   /** Focus requests the renderer has not sent yet. */
   private directionHolds = 0;
   private preferredHolds = 0;
-  private selectDown = false;
+  /** Select is between its down and up edges. Only input dispatch owns it. @internal */
+  selectDown = false;
   private blockedSelect = false;
   private renderer: ((work: () => void) => void) | undefined;
   private deferredRenderer: DeferredRenderer | undefined;
