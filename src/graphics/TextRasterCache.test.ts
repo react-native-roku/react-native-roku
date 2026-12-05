@@ -409,3 +409,48 @@ it("releases covered reservations that become obsolete or are disposed before is
   expect(write).not.toHaveBeenCalled();
   expect(cache.diagnostics().entries).toBe(0);
 });
+
+it("lets a new visible wave take the transport and restarts the covered delay", async () => {
+  vi.useFakeTimers();
+  const draws: number[] = [];
+  const cache = new TextRasterCache(
+    {
+      async mask() {
+        throw Error("Expected pixels");
+      },
+      async write(name) {
+        return "tmp:/" + name;
+      },
+      async delete() {},
+      dispose() {},
+    },
+    undefined,
+    undefined,
+    true,
+  );
+  const pixels = (value: number) => ({
+    key: String(value),
+    width: 1,
+    height: 1,
+    pixels: () => {
+      draws.push(value);
+      return new Uint8Array([value, 0, 0, 255]);
+    },
+  });
+  try {
+    const covered = cache.acquirePixels({ ...pixels(1), priority: () => "covered" });
+    await vi.advanceTimersByTimeAsync(499);
+    expect(draws).toEqual([]);
+
+    (await cache.acquirePixels(pixels(2))).release();
+    expect(draws).toEqual([2]);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(draws).toEqual([2]);
+    await vi.advanceTimersByTimeAsync(1);
+    (await covered).release();
+    expect(draws).toEqual([2, 1]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});

@@ -325,9 +325,13 @@ it("applies a resolved system font fit only after its screen is visible", async 
   }
 });
 
-it.each([false, true])(
-  "admits raster jobs for the visible screen and resumes Home on Back (precedence: %s)",
-  async (prioritizeVisible) => {
+it.each([
+  { prioritizeVisible: false, dwell: false },
+  { prioritizeVisible: true, dwell: false },
+  { prioritizeVisible: true, dwell: true },
+])(
+  "gives Detail raster precedence and keeps Home ready when there is a quiet dwell ($prioritizeVisible, $dwell)",
+  async ({ prioritizeVisible, dwell }) => {
     const port = new RecordingSceneGraph();
     const started: string[] = [];
     const drawMs = 160;
@@ -399,6 +403,7 @@ it.each([false, true])(
       await turn();
     };
     try {
+      if (dwell) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       render(false);
       await turn();
       expect(started).toEqual(["In flight"]);
@@ -422,21 +427,32 @@ it.each([false, true])(
       );
       expect(raster.diagnostics().pending).toBe(prioritizeVisible ? 1 : 0);
       expect(elapsed).toBe((prioritizeVisible ? 3 : 4) * drawMs);
+      if (dwell) {
+        port.operations.length = 0;
+        await vi.advanceTimersByTimeAsync(499);
+        expect(started.at(-1)).toBe("Detail");
+        await vi.advanceTimersByTimeAsync(1);
+        expect(started.at(-1)).toBe("Home next");
+        await reply();
+        expect(port.operations).toEqual([]);
+        expect(raster.diagnostics().pending).toBe(0);
+      }
       const backAt = elapsed;
       render(false);
       await turn();
-      if (prioritizeVisible) {
+      if (prioritizeVisible && !dwell) {
         expect(started).toEqual(["In flight", "Shared", "Detail", "Home next"]);
         await reply();
       }
       expect(raster.diagnostics().pending).toBe(0);
-      expect(elapsed - backAt).toBe(prioritizeVisible ? drawMs : 0);
+      expect(elapsed - backAt).toBe(prioritizeVisible && !dwell ? drawMs : 0);
       expect(
         port.root.children[0].children[0].children.every((node) => node.fields.rnrBitmap),
       ).toBe(true);
     } finally {
       root.unmount();
       raster.dispose();
+      if (dwell) vi.useRealTimers();
     }
   },
 );

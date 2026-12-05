@@ -371,12 +371,18 @@ export class TextRasterCache implements TextRasterProvider {
   }
 }
 
+// Give another foreground data wave a chance to arrive before using idle
+// transport time for a covered screen. Visible work always skips this delay.
+const coveredRasterDelay = 500;
+
 /** Work waits here until it can claim the serialized native raster transport. */
 class VisibleRasterQueue {
   private readonly jobs: QueuedRaster[] = [];
   private active = false;
   private scheduled = false;
   private closed = false;
+  private coveredTimer?: ReturnType<typeof setTimeout>;
+  private coveredReady = false;
 
   constructor(private readonly removeEntry: (entry: Entry) => void) {}
 
@@ -394,6 +400,7 @@ class VisibleRasterQueue {
   private drain = () => {
     this.scheduled = false;
     if (this.closed || this.active) return;
+    let covered = -1;
     for (let index = 0; index < this.jobs.length;) {
       const job = this.jobs[index];
       const { entry } = job;
@@ -417,22 +424,42 @@ class VisibleRasterQueue {
           continue;
         }
       }
-      if (!visible) {
-        index++;
-        continue;
+      if (visible) {
+        this.resetCoveredDelay();
+        this.start(index);
+        return;
       }
-      this.jobs.splice(index, 1);
-      entry.owners = undefined;
-      this.active = true;
-      try {
-        void job.run().then(this.finish, this.finish);
-      } catch (error) {
-        job.reject(error);
-        this.finish();
-      }
-      return;
+      if (covered < 0) covered = index;
+      index++;
     }
+    if (covered < 0) this.resetCoveredDelay();
+    else if (this.coveredReady) this.start(covered);
+    else if (this.coveredTimer === undefined)
+      this.coveredTimer = setTimeout(() => {
+        this.coveredTimer = undefined;
+        this.coveredReady = true;
+        this.resume();
+      }, coveredRasterDelay);
   };
+
+  private start(index: number) {
+    const [job] = this.jobs.splice(index, 1);
+    job.entry.owners = undefined;
+    this.active = true;
+    try {
+      void job.run().then(this.finish, this.finish);
+    } catch (error) {
+      job.reject(error);
+      this.finish();
+    }
+  }
+
+  private resetCoveredDelay() {
+    this.coveredReady = false;
+    if (this.coveredTimer === undefined) return;
+    clearTimeout(this.coveredTimer);
+    this.coveredTimer = undefined;
+  }
 
   private finish = () => {
     this.active = false;
@@ -441,6 +468,7 @@ class VisibleRasterQueue {
 
   close() {
     this.closed = true;
+    this.resetCoveredDelay();
     for (const job of this.jobs.splice(0))
       job.reject(new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired"));
   }
