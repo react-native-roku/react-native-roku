@@ -6,12 +6,14 @@ const idleReplyMs = 1_000;
 
 export const journeyTickMs = 5;
 
-export function referenceJourneys(root) {
+export function referenceJourneys(root, { includeRowCross = false } = {}) {
   const { journeys } = JSON.parse(
     readFileSync(join(root, "examples/tv-reference/journeys.json"), "utf8"),
   );
+  const names = ["open-back", "row-move"];
+  if (includeRowCross) names.push("row-cross");
   return Object.fromEntries(
-    ["open-back", "row-move"].map((name) => {
+    names.map((name) => {
       const journey = journeys[name];
       const setup = journey.requires.flatMap((required) => journeys[required].steps);
       const occurrences = new Map();
@@ -62,6 +64,7 @@ export function referenceJourneyPhases(workload, firstDetailWaveMs, replyDelayMs
     } else {
       if (step.label === "right-1") atMs += 50;
       else if (step.label.startsWith("right-")) atMs += 1_030 + extra;
+      else if (/^(?:down|up)-/.test(step.label)) atMs += 1_030 + 3 * extra;
       else atMs += step.label.startsWith("back-") ? 35 : 30;
     }
     phases.push({ label: step.label, endMs: atMs, keys });

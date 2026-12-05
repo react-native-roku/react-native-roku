@@ -15,6 +15,7 @@ import {
 import { engineSchema, journeySchema, standaloneSchema, verifyReport } from "./report.mjs";
 import { nativeRasterCosts } from "./native-raster.mjs";
 import { startJsCalls } from "./js-calls.mjs";
+import { createPayloadMeter } from "./payload-bytes.mjs";
 import {
   createReplyGate,
   journeyTickMs,
@@ -130,7 +131,16 @@ function instrumentPreparation(source, file) {
   return source;
 }
 
-async function bundle(runtime, directory, name, workload, engine, extended, journeys) {
+async function bundle(
+  runtime,
+  directory,
+  name,
+  workload,
+  engine,
+  extended,
+  journeys,
+  payloadResolution,
+) {
   const [{ buildRokuReactModules }, { rokuPlugin }, { rokuBuildProfile }] = await Promise.all(
     ["build/frontend.mjs", "build/esbuild.mjs", "build/environment.mjs"].map((file) =>
       load(runtime, file),
@@ -160,6 +170,9 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
       `import {FontResources} from ${source("layout/FontResources.ts")};`,
       `import {TextRasterCache} from ${source("graphics/TextRasterCache.ts")};`,
       "export {RoutedSceneGraph,RokuKeySession,routeOf,FontResources,TextRasterCache};",
+      ...(payloadResolution
+        ? [`export {resolveUiResolution} from ${source("scene/uiResolution.ts")};`]
+        : []),
       ...(journeys
         ? [
             `export { delays as journeyDataDelays } from ${js(join(root, "examples/tv-reference/src/data.ts"))};`,
@@ -174,6 +187,13 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
   );
   const installed = new Set();
   const direct = engine === "direct";
+  // Use the packaged image loader to measure the pkg:/ URIs sent by the device.
+  const images =
+    payloadResolution &&
+    (await load(runtime, "build/assets.cjs")).createRokuImageAssets({
+      root: join(root, "examples/tv-reference"),
+      generatedDirectory: join(directory, name + "-images"),
+    });
   const probes = direct
     ? { "react-native/root/focusTable.ts": ["focusTableRebuilds"] }
     : {
@@ -201,6 +221,7 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
         __RNR_HOST_COMMIT_COUNTERS__: String(extended),
       },
       plugins: [
+        ...(images ? [images.esbuildPlugin()] : []),
         {
           name: "host-counter-probes",
           setup(build) {
@@ -258,7 +279,7 @@ async function bundle(runtime, directory, name, workload, engine, extended, jour
   return output;
 }
 
-function host(api, counters, useRouter, nativeCosts, replies) {
+function host(api, counters, useRouter, nativeCosts, replies, payloadMeter, payloadResolution) {
   let application;
   const errors = [];
   const keys = new api.RokuKeySession();
@@ -269,10 +290,13 @@ function host(api, counters, useRouter, nativeCosts, replies) {
   );
   if (useRouter) scene.router.focusLost();
   else scene.publishFocusTable = undefined;
+  const scenePort = payloadMeter ? payloadMeter.scene(scene) : scene;
+  const display =
+    payloadResolution && api.resolveUiResolution(payloadResolution, payloadResolution).resolution;
   // Same synchronous metrics as the host proxy, with SDK-style retained font
   // readiness as in the single-Down replay. No machine fonts are consulted.
   const text = new api.FontResources(
-    scene,
+    scenePort,
     {
       async ready() {
         if (replies) await replies.wait();
@@ -284,26 +308,31 @@ function host(api, counters, useRouter, nativeCosts, replies) {
     },
     { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/fixture.ttf" } },
   );
+  if (display) text.displayScale = display.scale;
   text.preparedFieldFont = (style) => text.readyFont(style);
   text.readRetainedFontLineHeight = (ref) => text.retainedLineHeight(ref);
   const textRaster = counters.raster(
-    new api.TextRasterCache({
-      async draw(specs, name) {
-        counters.add(
-          "nativeRasterFontInterfaceChecks",
-          specs.length * nativeCosts.interfacesPerRun,
-        );
-        counters.add("nativeDrawReplyCalls", nativeCosts.eventCallsPerReply);
-        const uri = "tmp:/" + name;
-        return replies ? replies.wait(uri) : uri;
+    new api.TextRasterCache(
+      {
+        async draw(specs, name) {
+          counters.add(
+            "nativeRasterFontInterfaceChecks",
+            specs.length * nativeCosts.interfacesPerRun,
+          );
+          counters.add("nativeDrawReplyCalls", nativeCosts.eventCallsPerReply);
+          const uri = "tmp:/" + name;
+          return replies ? replies.wait(uri) : uri;
+        },
+        async write(name) {
+          const uri = "tmp:/" + name;
+          return replies ? replies.wait(uri) : uri;
+        },
+        async delete() {},
+        dispose() {},
       },
-      async write(name) {
-        const uri = "tmp:/" + name;
-        return replies ? replies.wait(uri) : uri;
-      },
-      async delete() {},
-      dispose() {},
-    }),
+      undefined,
+      payloadResolution,
+    ),
   );
   const focused = (expected) =>
     application.input.focusedID === expected && scene.router.physical?.fields.id === expected;
@@ -316,13 +345,15 @@ function host(api, counters, useRouter, nativeCosts, replies) {
   return {
     mount() {
       application = api.mount({
-        scene,
+        scene: scenePort,
         text,
         textRaster,
         viewport: { width: 1920, height: 1080 },
+        ...(display && display.scale !== 1 && { uiResolution: display }),
         graphics: {
           effects: true,
           cornerMasks: ["top-left", "top-right", "bottom-left", "bottom-right"],
+          ...(display && { textureBounds: payloadResolution }),
         },
         onError(error) {
           errors.push(error);
@@ -386,13 +417,24 @@ function host(api, counters, useRouter, nativeCosts, replies) {
   };
 }
 
-async function replay(output, name, workload, nativeCosts, engine, extended, journeys, delayMs) {
+async function replay(
+  output,
+  name,
+  workload,
+  nativeCosts,
+  engine,
+  extended,
+  journeys,
+  delayMs,
+  payloadResolution,
+) {
   const url = pathToFileURL(output).href;
   const jsCalls = await startJsCalls(url);
   const counters = createCounters(
     journeys ? journeyTolerances : extended ? engineTolerances : standaloneTolerances,
   );
   const replies = journeys ? createReplyGate(delayMs) : undefined;
+  const payloadMeter = payloadResolution && createPayloadMeter();
   if (replies) {
     let preparing = false;
     const recordCommit = counters.recordCommit;
@@ -419,7 +461,8 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
   }
   const step = (label, run) =>
     counters.step(label, async () => {
-      await run();
+      if (payloadMeter) await payloadMeter.step(label, run);
+      else await run();
       for (const [counter, count] of Object.entries(await jsCalls.take()))
         counters.add(counter, count);
     });
@@ -445,6 +488,8 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
         name !== "native-stack" && name !== "router-stack",
         nativeCosts,
         replies,
+        payloadMeter,
+        payloadResolution,
       );
       port.mount();
       if (journeys) {
@@ -490,6 +535,7 @@ async function replay(output, name, workload, nativeCosts, engine, extended, jou
       return {
         phaseEndsMs: Object.fromEntries(phases.map(({ label, endMs }) => [label, endMs])),
         steps: counters.steps,
+        ...(payloadMeter && { payloadBytes: payloadMeter.steps }),
       };
     }
     for (const { label, key, expect, advance = 0 } of workload.steps) {
@@ -532,9 +578,13 @@ export async function recordStandalone({
   extended = engine === "direct",
   journeys = false,
   replyDelayMs,
+  payloadResolution,
 } = {}) {
   extended ||= journeys;
-  const selected = journeys ? referenceJourneys(root) : workloads;
+  assert.ok(!payloadResolution || journeys, "Payload measurement requires a reference journey");
+  const selected = journeys
+    ? referenceJourneys(root, { includeRowCross: !!payloadResolution })
+    : workloads;
   assert.ok(!filter || Object.hasOwn(selected, filter), `Unknown workload ${filter}`);
   const directory = mkdtempSync(join(root, ".local", "perf-counters-"));
   const report = journeys
@@ -548,12 +598,22 @@ export async function recordStandalone({
     : extended
       ? { schema: engineSchema, engine, workloads: {} }
       : { schema: standaloneSchema, workloads: {} };
+  if (payloadResolution) report.payloadBytes = { uiResolution: payloadResolution, workloads: {} };
   try {
     const nativeCosts = nativeRasterCosts(runtime);
     for (const [name, workload] of Object.entries(selected)) {
       if (filter && filter !== name) continue;
       try {
-        const output = await bundle(runtime, directory, name, workload, engine, extended, journeys);
+        const output = await bundle(
+          runtime,
+          directory,
+          name,
+          workload,
+          engine,
+          extended,
+          journeys,
+          payloadResolution,
+        );
         const result = await replay(
           output,
           name,
@@ -563,10 +623,12 @@ export async function recordStandalone({
           extended,
           journeys,
           replyDelayMs,
+          payloadResolution,
         );
         if (journeys) {
           report.phaseEndsMs[name] = result.phaseEndsMs;
           report.workloads[name] = result.steps;
+          if (report.payloadBytes) report.payloadBytes.workloads[name] = result.payloadBytes;
         } else report.workloads[name] = result;
       } catch (error) {
         throw Error(`Host counter workload ${name} failed`, { cause: error });
