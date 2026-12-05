@@ -1,4 +1,4 @@
-import type { DomNode, TmValue } from "@roku-sdk/interfaces";
+import type { DomNode, TmArrayRef, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
 import {
@@ -210,7 +210,7 @@ export class SdkSceneGraph implements SceneGraphPort {
     // Solid's object conversion doesn't serialize node refs in nested values.
     // Send both native refs together, independent of deferred SDK insertion.
     const data = roku.StructuredDataApi;
-    const packet = data.createArray();
+    const packet = data.createArray() as TmArrayRef;
     data.appendNodeRef(packet, bitmap.poster.r);
     data.appendNodeRef(packet, bitmap.label.r);
     data.appendString(packet, uri);
