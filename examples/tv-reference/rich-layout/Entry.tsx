@@ -38,9 +38,12 @@ export default function RichLayout() {
       </Text>
       <View
         style={{ width, backgroundColor: colors.panel }}
-        onLayout={({ nativeEvent: { layout } }) =>
-          setMeasurement({ step, width: layout.width, height: layout.height })
-        }
+        onLayout={(event) => {
+          const { width, height } = (
+            event as { nativeEvent: { layout: { width: number; height: number } } }
+          ).nativeEvent.layout;
+          setMeasurement({ step, width, height });
+        }}
       >
         <View
           style={{ position: "absolute", width, height: 1 }}
