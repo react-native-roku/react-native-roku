@@ -34,6 +34,21 @@ test("components inherit their base node's fields", () => {
   expect(() => scene.set(audio, "focusSampleTicket", 1)).toThrow(/has no field/);
 });
 
+test("Font handles are opaque to strict field validation", () => {
+  const scene = new RecordingSceneGraph();
+  const font = scene.create("font");
+  const label = scene.create("label");
+  const sibling = scene.create("group");
+  scene.insert(scene.root, font);
+  scene.insert(scene.root, sibling);
+  sibling.fields.opacity = Number.NaN;
+
+  scene.set(label, "font", font);
+  expect(label.fields.font).toBe(font);
+  expect(() => scene.set(font, "size", Infinity)).toThrow(/non-finite/);
+  expect(() => scene.set(label, "font", { type: "font", size: Infinity })).toThrow(/non-finite/);
+});
+
 test("strict mode can be turned off for synthetic node types", () => {
   const scene = new RecordingSceneGraph({ strict: false });
   const node = scene.create("Synthetic");
