@@ -101,6 +101,32 @@ The fixed-clock reports include the per-phase deadlines alongside the raw
 counters. The earlier planned and direct recordings remain in
 `benchmarks/host-counters-reference-journeys-baseline.json`.
 
+### Compare payload bytes
+
+```sh
+pnpm perf:counters --journeys --payload-bytes
+pnpm perf:counters record --journeys --payload-bytes --resolution=720p --engine=direct
+```
+
+The paired report adds informational byte columns for both engines at 720p
+and 1080p. It replays open, data waves, Back, horizontal row moves and
+vertical row crossings. The logical viewport stays 1920×1080 while the host
+models the UI pixel scale and texture bounds for each resolution. The payload
+replay uses the packaged image loader so static artwork is measured as
+`pkg:/` references. Use
+`--resolution=720p` or `--resolution=1080p` for one mode. A single-engine
+record includes the per-phase values in its top-level `payloadBytes` entry.
+
+Focus-table bytes are the UTF-8 size of each complete published JSON string,
+including its envelope. Native string bytes are the UTF-8 size of other
+JavaScript field values sent through the SceneGraph port. Arrays and object
+values are measured using compact JSON, with nested native references
+represented by `null`. This counts logical payload at the host port. SDK
+field coalescing, platform encoding, protocol headers and on-device memory
+use are outside the measurement. The modeled router's local writes are
+represented in the focus table. The informational replay uses its own
+options and leaves the existing counter gates and baselines unchanged.
+
 Run `pnpm perf:counters gate-direct` to cap JS calls, first JS function entries,
 node visits, Yoga calculations, native field writes and native node creates
 for both direct workload sets. `check:fast` runs this gate

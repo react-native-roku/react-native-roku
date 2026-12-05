@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startJsCalls } from "./perf-counters/js-calls.mjs";
 import { describeNativeRasterCosts } from "./perf-counters/native-raster.mjs";
+import { createPayloadMeter } from "./perf-counters/payload-bytes.mjs";
 import {
   assertRendererProbes,
   createCounters,
@@ -109,6 +110,42 @@ test("reservation counts distinguish cache hits from new bitmaps", async () => {
     startup: row({ nativeFieldWrites: 1, rasterRequests: 2, bitmapDraws: 1, rgbaBytes: 64 }),
     "warm-open": row({ rasterRequests: 1 }),
   });
+});
+
+test("reports UTF-8 payloads by step and counts a prepared focus write once", async () => {
+  const meter = createPayloadMeter();
+  const writes = [];
+  const scene = {
+    root: {},
+    create() {
+      const node = {};
+      node.self = node;
+      return node;
+    },
+    set(_ref, _field, value) {
+      writes.push(value);
+    },
+    publishFocusTable() {
+      this.set(this.root, "color", "a native-router write");
+    },
+  };
+  const port = meter.scene(scene);
+  const packet = '{"focus":"É"}';
+  await meter.step("row", () => {
+    const ref = port.create("label");
+    port.set(scene.root, "text", "é");
+    port.set(scene.root, "object", { label: "雪", target: ref });
+    port.set(scene.root, "node", ref);
+    port.set(scene.root, "opacity", 1);
+    port.publishFocusTable(packet);
+  });
+  port.set(scene.root, "text", "outside the measured step");
+  await meter.step("back", () => port.set(scene.root, "translation", [0, 1]));
+  assert.deepEqual(meter.steps, {
+    row: { focusTableBytes: 14, nativeStringBytes: 2, nativeStructuredBytes: 29 },
+    back: { focusTableBytes: 0, nativeStringBytes: 0, nativeStructuredBytes: 5 },
+  });
+  assert.ok(writes.includes("a native-router write"));
 });
 
 test("instrumentation fails closed if probe sites move or duplicate", () => {

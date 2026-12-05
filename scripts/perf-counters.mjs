@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { payloadResolutions } from "./perf-counters/payload-bytes.mjs";
 import { recordStandalone } from "./perf-counters/standalone.mjs";
 import {
   directGateCounters,
@@ -20,6 +21,8 @@ const { values, positionals } = parseArgs({
     runtime: { type: "string" },
     workload: { type: "string" },
     journeys: { type: "boolean" },
+    "payload-bytes": { type: "boolean" },
+    resolution: { type: "string" },
     "reply-delay-ms": { type: "string" },
   },
 });
@@ -33,14 +36,20 @@ const journeyCapsName = "host-counters-reference-journey-caps.json";
 const directBaselineName = "host-counters-direct-baseline.json";
 
 function printJourneyPair(planned, direct) {
-  console.log("TV Reference with late replies (planned/direct)");
+  const payload = planned.payloadBytes;
+  const resolution = payload ? ` at ${payload.uiResolution.height}p` : "";
+  console.log(`TV Reference with late replies${resolution} (planned/direct)`);
+  if (payload) assert.deepEqual(payload.uiResolution, direct.payloadBytes.uiResolution);
   console.log(
-    "Journey / phase | JS calls | Visits | Yoga | Writes | Creates | Focus ms | Planned starts/discards",
+    "Journey / phase | JS calls | Visits | Yoga | Writes | Creates | Focus ms | Planned starts/discards" +
+      (payload ? " | Focus table B | Native string B | Native structured B" : ""),
   );
   for (const [name, phases] of Object.entries(planned.workloads))
     for (const [label, from] of Object.entries(phases)) {
       const to = direct.workloads[name][label];
       const pair = (counter) => from[counter] + "/" + to[counter];
+      const bytes = payload?.workloads[name][label];
+      const toBytes = direct.payloadBytes?.workloads[name][label];
       console.log(
         [
           name + "/" + label,
@@ -53,6 +62,11 @@ function printJourneyPair(planned, direct) {
             "focusWaitMs",
           ].map(pair),
           from.preparationsStarted + "/" + from.preparationsDiscarded,
+          ...(bytes
+            ? ["focusTableBytes", "nativeStringBytes", "nativeStructuredBytes"].map(
+                (key) => bytes[key] + "/" + toBytes[key],
+              )
+            : []),
         ].join(" | "),
       );
     }
@@ -96,13 +110,23 @@ if (command === "gate-direct") {
   const delay = values["reply-delay-ms"];
   assert.ok(delay === undefined || values.journeys, "Reply delay requires --journeys");
   assert.ok(delay === undefined || /^\d+$/.test(delay), "Supply a reply delay in milliseconds");
+  const payload = values["payload-bytes"];
+  assert.ok(
+    !payload || (values.journeys && command !== "update"),
+    "Payload reporting requires --journeys with check or record",
+  );
+  const resolution = values.resolution;
+  assert.ok(
+    resolution === undefined || (payload && Object.hasOwn(payloadResolutions, resolution)),
+    "With --payload-bytes, choose --resolution=720p or --resolution=1080p",
+  );
   if (values.journeys && command === "update")
     assert.ok(
       !values.engine && delay === undefined,
       "Record the direct journey with default replies",
     );
   mkdirSync(resolve(root, ".local"), { recursive: true });
-  const record = (engine) =>
+  const record = (engine, display = resolution ?? "1080p") =>
     recordStandalone({
       runtime: values.runtime && resolve(values.runtime),
       workload: values.workload,
@@ -110,6 +134,7 @@ if (command === "gate-direct") {
       extended: values.extended || engine === "direct",
       journeys: values.journeys,
       replyDelayMs: delay === undefined ? undefined : Number(delay),
+      payloadResolution: payload ? payloadResolutions[display] : undefined,
     });
   const save = (name, body) => {
     const destination = resolve(root, "benchmarks", name);
@@ -134,9 +159,12 @@ if (command === "gate-direct") {
     );
     save(journeyCapsName, journeyCapsFromReport(direct));
   } else if (values.journeys && command === "check" && !values.engine) {
-    const planned = await record("planned");
-    const direct = await record("direct");
-    printJourneyPair(planned, direct);
+    const resolutions = payload && !resolution ? Object.keys(payloadResolutions) : [resolution];
+    for (const display of resolutions) {
+      const planned = await record("planned", display);
+      const direct = await record("direct", display);
+      printJourneyPair(planned, direct);
+    }
   } else {
     assert.ok(!values.journeys || command === "record", "Use record for one journey engine");
     const report = await record(engine);
