@@ -357,10 +357,10 @@ it.each([1, 2 / 3, 2])("uses the scaled Label's actual output font at density %s
 );
 
 it.each([
-  [1, 71],
-  [2 / 3, 47],
-  [2, 141],
-] as const)("aligns the 2× Label clip to output pixels at density %s", (scale, width) =>
+  [1, 71, 71],
+  [2 / 3, 47, 48],
+  [2, 141, 142],
+] as const)("keeps the scaled Label's clip and wrap box at density %s", (scale, clip, wrap) =>
   withShapes(
     scale,
     async (f) => {
@@ -368,8 +368,10 @@ it.each([
       const label = f.node(scaledClip.id)!;
       const [, , clipWidth] = label.fields.clippingRect as number[];
       const [paintScale] = label.fields.scale as number[];
+      const labelPixelScale = 2 * scale * paintScale;
       expect(label.fields.text).toBe("Play");
-      expect(Math.round(clipWidth * 2 * scale * paintScale)).toBe(width);
+      expect(Math.round(clipWidth * labelPixelScale)).toBe(clip);
+      expect(Number(label.fields.width) * labelPixelScale).toBeCloseTo(wrap);
     },
     true,
   ),

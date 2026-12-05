@@ -150,5 +150,5 @@ export function snapScaledLabelClip(node: Element, fields: Record<string, SceneV
   fields.width = rect.width;
   fields.height = rect.height;
   fields.clippingRect = [0, 0, rect.width, rect.height];
-  snapDisplayFrame(logical, actual, paintedParent, rect, resolution, fields);
+  return snapDisplayFrame(logical, actual, paintedParent, rect, resolution, fields);
 }

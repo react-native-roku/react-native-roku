@@ -130,10 +130,17 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const display = node.displayTextPath ? node.scene.displayForText(node) : node.scene.display;
   const text = display ?? node.scene.text;
+  const scaledLabel =
+    display &&
+    node.type === "label" &&
+    !!node.displayTextPath &&
+    display.density !== (node.scene.display?.density ?? 1);
   let wrapWidth = rect.width;
   let measured = node.measured;
   if (node.nativeType === "label") {
-    if (display && node.type === "label" && node.props.layout?.numberOfLines !== 1) {
+    if (scaledLabel && node.style.overflow === "hidden") {
+      wrapWidth = node.layout?.logicalRect?.width ?? rect.width;
+    } else if (display && node.type === "label" && node.props.layout?.numberOfLines !== 1) {
       const authored = node.style.width;
       const preferred =
         node.layout?.fixedSize &&
@@ -230,15 +237,11 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     // The native Label alone paints its physical font in reciprocal units.
     node.logicalTextFields = geometry;
     geometry = Object.assign({}, geometry);
-    if (node.type === "label" && node.displayTextPath) {
-      const scaledClip =
-        textDisplay.density !== (node.scene.display?.density ?? 1) &&
-        Array.isArray(geometry.clippingRect);
-      if (scaledClip || node.hasScaledLabelClip) setScaledLabelClip(node, scaledClip);
-      if (scaledClip) snapScaledLabelClip(node, geometry);
-    }
+    const scaledClip = !!scaledLabel && Array.isArray(geometry.clippingRect);
+    if (scaledClip || node.hasScaledLabelClip) setScaledLabelClip(node, scaledClip);
+    const paintRect = scaledClip ? (snapScaledLabelClip(node, geometry) ?? rect) : rect;
     scaleTextPaint(geometry, textDisplay.density);
-    if (wrapWidth > rect.width && typeof geometry.font !== "string") {
+    if (wrapWidth > paintRect.width && typeof geometry.font !== "string") {
       geometry.clippingRect ??= [0, 0, Number(geometry.width), Number(geometry.height)];
       geometry.width = Math.ceil(wrapWidth * textDisplay.density);
     }
