@@ -580,7 +580,9 @@ export function createCanvasTextRaster(
           context = surface.getContext("2d")!;
         context.font = `${spec.fontSize}px "${family}"`;
         context.textBaseline = "top";
-        context.fillStyle = "white";
+        // Canvas can draw colour glyphs alongside the ordinary text ink.
+        // Keep their channels; the bitmap compositor applies opacity and shadow.
+        context.fillStyle = color(spec.color).slice(0, 7);
         // Match the native raster task: supersampled hinted advances can exceed
         // the measured run. Keep every line's baseline while fitting the face.
         let lowered = 0;
@@ -601,10 +603,8 @@ export function createCanvasTextRaster(
         }
         for (const command of spec.commands)
           context.fillText(command.text, command.x, command.y + lowered);
-        const pixels = context.getImageData(0, 0, spec.width, spec.height).data,
-          alpha = new Uint8Array(spec.width * spec.height);
-        for (let index = 0; index < alpha.length; index++) alpha[index] = pixels[index * 4 + 3];
-        return alpha;
+        const pixels = context.getImageData(0, 0, spec.width, spec.height).data;
+        return new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength);
       } finally {
         paint?.release();
       }

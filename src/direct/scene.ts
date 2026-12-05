@@ -1,3 +1,4 @@
+import type { UiResolution } from "../scene/uiResolution";
 import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 import type { SceneElementProps } from "../renderer/SceneRoot";
@@ -32,12 +33,12 @@ import { MaskRepaint } from "./maskRepaint";
 import type { RawSceneFields } from "./rawRoot";
 import { performanceTrace } from "../scene/performanceTrace";
 import {
-  indexMixedText,
-  forgetMixedText,
-  mixedTextDensity,
-  reparentMixedText,
-  updateMixedTextTransform,
-} from "./mixedTextDensity";
+  indexDisplayText,
+  forgetDisplayText,
+  displayTextDensity,
+  reparentDisplayText,
+  updateDisplayTextTransform,
+} from "./displayTextDensity";
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
@@ -69,6 +70,7 @@ export class DirectScene {
   readonly fonts;
   private readonly labelsWithExternalMetrics?: Set<Element>;
   readonly display?: ReturnType<typeof displayText>;
+  readonly displayResolution?: UiResolution;
   readonly text: TextMetricProvider;
   readonly rasterDisplay?: { width: number; height: number; scale: number };
   private releasing?: Set<TextRasterLease>;
@@ -152,6 +154,17 @@ export class DirectScene {
     readonly raw?: RawSceneFields,
   ) {
     const density = options.uiResolution?.scale ?? options.text.displayScale;
+    // On a 1× SDK surface there is no root transform, so the host only
+    // supplies the font provider's scale. Descendants can still magnify text.
+    this.displayResolution = options.uiResolution;
+    if (!this.displayResolution && density === 1)
+      this.displayResolution = {
+        width: options.viewport.width,
+        height: options.viewport.height,
+        scale: 1,
+        pixelScale: [1, 1],
+        offset: [0, 0],
+      };
     this.layout = new DirectLayout(options.viewport, density ?? 0);
     this.root = new Element(this, "group", {});
     this.root.layout = this.layout.root;
@@ -175,14 +188,18 @@ export class DirectScene {
     this.text = this.display ?? this.fonts;
   }
 
-  mixedTextDisplay(node: Element): DisplayText | undefined {
+  displayForText(node: Element): DisplayText | undefined {
     const display = this.display;
-    if (!node.mixedTextPath) return display;
-    const density = mixedTextDensity(node);
-    if (density === (display?.density ?? 1)) return display;
-    return node.mixedTextDisplay?.density === density
-      ? node.mixedTextDisplay
-      : (node.mixedTextDisplay = Object.assign(displayText(this.fonts, density), {
+    if (!node.displayTextPath) return display;
+    const density = displayTextDensity(node);
+    if (
+      density === (display?.density ?? 1) ||
+      (!this.options.uiResolution && this.options.text.usesSystemFont?.())
+    )
+      return display;
+    return node.displayTextMetrics?.density === density
+      ? node.displayTextMetrics
+      : (node.displayTextMetrics = Object.assign(displayText(this.fonts, density), {
           fontAsset: this.inlineMetrics().fontAsset,
         }));
   }
@@ -366,8 +383,14 @@ export class DirectScene {
     )
       return;
     if (!node.flags) this.dirty.push(node);
-    if (flags & FIELDS && !(node.flags & FIELDS)) this.fieldNodes.push(node);
+    const newFields = flags & FIELDS && !(node.flags & FIELDS);
     node.flags |= flags;
+    if (newFields) {
+      this.fieldNodes.push(node);
+      if (node.scaledLabelClips)
+        for (const label of node.scaledLabelClips)
+          if (!(label.flags & FIELDS)) this.mark(label, FIELDS);
+    }
   }
   create(type: string, props: SceneElementProps) {
     const node = new Element(this, type, props);
@@ -611,7 +634,7 @@ export class DirectScene {
       if (newOwner || node.nativeParent !== parent) {
         if (node.nativeParent && node.nativeParent !== parent) {
           reparentMasks(node);
-          if (node.mixedTextNodes) reparentMixedText(node);
+          if (node.displayTextNodes) reparentDisplayText(node);
         }
         if (newOwner && node.props.layout?.paintWrapper) this.mark(node, ORDER);
         if (!node.layout) (owner.paintChildren ??= new Set()).add(node);
@@ -637,7 +660,7 @@ export class DirectScene {
     if (node.props.layout?.style?.display === "none") this.setCovered(node, true);
     if (node.props.layout?.scrollTranslation) indexScroll(node);
     if (node.type === "maskGroup") registerMask(node);
-    if (node.richText && this.options.uiResolution) indexMixedText(node);
+    if ((node.richText || node.type === "label") && this.displayResolution) indexDisplayText(node);
     if (props?.decoration || props?.resource || props?.paintWrapper)
       (owner.paintChildren ??= new Set()).add(node);
     else {
@@ -738,7 +761,7 @@ export class DirectScene {
     this.styleOwners?.delete(node);
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
-    if (node.mixedTextPath) forgetMixedText(node);
+    if (node.displayTextPath) forgetDisplayText(node);
     node.attached = false;
     for (const child of node.children)
       if (child.kind === "element" && child.attached) this.detach(child);
@@ -826,7 +849,7 @@ export class DirectScene {
         node.rasterRevision++;
       if (node.flags & STYLE) {
         setStyle(node);
-        if (node.mixedTextNodes) updateMixedTextTransform(node);
+        if (node.displayTextNodes) updateDisplayTextTransform(node);
         if (node.layout) {
           const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
           this.layout.updateStyle(
@@ -848,7 +871,13 @@ export class DirectScene {
         if (this.display && node.layout.fixedSize) {
           if (node.layout.measure) this.layout.clearMeasure(node.layout);
         } else if (!node.layout.measure) {
-          this.layout.setMeasure(node.layout, (width) => measureLabel(node, this.text, width));
+          this.layout.setMeasure(node.layout, (width) =>
+            measureLabel(
+              node,
+              (node.displayTextPath && this.displayForText(node)) || this.text,
+              width,
+            ),
+          );
         } else if (node.flags & TEXT && !node.layout.fixedSize) {
           // A fixed Label keeps its Yoga box when the text changes. Fields
           // measure the new text against that box in this same commit.

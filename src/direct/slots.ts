@@ -48,11 +48,11 @@ function equal(a: SceneValue | undefined, b: SceneValue | undefined) {
 }
 
 /** A late fit changes only paint. Placement and Yoga retain the design box. */
-export function prepareSystemFit(node: Element, fields: Fields) {
+export function prepareSystemFit(node: Element, fields: Fields, density = 1) {
   const font = fields.font;
   const text = fields.text;
   const logicalLine = node.measured?.lineHeight;
-  const lineHeight = logicalLine && logicalLine * (node.scene.display?.density ?? 1);
+  const lineHeight = logicalLine && logicalLine * density;
   if (
     typeof font !== "string" ||
     !node.scene.options.text.measureSystemLabels ||
