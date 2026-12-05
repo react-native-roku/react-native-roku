@@ -1,5 +1,5 @@
 {
-  "reason": "Record only the reviewed function calls added by the retired-tree callback factories over a188acb3.",
+  "reason": "Subtract host-only Font traversal from each direct JS-call cap while preserving its headroom.",
   "schema": "rnr-host-reference-journey-caps/v2",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -36,7 +36,7 @@
   "phases": {
     "tv-reference-open-back": {
       "startup": {
-        "jsFunctionCalls": 30530,
+        "jsFunctionCalls": 30176,
         "nodeVisits": 52,
         "nativeFieldWrites": 464,
         "nativeNodeCreates": 100,
@@ -44,7 +44,7 @@
         "firstJsFunctionCalls": 1057
       },
       "pick-profile": {
-        "jsFunctionCalls": 619499,
+        "jsFunctionCalls": 601389,
         "nodeVisits": 805,
         "nativeFieldWrites": 6426,
         "nativeNodeCreates": 1319,
@@ -52,7 +52,7 @@
         "firstJsFunctionCalls": 289
       },
       "open-1": {
-        "jsFunctionCalls": 24982,
+        "jsFunctionCalls": 23502,
         "nodeVisits": 21,
         "nativeFieldWrites": 145,
         "nativeNodeCreates": 22,
@@ -60,7 +60,7 @@
         "firstJsFunctionCalls": 35
       },
       "data-waves-1": {
-        "jsFunctionCalls": 125375,
+        "jsFunctionCalls": 119891,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
@@ -76,7 +76,7 @@
         "firstJsFunctionCalls": 36
       },
       "open-2": {
-        "jsFunctionCalls": 24933,
+        "jsFunctionCalls": 23453,
         "nodeVisits": 21,
         "nativeFieldWrites": 145,
         "nativeNodeCreates": 22,
@@ -84,7 +84,7 @@
         "firstJsFunctionCalls": 0
       },
       "data-waves-2": {
-        "jsFunctionCalls": 124809,
+        "jsFunctionCalls": 119325,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
@@ -100,7 +100,7 @@
         "firstJsFunctionCalls": 0
       },
       "open-3": {
-        "jsFunctionCalls": 24933,
+        "jsFunctionCalls": 23453,
         "nodeVisits": 21,
         "nativeFieldWrites": 145,
         "nativeNodeCreates": 22,
@@ -108,7 +108,7 @@
         "firstJsFunctionCalls": 0
       },
       "data-waves-3": {
-        "jsFunctionCalls": 124804,
+        "jsFunctionCalls": 119320,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
         "nativeNodeCreates": 262,
@@ -126,7 +126,7 @@
     },
     "tv-reference-row-move": {
       "startup": {
-        "jsFunctionCalls": 30530,
+        "jsFunctionCalls": 30176,
         "nodeVisits": 52,
         "nativeFieldWrites": 464,
         "nativeNodeCreates": 100,
@@ -134,7 +134,7 @@
         "firstJsFunctionCalls": 1057
       },
       "pick-profile": {
-        "jsFunctionCalls": 619499,
+        "jsFunctionCalls": 601389,
         "nodeVisits": 805,
         "nativeFieldWrites": 6426,
         "nativeNodeCreates": 1319,
@@ -241,7 +241,7 @@
   },
   "totals": {
     "tv-reference-open-back": {
-      "jsFunctionCalls": 1159468,
+      "jsFunctionCalls": 1120112,
       "nodeVisits": 1391,
       "nativeFieldWrites": 11156,
       "nativeNodeCreates": 2271,
@@ -249,7 +249,7 @@
       "firstJsFunctionCalls": 1421
     },
     "tv-reference-row-move": {
-      "jsFunctionCalls": 939129,
+      "jsFunctionCalls": 920665,
       "nodeVisits": 965,
       "nativeFieldWrites": 7112,
       "nativeNodeCreates": 1431,

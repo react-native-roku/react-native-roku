@@ -1,5 +1,5 @@
 {
-  "reason": "Account for HD bounds checks and coalescer dispatch plus the opt-in text runtime's nine startup calls; layout, writes, raster and focus counts are unchanged.",
+  "reason": "Treat native Font handles as opaque during host field validation.",
   "schema": "rnr-host-counters/v2",
   "workloads": {
     "tv-reference": {
@@ -11,7 +11,7 @@
         "bitmapDraws": 1,
         "rgbaBytes": 619840,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 47814,
+        "jsFunctionCalls": 47510,
         "firstJsFunctionCalls": 1134,
         "nativeRasterFontInterfaceChecks": 3,
         "nativeDrawReplyCalls": 3
@@ -24,7 +24,7 @@
         "bitmapDraws": 6,
         "rgbaBytes": 1253632,
         "focusTableRebuilds": 12,
-        "jsFunctionCalls": 1283224,
+        "jsFunctionCalls": 1261888,
         "firstJsFunctionCalls": 364,
         "nativeRasterFontInterfaceChecks": 18,
         "nativeDrawReplyCalls": 18
@@ -50,7 +50,7 @@
         "bitmapDraws": 6,
         "rgbaBytes": 413744,
         "focusTableRebuilds": 6,
-        "jsFunctionCalls": 396861,
+        "jsFunctionCalls": 390493,
         "firstJsFunctionCalls": 47,
         "nativeRasterFontInterfaceChecks": 18,
         "nativeDrawReplyCalls": 18
@@ -76,7 +76,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 6,
-        "jsFunctionCalls": 353921,
+        "jsFunctionCalls": 347423,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -104,7 +104,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 18265,
+        "jsFunctionCalls": 17885,
         "firstJsFunctionCalls": 1068,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -130,7 +130,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 13577,
+        "jsFunctionCalls": 13259,
         "firstJsFunctionCalls": 72,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -156,7 +156,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 12350,
+        "jsFunctionCalls": 12032,
         "firstJsFunctionCalls": 29,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -184,7 +184,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 37333,
+        "jsFunctionCalls": 36801,
         "firstJsFunctionCalls": 1518,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -210,7 +210,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 24877,
+        "jsFunctionCalls": 24661,
         "firstJsFunctionCalls": 94,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -236,7 +236,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 0,
-        "jsFunctionCalls": 25153,
+        "jsFunctionCalls": 24937,
         "firstJsFunctionCalls": 0,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
@@ -264,7 +264,7 @@
         "bitmapDraws": 80,
         "rgbaBytes": 3627008,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 472273,
+        "jsFunctionCalls": 461009,
         "firstJsFunctionCalls": 1118,
         "nativeRasterFontInterfaceChecks": 240,
         "nativeDrawReplyCalls": 240
@@ -290,7 +290,7 @@
         "bitmapDraws": 3,
         "rgbaBytes": 2369900,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 124544,
+        "jsFunctionCalls": 124306,
         "firstJsFunctionCalls": 69,
         "nativeRasterFontInterfaceChecks": 9,
         "nativeDrawReplyCalls": 9
@@ -316,7 +316,7 @@
         "bitmapDraws": 0,
         "rgbaBytes": 0,
         "focusTableRebuilds": 2,
-        "jsFunctionCalls": 109172,
+        "jsFunctionCalls": 108934,
         "firstJsFunctionCalls": 6,
         "nativeRasterFontInterfaceChecks": 0,
         "nativeDrawReplyCalls": 0
