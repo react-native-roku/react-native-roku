@@ -137,7 +137,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       port.set(first, "rnrBitmap", image);
       const poster = owner.c![1];
       expect(poster.t).toBe("poster");
-      expect(fieldsOf(poster)).toMatchObject({
+      expect(fieldsOf(poster)).toEqual({
         loadSync: true,
         loadDisplayMode: "scaleToFill",
         visible: false,
@@ -148,8 +148,14 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       });
       const other = port.native(second);
       port.set(second, "rnrBitmap", { ...image, uri: "tmp:/contents.png" });
-      expect(fieldsOf(other.c![1])).toMatchObject({
+      expect(fieldsOf(other.c![1])).toEqual({
+        loadSync: true,
+        loadDisplayMode: "scaleToFill",
+        visible: false,
         uri: "tmp:/contents.png",
+        width: image.width,
+        height: image.height,
+        translation: [image.x, image.y],
       });
       expect(fieldsOf(control).bitmapLabelPresentation).toBeUndefined();
     });
@@ -265,7 +271,10 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
         const owner = port.native(port.root).c![0];
         if (direct) {
           expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
-          expect(fieldsOf(owner.c![1])).toMatchObject({
+          expect(fieldsOf(owner.c![1])).toEqual({
+            loadSync: true,
+            loadDisplayMode: "scaleToFill",
+            visible: false,
             uri: "tmp:/tracked.png",
             width: 120,
             height: 26,
