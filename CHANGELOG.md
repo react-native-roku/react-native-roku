@@ -10,8 +10,9 @@
   `"engine": "planned"` in `roku.config.json` to use it for this release.
 - Reuse native Fonts and lightweight raster Posters to reduce memory growth on
   repeated returns to the profile picker. On the Roku Streaming Stick, picker
-  memory still grew by 5.99 MiB per 100 returns with direct and by 1.79 MiB per
-  100 returns with planned in the release candidate measurements.
+  memory still grew by about 6 to 6.5 MiB per 100 returns with direct in the
+  release candidate runs. An earlier planned-engine run grew by 1.79 MiB per
+  100 returns.
 - Keep rasterized text visible on repeated returns to Home by using native
   Posters and a fallback Label until each image decodes.
 
