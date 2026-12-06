@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.86.0-rc.6] - 2026-12-06
+
+- Keep rasterized text visible on repeated returns to Home. Use the native
+  Poster to load each image and show the fallback Label until decoding succeeds.
+
 ## [0.86.0-rc.5] - 2026-12-06
 
 - The direct commit engine is now the default for Roku builds. It passed all 59
