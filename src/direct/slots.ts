@@ -1,6 +1,6 @@
 import { acquireRaster, warnRasterFallback } from "../graphics/acquireRaster";
 import { roundedMask } from "../graphics/surfaces";
-import type { TextRasterLease } from "../graphics/textRaster.types";
+import type { RasterPriority, TextRasterLease } from "../graphics/textRaster.types";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { fitSystemLabels, type SystemLabelPaint } from "../react-native/root/systemLabel";
 import type { SceneValue } from "../scene/sceneGraph.types";
@@ -130,7 +130,7 @@ interface Slot {
   readonly width: number;
   readonly height: number;
   readonly input: unknown;
-  readonly run?: () => Promise<TextRasterLease>;
+  readonly run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
@@ -184,13 +184,14 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     retireBitmap(node);
     let run: Slot["run"];
     if (mask && provider?.acquirePixels)
-      run = () => {
-        const request = roundedMask(
+      run = (priority) => {
+        const shape = roundedMask(
           layout.radiusStyle!,
           width,
           height,
           node.scene.options.uiResolution,
         );
+        const request = priority ? { ...shape, priority } : shape;
         RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
           traceRasterRequest(request, node);
         return provider.acquirePixels!(request);
@@ -227,9 +228,9 @@ function textRequest(node: Element, width: number, height: number): Slot["run"] 
       style: paintStyle(node, run.style),
       metrics: fonts.metrics(run.style),
     }));
-    return () => {
+    return (priority) => {
       if (!provider.acquireInline) throw Error("Inline text rasterization is unavailable");
-      const request = { runs, width, height, display };
+      const request = { runs, width, height, display, priority };
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         traceRasterRequest(request, node);
       return provider.acquireInline(request);
@@ -238,8 +239,8 @@ function textRequest(node: Element, width: number, height: number): Slot["run"] 
   const style = paintStyle(node, node.style);
   const metrics = fonts.metrics(node.style);
   const layout = node.measured!.layout;
-  return () => {
-    const request = { style, metrics, layout, width, height, display };
+  return (priority) => {
+    const request = { style, metrics, layout, width, height, display, priority };
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       traceRasterRequest(request, node);
     return provider.acquire(request);
@@ -372,9 +373,12 @@ export function startBitmap(node: Element, slot: Slot) {
         return traceVisibility(node);
     });
   }
+  const run = slot.run;
+  const priority: RasterPriority = () =>
+    !current() ? "obsolete" : node.scene.underCover(node) ? "covered" : "visible";
   void acquireRaster(
     slot.kind,
-    slot.run,
+    node.scene.options.textRaster?.resumeQueued ? () => run(priority) : run,
     current,
     (lease) => {
       if (!current()) {
