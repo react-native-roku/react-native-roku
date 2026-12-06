@@ -293,15 +293,24 @@ it("keeps the measured caption sharp when the larger font has wider advances", a
 
 it("retains the existing face if the fitted native point size cannot be loaded", async () => {
   const value = "S3 E3 · The Book of Demi";
+  const failFont = vi.fn((size: number) => size === 19);
   const f = fixture(1, {
     width: value.length * 5,
     measureWidth: (line, size) => line.length * size * 0.5 + (size === 20 ? 4 : 0),
-    failFont: (size) => size === 19,
+    failFont,
   });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(10);
-    expect(result.paint[0]).toBe(2);
+    if (direct) {
+      // The packaged advances fit at 20 pt, so there is no 19 pt request to reject.
+      expect(failFont).not.toHaveBeenCalled();
+      expect(result.size).toBe(20);
+      expect(result.paint[0]).toBe(1);
+    } else {
+      expect(failFont).toHaveBeenCalledWith(19);
+      expect(result.size).toBe(10);
+      expect(result.paint[0]).toBe(2);
+    }
     expect(result.label.fields.text).toBe(value);
   } finally {
     f.unmount();
