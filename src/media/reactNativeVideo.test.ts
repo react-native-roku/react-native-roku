@@ -1,7 +1,9 @@
-import { createElement, createRef } from "react";
+import { createElement, createRef, Fragment } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetDegradedForTests } from "../host/degrade";
 import { createNativeRoot } from "../react-native/createNativeRoot";
+import { NativeInput } from "../react-native/NativeInput";
+import { Pressable } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import Video, {
   type OnVideoErrorData,
@@ -17,9 +19,13 @@ const text = {
 };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup() {
+function setup(input?: NativeInput) {
   const scene = new RecordingSceneGraph();
-  const root = createNativeRoot(scene, { viewport: { width: 1280, height: 720 }, text });
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1280, height: 720 },
+    text,
+    ...(input && { input }),
+  });
   const nodes = (type: string) => [...scene.nodes.values()].filter((node) => node.type === type);
   const render = async (props: ReactVideoProps, ref?: React.Ref<VideoRef>) => {
     root.render(createElement(Video, { style: { width: 640, height: 360 }, ...props, ref }));
@@ -79,6 +85,80 @@ it("delivers subsequent video events after public callbacks throw or reject", as
 });
 
 describe("react-native-video on Roku", () => {
+  it("hands replay and trick play to a focused Video and returns focus when controls are disabled", async () => {
+    const input = new NativeInput(),
+      f = setup(input);
+    const launcher = createElement(Pressable, {
+      nativeID: "launch",
+      style: { width: 100, height: 40 },
+    });
+    const requestedFocus = () =>
+      f.scene.operations.filter(({ field }) => field === "gainFocus").at(-1)?.node;
+    const source = {
+      uri: "https://cdn.invalid/clip.mp4",
+      rokuBif: { hd: "https://cdn.invalid/clip-hd.bif", fhd: "pkg:/images/clip-fhd.bif" },
+    };
+    function render(controls: boolean, show = true) {
+      f.root.render(
+        createElement(
+          Fragment,
+          null,
+          launcher,
+          show &&
+            createElement(Video, {
+              source,
+              poster: "https://cdn.invalid/preview.png",
+              rokuNativeControls: controls,
+              style: { position: "absolute", width: 1280, height: 720 },
+            }),
+        ),
+      );
+      return f.settle();
+    }
+    try {
+      await render(false, false);
+      const launch = [...f.scene.nodes.values()].find((node) => node.fields.id === "launch")!;
+      f.scene.emit(launch, "focusedChild", "launch");
+      await render(true);
+      const video = f.video();
+      expect(video.fields.enableUI).toBe(false);
+      expect(input.focusedID).toBe("launch");
+      expect(f.nodes("contentNode")[0].fields).toMatchObject({
+        hdBifUrl: source.rokuBif.hd,
+        fhdBifUrl: source.rokuBif.fhd,
+      });
+      f.scene.emit(video, "state", "playing");
+      f.scene.emit(video, "positionInfo", { epoch: 0, video: 4 });
+      await f.settle();
+      expect(video.fields).toMatchObject({
+        enableUI: true,
+        enableTrickPlay: true,
+        focusable: true,
+        suppressCaptions: false,
+      });
+      const id = String(video.fields.id);
+      expect(requestedFocus()).toBe(video.id);
+      f.scene.emit(video, "focusedChild", id);
+      await f.settle();
+      expect(input.focusedID).toBe(id);
+      f.scene.emit(video, "focusedChild", "");
+      await f.settle();
+      expect(input.focusedID).toBe(id);
+      await render(false);
+      expect(f.video()).toBe(video);
+      expect(video.fields).toMatchObject({
+        enableUI: false,
+        enableTrickPlay: false,
+        focusable: false,
+      });
+      expect(requestedFocus()).toBe(launch.id);
+      expect(input.isTargetEnabled(id)).toBe(false);
+    } finally {
+      f.root.unmount();
+      input.dispose();
+    }
+  });
+
   it("reads the stream format from source.type or the address", () => {
     expect(videoFormat("https://cdn.invalid/live/master.m3u8?token=x")).toBe("hls");
     expect(videoFormat("https://cdn.invalid/a/manifest.mpd")).toBe("dash");
