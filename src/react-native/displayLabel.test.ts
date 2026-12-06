@@ -206,11 +206,17 @@ it("keeps the logical Label when an enlarged face is unavailable, warning only i
   resetDegradedForTests();
   vi.stubGlobal("__DEV__", true);
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const f = fixture(1, { failFont: (size) => size !== 10 });
+  const failFont = vi.fn((size: number) => size !== 10);
+  const f = fixture(1, { failFont });
   try {
     const fallback = await f.render(2);
-    expect(fallback.size).toBe(10);
-    expect(fallback.paint[0]).toBe(2);
+    // This fixture rejects a prepared paint resource. The direct write failure
+    // and retry use the native SDK readiness path in SdkTextMetrics.test.ts.
+    if (direct) expect(failFont).not.toHaveBeenCalled();
+    else expect(failFont).toHaveBeenCalledWith(20);
+    expect(fallback.size).toBe(direct ? 20 : 10);
+    expect(fallback.paint[0]).toBe(direct ? 1 : 2);
+    expect(fallback.label.fields.text).toBe("S3 E3 · The Book of Demi");
     await f.render(2, 21);
     expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(
       direct ? 0 : 1,

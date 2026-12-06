@@ -128,6 +128,65 @@ it.each([1, 2 / 3])(
   },
 );
 
+it("recovers a delayed 20 pt drawing Font on the same magnified Label", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { scene, fonts } = setup();
+  const set = scene.set.bind(scene);
+  let delayed = false;
+  scene.set = (node, field, value) => {
+    if (!delayed && node.type === "font" && field === "size" && value === 20) {
+      delayed = true;
+      throw new TypeError("Font is not yet loaded");
+    }
+    set(node, field, value);
+  };
+  const root = createDirectRoot(scene, {
+    text: fonts,
+    viewport: { width: 1920, height: 1080 },
+    uiResolution: { width: 1920, height: 1080, scale: 1, pixelScale: [1, 1], offset: [0, 0] },
+    packagedFontMetrics: {
+      Inter: {
+        units: 100,
+        ascent: 90,
+        descent: -30,
+        gap: 0,
+        missing: 50,
+        ascii: String.fromCharCode(50).repeat(128),
+        ranges: [],
+      },
+    },
+  });
+  const caption = "S3 E3 · The Book of Demi";
+  try {
+    root.render(
+      h(
+        View,
+        { style: { width: 600, transform: [{ scale: 2 }], transformOrigin: [0, 0] } },
+        h(
+          Text,
+          { nativeID: "caption", numberOfLines: 1, style: { fontSize: 10, width: 300 } },
+          caption,
+        ),
+      ),
+    );
+    await root.whenCommitted();
+    const label = [...scene.nodes.values()].find((node) => node.fields.id === "caption")!;
+    expect(delayed).toBe(true);
+    expect(label.fields).toMatchObject({ font: "font:SmallestSystemFont", text: caption });
+    expect(label.fields.visible).not.toBe(false);
+    const width = label.fields.width;
+    await vi.advanceTimersByTimeAsync(16);
+    await root.whenCommitted();
+    expect(scene.nodes.get(label.id)).toBe(label);
+    const font = label.fields.font as SceneNodeRef;
+    expect(scene.nodes.get(font.id)?.fields).toMatchObject({ size: 20 });
+    expect(label.fields).toMatchObject({ width, text: caption });
+  } finally {
+    root.unmount();
+    fonts.dispose();
+  }
+});
+
 it("attaches an invisible label for native font loading and retires it before using metrics", async () => {
   const { scene, fonts } = setup();
   sdk.height.mockImplementationOnce((font?: SceneNodeRef) => {
