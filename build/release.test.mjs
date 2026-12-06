@@ -49,7 +49,9 @@ function repository(version = manifest.version) {
     cpSync(resolve(packageRoot, path), resolve(root, path), { recursive: true });
   if (version !== manifest.version) {
     const copy = JSON.parse(readFileSync(resolve(root, "package.json")));
-    writeFileSync(resolve(root, "package.json"), JSON.stringify({ ...copy, version }, null, 2));
+    copy.version = version;
+    copy.publishConfig.tag = releaseDistTag(version, policy);
+    writeFileSync(resolve(root, "package.json"), JSON.stringify(copy, null, 2));
   }
   writeFileSync(resolve(root, "CHANGELOG.md"), `# Changelog\n\n## [${version}]\n`);
   git(root, "init", "-q");
@@ -227,7 +229,7 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.deepEqual(releaseDistTags("1.0.0-rc.5", policy), ["next"]);
   // npm refuses a dist-tag that is a version range, so the tag is never the bare line.
   assert.match(releaseDistTags("0.88.1", policy)[1], /^rn-/);
-  assert.equal(manifest.publishConfig.tag, "next");
+  assert.equal(manifest.publishConfig.tag, releaseDistTags(manifest.version, policy)[0]);
 });
 
 test("release readiness blocks unlicensed, untagged, dirty and mislabelled packages", () => {

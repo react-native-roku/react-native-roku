@@ -14,11 +14,9 @@ different.
 
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
-follow React Native minors: `0.86.x` supports React Native 0.86. The 0.86 line is
-in release candidates, published as `react-native-roku@rn-0.86` and
-`react-native-roku@rn-0.86`; depend on `~0.86.0` to stay on React Native 0.86. The
-earlier `1.0.0-rc.*` candidates are deprecated in its favour; see
-[versioning](docs/versioning.md).
+follow React Native minors. Install `react-native-roku@rn-0.86` or depend on
+`~0.86.0` to stay on React Native 0.86. The earlier `1.0.0-rc.*` candidates
+are deprecated. See [versioning](docs/versioning.md).
 
 A TV app pinned to an earlier React release can set `"rendererReact": true` in
 `roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX

@@ -77,6 +77,7 @@ const data = {
   ledger,
   surface,
   minor: "0.99",
+  packageSpec: "react-native-roku@rn-0.99",
   records: new Map([
     [
       "compatibility/device-records/9.9.9-rc.1.json",
@@ -121,6 +122,7 @@ test("the README block shows counts honestly, the device, and every library", ()
     /\| `lib-pending` \| 0\.1\.0 \| works, with limits \| 1 partial \| pending \(host tests only\) \|/,
   );
   assert.match(block, /1 verified on a Roku, 1 pending/);
+  assert.match(block, /`npx react-native-roku@rn-0\.99 audit`/);
   assert.ok(!/https?:\/\//.test(block), "no external links or badge services");
   assert.ok(!block.includes("!["), "no images");
 });
