@@ -54,8 +54,7 @@ export function measureLabel(
     value.width &&
     !source.usesSystemFont?.()
   ) {
-    // Keep the existing edge allowance when it already covers the native
-    // pixel rounding, and honor Yoga's limit in either case.
+    // Allow for the native Label edge after rounding and honor Yoga's limit.
     const limit = width ?? Infinity;
     let naturalWidth = value.width + 1 / density;
     if (naturalWidth < limit) {
@@ -66,7 +65,7 @@ export function measureLabel(
         : metrics;
       if (physicalMetrics.labelWidth)
         for (const line of value.lines)
-          naturalWidth = Math.max(naturalWidth, physicalMetrics.labelWidth(line) / density);
+          naturalWidth = Math.max(naturalWidth, physicalMetrics.labelWidth(line, true) / density);
     }
     return { width: Math.min(limit, naturalWidth), height: value.height };
   }
