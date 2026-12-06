@@ -80,6 +80,92 @@ it.each([
     }
   },
 );
+it.each([
+  { uiWidth: 1920, uiHeight: 1080, authoredSize: 44, paintWidth: 401 },
+  // A 33 pt authored size gives the same fractional edge at 22 physical pt.
+  { uiWidth: 1280, uiHeight: 720, authoredSize: 33, paintWidth: 200 },
+])(
+  "keeps the intrinsic heading clear of the native Label edge at $uiHeight",
+  async ({ uiWidth, uiHeight, authoredSize, paintWidth }) => {
+    const caption = "Exact width caption";
+    // Regular Inter advances from the reference ZIP. The final "n" rounds up
+    // for Label layout at both 44 pt and 22 pt.
+    const advances = {
+      E: 1231,
+      x: 1118,
+      a: 1150,
+      c: 1170,
+      t: 670,
+      " ": 576,
+      w: 1676,
+      i: 496,
+      d: 1254,
+      h: 1211,
+      p: 1254,
+      o: 1228,
+      n: 1210,
+    };
+    const packagedFace = {
+      ...interLine,
+      ascii: Array.from(interLine.ascii, (fallback, code) =>
+        String.fromCharCode(
+          advances[String.fromCharCode(code) as keyof typeof advances] ?? fallback.charCodeAt(0),
+        ),
+      ).join(""),
+    };
+    const { resolution } = resolveUiResolution(undefined, { width: uiWidth, height: uiHeight })!;
+    const scene = new RecordingSceneGraph();
+    const font = new FontResources(
+      scene,
+      {
+        async ready() {},
+        metrics: () => ({
+          lineHeight: uiHeight === 1080 ? 55 : 29,
+          width: (line) => (line === caption ? paintWidth : line.length * 10),
+        }),
+      },
+      { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" } },
+    );
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: resolution,
+      text: font,
+      packagedFontMetrics: { Inter: packagedFace },
+    });
+    const label = (id: string) =>
+      [...scene.nodes.values()].find((node) => node.type === "label" && node.fields.id === id)!;
+    const limit = paintWidth - 1;
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { alignItems: "flex-start" } },
+          createElement(
+            Text,
+            { nativeID: "intrinsic", style: { fontSize: authoredSize } },
+            caption,
+          ),
+          createElement(
+            Text,
+            {
+              nativeID: "fixed",
+              style: { fontSize: authoredSize, width: limit / resolution.scale },
+            },
+            caption,
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      expect(label("intrinsic").fields.text).toBe(caption);
+      expect(label("intrinsic").fields.width).toBeCloseTo(paintWidth);
+      expect(label("fixed").fields.width).toBeCloseTo(limit);
+    } finally {
+      root.unmount();
+      font.dispose();
+    }
+  },
+);
+
 function fixture(
   displayScale: number,
   {
