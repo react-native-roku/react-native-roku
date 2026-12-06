@@ -3,6 +3,16 @@
   "displayName": "RNR TV Reference",
   "entry": "src/Entry.tsx",
   "background": "#0b0d12",
+  "inputLaunch": true,
+  "icon": {
+    "hd": "src/assets/channel/icon-hd.png",
+    "fhd": "src/assets/channel/icon-fhd.png"
+  },
+  "splash": {
+    "sd": "src/assets/channel/splash-sd.png",
+    "hd": "src/assets/channel/splash-hd.png",
+    "fhd": "src/assets/channel/splash-fhd.png"
+  },
   "focusEngine": true,
   "fonts": {
     "defaultFamily": "Inter",

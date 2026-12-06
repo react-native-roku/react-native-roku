@@ -69,6 +69,10 @@ export interface RokuProjectConfig {
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
   background?: string;
+  /** Project-relative PNG or JPEG files for the Roku Home icons. */
+  icon?: Partial<Record<"hd" | "fhd", string>>;
+  /** Project-relative PNG or JPEG files for the native launch splash. */
+  splash?: Partial<Record<"sd" | "hd" | "fhd", string>>;
   /** Prefer a native Label for single-style text with tracking or a shadow. Defaults to exact. */
   text?: { fidelity: "exact" | "native"; exactFaces?: readonly string[] };
   fonts?: {
