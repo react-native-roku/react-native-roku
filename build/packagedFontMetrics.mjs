@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { characterMap, readFontTables } from "./openType.mjs";
 import { labelPairAdvances } from "./labelPairAdvances.mjs";
 
-export function extractFontMetrics(bytes) {
+export function extractFontMetrics(bytes, name = "unnamed font") {
   const tables = readFontTables(bytes);
   const head = tables.get("head");
   const hhea = tables.get("hhea");
@@ -38,8 +39,11 @@ export function extractFontMetrics(bytes) {
   try {
     const pairAdvances = labelPairAdvances(tables.get("GPOS"), mapping, advance);
     if (pairAdvances) metrics.pairAdvances = pairAdvances;
-  } catch {
-    // Keep the basic advances when an optional positioning table is malformed.
+  } catch (error) {
+    console.warn(
+      `react-native-roku: could not read kerning for ${name}. Using basic advance widths.`,
+      error.message,
+    );
   }
   return metrics;
 }
@@ -51,7 +55,7 @@ export function packagedFontMetrics(assets) {
   for (const [family, path] of Object.entries(assets)) {
     if (!parsed.has(path)) {
       try {
-        parsed.set(path, extractFontMetrics(readFileSync(path)));
+        parsed.set(path, extractFontMetrics(readFileSync(path), `${family} (${basename(path)})`));
       } catch {
         // The physical face still paints. The direct runtime warns once when
         // the app actually measures a face for which it must estimate.

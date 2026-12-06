@@ -48,6 +48,23 @@ test("extracts adjusted advances for both pair and class kerning in Inter", () =
   assert.equal(pairAdvances[0x50][0x20], undefined);
 });
 
+test("warns with the font name and keeps basic widths when kerning is malformed", (t) => {
+  const bytes = readFileSync(path);
+  for (let i = 0; i < bytes.readUInt16BE(4); i++) {
+    const record = 12 + i * 16;
+    if (bytes.toString("ascii", record, record + 4) !== "GPOS") continue;
+    const positioning = bytes.readUInt32BE(record + 8);
+    bytes.writeUInt16BE(0xffff, positioning + 4);
+    break;
+  }
+  const warning = t.mock.method(console, "warn", () => {});
+  const metrics = extractFontMetrics(bytes, "Broken Inter");
+  assert.equal(metrics.ascii.charCodeAt(0x50), 1308);
+  assert.equal(metrics.pairAdvances, undefined);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.match(warning.mock.calls[0].arguments[0], /Broken Inter/);
+});
+
 test("links the custom frontend to its own staged physical advances only in a direct build", async (t) => {
   const output = mkdtempSync(join(tmpdir(), "rnr-custom-fonts-"));
   t.after(() => rmSync(output, { recursive: true, force: true }));
