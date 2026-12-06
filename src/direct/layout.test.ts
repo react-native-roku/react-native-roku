@@ -654,6 +654,12 @@ it("keeps a stretched text box when height is unchanged and refreshes Yoga at th
 
     style(group, { width: 120 });
     verify("restored stretch");
+    const withMixedMeasurements = engine.calculations;
+    text.text = "another title";
+    engine.markTextDirty(text.node, true);
+    verify("refresh the at-most cache before keeping exact measurements");
+    expect(engine.calculations).toBe(withMixedMeasurements + 1);
+
     const beforeWrap = engine.calculations;
     text.text = "title with more than seventeen letters";
     engine.markTextDirty(text.node, true);

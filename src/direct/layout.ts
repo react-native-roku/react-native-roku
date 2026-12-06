@@ -26,7 +26,7 @@ export class LayoutNode {
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
-  measuredConstraint?: { calculation: number; width?: number; height: number; maxHeight: number };
+  measuredConstraint?: { width?: number; height: number };
   // Yoga 2 does not key every cached size by the owner size it used (percent
   // values, flex basis and margins on measured nodes). Index only the paths
   // to those nodes so a change can invalidate the affected formatting scope.
@@ -121,7 +121,6 @@ export class DirectLayout {
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
   private textChecks?: Set<LayoutNode>;
-  private checkedText?: Set<LayoutNode>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
@@ -248,25 +247,14 @@ export class DirectLayout {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
-        const width =
-          wm === Yoga.MEASURE_MODE_EXACTLY && hm !== Yoga.MEASURE_MODE_EXACTLY ? w : undefined;
-        const maxHeight = hm === Yoga.MEASURE_MODE_AT_MOST ? h : Infinity;
+        // An exact-width measurement is reusable across a text edit only
+        // when every cached measurement for this leaf had that exact width
+        // and the callback's height result remains the same.
+        const width = wm === Yoga.MEASURE_MODE_EXACTLY ? w : undefined;
         const constraint = node.measuredConstraint;
-        if (!constraint)
-          node.measuredConstraint = {
-            calculation: this.calculations,
-            width,
-            height: result.height,
-            maxHeight,
-          };
-        else if (constraint.calculation !== this.calculations) {
-          constraint.calculation = this.calculations;
-          constraint.width = width;
-          constraint.maxHeight = maxHeight;
-          constraint.height = result.height;
-        } else if (constraint.width !== width || constraint.height !== result.height) {
+        if (!constraint) node.measuredConstraint = { width, height: result.height };
+        else if (constraint.width !== width || constraint.height !== result.height)
           constraint.width = undefined;
-        }
         return result;
       });
     this.markTextDirty(node);
@@ -276,12 +264,12 @@ export class DirectLayout {
     node.measure = undefined;
     node.measuredConstraint = undefined;
     this.textChecks?.delete(node);
-    this.checkedText?.delete(node);
     this.baselines?.measurement(node);
     updateSensitivity(node);
     this.invalidateScope(node);
     mark(node);
   }
+  // Only height-independent text measurements may reuse an exact-width cache.
   markTextDirty(node: LayoutNode, mayKeepBox = false) {
     if (
       mayKeepBox &&
@@ -293,7 +281,7 @@ export class DirectLayout {
       return;
     }
     this.textChecks?.delete(node);
-    this.checkedText?.delete(node);
+    node.measuredConstraint = undefined;
     node.yoga.markDirty();
     this.invalidateScope(node);
     mark(node);
@@ -368,67 +356,52 @@ export class DirectLayout {
     }
   }
 
-  private stretchedWidth(node: LayoutNode) {
-    for (let child = node; child.parent; child = child.parent) {
-      const owner = child.parent.style;
-      const ownAlign = child.style.alignSelf;
-      const align = ownAlign && ownAlign !== "auto" ? ownAlign : (owner.alignItems ?? "stretch");
-      if (
-        owner.flexDirection === "row" ||
-        owner.flexDirection === "row-reverse" ||
-        child.style.position === "absolute" ||
-        align !== "stretch"
-      )
-        return false;
-      if (typeof owner.width === "number") return true;
-    }
-    return false;
-  }
-
-  private keepsTextBox(node: LayoutNode) {
-    const constraint = node.measuredConstraint;
-    const box = node.logicalRect ?? node.rect;
-    if (
-      !constraint ||
-      constraint.width === undefined ||
-      !box ||
-      !node.measure ||
-      node.hidden ||
-      box.width !== constraint.width ||
-      (typeof node.style.width !== "number" && !this.stretchedWidth(node))
-    )
-      return false;
-    const measurement = node.measure(
-      constraint.width,
-      constraint.maxHeight === Infinity ? undefined : constraint.maxHeight,
-    );
-    // Check the raw height. The owner's current height limit may differ from
-    // the limit on the previous measure, while the exact width still agrees.
-    return (
-      Number.isFinite(measurement.width) &&
-      measurement.width >= 0 &&
-      Number.isFinite(measurement.height) &&
-      measurement.height >= 0 &&
-      Math.fround(measurement.height) === Math.fround(constraint.height)
-    );
-  }
-
   /** The changed rectangles remain available until the next calculation. */
   calculate(): readonly LayoutNode[] {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
     if (this.textChecks?.size) {
-      for (const node of this.textChecks) {
-        if (!this.root.dirty && this.keepsTextBox(node)) (this.checkedText ??= new Set()).add(node);
-        else this.markTextDirty(node);
+      text: for (const node of this.textChecks) {
+        const constraint = node.measuredConstraint;
+        const box = node.logicalRect ?? node.rect;
+        if (
+          !this.root.dirty &&
+          constraint?.width !== undefined &&
+          box?.width === constraint.width &&
+          node.measure &&
+          !node.hidden
+        ) {
+          let exact = typeof node.style.width === "number";
+          for (let child = node; !exact && child.parent; child = child.parent) {
+            const owner = child.parent.style;
+            const ownAlign = child.style.alignSelf;
+            const align =
+              ownAlign && ownAlign !== "auto" ? ownAlign : (owner.alignItems ?? "stretch");
+            if (
+              owner.flexDirection === "row" ||
+              owner.flexDirection === "row-reverse" ||
+              child.style.position === "absolute" ||
+              align !== "stretch"
+            )
+              break;
+            exact = typeof owner.width === "number";
+          }
+          if (exact) {
+            const measurement = node.measure(constraint.width);
+            if (
+              Number.isFinite(measurement.width) &&
+              measurement.width >= 0 &&
+              measurement.height === constraint.height
+            )
+              continue text;
+          }
+        }
+        this.markTextDirty(node);
       }
       this.textChecks.clear();
     }
     if (!this.root.dirty) return this.moved;
-    // Yoga still stores the old intrinsic widths of labels whose exact boxes
-    // survived a text change. Refresh them before any real change of constraints.
-    if (this.checkedText?.size) for (const node of this.checkedText) this.markTextDirty(node);
     this.calculations++;
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
@@ -522,7 +495,6 @@ export class DirectLayout {
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
     this.textChecks?.delete(node);
-    this.checkedText?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;
     Yoga.Node.destroy(node.yoga);
