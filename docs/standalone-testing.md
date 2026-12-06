@@ -401,10 +401,9 @@ result for the selected archive and target.
 
 ## Direct engine parity
 
-Vitest uses the planned engine by default. Set `RNR_TEST_ENGINE=direct` to
-exercise the direct engine in existing tests that mount through the native
-root. For example, run
-`RNR_TEST_ENGINE=direct pnpm exec vitest run src/react-native/createNativeRoot.test.ts`.
+Vitest uses the direct engine by default. Set `RNR_TEST_ENGINE=planned` to
+run a suite under the planned engine. The existing `pnpm test:coverage`
+thresholds are measured under planned.
 
 Run `pnpm test:direct --output=/path/to/test-matrix.json` for the full host
 matrix. Without an output path it writes `.local/direct-test-matrix.json`.
@@ -415,9 +414,8 @@ for mixed files, the affected tests. These tests still run in the default
 suite. The matrix command succeeds once it has written a valid report,
 including when it records direct-engine test failures.
 
-With `RNR_TEST_ENGINE=direct`, `pnpm check:fast` and `pnpm check` run
-Vitest in two passes. The cases named in `direct-test-planned-only.json` run
-under the planned engine. Every other case runs under the direct engine.
-The check verifies that each case ran exactly once under its assigned engine
-and rejects additions to the planned-only manifest. The plain `pnpm check`
-continues to run Vitest once under the planned engine.
+By default, `pnpm check:fast` and `pnpm check` run Vitest under both engines.
+The cases named in `direct-test-planned-only.json` run under the planned
+engine. Every other case runs under the direct engine. The check verifies that
+each case ran exactly once under its assigned engine and rejects additions to
+the planned-only manifest.

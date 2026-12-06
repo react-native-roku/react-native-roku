@@ -1,8 +1,20 @@
-/** Each experiment branch registers the switches implemented by its runtime. */
-export const experimentNames = Object.freeze(["direct-commit"]);
+import { RokuUserError } from "./errors.mjs";
+
+const directCommit = "direct-commit";
+export const experimentNames = Object.freeze([directCommit]);
+export const plannedEngineWarning =
+  "The planned engine is deprecated and will be removed in the next release.";
+
+export function resolveEngine(engine = "direct", setting = '"engine" in roku.config.json') {
+  if (engine !== "direct" && engine !== "planned")
+    throw new RokuUserError(
+      `${setting} must be "direct" or "planned". Got ${JSON.stringify(engine)}.`,
+    );
+  return engine;
+}
 
 export function performanceOptions(
-  { experiments = [], perfTrace = false } = {},
+  { engine, experiments = [], perfTrace = false } = {},
   supported = experimentNames,
 ) {
   if (typeof perfTrace !== "boolean") throw Error("perfTrace must be a boolean");
@@ -15,11 +27,18 @@ export function performanceOptions(
     )
       throw Error(`Unknown Roku experiment: ${String(name)}`);
   }
-  return { experiments: [...new Set(experiments)].sort(), perfTrace };
+  engine = resolveEngine(engine);
+  // Keep the existing build switches and profile metadata. The legacy experiment name is
+  // accepted, but only the engine selection controls whether those switches are enabled.
+  const enabled = new Set(experiments);
+  enabled.delete(directCommit);
+  if (engine === "direct" && supported.includes(directCommit)) enabled.add(directCommit);
+  return { experiments: [...enabled].sort(), perfTrace, engine };
 }
 
 export function environmentPerformanceOptions(environment = process.env) {
   return performanceOptions({
+    engine: resolveEngine(environment.RNR_ENGINE, "RNR_ENGINE"),
     experiments: environment.RNR_EXPERIMENTS ? environment.RNR_EXPERIMENTS.split(",") : [],
     perfTrace: environment.RNR_PERF_TRACE === "1",
   });
@@ -33,7 +52,7 @@ export function performanceDefines(
   const { experiments, perfTrace } = performanceOptions(options, supported);
   return {
     __RNR_PERF_TRACE__: JSON.stringify(perfTrace),
-    ...(experiments.includes("direct-commit") && environment.RNR_DISABLE_MASK_REPAINT === "1"
+    ...(experiments.includes(directCommit) && environment.RNR_DISABLE_MASK_REPAINT === "1"
       ? { __RNR_DISABLE_MASK_REPAINT__: "true" }
       : {}),
     ...Object.fromEntries(

@@ -99,7 +99,14 @@ const native = helpers.prepareNativeComponents(resolve(consumer, "generated"));
 const nativeManifest = JSON.parse(
   readFileSync(resolve(helpers.packageRoot, "native/manifest.json")),
 );
-assert.equal(native.files.length, Object.keys(nativeManifest).length * 2);
+const directComponents = { ...nativeManifest, BitmapLabel: "RNRBitmapLabel" };
+assert.deepEqual(native.components, directComponents);
+assert.equal(native.files.length, Object.keys(directComponents).length * 2);
+const planned = helpers.prepareNativeComponents(resolve(consumer, "generated-planned"), {
+  bitmapLabels: false,
+});
+assert.deepEqual(planned.components, nativeManifest);
+assert.equal(planned.files.length, Object.keys(nativeManifest).length * 2);
 await build({
   entryPoints: [resolve(consumer, "src/qualify.ts")],
   bundle: true,

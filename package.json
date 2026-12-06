@@ -439,7 +439,7 @@
     "test:navigation": "python3 benchmarks/navigation/suite.py test",
     "test:benchmarks": "node --test benchmarks/*.test.mjs benchmarks/media/*.test.mjs benchmarks/shelf/*.test.mjs",
     "check:independence": "node scripts/check-independence.mjs",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "node scripts/checked-commands.mjs coverage",
     "test:device-smoke": "node scripts/device-smoke.mjs",
     "lab:device": "node scripts/lab-device.mjs",
     "lab:dev": "node scripts/lab-dev.mjs",

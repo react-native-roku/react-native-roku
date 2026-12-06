@@ -7,11 +7,12 @@ import { prepareQualificationRun } from "./qualificationRun.mjs";
 import { qualifyPackage, verifyPackedQualification } from "./qualify-package.mjs";
 
 const group = process.argv[2];
-if (!["fast", "tests", "full"].includes(group)) throw Error("Choose fast, tests or full checks");
+if (!["fast", "tests", "coverage", "full"].includes(group))
+  throw Error("Choose fast, tests, coverage or full checks");
 const archiveArg = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
 const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice(9);
-function run(program, args) {
-  const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
+function run(program, args, env = process.env) {
+  const result = spawnSync(program, args, { cwd: packageRoot, env, stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
@@ -20,7 +21,7 @@ function run(program, args) {
   }
 }
 if (group === "tests") {
-  if (process.env.RNR_TEST_ENGINE === "direct") {
+  if ((process.env.RNR_TEST_ENGINE ?? "direct") === "direct") {
     run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
     run(process.execPath, ["scripts/check-direct-tests.mjs"]);
   } else {
@@ -42,9 +43,19 @@ if (group === "tests") {
     "scripts/timedRaster.test.mjs",
     "scripts/perf-counters.test.mjs",
   ]);
+} else if (group === "coverage") {
+  // Keep measuring the same engine the coverage thresholds were recorded against.
+  run(
+    process.execPath,
+    [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run", "--coverage"],
+    {
+      ...process.env,
+      RNR_TEST_ENGINE: "planned",
+    },
+  );
 } else if (group === "fast") {
   run("pnpm", ["format:check"]);
-  run("pnpm", ["perf:counters"]);
+  run("pnpm", ["perf:counters", "--engine=planned"]);
   run("pnpm", ["perf:counters", "gate-direct"]);
   for (const script of [
     "typecheck",

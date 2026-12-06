@@ -348,7 +348,7 @@ export function prepareRokuFontAssets({
   variants = [],
   outputDirectory,
   filePrefix = "font",
-  emitMetrics = environmentPerformanceOptions().experiments.includes("direct-commit"),
+  emitMetrics = environmentPerformanceOptions().engine === "direct",
 }) {
   variants ??= [];
   requireValue(

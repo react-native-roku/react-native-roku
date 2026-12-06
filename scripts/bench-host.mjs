@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { performanceDefines, performanceOptions } from "../build/performanceOptions.mjs";
+import {
+  environmentPerformanceOptions,
+  performanceDefines,
+  performanceOptions,
+} from "../build/performanceOptions.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const git = (...args) => execFileSync("git", args, { cwd: root, maxBuffer: 128 << 20 });
@@ -19,14 +23,17 @@ for (const arg of process.argv.slice(2)) {
     throw Error("Usage: pnpm bench:host [--experiments=a,b] [--compare=git-ref]");
   options[match[1]] = match[2];
 }
-const selected = performanceOptions({ experiments: options.experiments?.split(",") });
+const selected = performanceOptions({
+  engine: environmentPerformanceOptions().engine,
+  experiments: options.experiments?.split(","),
+});
 const local = resolve(root, ".local");
 mkdirSync(local, { recursive: true });
 const work = mkdtempSync(resolve(local, "bench-host-"));
 
-async function replay(source, experiments, label) {
+async function replay(source, performance, label) {
   const output = resolve(work, label + ".mjs");
-  const defines = performanceDefines({ experiments });
+  const defines = performanceDefines(performance);
   await build({
     entryPoints: [resolve(root, "benchmarks/title-workload.mjs")],
     outfile: output,
@@ -60,7 +67,7 @@ try {
     commit,
     dirty: Boolean(git("status", "--porcelain", "--untracked-files=normal").toString().trim()),
     experiments: selected.experiments,
-    phases: await replay(root, selected.experiments, "candidate"),
+    phases: await replay(root, selected, "candidate"),
   };
   if (options.compare) {
     const reference = revision(options.compare);
@@ -74,7 +81,7 @@ try {
     mkdirSync(source);
     const archive = git("archive", reference, "src");
     execFileSync("tar", ["-xf", "-", "-C", source], { input: archive });
-    const phases = await replay(source, [], "baseline");
+    const phases = await replay(source, { engine: "planned" }, "baseline");
     result.comparison = {
       reference,
       experiments: [],

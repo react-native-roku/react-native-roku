@@ -54,7 +54,7 @@ export const nativeComponents = Object.freeze(
 /** Copy package-owned native mechanics into the consumer's generated tree. */
 export function prepareNativeComponents(
   generatedDirectory,
-  { bitmapLabels = environmentPerformanceOptions().experiments.includes("direct-commit") } = {},
+  { bitmapLabels = environmentPerformanceOptions().engine === "direct" } = {},
 ) {
   const components = bitmapLabels
     ? { ...nativeComponents, BitmapLabel: "RNRBitmapLabel" }

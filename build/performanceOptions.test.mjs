@@ -14,7 +14,11 @@ import { scriptScopePlugin } from "./scriptScope.mjs";
 test("switches are validated, sorted, deduplicated and compiled into the SDK program", async () => {
   const supported = ["first", "second-test"];
   const options = performanceOptions({ experiments: ["second-test", "first", "first"] }, supported);
-  assert.deepEqual(options, { experiments: ["first", "second-test"], perfTrace: false });
+  assert.deepEqual(options, {
+    experiments: ["first", "second-test"],
+    perfTrace: false,
+    engine: "direct",
+  });
   for (const invalid of [{ experiments: ["typo"] }, { experiments: "first" }, { perfTrace: 1 }])
     assert.throws(() => performanceOptions(invalid, supported));
   for (const enabled of [false, true]) {
@@ -60,7 +64,7 @@ test("ordinary SDK builds erase raster trace markers and their clocks without mi
 test("selects one native engine before esbuild and Metro collect dependencies", async () => {
   for (const enabled of [false, true]) {
     const defines = performanceDefines(
-      environmentPerformanceOptions(enabled ? { RNR_EXPERIMENTS: "direct-commit" } : {}),
+      environmentPerformanceOptions(enabled ? {} : { RNR_ENGINE: "planned" }),
     );
     assert.equal(defines.__RNR_EXPERIMENT_DIRECT_COMMIT__, String(enabled));
     const result = await build({
@@ -93,15 +97,25 @@ test("selects one native engine before esbuild and Metro collect dependencies", 
   }
 });
 
+test("the legacy experiment has no effect on either engine selection", () => {
+  for (const environment of [{}, { RNR_ENGINE: "planned" }]) {
+    assert.deepEqual(
+      environmentPerformanceOptions({ ...environment, RNR_EXPERIMENTS: "direct-commit" }),
+      environmentPerformanceOptions(environment),
+    );
+  }
+  assert.throws(() => environmentPerformanceOptions({ RNR_ENGINE: "typo" }), /RNR_ENGINE/);
+  assert.throws(
+    () => environmentPerformanceOptions({ RNR_EXPERIMENTS: "typo" }),
+    /Unknown Roku experiment/,
+  );
+});
+
 test("can disable the direct mask repaint without affecting the planned build", () => {
   const environment = { RNR_DISABLE_MASK_REPAINT: "1" };
   assert.equal(
-    performanceDefines({}, undefined, environment).__RNR_DISABLE_MASK_REPAINT__,
+    performanceDefines({ engine: "planned" }, undefined, environment).__RNR_DISABLE_MASK_REPAINT__,
     undefined,
   );
-  assert.equal(
-    performanceDefines({ experiments: ["direct-commit"] }, undefined, environment)
-      .__RNR_DISABLE_MASK_REPAINT__,
-    "true",
-  );
+  assert.equal(performanceDefines({}, undefined, environment).__RNR_DISABLE_MASK_REPAINT__, "true");
 });

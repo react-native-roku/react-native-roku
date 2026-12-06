@@ -8,6 +8,7 @@ export type {
   RokuMetroRefreshContext,
 } from "./metroRefresh.mjs";
 export declare function buildRokuMetroModules(options: {
+  engine?: import("./project.mjs").RokuProjectConfig["engine"];
   perfTrace?: boolean;
   experiments?: readonly string[];
   root?: string;

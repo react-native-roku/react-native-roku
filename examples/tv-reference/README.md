@@ -51,8 +51,8 @@ focus result.
 Run the journey on a fresh launch for each engine and TV.
 
 ```sh
-pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT
-RNR_EXPERIMENTS=direct-commit pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT-DIRECT
+RNR_ENGINE=planned pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT-PLANNED
+pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT-DIRECT
 ```
 
 The lab records two screenshot checkpoints after ten seconds with no keys.

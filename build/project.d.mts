@@ -44,6 +44,8 @@ export interface RokuProjectConfig {
   focusEngine?: boolean;
   /** Publish focus selectors for lab journeys, using native focus or a single selected button. */
   labFocus?: "native" | "selected-button" | "spatial-navigation";
+  /** Commit engine. Direct is the default. Planned is deprecated. */
+  engine?: "direct" | "planned";
   /** Named performance experiments available in this runtime. */
   experiments?: readonly string[];
   /** Emit renderer category timings to the console. */
@@ -92,6 +94,7 @@ export interface RokuProjectConfig {
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;
 export declare function readRokuConfig(root?: string): RokuProjectConfig & {
+  engine: NonNullable<RokuProjectConfig["engine"]>;
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };
   background: string;
@@ -215,7 +218,10 @@ export { prepareRokuFontAssets } from "./fontVariants.mjs";
  * Hermes on Roku compiles several times faster. `createRokuSdkConfiguration` includes it. */
 export declare function rokuSdkPipeline(
   preBuild?: () => Promise<void>,
-  performance?: Pick<RokuProjectConfig, "experiments" | "perfTrace" | "strictFallbackCodes">,
+  performance?: Pick<
+    RokuProjectConfig,
+    "engine" | "experiments" | "perfTrace" | "strictFallbackCodes"
+  >,
   profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(
