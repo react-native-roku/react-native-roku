@@ -96,8 +96,8 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
         const scalar = text.codePointAt(i)!;
         const units = unicodeAdvance(face, scalar);
         if (units === undefined) {
-          // Roku rounds each fallback glyph up to its whole-pixel advance.
-          width += Math.ceil(face.missing * scale);
+          // Native fallback advances round to the nearest pixel per glyph.
+          width += Math.round(face.missing * scale);
         } else {
           const advance = units * scale;
           const rounded = Math.floor(advance + halfSubpixel);

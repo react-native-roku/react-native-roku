@@ -14,8 +14,10 @@ const inter: PackagedFontFace = {
 
 it.each([
   { size: 16, text: "按向下键选择频道", layout: 80, native: 88 },
+  { size: 17, text: "请点击右上角设置按钮，配置您的服务器地址", layout: 220, native: 220 },
   { size: 21, text: "直播", layout: 26, native: 28 },
   { size: 38, text: "请点击右上角设置按钮，配置您的服务器地址", layout: 480, native: 500 },
+  { size: 38.4, text: "请点击右上角设置按钮，配置您的服务器地址", layout: 500, native: 500 },
 ])("preserves the native fallback width of $text at $size px", ({ size, text, layout, native }) => {
   const metrics = measurePackagedFace(inter, size);
   expect(metrics.width(text)).toBe(layout);
