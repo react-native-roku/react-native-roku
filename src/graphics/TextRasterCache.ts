@@ -9,7 +9,6 @@ import type {
   TextRasterLease,
   InlineRasterRequest,
   RasterPriority,
-  ReadyTextRaster,
 } from "./textRaster.types";
 import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
@@ -177,7 +176,7 @@ export class TextRasterCache implements TextRasterProvider {
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
-    request: { readonly ready?: ReadyTextRaster; readonly priority?: RasterPriority },
+    request: { readonly priority?: RasterPriority },
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
