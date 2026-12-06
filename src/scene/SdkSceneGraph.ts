@@ -1,4 +1,4 @@
-import type { DomNode, TmObjectRef, TmValue } from "@roku-sdk/interfaces";
+import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
 import {
@@ -31,8 +31,12 @@ interface BitmapImage {
   y: number;
 }
 
-// Tree calls identify the target by its native ref.
-const bitmapAnchor = Object.freeze({});
+interface BitmapLabel {
+  label: DomNode;
+  poster?: DomNode;
+  uri?: string;
+  loadStatus?: SceneFieldListener;
+}
 
 // Glyph fields belong to the fallback Label; transforms and focus belong to its Group.
 const bitmapLabelFields = new Set([
@@ -87,7 +91,7 @@ export class SdkSceneGraph implements SceneGraphPort {
   private readonly issuedRefs = new WeakSet<object>();
 
   readonly createBitmapLabel?: () => SceneNodeRef;
-  private bitmapLabels?: WeakMap<DomNode, { label: DomNode; poster?: DomNode }>;
+  private bitmapLabels?: WeakMap<DomNode, BitmapLabel>;
 
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
@@ -192,40 +196,42 @@ export class SdkSceneGraph implements SceneGraphPort {
     joinSdkTransaction();
     tmTransaction.setProperty(nativeNode, property, converted);
   }
-  private setBitmapLabel(
-    owner: DomNode,
-    bitmap: { label: DomNode; poster?: DomNode },
-    value: SceneValue,
-  ) {
+  private setBitmapLabel(owner: DomNode, bitmap: BitmapLabel, value: SceneValue) {
     const image = value && typeof value === "object" ? (value as Partial<BitmapImage>) : undefined;
     const uri = image?.uri ?? "";
     if (!bitmap.poster && !uri) return;
-    if (!bitmap.poster) {
-      bitmap.poster = tmTransaction.createElement("poster");
-      tmTransaction.setProperty(bitmap.poster, "loadSync", true);
-      tmTransaction.setProperty(bitmap.poster, "loadDisplayMode", "scaleToFill");
-      tmTransaction.setProperty(bitmap.poster, "visible", false);
-      tmTransaction.insertNode(owner, bitmap.poster);
+    if (bitmap.poster && bitmap.uri === uri) {
+      this.placeBitmap(bitmap.poster, image);
+      return;
     }
-    // Solid's object conversion doesn't serialize node refs in nested values.
-    // Send both native refs together, independent of deferred SDK insertion.
-    const data = roku.StructuredDataApi;
-    const packet = data.createObject() as TmObjectRef;
-    data.insertNodeRef(packet, "poster", bitmap.poster.r);
-    data.insertNodeRef(packet, "label", bitmap.label.r);
-    data.insertString(packet, "uri", uri);
-    if (uri) {
-      data.insertFloat(packet, "width", image?.width ?? 0);
-      data.insertFloat(packet, "height", image?.height ?? 0);
-      data.insertFloat(packet, "x", image?.x ?? 0);
-      data.insertFloat(packet, "y", image?.y ?? 0);
-    }
-    roku.TreeManipulationApi.setNodePropObject(
-      bitmapAnchor,
-      this.focusControl!.r,
-      roku.InternStringApi.internString("bitmapLabelPresentation"),
-      packet,
-    );
+    if (bitmap.poster) tmTransaction.removeNode(owner, bitmap.poster);
+    bitmap.poster = undefined;
+    bitmap.uri = uri;
+    tmTransaction.setProperty(bitmap.label, "visible", true);
+    if (!uri) return;
+    // A separate Poster for each URI also gives its decode event a stable
+    // identity. A retired source cannot hide the fallback for a newer one.
+    const poster = (bitmap.poster = tmTransaction.createElement("poster"));
+    tmTransaction.setProperty(poster, "loadSync", true);
+    tmTransaction.setProperty(poster, "loadDisplayMode", "scaleToFill");
+    tmTransaction.setProperty(poster, "visible", false);
+    this.placeBitmap(poster, image);
+    tmTransaction.setProperty(poster, "onLoadStatus", (status: unknown) => {
+      if (bitmap.poster !== poster || !this.refs.has(owner)) return;
+      if (status !== "ready" && status !== "failed") return;
+      const ready = status === "ready";
+      joinSdkTransaction();
+      tmTransaction.setProperty(poster, "visible", ready);
+      tmTransaction.setProperty(bitmap.label, "visible", !ready);
+      bitmap.loadStatus?.(status);
+    });
+    tmTransaction.insertNode(owner, poster);
+    tmTransaction.setProperty(poster, "uri", uri);
+  }
+  private placeBitmap(poster: DomNode, image?: Partial<BitmapImage>) {
+    tmTransaction.setProperty(poster, "width", image?.width ?? 0);
+    tmTransaction.setProperty(poster, "height", image?.height ?? 0);
+    tmTransaction.setProperty(poster, "translation", [image?.x ?? 0, image?.y ?? 0]);
   }
   /** Seek a paused Audio node without starting playback. */
   setPausedAudioSeek(node: SceneNodeRef, seconds: number): void {
@@ -261,6 +267,15 @@ export class SdkSceneGraph implements SceneGraphPort {
   }
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
+    RNR_DIRECT: if (field === "loadStatus") {
+      const bitmap = this.bitmapLabels?.get(native);
+      if (bitmap) {
+        bitmap.loadStatus = listener;
+        return () => {
+          if (bitmap.loadStatus === listener) bitmap.loadStatus = undefined;
+        };
+      }
+    }
     // The native Audio component republishes the decoder state it acts on.
     const observedField =
       node.type === "audio" && this.audioComponent && field === "state" ? "rnrAudioState" : field;
