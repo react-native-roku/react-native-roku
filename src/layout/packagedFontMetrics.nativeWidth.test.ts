@@ -1,0 +1,24 @@
+import { expect, it } from "vitest";
+import { measurePackagedFace, type PackagedFontFace } from "./packagedFontMetrics";
+
+// Regular Inter's missing-glyph advance from the pinned Label corpus.
+const inter: PackagedFontFace = {
+  units: 2048,
+  ascent: 1984,
+  descent: -494,
+  gap: 0,
+  missing: 1344,
+  ascii: String.fromCharCode(1024).repeat(128),
+  ranges: [],
+};
+
+it.each([
+  { size: 16, text: "按向下键选择频道", layout: 80, native: 88 },
+  { size: 21, text: "直播", layout: 26, native: 28 },
+  { size: 38, text: "请点击右上角设置按钮，配置您的服务器地址", layout: 480, native: 500 },
+])("preserves the native fallback width of $text at $size px", ({ size, text, layout, native }) => {
+  const metrics = measurePackagedFace(inter, size);
+  expect(metrics.width(text)).toBe(layout);
+  expect(metrics.labelWidth(text)).toBe(native);
+  expect(metrics.labelWidth(text, true)).toBe(native);
+});

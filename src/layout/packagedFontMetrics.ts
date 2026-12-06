@@ -11,7 +11,7 @@ export interface PackagedFontFace {
   readonly ranges: readonly (readonly [start: number, advances: string])[];
 }
 
-function unicodeAdvance(face: PackagedFontFace, code: number): number {
+function unicodeAdvance(face: PackagedFontFace, code: number): number | undefined {
   let low = 0,
     high = face.ranges.length - 1;
   while (low <= high) {
@@ -21,7 +21,7 @@ function unicodeAdvance(face: PackagedFontFace, code: number): number {
     else if (code >= start + advances.length) low = mid + 1;
     else return advances.charCodeAt(code - start);
   }
-  return face.missing;
+  return undefined;
 }
 
 export function measurePackagedFace(face: PackagedFontFace, size: number): PreparedTextMetrics {
@@ -68,7 +68,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
       if (code < 128) width += ascii[code];
       else {
         const scalar = text.codePointAt(i)!;
-        width += Math.floor(unicodeAdvance(face, scalar) * scale);
+        width += Math.floor((unicodeAdvance(face, scalar) ?? face.missing) * scale);
         if (scalar > 0xffff) i++;
       }
     }
@@ -85,10 +85,16 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
         carries += advance >>> 30;
       } else {
         const scalar = text.codePointAt(i)!;
-        const advance = unicodeAdvance(face, scalar) * scale;
-        const rounded = Math.floor(advance + halfSubpixel);
-        width += rounded;
-        if (advance < rounded) carries += rounded < advance + halfSubpixel ? 2 : 1;
+        const units = unicodeAdvance(face, scalar);
+        if (units === undefined) {
+          // Roku rounds each fallback glyph up to its whole-pixel advance.
+          width += Math.ceil(face.missing * scale);
+        } else {
+          const advance = units * scale;
+          const rounded = Math.floor(advance + halfSubpixel);
+          width += rounded;
+          if (advance < rounded) carries += rounded < advance + halfSubpixel ? 2 : 1;
+        }
         if (scalar > 0xffff) i++;
       }
     }
