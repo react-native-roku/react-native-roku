@@ -24,6 +24,8 @@ export interface SceneVideoSource {
   readonly format: "hls" | "dash" | "mp4" | "mkv" | "ism";
   readonly headers?: Readonly<Record<string, string>>;
   readonly startPosition?: number;
+  /** Roku trick-play thumbnail indexes by display resolution. */
+  readonly bif?: Readonly<Partial<Record<"sd" | "hd" | "fhd", string>>>;
 }
 /**
  * The error `SceneGraphVideo` throws for these request headers: a name outside
@@ -57,6 +59,8 @@ export interface SceneGraphVideoProps {
   readonly audioTrack?: string;
   readonly subtitleTrack?: string;
   readonly suppressCaptions?: boolean;
+  /** Let the native Video own focus and show its controls in full-screen playback. */
+  readonly nativeControls?: boolean;
   readonly onObservation?: (event: VideoObservation) => void;
   readonly onBufferingProgress?: (percentage: number) => void;
   readonly onAudioTracks?: (tracks: unknown) => void;
@@ -67,11 +71,50 @@ export interface SceneGraphVideoProps {
 }
 
 const HEVC_SYNC_FRAME_CATCHUP_MS = 2_500;
+const bifFields = { sd: "sdBifUrl", hd: "hdBifUrl", fhd: "fhdBifUrl" } as const;
 
 const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoProps>(
   (props, ref) => {
+    const nativeControls = props.nativeControls === true;
     const host = useNativeHost(),
-      element = useElement({ style: props.style }, null);
+      element = useElement({ style: props.style, focusable: nativeControls }, null);
+    const {
+      id,
+      nativeTag,
+      layout: { view },
+    } = element;
+    useLayoutEffect(() => {
+      if (!nativeControls || !view) return;
+      const input = host.input;
+      const previous = input?.focusedID ?? input?.lastFocusedID;
+      let active = true;
+      const remove = input?.register(id, {
+        ...(nativeTag == null ? {} : { tag: nativeTag }),
+        enabled: () => {
+          const placement = host.placement(view.nativeID);
+          return (
+            active &&
+            placement !== undefined &&
+            placement.visible !== false &&
+            placement.modalBlocked !== true &&
+            placement.focusable !== false
+          );
+        },
+        focus() {},
+        pressed() {},
+        activate() {},
+      });
+      // The focused Video handles trick play, Options and instant replay before
+      // unhandled keys bubble up to React Native's focus and Back handlers.
+      host.requestFocus(id, view, () => active, "preferred");
+      return () => {
+        active = false;
+        const restore =
+          previous && previous !== view.nativeID && input?.focusedID === view.nativeID;
+        remove?.();
+        if (restore) host.requestFocus(previous, undefined, () => !input?.focusedID, "preferred");
+      };
+    }, [host, id, nativeTag, nativeControls, view]);
     const latest = useRef(props);
     latest.current = props;
     const observe = useRef<(event: VideoObservation) => void>(undefined);
@@ -231,23 +274,41 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
     const headerError = videoHeaderError(source.headers);
     if (headerError) throw headerError;
     const headers = Object.entries(source.headers ?? {}).map(([key, value]) => `${key}: ${value}`);
+    const thumbnails: Record<string, string> = {};
+    for (const [resolution, field] of Object.entries(bifFields)) {
+      const uri = source.bif?.[resolution as keyof typeof bifFields];
+      if (uri === undefined) continue;
+      if (typeof uri === "string" && /^(?:https?:\/\/|pkg:\/)\S+$/i.test(uri))
+        thumbnails[field] = uri;
+      else warnOnce("video-bif", "C30_VIDEO_BIF", "Ignoring an invalid trick-play thumbnail URI.");
+    }
     return createElement(
       "video",
       {
         fields: {
           ...element.fields,
-          enableUI: false,
-          enableTrickPlay: false,
+          focusable: nativeControls,
+          enableUI: nativeControls,
+          enableTrickPlay: nativeControls,
           seekMode,
           mute: props.muted ?? false,
           loop: props.repeat ?? false,
-          suppressCaptions: props.suppressCaptions ?? true,
+          suppressCaptions: props.suppressCaptions ?? !nativeControls,
           subtitleTrack: props.subtitleTrack ?? "",
           notificationInterval: Math.max(0.1, (props.progressUpdateInterval ?? 250) / 1000),
           ...(props.audioTrack === undefined ? {} : { audioTrack: props.audioTrack }),
         },
         layout: element.layout,
         events: {
+          ...(nativeControls
+            ? {
+                focusedChild: (value: unknown) => {
+                  const placed = view?.nativeID ?? id;
+                  // Roku may focus an internal Video control with no ID.
+                  host.input?.observeFocus(placed, typeof value === "string");
+                },
+              }
+            : {}),
           state: (value) => {
             if (value === "stopped" || value === "finished" || value === "error")
               downloaded.reset();
@@ -305,6 +366,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           streamFormat: source.format,
           httpHeaders: headers,
           ...(source.startPosition === undefined ? {} : { playStart: source.startPosition }),
+          ...thumbnails,
         },
       }),
     );

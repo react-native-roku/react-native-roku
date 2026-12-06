@@ -492,6 +492,16 @@ View that takes `style`, and speaks react-native-video 6's API:
 | `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, side-loaded `textTracks`, the fullscreen and picture-in-picture ref methods                                              | Roku letterboxes video (`contain`) and this adapter draws no controls or side-loaded subtitles. These warn once in development. Build controls with `Pressable` and the ref.                      |
 | DRM, an unresolved numeric asset ID, `file://` addresses, an unknown stream format                                                                                                      | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                   |
 
+For full-screen playback with the built-in adapter, set `rokuNativeControls`.
+When no loader or poster covers playback, the native Video takes focus so Roku
+handles the Options overlay, trick-play controls and instant replay. Supply `source.rokuBif` with
+the available `sd`, `hd` and `fhd` BIF URIs, or use a stream with its own
+thumbnail tracks. The native player uses the system caption setting by default
+with these controls. Disable the prop while showing a React overlay, and use
+the screen's Back handler for navigation.
+[Roku Video node](https://developer.roku.com/dev/docs/video) ·
+[Roku captions and replay](https://developer.roku.com/dev/docs/closed-caption)
+
 Both Roku bundlers package a static `require("./video.mp4")` or MP4 import and
 return a source descriptor with its `pkg:/` URI. Pass the descriptor to
 `react-native-video` or `expo-video` as the source.

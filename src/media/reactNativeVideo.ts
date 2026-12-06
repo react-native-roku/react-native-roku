@@ -40,8 +40,8 @@ declare const __DEV__: boolean;
  * `react-native-video` (v6) on Roku. The component plays through the same
  * SceneGraph Video node as `SceneGraphVideo` and reports events in
  * react-native-video's shapes. Roku letterboxes video inside the view, has no
- * playback rate or volume control, and this adapter shows no built-in controls,
- * side-loaded subtitles or DRM; those props warn once in development or report `onError`.
+ * playback rate or volume control. Full-screen playback can opt into Roku
+ * controls. Side-loaded subtitles and DRM remain unavailable.
  */
 
 export const ResizeMode = Object.freeze({
@@ -83,6 +83,8 @@ export interface ReactVideoSource {
   readonly headers?: Readonly<Record<string, string>>;
   /** Where playback starts, in milliseconds. */
   readonly startPosition?: number;
+  /** Roku trick-play thumbnail indexes for native playback controls. */
+  readonly rokuBif?: SceneVideoSource["bif"];
   /** Not available on Roku through this adapter; the video reports `onError`. */
   readonly drm?: object;
   /** Accepted and ignored. */
@@ -189,6 +191,8 @@ export interface ReactVideoProps extends Pick<
   readonly renderLoader?: ReactNode | ((props: { source?: ReactVideoSource }) => ReactNode);
   /** Not available through this adapter; build controls with Pressables. */
   readonly controls?: boolean;
+  /** Use Roku's native playback controls. Enable only when video fills the screen. */
+  readonly rokuNativeControls?: boolean;
   readonly fullscreen?: boolean;
   readonly drm?: object;
   readonly textTracks?: readonly object[];
@@ -337,6 +341,14 @@ function resolveSource(
       .sort(([a], [b]) => (a === b ? 0 : a < b ? -1 : 1)),
   );
   const start = source.startPosition;
+  const bif =
+    source.rokuBif &&
+    Object.fromEntries(
+      (["sd", "hd", "fhd"] as const).flatMap((resolution) => {
+        const uri = source.rokuBif?.[resolution];
+        return typeof uri === "string" ? [[resolution, uri]] : [];
+      }),
+    );
   return {
     kind: "ready",
     uri,
@@ -345,6 +357,7 @@ function resolveSource(
       uri,
       format,
       ...(Object.keys(headers).length ? { headers } : {}),
+      ...(bif && Object.keys(bif).length ? { bif } : {}),
       ...(typeof start === "number" && Number.isFinite(start) && start >= 0
         ? { startPosition: start / 1000 }
         : {}),
@@ -438,7 +451,7 @@ function warnUnsupported(props: ReactVideoProps) {
       "volume",
       "Roku has no volume for one video; volume plays at full level unless it is 0",
     );
-  if (props.controls)
+  if (props.controls && !props.rokuNativeControls)
     warnOnce("controls", "built-in controls are not shown; build them with Pressable and the ref");
   if (props.fullscreen)
     warnOnce("fullscreen", "fullscreen is not available; size the Video with style");
@@ -463,7 +476,10 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const observeCaptions = props.selectedTextTrack !== undefined || props.onTextTracks !== undefined;
   const [currentSubtitle, setCurrentSubtitle] = useState<string>();
   const subtitleTrack = chooseTextTrack(subtitles ?? [], props.selectedTextTrack);
-  const captionsSuppressed = props.selectedTextTrack?.type !== "system" && !subtitleTrack;
+  const useSystemCaptions =
+    props.selectedTextTrack?.type === "system" ||
+    (props.selectedTextTrack === undefined && props.rokuNativeControls === true);
+  const captionsSuppressed = !useSystemCaptions && !subtitleTrack;
   const activeSubtitle = captionsSuppressed ? undefined : currentSubtitle;
   const [framed, setFramed] = useState(false);
   const [volumeMuted, setVolumeMuted] = useState(false);
@@ -724,6 +740,10 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
             volumeMuted ||
             props.selectedAudioTrack?.type === "disabled",
           repeat: props.repeat === true,
+          nativeControls:
+            props.rokuNativeControls === true &&
+            props.focusable !== false &&
+            (framed || (props.poster == null && props.renderLoader == null)),
           ...(props.progressUpdateInterval === undefined
             ? {}
             : { progressUpdateInterval: props.progressUpdateInterval }),

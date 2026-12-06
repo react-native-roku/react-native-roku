@@ -1320,7 +1320,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (7 supported, 2 partial)
 - On a Roku: pending; host tests only.
-- Bounded adapter contract: Roku letterboxes video and plays at normal speed. Explicit embedded caption selection uses the Video node and the Roku caption settings. Native controls, side-loaded subtitles and DRM are unavailable.
+- Roku letterboxes video and plays at normal speed. Embedded caption selection uses the Video node and the Roku caption settings. The Roku-specific controls opt-in uses the native full-screen player. Side-loaded subtitles and DRM are unavailable.
 - Tests: [reactNativeVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/reactNativeVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts)
 - Supported APIs (7): `DRMType`, `ResizeMode`, `SelectedTrackType`, `SelectedVideoTrackType`, `TextTrackType`, `ViewType`, `resolveRokuVideoFormat`
 - Partial APIs (2): `Video`, `default`

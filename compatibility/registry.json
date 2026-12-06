@@ -8232,7 +8232,7 @@
       "adapter": "react-native-roku/video",
       "source": "src/media/reactNativeVideo.ts",
       "version": "6.20.0",
-      "limitations": "Bounded adapter contract: Roku letterboxes video and plays at normal speed. Explicit embedded caption selection uses the Video node and the Roku caption settings. Native controls, side-loaded subtitles and DRM are unavailable.",
+      "limitations": "Roku letterboxes video and plays at normal speed. Embedded caption selection uses the Video node and the Roku caption settings. The Roku-specific controls opt-in uses the native full-screen player. Side-loaded subtitles and DRM are unavailable.",
       "contracts": ["react-native-video-subset"],
       "device": "pending",
       "exports": {
@@ -8349,6 +8349,7 @@
             "repeat",
             "reportBandwidth",
             "resizeMode",
+            "rokuNativeControls",
             "selectedAudioTrack",
             "selectedTextTrack",
             "selectedVideoTrack",
