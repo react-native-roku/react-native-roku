@@ -81,15 +81,16 @@ it.each([
   },
 );
 it.each([
-  { uiWidth: 1920, uiHeight: 1080, authoredSize: 44, paintWidth: 401 },
+  { uiWidth: 1920, uiHeight: 1080, authoredSize: 44, paintWidth: 401, lineHeight: 55 },
+  { uiWidth: 1920, uiHeight: 1080, authoredSize: 33, paintWidth: 298, lineHeight: 41 },
   // A 33 pt authored size gives the same fractional edge at 22 physical pt.
-  { uiWidth: 1280, uiHeight: 720, authoredSize: 33, paintWidth: 200 },
+  { uiWidth: 1280, uiHeight: 720, authoredSize: 33, paintWidth: 200, lineHeight: 29 },
 ])(
-  "keeps the intrinsic heading clear of the native Label edge at $uiHeight",
-  async ({ uiWidth, uiHeight, authoredSize, paintWidth }) => {
+  "keeps the $authoredSize pt heading clear of the native Label edge at $uiHeight",
+  async ({ uiWidth, uiHeight, authoredSize, paintWidth, lineHeight }) => {
     const caption = "Exact width caption";
     // Regular Inter advances from the reference ZIP. The final "n" rounds up
-    // for Label layout at both 44 pt and 22 pt.
+    // at 44 and 22 pt. Both occurrences of "i" round up at 33 pt.
     const advances = {
       E: 1231,
       x: 1118,
@@ -120,7 +121,7 @@ it.each([
       {
         async ready() {},
         metrics: () => ({
-          lineHeight: uiHeight === 1080 ? 55 : 29,
+          lineHeight,
           width: (line) => (line === caption ? paintWidth : line.length * 10),
         }),
       },
