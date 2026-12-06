@@ -134,8 +134,9 @@ Finite builds default to the `production` React profile (`__DEV__` false and
 Choose explicitly with `pnpm build --profile=development` or
 `pnpm dev --profile=production`. Development SDK output uses `.roku/development/`
 and `dist/roku-app-development.zip`; it cannot overwrite the default candidate.
-Each SDK ZIP includes `build-profile.json`. SDK diagnostic/source-map output
-remains enabled in both profiles; the profile selects React/application code.
+Each SDK ZIP includes `build-profile.json`. Production ZIPs leave source maps
+and the SDK metafile in `.roku/dist/sdk/bundle/` for local debugging.
+Development ZIPs also carry those files.
 Channel identity, device qualification and publication are separate decisions.
 
 Custom consumers use `rokuBuildProfile(name)` from

@@ -931,7 +931,12 @@ export async function buildRokuProject(
   );
   mkdirSync(dirname(zip), { recursive: true });
   rmSync(zip, { force: true });
-  const zipped = spawnSync("zip", ["-q", "-r", zip, "."], {
+  // Keep the SDK's diagnostics in the local bundle for stack traces and inspection.
+  const exclude =
+    profile === "development"
+      ? []
+      : ["-x", "source/compiled/*.js.map", "*.brs.map", "*.xml.map", "metafile.json"];
+  const zipped = spawnSync("zip", ["-q", "-r", zip, ".", ...exclude], {
     cwd: bundle,
     stdio: "inherit",
   });

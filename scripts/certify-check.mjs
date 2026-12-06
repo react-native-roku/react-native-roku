@@ -1,8 +1,8 @@
-// node scripts/certify-check.mjs CHANNEL.zip [--json] [--max-package-mb=4]
+// node scripts/certify-check.mjs CHANNEL.zip [--json] [--max-package-mb=4] [--metafile=PATH]
 //
 // Static pre-certification checks on a built channel ZIP: the manifest, the icon and
 // splash images, the package size, and a few strings in the packaged code. It reads
-// the ZIP only; it never runs the channel and never contacts Roku. Each finding names
+// the ZIP and an optional SDK metafile; it never runs the channel or contacts Roku. Each finding names
 // the certification criterion it comes from (docs/roku-certification.md lists them).
 //
 // The result is a hint, not a verdict. Roku's own Static Analysis and Channel Behavior
@@ -160,7 +160,7 @@ const prohibitedBrightScript = [
 const textFile = /\.(brs|xml|js|json|txt|mjs|cjs)$|(^|\/)manifest$/;
 
 /** Reads a channel ZIP and returns `{ findings, facts }`. Never throws for a bad channel. */
-export function certifyChannel(archive, { maxPackageMb = defaultMaxPackageMb } = {}) {
+export function certifyChannel(archive, { maxPackageMb = defaultMaxPackageMb, metafile } = {}) {
   const entries = readZip(archive);
   const findings = [];
   const add = (severity, id, requirement, message) =>
@@ -357,10 +357,10 @@ export function certifyChannel(archive, { maxPackageMb = defaultMaxPackageMb } =
           add("error", "prohibited-api", "Static Analysis", `${name}: ${message}`);
 
   // Packages the bundler recorded. The metafile and source maps list input paths.
-  const inputs = [...entries.keys()]
+  const bundledInputs = [...entries.keys()]
     .filter((name) => /(^|\/)metafile\.json$|\.map$/.test(name))
-    .map((name) => entries.get(name).read().toString("utf8"))
-    .join("\n");
+    .map((name) => entries.get(name).read().toString("utf8"));
+  const inputs = [...bundledInputs, metafile].join("\n");
   const uses = (packages) =>
     packages.filter((name) =>
       new RegExp(`node_modules/${name.replace(/[/@.]/g, (c) => "\\" + c)}/`).test(inputs),
@@ -397,6 +397,7 @@ export function certifyChannel(archive, { maxPackageMb = defaultMaxPackageMb } =
     entries: entries.size,
     archiveBytes,
     compressedBytes: total,
+    moduleInventory: metafile !== undefined || bundledInputs.length > 0,
     ads,
     purchases,
     video,
@@ -417,18 +418,25 @@ export function main(argv, { out = console.log, err = console.error } = {}) {
   const flags = argv.filter((arg) => arg.startsWith("--"));
   const files = argv.filter((arg) => !arg.startsWith("--"));
   const max = flags.find((flag) => flag.startsWith("--max-package-mb="));
+  const metafile = flags.find((flag) => flag.startsWith("--metafile="));
   const maxPackageMb = max ? Number(max.slice(max.indexOf("=") + 1)) : defaultMaxPackageMb;
   if (
     files.length !== 1 ||
     !(maxPackageMb > 0) ||
-    flags.some((flag) => flag !== "--json" && flag !== max)
+    metafile === "--metafile=" ||
+    flags.some((flag) => flag !== "--json" && flag !== max && flag !== metafile)
   ) {
-    err("Usage: node scripts/certify-check.mjs CHANNEL.zip [--json] [--max-package-mb=4]");
+    err(
+      "Usage: node scripts/certify-check.mjs CHANNEL.zip [--json] [--max-package-mb=4] [--metafile=PATH]",
+    );
     return 2;
   }
   let result;
   try {
-    result = certifyChannel(readFileSync(files[0]), { maxPackageMb });
+    result = certifyChannel(readFileSync(files[0]), {
+      maxPackageMb,
+      metafile: metafile === undefined ? undefined : readFileSync(metafile.slice(11), "utf8"),
+    });
   } catch (error) {
     err(`${basename(files[0])}: ${error.message}`);
     return 2;
