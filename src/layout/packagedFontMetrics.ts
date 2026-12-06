@@ -9,6 +9,7 @@ export interface PackagedFontFace {
   readonly missing: number;
   readonly ascii: string;
   readonly ranges: readonly (readonly [start: number, advances: string])[];
+  readonly pairAdvances?: Readonly<Record<number, Readonly<Record<number, number>>>>;
 }
 
 function unicodeAdvance(face: PackagedFontFace, code: number): number | undefined {
@@ -77,13 +78,21 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   function labelWidth(text: string, clearEdge = false) {
     let width = 0;
     let carries = 0;
+    let pairDelta = 0;
+    let previous = -1;
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
       if (code < 128) {
         const advance = labelAscii[code];
         width += advance & advanceMask;
         carries += advance >>> 30;
+        const pair = face.pairAdvances?.[previous]?.[code];
+        if (pair !== undefined)
+          pairDelta +=
+            Math.floor(pair * scale + halfSubpixel) - (labelAscii[previous] & advanceMask);
+        previous = code;
       } else {
+        previous = -1;
         const scalar = text.codePointAt(i)!;
         const units = unicodeAdvance(face, scalar);
         if (units === undefined) {
@@ -100,7 +109,9 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
     }
     // One strict carry or multiple ties can leave the native Label a pixel
     // short. The 720p Guest capture fit with a single tie.
-    return width + (clearEdge && carries >= 2 ? 1 : 0);
+    const unkerned = width + (clearEdge && carries >= 2 ? 1 : 0);
+    const kerned = width + pairDelta;
+    return kerned > unkerned ? kerned : unkerned;
   }
   return {
     lineHeight: Math.max(1, lineHeight),

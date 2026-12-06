@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { characterMap, readFontTables } from "./openType.mjs";
+import { labelPairAdvances } from "./labelPairAdvances.mjs";
 
 export function extractFontMetrics(bytes) {
   const tables = readFontTables(bytes);
@@ -33,7 +34,14 @@ export function extractFontMetrics(bytes) {
     ranges[ranges.length - 1][1] += String.fromCharCode(advance(glyph));
     previous = cp;
   }
-  return { units, ascent, descent, gap, missing, ascii, ranges };
+  const metrics = { units, ascent, descent, gap, missing, ascii, ranges };
+  try {
+    const pairAdvances = labelPairAdvances(tables.get("GPOS"), mapping, advance);
+    if (pairAdvances) metrics.pairAdvances = pairAdvances;
+  } catch {
+    // Keep the basic advances when an optional positioning table is malformed.
+  }
+  return metrics;
 }
 
 /** Use the final bytes, including derived tabular and dependency icon faces. */

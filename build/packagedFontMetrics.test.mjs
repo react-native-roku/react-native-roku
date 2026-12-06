@@ -39,6 +39,15 @@ test("keeps readable faces and aliases when a sibling has no usable table", (t) 
   assert.equal(faces.Body, faces.Alternate);
 });
 
+test("extracts adjusted advances for both pair and class kerning in Inter", () => {
+  const { pairAdvances } = extractFontMetrics(readFileSync(path));
+  assert.equal(pairAdvances[0x50][0x65], 1297); // Pe
+  assert.equal(pairAdvances[0x72][0x66], 803); // rf
+  assert.equal(pairAdvances[0x72][0x6d], 803); // rm
+  assert.equal(pairAdvances[0x66][0x6f], 698); // fo
+  assert.equal(pairAdvances[0x50][0x20], undefined);
+});
+
 test("links the custom frontend to its own staged physical advances only in a direct build", async (t) => {
   const output = mkdtempSync(join(tmpdir(), "rnr-custom-fonts-"));
   t.after(() => rmSync(output, { recursive: true, force: true }));

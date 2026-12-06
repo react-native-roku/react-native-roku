@@ -19,6 +19,27 @@ it.each([
 ])("preserves the native fallback width of $text at $size px", ({ size, text, layout, native }) => {
   const metrics = measurePackagedFace(inter, size);
   expect(metrics.width(text)).toBe(layout);
-  expect(metrics.labelWidth(text)).toBe(native);
-  expect(metrics.labelWidth(text, true)).toBe(native);
+  expect(metrics.labelWidth?.(text)).toBe(native);
+  expect(metrics.labelWidth?.(text, true)).toBe(native);
+});
+
+it("fits the native Label after rounding each kerned advance", () => {
+  const text = "Performant";
+  const designAdvances = [1308, 1194, 771, 758, 1228, 771, 1794, 1150, 1210, 670];
+  const ascii = [...inter.ascii];
+  for (let i = 0; i < text.length; i++)
+    ascii[text.charCodeAt(i)] = String.fromCharCode(designAdvances[i]);
+  const face = {
+    ...inter,
+    ascii: ascii.join(""),
+    pairAdvances: {
+      [0x50]: { [0x65]: 1297 }, // Pe
+      [0x72]: { [0x66]: 803, [0x6d]: 803 }, // rf, rm
+      [0x66]: { [0x6f]: 698 }, // fo
+    },
+  };
+  const metrics = measurePackagedFace(face, 18);
+  expect(metrics.width(text)).toBe(89);
+  expect(metrics.labelWidth?.(text)).toBe(91);
+  expect(metrics.labelWidth?.(text, true)).toBe(91);
 });
