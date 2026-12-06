@@ -678,6 +678,7 @@ it("keeps an exact-width sibling cached when the first edited label wraps", () =
   const stable = insert(column, create({}, "another"));
   try {
     verify("initial exact boxes");
+    const measureWrapping = vi.spyOn(wrapping.node, "measure");
     const invalidateStable = vi.spyOn(stable.node.yoga, "markDirty");
     const solves = engine.calculations;
 
@@ -687,6 +688,7 @@ it("keeps an exact-width sibling cached when the first edited label wraps", () =
     engine.markTextDirty(stable.node, true);
     verify("wrap moves the exact sibling without changing its size");
     expect(engine.calculations).toBe(solves + 1);
+    expect(measureWrapping).toHaveBeenCalledExactlyOnceWith(120);
     expect(stable.node.rect).toMatchObject({ width: 120, height: 16 });
     expect(invalidateStable).not.toHaveBeenCalled();
 

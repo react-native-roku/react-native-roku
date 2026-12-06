@@ -5,6 +5,7 @@ import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
 
 type Measure = (width?: number, height?: number) => { width: number; height: number };
+type TextCheck = { width: number; result: ReturnType<Measure> };
 
 const empty: LayoutStyle = Object.freeze({});
 
@@ -121,6 +122,7 @@ export class DirectLayout {
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
   private textChecks?: Set<LayoutNode>;
+  private checkedMeasures?: Map<LayoutNode, TextCheck>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
@@ -233,10 +235,15 @@ export class DirectLayout {
     if (first)
       setMeasureFunc(node.yoga, (w, wm, h, hm) => {
         this.measures++;
-        const result = node.measure!(
-          wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
-          hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
-        );
+        const checked = this.checkedMeasures?.get(node);
+        if (checked) this.checkedMeasures!.delete(node);
+        const result =
+          checked && wm === Yoga.MEASURE_MODE_EXACTLY && checked.width === w
+            ? checked.result
+            : node.measure!(
+                wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
+                hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
+              );
         if (
           !Number.isFinite(result.width) ||
           !Number.isFinite(result.height) ||
@@ -398,6 +405,12 @@ export class DirectLayout {
               measurement.height === constraint.height
             )
               continue text;
+            // The height-independent probe already measured this width.
+            // Reuse it on the first matching Yoga callback of this solve.
+            (this.checkedMeasures ??= new Map()).set(node, {
+              width: constraint.width,
+              result: measurement,
+            });
           }
         }
         this.markTextDirty(node);
@@ -409,7 +422,11 @@ export class DirectLayout {
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
     this.baselines?.prepare(this.root);
-    this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    try {
+      this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    } finally {
+      this.checkedMeasures?.clear();
+    }
     if (this.baselines) {
       this.baselineSolves = this.baselines.settle(() =>
         this.root.yoga.calculateLayout(
