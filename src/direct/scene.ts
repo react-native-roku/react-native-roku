@@ -881,7 +881,7 @@ export class DirectScene {
         } else if (node.flags & TEXT && !node.layout.fixedSize) {
           // A fixed Label keeps its Yoga box when the text changes. Fields
           // measure the new text against that box in this same commit.
-          this.layout.markTextDirty(node.layout);
+          this.layout.markTextDirty(node.layout, !node.richText);
         }
       }
       if (node.flags & ORDER) this.structure(node);

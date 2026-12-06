@@ -5,6 +5,7 @@ import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
 
 type Measure = (width?: number, height?: number) => { width: number; height: number };
+type TextCheck = { width: number; result: ReturnType<Measure> };
 
 const empty: LayoutStyle = Object.freeze({});
 
@@ -26,6 +27,7 @@ export class LayoutNode {
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
+  measuredConstraint?: { width?: number; height: number };
   // Yoga 2 does not key every cached size by the owner size it used (percent
   // values, flex basis and margins on measured nodes). Index only the paths
   // to those nodes so a change can invalidate the affected formatting scope.
@@ -119,6 +121,8 @@ export class DirectLayout {
   readonly root: LayoutNode;
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
+  private textChecks?: Set<LayoutNode>;
+  private checkedMeasures?: Map<LayoutNode, TextCheck>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
@@ -231,10 +235,15 @@ export class DirectLayout {
     if (first)
       setMeasureFunc(node.yoga, (w, wm, h, hm) => {
         this.measures++;
-        const result = node.measure!(
-          wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
-          hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
-        );
+        const checked = this.checkedMeasures?.get(node);
+        if (checked) this.checkedMeasures!.delete(node);
+        const result =
+          checked && wm === Yoga.MEASURE_MODE_EXACTLY && checked.width === w
+            ? checked.result
+            : node.measure!(
+                wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
+                hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
+              );
         if (
           !Number.isFinite(result.width) ||
           !Number.isFinite(result.height) ||
@@ -245,6 +254,14 @@ export class DirectLayout {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
+        // An exact-width measurement is reusable across a text edit only
+        // when every cached measurement for this leaf had that exact width
+        // and the callback's height result remains the same.
+        const width = wm === Yoga.MEASURE_MODE_EXACTLY ? w : undefined;
+        const constraint = node.measuredConstraint;
+        if (!constraint) node.measuredConstraint = { width, height: result.height };
+        else if (constraint.width !== width || constraint.height !== result.height)
+          constraint.width = undefined;
         return result;
       });
     this.markTextDirty(node);
@@ -252,12 +269,26 @@ export class DirectLayout {
   clearMeasure(node: LayoutNode) {
     node.yoga.unsetMeasureFunc();
     node.measure = undefined;
+    node.measuredConstraint = undefined;
+    this.textChecks?.delete(node);
     this.baselines?.measurement(node);
     updateSensitivity(node);
     this.invalidateScope(node);
     mark(node);
   }
-  markTextDirty(node: LayoutNode) {
+  // Only height-independent text measurements may reuse an exact-width cache.
+  markTextDirty(node: LayoutNode, mayKeepBox = false) {
+    if (
+      mayKeepBox &&
+      !this.root.dirty &&
+      node.measuredConstraint?.width !== undefined &&
+      !this.baselines
+    ) {
+      (this.textChecks ??= new Set()).add(node);
+      return;
+    }
+    this.textChecks?.delete(node);
+    node.measuredConstraint = undefined;
     node.yoga.markDirty();
     this.invalidateScope(node);
     mark(node);
@@ -337,12 +368,65 @@ export class DirectLayout {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
+    if (this.textChecks?.size) {
+      // A wrapping text edit can dirty Yoga during this loop. Use the initial
+      // geometry state when checking the other exact-width text caches.
+      const geometryDirty = this.root.dirty;
+      text: for (const node of this.textChecks) {
+        const constraint = node.measuredConstraint;
+        const box = node.logicalRect ?? node.rect;
+        if (
+          !geometryDirty &&
+          constraint?.width !== undefined &&
+          box?.width === constraint.width &&
+          node.measure &&
+          !node.hidden
+        ) {
+          let exact = typeof node.style.width === "number";
+          for (let child = node; !exact && child.parent; child = child.parent) {
+            const owner = child.parent.style;
+            const ownAlign = child.style.alignSelf;
+            const align =
+              ownAlign && ownAlign !== "auto" ? ownAlign : (owner.alignItems ?? "stretch");
+            if (
+              owner.flexDirection === "row" ||
+              owner.flexDirection === "row-reverse" ||
+              child.style.position === "absolute" ||
+              align !== "stretch"
+            )
+              break;
+            exact = typeof owner.width === "number";
+          }
+          if (exact) {
+            const measurement = node.measure(constraint.width);
+            if (
+              Number.isFinite(measurement.width) &&
+              measurement.width >= 0 &&
+              measurement.height === constraint.height
+            )
+              continue text;
+            // The height-independent probe already measured this width.
+            // Reuse it on the first matching Yoga callback of this solve.
+            (this.checkedMeasures ??= new Map()).set(node, {
+              width: constraint.width,
+              result: measurement,
+            });
+          }
+        }
+        this.markTextDirty(node);
+      }
+      this.textChecks.clear();
+    }
     if (!this.root.dirty) return this.moved;
     this.calculations++;
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
     this.baselines?.prepare(this.root);
-    this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    try {
+      this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    } finally {
+      this.checkedMeasures?.clear();
+    }
     if (this.baselines) {
       this.baselineSolves = this.baselines.settle(() =>
         this.root.yoga.calculateLayout(
@@ -430,6 +514,7 @@ export class DirectLayout {
     node.children.length = 0;
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
+    this.textChecks?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;
     Yoga.Node.destroy(node.yoga);

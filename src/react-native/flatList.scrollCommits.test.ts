@@ -4,7 +4,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { Image } from "./image";
-import { Text, View } from "./primitives";
+import { NativeInput } from "./NativeInput";
+import { Pressable, Text, View } from "./primitives";
 
 type Row = { id: string };
 const rowHeight = 96;
@@ -32,7 +33,11 @@ class CountingScene extends RecordingSceneGraph {
   }
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 async function settle(root: ReturnType<typeof createNativeRoot>) {
   for (let index = 0; index < 5; index++) {
@@ -81,6 +86,69 @@ function catalog() {
 }
 
 describe("FlatList scroll commits", () => {
+  it("reconciles the list window with a focus scroll before delivering onScroll", async () => {
+    vi.stubGlobal("__RNR_PERF_TRACE__", true);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const scene = new RecordingSceneGraph();
+    const input = new NativeInput();
+    const root = createNativeRoot(scene, {
+      input,
+      viewport: { width: 300, height: 200 },
+      text,
+    });
+    const offsets: Array<{ event: number; native: unknown }> = [];
+    const focused: string[] = [];
+    const data = [{ id: "first" }, { id: "second" }, { id: "third" }];
+    try {
+      root.render(
+        createElement(FlatList<Row>, {
+          data,
+          horizontal: true,
+          nativeID: "rail",
+          style: { width: 160, height: 90, flexGrow: 0 },
+          showsHorizontalScrollIndicator: false,
+          getItemLayout: (_items, index) => ({ index, offset: index * 100, length: 100 }),
+          tvFocusScrollPlan: ({ start }) => start,
+          onScroll: ({ nativeEvent }) => {
+            const rail = [...scene.nodes.values()].find((node) => node.fields.id === "rail");
+            offsets.push({
+              event: nativeEvent.contentOffset.x,
+              native: rail?.children[0]?.fields.translation,
+            });
+          },
+          renderItem: ({ item }) =>
+            createElement(Pressable, {
+              nativeID: item.id,
+              style: { width: 100, height: 80 },
+              onFocus: () => focused.push(item.id),
+            }),
+        }),
+      );
+      await settle(root);
+      offsets.length = 0;
+      for (const [id, offset] of [
+        ["third", 140],
+        ["second", 100],
+        ["first", 0],
+      ] as const) {
+        log.mockClear();
+        input.observeFocus(id, true);
+        await settle(root);
+        expect(input.navigationFocusID).toBe(id);
+        expect(offsets.at(-1)).toEqual({ event: offset, native: [-offset || 0, 0] });
+        if (process.env.RNR_TEST_ENGINE === "direct")
+          expect(
+            log.mock.calls.filter(([line]) => String(line).startsWith("RNR_T react-commit-start ")),
+          ).toHaveLength(1);
+      }
+      expect(focused).toEqual(["third", "second", "first"]);
+      expect(offsets).toHaveLength(3);
+    } finally {
+      root.unmount();
+      input.dispose();
+    }
+  });
+
   // The image catalog scrolls one row per key press, about 240 ms apart. Before
   // overscan could lag, every such scroll was followed by a background commit
   // that added one row ahead and retired one behind (seven structural applies
