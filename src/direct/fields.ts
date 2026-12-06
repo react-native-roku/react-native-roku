@@ -184,7 +184,13 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
         : node.style,
     );
     if (font || node.wantedFont) geometry.font = font ?? null;
-    if (scaledLabel && display.density > 1 && node.props.layout?.numberOfLines === 1) {
+    if (
+      scaledLabel &&
+      display.density > 1 &&
+      node.props.layout?.numberOfLines === 1 &&
+      !node.earlyFields?.has("text") &&
+      !node.earlyFields?.has("font")
+    ) {
       const fallback = node.wantedFont;
       const value = node.props.layout.scalarText;
       if (

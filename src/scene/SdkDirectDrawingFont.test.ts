@@ -152,8 +152,11 @@ it.each([
       onError: errors,
     });
     const pointAttempts: number[] = [];
+    const writeBatches = new Set<number>();
     const set = port.set.bind(port);
     port.set = (ref, field, value) => {
+      if ((ref.type === "font" && field === "size") || (ref.type === "label" && field === "text"))
+        writeBatches.add(port.hostCommits);
       if (ref.type === "font" && field === "size") {
         pointAttempts.push(Number(value));
         if (value === 19 && reject)
@@ -179,6 +182,7 @@ it.each([
       );
       await root.whenCommitted();
       expect(pointAttempts).toEqual(reject ? [19, 20] : [19]);
+      expect(writeBatches.size).toBe(1);
       const label = [...port.nodes.values()].find(({ fields }) => fields.id === "fitted")!;
       expect(label.fields.width).toBe(240);
       const selected = label.fields.font as SceneNodeRef;
