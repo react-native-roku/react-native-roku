@@ -22,6 +22,33 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+test("a project can select planned and a build environment can override it", async (t) => {
+  const root = temporaryRoot(t, "roku-engine-");
+  const config = resolve(root, "roku.config.json");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const configure = (engine) =>
+    writeFileSync(config, JSON.stringify({ name: "App", entry: "App.tsx", engine }));
+
+  t.mock.property(process, "env", { ...process.env });
+  delete process.env.RNR_ENGINE;
+  configure("planned");
+  assert.deepEqual(rokuConfigWarnings(root), []);
+  assert.equal(readRokuConfig(root).engine, "planned");
+  const result = await prepareRokuProject(root, { frontend: false });
+  assert.deepEqual(
+    result.warnings.filter((warning) => warning.includes("planned engine")),
+    ["The planned engine is deprecated and will be removed in the next release."],
+  );
+
+  process.env.RNR_ENGINE = "direct";
+  assert.equal(readRokuConfig(root).engine, "direct");
+  configure("typo");
+  assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json/);
+  configure(undefined);
+  process.env.RNR_ENGINE = "typo";
+  assert.throws(() => readRokuConfig(root), /RNR_ENGINE/);
+});
+
 test("SDK-loaded dependencies receive the channel build profile without a process global", async (t) => {
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");
@@ -440,7 +467,7 @@ test("both build paths write the same manifest entries, including the configured
       /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
     );
     const body =
-      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\["direct-commit"\],"perfTrace":false,"engine":"direct"\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
         source,
       )?.[1];
     assert.ok(body, source);

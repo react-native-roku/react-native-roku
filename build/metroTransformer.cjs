@@ -3,7 +3,7 @@ const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { resolve, sep } = require("node:path");
-const { resolveRuntime } = require("./index.mjs");
+const { packageRoot, resolveRuntime } = require("./index.mjs");
 const { transformerInputs } = require("./transformerInputs.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
 const {
@@ -15,6 +15,19 @@ const { firebaseNativeModuleWeb, prepareFirebaseNativeModules } = require("./fir
 const { expoAvPlaybackFile, prepareExpoAvPlayback } = require("./expoAvPlayback.mjs");
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
+
+const directReconciler = resolve(packageRoot, "src/direct/reconciler.ts");
+
+function prepareDirectFastRefresh(source) {
+  const create = "const reconciler = Reconciler(config);";
+  const settle =
+    "function whenCommitted(nativeOnly = false): Promise<void> {\n    try {\n      settleDeferred();";
+  if (source.split(create).length !== 2 || source.split(settle).length !== 2)
+    throw Error("The direct reconciler's Fast Refresh setup no longer matches its source");
+  return source
+    .replace(create, create + "\nreconciler.injectIntoDevTools();")
+    .replace(settle, settle + "\n      if (renderFailure) flush();");
+}
 
 /** Compose with the application's Babel transformer; never replace its Babel policy. */
 exports.withRokuBabelTransformer = function withRokuBabelTransformer(
@@ -78,6 +91,10 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         src = prepareNativewindPreferences(src);
       if (path.includes(sep + "node_modules" + sep))
         src = prepareLibraryGenerators(path, src) ?? src;
+      // React Refresh uses the DevTools hook and can commit outside the root's
+      // synchronous entry points. Keep registration and error delivery in development.
+      if (fastRefresh && args.options.dev && path === directReconciler)
+        src = prepareDirectFastRefresh(src);
       const transform = (src) =>
         upstream.transform.call(
           upstream,

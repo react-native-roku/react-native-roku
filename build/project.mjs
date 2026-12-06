@@ -55,6 +55,8 @@ import {
   environmentPerformanceOptions,
   performanceOptions,
   performanceDefines,
+  plannedEngineWarning,
+  resolveEngine,
 } from "./performanceOptions.mjs";
 const optionalStrictFallbacks = new Set([
   "C03_VIEW_ID",
@@ -128,6 +130,7 @@ export const rokuConfigKeys = Object.freeze([
   "launchCompleteBeacon",
   "focusEngine",
   "labFocus",
+  "engine",
   "experiments",
   "perfTrace",
   "strictFallbackCodes",
@@ -305,9 +308,12 @@ export function readRokuConfig(root = process.cwd()) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
   validateDotenvImports(value.dotenvImports);
+  const environment = environmentPerformanceOptions();
+  const configuredEngine = resolveEngine(value.engine);
   const options = runtimeBuildOptions({
-    ...environmentPerformanceOptions(),
+    ...environment,
     ...value,
+    engine: process.env.RNR_ENGINE === undefined ? configuredEngine : environment.engine,
     ...(process.env.RNR_PERF_TRACE === "1" ? { perfTrace: true } : {}),
   });
   const name = value.name;
@@ -579,6 +585,8 @@ export async function prepareRokuProject(
   outputDirectory ??= resolve(root, ".roku", compilation.development ? "development" : ".");
   const config = readRokuConfig(root),
     generated = resolve(outputDirectory, "src/generated");
+  const buildOptions = runtimeBuildOptions(config);
+  const { engine, ...buildProfile } = buildOptions;
   if (config.entryMode === "mount")
     throw Error(
       "A custom mount entry uses generateSdkEntry and createRokuSdkConfiguration in its existing build pipeline",
@@ -588,7 +596,7 @@ export async function prepareRokuProject(
   // own copies of what the application does not have.
   sdkToolchain.linkToolchain(root, outputDirectory);
   prepareNativeComponents(generated, {
-    bitmapLabels: config.experiments.includes("direct-commit"),
+    bitmapLabels: engine === "direct",
   });
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
@@ -676,6 +684,7 @@ export async function prepareRokuProject(
       const result = await buildRokuMetroModules({
         root,
         entry: entryPath,
+        engine,
         perfTrace: config.perfTrace,
         experiments: config.experiments,
         outfile: resolve(generated, "application.mjs"),
@@ -761,9 +770,7 @@ export async function prepareRokuProject(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
   );
-  const fontMetrics = config.experiments.includes("direct-commit")
-    ? packagedFontMetrics(preparedFonts.assets)
-    : undefined;
+  const fontMetrics = engine === "direct" ? packagedFontMetrics(preparedFonts.assets) : undefined;
   const native = generateSdkEntry({
     directory: generated,
     name: config.name,
@@ -790,7 +797,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(runtimeBuildOptions(config))}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(buildOptions)}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -822,7 +829,7 @@ export async function prepareRokuProject(
       {
         schema: "react-native-roku-profile/v1",
         profile: compilation.name,
-        ...runtimeBuildOptions(config),
+        ...buildProfile,
       },
       null,
       2,
@@ -843,6 +850,7 @@ export async function prepareRokuProject(
     videoAssets: Object.fromEntries(videos),
     imageDirectory,
     warnings: [
+      ...(engine === "planned" ? [plannedEngineWarning] : []),
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
@@ -1237,9 +1245,16 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
 export function createRokuSdkConfiguration(root, preBuild, profile) {
   const config = readRokuConfig(root);
   const { outDir, app } = rokuSdkAppConfiguration(config);
+  const beforeBuild =
+    config.engine === "planned"
+      ? (context) => {
+          console.warn(`Warning: ${plannedEngineWarning}`);
+          return preBuild?.(context);
+        }
+      : preBuild;
   return {
     outDir,
-    pipeline: rokuSdkPipeline(preBuild, config, profile),
+    pipeline: rokuSdkPipeline(beforeBuild, config, profile),
     app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }

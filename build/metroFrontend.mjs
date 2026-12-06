@@ -41,6 +41,7 @@ export async function buildRokuMetroModules({
   entry,
   outfile,
   profile = "production",
+  engine = environmentPerformanceOptions().engine,
   perfTrace = process.env.RNR_PERF_TRACE === "1",
   experiments = environmentPerformanceOptions().experiments,
   configPath,
@@ -58,7 +59,7 @@ export async function buildRokuMetroModules({
   outfile = resolve(root, outfile);
   workDirectory = resolve(root, workDirectory ?? resolve(dirname(outfile), ".metro"));
   const compilation = rokuBuildProfile(profile);
-  const defines = performanceDefines({ experiments, perfTrace });
+  const defines = performanceDefines({ engine, experiments, perfTrace });
   if (
     refresh &&
     (!compilation.development || typeof refresh.session?.createModuleIdFactory !== "function")

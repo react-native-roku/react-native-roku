@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 import { reactNavigationLeaf } from "./build/reactNavigation.mjs";
 
-const engine = process.env.RNR_TEST_ENGINE ?? "planned";
+const engine = process.env.RNR_TEST_ENGINE ?? "direct";
 if (engine !== "planned" && engine !== "direct")
   throw Error("RNR_TEST_ENGINE must be planned or direct");
 
@@ -40,6 +40,7 @@ export default defineConfig({
   ],
   cacheDir: ".local/vite-cache",
   test: {
+    env: { RNR_TEST_ENGINE: engine },
     include: ["src/**/*.test.ts", "benchmarks/shelf/*.test.ts"],
     ...(process.env.RNR_TEST_ROUTING_DIR
       ? { runner: fileURLToPath(new URL("./scripts/direct-check-runner.mjs", import.meta.url)) }

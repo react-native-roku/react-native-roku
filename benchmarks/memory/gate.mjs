@@ -63,7 +63,11 @@ function run(program, args, log, cwd, env = process.env) {
 function buildArchives(project, cli, output) {
   const archives = {};
   for (const engine of engines) {
-    const env = { ...process.env, RNR_EXPERIMENTS: engine === "direct" ? "direct-commit" : "" };
+    const env = {
+      ...process.env,
+      RNR_ENGINE: engine,
+      RNR_EXPERIMENTS: engine === "direct" ? "direct-commit" : "", // Support runtimes from before RNR_ENGINE.
+    };
     for (const key of [
       "RNR_PERF_TRACE",
       "RNR_STARTUP_TRACE",
