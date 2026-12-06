@@ -56,7 +56,14 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx,mts,mjs}"],
       // Declaration files have no runtime code. src/testing stays included:
       // RecordingSceneGraph and CanvasSceneGraph are public exports, not fakes.
-      exclude: ["src/**/*.test.ts", "src/**/*.d.ts", "src/**/*.d.mts"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/**/*.d.ts",
+        "src/**/*.d.mts",
+        // Only the inlined Yoga build runs in a channel. The original is the
+        // test oracle for yogaAssemblyInlined.test.ts, which still runs.
+        "src/layout/yogaAssembly.mjs",
+      ],
       // The collector runs measure different engines. Check the same thresholds
       // against their merged coverage, with every source file still included.
       thresholds: coveragePart
