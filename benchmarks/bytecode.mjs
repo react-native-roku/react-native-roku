@@ -35,7 +35,7 @@ export function sdkHermesc(root = resolve(import.meta.dirname, "..")) {
 
 /** Returns the manifest with ts_path moved from the JavaScript program to its bytecode. */
 export function bytecodeManifest(manifest) {
-  const match = /^ts_path=pkg:\/(.+)\.js\s*$/m.exec(manifest);
+  const match = /^ts_path=pkg:\/(.+)\.js[ \t]*$/m.exec(manifest);
   assert.ok(match, "The manifest has no ts_path to a JavaScript program");
   return {
     program: match[1] + ".js",
@@ -72,6 +72,7 @@ export function convertToBytecode(input, output, { hermesc = sdkHermesc() } = {}
     );
     rmSync(join(work, program));
     rmSync(join(work, program + ".map"), { force: true });
+    rmSync(join(work, bytecode + ".map"), { force: true });
     writeFileSync(manifestPath, manifest);
     rmSync(resolve(output), { force: true });
     execFileSync("zip", ["-q", "-r", resolve(output), "."], { cwd: work });

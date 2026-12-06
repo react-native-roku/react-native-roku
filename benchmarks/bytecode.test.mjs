@@ -33,10 +33,11 @@ test("compiles a ZIP's program with the SDK's hermesc", () => {
   const listing = execFileSync("unzip", ["-l", join(root, "out.zip")], { encoding: "utf8" });
   assert.match(listing, /source\/compiled\/index\.hbc/);
   assert.doesNotMatch(listing, /source\/compiled\/index\.js\b/);
+  assert.doesNotMatch(listing, /source\/compiled\/index\.hbc\.map/);
   execFileSync("unzip", ["-q", join(root, "out.zip"), "manifest", "-d", join(root, "out")]);
   assert.match(
     readFileSync(join(root, "out/manifest"), "utf8"),
-    /ts_path=pkg:\/source\/compiled\/index\.hbc/,
+    /ts_path=pkg:\/source\/compiled\/index\.hbc\n$/,
   );
 });
 

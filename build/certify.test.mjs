@@ -293,7 +293,9 @@ test("the command line reports findings and sets the exit status", () => {
     const good = join(directory, "good.zip");
     const bad = join(directory, "bad.zip");
     const text = join(directory, "not.zip");
+    const metafile = join(directory, "metafile.json");
     writeFileSync(good, zip(goodChannel()));
+    writeFileSync(metafile, '{"inputs":{"node_modules/react-native-iap/src/index.ts":{}}}');
     const files = goodChannel();
     files.manifest = goodManifest.replace("Acme Video", "My Roku App");
     writeFileSync(bad, zip(files));
@@ -307,6 +309,11 @@ test("the command line reports findings and sets the exit status", () => {
       return { status, output: lines.join("\n") };
     };
     assert.equal(run(good).status, 0);
+    assert.equal(JSON.parse(run(good, "--json").output).facts.moduleInventory, false);
+    const inventory = run(good, "--json", `--metafile=${metafile}`);
+    assert.equal(inventory.status, 1);
+    assert.equal(JSON.parse(inventory.output).facts.moduleInventory, true);
+    assert.deepEqual(ids(JSON.parse(inventory.output), "error"), ["purchase-sdk"]);
     const failed = run(bad);
     assert.equal(failed.status, 1);
     assert.match(failed.output, /ERROR title-roku/);
