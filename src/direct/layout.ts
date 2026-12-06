@@ -26,6 +26,7 @@ export class LayoutNode {
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
+  measuredConstraint?: { calculation: number; width?: number; maxHeight: number };
   // Yoga 2 does not key every cached size by the owner size it used (percent
   // values, flex basis and margins on measured nodes). Index only the paths
   // to those nodes so a change can invalidate the affected formatting scope.
@@ -119,6 +120,8 @@ export class DirectLayout {
   readonly root: LayoutNode;
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
+  private textChecks?: Set<LayoutNode>;
+  private checkedText?: Set<LayoutNode>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
@@ -245,6 +248,19 @@ export class DirectLayout {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
+        const width =
+          wm === Yoga.MEASURE_MODE_EXACTLY && hm !== Yoga.MEASURE_MODE_EXACTLY ? w : undefined;
+        const maxHeight = hm === Yoga.MEASURE_MODE_AT_MOST ? h : Infinity;
+        const constraint = node.measuredConstraint;
+        if (!constraint)
+          node.measuredConstraint = { calculation: this.calculations, width, maxHeight };
+        else if (constraint.calculation !== this.calculations) {
+          constraint.calculation = this.calculations;
+          constraint.width = width;
+          constraint.maxHeight = maxHeight;
+        } else if (constraint.width !== width || constraint.maxHeight !== maxHeight) {
+          constraint.width = undefined;
+        }
         return result;
       });
     this.markTextDirty(node);
@@ -252,12 +268,26 @@ export class DirectLayout {
   clearMeasure(node: LayoutNode) {
     node.yoga.unsetMeasureFunc();
     node.measure = undefined;
+    node.measuredConstraint = undefined;
+    this.textChecks?.delete(node);
+    this.checkedText?.delete(node);
     this.baselines?.measurement(node);
     updateSensitivity(node);
     this.invalidateScope(node);
     mark(node);
   }
-  markTextDirty(node: LayoutNode) {
+  markTextDirty(node: LayoutNode, mayKeepBox = false) {
+    if (
+      mayKeepBox &&
+      !this.root.dirty &&
+      node.measuredConstraint?.width !== undefined &&
+      !this.baselines
+    ) {
+      (this.textChecks ??= new Set()).add(node);
+      return;
+    }
+    this.textChecks?.delete(node);
+    this.checkedText?.delete(node);
     node.yoga.markDirty();
     this.invalidateScope(node);
     mark(node);
@@ -332,12 +362,53 @@ export class DirectLayout {
     }
   }
 
+  private keepsTextBox(node: LayoutNode) {
+    const constraint = node.measuredConstraint;
+    const box = node.logicalRect ?? node.rect;
+    const parent = node.parent?.style;
+    if (
+      !constraint ||
+      constraint.calculation !== this.calculations ||
+      constraint.width === undefined ||
+      !box ||
+      !node.measure ||
+      node.hidden ||
+      !parent ||
+      typeof parent.width !== "number" ||
+      parent.flexDirection === "row" ||
+      parent.flexDirection === "row-reverse" ||
+      box.width !== constraint.width
+    )
+      return false;
+    const measurement = node.measure(
+      constraint.width,
+      constraint.maxHeight === Infinity ? undefined : constraint.maxHeight,
+    );
+    return (
+      Number.isFinite(measurement.width) &&
+      measurement.width >= 0 &&
+      Number.isFinite(measurement.height) &&
+      measurement.height >= 0 &&
+      Math.fround(Math.min(measurement.height, constraint.maxHeight)) === box.height
+    );
+  }
+
   /** The changed rectangles remain available until the next calculation. */
   calculate(): readonly LayoutNode[] {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
+    if (this.textChecks?.size) {
+      for (const node of this.textChecks) {
+        if (!this.root.dirty && this.keepsTextBox(node)) (this.checkedText ??= new Set()).add(node);
+        else this.markTextDirty(node);
+      }
+      this.textChecks.clear();
+    }
     if (!this.root.dirty) return this.moved;
+    // Yoga still stores the old intrinsic widths of labels whose exact boxes
+    // survived a text change. Refresh them before any real change of constraints.
+    if (this.checkedText?.size) for (const node of this.checkedText) this.markTextDirty(node);
     this.calculations++;
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
@@ -430,6 +501,8 @@ export class DirectLayout {
     node.children.length = 0;
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
+    this.textChecks?.delete(node);
+    this.checkedText?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;
     Yoga.Node.destroy(node.yoga);

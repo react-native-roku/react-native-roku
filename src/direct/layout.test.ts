@@ -215,7 +215,7 @@ describe("direct layout", () => {
             case 5:
               if (leaf.item.text !== undefined) {
                 leaf.item.text = "a longer wrapping title ".repeat(1 + random(5));
-                engine.markTextDirty(leaf.item.node);
+                engine.markTextDirty(leaf.item.node, true);
               }
               break;
           }
@@ -632,5 +632,35 @@ it("keeps text at the fresh baseline when an aspect-ratio sibling shrinks or cha
     expect(row.children.map((item) => item.node.rect)).toEqual(visibleBounds);
   } finally {
     f.engine.dispose();
+  }
+});
+
+it("keeps a stretched text box when height is unchanged and refreshes Yoga at the next constraint change", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  const group = insert(root, create({ width: 120 }));
+  const text = insert(group, create({}, "short"));
+  try {
+    verify("initial stretch");
+    const solves = engine.calculations;
+    text.text = "longer title";
+    engine.markTextDirty(text.node, true);
+    verify("same height with new text");
+    expect(engine.calculations).toBe(solves);
+    expect(text.node.rect).toMatchObject({ width: 120, height: 16 });
+
+    style(group, { width: 120, alignItems: "flex-start" });
+    verify("owner changes the width mode");
+    expect(text.node.rect).toMatchObject({ width: 84, height: 16 });
+
+    style(group, { width: 120 });
+    verify("restored stretch");
+    const beforeWrap = engine.calculations;
+    text.text = "title with more than seventeen letters";
+    engine.markTextDirty(text.node, true);
+    verify("new height needs Yoga");
+    expect(engine.calculations).toBeGreaterThan(beforeWrap);
+    expect(text.node.rect!.height).toBeGreaterThan(16);
+  } finally {
+    engine.dispose();
   }
 });
