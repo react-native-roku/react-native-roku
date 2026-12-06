@@ -188,6 +188,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       scaledLabel &&
       display.density > 1 &&
       node.props.layout?.numberOfLines === 1 &&
+      !node.props.layout.ellipsizeMode &&
       !node.earlyFields?.has("text") &&
       !node.earlyFields?.has("font")
     ) {
@@ -197,17 +198,22 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
         fallback &&
         typeof value === "string" &&
         typeof geometry.text === "string" &&
-        geometry.text.endsWith("…") &&
-        geometry.text !== value &&
+        (geometry.text.endsWith("…") ||
+          (geometry.text === value &&
+            measured &&
+            // The intrinsic rounding can add at most a pixel per glyph.
+            (wrapWidth - measured.layout.width) * display.density < value.length)) &&
         (!node.style.textTransform || node.style.textTransform === "none") &&
         !value.includes("\n") &&
         !value.includes("\r")
       ) {
         const choice = fonts.fitDrawingLabel(node, value, wrapWidth, wrapWidth * display.density);
-        if (choice) {
-          fitted = { fallback, fallbackText: geometry.text };
+        if (choice?.font) {
+          fitted = { fallback, fallbackText: choice.text };
           geometry.text = value;
-          geometry.font = choice.ref ?? null;
+          geometry.font = choice.font.ref ?? null;
+        } else if (choice) {
+          geometry.text = choice.text;
         }
       }
     }

@@ -1,7 +1,7 @@
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
-import type { TextMetricProvider, TextMetrics } from "../layout/textLayout";
+import { layoutText, type TextMetricProvider, type TextMetrics } from "../layout/textLayout";
 import type { SceneGraphPort, SceneNodeRef } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
 
@@ -119,22 +119,40 @@ export class DirectFonts implements TextMetricProvider {
   }
 
   fitDrawingLabel(node: Element, value: string, logicalWidth: number, physicalWidth: number) {
-    const font = node.wantedFont!;
-    const style = Object.assign({}, node.style, { fontSize: font.size });
+    const fallback = node.wantedFont!;
+    const style = Object.assign({}, node.style, { fontSize: fallback.size });
     const family = this.source.fontFamily?.(style) ?? String(style.fontFamily ?? "");
     if (!this.faces || !Object.hasOwn(this.faces, family)) return;
-    if (this.metrics(node.style).width(value) > logicalWidth) return;
-    const advance = this.metrics(style).width(value);
-    if (advance <= physicalWidth) return;
-    const fittedSize = Math.floor((font.size * physicalWidth) / advance);
-    if (fittedSize <= Number(node.style.fontSize ?? 14) || fittedSize >= font.size) return;
-    style.fontSize = fittedSize;
     const metrics = this.metrics(style);
-    if ((metrics.labelWidth?.(value) ?? metrics.width(value)) > physicalWidth) return;
+    const measure = metrics.labelWidth ?? metrics.width;
+    const advance = measure(value);
+    if (advance <= physicalWidth) return;
+
+    // The native Label can wrap a whole trailing word when the intrinsic
+    // advances exceed the box. Keep a single line ready at the original size
+    // in case the fitted Font cannot be accepted in this commit.
+    const text = layoutText(
+      value,
+      style,
+      { lineHeight: metrics.lineHeight, width: measure },
+      physicalWidth,
+      1,
+    ).text;
+    const fittedSize = Math.floor((fallback.size * physicalWidth) / advance);
+    if (
+      fittedSize <= Number(node.style.fontSize ?? 14) ||
+      fittedSize >= fallback.size ||
+      this.metrics(node.style).width(value) > logicalWidth
+    )
+      return { text };
+    style.fontSize = fittedSize;
+    const fitted = this.metrics(style);
+    if ((fitted.labelWidth?.(value) ?? fitted.width(value)) > physicalWidth) return { text };
     this.labelFont(node, style);
-    const candidate = node.wantedFont;
-    if (candidate?.size === fittedSize) return candidate;
-    node.wantedFont = font;
+    const font = node.wantedFont;
+    if (font?.size === fittedSize) return { text, font };
+    node.wantedFont = fallback;
+    return { text };
   }
 
   private drawingFallback = false;

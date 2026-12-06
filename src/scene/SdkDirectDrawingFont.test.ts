@@ -106,14 +106,50 @@ it.each([
   },
 );
 
+// Inter Regular hmtx values for the caption and ellipsis in the Ultra capture.
+const captionAdvances: Readonly<Record<string, number>> = {
+  " ": 576,
+  "3": 1265,
+  S: 1314,
+  E: 1231,
+  T: 1322,
+  h: 1211,
+  e: 1194,
+  B: 1340,
+  o: 1228,
+  k: 1124,
+  f: 758,
+  D: 1478,
+  m: 1794,
+  i: 496,
+};
+const interCaption = {
+  units: 2048,
+  ascent: 1984,
+  descent: -494,
+  gap: 0,
+  missing: 1344,
+  ascii: Array.from({ length: 128 }, (_, code) =>
+    String.fromCharCode(captionAdvances[String.fromCharCode(code)] ?? 1344),
+  ).join(""),
+  ranges: [
+    [0xb7, String.fromCharCode(590)],
+    [0x2026, String.fromCharCode(1770)],
+  ] as const,
+};
+
 it.each([
-  { density: 1, reject: false },
-  { density: 1, reject: true },
-  { density: 2 / 3, reject: false },
-  { density: 2 / 3, reject: true },
+  { density: 1, reject: false, hinted: false },
+  { density: 1, reject: true, hinted: false },
+  { density: 2 / 3, reject: false, hinted: false },
+  { density: 2 / 3, reject: true, hinted: false },
+  { density: 1, reject: false, hinted: true },
+  { density: 1, reject: true, hinted: true },
+  { density: 2 / 3, reject: false, hinted: true },
+  { density: 2 / 3, reject: true, hinted: true },
 ])(
-  "fits a scaled caption at 19 pt and retains a legible fallback on rejection at density $density, reject=$reject",
-  async ({ density, reject }) => {
+  "fits a scaled caption at 19 pt and retains a legible fallback on rejection at density $density, reject=$reject, hinted=$hinted",
+  async ({ density, reject, hinted }) => {
     probes.mockClear();
     const port = Object.assign(new RecordingSceneGraph(), {
       native: (node: SceneNodeRef) => ({ r: node }),
@@ -137,6 +173,7 @@ it.each([
       ).join(""),
     };
     const scale = 2 / density;
+    const width = hinted ? (density === 1 ? 113 : 114) : 120;
     const errors = vi.fn();
     const root = createDirectRoot(port, {
       viewport: { width: 1920, height: 1080 },
@@ -148,7 +185,7 @@ it.each([
         offset: [0, 0],
       },
       text: fonts,
-      packagedFontMetrics: { Body: widerFace },
+      packagedFontMetrics: { Body: hinted ? interCaption : widerFace },
       onError: errors,
     });
     const pointAttempts: number[] = [];
@@ -174,7 +211,7 @@ it.each([
             {
               nativeID: "fitted",
               numberOfLines: 1,
-              style: { width: 120, height: 13, fontSize: 10, lineHeight: 13 },
+              style: { width, height: 13, fontSize: 10, lineHeight: 13 },
             },
             caption,
           ),
@@ -184,7 +221,7 @@ it.each([
       expect(pointAttempts).toEqual(reject ? [19, 20] : [19]);
       expect(writeBatches.size).toBe(1);
       const label = [...port.nodes.values()].find(({ fields }) => fields.id === "fitted")!;
-      expect(label.fields.width).toBe(240);
+      expect(label.fields.width).toBe(width * 2);
       const selected = label.fields.font as SceneNodeRef;
       expect(port.nodes.get(selected.id)?.fields.size).toBe(reject ? 20 : 19);
       if (reject) expect(label.fields.text).toMatch(/^S3 E3 .*…$/);
