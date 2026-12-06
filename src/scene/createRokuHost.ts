@@ -264,7 +264,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     })());
   onMount(() => {
     startupMark("on-mount");
-    void createSdkDeviceServices({ namespace: options.storageNamespace })
+    const servicesReady = createSdkDeviceServices({ namespace: options.storageNamespace });
+    let factsReady: Promise<unknown> | undefined;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      // The renderer needs both inputs to mount. Start the native resolution
+      // probe while the registry service is still being acquired.
+      factsReady = deviceFacts.probe({ video: [], audio: [], uiResolution: true });
+      // A failed or retired probe can arrive while services are still pending.
+      // The mount below reports the failure if the host is still active.
+      void factsReady.catch(() => undefined);
+    }
+    void servicesReady
       .then(async (services) => {
         startupMark("services");
         if (disposed) return;
@@ -284,7 +297,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         let displayScale: number | undefined;
         let ui: ReturnType<typeof resolveUiResolution>;
         try {
-          const facts = await deviceFacts.probe({ video: [], audio: [], uiResolution: true });
+          const facts = await (factsReady ??
+            deviceFacts.probe({ video: [], audio: [], uiResolution: true }));
           startupMark("facts");
           if (disposed) return;
           const { timeZone, clientId, uiResolution, designResolution } =
