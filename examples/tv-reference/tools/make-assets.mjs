@@ -85,4 +85,27 @@ hues.slice(0, 4).forEach((hue, index) => {
     }),
   );
 });
+// Home and splash artwork share a centered play mark. The SD splash has a
+// different aspect ratio, so the mark uses height for both axes.
+mkdirSync(join(output, "channel"), { recursive: true });
+for (const [name, width, height] of [
+  ["icon-hd", 290, 218],
+  ["icon-fhd", 540, 405],
+  ["splash-sd", 720, 480],
+  ["splash-hd", 1280, 720],
+  ["splash-fhd", 1920, 1080],
+]) {
+  const background = [11, 13, 18],
+    badge = [31, 49, 81],
+    mark = [154, 194, 255];
+  write(
+    `channel/${name}.png`,
+    png(width, height, (x, y) => {
+      const h = (x - width / 2) / height,
+        v = (y - height / 2) / height;
+      if (h >= -0.053 && h <= 0.08 && Math.abs(v) <= (0.08 - h) * 0.61) return mark;
+      return h * h + v * v < 0.033 ? badge : background;
+    }),
+  );
+}
 console.log(`Wrote artwork to ${output}`);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
@@ -523,6 +523,41 @@ test("both build paths write the same manifest entries, including the configured
   const bumped = { ...expected, major_version: 10, minor_version: 0, build_version: 123 };
   assert.deepEqual(await generatedManifest(), bumped);
   assert.deepEqual(createRokuSdkConfiguration(root, preBuild).app.manifestEntries, bumped);
+});
+
+test("stages artwork referenced by CLI and custom SDK manifests and removes deleted slots", async (t) => {
+  const root = temporaryRoot(t, "roku-artwork-");
+  const configFile = resolve(root, "roku.config.json");
+  const pictures = resolve(packageRoot, "examples/tv-reference/src/assets/channel");
+  const icon = readFileSync(resolve(pictures, "icon-hd.png"));
+  const splash = readFileSync(resolve(pictures, "splash-fhd.png"));
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  writeFileSync(resolve(root, "icon.png"), icon);
+  writeFileSync(resolve(root, "splash.png"), splash);
+  const configure = (artwork) =>
+    writeFileSync(configFile, JSON.stringify({ name: "App", entry: "App.tsx", ...artwork }));
+  const prepare = () => prepareRokuProject(root, { frontend: false });
+  configure({ icon: { hd: "icon.png" }, splash: { fhd: "splash.png" } });
+  const { directory } = await prepare();
+  const custom = createRokuSdkConfiguration(root);
+  for (const [key, bytes] of [
+    ["mm_icon_focus_hd", icon],
+    ["splash_screen_fhd", splash],
+  ]) {
+    const uri = `pkg:/images/rnr-channel/${key}.png`;
+    assert.equal(custom.app.manifestEntries[key], uri);
+    assert.match(readFileSync(resolve(directory, "roku-config.ts"), "utf8"), new RegExp(key));
+    assert.deepEqual(readFileSync(resolve(directory, "pkg", uri.slice(5))), bytes);
+  }
+  await custom.pipeline.build.preBuild({ config: { rootDir: root }, isRebuild: false });
+  const staged = "pkg/images/rnr-channel/mm_icon_focus_hd.png";
+  assert.deepEqual(readFileSync(resolve(root, staged)), icon);
+  configure({ icon: { hd: "splash.png" } });
+  await assert.rejects(prepare(), /icon\.hd expects a static 290x218 png/);
+  assert.deepEqual(readFileSync(resolve(directory, staged)), icon);
+  configure({ splash: { fhd: "splash.png" } });
+  await prepare();
+  assert.equal(existsSync(resolve(directory, staged)), false);
 });
 
 /** The generated entry, scene and every native component, validated as one channel. */

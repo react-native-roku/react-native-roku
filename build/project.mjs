@@ -26,6 +26,7 @@ import { appReactCompiler } from "./reactCompiler.mjs";
 import { prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
+import { channelArtwork, stageChannelArtwork } from "./channelArtwork.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
@@ -139,6 +140,8 @@ export const rokuConfigKeys = Object.freeze([
   "storageNamespace",
   "mountOptions",
   "background",
+  "icon",
+  "splash",
   "fonts",
   "text",
   "viewport",
@@ -280,6 +283,7 @@ function rokuManifestEntries(config) {
     ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),
     splash_color: `0x${config.background.slice(1)}FF`,
     splash_min_time: 0,
+    ...Object.fromEntries(config.channelArtwork.map(({ key, file }) => [key, `pkg:/${file}`])),
   };
 }
 /** The SDK app configuration both build paths start from. */
@@ -472,6 +476,7 @@ export function readRokuConfig(root = process.cwd()) {
     fonts,
     viewport,
     background,
+    channelArtwork: channelArtwork(value, path),
     version: resolveChannelVersion(root, value.version, path),
     displayName: value.displayName ?? name,
     entryMode: value.entryMode || "component",
@@ -764,6 +769,7 @@ export async function prepareRokuProject(
     includeSounds: true,
   });
   const packageDirectory = resolve(outputDirectory, "pkg");
+  await stageChannelArtwork(config.channelArtwork, root, packageDirectory);
   const audio = images.writeAudioAssets(packageDirectory, usedImageSources);
   const videos = images.writeVideoAssets(packageDirectory, usedImageSources);
   write(
@@ -1245,16 +1251,29 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
 export function createRokuSdkConfiguration(root, preBuild, profile) {
   const config = readRokuConfig(root);
   const { outDir, app } = rokuSdkAppConfiguration(config);
-  const beforeBuild =
-    config.engine === "planned"
-      ? (context) => {
-          console.warn(`Warning: ${plannedEngineWarning}`);
-          return preBuild?.(context);
-        }
-      : preBuild;
+  const stageArtwork = (context) =>
+    stageChannelArtwork(
+      config.channelArtwork,
+      root,
+      resolve(context.config.rootDir ?? root, context.config.app?.staticAssetsDir || "pkg"),
+    );
+  const pipeline = rokuSdkPipeline(
+    async (context) => {
+      if (config.engine === "planned") console.warn(`Warning: ${plannedEngineWarning}`);
+      await preBuild?.(context);
+      await stageArtwork(context);
+    },
+    config,
+    profile,
+  );
+  const observeDev = pipeline.startDev.preBuild;
+  pipeline.startDev.preBuild = async (context) => {
+    observeDev(context);
+    await stageArtwork(context);
+  };
   return {
     outDir,
-    pipeline: rokuSdkPipeline(beforeBuild, config, profile),
+    pipeline,
     app: { ...app, logger: { baseLogLevel: "INFO", currentLogLevel: "INFO" } },
   };
 }
