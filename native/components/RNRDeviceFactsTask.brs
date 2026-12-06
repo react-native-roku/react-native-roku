@@ -9,9 +9,13 @@ sub runDeviceFacts()
     port = CreateObject("roMessagePort")
     if port = invalid then return
     if not m.top.observeField("command", port) then return
+    monitor = startMemoryMonitor(port)
+    m.memoryUsagePercent = 0
     enabledEvents = []
     if attachDeviceEventPort(port)
-        for each eventName in ["codec", "audioGuide", "focus", "memory", "link", "internet"]
+        deviceEvents = ["codec", "audioGuide", "focus", "link", "internet"]
+        if monitor = invalid then deviceEvents.push("memory")
+        for each eventName in deviceEvents
             if configureDeviceEvent(eventName, true) then enabledEvents.push(eventName)
         end for
     end if
@@ -31,6 +35,12 @@ sub runDeviceFacts()
             message = wait(0, port)
             if type(message) = "roSGNodeEvent"
                 command = message.getData()
+            else if type(message) = "roAppMemoryNotificationEvent"
+                try
+                    publishAppMemoryEvent(message.getInfo())
+                catch failure
+                    warnInvalidDeviceEvent()
+                end try
             else if type(message) = "roDeviceInfoEvent"
                 ' One unexpected event must not stop later requests and events.
                 try
@@ -44,6 +54,49 @@ sub runDeviceFacts()
     for each eventName in enabledEvents
         configureDeviceEvent(eventName, false)
     end for
+    if monitor <> invalid
+        try
+            monitor.EnableMemoryWarningEvent(false)
+        catch failure
+            print "react-native-roku: could not disable app memory events"
+        end try
+    end if
+end sub
+
+function startMemoryMonitor(port as object) as dynamic
+    try
+        monitor = CreateObject("roAppMemoryMonitor")
+        if monitor <> invalid
+            monitor.setMessagePort(port)
+            if monitor.EnableMemoryWarningEvent(true) = true then return monitor
+        end if
+    catch failure
+        ' DeviceInfo below is the fallback when the firmware refuses registration.
+    end try
+    print "react-native-roku: app memory events are unavailable; using general memory events"
+    return invalid
+end function
+
+sub publishAppMemoryEvent(info as dynamic)
+    if type(info) <> "roAssociativeArray"
+        warnInvalidDeviceEvent()
+        return
+    end if
+    percent = info.memoryUsagePercent
+    if GetInterface(percent, "ifInt") = invalid and GetInterface(percent, "ifLongInt") = invalid
+        warnInvalidDeviceEvent()
+        return
+    end if
+    previous = m.memoryUsagePercent
+    m.memoryUsagePercent = percent
+    ' The OS notifies on falling thresholds too. Announce rising pressure and recovery.
+    if percent >= 80 and percent > previous
+        level = "warning"
+        if percent >= 95 then level = "critical"
+        m.top.event = FormatJson({ type: "memory", level: level })
+    else if percent < 80 and previous >= 80
+        m.top.event = FormatJson({ type: "memory", level: "normal" })
+    end if
 end sub
 
 function attachDeviceEventPort(port as object) as boolean

@@ -802,7 +802,7 @@ test("the device-facts Task checks startup resources and contains missing networ
   );
   assert.match(
     source,
-    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+enabledEvents = \[\]\s+if attachDeviceEventPort\(port\)/,
+    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+monitor = startMemoryMonitor\(port\)\s+m\.memoryUsagePercent = 0\s+enabledEvents = \[\]\s+if attachDeviceEventPort\(port\)/,
   );
   assert.match(
     source,
@@ -896,7 +896,7 @@ test("the DeviceFacts Task can answer queries when optional firmware event regis
   const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];
   assert.match(
     run,
-    /if attachDeviceEventPort\(port\)\s+for each eventName in \[.+\]\s+if configureDeviceEvent\(eventName, true\) then enabledEvents\.push\(eventName\)\s+end for\s+end if\s+publishInitialScreenReader\(\)\s+command = m\.top\.command/,
+    /if attachDeviceEventPort\(port\)\s+deviceEvents = \["codec", "audioGuide", "focus", "link", "internet"\]\s+if monitor = invalid then deviceEvents\.push\("memory"\)\s+for each eventName in deviceEvents\s+if configureDeviceEvent\(eventName, true\) then enabledEvents\.push\(eventName\)\s+end for\s+end if\s+publishInitialScreenReader\(\)\s+command = m\.top\.command/,
   );
   assert.match(
     run,
@@ -926,6 +926,19 @@ test("the DeviceFacts Task can answer queries when optional firmware event regis
     source,
     /sub publishInitialScreenReader\(\)\s+try\s+m\.top\.event = .+isAudioGuideEnabled\(\).+\s+catch failure/,
   );
+});
+
+test("the DeviceFacts Task subscribes to app-memory events and retires the subscription", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  assert.match(
+    source,
+    /CreateObject\("roAppMemoryMonitor"\)\s+if monitor <> invalid\s+monitor\.setMessagePort\(port\)\s+if monitor\.EnableMemoryWarningEvent\(true\) = true then return monitor/,
+  );
+  assert.match(
+    source,
+    /type\(message\) = "roAppMemoryNotificationEvent"\s+try\s+publishAppMemoryEvent\(message\.getInfo\(\)\)\s+catch failure\s+warnInvalidDeviceEvent\(\)/,
+  );
+  assert.match(source, /if monitor <> invalid\s+try\s+monitor\.EnableMemoryWarningEvent\(false\)/);
 });
 
 test("the generated device facts bridge starts a task only with working observers", (t) => {
