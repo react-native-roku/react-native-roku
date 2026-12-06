@@ -1,4 +1,10 @@
 import { expect, it } from "vitest";
+import Yoga, {
+  initialYogaArenaBytes,
+  type YogaConfig,
+  type YogaMeasure,
+  type YogaNode,
+} from "./yoga";
 import loadInlined from "./yogaAssembly.inlined.mjs";
 import loadOriginal from "./yogaAssembly.mjs";
 
@@ -11,7 +17,8 @@ type Lib = {
   Node: { createWithConfig(config: unknown): Record<string, (...args: never[]) => unknown> };
   MeasureCallback: { implement(methods: { measure: unknown }): unknown };
 };
-const load = () => [loadOriginal(), loadInlined()] as unknown as [Lib, Lib];
+const load = () =>
+  [loadOriginal(), loadInlined({ INITIAL_MEMORY: initialYogaArenaBytes })] as unknown as [Lib, Lib];
 
 function random(seed: number) {
   let state = seed >>> 0 || 1;
@@ -158,3 +165,66 @@ it("lays out random trees exactly as the vendored Yoga build", () => {
   expect(aborted).toBeLessThan(120);
   // 1,200 layouts: about half a second alone, much longer on a loaded machine.
 }, 60_000);
+
+it("grows the arena during measurement without changing the live tree or layout", () => {
+  type ArenaLib = {
+    HEAPU8: Uint8Array;
+    _malloc(bytes: number): number;
+    _free(address: number): void;
+    Config: { create(): YogaConfig; destroy(config: YogaConfig): void };
+    Node: { createWithConfig(config: YogaConfig): YogaNode; destroy(node: YogaNode): void };
+    MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
+  };
+  const overflowBytes = 3 * 1024 * 1024;
+  function measureThroughAllocation(lib: ArenaLib, shouldGrow: boolean) {
+    const config = lib.Config.create();
+    const root = lib.Node.createWithConfig(config);
+    const leaf = lib.Node.createWithConfig(config);
+    root.insertChild(leaf, 0);
+    const originalHeap = lib.HEAPU8;
+    const marker = lib._malloc(1);
+    expect(marker).toBeGreaterThan(0);
+    lib.HEAPU8[marker] = 42;
+    let allocation = 0;
+    let height = 17;
+    leaf.setMeasureFunc(
+      lib.MeasureCallback.implement({
+        measure: () => {
+          if (!allocation) {
+            allocation = lib._malloc(overflowBytes);
+            expect(allocation).toBeGreaterThan(0);
+            lib.HEAPU8[allocation + overflowBytes - 1] = 123;
+          }
+          return { width: 57, height };
+        },
+      }),
+    );
+    try {
+      root.calculateLayout(Number.NaN, Number.NaN, Yoga.DIRECTION_LTR);
+      const first = leaf.getComputedLayout();
+      expect(lib.HEAPU8 !== originalHeap).toBe(shouldGrow);
+      expect(lib.HEAPU8[marker]).toBe(42);
+      expect(lib.HEAPU8[allocation + overflowBytes - 1]).toBe(123);
+      expect(first).toMatchObject({ width: 57, height: 17 });
+      height = 29;
+      leaf.markDirty();
+      root.calculateLayout(Number.NaN, Number.NaN, Yoga.DIRECTION_LTR);
+      const second = leaf.getComputedLayout();
+      expect(second).toMatchObject({ width: 57, height: 29 });
+      return [first, second, root.getComputedLayout()];
+    } finally {
+      lib._free(allocation);
+      lib._free(marker);
+      root.removeChild(leaf);
+      lib.Node.destroy(leaf);
+      lib.Node.destroy(root);
+      lib.Config.destroy(config);
+    }
+  }
+
+  const [original, smaller] = load() as unknown as [ArenaLib, ArenaLib];
+  expect(smaller.HEAPU8.byteLength).toBe(initialYogaArenaBytes);
+  expect(measureThroughAllocation(smaller, true)).toEqual(
+    measureThroughAllocation(original, false),
+  );
+});
