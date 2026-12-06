@@ -37,7 +37,7 @@ export function extractFontMetrics(bytes, name = "unnamed font") {
   }
   const metrics = { units, ascent, descent, gap, missing, ascii, ranges };
   try {
-    const pairAdvances = labelPairAdvances(tables.get("GPOS"), mapping, advance);
+    const pairAdvances = labelPairAdvances(tables.get("GPOS"), mapping);
     if (pairAdvances) metrics.pairAdvances = pairAdvances;
   } catch (error) {
     console.warn(

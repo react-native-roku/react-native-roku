@@ -102,17 +102,71 @@ function pairAdjustment(table, offset, first, second) {
   }
 }
 
-export function labelPairAdvances(table, mapping, advance) {
+function distinctClasses(signatures) {
+  const indices = new Map();
+  const representatives = [];
+  const classes = signatures.map((signature, index) => {
+    if (!indices.has(signature)) {
+      indices.set(signature, representatives.length);
+      representatives.push(index);
+    }
+    return indices.get(signature);
+  });
+  return { classes, representatives };
+}
+
+function compactAdjustments(matrix) {
+  const encode = (values) => String.fromCharCode(...values.map((value) => value + asciiStart));
+  const left = distinctClasses(matrix.map((row) => row.join(",")));
+  const rowClasses = left.representatives.map((row) => matrix[row]);
+  const columns = matrix[0].map((_, col) => rowClasses.map((row) => row[col]));
+  const right = distinctClasses(columns.map((col) => col.join(",")));
+  // Put active columns first so each row can drop more trailing zeroes.
+  const byActivity = right.representatives
+    .map((col, index) => ({
+      col,
+      index,
+      pairs: columns[col].filter(Boolean).length,
+    }))
+    .sort((a, b) => b.pairs - a.pairs);
+  const indicesByColumn = [];
+  for (const [position, { index }] of byActivity.entries()) indicesByColumn[index] = position;
+  const frequencies = new Map();
+  for (const row of rowClasses)
+    for (const col of right.representatives) {
+      const value = row[col];
+      if (value !== 0) frequencies.set(value, (frequencies.get(value) ?? 0) + 1);
+    }
+  if (frequencies.size === 0) return;
+  const adjustments = [
+    0,
+    ...[...frequencies.keys()].sort((a, b) => frequencies.get(b) - frequencies.get(a)),
+  ];
+  const indices = new Map(adjustments.map((value, i) => [value, i]));
+  const rows = rowClasses.map((row) => {
+    const values = byActivity.map(({ col }) => indices.get(row[col]));
+    const first = values.findIndex(Boolean);
+    if (first < 0) return "";
+    return encode([first, ...values.slice(first, values.findLastIndex(Boolean) + 1)]);
+  });
+  return {
+    left: encode(left.classes),
+    right: encode(right.classes.map((column) => indicesByColumn[column])),
+    rows,
+    adjustments,
+  };
+}
+
+export function labelPairAdvances(table, mapping) {
   if (!table) return;
   const lookups = kerningLookups(table).map((lookup) => lookupSubtables(table, lookup));
-  const result = {};
-  const glyphs = [];
-  for (let code = asciiStart; code <= asciiEnd; code++) {
-    const glyph = mapping.get(code);
-    if (glyph !== undefined) glyphs.push([code, glyph]);
-  }
-  for (const [left, first] of glyphs) {
-    for (const [right, second] of glyphs) {
+  if (!lookups.length) return;
+  const glyphs = Array.from({ length: asciiEnd - asciiStart + 1 }, (_, i) =>
+    mapping.get(asciiStart + i),
+  );
+  const matrix = glyphs.map((first) =>
+    glyphs.map((second) => {
+      if (first === undefined || second === undefined) return 0;
       let adjustment = 0;
       for (const subtables of lookups) {
         for (const offset of subtables) {
@@ -122,8 +176,8 @@ export function labelPairAdvances(table, mapping, advance) {
           break;
         }
       }
-      if (adjustment !== 0) (result[left] ??= {})[right] = advance(first) + adjustment;
-    }
-  }
-  if (Object.keys(result).length) return result;
+      return adjustment;
+    }),
+  );
+  return compactAdjustments(matrix);
 }

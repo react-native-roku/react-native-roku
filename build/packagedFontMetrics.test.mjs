@@ -41,11 +41,17 @@ test("keeps readable faces and aliases when a sibling has no usable table", (t) 
 
 test("extracts adjusted advances for both pair and class kerning in Inter", () => {
   const { pairAdvances } = extractFontMetrics(readFileSync(path));
-  assert.equal(pairAdvances[0x50][0x65], 1297); // Pe
-  assert.equal(pairAdvances[0x72][0x66], 803); // rf
-  assert.equal(pairAdvances[0x72][0x6d], 803); // rm
-  assert.equal(pairAdvances[0x66][0x6f], 698); // fo
-  assert.equal(pairAdvances[0x50][0x20], undefined);
+  const { left, right, rows, adjustments } = pairAdvances;
+  const lookup = (pair) => {
+    const row = rows[left.charCodeAt(pair.charCodeAt(0) - 32) - 32];
+    const column = right.charCodeAt(pair.charCodeAt(1) - 32) - row.charCodeAt(0);
+    return column >= 0 ? (adjustments[row.charCodeAt(column + 1) - 32] ?? 0) : 0;
+  };
+  assert.equal(lookup("Pe"), -11);
+  assert.equal(lookup("rf"), 32);
+  assert.equal(lookup("rm"), 32);
+  assert.equal(lookup("fo"), -60);
+  assert.equal(lookup("P "), 0);
 });
 
 test("warns with the font name and keeps basic widths when kerning is malformed", (t) => {

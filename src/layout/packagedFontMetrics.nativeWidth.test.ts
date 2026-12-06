@@ -31,13 +31,18 @@ it("fits the native Label after rounding each kerned advance", () => {
   const ascii = [...inter.ascii];
   for (let i = 0; i < text.length; i++)
     ascii[text.charCodeAt(i)] = String.fromCharCode(designAdvances[i]);
+  const classes = (glyphs: string) =>
+    Array.from({ length: 95 }, (_, i) =>
+      String.fromCharCode(33 + glyphs.indexOf(String.fromCharCode(i + 32))),
+    ).join("");
   const face = {
     ...inter,
     ascii: ascii.join(""),
     pairAdvances: {
-      [0x50]: { [0x65]: 1297 }, // Pe
-      [0x72]: { [0x66]: 803, [0x6d]: 803 }, // rf, rm
-      [0x66]: { [0x6f]: 698 }, // fo
+      left: classes("Prf"),
+      right: classes("efmo"),
+      rows: ["", "!!", '\"\"\"', "$#"],
+      adjustments: [0, -11, 32, -60],
     },
   };
   const metrics = measurePackagedFace(face, 18);

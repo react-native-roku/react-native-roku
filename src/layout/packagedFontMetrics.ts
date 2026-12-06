@@ -9,7 +9,12 @@ export interface PackagedFontFace {
   readonly missing: number;
   readonly ascii: string;
   readonly ranges: readonly (readonly [start: number, advances: string])[];
-  readonly pairAdvances?: Readonly<Record<number, Readonly<Record<number, number>>>>;
+  readonly pairAdvances?: {
+    readonly left: string;
+    readonly right: string;
+    readonly rows: readonly string[];
+    readonly adjustments: readonly number[];
+  };
 }
 
 function unicodeAdvance(face: PackagedFontFace, code: number): number | undefined {
@@ -41,6 +46,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   const strictCarryBit = 0x80000000;
   const advanceMask = 0x3fffffff;
   const space = 0x20;
+  const pairs = face.pairAdvances;
   for (let i = 0; i < ascii.length; i++) {
     const advance = face.ascii.charCodeAt(i) * scale;
     ascii[i] = advance;
@@ -86,10 +92,19 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
         const advance = labelAscii[code];
         width += advance & advanceMask;
         carries += advance >>> 30;
-        const pair = face.pairAdvances?.[previous]?.[code];
-        if (pair !== undefined)
-          pairDelta +=
-            Math.floor(pair * scale + halfSubpixel) - (labelAscii[previous] & advanceMask);
+        if (pairs) {
+          // Class and value indices use printable code units. Each row starts
+          // with the column of its first stored adjustment.
+          const row = pairs.rows[pairs.left.charCodeAt(previous - space) - space];
+          if (row) {
+            const column = pairs.right.charCodeAt(code - space) - row.charCodeAt(0);
+            const adjustment = column >= 0 && pairs.adjustments[row.charCodeAt(column + 1) - space];
+            if (adjustment) {
+              const pair = (face.ascii.charCodeAt(previous) + adjustment) * scale;
+              pairDelta += Math.floor(pair + halfSubpixel) - (labelAscii[previous] & advanceMask);
+            }
+          }
+        }
         previous = code;
       } else {
         previous = -1;
