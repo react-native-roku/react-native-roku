@@ -39,6 +39,38 @@ test("keeps readable faces and aliases when a sibling has no usable table", (t) 
   assert.equal(faces.Body, faces.Alternate);
 });
 
+test("extracts adjusted advances for both pair and class kerning in Inter", () => {
+  const { pairAdvances } = extractFontMetrics(readFileSync(path));
+  const { left, right, rows, adjustments } = pairAdvances;
+  const lookup = (pair) => {
+    const row = rows[left.charCodeAt(pair.charCodeAt(0) - 32) - 32];
+    const column = right.charCodeAt(pair.charCodeAt(1) - 32) - row.charCodeAt(0);
+    return column >= 0 ? (adjustments[row.charCodeAt(column + 1) - 32] ?? 0) : 0;
+  };
+  assert.equal(lookup("Pe"), -11);
+  assert.equal(lookup("rf"), 32);
+  assert.equal(lookup("rm"), 32);
+  assert.equal(lookup("fo"), -60);
+  assert.equal(lookup("P "), 0);
+});
+
+test("warns with the font name and keeps basic widths when kerning is malformed", (t) => {
+  const bytes = readFileSync(path);
+  for (let i = 0; i < bytes.readUInt16BE(4); i++) {
+    const record = 12 + i * 16;
+    if (bytes.toString("ascii", record, record + 4) !== "GPOS") continue;
+    const positioning = bytes.readUInt32BE(record + 8);
+    bytes.writeUInt16BE(0xffff, positioning + 4);
+    break;
+  }
+  const warning = t.mock.method(console, "warn", () => {});
+  const metrics = extractFontMetrics(bytes, "Broken Inter");
+  assert.equal(metrics.ascii.charCodeAt(0x50), 1308);
+  assert.equal(metrics.pairAdvances, undefined);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.match(warning.mock.calls[0].arguments[0], /Broken Inter/);
+});
+
 test("links the custom frontend to its own staged physical advances only in a direct build", async (t) => {
   const output = mkdtempSync(join(tmpdir(), "rnr-custom-fonts-"));
   t.after(() => rmSync(output, { recursive: true, force: true }));

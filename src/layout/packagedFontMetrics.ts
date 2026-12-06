@@ -9,9 +9,15 @@ export interface PackagedFontFace {
   readonly missing: number;
   readonly ascii: string;
   readonly ranges: readonly (readonly [start: number, advances: string])[];
+  readonly pairAdvances?: {
+    readonly left: string;
+    readonly right: string;
+    readonly rows: readonly string[];
+    readonly adjustments: readonly number[];
+  };
 }
 
-function unicodeAdvance(face: PackagedFontFace, code: number): number {
+function unicodeAdvance(face: PackagedFontFace, code: number): number | undefined {
   let low = 0,
     high = face.ranges.length - 1;
   while (low <= high) {
@@ -21,7 +27,7 @@ function unicodeAdvance(face: PackagedFontFace, code: number): number {
     else if (code >= start + advances.length) low = mid + 1;
     else return advances.charCodeAt(code - start);
   }
-  return face.missing;
+  return undefined;
 }
 
 export function measurePackagedFace(face: PackagedFontFace, size: number): PreparedTextMetrics {
@@ -40,6 +46,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   const strictCarryBit = 0x80000000;
   const advanceMask = 0x3fffffff;
   const space = 0x20;
+  const pairs = face.pairAdvances;
   for (let i = 0; i < ascii.length; i++) {
     const advance = face.ascii.charCodeAt(i) * scale;
     ascii[i] = advance;
@@ -68,7 +75,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
       if (code < 128) width += ascii[code];
       else {
         const scalar = text.codePointAt(i)!;
-        width += Math.floor(unicodeAdvance(face, scalar) * scale);
+        width += Math.floor((unicodeAdvance(face, scalar) ?? face.missing) * scale);
         if (scalar > 0xffff) i++;
       }
     }
@@ -77,24 +84,49 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   function labelWidth(text: string, clearEdge = false) {
     let width = 0;
     let carries = 0;
+    let pairDelta = 0;
+    let previous = -1;
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
       if (code < 128) {
         const advance = labelAscii[code];
         width += advance & advanceMask;
         carries += advance >>> 30;
+        if (pairs) {
+          // Class and value indices use printable code units. Each row starts
+          // with the column of its first stored adjustment.
+          const row = pairs.rows[pairs.left.charCodeAt(previous - space) - space];
+          if (row) {
+            const column = pairs.right.charCodeAt(code - space) - row.charCodeAt(0);
+            const adjustment = column >= 0 && pairs.adjustments[row.charCodeAt(column + 1) - space];
+            if (adjustment) {
+              const pair = (face.ascii.charCodeAt(previous) + adjustment) * scale;
+              pairDelta += Math.floor(pair + halfSubpixel) - (labelAscii[previous] & advanceMask);
+            }
+          }
+        }
+        previous = code;
       } else {
+        previous = -1;
         const scalar = text.codePointAt(i)!;
-        const advance = unicodeAdvance(face, scalar) * scale;
-        const rounded = Math.floor(advance + halfSubpixel);
-        width += rounded;
-        if (advance < rounded) carries += rounded < advance + halfSubpixel ? 2 : 1;
+        const units = unicodeAdvance(face, scalar);
+        if (units === undefined) {
+          // Native fallback advances round to the nearest pixel per glyph.
+          width += Math.round(face.missing * scale);
+        } else {
+          const advance = units * scale;
+          const rounded = Math.floor(advance + halfSubpixel);
+          width += rounded;
+          if (advance < rounded) carries += rounded < advance + halfSubpixel ? 2 : 1;
+        }
         if (scalar > 0xffff) i++;
       }
     }
     // One strict carry or multiple ties can leave the native Label a pixel
     // short. The 720p Guest capture fit with a single tie.
-    return width + (clearEdge && carries >= 2 ? 1 : 0);
+    const unkerned = width + (clearEdge && carries >= 2 ? 1 : 0);
+    const kerned = width + pairDelta;
+    return kerned > unkerned ? kerned : unkerned;
   }
   return {
     lineHeight: Math.max(1, lineHeight),
