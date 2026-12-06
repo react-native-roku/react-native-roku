@@ -1,4 +1,4 @@
-import { createElement as h, createRef, type ReactNode } from "react";
+import { createElement as h, createRef, Fragment, type ReactNode } from "react";
 import { expect, it } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
@@ -9,6 +9,7 @@ import { NativeInput } from "./NativeInput";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Pressable, View } from "./primitives";
+import { focusEngineStats } from "./root/focusEngine";
 import { TVFocusGuideView } from "./tvFocusGuide";
 
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
@@ -516,6 +517,34 @@ it("reuses an unchanged focus acknowledgement after a directional release", asyn
     f.scene.router.flush();
     await f.settle();
     expect(releases).toEqual(["t01"]);
+    const direct =
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+    expect(f.scene.published).toHaveLength(publications + (direct ? 0 : 1));
+  } finally {
+    f.close();
+  }
+});
+
+it("prepares again after a render without sending an unchanged direct focus acknowledgement", async () => {
+  const f = fixture();
+  try {
+    const tiles = grid(1, 3);
+    const rendered: number[] = [];
+    const NonVisual = ({ revision }: { revision: number }) => {
+      rendered.push(revision);
+      return null;
+    };
+    const render = (revision: number) =>
+      f.render(h(Fragment, null, ...tiles, h(NonVisual, { revision })));
+    await render(1);
+    await f.focus("t00");
+    const publications = f.scene.published.length;
+    const before = f.table().nodes;
+    const computations = focusEngineStats(f.input)!.computations;
+    await render(2);
+    expect(rendered).toEqual([1, 2]);
+    expect(f.table().nodes).toEqual(before);
+    expect(focusEngineStats(f.input)!.computations).toBeGreaterThan(computations);
     const direct =
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
     expect(f.scene.published).toHaveLength(publications + (direct ? 0 : 1));

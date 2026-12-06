@@ -52,8 +52,8 @@ export interface FocusEngineContext {
 }
 
 export interface FocusEngine {
-  /** A commit was applied: the screen may have changed, so prepare it again. */
-  commit(): void;
+  /** Prepare again after a render. Only native writes may need paint repair. */
+  commit(repairPaint?: boolean): void;
   /** Focus or input changed without a commit. */
   settled(): void;
   /** Something the table's answers depend on changed without a commit. */
@@ -178,20 +178,20 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
    * the router put the focus the device really has back on top of it. It is
    * also how the router learns that JavaScript has settled the keys it sent.
    */
-  const report = (inputOnly = false) => {
+  const report = (preservesPaint = false) => {
     if (lifetime.retired || !revision) return;
     const state = input.routeState;
     const quiescent = state.quiescent && context.ready();
-    // A commit can overwrite a newer native focus's paint, so it must report
-    // even when its header repeats. Input notifications have no writes to
-    // repair. Reuse the last acknowledgement until input actually advances it.
+    // A native write may overwrite a newer native focus's paint, so report it
+    // even when its header repeats. With no writes to repair, reuse the last
+    // acknowledgement until input actually advances it.
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
       __RNR_EXPERIMENT_DIRECT_COMMIT__
     ) {
       const focus = input.focusedID ?? "";
       if (
-        inputOnly &&
+        preservesPaint &&
         reported?.gen === state.generation &&
         reported.seq === state.sequence &&
         reported.ack === (quiescent ? state.forwarded : acknowledged) &&
@@ -286,14 +286,14 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
         // Nothing to unlearn.
       }
     },
-    commit() {
+    commit(repairPaint = true) {
       // A commit that moved no control and enabled or disabled none (a focus
       // style, a title) leaves every answer as it was.
       const next = context.source.stamp?.();
       if (next === undefined || next !== stamp) version++;
       stamp = next;
       commits++;
-      report();
+      report(!repairPaint);
       schedule();
     },
     settled() {
