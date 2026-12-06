@@ -315,10 +315,17 @@ it("batches horizontal work behind interaction leases and preserves a held curre
     InteractionManager.clearInteractionHandle(lease);
     await vi.advanceTimersByTimeAsync(1);
     await settle(f.root);
-    expect(f.items()).toHaveLength(count + 1);
+    const waitsForRelease = process.env.RNR_TEST_ENGINE === "direct";
+    expect(f.items()).toHaveLength(waitsForRelease ? count : count + 1);
     expect(f.items()[0]).toBe(first);
+
     f.input.dispatch({ key: "select", phase: "up" });
     expect(f.presses).toEqual(["0"]);
+    await vi.advanceTimersByTimeAsync(1);
+    await settle(f.root);
+    expect(f.items()).toHaveLength(count + 1);
+    expect(f.items()[0]).toBe(first);
+    expect(f.input.focusedID).toBe("horizontal-0");
     await f.render({
       data: f.data.slice(0, 2),
       getItemLayout: f.layout,
