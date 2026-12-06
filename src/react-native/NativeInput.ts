@@ -3,6 +3,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { traceFocus } from "../scene/performanceTrace";
 
 declare const __RNR_PERF_TRACE__: boolean;
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
 export type NativeRemoteKey =
   | "up"
@@ -695,6 +696,19 @@ export class NativeInput {
     return handled;
   }
   private dispatchDirection(event: NativeRemoteEvent): boolean {
+    const key = event.key as NativeDirection;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+      event.phase === "up" &&
+      !this.observers.size &&
+      !this.queuedDirections.length
+    ) {
+      // A release with no observer or queued repeat changes no focus state.
+      // There is no handler to batch and no router decision to publish.
+      this.longPresses.delete(key);
+      return false;
+    }
     let handled = false;
     const revision = this.gestureRevision;
     this.batch(() => {
@@ -703,7 +717,6 @@ export class NativeInput {
         handled = true;
         return;
       }
-      const key = event.key as NativeDirection;
       if (event.phase === "up") {
         const queuedRepeat = this.queuedDirections.findIndex(
           (direction) => direction.key !== "select" && direction.repeat && direction.key === key,

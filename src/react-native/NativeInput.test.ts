@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { NativeInput } from "./NativeInput";
 
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 afterEach(() => vi.useRealTimers());
 function target() {
   return {
@@ -13,6 +15,27 @@ function target() {
   };
 }
 const warnings = developmentWarnings();
+
+it("only batches a directional release when an observer can handle it or input is queued", () => {
+  const input = new NativeInput();
+  const render = vi.fn((work: () => void) => work());
+  input.bindRenderer(render);
+  const release = { key: "right", phase: "up" } as const;
+  try {
+    expect(input.dispatch(release)).toBe(false);
+    const direct =
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+    expect(render).toHaveBeenCalledTimes(direct ? 0 : 1);
+    render.mockClear();
+    const observer = vi.fn();
+    input.subscribe(observer);
+    input.dispatch(release);
+    expect(render).toHaveBeenCalledOnce();
+    expect(observer).toHaveBeenCalledWith({ eventType: "right", eventKeyAction: 1, repeat: false });
+  } finally {
+    input.dispose();
+  }
+});
 
 it("keeps remote observers and Back ownership live when callbacks fail", async () => {
   const input = new NativeInput();

@@ -11,6 +11,8 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { Pressable, View } from "./primitives";
 import { TVFocusGuideView } from "./tvFocusGuide";
 
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const tile = (id: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
   h(Pressable, {
@@ -494,6 +496,29 @@ it("only sends keys that are not arrows on, and never routes a release", async (
     const release = f.scene.router.press("right", false);
     expect(release.moved).toBeUndefined();
     expect(release.forwarded).toBeUndefined();
+  } finally {
+    f.close();
+  }
+});
+
+it("reuses an unchanged focus acknowledgement after a directional release", async () => {
+  const f = fixture();
+  try {
+    await f.render(grid(1, 3));
+    await f.focus("t00");
+    const releases: (string | null)[] = [];
+    f.input.subscribe((event) => {
+      if (event.eventKeyAction === 1) releases.push(f.input.focusedID);
+    });
+    await f.press("right");
+    const publications = f.scene.published.length;
+    f.scene.router.press("right", false);
+    f.scene.router.flush();
+    await f.settle();
+    expect(releases).toEqual(["t01"]);
+    const direct =
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+    expect(f.scene.published).toHaveLength(publications + (direct ? 0 : 1));
   } finally {
     f.close();
   }

@@ -136,7 +136,21 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   const stats = { publications: 0, bytes: 0, lastEntries: 0, milliseconds: 0, computations: 0 };
   statistics.set(input, stats);
 
-  const send = (message: object) => {
+  let reported: Pick<ReturnType<typeof header>, "gen" | "seq" | "ack" | "focus"> | undefined;
+  const send = (
+    message: ReturnType<typeof header> & {
+      nodes: object;
+      full?: boolean;
+      drop?: readonly string[];
+      prepared?: boolean;
+    },
+  ) => {
+    RNR_DIRECT: reported = {
+      gen: message.gen,
+      seq: message.seq,
+      ack: message.ack,
+      focus: message.focus,
+    };
     const text = JSON.stringify(message);
     stats.publications++;
     stats.bytes += text.length;
@@ -145,8 +159,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
 
   /** The forwarded presses the router was last told JavaScript had settled. */
   let acknowledged = 0;
-  const header = (quiescent: boolean) => {
-    const state = input.routeState;
+  const header = (quiescent: boolean, state = input.routeState, focus = input.focusedID ?? "") => {
     // Only a quiet input has settled the keys it was sent.
     if (quiescent) acknowledged = state.forwarded;
     return {
@@ -155,7 +168,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       rev: ++revision,
       seq: state.sequence,
       ack: acknowledged,
-      focus: input.focusedID ?? "",
+      focus,
     };
   };
   /**
@@ -165,9 +178,30 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
    * the router put the focus the device really has back on top of it. It is
    * also how the router learns that JavaScript has settled the keys it sent.
    */
-  const report = () => {
+  const report = (inputOnly = false) => {
     if (lifetime.retired || !revision) return;
-    send({ ...header(input.routeState.quiescent && context.ready()), nodes: {} });
+    const state = input.routeState;
+    const quiescent = state.quiescent && context.ready();
+    // A commit can overwrite a newer native focus's paint, so it must report
+    // even when its header repeats. Input notifications have no writes to
+    // repair. Reuse the last acknowledgement until input actually advances it.
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      const focus = input.focusedID ?? "";
+      if (
+        inputOnly &&
+        reported?.gen === state.generation &&
+        reported.seq === state.sequence &&
+        reported.ack === (quiescent ? state.forwarded : acknowledged) &&
+        reported.focus === focus
+      )
+        return;
+      send({ ...header(quiescent, state, focus), nodes: {} });
+      return;
+    }
+    send({ ...header(quiescent), nodes: {} });
   };
 
   const publish = () => {
@@ -263,7 +297,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       schedule();
     },
     settled() {
-      report();
+      report(true);
       schedule();
     },
     topologyChanged() {
