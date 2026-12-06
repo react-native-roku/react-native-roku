@@ -1,7 +1,7 @@
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
-import { layoutText, type TextMetricProvider, type TextMetrics } from "../layout/textLayout";
+import type { TextMetricProvider, TextMetrics } from "../layout/textLayout";
 import type { SceneGraphPort, SceneNodeRef } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
 
@@ -128,31 +128,23 @@ export class DirectFonts implements TextMetricProvider {
     const advance = measure(value);
     if (advance <= physicalWidth) return;
 
-    // The native Label can wrap a whole trailing word when the intrinsic
-    // advances exceed the box. Keep a single line ready at the original size
-    // in case the fitted Font cannot be accepted in this commit.
-    const text = layoutText(
-      value,
-      style,
-      { lineHeight: metrics.lineHeight, width: measure },
-      physicalWidth,
-      1,
-    ).text;
+    const fallbackMetrics = { lineHeight: metrics.lineHeight, width: measure };
     const fittedSize = Math.floor((fallback.size * physicalWidth) / advance);
     if (
       fittedSize <= Number(node.style.fontSize ?? 14) ||
       fittedSize >= fallback.size ||
       this.metrics(node.style).width(value) > logicalWidth
     )
-      return { text };
+      return { fallbackMetrics };
     style.fontSize = fittedSize;
     const fitted = this.metrics(style);
-    if ((fitted.labelWidth?.(value) ?? fitted.width(value)) > physicalWidth) return { text };
+    if ((fitted.labelWidth?.(value) ?? fitted.width(value)) > physicalWidth)
+      return { fallbackMetrics };
     this.labelFont(node, style);
     const font = node.wantedFont;
-    if (font?.size === fittedSize) return { text, font };
+    if (font?.size === fittedSize) return { fallbackMetrics, font };
     node.wantedFont = fallback;
-    return { text };
+    return { fallbackMetrics };
   }
 
   private drawingFallback = false;

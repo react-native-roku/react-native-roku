@@ -207,13 +207,25 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
         !value.includes("\n") &&
         !value.includes("\r")
       ) {
-        const choice = fonts.fitDrawingLabel(node, value, wrapWidth, wrapWidth * display.density);
-        if (choice?.font) {
-          fitted = { fallback, fallbackText: choice.text };
-          geometry.text = value;
-          geometry.font = choice.font.ref ?? null;
-        } else if (choice) {
-          geometry.text = choice.text;
+        const physicalWidth = wrapWidth * display.density;
+        const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
+        if (choice) {
+          // Roku can otherwise wrap a whole trailing word out of a single
+          // native line. Have a fitting line ready before either Font write.
+          const fallbackText = layoutText(
+            value,
+            node.style,
+            choice.fallbackMetrics,
+            physicalWidth,
+            1,
+          ).text;
+          if (choice.font) {
+            fitted = { fallback, fallbackText };
+            geometry.text = value;
+            geometry.font = choice.font.ref ?? null;
+          } else {
+            geometry.text = fallbackText;
+          }
         }
       }
     }
