@@ -11,8 +11,6 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { Text, View } from "./primitives";
 
 const direct = process.env.RNR_TEST_ENGINE === "direct";
-// Direct paints at the root density. An ancestor transform is applied by the
-// compositor and never requests an additional native font.
 const table = {
   units: 100,
   ascent: 90,
@@ -172,9 +170,11 @@ it.each([
   const f = fixture(displayScale);
   try {
     const first = await f.render(2);
-    expect(first.size).toBe(direct ? Math.round(10 * displayScale) : densitySize);
-    expect(first.paint[0]).toBeCloseTo(direct ? 2 : 1);
-    expect(first.paint[3]).toBeCloseTo(direct ? 2 : 1);
+    // The fractional mock has no SDK UI resolution to identify the physical display.
+    const paintsAtRootDensity = direct && displayScale !== 1;
+    expect(first.size).toBe(paintsAtRootDensity ? Math.round(10 * displayScale) : densitySize);
+    expect(first.paint[0]).toBeCloseTo(paintsAtRootDensity ? 2 : 1);
+    expect(first.paint[3]).toBeCloseTo(paintsAtRootDensity ? 2 : 1);
     expect(first.paint[4]).toBeCloseTo(Math.round(first.paint[4]));
     expect(first.paint[5]).toBeCloseTo(Math.round(first.paint[5]));
     expect(first.layout).toMatchObject({
