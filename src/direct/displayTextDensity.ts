@@ -54,7 +54,8 @@ function invalidateDisplayText(node: Element) {
   node.scene.mark(node, FIELDS);
   // The scene may already have visited this node in its style pass. Mark its
   // Yoga leaf before the solve even when the transform changed later.
-  if (node.flags & FIELDS && node.layout?.measure) node.scene.layout.markTextDirty(node.layout);
+  if (node.flags & FIELDS && node.layout?.measure)
+    node.scene.layout.markTextDirty(node.layout, !node.richText);
 }
 
 export function reparentDisplayText(branch: Element) {

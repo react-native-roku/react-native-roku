@@ -26,7 +26,7 @@ export class LayoutNode {
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
-  measuredConstraint?: { calculation: number; width?: number; maxHeight: number };
+  measuredConstraint?: { calculation: number; width?: number; height: number; maxHeight: number };
   // Yoga 2 does not key every cached size by the owner size it used (percent
   // values, flex basis and margins on measured nodes). Index only the paths
   // to those nodes so a change can invalidate the affected formatting scope.
@@ -253,12 +253,18 @@ export class DirectLayout {
         const maxHeight = hm === Yoga.MEASURE_MODE_AT_MOST ? h : Infinity;
         const constraint = node.measuredConstraint;
         if (!constraint)
-          node.measuredConstraint = { calculation: this.calculations, width, maxHeight };
+          node.measuredConstraint = {
+            calculation: this.calculations,
+            width,
+            height: result.height,
+            maxHeight,
+          };
         else if (constraint.calculation !== this.calculations) {
           constraint.calculation = this.calculations;
           constraint.width = width;
           constraint.maxHeight = maxHeight;
-        } else if (constraint.width !== width || constraint.maxHeight !== maxHeight) {
+          constraint.height = result.height;
+        } else if (constraint.width !== width || constraint.height !== result.height) {
           constraint.width = undefined;
         }
         return result;
@@ -362,34 +368,48 @@ export class DirectLayout {
     }
   }
 
+  private stretchedWidth(node: LayoutNode) {
+    for (let child = node; child.parent; child = child.parent) {
+      const owner = child.parent.style;
+      const ownAlign = child.style.alignSelf;
+      const align = ownAlign && ownAlign !== "auto" ? ownAlign : (owner.alignItems ?? "stretch");
+      if (
+        owner.flexDirection === "row" ||
+        owner.flexDirection === "row-reverse" ||
+        child.style.position === "absolute" ||
+        align !== "stretch"
+      )
+        return false;
+      if (typeof owner.width === "number") return true;
+    }
+    return false;
+  }
+
   private keepsTextBox(node: LayoutNode) {
     const constraint = node.measuredConstraint;
     const box = node.logicalRect ?? node.rect;
-    const parent = node.parent?.style;
     if (
       !constraint ||
-      constraint.calculation !== this.calculations ||
       constraint.width === undefined ||
       !box ||
       !node.measure ||
       node.hidden ||
-      !parent ||
-      typeof parent.width !== "number" ||
-      parent.flexDirection === "row" ||
-      parent.flexDirection === "row-reverse" ||
-      box.width !== constraint.width
+      box.width !== constraint.width ||
+      (typeof node.style.width !== "number" && !this.stretchedWidth(node))
     )
       return false;
     const measurement = node.measure(
       constraint.width,
       constraint.maxHeight === Infinity ? undefined : constraint.maxHeight,
     );
+    // Check the raw height. The owner's current height limit may differ from
+    // the limit on the previous measure, while the exact width still agrees.
     return (
       Number.isFinite(measurement.width) &&
       measurement.width >= 0 &&
       Number.isFinite(measurement.height) &&
       measurement.height >= 0 &&
-      Math.fround(Math.min(measurement.height, constraint.maxHeight)) === box.height
+      Math.fround(measurement.height) === Math.fround(constraint.height)
     );
   }
 
