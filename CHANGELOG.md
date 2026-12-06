@@ -2,8 +2,19 @@
 
 ## Unreleased
 
-- Use the direct commit engine by default. Set `RNR_ENGINE=planned` or `"engine": "planned"` in `roku.config.json` to use the deprecated planned engine for one release. It will be removed in the next release. The legacy `direct-commit` experiment has no effect.
+## [0.86.0-rc.5] - 2026-12-06
 
+- The direct commit engine is now the default for Roku builds. It passed all 59
+  checks in the renderer parity ledger.
+- The planned engine is deprecated. Set `RNR_ENGINE=planned` when building a
+  channel, or set `"engine": "planned"` in `roku.config.json`, to select it for
+  this release. The legacy `direct-commit` experiment has no effect.
+- Reuse native Fonts and lightweight raster Posters to reduce memory growth on
+  repeated returns to the profile picker.
+- On the Roku Streaming Stick, picker memory still grows by 5.99 MiB per 100
+  returns with the direct engine, compared with 1.79 MiB per 100 returns with
+  the planned engine.
+- Earlier candidates from `0.86.0-rc.1` through `0.86.0-rc.4` were never published.
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.
 
 ## [0.86.0-rc.4] - 2026-12-03

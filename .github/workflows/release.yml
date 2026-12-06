@@ -196,5 +196,5 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_STAGE_TOKEN }}
           DIST_TAG: ${{ steps.readiness.outputs.dist-tag }}
         run: |
-          [[ "$DIST_TAG" =~ ^(next|preview)$ ]]
+          [[ "$DIST_TAG" =~ ^(next|preview|latest|rn-[0-9]+\.[0-9]+)$ ]]
           npm stage publish .local/candidate/react-native-roku.tgz --access public --tag "$DIST_TAG" --provenance --ignore-scripts
