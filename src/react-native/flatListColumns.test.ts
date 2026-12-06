@@ -236,10 +236,17 @@ describe("FlatList fixed-height column rows", () => {
       InteractionManager.clearInteractionHandle(interaction);
       await vi.advanceTimersByTimeAsync(1);
       await settle(f.root);
+      const waitsForRelease = process.env.RNR_TEST_ENGINE === "direct";
+      expect(f.items()).toHaveLength(waitsForRelease ? 9 : 12);
+      expect(f.items()[0]).toBe(first);
+      expect(f.input.focusedID).toBe("item-0");
+
+      f.input.dispatch({ key: "select", phase: "up" });
+      await vi.advanceTimersByTimeAsync(1);
+      await settle(f.root);
       expect(f.items()).toHaveLength(12);
       expect(f.items()[0]).toBe(first);
       expect(f.input.focusedID).toBe("item-0");
-      f.input.dispatch({ key: "select", phase: "up" });
       f.ref.current!.scrollToIndex({ index: 9999, animated: false });
       await settle(f.root);
       expect(f.items().some((node) => node.fields.id === "item-29999")).toBe(true);
