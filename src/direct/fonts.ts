@@ -118,10 +118,37 @@ export class DirectFonts implements TextMetricProvider {
     return font.loadingFallback ?? font.ref;
   }
 
+  fitDrawingLabel(node: Element, value: string, logicalWidth: number, physicalWidth: number) {
+    const font = node.wantedFont!;
+    const style = Object.assign({}, node.style, { fontSize: font.size });
+    const family = this.source.fontFamily?.(style) ?? String(style.fontFamily ?? "");
+    if (!this.faces || !Object.hasOwn(this.faces, family)) return;
+    if (this.metrics(node.style).width(value) > logicalWidth) return;
+    const advance = this.metrics(style).width(value);
+    if (advance <= physicalWidth) return;
+    const fittedSize = Math.floor((font.size * physicalWidth) / advance);
+    if (fittedSize <= Number(node.style.fontSize ?? 14) || fittedSize >= font.size) return;
+    style.fontSize = fittedSize;
+    const metrics = this.metrics(style);
+    if ((metrics.labelWidth?.(value) ?? metrics.width(value)) > physicalWidth) return;
+    this.labelFont(node, style);
+    const candidate = node.wantedFont;
+    if (candidate?.size === fittedSize) return candidate;
+    node.wantedFont = font;
+  }
+
   private drawingFallback = false;
-  writeDrawingFont(node: Element, font: SharedFont): SceneNodeRef | string {
+  writeDrawingFont(
+    node: Element,
+    font: SharedFont,
+    fallbackFont?: SharedFont,
+  ): SceneNodeRef | string {
     if (!this.drawingFallback) {
       if (font.loadingFallback) {
+        if (fallbackFont) {
+          node.wantedFont = fallbackFont;
+          return this.writeDrawingFont(node, fallbackFont);
+        }
         this.port.set(node.ref!, "font", font.loadingFallback);
         return font.loadingFallback;
       }
@@ -145,6 +172,16 @@ export class DirectFonts implements TextMetricProvider {
         if (font.retries) font.retries = 0;
         return ref;
       } catch (error) {
+        if (
+          fallbackFont &&
+          this.source.loadingLabelFallback?.(
+            error,
+            Object.assign({}, node.style, { fontSize: font.size }),
+          )
+        ) {
+          node.wantedFont = fallbackFont;
+          return this.writeDrawingFont(node, fallbackFont);
+        }
         const temporary = this.retryLoadingFont(node, font, error);
         if (temporary) return temporary;
         // Only the provider can classify a stale or unavailable drawing handle.

@@ -34,6 +34,7 @@ export interface TextChild {
 export interface FieldChange {
   key: string;
   reference?: Element;
+  fittedLabel?: { fallback: SharedFont; fallbackText: string; text: FieldChange };
   value: SceneValue;
   remove: boolean;
 }

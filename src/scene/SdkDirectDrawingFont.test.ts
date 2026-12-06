@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createDirectRoot } from "../direct/root";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { NativeInput } from "../react-native/NativeInput";
-import { Pressable, Text } from "../react-native/primitives";
+import { Pressable, Text, View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
@@ -100,6 +100,97 @@ it.each([
     } finally {
       root.unmount();
       input.dispose();
+      fonts.dispose();
+    }
+    expect(port.nodes.size).toBe(1);
+  },
+);
+
+it.each([
+  { density: 1, reject: false },
+  { density: 1, reject: true },
+  { density: 2 / 3, reject: false },
+  { density: 2 / 3, reject: true },
+])(
+  "fits a scaled caption at 19 pt and retains a legible fallback on rejection at density $density, reject=$reject",
+  async ({ density, reject }) => {
+    probes.mockClear();
+    const port = Object.assign(new RecordingSceneGraph(), {
+      native: (node: SceneNodeRef) => ({ r: node }),
+    });
+    const fonts = new SdkTextMetrics(
+      port as unknown as SdkSceneGraph,
+      {
+        defaultFamily: "Body",
+        assets: { Body: "pkg:/font.ttf" },
+      },
+      Infinity,
+      density,
+    );
+    const caption = "S3 E3 · The Book of Demi";
+    // Four wider glyphs add 4 px at 20 pt. The full caption fits at 19 pt
+    // and the authored 10 pt. No SDK width stub takes part in selection.
+    const widerFace = {
+      ...face,
+      ascii: Array.from(face.ascii, (advance, code) =>
+        "Sek".includes(String.fromCharCode(code)) ? String.fromCharCode(55) : advance,
+      ).join(""),
+    };
+    const scale = 2 / density;
+    const errors = vi.fn();
+    const root = createDirectRoot(port, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: {
+        width: 1920 * density,
+        height: 1080 * density,
+        scale: density,
+        pixelScale: [density, density],
+        offset: [0, 0],
+      },
+      text: fonts,
+      packagedFontMetrics: { Body: widerFace },
+      onError: errors,
+    });
+    const pointAttempts: number[] = [];
+    const set = port.set.bind(port);
+    port.set = (ref, field, value) => {
+      if (ref.type === "font" && field === "size") {
+        pointAttempts.push(Number(value));
+        if (value === 19 && reject)
+          throw new TypeError("Font is not loaded; check its loadStatus (loading or failed)");
+      }
+      set(ref, field, value);
+    };
+    try {
+      root.render(
+        h(
+          View,
+          { style: { transform: [{ scale }], transformOrigin: [0, 0] } },
+          h(
+            Text,
+            {
+              nativeID: "fitted",
+              numberOfLines: 1,
+              style: { width: 120, height: 13, fontSize: 10, lineHeight: 13 },
+            },
+            caption,
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      expect(pointAttempts).toEqual(reject ? [19, 20] : [19]);
+      const label = [...port.nodes.values()].find(({ fields }) => fields.id === "fitted")!;
+      expect(label.fields.width).toBe(240);
+      const selected = label.fields.font as SceneNodeRef;
+      expect(port.nodes.get(selected.id)?.fields.size).toBe(reject ? 20 : 19);
+      if (reject) expect(label.fields.text).toMatch(/^S3 E3 .*…$/);
+      else expect(label.fields.text).toBe(caption);
+      expect(label.fields.visible).toBe(true);
+      expect(fonts.usesSystemFont()).toBe(false);
+      expect(probes).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
       fonts.dispose();
     }
     expect(port.nodes.size).toBe(1);
