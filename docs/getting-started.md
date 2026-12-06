@@ -10,7 +10,7 @@ TypeScript source and public build adapters and requires only its declared depen
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@next init my-roku-app
+npx --yes react-native-roku@rn-0.86 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -25,7 +25,7 @@ directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 
 ```sh
-npm pack react-native-roku@next
+npm pack react-native-roku@rn-0.86
 ```
 
 Set `archive` to the absolute path of that file:
@@ -768,11 +768,11 @@ the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components, with the status each has on a Roku:
 
 ```sh
-npx --yes react-native-roku@next audit                       # in the app's directory
-npx --yes react-native-roku@next audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@next audit --json                # for scripts
-npx --yes react-native-roku@next audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@next audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@rn-0.86 audit                       # in the app's directory
+npx --yes react-native-roku@rn-0.86 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@rn-0.86 audit --json                # for scripts
+npx --yes react-native-roku@rn-0.86 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@rn-0.86 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 The report is grouped by status. **Unsupported** items say what to use
@@ -790,7 +790,7 @@ The full list, with limits, tests and device evidence, is the
 In the root of a React Native or react-native-tvos app, run:
 
 ```sh
-npx --yes react-native-roku@next add
+npx --yes react-native-roku@rn-0.86 add
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,

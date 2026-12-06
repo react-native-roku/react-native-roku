@@ -1,6 +1,6 @@
 {
   "name": "react-native-roku",
-  "version": "0.86.0-rc.6",
+  "version": "0.86.0",
   "type": "module",
   "main": "src/index.ts",
   "types": "dist/types/index.d.ts",
@@ -508,7 +508,7 @@
   "license": "MIT",
   "publishConfig": {
     "access": "public",
-    "tag": "next",
+    "tag": "rn-0.86",
     "provenance": true
   },
   "repository": {

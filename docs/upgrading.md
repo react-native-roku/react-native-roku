@@ -11,7 +11,7 @@ line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
 
 1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
    back (see [getting started](getting-started.md#register-an-existing-react-application)).
-2. Install the new build: `pnpm add react-native-roku@next`, or the archive you
+2. Install the new build: `pnpm add react-native-roku@rn-0.86`, or the archive you
    were given. React is a peer dependency in the range `~19.2.8`, and esbuild
    (optional if you only use Metro) in `^0.28.1`. Node 24.18.1 and pnpm 11.23.0
    are required.

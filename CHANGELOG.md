@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## [0.86.0] - 2026-12-07
+
+- The direct commit engine is now the default for Roku builds. It passed all 59
+  renderer parity checks.
+- The planned engine is deprecated. Set `RNR_ENGINE=planned` or set
+  `"engine": "planned"` in `roku.config.json` to use it for this release.
+- Reuse native Fonts and lightweight raster Posters to reduce memory growth on
+  repeated returns to the profile picker. On the Roku Streaming Stick, picker
+  memory still grew by 5.99 MiB per 100 returns with direct and by 1.79 MiB per
+  100 returns with planned in the release candidate measurements.
+- Keep rasterized text visible on repeated returns to Home by using native
+  Posters and a fallback Label until each image decodes.
+
 ## [0.86.0-rc.6] - 2026-12-06
 
 - Keep rasterized text visible on repeated returns to Home. Use the native
@@ -20,6 +33,7 @@
   returns with the direct engine, compared with 1.79 MiB per 100 returns with
   the planned engine.
 - Earlier candidates from `0.86.0-rc.1` through `0.86.0-rc.4` were never published.
+- `0.86.0-rc.5` was tagged but never published.
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.
 
 ## [0.86.0-rc.4] - 2026-12-03
