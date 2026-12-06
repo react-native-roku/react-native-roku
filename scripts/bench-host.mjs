@@ -4,9 +4,9 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import {
-  environmentPerformanceOptions,
   performanceDefines,
   performanceOptions,
+  resolveEngine,
 } from "../build/performanceOptions.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -23,9 +23,14 @@ for (const arg of process.argv.slice(2)) {
     throw Error("Usage: pnpm bench:host [--experiments=a,b] [--compare=git-ref]");
   options[match[1]] = match[2];
 }
+const experiments = options.experiments?.split(",");
 const selected = performanceOptions({
-  engine: environmentPerformanceOptions().engine,
-  experiments: options.experiments?.split(","),
+  // The title proxy measures the planned engine's layout passes.
+  engine: resolveEngine(
+    process.env.RNR_ENGINE ?? (experiments?.includes("direct-commit") ? "direct" : "planned"),
+    "RNR_ENGINE",
+  ),
+  experiments,
 });
 const local = resolve(root, ".local");
 mkdirSync(local, { recursive: true });
