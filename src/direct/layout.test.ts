@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   calculateFlexLayout,
   type LayoutInput,
@@ -666,6 +666,35 @@ it("keeps a stretched text box when height is unchanged and refreshes Yoga at th
     verify("new height needs Yoga");
     expect(engine.calculations).toBeGreaterThan(beforeWrap);
     expect(text.node.rect!.height).toBeGreaterThan(16);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("keeps an exact-width sibling cached when the first edited label wraps", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  const column = insert(root, create({ width: 120 }));
+  const wrapping = insert(column, create({}, "short"));
+  const stable = insert(column, create({}, "another"));
+  try {
+    verify("initial exact boxes");
+    const invalidateStable = vi.spyOn(stable.node.yoga, "markDirty");
+    const solves = engine.calculations;
+
+    wrapping.text = "this title now crosses the exact width";
+    stable.text = "same line";
+    engine.markTextDirty(wrapping.node, true);
+    engine.markTextDirty(stable.node, true);
+    verify("wrap moves the exact sibling without changing its size");
+    expect(engine.calculations).toBe(solves + 1);
+    expect(stable.node.rect).toMatchObject({ width: 120, height: 16 });
+    expect(invalidateStable).not.toHaveBeenCalled();
+
+    style(column, { width: 56 });
+    stable.text = "different line";
+    engine.markTextDirty(stable.node, true);
+    verify("a layout constraint change invalidates the cached sibling");
+    expect(invalidateStable).toHaveBeenCalled();
   } finally {
     engine.dispose();
   }

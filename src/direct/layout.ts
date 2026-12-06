@@ -362,11 +362,14 @@ export class DirectLayout {
     this.baselineSolves = 0;
     this.moved.length = 0;
     if (this.textChecks?.size) {
+      // A wrapping text edit can dirty Yoga during this loop. Use the initial
+      // geometry state when checking the other exact-width text caches.
+      const geometryDirty = this.root.dirty;
       text: for (const node of this.textChecks) {
         const constraint = node.measuredConstraint;
         const box = node.logicalRect ?? node.rect;
         if (
-          !this.root.dirty &&
+          !geometryDirty &&
           constraint?.width !== undefined &&
           box?.width === constraint.width &&
           node.measure &&
