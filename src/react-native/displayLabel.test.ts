@@ -5,6 +5,7 @@ import { identityAffine, sceneWorld, type Affine } from "../layout/affine";
 import { FontResources } from "../layout/FontResources";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { SceneNodeRef } from "../scene/sceneGraph.types";
+import { resolveUiResolution, type UiResolution } from "../scene/uiResolution";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
@@ -83,7 +84,7 @@ function fixture(
   displayScale: number,
   {
     width = 300,
-    viewportHeight = 1080,
+    uiResolution = undefined as UiResolution | undefined,
     failFont = (_size: number): boolean => false,
     measureWidth = (value: string, size: number) => value.length * size * 0.5,
   } = {},
@@ -118,7 +119,8 @@ function fixture(
     { defaultFamily: "Inter", assets: { Inter: "pkg:/fonts/Inter.ttf" }, maximumFonts: 1 },
   );
   const root = createNativeRoot(scene, {
-    viewport: { width: (viewportHeight * 16) / 9, height: viewportHeight },
+    viewport: { width: 1920, height: 1080 },
+    uiResolution,
     text,
     packagedFontMetrics: { Inter: table },
     textRaster: { acquire: raster, dispose() {} },
@@ -223,13 +225,18 @@ it("keeps the logical Label when an enlarged face is unavailable, warning only i
   expect(f.scene.nodes.size).toBe(1);
 });
 
-it("applies the HD minimum in a native HD viewport", async () => {
-  const f = fixture(1, { viewportHeight: 720 });
+it("paints a 13 pt caption on native HD when the larger size would exceed the line box", async () => {
+  const { resolution } = resolveUiResolution(undefined, { width: 1280, height: 720 })!;
+  const f = fixture(resolution.scale, { uiResolution: resolution });
   try {
-    const result = await f.render(4 / 3);
-    expect(result.size).toBe(direct ? 10 : 16);
-    expect(result.paint[0]).toBeCloseTo(direct ? 4 / 3 : 1);
-    expect(result.layout).toMatchObject({ width: 300, height: 13 });
+    const result = await f.render(2);
+    expect(result.size).toBe(13);
+    expect(result.paint[0]).toBeCloseTo(1);
+    expect(result.label.fields.text).toBe("S3 E3 · The Book of Demi");
+    expect(result.label.fields.width).toBe(400);
+    expect(Number(result.label.fields.height)).toBeGreaterThanOrEqual(13 * 1.2);
+    // Direct publishes the pixel-snapped placement.
+    expect(result.layout).toMatchObject({ width: 300, height: direct ? 12 : 13 });
   } finally {
     f.unmount();
   }
