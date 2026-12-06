@@ -25,7 +25,7 @@ importers:
         version: 19.2.8
       react-native-roku:
         specifier: file:../runtime.tgz
-        version: file:../runtime.tgz(esbuild@0.28.1)(react@19.2.8)
+        version: file:../runtime.tgz(@types/node@24.19.1)(esbuild@0.28.1)(react@19.2.8)(solid-js@1.9.20)(supports-color@8.1.1)
     devDependencies:
       '@roku-sdk/dev-tools':
         specifier: 2.19.1
@@ -325,6 +325,12 @@ packages:
 
   '@babel/plugin-transform-block-scoped-functions@7.29.7':
     resolution: {integrity: sha512-cUSmjh72N+rN4PrkFlN1dJwNCwjVp5d38/CQrEsFggkD10UiFlBFgdH3tv5dNsLuHY+3S8db2xCHjhZcv5WgvA==}
+    engines: {node: '>=6.9.0'}
+    peerDependencies:
+      '@babel/core': ^7.0.0-0
+
+  '@babel/plugin-transform-block-scoping@7.29.13':
+    resolution: {integrity: sha512-q7f5zYLtDLqO11ydQK1w2RqZ1m5kmcAlmgZlfXssKgqVyL8+HgDvWXMxvuEz8TuJfq1UNsY9sB6ABjjtQkN6wA==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
@@ -1384,9 +1390,6 @@ packages:
   '@types/yargs@17.0.35':
     resolution: {integrity: sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==}
 
-  '@types/yoga-layout@1.9.2':
-    resolution: {integrity: sha512-S9q47ByT2pPvD65IvrWp7qppVMpk9WGMbVq9wbWZOHg6tnXSD4vyhao6nOSBwwfDdV2p3Kx9evA9vI+XWTfDvw==}
-
   '@typescript-eslint/eslint-plugin@8.74.0':
     resolution: {integrity: sha512-z3KXk1+Vm+d82ZRplOoC89ho4Rf1da5ju6sx8//92GnN532U62DGPjECXkkVqtYzIv0zoJlpO39SX2Z9tk6LVw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -1656,6 +1659,9 @@ packages:
     resolution: {integrity: sha512-M762rNHfSF1EV3SLtnCJXFoQbbIIz0OyRwnCmV0KPC7qosSfCO0QLTSuJX3ayAebubhE6oYBAYPrBA5ljowaZg==}
     peerDependencies:
       '@babel/core': ^7.4.0 || ^8.0.0-0 <8.0.0
+
+  babel-plugin-react-compiler@1.0.0:
+    resolution: {integrity: sha512-Ixm8tFfoKKIPYdCCKYTsqv+Fd4IJ0DQqMyEimo+pxUOMUR9cVPlwTrFt9Avu+3cb6Zp3mAzl+t1MrG2fxxKsxw==}
 
   babel-preset-current-node-syntax@1.2.0:
     resolution: {integrity: sha512-E/VlAEzRrsLEb2+dv8yp3bo4scof3l9nR4lrld+Iy5NyVqgVYUJnDAmunkhPMisRI32Qc4iRiz425d8vM++2fg==}
@@ -2679,9 +2685,9 @@ packages:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
   react-native-roku@file:../runtime.tgz:
-    resolution: {integrity: sha512-jRkzWMYDLyaUcBxNbXRQ1IJXybr83lMwsSn5oupCULJgQWqlZIrPAy7Mn4ReremRM9VZ9wSnzx/iNFFKrdfYkA==, tarball: file:../runtime.tgz}
-    version: 0.3.0-alpha.0
-    engines: {node: '>=24.18.1 <25', pnpm: 11.23.0}
+    resolution: {integrity: sha512-W8CmBZVwBy6EuN+gsrJdjlFY1wZIexVSi6niXX7hYGIaaYmRK/3ZLw+/QnVv53EGQOrVDB4Y4D2bkKYpB7m3Wg==, tarball: file:../runtime.tgz}
+    version: 0.86.0-rc.5
+    engines: {node: '>=24.18.1'}
     hasBin: true
     peerDependencies:
       esbuild: ^0.28.1
@@ -3079,10 +3085,6 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  yoga-layout-prebuilt@1.10.0:
-    resolution: {integrity: sha512-YnOmtSbv4MTf7RGJMK0FvZ+KD8OEe/J5BNnR0GHhD8J/XcG/Qvxgszm0Un6FTHWW4uHlTgP0IztiXQnGyIR45g==}
-    engines: {node: '>=8'}
-
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -3418,6 +3420,11 @@ snapshots:
       - supports-color
 
   '@babel/plugin-transform-block-scoped-functions@7.29.7(@babel/core@7.29.13(supports-color@8.1.1))':
+    dependencies:
+      '@babel/core': 7.29.13(supports-color@8.1.1)
+      '@babel/helper-plugin-utils': 7.29.7
+
+  '@babel/plugin-transform-block-scoping@7.29.13(@babel/core@7.29.13(supports-color@8.1.1))':
     dependencies:
       '@babel/core': 7.29.13(supports-color@8.1.1)
       '@babel/helper-plugin-utils': 7.29.7
@@ -4647,8 +4654,6 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.3
 
-  '@types/yoga-layout@1.9.2': {}
-
   '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@9.39.5(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.5(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)':
     dependencies:
       '@eslint-community/regexpp': 4.12.3
@@ -4917,6 +4922,10 @@ snapshots:
       '@babel/helper-define-polyfill-provider': 0.6.8(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  babel-plugin-react-compiler@1.0.0:
+    dependencies:
+      '@babel/types': 7.29.15
 
   babel-preset-current-node-syntax@1.2.0(@babel/core@7.29.13(supports-color@8.1.1)):
     dependencies:
@@ -6102,8 +6111,11 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-roku@file:../runtime.tgz(esbuild@0.28.1)(react@19.2.8):
+  react-native-roku@file:../runtime.tgz(@types/node@24.19.1)(esbuild@0.28.1)(react@19.2.8)(solid-js@1.9.20)(supports-color@8.1.1):
     dependencies:
+      '@babel/core': 7.29.13(supports-color@8.1.1)
+      '@babel/plugin-transform-block-scoping': 7.29.13(@babel/core@7.29.13(supports-color@8.1.1))
+      '@expo-google-fonts/inter': 0.4.2
       '@formatjs/intl-collator': 0.3.1
       '@formatjs/intl-datetimeformat': 8.0.2
       '@formatjs/intl-getcanonicallocales': 3.3.0
@@ -6115,19 +6127,35 @@ snapshots:
       '@react-native/normalize-colors': 0.86.2
       '@roku-sdk/common': 2.19.1
       '@roku-sdk/components': 2.19.1
+      '@roku-sdk/dev-tools': 2.19.1(@types/node@24.19.1)(solid-js@1.9.20)(supports-color@8.1.1)
       '@roku-sdk/interfaces': 2.19.1
+      '@roku-sdk/rsg-ts': 2.19.1
       '@roku-sdk/runtime': 2.19.1
       '@roku-sdk/solid': 2.19.1
+      '@roku-sdk/tooling': 2.19.1(@roku-sdk/runtime@2.19.1)(solid-js@1.9.20)(supports-color@8.1.1)
+      babel-plugin-react-compiler: 1.0.0
       react: 19.2.8
       react-native-url-polyfill: 4.0.0
       react-reconciler: 0.33.0(react@19.2.8)
+      rnr-renderer-react: react@19.2.8
       scheduler: 0.27.0
       typescript: '@typescript/typescript6@6.0.2'
-      yoga-layout-prebuilt: 1.10.0
     optionalDependencies:
       esbuild: 0.28.1
     transitivePeerDependencies:
+      - '@types/eslint'
+      - '@types/node'
+      - '@typescript/native'
+      - babel-plugin-macros
+      - bufferutil
+      - esbuild-register
+      - jiti
+      - node-notifier
       - react-native
+      - solid-js
+      - supports-color
+      - ts-node
+      - utf-8-validate
 
   react-native-url-polyfill@4.0.0: {}
 
@@ -6533,9 +6561,5 @@ snapshots:
       yargs-parser: 21.1.1
 
   yocto-queue@0.1.0: {}
-
-  yoga-layout-prebuilt@1.10.0:
-    dependencies:
-      '@types/yoga-layout': 1.9.2
 
   zod@4.6.7: {}
