@@ -101,7 +101,7 @@ beforeEach(async () => {
 });
 
 describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
-  it("keeps the focus box and routes each image to a regular Poster without a subscription", async () => {
+  it("keeps the focus box and installs each image directly on a regular Poster", async () => {
     const ordinary = createScene();
     expect(ordinary.createBitmapLabel).toBeUndefined();
     const control = tmTransaction.createElement("RNRAppControl");
@@ -137,41 +137,80 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       port.set(first, "rnrBitmap", image);
       const poster = owner.c![1];
       expect(poster.t).toBe("poster");
-      expect(fieldsOf(poster)).toEqual({
+      expect(fieldsOf(poster)).toMatchObject({
         loadSync: true,
         loadDisplayMode: "scaleToFill",
         visible: false,
-      });
-      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
-        poster: poster.r,
-        label: fallback.r,
-        ...image,
+        uri: image.uri,
+        width: image.width,
+        height: image.height,
+        translation: [image.x, image.y],
       });
       const other = port.native(second);
       port.set(second, "rnrBitmap", { ...image, uri: "tmp:/contents.png" });
-      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
-        poster: other.c![1].r,
-        label: other.c![0].r,
-        ...image,
+      expect(fieldsOf(other.c![1])).toMatchObject({
         uri: "tmp:/contents.png",
       });
+      expect(fieldsOf(control).bitmapLabelPresentation).toBeUndefined();
     });
     await settle();
-    expect(native.calls).toEqual(["start", "end"]);
+    expect(transactions()).toEqual(["start", "end"]);
     const poster = owner.c![1];
+    port.set(first, "rnrBitmap", { ...image, width: 52 });
+    expect(owner.c![1]).toBe(poster);
+    expect(fieldsOf(poster).width).toBe(52);
     port.set(first, "rnrBitmap", {});
-    expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
-      poster: poster.r,
-      label: fallback.r,
-      uri: "",
-    });
+    expect(owner.c).toEqual([fallback]);
     port.set(first, "rnrBitmap", { ...image, uri: "tmp:/revised.png" });
-    expect(owner.c).toEqual([fallback, poster]);
+    expect(owner.c![1]).not.toBe(poster);
+    expect(fieldsOf(owner.c![1]).uri).toBe("tmp:/revised.png");
     port.remove(port.root, first);
     await settle();
     expect(native.removed).toContain(owner.r);
     expect(() => port.set(first, "rnrBitmap", image)).toThrow(/retired/);
-    expect(native.calls.filter((call) => call.startsWith("observe "))).toEqual([]);
+  });
+
+  it("shows a ready text Poster and ignores status from a retired source", async () => {
+    transactionManager.startTransaction();
+    const control = tmTransaction.createElement("RNRAppControl");
+    const port = new SdkSceneGraph(
+      tmTransaction.createElement("group"),
+      control,
+      undefined,
+      undefined,
+      true,
+    );
+    const ref = port.createBitmapLabel!();
+    const owner = port.native(ref);
+    const fallback = owner.c![0];
+    port.insert(port.root, ref);
+    const listener = vi.fn();
+    const unsubscribe = port.subscribe(ref, "loadStatus", listener);
+    const field = adapter.intern.internString("loadStatus");
+    const report = (node: DomNode, status: string) =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange(control.r, node.r, field, status);
+    const image = { uri: "tmp:/first.png", width: 48, height: 19, x: 0, y: 0 };
+    port.set(ref, "rnrBitmap", image);
+    const first = owner.c![1];
+    expect(fieldsOf(first).visible).toBe(false);
+    report(first, "ready");
+    expect(fieldsOf(first).visible).toBe(true);
+    expect(fieldsOf(fallback).visible).toBe(false);
+    expect(listener).toHaveBeenCalledExactlyOnceWith("ready");
+
+    port.set(ref, "rnrBitmap", { ...image, uri: "tmp:/second.png" });
+    const second = owner.c![1];
+    report(first, "ready");
+    expect(fieldsOf(second).visible).toBe(false);
+    expect(fieldsOf(fallback).visible).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    report(second, "failed");
+    expect(listener).toHaveBeenLastCalledWith("failed");
+    unsubscribe();
+    report(second, "ready");
+    expect(listener).toHaveBeenCalledTimes(2);
+    port.remove(port.root, ref);
+    await settle();
   });
 
   it("presents tracked text through the selected renderer's native image path", async () => {
@@ -226,14 +265,11 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
         const owner = port.native(port.root).c![0];
         if (direct) {
           expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
-          expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
-            poster: owner.c![1].r,
-            label: owner.c![0].r,
+          expect(fieldsOf(owner.c![1])).toMatchObject({
             uri: "tmp:/tracked.png",
             width: 120,
             height: 26,
-            x: -3,
-            y: -3,
+            translation: [-3, -3],
           });
         } else {
           expect(owner.t).toBe("poster");
