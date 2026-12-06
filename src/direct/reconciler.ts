@@ -382,7 +382,11 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
         flush();
       } finally {
         mounted = false;
-        scene.layout.dispose();
+        try {
+          scene.fonts.dispose();
+        } finally {
+          scene.layout.dispose();
+        }
       }
     },
     get mounted() {

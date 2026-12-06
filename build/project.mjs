@@ -600,9 +600,7 @@ export async function prepareRokuProject(
   // The SDK stage resolves @roku-sdk/* from the generated host: give it react-native-roku's
   // own copies of what the application does not have.
   sdkToolchain.linkToolchain(root, outputDirectory);
-  prepareNativeComponents(generated, {
-    bitmapLabels: engine === "direct",
-  });
+  prepareNativeComponents(generated, { bitmapLabels: false });
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
       Object.entries(config.fonts.assets).map(([family, specifier]) => [

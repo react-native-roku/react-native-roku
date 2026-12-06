@@ -71,7 +71,9 @@ test("TV Reference defaults to the same direct frontend as the legacy opt-in", a
   assert.ok(inputs.some((name) => /src[/\\]direct[/\\]index\.ts$/.test(name)));
   assert.ok(!inputs.some((name) => /src[/\\]react-native[/\\]createNativeRoot\.ts$/.test(name)));
   assert.ok(Object.keys(fontMetrics).length > 0);
-  assert.match(components, /RNRBitmapLabel/);
+  // Direct presents the PNG with ordinary Posters and still uses the raster Task.
+  assert.doesNotMatch(components, /RNRBitmapLabel/);
+  assert.match(components, /RNRTextRasterTask/);
 
   process.env.RNR_EXPERIMENTS = "direct-commit";
   const legacy = await buildFrontend(app);

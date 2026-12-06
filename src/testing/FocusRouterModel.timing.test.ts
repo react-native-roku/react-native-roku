@@ -38,3 +38,33 @@ it("waits for the native focus write, then delivers focus observations independe
   scene.router.press("left");
   expect(scene.router.lostKeys).toBe(2);
 });
+
+it("applies a prepared field write to a named Font among anonymous drawing faces", () => {
+  const scene = new RoutedSceneGraph(() => {});
+  const first = scene.create("group");
+  const second = scene.create("group");
+  const anonymous = scene.create("font");
+  const named = scene.create("font");
+  scene.set(first, "id", "first");
+  scene.set(second, "id", "second");
+  scene.set(named, "id", "named");
+  for (const node of [first, anonymous, named, second]) scene.insert(scene.root, node);
+  scene.router.setFocus(first);
+  scene.publishFocusTable(
+    JSON.stringify({
+      gen: 0,
+      seq: 0,
+      ack: 0,
+      focus: "first",
+      full: true,
+      nodes: {
+        first: { dirs: ["", "", "", "second"] },
+        second: { dirs: [], gain: [{ node: "named", fields: { size: 28 } }] },
+      },
+    }),
+  );
+
+  expect(scene.router.press("right")).toMatchObject({ moved: true, focus: "second" });
+  expect(named.fields.size).toBe(28);
+  expect(anonymous.fields.size).toBeUndefined();
+});

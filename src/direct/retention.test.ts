@@ -71,6 +71,8 @@ it("collects a retired tree while the shared drawing font still observes invalid
   expect(port.root.children.some((node) => node.type === "font")).toBe(true);
   scene.remove(scene.root, scene.root.children[0]);
   scene.flush();
+  expect(invalidations.size).toBe(1);
+  scene.fonts.dispose();
   scene.layout.dispose();
   expect(invalidations.size).toBe(0);
 });

@@ -385,3 +385,31 @@ it("keeps missing variant files and active decorations on their established rout
     f.dispose();
   }
 });
+
+it.each([1, 2 / 3])(
+  "reuses the same native drawing Font after a screen remount at %f",
+  async (scale) => {
+    const f = fixture(true, scale);
+    const screen = (title: string) =>
+      h(View, { key: title }, h(Text, { nativeID: "title", style: { fontSize: 24 } }, title));
+    try {
+      await f.render(screen("First screen"));
+      const font = f.labels()[0].fields.font;
+      expect(font).toMatchObject({ type: "font" });
+      await f.render(null);
+      expect(f.labels()).toHaveLength(0);
+      const before = f.scene.operations.length;
+
+      await f.render(screen("Next screen"));
+      expect(f.labels()[0].fields.font).toBe(font);
+      expect(
+        f.scene.operations
+          .slice(before)
+          .filter(({ operation, value }) => operation === "create" && value === "font"),
+      ).toHaveLength(0);
+    } finally {
+      f.dispose();
+    }
+    expect(f.scene.nodes.size).toBe(1);
+  },
+);

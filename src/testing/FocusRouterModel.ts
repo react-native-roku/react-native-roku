@@ -2,6 +2,8 @@ import type { PreparedScrollRange } from "../react-native/root/focusTable";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 /** A host journey can delay native focus writes and the observations crossing
  * back to JS. Unit tests use synchronous writes and explicitly flush reports. */
 export interface JourneyFocusTransport {
@@ -79,7 +81,20 @@ export class FocusRouterModel {
   private find(id: string): RecordedSceneNode | undefined {
     const cached = this.found?.get(id);
     if (cached) return cached;
-    const found = [...this.scene.nodes.values()].find((node) => node.fields.id === id);
+    const candidates = [...this.scene.nodes.values()];
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      // Drawing Font handles live in the recorder for resource accounting.
+      // Anonymous faces cannot be a focus target. Keep named nodes in
+      // recording order and avoid counting host predicates through idle faces.
+      let kept = 0;
+      for (const node of candidates)
+        if (node.type !== "font" || node.fields.id !== undefined) candidates[kept++] = node;
+      candidates.length = kept;
+    }
+    const found = candidates.find((node) => node.fields.id === id);
     if (found) this.found?.set(id, found);
     return found;
   }

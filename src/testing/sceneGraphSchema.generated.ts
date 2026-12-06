@@ -2682,6 +2682,7 @@ export const sceneGraphSchema = {
     "RNRAppControl": {
       "extends": "Group",
       "fields": [
+        "bitmapLabelPresentation",
         "exitRequested",
         "focusSamplePrevious",
         "focusSampleReply",

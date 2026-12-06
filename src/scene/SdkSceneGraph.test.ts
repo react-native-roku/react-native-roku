@@ -29,6 +29,9 @@ import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
 import { createElement as h, useState } from "react";
 import { sceneTransform } from "../layout/transform";
 import { createPreparedSceneRoot } from "../renderer/SceneRoot";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { Text } from "../react-native/primitives";
+import type { TextRasterLease } from "../graphics/textRaster.types";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
 const adapter = makeReferenceAdapter();
@@ -59,6 +62,8 @@ const tree: TreeManipulationApi = {
   setNodePropFloat: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropString: (_anchor, node, field, value) => recordField(node, field, value),
   setNodePropNodeRef: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropObject: (_anchor, node, field, value) => recordField(node, field, value),
+  setNodePropArray: (_anchor, node, field, value) => recordField(node, field, value),
   registerFieldChangeHandler(anchor, node, field) {
     native.calls.push(`observe ${name(field)}`);
     adapter.tm.registerFieldChangeHandler(anchor, node, field);
@@ -69,6 +74,9 @@ const tree: TreeManipulationApi = {
   },
 };
 registerInternStringApi(adapter.intern);
+roku.InternStringApi = adapter.intern;
+roku.TreeManipulationApi = tree;
+roku.StructuredDataApi = adapter.structuredData;
 registerTransactionApi({
   start: () => (native.calls.push("start"), native.order.push("start")),
   end: () => (native.calls.push("end"), native.order.push("end")),
@@ -93,27 +101,152 @@ beforeEach(async () => {
 });
 
 describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
-  it("exposes a bitmap label only when its native component is registered", async () => {
+  it("keeps the focus box and routes each image to a regular Poster without a subscription", async () => {
     const ordinary = createScene();
     expect(ordinary.createBitmapLabel).toBeUndefined();
+    const control = tmTransaction.createElement("RNRAppControl");
     const port = new SdkSceneGraph(
       tmTransaction.createElement("group"),
+      control,
       undefined,
       undefined,
-      undefined,
-      "RNRBitmapLabel",
+      true,
     );
-    const label = port.createBitmapLabel!();
-    port.set(label, "text", "Preface");
-    port.insert(port.root, label);
-    const field = { uri: "tmp:/preface.png", width: 48, height: 19, x: -1, y: -1 };
-    port.set(label, "rnrBitmap", field);
-    expect(port.native(label).t).toBe("RNRBitmapLabel");
-    expect(fieldsOf(port.native(label)).text).toBe("Preface");
-    expect(label.type).toBe("label");
-    port.remove(port.root, label);
+    const first = port.createBitmapLabel!();
+    const second = port.createBitmapLabel!();
+    const owner = port.native(first);
+    const fallback = owner.c![0];
+    port.insert(port.root, first);
+    port.insert(port.root, second);
+    port.set(first, "id", "title");
+    port.set(first, "translation", [17, 20]);
+    port.set(first, "text", "Preface");
+    port.set(first, "width", 40);
+    port.set(first, "rnrBitmap", {});
+    expect(owner.c).toEqual([fallback]);
+    expect(fallback.t).toBe("label");
+    expect(fieldsOf(owner)).toMatchObject({ id: "title", translation: [17, 20] });
+    expect(fieldsOf(fallback)).toMatchObject({ text: "Preface", width: 40 });
+    expect(first.type).toBe("label");
+    expect(owner.t).toBe("group");
+
     await settle();
-    expect(() => port.native(label)).toThrow(/retired/);
+    native.calls.length = 0;
+    const image = { uri: "tmp:/preface.png", width: 48, height: 19, x: -1, y: -2 };
+    port.batch(() => {
+      port.set(first, "rnrBitmap", image);
+      const poster = owner.c![1];
+      expect(poster.t).toBe("poster");
+      expect(fieldsOf(poster)).toEqual({
+        loadSync: true,
+        loadDisplayMode: "scaleToFill",
+        visible: false,
+      });
+      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+        poster: poster.r,
+        label: fallback.r,
+        ...image,
+      });
+      const other = port.native(second);
+      port.set(second, "rnrBitmap", { ...image, uri: "tmp:/contents.png" });
+      expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+        poster: other.c![1].r,
+        label: other.c![0].r,
+        ...image,
+        uri: "tmp:/contents.png",
+      });
+    });
+    await settle();
+    expect(native.calls).toEqual(["start", "end"]);
+    const poster = owner.c![1];
+    port.set(first, "rnrBitmap", {});
+    expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+      poster: poster.r,
+      label: fallback.r,
+      uri: "",
+    });
+    port.set(first, "rnrBitmap", { ...image, uri: "tmp:/revised.png" });
+    expect(owner.c).toEqual([fallback, poster]);
+    port.remove(port.root, first);
+    await settle();
+    expect(native.removed).toContain(owner.r);
+    expect(() => port.set(first, "rnrBitmap", image)).toThrow(/retired/);
+    expect(native.calls.filter((call) => call.startsWith("observe "))).toEqual([]);
+  });
+
+  it("presents tracked text through the selected renderer's native image path", async () => {
+    const direct = process.env.RNR_TEST_ENGINE === "direct";
+    transactionManager.startTransaction();
+    const control = tmTransaction.createElement("RNRAppControl");
+    const port = new SdkSceneGraph(
+      tmTransaction.createElement("group"),
+      control,
+      undefined,
+      undefined,
+      direct,
+    );
+    const pending: Array<(lease: TextRasterLease) => void> = [];
+    const textRaster = {
+      acquire: () => new Promise<TextRasterLease>((resolve) => pending.push(resolve)),
+      dispose: vi.fn(),
+    };
+    const root = createNativeRoot(port, {
+      textRaster,
+      viewport: { width: 300, height: 200 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: (value) => value.length * 10 }),
+      },
+    });
+    const release = vi.fn();
+    try {
+      root.render(
+        h(
+          Text,
+          {
+            nativeID: "tracked",
+            style: { fontSize: 20, letterSpacing: 1, width: 100, height: 20 },
+          },
+          "Text",
+        ),
+      );
+      await vi.waitFor(() => expect(pending).toHaveLength(1));
+      if (direct) {
+        const visible = port.native(port.root).c![0];
+        expect(visible.t).toBe("group");
+        expect(fieldsOf(visible.c![0])).toMatchObject({ text: "Text" });
+        expect(visible.c).toHaveLength(1);
+      }
+      pending[0]({
+        image: { uri: "tmp:/tracked.png", width: 120, height: 26, inset: 3 },
+        release,
+      });
+      await root.whenCommitted();
+      await vi.waitFor(() => {
+        const owner = port.native(port.root).c![0];
+        if (direct) {
+          expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
+          expect(fieldsOf(control).bitmapLabelPresentation).toEqual({
+            poster: owner.c![1].r,
+            label: owner.c![0].r,
+            uri: "tmp:/tracked.png",
+            width: 120,
+            height: 26,
+            x: -3,
+            y: -3,
+          });
+        } else {
+          expect(owner.t).toBe("poster");
+          expect(fieldsOf(owner).uri).toBe("tmp:/tracked.png");
+          expect(fieldsOf(control).bitmapLabelPresentation).toBeUndefined();
+        }
+      });
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(textRaster.dispose).toHaveBeenCalledTimes(1);
   });
 
   it("restores visible opacity when a translucent or hidden style is removed", () => {
