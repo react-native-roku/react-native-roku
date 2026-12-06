@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { reactNavigationLeaf } from "./build/reactNavigation.mjs";
 
 const engine = process.env.RNR_TEST_ENGINE ?? "direct";
+const coveragePart = process.env.RNR_COVERAGE_PART;
 if (engine !== "planned" && engine !== "direct")
   throw Error("RNR_TEST_ENGINE must be planned or direct");
 
@@ -50,16 +51,17 @@ export default defineConfig({
     server: { deps: { inline: [/@react-navigation[\\/]/] } },
     coverage: {
       provider: "v8",
-      reportsDirectory: "coverage",
-      reporter: ["text-summary", "json-summary", "html"],
+      reportsDirectory: coveragePart ?? "coverage",
+      reporter: coveragePart ? [] : ["text-summary", "json-summary", "html"],
       include: ["src/**/*.{ts,tsx,mts,mjs}"],
       // Declaration files have no runtime code. src/testing stays included:
       // RecordingSceneGraph and CanvasSceneGraph are public exports, not fakes.
       exclude: ["src/**/*.test.ts", "src/**/*.d.ts", "src/**/*.d.mts"],
-      // Set just under the measured totals (November 2026: statements 83.2%,
-      // branches 81.5%, functions 81.4%, lines 84.7%) so coverage cannot drop
-      // unnoticed. Raise them when coverage improves.
-      thresholds: { statements: 82.5, branches: 80.5, functions: 80.5, lines: 84 },
+      // The collector runs measure different engines. Check the same thresholds
+      // against their merged coverage, with every source file still included.
+      thresholds: coveragePart
+        ? undefined
+        : { statements: 82.5, branches: 80.5, functions: 80.5, lines: 84 },
     },
   },
   resolve: {
