@@ -14,6 +14,11 @@ const guide = "docs/tv-focus-performance.md";
 const maxHints = 12;
 const reported = new Set<string>();
 
+/** @internal Simulate a new page's hint budget without reloading the renderer. */
+export function resetFocusHintsForTests(): void {
+  reported.clear();
+}
+
 const development = () => typeof __DEV__ !== "undefined" && __DEV__;
 
 function once(key: string, message: string): void {

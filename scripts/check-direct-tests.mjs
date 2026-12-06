@@ -35,6 +35,7 @@ assertManifestShrinks(previous, manifest);
 
 const directory = mkdtempSync(join(tmpdir(), "rnr-direct-check-"));
 const vitest = resolve("node_modules/vitest/vitest.mjs");
+const coverage = process.argv.find((arg) => arg.startsWith("--coverage="))?.slice(11);
 try {
   const env = {
     ...process.env,
@@ -48,11 +49,19 @@ try {
       env: { ...env, RNR_TEST_ENGINE: "direct" },
     }),
   ).map(({ file }) => relative(process.cwd(), file));
-  const run = (engine, filters) => {
+  const run = (engine, filters, part) => {
     console.log(`Running the ${engine} engine's assigned Vitest cases ${filters.join(" ")}`.trim());
-    const result = spawnSync(process.execPath, [vitest, "run", ...filters], {
+    const collect = coverage && part;
+    const args = collect
+      ? ["--coverage", "--reporter=blob", "--outputFile=" + join(coverage, "blobs", part + ".json")]
+      : [];
+    const result = spawnSync(process.execPath, [vitest, "run", ...filters, ...args], {
       stdio: "inherit",
-      env: { ...env, RNR_TEST_ENGINE: engine },
+      env: {
+        ...env,
+        RNR_TEST_ENGINE: engine,
+        ...(collect && { RNR_COVERAGE_PART: join(coverage, part) }),
+      },
     });
     if (result.error) throw result.error;
     if (result.status !== 0) {
@@ -72,8 +81,8 @@ try {
   // collector with a forked worker. Isolate it with a threaded worker.
   const hintsFile = "src/react-native/focusPresentation.hints.test.ts";
   const isolateHints = expectedFiles.includes(hintsFile);
-  const directExit = run("direct", isolateHints ? ["--exclude", hintsFile] : []);
-  const hintsExit = isolateHints ? run("direct", [hintsFile, "--pool=threads"]) : 0;
+  const directExit = run("direct", isolateHints ? ["--exclude", hintsFile] : [], "direct");
+  const hintsExit = isolateHints ? run("direct", [hintsFile, "--pool=threads"], "direct-hints") : 0;
   const plannedExit = Object.keys(manifest).length ? run("planned", Object.keys(manifest)) : 0;
   const counts = auditEngineRuns(
     manifest,

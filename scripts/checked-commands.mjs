@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
 import { prepareQualificationRun } from "./qualificationRun.mjs";
@@ -19,6 +20,31 @@ function run(program, args, env = process.env) {
     console.error(`Check stopped in ${group}: ${program} ${args.join(" ")} (${reason})`);
     process.exit(result.status ?? 1);
   }
+}
+function measureCoverage() {
+  const directory = mkdtempSync(resolve(tmpdir(), "rnr-coverage-"));
+  process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
+  const blobs = resolve(directory, "blobs"),
+    vitest = resolve(packageRoot, "node_modules/vitest/vitest.mjs");
+  const env = { ...process.env };
+  delete env.RNR_COVERAGE_PART;
+  run(
+    process.execPath,
+    [
+      vitest,
+      "run",
+      "--coverage",
+      "--reporter=blob",
+      "--outputFile=" + resolve(blobs, "planned.json"),
+    ],
+    {
+      ...env,
+      RNR_TEST_ENGINE: "planned",
+      RNR_COVERAGE_PART: resolve(directory, "planned"),
+    },
+  );
+  run(process.execPath, ["scripts/check-direct-tests.mjs", "--coverage=" + directory], env);
+  run(process.execPath, [vitest, "run", "--merge-reports=" + blobs, "--coverage"], env);
 }
 if (group === "tests") {
   if ((process.env.RNR_TEST_ENGINE ?? "direct") === "direct") {
@@ -44,15 +70,7 @@ if (group === "tests") {
     "scripts/perf-counters.test.mjs",
   ]);
 } else if (group === "coverage") {
-  // Keep measuring the same engine the coverage thresholds were recorded against.
-  run(
-    process.execPath,
-    [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run", "--coverage"],
-    {
-      ...process.env,
-      RNR_TEST_ENGINE: "planned",
-    },
-  );
+  measureCoverage();
 } else if (group === "fast") {
   run("pnpm", ["format:check"]);
   run("pnpm", ["perf:counters", "--engine=planned"]);

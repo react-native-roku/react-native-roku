@@ -1,10 +1,16 @@
 import { createElement as h, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { RokuKeySession } from "../services/RokuKeySession";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { Pressable, Text, View } from "./primitives";
+import { resetFocusHintsForTests } from "./root/focusHints";
 
-// Hints are reported once per page load, so each test loads its own copy of the
-// renderer, and `__DEV__` is read when a move happens.
+// Start each test with a fresh page's hint budget. The renderer reads __DEV__
+// when a move happens.
 const dev = globalThis as { __DEV__?: boolean };
-beforeEach(() => vi.resetModules());
+beforeEach(resetFocusHintsForTests);
 afterEach(() => {
   delete dev.__DEV__;
   vi.restoreAllMocks();
@@ -18,11 +24,6 @@ async function mount(options: {
   /** A Text that follows the focused card, driven by state. */
   title?: "state" | "state-with-label";
 }) {
-  const { RecordingSceneGraph } = await import("../testing/RecordingSceneGraph");
-  const { createNativeRoot } = await import("./createNativeRoot");
-  const { NativeInput } = await import("./NativeInput");
-  const { Pressable, Text, View } = await import("./primitives");
-  const { RokuKeySession } = await import("../services/RokuKeySession");
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const font = scene.create("font");
@@ -240,7 +241,7 @@ describe("development hints for moves drawn after React renders", () => {
 
   it("calls a style function no more often in development than the hints need", async () => {
     const calls = async (development: boolean) => {
-      vi.resetModules();
+      resetFocusHintsForTests();
       if (development) dev.__DEV__ = true;
       else delete dev.__DEV__;
       vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -251,9 +252,13 @@ describe("development hints for moves drawn after React renders", () => {
           return widthChange(index)(state);
         },
       });
-      const before = total;
-      shelf.press("right");
-      return total - before;
+      try {
+        const before = total;
+        shelf.press("right");
+        return total - before;
+      } finally {
+        shelf.dispose();
+      }
     };
     // Production asks only the card losing focus; development asks both, once.
     expect(await calls(false)).toBe(1);
