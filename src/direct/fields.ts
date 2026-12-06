@@ -3,7 +3,7 @@ import { layoutInlineParagraph } from "../layout/inlineParagraph";
 import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
 import { textureDecodeSize, warnTextureReduction } from "../graphics/textureBounds";
 import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
-import type { DirectFonts } from "./fonts";
+import type { DirectFonts, SharedFont } from "./fonts";
 import { warnOnce } from "../host/degrade";
 import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
 import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
@@ -175,6 +175,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     node.richText ? node.scene.inlineMetrics(mixedDisplay) : text,
     measured,
   ) as Record<string, SceneValue>;
+  let fitted: { fallback: SharedFont; fallbackText: string } | undefined;
   if (node.nativeType === "label") {
     const font = fonts.labelFont(
       node,
@@ -183,6 +184,51 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
         : node.style,
     );
     if (font || node.wantedFont) geometry.font = font ?? null;
+    if (
+      scaledLabel &&
+      display.density > 1 &&
+      node.props.layout?.numberOfLines === 1 &&
+      !node.props.layout.ellipsizeMode &&
+      !node.earlyFields?.has("text") &&
+      !node.earlyFields?.has("font")
+    ) {
+      const fallback = node.wantedFont;
+      const value = node.props.layout.scalarText;
+      if (
+        fallback &&
+        typeof value === "string" &&
+        typeof geometry.text === "string" &&
+        (geometry.text.endsWith("…") ||
+          (geometry.text === value &&
+            measured &&
+            // The intrinsic rounding can add at most a pixel per glyph.
+            (wrapWidth - measured.layout.width) * display.density < value.length)) &&
+        (!node.style.textTransform || node.style.textTransform === "none") &&
+        !value.includes("\n") &&
+        !value.includes("\r")
+      ) {
+        const physicalWidth = wrapWidth * display.density;
+        const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
+        if (choice) {
+          // Roku can otherwise wrap a whole trailing word out of a single
+          // native line. Have a fitting line ready before either Font write.
+          const fallbackText = layoutText(
+            value,
+            node.style,
+            choice.fallbackMetrics,
+            physicalWidth,
+            1,
+          ).text;
+          if (choice.font) {
+            fitted = { fallback, fallbackText };
+            geometry.text = value;
+            geometry.font = choice.font.ref ?? null;
+          } else {
+            geometry.text = fallbackText;
+          }
+        }
+      }
+    }
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
   const props = node.props.layout;
@@ -316,6 +362,20 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     let keep = 0;
     for (const change of changes) if (!node.earlyFields.has(change.key)) changes[keep++] = change;
     changes.length = keep;
+  }
+  if (fitted) {
+    const font = changes.find((change) => change.key === "font");
+    if (font) {
+      // The chosen face determines which precomputed text fits. Resolve it
+      // before writing the line, within this same native batch.
+      const index = changes.findIndex((change) => change.key === "text");
+      const text =
+        index >= 0
+          ? changes.splice(index, 1)[0]
+          : { key: "text", value: geometry.text, remove: false };
+      changes.push(text);
+      font.fittedLabel = { fallback: fitted.fallback, fallbackText: fitted.fallbackText, text };
+    }
   }
   // The shadow port retains the foreground fields as they are issued. Establish
   // the sibling before writing the foreground font, transform or label geometry.

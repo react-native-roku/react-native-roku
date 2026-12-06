@@ -118,10 +118,47 @@ export class DirectFonts implements TextMetricProvider {
     return font.loadingFallback ?? font.ref;
   }
 
+  fitDrawingLabel(node: Element, value: string, logicalWidth: number, physicalWidth: number) {
+    const fallback = node.wantedFont!;
+    const style = Object.assign({}, node.style, { fontSize: fallback.size });
+    const family = this.source.fontFamily?.(style) ?? String(style.fontFamily ?? "");
+    if (!this.faces || !Object.hasOwn(this.faces, family)) return;
+    const metrics = this.metrics(style);
+    const measure = metrics.labelWidth ?? metrics.width;
+    const advance = measure(value);
+    if (advance <= physicalWidth) return;
+
+    const fallbackMetrics = { lineHeight: metrics.lineHeight, width: measure };
+    const fittedSize = Math.floor((fallback.size * physicalWidth) / advance);
+    if (
+      fittedSize <= Number(node.style.fontSize ?? 14) ||
+      fittedSize >= fallback.size ||
+      this.metrics(node.style).width(value) > logicalWidth
+    )
+      return { fallbackMetrics };
+    style.fontSize = fittedSize;
+    const fitted = this.metrics(style);
+    if ((fitted.labelWidth?.(value) ?? fitted.width(value)) > physicalWidth)
+      return { fallbackMetrics };
+    this.labelFont(node, style);
+    const font = node.wantedFont;
+    if (font?.size === fittedSize) return { fallbackMetrics, font };
+    node.wantedFont = fallback;
+    return { fallbackMetrics };
+  }
+
   private drawingFallback = false;
-  writeDrawingFont(node: Element, font: SharedFont): SceneNodeRef | string {
+  writeDrawingFont(
+    node: Element,
+    font: SharedFont,
+    fallbackFont?: SharedFont,
+  ): SceneNodeRef | string {
     if (!this.drawingFallback) {
       if (font.loadingFallback) {
+        if (fallbackFont) {
+          node.wantedFont = fallbackFont;
+          return this.writeDrawingFont(node, fallbackFont);
+        }
         this.port.set(node.ref!, "font", font.loadingFallback);
         return font.loadingFallback;
       }
@@ -145,6 +182,16 @@ export class DirectFonts implements TextMetricProvider {
         if (font.retries) font.retries = 0;
         return ref;
       } catch (error) {
+        if (
+          fallbackFont &&
+          this.source.loadingLabelFallback?.(
+            error,
+            Object.assign({}, node.style, { fontSize: font.size }),
+          )
+        ) {
+          node.wantedFont = fallbackFont;
+          return this.writeDrawingFont(node, fallbackFont);
+        }
         const temporary = this.retryLoadingFont(node, font, error);
         if (temporary) return temporary;
         // Only the provider can classify a stale or unavailable drawing handle.

@@ -86,6 +86,7 @@ function fixture(
     width = 300,
     uiResolution = undefined as UiResolution | undefined,
     failFont = (_size: number): boolean => false,
+    packagedFace = table,
     measureWidth = (value: string, size: number) => value.length * size * 0.5,
   } = {},
 ) {
@@ -122,7 +123,7 @@ function fixture(
     viewport: { width: 1920, height: 1080 },
     uiResolution,
     text,
-    packagedFontMetrics: { Inter: table },
+    packagedFontMetrics: { Inter: packagedFace },
     textRaster: { acquire: raster, dispose() {} },
     onError,
   });
@@ -277,14 +278,22 @@ it("keeps the measured caption sharp when the larger font has wider advances", a
   const width = value.length * 5;
   const f = fixture(1, {
     width,
+    // Planned probes the native width. Direct observes the same four-pixel
+    // overrun from the face installed in the fixture.
+    packagedFace: {
+      ...table,
+      ascii: Array.from(table.ascii, (advance, code) =>
+        "Sek".includes(String.fromCharCode(code)) ? String.fromCharCode(55) : advance,
+      ).join(""),
+    },
     measureWidth: (line, size) => line.length * size * 0.5 + (size === 20 ? 4 : 0),
   });
   try {
     const result = await f.render(2);
-    expect(result.paint.slice(0, 4)).toEqual(direct ? [2, 0, 0, 2] : [1, 0, 0, 1]);
-    expect(result.size).toBe(direct ? 10 : 19);
+    expect(result.paint.slice(0, 4)).toEqual([1, 0, 0, 1]);
+    expect(result.size).toBe(19);
     expect(result.label.fields.text).toBe(value);
-    expect(result.label.fields.width).toBe(direct ? width : width * 2);
+    expect(result.label.fields.width).toBe(width * 2);
     expect(result.layout).toMatchObject({ width, height: 13 });
   } finally {
     f.unmount();
@@ -293,15 +302,24 @@ it("keeps the measured caption sharp when the larger font has wider advances", a
 
 it("retains the existing face if the fitted native point size cannot be loaded", async () => {
   const value = "S3 E3 · The Book of Demi";
+  const failFont = vi.fn((size: number) => size === 19);
   const f = fixture(1, {
     width: value.length * 5,
     measureWidth: (line, size) => line.length * size * 0.5 + (size === 20 ? 4 : 0),
-    failFont: (size) => size === 19,
+    failFont,
   });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(10);
-    expect(result.paint[0]).toBe(2);
+    if (direct) {
+      // The packaged advances fit at 20 pt, so there is no 19 pt request to reject.
+      expect(failFont).not.toHaveBeenCalled();
+      expect(result.size).toBe(20);
+      expect(result.paint[0]).toBe(1);
+    } else {
+      expect(failFont).toHaveBeenCalledWith(19);
+      expect(result.size).toBe(10);
+      expect(result.paint[0]).toBe(2);
+    }
     expect(result.label.fields.text).toBe(value);
   } finally {
     f.unmount();

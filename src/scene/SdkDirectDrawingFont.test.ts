@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createDirectRoot } from "../direct/root";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { NativeInput } from "../react-native/NativeInput";
-import { Pressable, Text } from "../react-native/primitives";
+import { Pressable, Text, View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SdkSceneGraph } from "./SdkSceneGraph";
 import { SdkTextMetrics } from "./SdkTextMetrics";
@@ -100,6 +100,138 @@ it.each([
     } finally {
       root.unmount();
       input.dispose();
+      fonts.dispose();
+    }
+    expect(port.nodes.size).toBe(1);
+  },
+);
+
+// Inter Regular hmtx values for the caption and ellipsis in the Ultra capture.
+const captionAdvances: Readonly<Record<string, number>> = {
+  " ": 576,
+  "3": 1265,
+  S: 1314,
+  E: 1231,
+  T: 1322,
+  h: 1211,
+  e: 1194,
+  B: 1340,
+  o: 1228,
+  k: 1124,
+  f: 758,
+  D: 1478,
+  m: 1794,
+  i: 496,
+};
+const interCaption = {
+  units: 2048,
+  ascent: 1984,
+  descent: -494,
+  gap: 0,
+  missing: 1344,
+  ascii: Array.from({ length: 128 }, (_, code) =>
+    String.fromCharCode(captionAdvances[String.fromCharCode(code)] ?? 1344),
+  ).join(""),
+  ranges: [
+    [0xb7, String.fromCharCode(590)],
+    [0x2026, String.fromCharCode(1770)],
+  ] as const,
+};
+
+it.each([
+  { density: 1, reject: false, hinted: false },
+  { density: 1, reject: true, hinted: false },
+  { density: 2 / 3, reject: false, hinted: false },
+  { density: 2 / 3, reject: true, hinted: false },
+  { density: 1, reject: false, hinted: true },
+  { density: 1, reject: true, hinted: true },
+  { density: 2 / 3, reject: false, hinted: true },
+  { density: 2 / 3, reject: true, hinted: true },
+])(
+  "fits a scaled caption at 19 pt and retains a legible fallback on rejection at density $density, reject=$reject, hinted=$hinted",
+  async ({ density, reject, hinted }) => {
+    probes.mockClear();
+    const port = Object.assign(new RecordingSceneGraph(), {
+      native: (node: SceneNodeRef) => ({ r: node }),
+    });
+    const fonts = new SdkTextMetrics(
+      port as unknown as SdkSceneGraph,
+      {
+        defaultFamily: "Body",
+        assets: { Body: "pkg:/font.ttf" },
+      },
+      Infinity,
+      density,
+    );
+    const caption = "S3 E3 · The Book of Demi";
+    // Four wider glyphs add 4 px at 20 pt. The full caption fits at 19 pt
+    // and the authored 10 pt. No SDK width stub takes part in selection.
+    const widerFace = {
+      ...face,
+      ascii: Array.from(face.ascii, (advance, code) =>
+        "Sek".includes(String.fromCharCode(code)) ? String.fromCharCode(55) : advance,
+      ).join(""),
+    };
+    const scale = 2 / density;
+    const width = hinted ? (density === 1 ? 113 : 114) : 120;
+    const errors = vi.fn();
+    const root = createDirectRoot(port, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution: {
+        width: 1920 * density,
+        height: 1080 * density,
+        scale: density,
+        pixelScale: [density, density],
+        offset: [0, 0],
+      },
+      text: fonts,
+      packagedFontMetrics: { Body: hinted ? interCaption : widerFace },
+      onError: errors,
+    });
+    const pointAttempts: number[] = [];
+    const writeBatches = new Set<number>();
+    const set = port.set.bind(port);
+    port.set = (ref, field, value) => {
+      if ((ref.type === "font" && field === "size") || (ref.type === "label" && field === "text"))
+        writeBatches.add(port.hostCommits);
+      if (ref.type === "font" && field === "size") {
+        pointAttempts.push(Number(value));
+        if (value === 19 && reject)
+          throw new TypeError("Font is not loaded; check its loadStatus (loading or failed)");
+      }
+      set(ref, field, value);
+    };
+    try {
+      root.render(
+        h(
+          View,
+          { style: { transform: [{ scale }], transformOrigin: [0, 0] } },
+          h(
+            Text,
+            {
+              nativeID: "fitted",
+              numberOfLines: 1,
+              style: { width, height: 13, fontSize: 10, lineHeight: 13 },
+            },
+            caption,
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      expect(pointAttempts).toEqual(reject ? [19, 20] : [19]);
+      expect(writeBatches.size).toBe(1);
+      const label = [...port.nodes.values()].find(({ fields }) => fields.id === "fitted")!;
+      expect(label.fields.width).toBe(width * 2);
+      const selected = label.fields.font as SceneNodeRef;
+      expect(port.nodes.get(selected.id)?.fields.size).toBe(reject ? 20 : 19);
+      if (reject) expect(label.fields.text).toMatch(/^S3 E3 .*…$/);
+      else expect(label.fields.text).toBe(caption);
+      expect(label.fields.visible).toBe(true);
+      expect(fonts.usesSystemFont()).toBe(false);
+      expect(probes).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
       fonts.dispose();
     }
     expect(port.nodes.size).toBe(1);

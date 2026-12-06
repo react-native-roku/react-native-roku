@@ -1023,9 +1023,15 @@ export class DirectScene {
         for (const change of node.pendingFields ?? []) {
           field = change.key;
           let value = change.reference?.ref ?? change.value;
-          if (change.key === "font" && node.wantedFont)
-            value = this.fonts.writeDrawingFont(node, node.wantedFont);
-          else if (node.bitmap?.held && (change.key === "rnrBitmap" || change.key === "maskUri")) {
+          if (change.key === "font" && node.wantedFont) {
+            const wanted = node.wantedFont;
+            const fitted = change.fittedLabel;
+            value = this.fonts.writeDrawingFont(node, wanted, fitted?.fallback);
+            if (fitted && node.wantedFont !== wanted) fitted.text.value = fitted.fallbackText;
+          } else if (
+            node.bitmap?.held &&
+            (change.key === "rnrBitmap" || change.key === "maskUri")
+          ) {
             if (!issueHeldBitmap(node, node.bitmap, change.key, value)) continue;
           } else this.port.set(node.ref, change.key, value);
           if (change.key === "font") this.fonts.own(node, node.wantedFont);
