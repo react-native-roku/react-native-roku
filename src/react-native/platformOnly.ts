@@ -183,7 +183,10 @@ export const Settings = Object.freeze({
     notOnRoku("Settings", "Use AsyncStorage for settings that must survive a restart."),
 });
 
-/** Roku has no clipboard: nothing was ever copied, and a copy is dropped. */
+/**
+ * Roku has no clipboard: nothing was ever copied, and a copy is dropped.
+ * @deprecated Use a separate clipboard module in shared code.
+ */
 export const Clipboard = Object.freeze({
   getString: (): Promise<string> => {
     notOnRoku("Clipboard", "Roku has no clipboard, so it is always empty.");
@@ -291,7 +294,10 @@ export const TouchableNativeFeedback = Object.assign(TouchableNativeFeedbackComp
   canUseNativeForeground: (): boolean => false,
 });
 
-/** React Native's InputAccessoryView draws nothing off iOS and warns. Roku shows its own full-screen keyboard dialog for TextInput. */
+/**
+ * Roku shows its own full-screen keyboard dialog for TextInput.
+ * @deprecated In React Native 0.88.
+ */
 export function InputAccessoryView(_props: {
   readonly children?: ReactNode;
   readonly nativeID?: string;

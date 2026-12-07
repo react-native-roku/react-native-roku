@@ -1057,9 +1057,11 @@ function presentationProp(props: PressableProps): TVFocusPresentation | undefine
 const hasExplicitColors = (presentation: TVFocusPresentation | undefined) =>
   presentation?.focusedColor !== undefined && presentation.restingColor !== undefined;
 
-export interface PressableState {
+export interface PressableStateCallbackType {
   readonly pressed: boolean;
   readonly focused: boolean;
+}
+export interface PressableState extends PressableStateCallbackType {
   readonly hovered: boolean;
 }
 export interface PressableEvent {

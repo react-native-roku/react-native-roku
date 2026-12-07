@@ -31,6 +31,7 @@ import {
   ScrollView,
   type ScrollEvent,
   type ScrollViewHandle,
+  type ScrollViewInstance,
   type ScrollViewProps,
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
@@ -143,8 +144,8 @@ export interface FlatListHandle {
     viewPosition?: number;
     viewOffset?: number;
   }): void;
-  getNativeScrollRef(): ScrollViewHandle | null;
-  getScrollRef(): ScrollViewHandle | null;
+  getNativeScrollRef(): ScrollViewInstance | null;
+  getScrollRef(): ScrollViewInstance | null;
   getScrollResponder(): ScrollViewHandle | null;
   getScrollableNode(): number | null;
   readonly state: {

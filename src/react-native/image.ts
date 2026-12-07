@@ -506,6 +506,7 @@ export const Image = Object.assign(ImageComponent, {
   clearMemoryCache: async (): Promise<boolean> => false,
   clearDiskCache: async (): Promise<boolean> => false,
 });
+/** @deprecated In React Native 0.88. Compose an Image and its overlay inside a View. */
 export const ImageBackground = forwardRef<
   NativeViewHandle,
   ImageProps & {

@@ -1,5 +1,6 @@
 export { AppRegistry } from "../application/AppRegistry";
 export { View, Text, Pressable } from "./primitives";
+export type { PressableStateCallbackType } from "./primitives";
 export { StyleSheet } from "./styleSheet";
 export type { NativeStyle } from "./styleSheet";
 export type {
@@ -88,6 +89,7 @@ export { Appearance, AppState, AccessibilityInfo } from "./environment";
 export { SafeAreaView } from "./safeArea";
 export { Image, ImageBackground } from "./image";
 export { ScrollView } from "./scrollView";
+export type { ScrollViewInstance } from "./scrollView";
 export { FlatList } from "./flatList";
 export type {
   FlatListProps,

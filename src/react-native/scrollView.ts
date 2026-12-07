@@ -86,6 +86,8 @@ export interface ScrollViewHandle extends NativeViewHandle {
   getScrollableNode(): number | null;
   flashScrollIndicators(): void;
 }
+/** A mounted scroll view, also returned by the list ref methods. */
+export type ScrollViewInstance = ScrollViewHandle;
 const scrollOffsets = new WeakMap<
   object,
   {
