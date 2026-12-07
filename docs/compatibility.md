@@ -250,9 +250,10 @@ the rubber band is not drawn. `useAnimatedReaction` runs once on mount with
 `useScrollOffset` and its older spelling `useScrollViewOffset` read the
 mounted `ScrollView`'s observed offset through an animated ref. The offset
 follows a replaced view and can update a supplied shared value.
-`entering`, `exiting` and `layout` props are dropped (nothing animates a layout
-change), and the layout animation builders (`FadeIn` and the rest) are not
-exported yet. Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
+Views with `entering`, `exiting` and `layout` appear, disappear and move
+immediately. Apps can pass the layout animation builders such as `FadeIn`.
+An entering `Keyframe` invokes its completion callback when the view mounts.
+Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
 `createWorkletRuntime`, `runOnRuntime`) runs on the one JavaScript runtime, a
 turn later and in order. `react-native-reanimated/package.json` and
 `react-native-worklets/package.json` resolve to the adapter's name and reviewed

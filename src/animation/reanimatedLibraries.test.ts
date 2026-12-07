@@ -424,6 +424,22 @@ describe("layout animation builders and the default export", () => {
     expect([...scene.nodes.values()].some((node) => node.fields.id === "boxed")).toBe(true);
     expect(warnings.count("C06_LAYOUT_ANIMATION")).toBe(1);
   });
+  it("completes an entering keyframe once when its animated view mounts", async () => {
+    const scene = new RecordingSceneGraph();
+    const completed = vi.fn();
+    const entering = new Keyframe({ 0: { opacity: 0 }, 100: { opacity: 1 } }).withCallback(
+      completed,
+    );
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    expect(completed).not.toHaveBeenCalled();
+    root.render(createElement(Animated.View, { entering, nativeID: "splash" }) as never);
+    await root.whenCommitted();
+    expect(completed).toHaveBeenCalledExactlyOnceWith(true);
+    root.render(createElement(Animated.View, { entering, nativeID: "updated" }) as never);
+    await root.whenCommitted();
+    expect(completed).toHaveBeenCalledExactlyOnceWith(true);
+    root.unmount();
+  });
   it("useEvent's handler carries the worklet handler that react-native-keyboard-controller registers with a view", async () => {
     let handler: ReturnType<typeof useEvent<{ height: number }>> | undefined;
     const seen: number[] = [];

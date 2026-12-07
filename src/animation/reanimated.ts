@@ -42,7 +42,7 @@ export {
 } from "./worklets";
 export type { WorkletRuntime } from "./worklets";
 export * from "./layoutAnimations";
-import { noteLayoutAnimation } from "./layoutAnimationNote";
+import { keyframeCompletions, noteLayoutAnimation } from "./layoutAnimationNote";
 
 type EasingFunction = (value: number) => number;
 function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction {
@@ -613,12 +613,19 @@ export function createAnimatedComponent<P extends object>(
   Component: ComponentType<P>,
 ): ComponentType<P & AnimatedComponentProps> {
   // Animated styles subscribe through their hook; preserve refs and primitive identity here.
-  const AnimatedComponent = forwardRef<unknown, P>((props, ref) =>
-    createElement(styleComponent(Component), {
+  const AnimatedComponent = forwardRef<unknown, P>((props, ref) => {
+    const entered = useRef(false);
+    const { entering } = props as AnimatedComponentProps;
+    useLayoutEffect(() => {
+      if (entered.current) return;
+      entered.current = true;
+      if (entering && typeof entering === "object") keyframeCompletions.get(entering)?.(true);
+    }, []);
+    return createElement(styleComponent(Component), {
       ...animatedHostProps(props as Record<string, unknown>),
       ref,
-    } as P),
-  );
+    } as P);
+  });
   AnimatedComponent.displayName = `RokuAnimated(${Component.displayName ?? Component.name ?? "Component"})`;
   return AnimatedComponent as unknown as ComponentType<P & AnimatedComponentProps>;
 }
