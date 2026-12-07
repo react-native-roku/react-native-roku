@@ -1,11 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
 import { packageRoot } from "./index.mjs";
 import { generatedChannel } from "./testing/generatedChannel.mjs";
+import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
   readRokuConfig,
   rokuConfigWarnings,
@@ -47,6 +58,53 @@ test("a project can select planned and a build environment can override it", asy
   configure(undefined);
   process.env.RNR_ENGINE = "typo";
   assert.throws(() => readRokuConfig(root), /RNR_ENGINE/);
+});
+
+test("an older app React produces the same warning in doctor and a build that completes", async (t) => {
+  const root = temporaryRoot(t, "roku-older-app-react-");
+  writeFileSync(resolve(root, "package.json"), '{"name":"older-app"}');
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  const config = resolve(root, "roku.config.json");
+  writeFileSync(config, '{"name":"App","entry":"App.tsx","engine":"direct"}');
+  ensureAppLinks(root);
+  const react = resolve(root, "node_modules/react");
+  const installed = realpathSync(react);
+  unlinkSync(react);
+  cpSync(installed, react, { recursive: true });
+  const manifest = resolve(react, "package.json");
+  const metadata = JSON.parse(readFileSync(manifest));
+  writeFileSync(manifest, JSON.stringify({ ...metadata, version: "19.2.3" }));
+  const automatic =
+    "This app uses React 19.2.3, so the Roku build will use the renderer's React 19.3.0.";
+  const optedOut =
+    'This app uses React 19.2.3 and the Roku renderer is built for React 19.3.0, so update React, set "rendererReact": true in roku.config.json, or use react-native-roku@rn-0.86.';
+  for (const [rendererReact, message] of [
+    [undefined, automatic],
+    [false, optedOut],
+  ]) {
+    writeFileSync(
+      config,
+      JSON.stringify({ name: "App", entry: "App.tsx", engine: "direct", rendererReact }),
+    );
+    const doctor = doctorRokuProject(root);
+    assert.deepEqual(
+      doctor.checks.find(({ name }) => name === "react"),
+      {
+        name: "react",
+        status: "warning",
+        message,
+      },
+    );
+    const result = await prepareRokuProject(root);
+    assert.deepEqual(
+      result.warnings.filter((warning) => warning.includes("React 19.2.3")),
+      [message],
+    );
+    assert.ok(existsSync(resolve(result.generated, "application.mjs")));
+  }
+  writeFileSync(config, '{"name":"App","entry":"App.tsx","rendererReact":true}');
+  const bundledReact = doctorRokuProject(root).checks.find(({ name }) => name === "react");
+  assert.deepEqual(bundledReact, { name: "react", status: "passed" });
 });
 
 test("SDK-loaded dependencies receive the channel build profile without a process global", async (t) => {

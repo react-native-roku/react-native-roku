@@ -12,6 +12,7 @@ export declare function prepareRokuFontAssets(options: {
   variants?: readonly "tabular-nums"[];
   outputDirectory: string;
   emitMetrics?: boolean;
+  lightbulbFaces?: readonly string[];
 }): {
   assets: Record<string, string>;
   families: FontFamilyGroups;

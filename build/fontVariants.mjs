@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
 import { prepareFontFamilies } from "../src/layout/fontFaces.mjs";
+import { lightbulbGlyph } from "./lightbulbGlyph.mjs";
 
 // OpenType: https://learn.microsoft.com/en-us/typography/opentype/spec/gsub
 // https://learn.microsoft.com/en-us/typography/opentype/spec/cmap
@@ -213,7 +214,7 @@ function checksum(bytes) {
 function encodeFont(tables, flavor = 0x00010000) {
   const ordered = [...tables]
     .filter(([tag]) => tag !== "DSIG")
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const count = ordered.length,
     directory = Buffer.alloc(12 + 16 * count),
     power = 2 ** Math.floor(Math.log2(count));
@@ -287,6 +288,133 @@ export function deriveTabularFont(input) {
   };
 }
 
+// Inter shares one format 12 subtable across its two full-Unicode encodings.
+// Add one group, retaining its original BMP subtable and every existing mapping.
+function extendInterCmap(cmap, codepoint, glyph) {
+  let wide;
+  const count = cmap.u16(2);
+  for (let index = 0; index < count; index++) {
+    const record = 4 + index * 8;
+    const encoding = `${cmap.u16(record)}:${cmap.u16(record + 2)}`;
+    const offset = cmap.u32(record + 4);
+    if (["0:4", "3:10"].includes(encoding) && cmap.u16(offset) === 12) {
+      if (wide !== undefined && wide !== offset) return undefined;
+      wide = offset;
+    } else if (!["0:3", "3:1"].includes(encoding) || cmap.u16(offset) !== 4) return undefined;
+  }
+  if (wide === undefined) return undefined;
+  const groups = cmap.u32(wide + 12);
+  let insert = wide + 16;
+  const end = insert + 12 * groups;
+  while (insert < end && cmap.u32(insert) < codepoint) insert += 12;
+  const group = Buffer.alloc(12);
+  group.writeUInt32BE(codepoint, 0);
+  group.writeUInt32BE(codepoint, 4);
+  group.writeUInt32BE(glyph, 8);
+  const result = Buffer.concat([
+    cmap.bytes.subarray(0, insert),
+    group,
+    cmap.bytes.subarray(insert),
+  ]);
+  result.writeUInt32BE(cmap.u32(wide + 4) + group.length, wide + 4);
+  result.writeUInt32BE(groups + 1, wide + 12);
+  for (let index = 0; index < count; index++) {
+    const record = 8 + index * 8;
+    const offset = cmap.u32(record);
+    if (offset >= insert) result.writeUInt32BE(offset + group.length, record);
+  }
+  return result;
+}
+
+/** Add a lightbulb to the reviewed static Inter profile. Keeping its existing
+ * glyph indices and metrics makes the same packaged face usable by both the
+ * native painter and the host and device text measurers. */
+function addLightbulbFallback(input, sourceSha256) {
+  const tables = readFontTables(input);
+  const cmap = tables.get("cmap");
+  const mapping = characterMap(cmap);
+  const lightbulb = 0x1f4a1;
+  if (mapping.has(lightbulb)) return input;
+  if (tables.has("fvar") || tables.has("COLR")) return input;
+  const head = Buffer.from(tables.get("head").bytes);
+  const hhea = Buffer.from(tables.get("hhea").bytes);
+  const maxp = Buffer.from(tables.get("maxp").bytes);
+  const post = tables.get("post");
+  const glyf = tables.get("glyf");
+  const loca = tables.get("loca");
+  const hmtx = tables.get("hmtx");
+  const units = head.readUInt16BE(18);
+  const glyphCount = maxp.readUInt16BE(4);
+  if (
+    head.readInt16BE(50) !== 1 ||
+    maxp.readUInt32BE() !== 0x00010000 ||
+    post?.u32(0) !== 0x00020000 ||
+    post.u16(32) !== glyphCount ||
+    units < 16 ||
+    units > 16384 ||
+    glyphCount >= 65535 ||
+    hhea.readUInt16BE(34) !== glyphCount ||
+    hmtx?.bytes.length !== 4 * glyphCount ||
+    loca?.bytes.length !== 4 * (glyphCount + 1) ||
+    loca.u32(4 * glyphCount) !== glyf?.bytes.length
+  )
+    return input;
+
+  const extended = extendInterCmap(cmap, lightbulb, glyphCount);
+  if (!extended) return input;
+  const glyph = lightbulbGlyph(units);
+  const [left, bottom, right, top] = glyph.bounds;
+  const next = Buffer.alloc(4);
+  next.writeUInt32BE(glyf.bytes.length + glyph.bytes.length);
+  tables.set("glyf", Buffer.concat([glyf.bytes, glyph.bytes]));
+  tables.set("loca", Buffer.concat([loca.bytes, next]));
+
+  next.writeUInt16BE(units, 0);
+  next.writeInt16BE(left, 2);
+  tables.set("hmtx", Buffer.concat([hmtx.bytes, next]));
+  hhea.writeUInt16BE(Math.max(hhea.readUInt16BE(10), units), 10);
+  hhea.writeInt16BE(Math.min(hhea.readInt16BE(12), left), 12);
+  hhea.writeInt16BE(Math.min(hhea.readInt16BE(14), units - right), 14);
+  hhea.writeInt16BE(Math.max(hhea.readInt16BE(16), right), 16);
+  hhea.writeUInt16BE(glyphCount + 1, 34);
+  tables.set("hhea", hhea);
+  head.writeInt16BE(Math.min(head.readInt16BE(36), left), 36);
+  head.writeInt16BE(Math.min(head.readInt16BE(38), bottom), 38);
+  head.writeInt16BE(Math.max(head.readInt16BE(40), right), 40);
+  head.writeInt16BE(Math.max(head.readInt16BE(42), top), 42);
+  tables.set("head", head);
+  maxp.writeUInt16BE(glyphCount + 1, 4);
+  maxp.writeUInt16BE(Math.max(maxp.readUInt16BE(6), glyph.points), 6);
+  maxp.writeUInt16BE(Math.max(maxp.readUInt16BE(8), glyph.contours), 8);
+  tables.set("maxp", maxp);
+
+  const nameEnd = 34 + 2 * glyphCount;
+  let lastName = 257;
+  for (let offset = 34; offset < nameEnd; offset += 2)
+    lastName = Math.max(lastName, post.u16(offset));
+  if (lastName >= 65535) return input;
+  const postHeader = Buffer.from(post.range(0, nameEnd));
+  postHeader.writeUInt16BE(glyphCount + 1, 32);
+  const glyphName = Buffer.from("u1F4A1");
+  const nameRecord = Buffer.alloc(3);
+  nameRecord.writeUInt16BE(lastName + 1);
+  nameRecord[2] = glyphName.length;
+  tables.set(
+    "post",
+    Buffer.concat([
+      postHeader,
+      nameRecord.subarray(0, 2),
+      post.bytes.subarray(nameEnd),
+      nameRecord.subarray(2),
+      glyphName,
+    ]),
+  );
+
+  tables.set("cmap", extended);
+  tables.set("name", renamed(tables.get("name"), `RNRInter-${sourceSha256.slice(0, 16)}-emoji`));
+  return encodeFont(tables);
+}
+
 function nativeFamilyNames(table) {
   const families = new Set();
   const storage = table.u16(4);
@@ -348,6 +476,7 @@ export function prepareRokuFontAssets({
   variants = [],
   outputDirectory,
   filePrefix = "font",
+  lightbulbFaces = [],
   emitMetrics = environmentPerformanceOptions().engine === "direct",
 }) {
   variants ??= [];
@@ -363,13 +492,17 @@ export function prepareRokuFontAssets({
   for (const [index, [family, path]] of Object.entries(assets).entries()) {
     requireValue(family.length > 0 && typeof path === "string", "Use named font file paths");
     const source = resolve(path),
-      bytes = readFileSync(source);
+      original = readFileSync(source),
+      sourceSha256 = hash(original);
+    const bytes = lightbulbFaces.includes(family)
+      ? addLightbulbFallback(original, sourceSha256)
+      : original;
     sources.add(source);
     faces.push({
       family,
       file: `${filePrefix}-${index}.ttf`,
       bytes,
-      sourceSha256: hash(bytes),
+      sourceSha256,
       features: [],
     });
     if (variants.length) {
@@ -379,6 +512,7 @@ export function prepareRokuFontAssets({
         family: fontVariantFamily(family, variants),
         file: `${filePrefix}-${index}-tabular-nums.ttf`,
         ...derived,
+        sourceSha256,
         features: ["tnum"],
         fontFamily,
       });
