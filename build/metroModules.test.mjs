@@ -102,6 +102,21 @@ test("bounded Metro modules preserve circular imports, lazy shared state, profil
   }
 });
 
+test("Metro production factories can omit an empty dependency map", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-empty-deps-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outfile = resolve(root, "application.mjs");
+  const code = fixture().replace(
+    "},0,[1]);",
+    `;exports.asset=()=>require(1);},0,[1,2]);
+__d(function(global,require,_a,_b,module){module.exports={uri:"pkg:/images/badge.png"};},2);`,
+  );
+  writeMetroModules({ code, outfile, exports: ["asset"], profile: "production" });
+  const application = await import(pathToFileURL(outfile));
+  assert.deepEqual(application.asset(), { uri: "pkg:/images/badge.png" });
+  assert.equal(application.asset(), application.asset());
+});
+
 test("Metro split source maps retain original source, line, column and source contents", () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-map-"));
   try {
@@ -156,6 +171,10 @@ test("Metro writer refuses changed serialization, illegal exports and unbounded 
       assert.throws(() => writeMetroModules({ ...options, exports: [name] }), /export/);
     assert.throws(
       () => writeMetroModules({ ...options, code: fixture().replace("__r(0);", "unexpected();") }),
+      /Metro.*serialization/,
+    );
+    assert.throws(
+      () => writeMetroModules({ ...options, code: fixture().replace("},1,[0]);", "});") }),
       /Metro.*serialization/,
     );
     assert.throws(

@@ -126,9 +126,10 @@ export function writeMetroModules({
   )
     refuse();
   const definitions = statements.slice(first, footerIndex);
+  // Metro can omit the dependency map from production factories with no dependencies.
   for (const node of definitions)
     if (
-      node.expression.arguments.length < 3 ||
+      node.expression.arguments.length < 2 ||
       !ts.isFunctionExpression(node.expression.arguments[0])
     )
       refuse();
