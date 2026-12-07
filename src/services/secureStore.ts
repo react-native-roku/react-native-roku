@@ -12,12 +12,8 @@ export const WHEN_UNLOCKED_THIS_DEVICE_ONLY = "roku-device-private";
 type SecureStoreOptions = { keychainAccessible?: string; requireAuthentication?: boolean };
 
 function checkPolicy(options?: SecureStoreOptions) {
-  if (
-    options?.requireAuthentication ||
-    (options &&
-      Object.hasOwn(options, "keychainAccessible") &&
-      options.keychainAccessible !== WHEN_UNLOCKED_THIS_DEVICE_ONLY)
-  )
+  // Keychain accessibility is an iOS setting. Like Android, Roku ignores it.
+  if (options?.requireAuthentication)
     throw new RokuHostError(
       "C21_SECRET_POLICY",
       "This secure-store policy requires a device capability that Roku does not provide",

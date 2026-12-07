@@ -1027,21 +1027,21 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-secure-store` 57.0.4
 
-- Status: **partly unavailable** (4 partial, 6 unsupported)
+- Status: **works, with limits** (10 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Registry-backed adapter; hardware storage protection is not certified.
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
-- Partial APIs (4): `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, `deleteItemAsync`, `getItemAsync`, `setItemAsync`
-  - `deleteItemAsync`: The adapter refuses hardware authentication and unsupported keychain accessibility policies.
-  - `getItemAsync`: The adapter refuses hardware authentication and unsupported keychain accessibility policies.
-  - `setItemAsync`: The adapter refuses hardware authentication and unsupported keychain accessibility policies.
-- Unsupported APIs (6): `AFTER_FIRST_UNLOCK`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, `ALWAYS`, `ALWAYS_THIS_DEVICE_ONLY`, `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`, `WHEN_UNLOCKED`. Using one throws an error that says what to use on Roku.
-  - `AFTER_FIRST_UNLOCK`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
-  - `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
-  - `ALWAYS`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
-  - `ALWAYS_THIS_DEVICE_ONLY`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
-  - `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
-  - `WHEN_UNLOCKED`: The option is recognized and returns C21_SECRET_POLICY because it requires a device capability.
+- Partial APIs (10): `AFTER_FIRST_UNLOCK`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, `ALWAYS`, `ALWAYS_THIS_DEVICE_ONLY`, `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`, `WHEN_UNLOCKED`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, `deleteItemAsync`, `getItemAsync`, `setItemAsync`
+  - `AFTER_FIRST_UNLOCK`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `ALWAYS`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `ALWAYS_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `WHEN_UNLOCKED`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `WHEN_UNLOCKED_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
+  - `deleteItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
+  - `getItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
+  - `setItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
 
 ### `expo-splash-screen` 57.0.6
 

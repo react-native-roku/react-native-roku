@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 49 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -89,7 +89,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 405 o
 | `expo-router/native-tabs`                                 | 58.0.34 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/react-navigation`                            | 57.0.12 | works, with limits | 29 partial                                       | pending (host tests only)                                                                                                            |
 | `expo-router/unstable-native-tabs`                        | 57.0.12 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
-| `expo-secure-store`                                       | 57.0.4  | partly unavailable | 4 partial, 6 unsupported                         | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-secure-store`                                       | 57.0.4  | works, with limits | 10 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-splash-screen`                                      | 57.0.6  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-status-bar`                                         | 57.0.1  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-video`                                              | 58.0.14 | partly unavailable | 7 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
