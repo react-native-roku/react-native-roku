@@ -181,6 +181,7 @@ export function createNativeRoot(
       return !lifetime.retired;
     },
     input: options.input,
+    viewInput: options.viewInput,
     svgAtlas: options.svgAtlas,
     graphics: options.graphics,
     raster: options.textRaster,

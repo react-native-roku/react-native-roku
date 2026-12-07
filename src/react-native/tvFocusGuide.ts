@@ -2,24 +2,39 @@ import {
   createElement,
   forwardRef,
   useImperativeHandle,
+  useInsertionEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { degraded } from "../host/degrade";
+import type { LayoutRect } from "../layout/flexLayout";
 import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import { useNativeHost } from "./nativeHostContext";
 import { nativeViewFocusRequest, type NativeViewHandle } from "./nativeViewHandle";
 import type { NativeFocusEvent } from "./focusEvents";
 import type { FocusDirection } from "./root/nativeOverrides";
+import {
+  guideLayoutEvent,
+  hasGuideInputHandlers,
+  registerGuideInput,
+  type NativeGuideInputHandlers,
+  type NativeGuideLayoutEvent,
+} from "./viewInputEvents";
 
 /** A destination: a mounted component's handle, a ref to one, or the number
  * `findNodeHandle` gave (what react-native-tvos documents and apps pass). */
 type Destination =
   NativeViewHandle | { readonly current: NativeViewHandle | null } | number | null | undefined;
 
-export interface TVFocusGuideViewProps extends NativeElementProps, NativeRemotePressHandlers {
+export interface TVFocusGuideViewProps
+  extends
+    Omit<NativeElementProps, "onLayout">,
+    NativeRemotePressHandlers,
+    NativeGuideInputHandlers {
   readonly children?: ReactNode;
+  readonly onLayout?: (event: NativeGuideLayoutEvent) => void;
   /** Where focus entering the guide goes; the first mounted, focusable one wins. */
   readonly enabled?: boolean;
   readonly destinations?: readonly Destination[];
@@ -70,7 +85,9 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       latest = useRef(props),
       assigned = useRef<readonly Destination[] | null>(null),
       lastFocused = useRef<string | undefined>(undefined);
-    latest.current = props;
+    useInsertionEffect(() => {
+      latest.current = props;
+    }, [props]);
     // Created once, so a render does not hand the native view a new handler.
     const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
       lastFocused.current = event.target.nativeID;
@@ -91,6 +108,17 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
         lastFocused: () => lastFocused.current,
       });
     }, [host, props.enabled]);
+    const observesInput = hasGuideInputHandlers(props);
+    useLayoutEffect(() => {
+      if (!observesInput || props.enabled === false || !view.current) return;
+      if (host.viewInput)
+        return registerGuideInput(host, { view: view.current, read: () => latest.current });
+      degraded(
+        "C07_GUIDE_INPUT",
+        "TVFocusGuideView pointer, touch, responder and accessibility action callbacks require a host viewInput port.",
+        "TVFocusGuideView:viewInput",
+      );
+    }, [host, observesInput, props.enabled, props.nativeID]);
     useImperativeHandle(forwardedRef, () =>
       Object.assign(view.current!, {
         setDestinations(destinations: readonly Destination[]) {
@@ -108,12 +136,20 @@ export const TVFocusGuideView = forwardRef<TVFocusGuideViewHandle, TVFocusGuideV
       trapFocusLeft: _left,
       trapFocusRight: _right,
       safePadding: _padding,
+      onLayout,
       ...rest
     } = props;
     return createElement(View, {
       ...rest,
       ref: view,
       onFocusCapture: trackFocus,
+      onLayout:
+        onLayout &&
+        ((event: unknown) => {
+          if (!view.current) return;
+          const { layout } = (event as { nativeEvent: { layout: LayoutRect } }).nativeEvent;
+          return onLayout(guideLayoutEvent(view.current, layout));
+        }),
       style: enabled === false ? [rest.style, { display: "none" }] : rest.style,
     });
   },

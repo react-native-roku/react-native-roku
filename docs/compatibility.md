@@ -372,6 +372,14 @@ Cancellation ends a held press with one `onPressOut`. These callbacks do not
 make a View focusable on their own. A placeholder that draws no host, such
 as `RefreshControl`, has no remote press surface.
 
+Focus guides send layout events for their own rectangle and capture and
+bubble focus and blur through the committed ancestry. A host can also supply
+`NativeRootOptions.viewInput` to deliver observed pointer, touch, and
+accessibility actions to focus guides. The port addresses a mounted view
+by its numeric tag and supplies the observed event payload. Touch responders
+use those same observations to grant, transfer, and release a gesture.
+A Roku remote uses the focus and Select events described above.
+
 `react-native-keyevent` (read by react-tv-space-navigation and the Amazon multi-TV
 sample) gets Android-style events made from the same keys: `onKeyDownListener` and
 `onKeyUpListener` receive `{ keyCode, action, pressedKey }` (action 0 down, 1 up),

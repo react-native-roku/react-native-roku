@@ -249,6 +249,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       return !lifetime.retired;
     },
     input: options.input,
+    viewInput: options.viewInput,
     viewport: options.viewport,
     uiResolution: options.uiResolution,
     svgAtlas: options.svgAtlas,

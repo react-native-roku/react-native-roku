@@ -135,6 +135,7 @@ export interface NativePlacement {
 }
 
 export interface NativeHostContextValue {
+  readonly viewInput?: import("./viewInputEvents").NativeViewInput;
   readonly active: boolean;
   readonly viewport: { width: number; height: number };
   readonly uiResolution?: import("../scene/uiResolution").UiResolution;

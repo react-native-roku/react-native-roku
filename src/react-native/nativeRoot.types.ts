@@ -5,6 +5,7 @@ import type { SvgAtlas } from "../vector/svg.types";
 import type { NativeGraphics } from "../graphics/surfaces";
 import type { NativeSystemState } from "./NativeSystemState";
 import type { NativeInput } from "./NativeInput";
+import type { NativeViewInput } from "./viewInputEvents";
 import type { TextMetricProvider } from "../layout/textLayout";
 /** What the device and the installed channel say about themselves. */
 export interface NativeDeviceDescription {
@@ -42,6 +43,7 @@ export interface NativeRootOptions {
   readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
   readonly input?: NativeInput;
+  readonly viewInput?: NativeViewInput;
   readonly viewport: { width: number; height: number };
   /** Pixel density and texture bounds of the rendered UI. */
   readonly uiResolution?: UiResolution;
