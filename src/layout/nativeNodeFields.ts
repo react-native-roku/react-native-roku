@@ -76,6 +76,7 @@ function mixedLabelFields(
     drawingStyles,
     width: width + spare,
     shift: align === "center" ? spare / 2 : align === "right" ? spare : 0,
+    fontHeight: tallestHeight,
   };
 }
 
@@ -259,8 +260,11 @@ export function nativeInlineTextLines(
       rect.width,
       align,
     );
+    // Split extra leading above and below a single styled run. Leave mixed
+    // fonts and compressed lines on their existing native baseline.
+    const leading = line.runs.length === 1 ? Math.max(0, line.height - label.fontHeight) : 0;
     return {
-      translation: [0 - label.shift, line.y],
+      translation: [0 - label.shift, line.y + leading / 2],
       width: label.width,
       height: line.paintHeight,
       text: label.text,
