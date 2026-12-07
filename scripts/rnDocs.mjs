@@ -21,6 +21,13 @@ export const BLOCK_MARKERS = ["<!-- compatibility:start -->", "<!-- compatibilit
 const REPOSITORY = "https://github.com/react-native-roku/react-native-roku/blob/HEAD/";
 /** Marketing names of the models the device records name. */
 const MODELS = { "4850X": "Roku Ultra" };
+/** The pinned open-source apps on real devices. Update it with each release's app run. */
+const APPS = {
+  passed: 13,
+  total: 14,
+  devices: "a Roku Ultra",
+  os: "16",
+};
 const WIDTH = 20;
 
 /** Everything the documents are built from, read from `root`. */
@@ -46,18 +53,11 @@ export function loadDocsData(root, { minor } = {}) {
     ledger: read(`compatibility/react-native/${line}/status.json`),
     surface,
     records,
+    apps: APPS,
     minor: line,
     packageSpec: publishConfig.tag === "latest" ? name : `${name}@${publishConfig.tag}`,
   };
 }
-
-/** How a count of libraries reads for each status word: one, then several. */
-const PHRASES = {
-  works: ["works", "work"],
-  "works, with limits": ["works with limits", "work with limits"],
-  "partly unavailable": ["is partly unavailable", "are partly unavailable"],
-  unavailable: ["is unavailable", "are unavailable"],
-};
 
 /** "3 supported, 6 partial": the statuses that have APIs, in reading order. */
 const apiCounts = (counts) =>
@@ -138,22 +138,20 @@ function summary(data) {
   return { counts, libs, verified, core, device: device(data) };
 }
 
-/** The sentence under the title. */
+/** The sentences under the title. */
 export function renderStatusLine(data) {
   const { counts, libs, verified, device: roku } = summary(data);
-  const exports = counts.exports;
-  const tally = ["works", "works, with limits", "partly unavailable", "unavailable"]
-    .map((word) => [word, libs.filter((lib) => lib.status === word).length])
-    .filter(([, count]) => count)
-    .map(([word, count]) => `${count} ${PHRASES[word][count === 1 ? 0 : 1]}`)
-    .join(", ");
-  const classified = exports.total - exports.unclassified;
+  const { exports } = counts;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
+  const working = libs.filter((lib) => lib.status.startsWith("works")).length;
   return (
-    `Runs React Native ${react} apps on Roku: ${classified} of ${exports.total} core APIs classified ` +
-    `(${exports.supported} supported, ${exports.partial} partial, ${exports["no-op"]} no-op, ` +
-    `${exports.unsupported} throw a clear error), ${verified} of ${libs.length} libraries verified on a ` +
-    `${roku ? `${roku.short} (Roku OS ${roku.os})` : "Roku"}. Library status: ${tally}. ${link("See what works", "#what-works-on-a-roku")}.`
+    `Runs React Native ${react} apps on Roku. ${data.apps.passed} of our ` +
+    `${link(`${data.apps.total} open-source test apps`, REPOSITORY + "compatibility/north-star/README.md")} pass on ${data.apps.devices}. ` +
+    `${exports.supported + exports.partial} of ${exports.total} core React Native APIs work, most with limits; ` +
+    `${exports["no-op"]} are accepted and do nothing, and ${exports.unsupported} throw a clear error` +
+    `${exports.unclassified ? ` (${exports.unclassified} not reviewed yet)` : ""}. ` +
+    `${working} of ${libs.length} covered libraries work, most with limits. ${verified} of the ${libs.length} have been checked on a ` +
+    `${roku ? roku.short : "Roku"}, the others only in host tests. ${link("See what works", "#what-works-on-a-roku")}.`
   );
 }
 
@@ -169,8 +167,9 @@ export function renderReadmeBlock(data) {
     "",
     `- **React Native** ${rn.reactNative}${rn.reactNativeTvos ? `, with the TV additions of react-native-tvos ${rn.reactNativeTvos}` : ""}.`,
     roku
-      ? `- **On a Roku** means it ran on a ${roku.name} with Roku OS ${roku.firmware}, from release ${roku.release} (${link("device record", roku.path)}). Everything else has host tests only; no other device or firmware has been tested.`
-      : "- **On a Roku**: no device record yet.",
+      ? `- **Verified on a Roku** means the library check ran on a ${roku.name} with Roku OS ${roku.firmware}, from release ${roku.release} (${link("device record", roku.path)}). The other libraries have host tests only.`
+      : "- **Verified on a Roku**: no device record yet.",
+    `- **Test apps:** ${data.apps.passed} of ${data.apps.total} open-source apps pass on ${data.apps.devices} with Roku OS ${data.apps.os}.`,
     "",
     `**Core React Native APIs: ${exports.total} exports**`,
     "",
@@ -183,7 +182,9 @@ export function renderReadmeBlock(data) {
             ? "  accepted and ignored"
             : status === "partial"
               ? "  works, with limits"
-              : "";
+              : status === "supported"
+                ? "  works, no known limits"
+                : "";
       return `${status.padEnd(12)} ${bar(exports[status], exports.total)} ${pad(exports[status], 4)}${note}`;
     }),
     "```",
