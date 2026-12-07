@@ -77,9 +77,6 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
-      react-native-url-polyfill:
-        specifier: 4.0.0
-        version: 4.0.0
       react-reconciler:
         specifier: 0.33.0
         version: 0.33.0(react@19.2.8)
@@ -3570,11 +3567,6 @@ packages:
         optional: true
       react-native-svg:
         optional: true
-
-  react-native-url-polyfill@4.0.0:
-    resolution: {integrity: sha512-eqYM3wBAA0eL1sPYbBAoNfbES3+NkgcxUdelQ7QzmoVtqKB5qGG0U13MPTRUroAWK+y2EoJFS3MZUK0fwTf0pA==}
-    peerDependencies:
-      react-native: '*'
 
   react-reconciler@0.33.0:
     resolution: {integrity: sha512-KetWRytFv1epdpJc3J4G75I4WrplZE5jOL7Yq0p34+OVOKF4Se7WrdIdVC45XsSSmUTlht2FM/fM1FZb1mfQeA==}
@@ -7908,8 +7900,6 @@ snapshots:
       tailwindcss: 3.4.19(tsx@4.23.15)
     transitivePeerDependencies:
       - supports-color
-
-  react-native-url-polyfill@4.0.0: {}
 
   react-reconciler@0.33.0(react@19.2.8):
     dependencies:
