@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Show the installed React version and the Roku renderer’s React version in
-  the build and `doctor` warnings for older apps.
+- Use the renderer’s React 19.3.0 when an app resolves an incompatible React
+  version, with the same warning during the build and in `doctor`. Set
+  `"rendererReact": false` to keep the app’s version.
 
 - Draw the welcome screen’s lightbulb using a monochrome outline in the
   packaged Inter faces.

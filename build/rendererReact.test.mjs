@@ -19,6 +19,7 @@ test("both Roku bundlers use one selected React for the app, nested packages and
     dependency = join(root, "node_modules/nested");
   mkdirSync(fake, { recursive: true });
   mkdirSync(dependency, { recursive: true });
+  writeFileSync(join(fake, "package.json"), '{"name":"react","version":"19.2.3"}');
   writeFileSync(join(fake, "index.js"), 'exports.version="app";exports.isValidElement=x=>x===17;');
   writeFileSync(join(fake, "jsx-runtime.js"), "exports.jsx=()=>17;");
   writeFileSync(join(fake, "jsx-dev-runtime.js"), "exports.jsxDEV=()=>17;");
@@ -29,11 +30,12 @@ test("both Roku bundlers use one selected React for the app, nested packages and
     `const React=require("react");
     module.exports=[React.version, React === require("nested"), React.isValidElement(require("react/jsx-runtime").jsx("group",{})), typeof require("react/jsx-dev-runtime").jsxDEV];`,
   );
-  for (const enabled of [false, true]) {
-    writeFileSync(
-      join(root, "roku.config.json"),
-      JSON.stringify(enabled ? { rendererReact: true } : {}),
-    );
+  for (const [rendererReact, enabled] of [
+    [undefined, true],
+    [false, false],
+    [true, true],
+  ]) {
+    writeFileSync(join(root, "roku.config.json"), JSON.stringify({ rendererReact }));
     const result = await build({
       entryPoints: [entry],
       bundle: true,

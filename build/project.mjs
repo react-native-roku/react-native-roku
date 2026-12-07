@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
 import { buildRokuReactModules, buildRokuMetroModules } from "./frontend.mjs";
 import {
-  appReactWarning,
+  appReactSelection,
   doctorEnvironment,
   rokuBuildProfile,
   installedPackage,
@@ -844,7 +844,7 @@ export async function prepareRokuProject(
       2,
     ) + "\n",
   );
-  const reactWarning = appReactWarning(root, config.rendererReact);
+  const { warning: reactWarning } = appReactSelection(root, config.rendererReact);
   return {
     config,
     directory: outputDirectory,

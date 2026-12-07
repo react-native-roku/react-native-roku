@@ -74,23 +74,34 @@ test("an older app React produces the same warning in doctor and a build that co
   const manifest = resolve(react, "package.json");
   const metadata = JSON.parse(readFileSync(manifest));
   writeFileSync(manifest, JSON.stringify({ ...metadata, version: "19.2.3" }));
-  const warning =
+  const automatic =
+    "This app uses React 19.2.3, so the Roku build will use the renderer's React 19.3.0.";
+  const optedOut =
     'This app uses React 19.2.3 and the Roku renderer is built for React 19.3.0, so update React, set "rendererReact": true in roku.config.json, or use react-native-roku@rn-0.86.';
-  const doctor = doctorRokuProject(root);
-  assert.deepEqual(
-    doctor.checks.find(({ name }) => name === "react"),
-    {
-      name: "react",
-      status: "warning",
-      message: warning,
-    },
-  );
-  const result = await prepareRokuProject(root);
-  assert.deepEqual(
-    result.warnings.filter((message) => message.includes("React 19.2.3")),
-    [warning],
-  );
-  assert.ok(existsSync(resolve(result.generated, "application.mjs")));
+  for (const [rendererReact, message] of [
+    [undefined, automatic],
+    [false, optedOut],
+  ]) {
+    writeFileSync(
+      config,
+      JSON.stringify({ name: "App", entry: "App.tsx", engine: "direct", rendererReact }),
+    );
+    const doctor = doctorRokuProject(root);
+    assert.deepEqual(
+      doctor.checks.find(({ name }) => name === "react"),
+      {
+        name: "react",
+        status: "warning",
+        message,
+      },
+    );
+    const result = await prepareRokuProject(root);
+    assert.deepEqual(
+      result.warnings.filter((warning) => warning.includes("React 19.2.3")),
+      [message],
+    );
+    assert.ok(existsSync(resolve(result.generated, "application.mjs")));
+  }
   writeFileSync(config, '{"name":"App","entry":"App.tsx","rendererReact":true}');
   const bundledReact = doctorRokuProject(root).checks.find(({ name }) => name === "react");
   assert.deepEqual(bundledReact, { name: "react", status: "passed" });

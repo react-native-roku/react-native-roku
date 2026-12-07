@@ -49,21 +49,31 @@ export function acceptsVersion(range, version) {
     patch >= floor[2] && (operator === "~" || floor[0] > 0 || floor[1] > 0 || patch === floor[2])
   );
 }
-/** Compare the app's React with the reviewed peer range when the app supplies React. */
-export function appReactWarning(root, rendererReact = false) {
-  if (rendererReact) return null;
+/** Select the same React for the build, both bundlers and doctor. */
+export function appReactSelection(root, rendererReact) {
+  if (rendererReact === true) return { bundled: true, warning: null };
   let installed;
   try {
     installed = installedPackage(root, "react").version;
   } catch {
     // Normal dependency resolution reports a missing React package.
-    return null;
+    return { bundled: false, warning: null };
   }
-  if (acceptsVersion(peerRanges.react, installed)) return null;
+  if (typeof installed !== "string" || acceptsVersion(peerRanges.react, installed))
+    return { bundled: false, warning: null };
+  const tested = toolchain.packages.react;
+  if (rendererReact === undefined)
+    return {
+      bundled: true,
+      warning: `This app uses React ${installed}, so the Roku build will use the renderer's React ${tested}.`,
+    };
   const action = /^19\.2\./.test(installed)
     ? 'update React, set "rendererReact": true in roku.config.json, or use react-native-roku@rn-0.86'
     : 'update React or set "rendererReact": true in roku.config.json';
-  return `This app uses React ${installed} and the Roku renderer is built for React ${toolchain.packages.react}, so ${action}.`;
+  return {
+    bundled: false,
+    warning: `This app uses React ${installed} and the Roku renderer is built for React ${tested}, so ${action}.`,
+  };
 }
 export function supportedNode(version = process.versions.node) {
   const parts = version.replace(/^v/, "").split(".").map(Number);
@@ -229,7 +239,7 @@ export function doctorEnvironment(root = process.cwd(), { browser = true, render
     });
   for (const [name, version] of Object.entries(toolchain.packages)) {
     if (name === "react") {
-      const warning = appReactWarning(root, rendererReact);
+      const { warning } = appReactSelection(root, rendererReact);
       if (warning) {
         checks.push({ name, status: "warning", message: warning });
         continue;

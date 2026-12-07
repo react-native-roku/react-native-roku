@@ -20,11 +20,11 @@ The 0.86 line stays available as
 `react-native-roku@rn-0.86` for React Native 0.86 apps. See
 [versioning](docs/versioning.md) for the release tags.
 
-A TV app pinned to an earlier React release can set `"rendererReact": true` in
-`roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX
-runtimes and the reconciler against the renderer’s pinned React 19.3.0 on the
-0.88 line. The
-default uses the React version installed by the app.
+Roku builds use the app’s React when it is in the supported range. With an
+older React, the build warns and uses the renderer’s pinned React 19.3.0 for the
+app, its libraries, JSX runtimes and the reconciler. Set `"rendererReact": false`
+in `roku.config.json` to retain the app’s version or `true` to select the pinned
+version explicitly.
 
 <!-- compatibility:start -->
 

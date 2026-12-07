@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { acceptsVersion, appReactWarning, toolchain } from "./environment.mjs";
+import { acceptsVersion, appReactSelection, toolchain } from "./environment.mjs";
 import { packageRoot } from "./index.mjs";
 import { inspectPublicApi } from "./release.mjs";
 
@@ -85,23 +85,30 @@ test("cohort checks reject unanchored peers and untested development versions", 
   );
 });
 
-test("build warnings use the React installed by each app and accept reviewed patches", () => {
+test("React selection keeps compatible patches and honors both explicit overrides", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-react-version-"));
   try {
-    assert.equal(appReactWarning(root), null);
+    assert.deepEqual(appReactSelection(root), { bundled: false, warning: null });
     const directory = resolve(root, "node_modules/react");
     mkdirSync(directory, { recursive: true });
     const set = (version) =>
       writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name: "react", version }));
     set("19.3.0");
-    assert.equal(appReactWarning(root), null);
+    assert.deepEqual(appReactSelection(root), { bundled: false, warning: null });
     set("19.2.3");
-    assert.match(appReactWarning(root), /React 19\.2\.3.*React 19\.3\.0.*rendererReact.*rn-0\.86/);
+    assert.deepEqual(appReactSelection(root), {
+      bundled: true,
+      warning:
+        "This app uses React 19.2.3, so the Roku build will use the renderer's React 19.3.0.",
+    });
+    const optedOut = appReactSelection(root, false);
+    assert.equal(optedOut.bundled, false);
+    assert.match(optedOut.warning, /React 19\.2\.3.*React 19\.3\.0.*rendererReact.*rn-0\.86/);
     set("19.3.1");
-    assert.equal(appReactWarning(root), null);
+    assert.deepEqual(appReactSelection(root), { bundled: false, warning: null });
     set("19.2.12");
-    assert.match(appReactWarning(root), /React 19\.2\.12.*React 19\.3\.0.*rendererReact.*rn-0\.86/);
-    assert.equal(appReactWarning(root, true), null);
+    assert.equal(appReactSelection(root).bundled, true);
+    assert.deepEqual(appReactSelection(root, true), { bundled: true, warning: null });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
