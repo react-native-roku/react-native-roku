@@ -23,10 +23,11 @@ type DialogHost = {
 };
 // The host and the app are bundled separately, each with its own copy of this
 // module, so the state lives on one global object they share.
-const key = "__rnrLaunchComplete";
+declare global {
+  var __rnrLaunchComplete: Launch | undefined;
+}
 const fresh = (): Launch => ({ held: false, committed: false, signaled: false });
-const shared = globalThis as typeof globalThis & { [key]?: Launch };
-const state = (): Launch => (shared[key] ??= fresh());
+const state = (): Launch => (globalThis.__rnrLaunchComplete ??= fresh());
 
 /** How long a held beacon waits after the first screen before a warning. */
 export const launchHoldWarningMs = 15_000;
@@ -49,8 +50,8 @@ function fire() {
 
 /** Host: a new launch starts; retire it when the host closes. */
 export function beginLaunch(automatic = true): () => void {
-  clearTimeout(shared[key]?.warning);
-  const launch = (shared[key] = fresh());
+  clearTimeout(globalThis.__rnrLaunchComplete?.warning);
+  const launch = (globalThis.__rnrLaunchComplete = fresh());
   if (automatic) {
     launch.startDialog = () => {
       if (launch.signaled) return;
@@ -64,15 +65,10 @@ export function beginLaunch(automatic = true): () => void {
     };
   }
   return () => {
-    if (shared[key] !== launch) return;
+    if (globalThis.__rnrLaunchComplete !== launch) return;
     clearTimeout(launch.warning);
-    shared[key] = undefined;
+    globalThis.__rnrLaunchComplete = undefined;
   };
-}
-
-/** Marks an interactive dialog shown before Home. Return its cleanup from a layout effect. */
-export function beginLaunchDialog(): (() => void) | undefined {
-  return shared[key]?.startDialog?.();
 }
 
 /** Host: the first screen is committed. Signals now unless the app holds it. */
@@ -90,7 +86,7 @@ export function launchCommitted(signal: () => void, dialogs?: DialogHost): void 
     let revision = 0;
     launch.afterDialogCommit = () => {
       const requested = ++revision;
-      const current = () => requested === revision && shared[key] === launch;
+      const current = () => requested === revision && globalThis.__rnrLaunchComplete === launch;
       // Wait until React finishes this commit before reading the native commit barrier.
       void Promise.resolve()
         .then(async () => {

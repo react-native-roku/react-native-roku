@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { Image, Pressable, Text, View } from "react-native";
+import { beginLaunchDialog } from "react-native-roku/app-registry";
 import { avatars, profiles } from "./data";
 import { registerFocusable } from "./focusRegistry";
 import { colors, size } from "./theme";
@@ -76,6 +77,7 @@ const Profile = memo(function Profile({
 export function ProfilePicker({ onPick }: { readonly onPick: (index: number) => void }) {
   return (
     <View
+      ref={beginLaunchDialog}
       nativeID="profile-picker"
       style={{
         width: size.width,

@@ -711,19 +711,24 @@ so. A custom host can instead set `"launchCompleteBeacon": false` in
 `@roku-sdk/runtime/signal-beacon`).
 
 If viewers must choose a profile, sign in or accept an agreement before Home,
-return the cleanup from `beginLaunchDialog()` in that dialog's layout effect:
+set `beginLaunchDialog` as the dialog view's ref:
 
 ```tsx
-import { useLayoutEffect } from "react";
-import { beginLaunchDialog } from "react-native-roku/launch-dialog";
+import { View } from "react-native";
+import { beginLaunchDialog } from "react-native-roku/app-registry";
 
 function StartupProfilePicker() {
-  useLayoutEffect(beginLaunchDialog, []);
-  return <ProfilePicker />;
+  return (
+    <View ref={beginLaunchDialog}>
+      <ProfilePicker />
+    </View>
+  );
 }
 ```
 
-Mount it for the time the viewer can interact with the startup dialog. The SDK
+If the view already uses its ref, return `beginLaunchDialog()` from a layout
+effect on the dialog component. Mount the dialog for the time the viewer can
+interact with it. The SDK
 host sends `AppDialogInitiate` when the dialog commits and `AppDialogComplete`
 when it leaves. `AppLaunchComplete` follows the commit that shows Home, or waits
 for any separate splash hold. Use one active startup dialog at a time. For a

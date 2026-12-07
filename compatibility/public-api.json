@@ -535,19 +535,13 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "Registered application lookup for custom launchers."
+      "summary": "Application registration, lookup, and interactive startup dialog beacons."
     },
     "./application": {
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
       "summary": "mountApplication and mountRegisteredApplication for custom launchers."
-    },
-    "./launch-dialog": {
-      "stability": "experimental",
-      "audience": "application",
-      "contract": "docs/getting-started.md",
-      "summary": "Marks the time a viewer spends on an interactive dialog during launch."
     },
     "./build/resolution": {
       "stability": "internal",

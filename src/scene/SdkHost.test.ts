@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
-import { beginLaunchDialog } from "../application/launchDialog";
+import { beginLaunchDialog } from "../application/AppRegistry";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 

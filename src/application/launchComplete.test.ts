@@ -1,12 +1,17 @@
+import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { ProfilePicker } from "../../examples/tv-reference/src/ProfilePicker";
+import { createNativeRoot } from "../react-native/createNativeRoot";
+import { NativeInput } from "../react-native/NativeInput";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   beginLaunch,
-  beginLaunchDialog,
   holdLaunchComplete,
   launchCommitted,
   launchHoldWarningMs,
   releaseLaunchComplete,
 } from "./launchComplete";
+import { beginLaunchDialog } from "./AppRegistry";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -184,4 +189,44 @@ it("waits for the latest native commit when another dialog replaces a closing on
       ["AppDialogInitiate"],
     ]),
   );
+});
+
+it("TV Reference registers its picker ref on startup and releases it on unmount", async () => {
+  const retire = beginLaunch();
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 1920, height: 1080 },
+    input: new NativeInput(),
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 32, width: (value) => value.length * 16 }),
+    },
+  });
+  const picker = createElement(ProfilePicker, { onPick() {} });
+  const signal = vi.fn();
+  try {
+    root.render(picker);
+    await root.whenCommitted();
+    launchCommitted(() => signal("AppLaunchComplete"), {
+      signal,
+      whenCommitted: () => root.whenCommitted(),
+      onError: (error) => {
+        throw error;
+      },
+    });
+    expect(signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+    root.render(null);
+    await vi.waitFor(() =>
+      expect(signal.mock.calls).toEqual([
+        ["AppDialogInitiate"],
+        ["AppDialogComplete"],
+        ["AppLaunchComplete"],
+      ]),
+    );
+    root.render(picker);
+    await root.whenCommitted();
+    expect(signal).toHaveBeenCalledTimes(3);
+  } finally {
+    retire();
+    root.unmount();
+  }
 });
