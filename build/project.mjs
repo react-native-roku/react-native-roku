@@ -517,7 +517,7 @@ export function resolveProjectFont(root, specifier) {
     throw refuse();
   const packageName = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
   try {
-    const path = sdkToolchain.resolveToolchainFile(root, specifier);
+    const path = realpathSync(sdkToolchain.resolveToolchainFile(root, specifier));
     if (
       ![root, packageRoot].some((base) =>
         inside(sdkToolchain.toolchainDirectory(base, packageName), path),
