@@ -60,7 +60,10 @@ export function appReactWarning(root, rendererReact = false) {
     return null;
   }
   if (acceptsVersion(peerRanges.react, installed)) return null;
-  return `This app resolves React ${installed}. The Roku renderer uses react-reconciler ${toolchain.packages["react-reconciler"]} with React ${peerRanges.react}. Align React before relying on renderer behavior.`;
+  const action = /^19\.2\./.test(installed)
+    ? 'update React, set "rendererReact": true in roku.config.json, or use react-native-roku@rn-0.86'
+    : 'update React or set "rendererReact": true in roku.config.json';
+  return `This app uses React ${installed} and the Roku renderer is built for React ${toolchain.packages.react}, so ${action}.`;
 }
 export function supportedNode(version = process.versions.node) {
   const parts = version.replace(/^v/, "").split(".").map(Number);
@@ -182,7 +185,7 @@ export function projectPackageManager(root = process.cwd()) {
   }
 }
 
-export function doctorEnvironment(root = process.cwd(), { browser = true } = {}) {
+export function doctorEnvironment(root = process.cwd(), { browser = true, rendererReact } = {}) {
   const checks = [];
   const manager = projectPackageManager(root);
   const check = (name, work) => {
@@ -224,16 +227,27 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
       if (!path) throw Error("Install Chrome/Chromium or set ROKU_TEST_CHROMIUM to its executable");
       return path;
     });
-  for (const [name, version] of Object.entries(toolchain.packages))
+  for (const [name, version] of Object.entries(toolchain.packages)) {
+    if (name === "react") {
+      const warning = appReactWarning(root, rendererReact);
+      if (warning) {
+        checks.push({ name, status: "warning", message: warning });
+        continue;
+      }
+    }
     check(name, () => {
-      const installed = installedPackage(root, name).version,
-        range = peerRanges[name];
+      const installed =
+        name === "react" && rendererReact
+          ? createRequire(import.meta.url)("rnr-renderer-react/package.json").version
+          : installedPackage(root, name).version;
+      const range = peerRanges[name];
       if (!range && installed !== version)
         throw Error(`Expected ${name}@${version}; reinstall the pinned graph`);
       if (range && !acceptsVersion(range, installed))
         throw Error(`Install ${name}@${range}; found ${installed}`);
       if (installed !== version) return `${installed} is within ${range}; tested with ${version}`;
     });
+  }
   check("node_modules layout", () => {
     // The SDK build resolves its own dependencies from the app root.
     let reachable = true;
@@ -252,7 +266,7 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
       );
   });
   return {
-    status: checks.every((value) => value.status === "passed") ? "passed" : "failed",
+    status: checks.every((value) => value.status !== "failed") ? "passed" : "failed",
     checks,
     deviceQualified: false,
   };

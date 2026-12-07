@@ -943,14 +943,18 @@ export async function buildRokuProject(
   return { bundle, zip, profile: result.profile, warnings: result.warnings };
 }
 export function doctorRokuProject(root = process.cwd()) {
-  const checks = doctorEnvironment(root).checks;
-  let config;
+  let config, configError;
   try {
     config = readRokuConfig(root);
-    checks.push({ name: "configuration and entry", status: "passed" });
   } catch (error) {
-    checks.push({ name: "configuration and entry", status: "failed", message: error.message });
+    configError = error.message;
   }
+  const checks = doctorEnvironment(root, { rendererReact: config?.rendererReact }).checks;
+  checks.push(
+    configError === undefined
+      ? { name: "configuration and entry", status: "passed" }
+      : { name: "configuration and entry", status: "failed", message: configError },
+  );
   const warnings = rokuConfigWarnings(root);
   if (warnings.length)
     checks.push({ name: "configuration keys", status: "passed", message: warnings.join("\n") });
@@ -978,7 +982,7 @@ export function doctorRokuProject(root = process.cwd()) {
           throw Error(`Install the reviewed optional Metro tool cohort: ${name}@${version}`);
       });
   return {
-    status: checks.every((value) => value.status === "passed") ? "passed" : "failed",
+    status: checks.every((value) => value.status !== "failed") ? "passed" : "failed",
     checks,
     deviceQualified: false,
     qualification: "Host/build readiness only; physical Roku qualification remains pending",

@@ -202,15 +202,20 @@ async function main(args) {
 }
 
 function printDoctor(result) {
+  const marks = { passed: "✓", warning: "⚠", failed: "✗" };
   for (const check of result.checks) {
-    console.log(`${check.status === "passed" ? "✓" : "✗"} ${check.name}`);
+    console.log(`${marks[check.status]} ${check.name}`);
     if (check.message) for (const line of check.message.split("\n")) console.log(`    ${line}`);
   }
-  const passed = result.checks.filter((check) => check.status === "passed").length;
+  const failed = result.checks.filter((check) => check.status === "failed").length;
+  const warnings = result.checks.filter((check) => check.status === "warning").length;
+  const completed = warnings
+    ? `Doctor completed ${result.checks.length} checks with ${warnings} ${warnings === 1 ? "warning" : "warnings"}.`
+    : `Doctor passed ${result.checks.length} of ${result.checks.length} checks.`;
   console.log(
     result.status === "passed"
-      ? `Doctor passed ${passed} of ${result.checks.length} checks. It checks the host and build only; test on a Roku before you ship.`
-      : `Doctor failed ${result.checks.length - passed} of ${result.checks.length} checks; fix the items marked ✗.`,
+      ? `${completed} It checks the host and build only; test on a Roku before you ship.`
+      : `Doctor failed ${failed} of ${result.checks.length} checks; fix the items marked ✗.`,
   );
 }
 
