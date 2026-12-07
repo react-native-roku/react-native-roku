@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { TextInput, type NativeTextInputHandle, type NativeTextInputProps } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { validateTextEntryRequest } from "../services/textEntryRequest";
 import { NativeSystemState } from "./NativeSystemState";
 
 it("updates an imperative read-only clock label and masks secure values", async () => {
@@ -461,3 +462,59 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
     input.dispose();
   }
 });
+
+it.each([
+  { maxLength: 0, nativeLimit: 1, logicalLimit: 0 },
+  { maxLength: 5000, nativeLimit: 4096, logicalLimit: 4096 },
+])(
+  "keeps the keyboard usable with maxLength $maxLength",
+  async ({ maxLength, nativeLimit, logicalLimit }) => {
+    const ref = createRef<NativeTextInputHandle>();
+    const limits: number[] = [];
+    const submitted: string[] = [];
+    let finish!: (value: string | null) => void;
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+      },
+      services: {
+        storage: { read: async () => null, write: async () => {} },
+        randomUUID: () => "fixture",
+        randomBytes: (length) => new Uint8Array(length),
+        textEntry: {
+          open(request) {
+            validateTextEntryRequest(request);
+            limits.push(request.maxLength);
+            return {
+              result: new Promise((resolve) => {
+                finish = resolve;
+              }),
+              close() {},
+            };
+          },
+        },
+      },
+    });
+    try {
+      root.render(
+        createElement(TextInput, {
+          ref,
+          maxLength,
+          onSubmitEditing: ({ nativeEvent }) => submitted.push(nativeEvent.text),
+        }),
+      );
+      await root.whenCommitted();
+      ref.current!.focus();
+      expect(limits).toEqual([nativeLimit]);
+      expect(ref.current!.isFocused()).toBe(true);
+      finish("x".repeat(5001));
+      await Promise.resolve();
+      await root.whenCommitted();
+      expect(submitted).toEqual(["x".repeat(logicalLimit)]);
+    } finally {
+      root.unmount();
+    }
+  },
+);

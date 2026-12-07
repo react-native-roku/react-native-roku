@@ -273,18 +273,19 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 
 ### Input and keyboard
 
-| Code                 | Decision | Reason or fallback                                                                                                                                                                       |
-| -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C07_BACK_EVENT`     | DEGRADE  | An unknown `BackHandler` event gives a subscription that never fires.                                                                                                                    |
-| `C07_EXIT`           | DEGRADE  | `BackHandler.exitApp` does nothing without an exit capability, as on iOS.                                                                                                                |
-| `C07_INPUT_DELAY`    | KEEP     | An invalid long-press delay is an invalid argument.                                                                                                                                      |
-| `C07_INPUT_DISPOSED` | KEEP     | Using a disposed input port is a lifecycle error.                                                                                                                                        |
-| `C07_INPUT_HOST`     | KEEP     | Pressable, TV events and pressable Text need an input port; a root without one is a host setup mistake.                                                                                  |
-| `C07_INPUT_ID`       | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
-| `C07_INPUT_ROOT`     | KEEP     | One input port cannot serve two roots.                                                                                                                                                   |
-| `C07_KEYBOARD_EVENT` | DEGRADE  | An unknown `Keyboard` event gives a subscription that never fires.                                                                                                                       |
-| `C07_TEXT_ENTRY`     | KEEP     | Editable input needs the keyboard port; limits protect the text-entry contract.                                                                                                          |
-| `C07_TEXT_PRESS`     | DEGRADE  | `onPress` on nested `Text` is ignored; the outer `Text` keeps its handler.                                                                                                               |
+| Code                        | Decision | Reason or fallback                                                                                                                                                                       |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C07_BACK_EVENT`            | DEGRADE  | An unknown `BackHandler` event gives a subscription that never fires.                                                                                                                    |
+| `C07_EXIT`                  | DEGRADE  | `BackHandler.exitApp` does nothing without an exit capability, as on iOS.                                                                                                                |
+| `C07_INPUT_DELAY`           | KEEP     | An invalid long-press delay is an invalid argument.                                                                                                                                      |
+| `C07_INPUT_DISPOSED`        | KEEP     | Using a disposed input port is a lifecycle error.                                                                                                                                        |
+| `C07_INPUT_HOST`            | KEEP     | Pressable, TV events and pressable Text need an input port; a root without one is a host setup mistake.                                                                                  |
+| `C07_INPUT_ID`              | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
+| `C07_INPUT_ROOT`            | KEEP     | One input port cannot serve two roots.                                                                                                                                                   |
+| `C07_KEYBOARD_EVENT`        | DEGRADE  | An unknown `Keyboard` event gives a subscription that never fires.                                                                                                                       |
+| `C07_TEXT_ENTRY`            | KEEP     | Editable input needs the keyboard port; limits protect the text-entry contract.                                                                                                          |
+| `C07_TEXT_ENTRY_MAX_LENGTH` | DEGRADE  | TextInput clamps the native keyboard limit and applies the requested logical limit within what Roku supports.                                                                            |
+| `C07_TEXT_PRESS`            | DEGRADE  | `onPress` on nested `Text` is ignored; the outer `Text` keeps its handler.                                                                                                               |
 
 ### Images
 
