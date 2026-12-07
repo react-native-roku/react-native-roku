@@ -14,7 +14,7 @@ const noDom = (what, did) =>
     `react-dom:${what}`,
   );
 module.exports = {
-  version: "19.2.8",
+  version: "19.3.0",
   flushSync: (callback, argument) => callback?.(argument),
   unstable_batchedUpdates: (callback, argument) => callback(argument),
   createPortal(children) {

@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "react-native-roku": "0.86.0-rc.4",
-    "react": "19.2.8",
+    "react": "19.3.0",
     "@roku-sdk/rsg-ts": "2.19.1",
     "@expo-google-fonts/inter": "0.4.2"
   },
   "devDependencies": {
     "@roku-sdk/tooling": "2.19.1",
-    "@types/react": "19.2.18",
+    "@types/react": "19.3.3",
     "@types/node": "24.19.1",
     "esbuild": "0.28.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",

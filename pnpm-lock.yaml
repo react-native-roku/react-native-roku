@@ -48,8 +48,8 @@ importers:
         specifier: 0.3.31
         version: 0.3.31
       '@react-native/normalize-colors':
-        specifier: 0.86.2
-        version: 0.86.2
+        specifier: 0.88.1
+        version: 0.88.1
       '@roku-sdk/common':
         specifier: 2.19.1
         version: 2.19.1
@@ -1386,8 +1386,8 @@ packages:
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
     engines: {node: ^14.18.0 || >=16.0.0}
 
-  '@react-native/normalize-colors@0.86.2':
-    resolution: {integrity: sha512-EzPFc9Y6lzYOWeso2almwXI7f8+qReHxWvT+algsOczb2UhWXIWXDoSvkdwoSfiwwmGt/ijJgKJoeHlzPkLwRg==}
+  '@react-native/normalize-colors@0.88.1':
+    resolution: {integrity: sha512-2SAKiLyZRf+peBLkhhJWGY5vC26w1Uj9QBgUZvjAnOxjgeEKUGBE5riPS0R7+YoqSrRL0w8ucwZB4M+vvy9HMg==}
 
   '@react-navigation/bottom-tabs@7.22.0':
     resolution: {integrity: sha512-k11ZTih3f3ZP2cGglnVlohdpGkd63NMaj9IYHrKnfSVD1raU1aR9FrIKvZk7XrF2cTAVoMd+O55gaeQfpffUxw==}
@@ -5591,7 +5591,7 @@ snapshots:
 
   '@pkgr/core@0.3.6': {}
 
-  '@react-native/normalize-colors@0.86.2': {}
+  '@react-native/normalize-colors@0.88.1': {}
 
   '@react-navigation/bottom-tabs@7.22.0(@react-navigation/native@7.5.2(react@19.3.0))(react@19.3.0)':
     dependencies:

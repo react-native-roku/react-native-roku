@@ -38,8 +38,8 @@ writeFileSync(
     packageManager: "pnpm@11.23.0",
     dependencies: {
       "react-native-roku": `file:${archive}`,
-      react: "19.2.8",
-      "@types/react": "19.2.18",
+      react: "19.3.0",
+      "@types/react": "19.3.3",
       typescript: "npm:@typescript/typescript6@6.0.2",
       "@typescript/native": "npm:typescript@7.0.2",
       esbuild: "0.28.1",

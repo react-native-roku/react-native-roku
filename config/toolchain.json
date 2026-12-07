@@ -16,15 +16,15 @@
   },
   "optionalPackages": {
     "metro": {
-      "metro": "0.84.6",
-      "metro-config": "0.84.6",
-      "@react-native/metro-config": "0.86.2",
-      "@react-native/metro-babel-transformer": "0.86.2",
-      "@react-native/babel-preset": "0.86.2",
+      "metro": "0.87.3",
+      "metro-config": "0.87.3",
+      "@react-native/metro-config": "0.88.1",
+      "@react-native/metro-babel-transformer": "0.88.1",
+      "@react-native/babel-preset": "0.88.1",
       "@babel/core": "7.29.7",
       "@babel/plugin-transform-class-static-block": "7.29.7",
       "react-refresh": "0.14.2",
-      "react-native": "npm:react-native-tvos@0.86.2-0"
+      "react-native": "npm:react-native-tvos@0.88.1-0"
     }
   },
   "groups": {
