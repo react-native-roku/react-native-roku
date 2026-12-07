@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## [0.86.1]
+
+- Keep the next FlatList row ready in the same update as a remote focus move.
+  Reuse measured text during layout when its width stays the same.
+- Give visible text priority when a screen opens. Prepare cached masks before
+  revealing a covered screen, and keep the fallback Label visible while the
+  native Poster loads.
+- Reduce renderer work when a directional key is released, and start with a
+  smaller Yoga memory arena.
+- On the Streaming Stick, 50 of 50 cold launches reached ready without a hang.
+  Median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
+  (4,966–5,132 ms) on `0.86.0-rc.6`.
+- Picker memory growth remains open. On the Streaming Stick it measured
+  +6.22 MiB per 100 returns (interval +6.11 to +6.33) over 300 returns, with
+  zero C04 errors.
+
 ## [0.86.0] - 2026-12-07
 
 - The direct commit engine is now the default for Roku builds. It passed all 59

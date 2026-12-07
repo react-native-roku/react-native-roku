@@ -21,6 +21,13 @@ line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
 5. Sideload it and walk your main journeys on a device. Host tests do not cover
    firmware behaviour.
 
+## From 0.86.0 to 0.86.1
+
+Update to `react-native-roku@rn-0.86` and rebuild the channel to pick up the
+renderer changes. The direct engine remains the default. To use the deprecated
+planned engine for this build, set `RNR_ENGINE=planned` or set
+`"engine": "planned"` in `roku.config.json`.
+
 ## Behaviour changes
 
 ### Text

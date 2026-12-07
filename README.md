@@ -169,9 +169,9 @@ or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
 
 The direct commit engine is the default. To use the planned engine for a build,
 set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
-The environment setting takes precedence. The planned engine is deprecated and
-will be removed in the next release. Existing `RNR_EXPERIMENTS=direct-commit`
-settings can be removed.
+The environment setting takes precedence. The planned engine is deprecated
+and remains available as a rollback in 0.86.1. Existing
+`RNR_EXPERIMENTS=direct-commit` settings can be removed.
 
 ## Start a new Roku app
 
