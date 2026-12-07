@@ -1,9 +1,12 @@
 # Build an independent Roku app
 
 Use Node 24.18.1 and pnpm 11.23.0 (a newer Node runs with a warning; npm, Yarn
-and Bun projects work too). The tested cohort is React 19.2.8,
-reconciler 0.33.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
+and Bun projects work too). The 0.88 cohort uses React 19.3.0,
+reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
+
+Use the 0.88 review archive for React Native 0.88 and `react-native-roku@rn-0.86`
+for React Native 0.86.
 
 ## Create and run
 

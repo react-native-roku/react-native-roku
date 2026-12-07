@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 64 libraries verified on a Roku Ultra (Roku OS 16). Library status: 1 works, 48 work with limits, 13 are partly unavailable, 2 are unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku: 102 of 102 core APIs classified (4 supported, 83 partial, 13 no-op, 2 throw a clear error), 26 of 64 libraries verified on a Roku Ultra (Roku OS 16). Library status: 1 works, 48 work with limits, 13 are partly unavailable, 2 are unavailable. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -14,50 +14,50 @@ different.
 
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
-follow React Native minors: `0.86.x` supports React Native 0.86. The 0.86 line is
-in release candidates, published as `react-native-roku@next` and
-`react-native-roku@rn-0.86`; depend on `~0.86.0` to stay on React Native 0.86. The
-earlier `1.0.0-rc.*` candidates are deprecated in its favour; see
-[versioning](docs/versioning.md).
+follow React Native minors. The 0.88 line is in qualification and targets
+React Native 0.88. The 0.86 line stays available as
+`react-native-roku@rn-0.86` for React Native 0.86 apps. See
+[versioning](docs/versioning.md) for the release tags.
 
 A TV app pinned to an earlier React release can set `"rendererReact": true` in
 `roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX
-runtimes and the reconciler against the renderer’s pinned React 19.2.8. The
+runtimes and the reconciler against the renderer’s pinned React 19.3.0 on the
+0.88 line. The
 default uses the React version installed by the app.
 
 <!-- compatibility:start -->
 
 ## What works on a Roku
 
-Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.86 status ledger (`compatibility/react-native/0.86/status.json`); `pnpm compat:docs` rewrites it.
+Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.88 status ledger (`compatibility/react-native/0.88/status.json`); `pnpm compat:docs` rewrites it.
 
-- **React Native** 0.86.2, with the TV additions of react-native-tvos 0.86.2-0.
+- **React Native** 0.88.1, with the TV additions of react-native-tvos 0.88.1-0.
 - **On a Roku** means it ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). Everything else has host tests only; no other device or firmware has been tested.
 
-**Core React Native APIs: 104 exports**
+**Core React Native APIs: 102 exports**
 
 ```text
 supported    █░░░░░░░░░░░░░░░░░░░    4
 partial      ████████████████░░░░   83  works, with limits
-no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
+no-op        ███░░░░░░░░░░░░░░░░░   13  accepted and ignored
 unsupported  █░░░░░░░░░░░░░░░░░░░    2  throws a clear error when used
 unclassified ░░░░░░░░░░░░░░░░░░░░    0
 ```
 
-**Props: 3448 of 3448 classified, 0 not yet**
+**Props: 3427 of 3428 classified, 1 not yet**
 
 ```text
-classified   ████████████████████ 3448  supported 4, partial 1653, no-op 1791, unsupported 0
-unclassified ░░░░░░░░░░░░░░░░░░░░    0  not reviewed yet; that is not the same as unsupported
+classified   ████████████████████ 3427  supported 2, partial 1631, no-op 1794, unsupported 0
+unclassified █░░░░░░░░░░░░░░░░░░░    1  not reviewed yet; that is not the same as unsupported
 ```
 
-Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
+Members (the methods and values of APIs such as `Platform` or `Animated`): 405 of 409 classified.
 
 **Libraries: 64** (26 verified on a Roku, 38 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 83 partial, 15 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
+| `react-native` (core)                                     | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 | `@d11/react-native-fast-image`                            | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@nozbe/watermelondb/adapters/sqlite`                     | 0.28.0  | unavailable        | 1 unsupported                                    | pending (host tests only)                                                                                                            |
 | `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

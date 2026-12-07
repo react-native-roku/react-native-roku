@@ -121,7 +121,8 @@
     },
     {
       "name": "NativeDialogManagerAndroid",
-      "reason": "Android native module spec."
+      "reason": "Android native module spec.",
+      "minors": ["0.86"]
     },
     {
       "name": "Networking",
@@ -129,7 +130,8 @@
     },
     {
       "name": "Touchable",
-      "reason": "Removed from React Native's public types in 0.88 (its runtime export becomes a throwing stub)."
+      "reason": "Removed from React Native's public types in 0.88 (its runtime export becomes a throwing stub).",
+      "minors": ["0.86"]
     },
     {
       "name": "DevMenu",
