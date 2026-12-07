@@ -7225,10 +7225,17 @@
         },
         "Tabs": {
           "members": ["Protected", "Screen"],
-          "props": ["backBehavior", "children", "screenListeners", "screenOptions", "tabBar"],
+          "props": [
+            "backBehavior",
+            "children",
+            "initialRouteName",
+            "screenListeners",
+            "screenOptions",
+            "tabBar"
+          ],
           "openProps": true,
           "status": "partial",
-          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs."
+          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. Back uses initialRouteName with backBehavior initialRoute. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs."
         },
         "ThemeProvider": {
           "members": [],
