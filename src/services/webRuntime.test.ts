@@ -203,6 +203,21 @@ describe("application web API compatibility", () => {
     release();
     expect(Object.keys(target)).toEqual([]);
   });
+  it("installs the matching search parameter class and keeps the Roku blob fallback", () => {
+    const target: Record<string, unknown> = {};
+    const release = installWebRuntime(undefined, target);
+    const URLImpl = target.URL as typeof URL;
+    const SearchParams = target.URLSearchParams as typeof URLSearchParams;
+    const url = new URLImpl("https://fixture.invalid/?a=1&a=2");
+
+    expect(url.searchParams).toBeInstanceOf(SearchParams);
+    url.searchParams.delete("a", "1");
+    expect(url.search).toBe("?a=2");
+    expect(URLImpl.canParse("/relative")).toBe(false);
+    expect(() => URLImpl.createObjectURL(new Blob())).toThrow("Cannot create URL for blob!");
+    expect(() => URLImpl.revokeObjectURL("blob:fixture")).not.toThrow();
+    release();
+  });
   it("replaces and restores a non-configurable global that a classic script declared", () => {
     // A top-level `function Request` in the channel's script, like the Roku SDK's.
     function Request() {}

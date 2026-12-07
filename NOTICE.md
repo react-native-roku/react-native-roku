@@ -9,6 +9,13 @@ and CLDR data. Their dependency licenses and data notices remain applicable.
 The starter uses Inter through its font dependency. Preserve the font
 distribution notices when redistributing a generated channel with those fonts.
 
+`src/services/vendor/portableURL.mjs` carries the standalone URL parser from
+[`react-native-url-polyfill@4.0.0`](https://github.com/charpeni/react-native-url-polyfill/releases/tag/v4.0.0)
+(`js/URL.js`, upstream commit `4598e480a1c7c1093a4cac24990f5dd43203c7a0`).
+The local copy is formatted for this repository and omits React Native's Blob
+module lookup. The MIT license and Nicolas Charpentier copyright are included
+in the file.
+
 `src/layout/yogaAssembly.mjs` is the asm.js build of Yoga 2.0.1
 (`binaries/asmjs-sync-web.js` from the `yoga-layout@2.0.1` npm package,
 SHA-256 `729e2b35877e419da402bace12a1b1b574bf4b945a68ba3e5f9bc8bbe626e3d1`),

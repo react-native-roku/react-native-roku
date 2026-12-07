@@ -235,8 +235,7 @@ export function overlayRnr(app, root, archive, log = console.log) {
       "--no-package-lock",
       "--no-save",
       "--ignore-scripts",
-      // Peers are not installed for us: rnr's optional peers (react-native-url-polyfill
-      // and others) would pull a whole React Native. Its two real peers are named here.
+      // Install the renderer's React and esbuild peers explicitly. The fixture owns its other peers.
       "--legacy-peer-deps",
       `react@${peers.react}`,
       `esbuild@${peers.esbuild}`,

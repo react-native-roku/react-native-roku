@@ -475,7 +475,6 @@
     "@roku-sdk/solid": "2.19.1",
     "@roku-sdk/tooling": "2.19.1",
     "babel-plugin-react-compiler": "1.0.0",
-    "react-native-url-polyfill": "4.0.0",
     "react-reconciler": "0.33.0",
     "rnr-renderer-react": "npm:react@19.2.8",
     "scheduler": "0.27.0",
