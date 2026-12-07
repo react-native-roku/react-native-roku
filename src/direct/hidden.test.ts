@@ -132,6 +132,77 @@ it("holds a ready bitmap under a hidden screen, then writes it once without acqu
   expect(release).toHaveBeenCalledTimes(1);
 });
 
+it.each([false, true])(
+  "only primes an unchanged independent mask while covered (resize: %s)",
+  async (resize) => {
+    const port = new RecordingSceneGraph();
+    const resolve: Array<(lease: TextRasterLease) => void> = [];
+    const acquirePixels = vi.fn(
+      () => new Promise<TextRasterLease>((accept) => resolve.push(accept)),
+    );
+    const onMaskBitmap = vi.fn();
+    const scene = new DirectScene(port, {
+      viewport: box,
+      text,
+      textRaster: { acquire: vi.fn(), acquirePixels, resumeQueued() {}, dispose() {} },
+    });
+    const root = createDirectReconciler(scene);
+    const render = (hidden: boolean, width: number) =>
+      root.render(
+        screen(
+          hidden,
+          h("maskGroup", {
+            layout: {
+              style: { width, height: 30 },
+              radiusStyle: { borderRadius: 4 },
+              composedMask: true,
+              onMaskBitmap,
+            },
+          }),
+        ),
+      );
+    const lease = {
+      image: { uri: "tmp:/retained-mask", width: 100, height: 30, inset: 0 },
+      release: vi.fn(),
+    };
+    try {
+      render(false, 100);
+      const owner = port.root.children[0];
+      const mask = owner.children[0];
+      render(true, resize ? 90 : 100);
+      port.operations.length = 0;
+      resolve[0](lease);
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      expect(owner.fields.visible).toBe(false);
+      if (resize) {
+        expect(port.operations).toEqual([]);
+        expect(onMaskBitmap).not.toHaveBeenCalled();
+        render(false, 90);
+        expect(mask.fields.maskUri).toBeUndefined();
+        expect(acquirePixels).toHaveBeenCalledTimes(2);
+      } else {
+        expect(port.operations).toEqual([
+          { operation: "set", node: mask.id, field: "maskSize", value: [100, 30] },
+          { operation: "set", node: mask.id, field: "maskUri", value: "tmp:/retained-mask" },
+        ]);
+        expect(onMaskBitmap).toHaveBeenCalledExactlyOnceWith(100, 30);
+        port.operations.length = 0;
+        render(false, 100);
+        expect(
+          port.operations.some(
+            (operation) => operation.operation === "set" && operation.field === "maskUri",
+          ),
+        ).toBe(false);
+        expect(mask.fields.maskUri).toBe("tmp:/retained-mask");
+        expect(acquirePixels).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      root.unmount();
+    }
+    expect(lease.release).toHaveBeenCalledOnce();
+  },
+);
+
 it("moves an existing host across a hidden boundary without leaving it visible at the old parent", () => {
   const port = new RecordingSceneGraph(),
     scene = new DirectScene(port, { viewport: box, text });
