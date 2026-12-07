@@ -9,6 +9,7 @@ import {
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
+  withDecay,
   withDelay,
   withRepeat,
   withSequence,
@@ -218,6 +219,82 @@ describe("SceneGraph JS animation execution", () => {
     cancelAnimation(value);
     expect(clock.callbacks.size).toBe(0);
   });
+  it("keeps a delayed infinite repetition running and delivers its cancellation", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const reached = vi.fn();
+    const completed = vi.fn();
+    value.value = withDelay(
+      20,
+      withRepeat(
+        withTiming(1, { duration: 20, easing: Easing.linear }, reached),
+        -1,
+        true,
+        completed,
+      ),
+    );
+    clock.advance(30);
+    expect(value.value).toBeCloseTo(0.5);
+    clock.advance(40);
+    expect(value.value).toBe(1);
+    clock.advance(50);
+    expect(value.value).toBeCloseTo(0.5);
+    clock.advance(60);
+    expect(value.value).toBe(0);
+    expect(reached.mock.calls).toEqual([
+      [true, 1],
+      [true, 0],
+    ]);
+    expect(completed).not.toHaveBeenCalled();
+    expect(clock.callbacks.size).toBe(1);
+    value.cancel();
+    expect(completed).toHaveBeenCalledExactlyOnceWith(false);
+    expect(clock.callbacks.size).toBe(0);
+  });
+
+  it("finishes all cycles before advancing to the next step of a sequence", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const completed = vi.fn();
+    const final = vi.fn();
+    value.value = withSequence(
+      withTiming(10, { duration: 10 }),
+      withRepeat(withTiming(20, { duration: 20, easing: Easing.linear }), 2, true, completed),
+      withTiming(30, { duration: 20, easing: Easing.linear }, final),
+    );
+    clock.advance(30);
+    expect(value.value).toBe(20);
+    clock.advance(40);
+    expect(value.value).toBe(15);
+    expect(completed).not.toHaveBeenCalled();
+    clock.advance(50);
+    expect(value.value).toBe(10);
+    expect(completed).toHaveBeenCalledExactlyOnceWith(true);
+    clock.advance(60);
+    expect(value.value).toBe(20);
+    clock.advance(70);
+    expect(final).toHaveBeenCalledExactlyOnceWith(true, 30);
+    expect(clock.callbacks.size).toBe(0);
+  });
+
+  it("starts the next sequence step from the value settled by a decay", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const decayed = vi.fn();
+    value.value = withSequence(
+      withDecay({ velocity: 1000, clamp: [0, 10] }, decayed),
+      withTiming(20, { duration: 100, easing: Easing.linear }),
+    );
+    clock.advance(20);
+    expect(decayed).toHaveBeenCalledExactlyOnceWith(true, 10);
+    expect(value.value).toBe(10);
+    clock.advance(70);
+    expect(value.value).toBe(15);
+    clock.advance(120);
+    expect(value.value).toBe(20);
+    expect(clock.callbacks.size).toBe(0);
+  });
+
   it("yields immediate repeats to one frame at a time and keeps cancellation available", () => {
     const clock = new Clock();
     const value = makeMutable(0, clock);

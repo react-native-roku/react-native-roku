@@ -149,50 +149,154 @@ function notifyAnimation<Args extends unknown[]>(
   }
 }
 
-function steps(animation: Animation, initial: Animatable, inherited?: number): Step[] {
-  if (animation.kind === "spring") return [springStep(animation, initial, inherited)];
-  if (animation.kind === "decay") return [decayStep(animation, initial)];
-  if (animation.kind === "timing")
-    return [
-      {
-        duration: animation.duration,
-        sample: (elapsed) =>
-          mix(
-            initial,
-            animation.to,
-            animation.easing(animation.duration ? Math.min(1, elapsed / animation.duration) : 1),
-          ),
-        target: animation.to,
-        finish: animation.callback,
-      },
-    ];
+type AnimationStep = Step & { readonly nextFrame?: boolean };
+type RepeatCallback = (finished: boolean) => void;
+type TimeCursor = { readonly value: Animatable; readonly at: number };
+type Resume = (cursor: TimeCursor, ran: boolean) => ScheduledStep | undefined;
+interface ScheduledStep {
+  readonly step: AnimationStep;
+  advance(at: number): ScheduledStep | undefined;
+}
+
+function validateRepeats(animation: Animation): void {
+  if (animation.kind === "repeat") {
+    if (
+      animation.reverse &&
+      animation.count !== 1 &&
+      animation.animation.kind !== "timing" &&
+      animation.animation.kind !== "spring"
+    )
+      throw new RokuHostError(
+        "C06_ANIMATION_REPEAT",
+        "Reverse repetition requires a timing or spring animation",
+      );
+    validateRepeats(animation.animation);
+  } else if (animation.kind === "delay") {
+    validateRepeats(animation.animation);
+  } else if (animation.kind === "sequence") {
+    for (const child of animation.animations) validateRepeats(child);
+  }
+}
+
+function cancelUnstarted(animation: Animation, value: Animatable): void {
   if (animation.kind === "delay") {
-    const inner = steps(animation.animation, initial, inherited);
-    return [
+    cancelUnstarted(animation.animation, value);
+  } else if (animation.kind === "sequence") {
+    if (animation.animations.length) cancelUnstarted(animation.animations[0], value);
+  } else if (animation.kind === "repeat") {
+    cancelUnstarted(animation.animation, value);
+    notifyAnimation(animation.callback, false);
+  } else {
+    notifyAnimation(animation.callback, false, value);
+  }
+}
+
+function hold(value: Animatable, duration = 0): Step {
+  return { duration, sample: () => value, target: value };
+}
+
+function scheduleStep(step: AnimationStep, resume: Resume): ScheduledStep {
+  return { step, advance: (at) => resume({ value: step.target, at }, true) };
+}
+
+/** Build only the active stage. Its continuation supplies the settled value and
+ * time to the following stage, including across nested repeats and sequences. */
+function scheduleAnimation(
+  animation: Animation,
+  cursor: TimeCursor,
+  repeats: RepeatCallback[],
+  resume: Resume,
+  inherited?: number,
+): ScheduledStep | undefined {
+  const initial = cursor.value;
+  if (animation.kind === "sequence") {
+    let index = 0;
+    let ranAny = false;
+    const next: Resume = (current, ran) => {
+      ranAny ||= ran;
+      const child = animation.animations[index++];
+      return child ? scheduleAnimation(child, current, repeats, next) : resume(current, ranAny);
+    };
+    return next(cursor, false);
+  }
+  if (animation.kind === "delay") {
+    return scheduleStep(
       {
-        duration: animation.duration,
-        sample: () => initial,
-        target: initial,
-        // Stopping during the wait still tells the animation that follows.
+        ...hold(initial, animation.duration),
         finish: (finished, value) => {
-          if (!finished) return inner[0]?.finish?.(false, value);
+          if (!finished) cancelUnstarted(animation.animation, value);
         },
       },
-      ...inner,
-    ];
+      (current) =>
+        scheduleAnimation(
+          animation.animation,
+          current,
+          repeats,
+          (end) => resume(end, true),
+          inherited,
+        ),
+    );
   }
-  if (animation.kind === "sequence") {
-    const result: Step[] = [];
-    let current = initial;
-    for (const child of animation.animations) {
-      const next = steps(child, current);
-      result.push(...next);
-      if (next.length) current = next[next.length - 1].target;
-    }
-    return result;
+  if (animation.kind === "repeat") {
+    const callback = animation.callback;
+    if (callback) repeats.push(callback);
+    let iteration = 0;
+    let next = animation.animation;
+    const cycle = (start: TimeCursor): ScheduledStep | undefined =>
+      scheduleAnimation(next, start, repeats, (end, ran) => {
+        iteration++;
+        if (!ran || (animation.count > 0 && iteration >= animation.count)) {
+          if (!callback) return resume(end, ran);
+          repeats.pop();
+          return scheduleStep(
+            { ...hold(end.value), finish: (finished) => notifyAnimation(callback, finished) },
+            (current) => resume(current, ran),
+          );
+        }
+        const again = (current: TimeCursor) => {
+          if (current.at !== start.at) return cycle(current);
+          return scheduleStep(
+            {
+              ...hold(current.value),
+              nextFrame: true,
+              finish: (finished, value) => {
+                if (!finished) cancelUnstarted(next, value);
+              },
+            },
+            cycle,
+          );
+        };
+        if (!animation.reverse) return scheduleStep(hold(initial), again);
+        if (animation.animation.kind === "timing")
+          next = { ...animation.animation, to: iteration % 2 ? initial : animation.animation.to };
+        else if (animation.animation.kind === "spring")
+          next = {
+            ...animation.animation,
+            to: iteration % 2 ? (initial as number) : animation.animation.to,
+          };
+        return again(end);
+      });
+    return cycle(cursor);
   }
-  // Repetitions are expanded one cycle at a time by the runner, keeping infinite loops bounded.
-  return steps(animation.animation, initial);
+  const step: Step =
+    animation.kind === "spring"
+      ? springStep(animation, initial, inherited)
+      : animation.kind === "decay"
+        ? decayStep(animation, initial)
+        : {
+            duration: animation.duration,
+            sample: (elapsed) =>
+              mix(
+                initial,
+                animation.to,
+                animation.easing(
+                  animation.duration ? Math.min(1, elapsed / animation.duration) : 1,
+                ),
+              ),
+            target: animation.to,
+            finish: animation.callback,
+          };
+  return scheduleStep(step, resume);
 }
 export function makeMutable<T>(
   initial: T,
@@ -226,17 +330,7 @@ export function makeMutable<T>(
     },
     set value(value: T | Animation) {
       const animating = isAnimation(value);
-      const repeat = animating && value.kind === "repeat" ? value : undefined;
-      if (
-        repeat?.reverse &&
-        repeat.count !== 1 &&
-        repeat.animation.kind !== "timing" &&
-        repeat.animation.kind !== "spring"
-      )
-        throw new RokuHostError(
-          "C06_ANIMATION_REPEAT",
-          "Reverse repetition requires a timing or spring animation",
-        );
+      if (animating) validateRepeats(value);
       const request = ++generation;
       // A spring that replaces a running spring keeps its speed.
       const inherited = animating && value.kind === "spring" ? liveVelocity?.() : undefined;
@@ -256,25 +350,25 @@ export function makeMutable<T>(
           "C06_ANIMATION_VALUE",
           "Animated values must be numbers, compatible unit strings, or colors",
         );
-      const initialValue = current as Animatable;
-      let plan = steps(value, initialValue, inherited),
-        index = 0,
-        cycle = 0,
-        start = clock.now(),
-        cycleStart = start,
+      const repeats: RepeatCallback[] = [];
+      let start = clock.now();
+      let scheduled = scheduleAnimation(
+        value,
+        { value: current as Animatable, at: start },
+        repeats,
+        () => undefined,
+        inherited,
+      );
+      let deferred: AnimationStep | undefined,
         frame: unknown,
         canceled = false;
-      if (!plan.length) {
-        notifyAnimation(repeat?.callback, true);
-        return;
-      }
-      const originalTarget = plan[plan.length - 1].target;
+      if (!scheduled) return;
       const stop = () => {
         if (canceled) return;
         canceled = true;
         if (frame != null) clock.cancel(frame);
-        notifyAnimation(plan[index]?.finish, false, current as Animatable);
-        notifyAnimation(repeat?.callback, false);
+        notifyAnimation(scheduled?.step.finish, false, current as Animatable);
+        for (const callback of repeats.splice(0).reverse()) notifyAnimation(callback, false);
       };
       cancelRun = stop;
       const tick = () => {
@@ -282,58 +376,33 @@ export function makeMutable<T>(
         const now = clock.now();
         // A blocked JS turn catches up to time rather than stretching the animation indefinitely.
         let transitions = 0;
-        for (;;) {
-          while (
-            index < plan.length &&
-            (plan[index].settled || now - start >= plan[index].duration)
-          ) {
-            const step = plan[index++];
-            publish(step.target as T);
-            notifyAnimation(step.finish, true, step.target);
+        while (scheduled) {
+          const { step, advance } = scheduled;
+          if (step.nextFrame && step !== deferred) {
+            degraded(
+              "C06_ANIMATION_LOOP",
+              "An immediate animation repeat advances one cycle per frame.",
+            );
+            deferred = step;
+            start = now;
+            frame = clock.request(tick);
+            return;
+          }
+          if (step.settled || now - start >= step.duration) {
+            const finished = step;
+            scheduled = undefined;
+            publish(finished.target as T);
+            notifyAnimation(finished.finish, true, finished.target);
             if (canceled) return;
-            start = Number.isFinite(step.duration) ? start + step.duration : now;
-            if (
-              index === plan.length &&
-              repeat &&
-              (++cycle, repeat.count <= 0 || cycle < repeat.count)
-            ) {
-              let next = repeat.animation;
-              if (repeat.reverse) {
-                const target = cycle % 2 === 1 ? initialValue : originalTarget;
-                if (next.kind === "timing") next = { ...next, to: target };
-                // A spring always has a numeric origin and target.
-                else if (next.kind === "spring") next = { ...next, to: target as number };
-              } else {
-                publish(initialValue as T);
-              }
-              if (canceled) return;
-              plan = steps(next, current as Animatable);
-              index = 0;
-              if (start === cycleStart) {
-                degraded(
-                  "C06_ANIMATION_LOOP",
-                  "An immediate animation repeat advances one cycle per frame.",
-                );
-                start = cycleStart = now;
-                frame = clock.request(tick);
-                return;
-              }
-              cycleStart = start;
-            }
-            if (++transitions >= 10_000 && index < plan.length) {
+            start = Number.isFinite(finished.duration) ? start + finished.duration : now;
+            scheduled = advance(start);
+            if (++transitions >= 10_000 && scheduled) {
               frame = clock.request(tick);
               return;
             }
+            continue;
           }
-          if (index === plan.length) {
-            canceled = true;
-            cancelRun = undefined;
-            liveVelocity = undefined;
-            notifyAnimation(repeat?.callback, true);
-            return;
-          }
-          const step = plan[index],
-            sample = step.sample(now - start) as T;
+          const sample = step.sample(now - start) as T;
           // A user easing function can replace/cancel this request while sampled.
           if (canceled || request !== generation) return;
           liveVelocity = step.velocity;
@@ -342,6 +411,9 @@ export function makeMutable<T>(
           if (!canceled) frame = clock.request(tick);
           return;
         }
+        canceled = true;
+        cancelRun = undefined;
+        liveVelocity = undefined;
       };
       tick();
     },
