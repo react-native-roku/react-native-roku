@@ -121,6 +121,39 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
   expect(scene.listenerCount).toBe(0);
 });
 
+it("splits extra line height around one nested styled run without moving its layout box", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 300 },
+    text,
+    packagedFontMetrics: { normal: face },
+  });
+  try {
+    for (const [lineHeight, offset] of [
+      [28, 4],
+      [20, 0],
+      [16, 0],
+    ]) {
+      root.render(
+        createElement(
+          Text,
+          { style: { width: 140, fontFamily: "normal", fontSize: 20, lineHeight } },
+          createElement(Text, { style: { color: "red" } }, "src/app.tsx"),
+        ),
+      );
+      await root.whenCommitted();
+      const line = scene.root.children[0].children[0];
+      expect(line.fields).toMatchObject({
+        translation: [0, offset],
+        height: Math.max(20, lineHeight),
+        text: "<s0>src/app.tsx</s0>",
+      });
+    }
+  } finally {
+    root.unmount();
+  }
+});
+
 it("retains styled ellipsis, explicit blank lines and cleans derived lines with an ancestor", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, { viewport: { width: 300, height: 300 }, text });
