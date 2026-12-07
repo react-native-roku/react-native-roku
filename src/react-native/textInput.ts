@@ -17,6 +17,7 @@ import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
+import { flattenStyle } from "./styleSheet";
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -28,6 +29,7 @@ export interface NativeTextInputProps extends NativeTextProps {
   readonly onEndEditing?: (event: { nativeEvent: { text: string } }) => void;
   readonly placeholder?: string;
   readonly placeholderTextColor?: string;
+  readonly textAlign?: "left" | "right" | "center" | "start" | "end";
   readonly secureTextEntry?: boolean;
   readonly multiline?: boolean;
   readonly allowFontScaling?: boolean;
@@ -437,6 +439,21 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     };
   }, []);
   const display = value || props.placeholder || "";
+  let alignment: "left" | "right" | "center" | undefined;
+  switch (props.textAlign) {
+    case "left":
+    case "right":
+    case "center":
+      alignment = props.textAlign;
+      break;
+    case "start":
+    case "end": {
+      const style = flattenStyle(props.style);
+      const rightToLeft = (style?.writingDirection ?? style?.direction) === "rtl";
+      alignment = rightToLeft === (props.textAlign === "start") ? "right" : "left";
+      break;
+    }
+  }
   return createElement(
     Text,
     {
@@ -454,6 +471,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       numberOfLines: props.multiline ? 0 : 1,
       style: [
         props.style,
+        alignment && { textAlign: alignment },
         !value && props.placeholderTextColor ? { color: props.placeholderTextColor } : undefined,
       ],
     },

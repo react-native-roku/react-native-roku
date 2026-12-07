@@ -2621,6 +2621,7 @@
             "showSoftInputOnFocus",
             "style",
             "testID",
+            "textAlign",
             "value"
           ],
           "openProps": false,
@@ -10195,6 +10196,7 @@
             "showSoftInputOnFocus",
             "style",
             "testID",
+            "textAlign",
             "value"
           ],
           "openProps": false,

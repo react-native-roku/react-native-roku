@@ -2,7 +2,7 @@ import { NativeInput } from "./NativeInput";
 import { createElement, createRef } from "react";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { expect, it } from "vitest";
-import { TextInput, type NativeTextInputHandle } from "./textInput";
+import { TextInput, type NativeTextInputHandle, type NativeTextInputProps } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
@@ -46,6 +46,39 @@ it("updates an imperative read-only clock label and masks secure values", async 
 });
 
 const warnings = developmentWarnings();
+
+it("resolves TextInput alignment for the placeholder and entered text in either direction", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 120 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 8 }) },
+  });
+  const render = async (props: NativeTextInputProps, shown: string) => {
+    root.render(createElement(TextInput, { ...props, placeholder: "Search" }));
+    await root.whenCommitted();
+    return [...scene.nodes.values()].find((node) => node.fields.text === shown)?.fields.horizAlign;
+  };
+  try {
+    expect(await render({ textAlign: "start", style: { direction: "ltr" } }, "Search")).toBe(
+      "left",
+    );
+    expect(
+      await render({ textAlign: "end", style: { direction: "ltr" }, value: "Title" }, "Title"),
+    ).toBe("right");
+    expect(
+      await render({ textAlign: "end", style: { direction: "rtl" }, value: "Title" }, "Title"),
+    ).toBe("left");
+    expect(await render({ textAlign: "start", style: { writingDirection: "rtl" } }, "Search")).toBe(
+      "right",
+    );
+    expect(await render({ textAlign: "right", style: { textAlign: "center" } }, "Search")).toBe(
+      "right",
+    );
+    expect(await render({ style: { textAlign: "center" } }, "Search")).toBe("center");
+  } finally {
+    root.unmount();
+  }
+});
 
 it("retains the native editor and accepted text through notification callback faults", async () => {
   const scene = new RecordingSceneGraph();
@@ -387,7 +420,6 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
     scrollEnabled: false,
     selection: { start: 1, end: 2 },
     submitBehavior: "newline",
-    textAlign: "right",
   };
   async function run(props: Record<string, unknown>) {
     root.render(

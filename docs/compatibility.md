@@ -1611,6 +1611,9 @@ Select on it opens the keyboard, and `autoFocus` gives it focus when it mounts
 (without opening the keyboard). `editable={false}` keeps it out of focus. Its
 default accessibility role is `text`. `onChange` receives
 `{ nativeEvent: { text, eventCount, target } }` with every `onChangeText`.
+The field display applies `textAlign` to the value and the placeholder.
+`start` and `end` follow an explicit `style.writingDirection` or `style.direction`
+on the input and default to left-to-right.
 
 `TextInput.focus()` uses the mounted host's optional `textEntry` port, or
 `DeviceServices.textEntry` when a separate port is not supplied. The SDK host opens Roku's
