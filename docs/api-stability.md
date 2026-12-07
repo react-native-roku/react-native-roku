@@ -165,9 +165,9 @@ would find declaration files instead of code.
 
 ## Dependencies
 
-`react` and `esbuild` are peer dependencies with ranges that start at the tested
-versions: React `~19.2.8` (the bundled reconciler pairs with React 19.2) and
-esbuild `^0.28.1`. esbuild is optional for applications that only use the Metro
+The React peer accepts `~19.2.0`, including the React 19.2.3 used by React Native
+0.86 templates. The renderer's pinned and tested React version is 19.2.8.
+The esbuild peer accepts `^0.28.1`. esbuild is optional for applications that only use the Metro
 integration; the CLI and `rokuPlugin` need it. `pnpm run doctor` accepts any
 version in those ranges and names the tested version when yours differs.
 

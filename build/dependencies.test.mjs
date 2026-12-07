@@ -29,11 +29,11 @@ test("reviewed ranges accept compatible versions only", () => {
     assert.equal(acceptsVersion(range, version), expected, `${range} ${version}`);
 });
 
-test("peers use ranges anchored at the tested cohort and runtime types stay dev-only", () => {
+test("peers accept the React minor and compatible esbuild patches and runtime types stay dev-only", () => {
   const { dependencies, devDependencies, peerDependencies, peerDependenciesMeta } = manifest();
   assert.deepEqual(peerDependencies, {
     esbuild: `^${toolchain.packages.esbuild}`,
-    react: `~${toolchain.packages.react}`,
+    react: "~19.2.0",
   });
   assert.equal(peerDependenciesMeta.esbuild.optional, true);
   assert.equal(devDependencies.react, toolchain.packages.react);
@@ -93,10 +93,12 @@ test("build warnings use the React installed by each app and accept reviewed pat
     mkdirSync(directory, { recursive: true });
     const set = (version) =>
       writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name: "react", version }));
+    set("19.2.3");
+    assert.equal(appReactWarning(root), null);
     set("19.2.12");
     assert.equal(appReactWarning(root), null);
     set("19.3.0");
-    assert.match(appReactWarning(root), /React 19\.3\.0.*react-reconciler 0\.33\.0.*~19\.2\.8/);
+    assert.match(appReactWarning(root), /React 19\.3\.0.*react-reconciler 0\.33\.0.*~19\.2\.0/);
     assert.equal(appReactWarning(root, true), null);
   } finally {
     rmSync(root, { recursive: true, force: true });

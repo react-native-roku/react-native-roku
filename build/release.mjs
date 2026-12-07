@@ -52,8 +52,8 @@ export function inspectPublicApi(root) {
       if (failure) failures.push(failure);
     }
   }
-  // Installed and tested versions are exact. Peer ranges start at the tested
-  // version so applications can take compatible patches without a new release.
+  // Development stays on the tested cohort. React's peer admits the supported
+  // minor so existing React Native apps can keep their React patch version.
   for (const group of ["dependencies", "devDependencies", "peerDependencies"])
     for (const [name, version] of Object.entries(manifest[group] ?? {})) {
       const expected =
@@ -63,9 +63,13 @@ export function inspectPublicApi(root) {
       if (group !== "peerDependencies" && version !== expected)
         failures.push(`Upgrade coordinated cohort ${name}: expected ${expected}, found ${version}`);
       if (group !== "peerDependencies") continue;
-      if (![`~${expected}`, `^${expected}`].includes(version) || !acceptsVersion(version, expected))
+      const ranges =
+        name === "react"
+          ? [`~${expected.replace(/\.\d+$/, ".0")}`]
+          : [`~${expected}`, `^${expected}`];
+      if (!ranges.includes(version) || !acceptsVersion(version, expected))
         failures.push(
-          `Anchor peer range ${name} at the coordinated cohort: expected ~${expected} or ^${expected}, found ${version}`,
+          `Anchor peer range ${name} at the coordinated cohort: expected ${ranges.join(" or ")}, found ${version}`,
         );
       if (manifest.devDependencies?.[name] !== expected)
         failures.push(`Test peer ${name} with the coordinated cohort version ${expected}`);
