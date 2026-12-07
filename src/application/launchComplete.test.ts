@@ -14,6 +14,13 @@ import {
 import { launchDialogRef } from "./AppRegistry";
 
 const beginLaunchDialog = () => launchDialogRef()?.({});
+function commitBarrier() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -137,7 +144,7 @@ it("clears the splash warning while an interactive startup dialog is still visib
 it("ignores old dialog cleanup and late native commits after a host closes", async () => {
   const retire = beginLaunch();
   const dismiss = beginLaunchDialog();
-  const commit = Promise.withResolvers<void>();
+  const commit = commitBarrier();
   const whenCommitted = vi.fn(() => commit.promise);
   const previous = vi.fn();
   launchCommitted(() => previous("AppLaunchComplete"), {
@@ -165,8 +172,8 @@ it("ignores old dialog cleanup and late native commits after a host closes", asy
 it("waits for the latest native commit when another dialog replaces a closing one", async () => {
   beginLaunch();
   const dismiss = beginLaunchDialog();
-  const earlier = Promise.withResolvers<void>(),
-    later = Promise.withResolvers<void>();
+  const earlier = commitBarrier(),
+    later = commitBarrier();
   const whenCommitted = vi.fn(() => later.promise).mockReturnValueOnce(earlier.promise);
   const signal = vi.fn();
   launchCommitted(() => signal("AppLaunchComplete"), {

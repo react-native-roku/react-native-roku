@@ -416,22 +416,27 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
 });
 
 it("brackets a startup dialog by native commits and leaves later profile switches alone", async () => {
-  const first = Promise.withResolvers<void>();
-  const home = Promise.withResolvers<void>();
-  const whenCommitted = vi.fn(() => first.promise);
+  let commitFirst!: () => void, commitHome!: () => void;
+  const first = new Promise<void>((resolve) => {
+    commitFirst = resolve;
+  });
+  const home = new Promise<void>((resolve) => {
+    commitHome = resolve;
+  });
+  const whenCommitted = vi.fn(() => first);
   let dismiss: (() => void) | undefined;
   const state = boot(whenCommitted, { onMount: () => (dismiss = launchDialogRef()?.({})) });
   await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
-  first.resolve();
+  commitFirst();
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
-  whenCommitted.mockReturnValue(home.promise);
+  whenCommitted.mockReturnValue(home);
   dismiss?.();
   dismiss?.();
   await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledTimes(2));
   expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
-  home.resolve();
+  commitHome();
   await vi.waitFor(() =>
     expect(beacon.signal.mock.calls).toEqual([
       ["AppDialogInitiate"],
