@@ -3,19 +3,22 @@ import "@formatjs/intl-getcanonicallocales/polyfill.js";
 import "@formatjs/intl-locale/polyfill.js";
 import "@formatjs/intl-pluralrules/polyfill.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
-import "./vendor/intlEnglish/numberFormat.js";
-import "./vendor/intlEnglish/numberFormatEnglish.js";
-import "./vendor/intlEnglish/dateTimeFormat.js";
 import { shouldPolyfill as shouldPolyfillCollator } from "@formatjs/intl-collator/should-polyfill.js";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { addTimeZoneDataLazily } from "./intlTimeZoneData";
 
-// Upstream locale modules decode data before checking native support. Load
-// those tables only when the selected formatter needs them.
-const dateTimeFormat = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
-  readonly __addLocaleData?: unknown;
-};
-if (typeof dateTimeFormat.__addLocaleData === "function") {
+function acceptsLocaleData(formatter: object | undefined): boolean {
+  const constructor = formatter as { readonly __addLocaleData?: unknown } | undefined;
+  return typeof constructor?.__addLocaleData === "function";
+}
+
+// Reuse an app's FormatJS constructor so registering English keeps its existing locales.
+if (!acceptsLocaleData(Intl.NumberFormat)) require("./vendor/intlEnglish/numberFormat.js");
+require("./vendor/intlEnglish/numberFormatEnglish.js");
+if (!acceptsLocaleData(Intl.DateTimeFormat)) require("./vendor/intlEnglish/dateTimeFormat.js");
+
+// Upstream date locale modules decode data before checking native support.
+if (acceptsLocaleData(Intl.DateTimeFormat)) {
   require("./vendor/intlEnglish/dateTimeFormatEnglish.js");
   addTimeZoneDataLazily(() => require("./vendor/intlEnglish/goldenTimeZones.js"));
 }

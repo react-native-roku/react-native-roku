@@ -742,6 +742,8 @@ try {
     installed.runtimeInputs().filter((file) => file.path !== "package.json"),
     implementation,
   );
+  // The evidence copies already hold the generated SDK projects.
+  rmSync(resolve(consumer, ".roku"), { recursive: true, force: true });
   report.status = "passed";
 } catch (error) {
   report.status = "failed";

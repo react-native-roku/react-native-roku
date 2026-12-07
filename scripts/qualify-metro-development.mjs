@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -161,6 +169,8 @@ try {
     installed.runtimeInputs().filter((file) => file.path !== "package.json"),
     implementation,
   );
+  // The evidence copies already hold the generated SDK projects.
+  rmSync(resolve(consumer, ".roku"), { recursive: true, force: true });
   report.status = "passed";
 } catch (error) {
   report.status = "failed";
