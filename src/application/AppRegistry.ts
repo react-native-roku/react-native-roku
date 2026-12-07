@@ -7,6 +7,12 @@ type Runnable = (parameters: Props, displayMode?: number) => void;
 type Registered = Runnable & { componentProvider?: Provider };
 const applications = new Map<string, Registered>();
 const sections = new Set<string>();
+
+/** Returns the SDK host's ref for an interactive startup dialog. */
+export function launchDialogRef() {
+  return globalThis.__rnrLaunchComplete?.startDialog;
+}
+
 let instrument: (provider: Provider) => ComponentType<Props> = (provider) => provider();
 let wrapper: ((parameters: Props) => ComponentType<Props> | null) | undefined;
 const invalidRoot = (): never => {
@@ -15,6 +21,9 @@ const invalidRoot = (): never => {
     "Use the mounted Roku host to create, change or retire a registered component root.",
   );
 };
+function missingApp(key: string): never {
+  throw new RokuHostError("R01_APP_REGISTRY", `Application ${key} has not been registered`);
+}
 function registerRunnable(key: string, run: Registered) {
   if (!key.trim() || typeof run !== "function")
     throw new RokuHostError("R01_APP_REGISTRY", "An application needs a name and runnable.");
@@ -73,8 +82,7 @@ export const AppRegistry = Object.freeze({
   },
   runApplication(key: string, parameters: Props, displayMode?: number) {
     const run = applications.get(key);
-    if (!run)
-      throw new RokuHostError("R01_APP_REGISTRY", `Application ${key} has not been registered`);
+    if (!run) missingApp(key);
     run(parameters, displayMode);
   },
   registerHeadlessTask: (_key: string, _provider: unknown) => background(),
@@ -105,8 +113,7 @@ export function registeredApplication(
   initialProps: Record<string, unknown> = {},
 ): ReactElement {
   const provider = applications.get(key)?.componentProvider;
-  if (!provider)
-    throw new RokuHostError("R01_APP_REGISTRY", `Application ${key} has not been registered`);
+  if (!provider) missingApp(key);
   const element = createElement(instrument(provider), initialProps);
   const Wrapper = wrapper?.({ initialProps });
   return Wrapper ? createElement(Wrapper, initialProps, element) : element;

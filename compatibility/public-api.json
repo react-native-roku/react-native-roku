@@ -535,7 +535,7 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "Registered application lookup for custom launchers."
+      "summary": "Application registration, lookup, and interactive startup dialog beacons."
     },
     "./application": {
       "stability": "stable",
