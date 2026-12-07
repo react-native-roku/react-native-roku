@@ -137,11 +137,14 @@ npm run roku:doctor
 ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
 ```
 
-`add` writes `roku.config.json` for your `AppRegistry` entry, adds the Roku
-packages and the `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
-scripts, and ignores the build output. It installs nothing and changes nothing
-else. `roku:run` builds the channel, sideloads it and launches it;
-`roku:dev` opens a browser preview that reloads as you edit.
+The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
+for the install and scripts. Yarn projects need the `node-modules` linker.
+
+`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
+`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
+installation to you. `npm run roku:build` writes the channel ZIP without a
+device. `roku:run` builds, sideloads and launches the channel, and `roku:dev`
+opens a browser preview that reloads as you edit.
 
 What to expect when you port an app:
 
