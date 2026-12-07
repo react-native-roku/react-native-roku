@@ -4,6 +4,8 @@
 
 ## [0.86.1]
 
+- Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
+
 - Show empty list content while FlatList data or SectionList sections are loading.
 
 - Keep the next FlatList row ready in the same update as a remote focus move.

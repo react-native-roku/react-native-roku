@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku: 104 of 104 core APIs classified (4 supported, 83 partial, 15 no-op, 2 throw a clear error), 26 of 64 libraries verified on a Roku Ultra (Roku OS 16). Library status: 1 works, 48 work with limits, 13 are partly unavailable, 2 are unavailable. [See what works](#what-works-on-a-roku).
+Runs React Native 0.86 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 104 core React Native APIs work, most with limits; 15 are accepted and do nothing, and 2 throw a clear error. 49 of 64 covered libraries work, most with limits. 26 of the 64 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -30,12 +30,13 @@ default uses the React version installed by the app.
 Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.86 status ledger (`compatibility/react-native/0.86/status.json`); `pnpm compat:docs` rewrites it.
 
 - **React Native** 0.86.2, with the TV additions of react-native-tvos 0.86.2-0.
-- **On a Roku** means it ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). Everything else has host tests only; no other device or firmware has been tested.
+- **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). The other libraries have host tests only.
+- **Test apps:** 13 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
 
 **Core React Native APIs: 104 exports**
 
 ```text
-supported    █░░░░░░░░░░░░░░░░░░░    4
+supported    █░░░░░░░░░░░░░░░░░░░    4  works, no known limits
 partial      ████████████████░░░░   83  works, with limits
 no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
 unsupported  █░░░░░░░░░░░░░░░░░░░    2  throws a clear error when used
@@ -58,7 +59,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 83 partial, 15 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 | `@d11/react-native-fast-image`                            | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@nozbe/watermelondb/adapters/sqlite`                     | 0.28.0  | unavailable        | 1 unsupported                                    | pending (host tests only)                                                                                                            |
-| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 11 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-clipboard/clipboard`                       | 1.17.1  | works, with limits | 1 supported, 1 partial                           | pending (host tests only)                                                                                                            |
 | `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-community/slider`                          | 5.2.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
@@ -223,7 +224,8 @@ camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
 ## What has been tested
 
 The [compatibility matrix](docs/compatibility.md) lists supported React Native
-APIs and platform differences. Device testing so far is on one device, a Roku
+APIs and platform differences. The open-source test apps run on a Roku Ultra and
+a Roku Streaming Stick. Most other device testing so far is on a Roku
 Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
 text, and Back and exit, including an hour-long, 14,400-input navigation soak
 with flat memory, HLS and MP4 video, a React Navigation stack, and typing
@@ -231,8 +233,8 @@ through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
 FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
 gradient drawing; 26 modules have a device record for 1.0.0-rc.5. Audio playback, Expo Router and
-most of Reanimated have only host tests. Lower-tier hardware, longer sessions
-and spoken screen-reader output are not yet tested.
+most of Reanimated have only host tests. Roku Express models,
+hours of video playback and spoken screen-reader output are not yet tested.
 [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
 did not.
 
