@@ -101,6 +101,28 @@ it("retains TV activation when opacity and touch/accessibility presentation chan
   expect(scene.listenerCount).toBe(0);
 });
 
+it("keeps physical padding when an authored logical padding is auto", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 240, height: 140 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  try {
+    root.render(
+      createElement(
+        View,
+        { style: { width: 200, height: 120, paddingHorizontal: 12, paddingInline: "auto" } },
+        createElement(View, { nativeID: "logical-auto-box", style: { flex: 1 } }),
+      ),
+    );
+    await root.whenCommitted();
+    const child = [...scene.nodes.values()].find((node) => node.fields.id === "logical-auto-box");
+    expect(child?.fields.translation).toEqual([12, 0]);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("applies logical margin and padding shorthands and keeps physical side precedence", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {

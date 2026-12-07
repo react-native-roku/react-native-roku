@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "./flexLayout";
 
 const aliases = [
@@ -27,7 +28,16 @@ export function resolveYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
     for (const [logical, edge, onlyIfUnset] of aliases) {
       const value = style[family + logical];
       const target = family + edge;
-      if (value != null && (!onlyIfUnset || style[target] == null)) resolved[target] = value;
+      if (value == null || (onlyIfUnset && style[target] != null)) continue;
+      if (value === "auto" && family === "padding") {
+        warnOnce(
+          "logical-padding-auto",
+          "C03_LAYOUT_VALUE",
+          "Logical padding cannot use auto. The remaining padding styles still apply.",
+        );
+        continue;
+      }
+      resolved[target] = value;
     }
   }
   return resolved;

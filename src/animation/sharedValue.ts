@@ -158,24 +158,13 @@ interface ScheduledStep {
   advance(at: number): ScheduledStep | undefined;
 }
 
-function validateRepeats(animation: Animation): void {
-  if (animation.kind === "repeat") {
-    if (
-      animation.reverse &&
-      animation.count !== 1 &&
-      animation.animation.kind !== "timing" &&
-      animation.animation.kind !== "spring"
-    )
-      throw new RokuHostError(
-        "C06_ANIMATION_REPEAT",
-        "Reverse repetition requires a timing or spring animation",
-      );
-    validateRepeats(animation.animation);
-  } else if (animation.kind === "delay") {
-    validateRepeats(animation.animation);
-  } else if (animation.kind === "sequence") {
-    for (const child of animation.animations) validateRepeats(child);
-  }
+function cannotReverse(animation: Extract<Animation, { kind: "repeat" }>): boolean {
+  return (
+    animation.reverse &&
+    animation.count !== 1 &&
+    animation.animation.kind !== "timing" &&
+    animation.animation.kind !== "spring"
+  );
 }
 
 function cancelUnstarted(animation: Animation, value: Animatable): void {
@@ -238,6 +227,13 @@ function scheduleAnimation(
     );
   }
   if (animation.kind === "repeat") {
+    const count = cannotReverse(animation) ? 1 : animation.count;
+    if (count !== animation.count)
+      warnOnce(
+        "nested-reverse-repeat",
+        "C06_ANIMATION_REPEAT",
+        "Roku cannot reverse this nested animation. It runs one forward pass.",
+      );
     const callback = animation.callback;
     if (callback) repeats.push(callback);
     let iteration = 0;
@@ -245,7 +241,7 @@ function scheduleAnimation(
     const cycle = (start: TimeCursor): ScheduledStep | undefined =>
       scheduleAnimation(next, start, repeats, (end, ran) => {
         iteration++;
-        if (!ran || (animation.count > 0 && iteration >= animation.count)) {
+        if (!ran || (count > 0 && iteration >= count)) {
           if (!callback) return resume(end, ran);
           repeats.pop();
           return scheduleStep(
@@ -330,7 +326,11 @@ export function makeMutable<T>(
     },
     set value(value: T | Animation) {
       const animating = isAnimation(value);
-      if (animating) validateRepeats(value);
+      if (animating && value.kind === "repeat" && cannotReverse(value))
+        throw new RokuHostError(
+          "C06_ANIMATION_REPEAT",
+          "Reverse repetition requires a timing or spring animation",
+        );
       const request = ++generation;
       // A spring that replaces a running spring keeps its speed.
       const inherited = animating && value.kind === "spring" ? liveVelocity?.() : undefined;

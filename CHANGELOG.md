@@ -14,6 +14,8 @@
 
 - Keep fetch response getters readable when firmware omits redirect details.
 
+- Preserve forward playback for delayed reverse repeats of composed animations and ignore auto logical padding.
+
 - Keep the TextInput keyboard usable with zero or oversized text limits.
 
 - Use the renderer’s React 19.3.0 when an app resolves an incompatible React

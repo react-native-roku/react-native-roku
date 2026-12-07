@@ -362,6 +362,27 @@ describe("SceneGraph JS animation execution", () => {
     expect(value.value).toBe(1);
     expect(clock.callbacks.size).toBe(0);
   });
+
+  it("keeps the forward animation when a delayed reverse repeat wraps a sequence", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    value.value = withDelay(
+      20,
+      withRepeat(
+        withSequence(
+          withTiming(8, { duration: 10, easing: Easing.linear }),
+          withTiming(2, { duration: 10, easing: Easing.linear }),
+        ),
+        2,
+        true,
+      ),
+    );
+    clock.advance(30);
+    expect(value.value).toBe(8);
+    clock.advance(60);
+    expect(value.value).toBe(2);
+    expect(clock.callbacks.size).toBe(0);
+  });
   it("tells the delayed animation it was canceled while it was still waiting", () => {
     const clock = new Clock(),
       value = makeMutable(0, clock),

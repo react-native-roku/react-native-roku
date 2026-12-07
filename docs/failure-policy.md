@@ -120,16 +120,16 @@ The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts in
 
 ### Layout and transforms
 
-| Code                   | Decision | Reason or fallback                                                                                                                                                                            |
-| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                                   |
-| `C03_LAYOUT_VALUE`     | KEEP     | Layout values Yoga rejects (`auto` where it is not allowed, non-finite sizes, unimplemented values). `src/layout/flexLayout.ts` is being changed by another agent; revisit after that merges. |
-| `C03_GAP`              | DEGRADE  | Negative and percentage values for `gap`, `rowGap` and `columnGap` use 0. The bundled Yoga supports point gutters.                                                                            |
-| `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                                      |
-| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                            |
-| `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply.         |
-| `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                                       |
-| `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                                   |
+| Code                   | Decision | Reason or fallback                                                                                                                                                                    |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                           |
+| `C03_LAYOUT_VALUE`     | KEEP     | Invalid layout values fail validation. Auto logical padding warns and leaves other padding styles in effect.                                                                          |
+| `C03_GAP`              | DEGRADE  | Negative and percentage values for `gap`, `rowGap` and `columnGap` use 0. The bundled Yoga supports point gutters.                                                                    |
+| `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                              |
+| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                    |
+| `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply. |
+| `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                               |
+| `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                           |
 
 ### Appearance: borders, surfaces, colors, gradients
 
@@ -263,7 +263,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C06_ANIMATION_CONFIG` | KEEP     | Invalid animation configuration is an invalid argument.                                                                                                                                 |
 | `C06_ANIMATION_CYCLE`  | KEEP     | A derived value that depends on itself never settles.                                                                                                                                   |
 | `C06_ANIMATION_LOOP`   | DEGRADE  | An animation that repeatedly finishes immediately advances one cycle per frame, with one warning.                                                                                       |
-| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, or reverse repetition of a composed animation or decay. Timing and spring can both reverse.                                                                      |
+| `C06_ANIMATION_REPEAT` | KEEP     | Invalid counts or top-level reverse repeats of composed animations and decay fail. Nested unsupported reverse repeats warn and run one forward pass. Timing and spring can reverse.     |
 | `C06_ANIMATION_VALUE`  | MIXED    | `Animated.divide` by zero gives 0 with a warning (DEGRADE); values that cannot be animated or interpolated stay invalid arguments (KEEP).                                               |
 | `C06_COMMAND`          | DEGRADE  | A native command a view lacks is not sent, as Reanimated's `dispatchCommand` does.                                                                                                      |
 | `C06_DURATION`         | KEEP     | Invalid durations are invalid arguments.                                                                                                                                                |
