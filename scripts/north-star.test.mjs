@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { hostResponses } from "./hostResponses.mjs";
-import { runJourneys, validateJourneys } from "./lab/journeys.mjs";
+import { planJourneys, runJourneys, validateJourneys } from "./lab/journeys.mjs";
 import { dataDirectory, installCommand, loadApps, paths } from "./north-star.mjs";
 
 test("every north-star app is pinned, permissively licensed and has a config", () => {
@@ -165,6 +165,20 @@ test("TomoTV's restored live catalog rejects a library card in place of the Live
     assert.equal(journey.status, matched ? "passed" : "failed", journey.failure);
     assert.deepEqual(keys, matched ? ["Right", "Left"] : ["Right"]);
   }
+});
+
+test("TomoTV runs the signed-out checks before Demo sign-in", () => {
+  const plan = validateJourneys(
+    JSON.parse(readFileSync(join(dataDirectory, "tomotv/journeys.json"), "utf8")),
+  );
+  assert.deepEqual(planJourneys(plan), [
+    "welcome-add-account",
+    "entry-focus-round-trip",
+    "enter-demo-library",
+    "home-focus-right",
+    "home-open-back",
+    "explore",
+  ]);
 });
 
 test("TomoTV enters Demo from the account picker and preserves an existing library start", async () => {

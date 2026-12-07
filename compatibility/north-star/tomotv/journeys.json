@@ -1,6 +1,52 @@
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
+    "welcome-add-account": {
+      "description": "With no saved accounts, move from Demo to Add Account, open the server form and return to the same account picker.",
+      "start": ":rp4:",
+      "startTimeoutMs": 30000,
+      "steps": [
+        {
+          "key": "Right",
+          "expect": ":rp5:",
+          "label": "choose-add-account"
+        },
+        {
+          "key": "Select",
+          "expect": ":rp6:",
+          "label": "open-server-form"
+        },
+        {
+          "key": "Back",
+          "expect": ":rp5:",
+          "label": "return-to-add-account"
+        },
+        {
+          "key": "Left",
+          "expect": ":rp4:",
+          "label": "return-to-demo"
+        }
+      ]
+    },
+    "entry-focus-round-trip": {
+      "description": "On an untouched install, move from Demo to Add Account and back. On a restored catalog, move between the first two library cards and return to the original card. The destination must be a known neighbor and the final identity must equal the observed start.",
+      "start": [":rp4:", ":rp8:"],
+      "steps": [
+        {
+          "key": "Right",
+          "expect": [":rp5:", ":rp9:"],
+          "label": "next-control"
+        },
+        {
+          "key": "Left",
+          "expect": {
+            "relative": "start"
+          },
+          "label": "return-to-entry"
+        }
+      ],
+      "startTimeoutMs": 30000
+    },
     "enter-demo-library": {
       "description": "From the untouched account picker, select the Demo face and wait for the first live demo library card. A fresh Demo sign-in can allocate that card the next native ID.",
       "start": ":rp4:",
@@ -121,52 +167,6 @@
           "label": "up"
         }
       ]
-    },
-    "welcome-add-account": {
-      "description": "With no saved accounts, move from Demo to Add Account, open the server form and return to the same account picker.",
-      "start": ":rp4:",
-      "startTimeoutMs": 30000,
-      "steps": [
-        {
-          "key": "Right",
-          "expect": ":rp5:",
-          "label": "choose-add-account"
-        },
-        {
-          "key": "Select",
-          "expect": ":rp6:",
-          "label": "open-server-form"
-        },
-        {
-          "key": "Back",
-          "expect": ":rp5:",
-          "label": "return-to-add-account"
-        },
-        {
-          "key": "Left",
-          "expect": ":rp4:",
-          "label": "return-to-demo"
-        }
-      ]
-    },
-    "entry-focus-round-trip": {
-      "description": "On an untouched install, move from Demo to Add Account and back. On a restored catalog, move between the first two library cards and return to the original card. The destination must be a known neighbor and the final identity must equal the observed start.",
-      "start": [":rp4:", ":rp8:"],
-      "steps": [
-        {
-          "key": "Right",
-          "expect": [":rp5:", ":rp9:"],
-          "label": "next-control"
-        },
-        {
-          "key": "Left",
-          "expect": {
-            "relative": "start"
-          },
-          "label": "return-to-entry"
-        }
-      ],
-      "startTimeoutMs": 30000
     }
   }
 }
