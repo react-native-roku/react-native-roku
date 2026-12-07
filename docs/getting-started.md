@@ -715,7 +715,7 @@ return the cleanup from `beginLaunchDialog()` in that dialog's layout effect:
 
 ```tsx
 import { useLayoutEffect } from "react";
-import { beginLaunchDialog } from "react-native-roku/application";
+import { beginLaunchDialog } from "react-native-roku/launch-dialog";
 
 function StartupProfilePicker() {
   useLayoutEffect(beginLaunchDialog, []);

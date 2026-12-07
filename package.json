@@ -376,6 +376,10 @@
       "types": "./dist/types/application/mountApplication.d.ts",
       "default": "./src/application/mountApplication.ts"
     },
+    "./launch-dialog": {
+      "types": "./dist/types/application/launchDialog.d.ts",
+      "default": "./src/application/launchDialog.ts"
+    },
     "./build/resolution": "./build/resolution.mjs",
     "./build/project": "./build/project.mjs",
     "./build/dev": "./build/dev.mjs",

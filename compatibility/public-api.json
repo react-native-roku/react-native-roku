@@ -541,7 +541,13 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "Application mounting for custom launchers and interactive startup dialog beacons."
+      "summary": "mountApplication and mountRegisteredApplication for custom launchers."
+    },
+    "./launch-dialog": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Marks the time a viewer spends on an interactive dialog during launch."
     },
     "./build/resolution": {
       "stability": "internal",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
 import { BackHandler, View } from "react-native";
-import { beginLaunchDialog } from "react-native-roku/application";
+import { beginLaunchDialog } from "react-native-roku/launch-dialog";
 import { Detail } from "./Detail";
 import { Home } from "./Home";
 import type { Route } from "./NavRail";
