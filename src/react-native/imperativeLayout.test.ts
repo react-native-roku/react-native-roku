@@ -161,3 +161,32 @@ it("applies logical margin and padding shorthands and keeps physical side preced
     root.unmount();
   }
 });
+
+it("lays out string aspect ratios and clears the ratio on auto", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 320, height: 240 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const render = async (aspectRatio: string | number) => {
+    root.render(
+      createElement(
+        View,
+        null,
+        createElement(View, { nativeID: "ratio-view", style: { width: 160, aspectRatio } }),
+        createElement(View, { nativeID: "next-view", style: { height: 20 } }),
+      ),
+    );
+    await root.whenCommitted();
+    return [...scene.nodes.values()].find((node) => node.fields.id === "next-view")?.fields
+      .translation;
+  };
+  try {
+    expect(await render(2)).toEqual([0, 80]);
+    expect(await render("16 / 9")).toEqual([0, 90]);
+    expect(await render("4")).toEqual([0, 40]);
+    expect(await render("auto")).toEqual([0, 0]);
+  } finally {
+    root.unmount();
+  }
+});

@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { yogaAspectRatio } from "./aspectRatio";
 import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
 import { degraded } from "../host/degrade";
 import {
@@ -134,7 +135,7 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
   if (style.flex != null) node.setFlex(numeric(style.flex, "flex"));
   if (style.flexGrow != null) node.setFlexGrow(numeric(style.flexGrow, "flexGrow"));
   if (style.flexShrink != null) node.setFlexShrink(numeric(style.flexShrink, "flexShrink"));
-  if (style.aspectRatio != null) node.setAspectRatio(numeric(style.aspectRatio, "aspectRatio"));
+  if (style.aspectRatio != null) node.setAspectRatio(yogaAspectRatio(style.aspectRatio));
   if (style.alignItems != null)
     node.setAlignItems(enumValue(ALIGNMENTS, style.alignItems, "alignItems"));
   if (style.alignSelf != null)
@@ -921,7 +922,7 @@ export class FlexLayoutTree {
       record.percentage ||
       record.uncached ||
       style.display === "none" ||
-      style.aspectRatio != null ||
+      (style.aspectRatio != null && style.aspectRatio !== "auto") ||
       !(rect.width === style.width && rect.height === style.height) ||
       !Number.isFinite(style.width) ||
       !Number.isFinite(style.height)

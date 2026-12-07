@@ -1,3 +1,4 @@
+import { yogaAspectRatio } from "../layout/aspectRatio";
 import Yoga, { type YogaNode } from "../layout/yoga";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { degraded } from "../host/degrade";
@@ -161,10 +162,10 @@ for (const [name, setter] of [
   ["flex", "setFlex"],
   ["flexGrow", "setFlexGrow"],
   ["flexShrink", "setFlexShrink"],
-  ["aspectRatio", "setAspectRatio"],
 ] as const) {
   writers[name] = (node, value) => node[setter](value == null ? NaN : numeric(value, name));
 }
+writers.aspectRatio = (node, value) => node.setAspectRatio(yogaAspectRatio(value));
 for (const [name, setter, percentSetter] of DIMENSIONS) {
   writers[name] = (node, authored) => {
     const value = authored == null ? undefined : dimension(authored, name);

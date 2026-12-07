@@ -114,7 +114,7 @@ function fixesSize(style: LayoutStyle) {
     style.flexGrow ||
     style.flexShrink ||
     style.flexBasis != null ||
-    style.aspectRatio != null
+    (style.aspectRatio != null && style.aspectRatio !== "auto")
   )
     return false;
   for (const key in style) {
