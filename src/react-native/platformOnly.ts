@@ -106,6 +106,7 @@ const PERMISSIONS = Object.freeze({
   UWB_RANGING: "android.permission.UWB_RANGING",
   POST_NOTIFICATIONS: "android.permission.POST_NOTIFICATIONS",
   NEARBY_WIFI_DEVICES: "android.permission.NEARBY_WIFI_DEVICES",
+  ACCESS_LOCAL_NETWORK: "android.permission.ACCESS_LOCAL_NETWORK",
 });
 
 const none = { alert: false, badge: false, sound: false } as const;
