@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { GenMapping, addMapping, setSourceContent, toEncodedMap } from "@jridgewell/gen-mapping";
-import { TraceMap, eachMapping } from "@jridgewell/trace-mapping";
+import { FlattenMap, eachMapping } from "@jridgewell/trace-mapping";
 import { rokuBuildProfile } from "./environment.mjs";
 import { Script } from "node:vm";
 
@@ -175,7 +175,7 @@ export function writeMetroModules({
   const directory = resolve(dirname(outfile), "metro-modules", key);
   const output = [];
   const descriptions = new Map();
-  const trace = map ? new TraceMap(map, mapUrl) : null;
+  const trace = map ? FlattenMap(map, mapUrl) : null;
   const mappings = [];
   if (trace) eachMapping(trace, (mapping) => mappings.push(mapping));
   const emit = (path, start, end, prefix = "", suffix = "") => {

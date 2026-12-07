@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { GenMapping, addMapping, setSourceContent, toEncodedMap } from "@jridgewell/gen-mapping";
-import { TraceMap, eachMapping } from "@jridgewell/trace-mapping";
+import { FlattenMap, eachMapping } from "@jridgewell/trace-mapping";
 
 export function refreshSourceMaps(graph) {
   if (!graph.sourceMap) return null;
   const bytes = readFileSync(graph.sourceMap.path);
   if (createHash("sha256").update(bytes).digest("hex") !== graph.sourceMap.sha256)
     throw Error("The Metro refresh source map changed before publication");
-  const trace = new TraceMap(JSON.parse(bytes), graph.sourceMap.url);
+  const trace = FlattenMap(JSON.parse(bytes), graph.sourceMap.url);
   const mappings = [];
   eachMapping(trace, (mapping) => mappings.push(mapping));
   return (file, parts) => {

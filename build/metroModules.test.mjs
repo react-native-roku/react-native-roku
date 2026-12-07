@@ -117,40 +117,45 @@ __d(function(global,require,_a,_b,module){module.exports={uri:"pkg:/images/badge
   assert.equal(application.asset(), application.asset());
 });
 
-test("Metro split source maps retain original source, line, column and source contents", () => {
+test("Metro splits regular and indexed source maps without losing original positions", () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-map-"));
   try {
     const code = fixture();
     const source = "export const original = 42;";
-    const map = new GenMapping();
-    setSourceContent(map, "original.ts", source);
-    addMapping(map, {
-      generated: { line: 3, column: 0 },
-      original: { line: 1, column: 7 },
-      source: "original.ts",
-      name: "original",
-    });
-    const result = writeMetroModules({
-      code,
-      map: toEncodedMap(map),
-      outfile: resolve(root, "application.mjs"),
-      exports: ["value"],
-      entryModuleId: 0,
-      maxModuleBytes: 800,
-    });
-    const file = result.files.find(
-      (file) => file.path.includes("module-") && file.path.endsWith(".mjs"),
-    );
-    const emitted = readFileSync(file.path, "utf8"),
-      index = emitted.indexOf("__d(function");
-    const preceding = emitted.slice(0, index).split("\n");
-    const output = new TraceMap(JSON.parse(readFileSync(file.path + ".map", "utf8")));
-    const original = originalPositionFor(output, {
-      line: preceding.length,
-      column: preceding.at(-1).length,
-    });
-    assert.deepEqual(original, { source: "original.ts", line: 1, column: 7, name: "original" });
-    assert.deepEqual(output.sourcesContent, [source]);
+    for (const indexed of [false, true]) {
+      const map = new GenMapping();
+      setSourceContent(map, "original.ts", source);
+      addMapping(map, {
+        generated: { line: indexed ? 1 : 3, column: 0 },
+        original: { line: 1, column: 7 },
+        source: "original.ts",
+        name: "original",
+      });
+      const encoded = toEncodedMap(map);
+      const sourceMap = indexed
+        ? { version: 3, sections: [{ offset: { line: 2, column: 0 }, map: encoded }] }
+        : encoded;
+      const result = writeMetroModules({
+        code,
+        map: sourceMap,
+        outfile: resolve(root, "application.mjs"),
+        exports: ["value"],
+        entryModuleId: 0,
+        maxModuleBytes: 800,
+      });
+      const file = result.files.find(
+        (file) => file.path.includes("module-") && file.path.endsWith(".mjs"),
+      );
+      const emitted = readFileSync(file.path, "utf8");
+      const preceding = emitted.slice(0, emitted.indexOf("__d(function")).split("\n");
+      const output = new TraceMap(JSON.parse(readFileSync(file.path + ".map", "utf8")));
+      const original = originalPositionFor(output, {
+        line: preceding.length,
+        column: preceding.at(-1).length,
+      });
+      assert.deepEqual(original, { source: "original.ts", line: 1, column: 7, name: "original" });
+      assert.deepEqual(output.sourcesContent, [source]);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

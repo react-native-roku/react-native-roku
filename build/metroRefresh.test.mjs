@@ -31,7 +31,7 @@ test("refresh lifetimes preserve ordinary components/data and reject resource in
     assert.equal(isRefreshSafeSource("sample.tsx", source), false, source);
 });
 
-test("static refresh patches preserve original source locations and refuse a changed source-map snapshot", () => {
+test("static refresh patches preserve indexed source locations and refuse a changed source-map snapshot", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-refresh-maps-"));
   const session = createRokuMetroRefreshSession({ root, directory: resolve(root, "session") });
   try {
@@ -40,13 +40,16 @@ test("static refresh patches preserve original source locations and refuse a cha
       map = new GenMapping();
     setSourceContent(map, "Counter.tsx", original);
     addMapping(map, {
-      generated: { line: 7, column: code.indexOf("42") },
+      generated: { line: 1, column: code.indexOf("42") },
       original: { line: 1, column: 24 },
       source: "Counter.tsx",
       name: "original",
     });
     const path = resolve(root, "source.map"),
-      bytes = JSON.stringify(toEncodedMap(map));
+      bytes = JSON.stringify({
+        version: 3,
+        sections: [{ offset: { line: 6, column: 0 }, map: toEncodedMap(map) }],
+      });
     writeFileSync(path, bytes);
     const graph = (generation, hash) => ({
       sessionId: session.id,
