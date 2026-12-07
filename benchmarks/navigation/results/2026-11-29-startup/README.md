@@ -2,14 +2,14 @@
 
 Roku Ultra 4850X, Roku OS 16.0.4, SDK 2.19.1. The control is release
 candidate 1.0.0-rc.3; the candidate is the `campaign/maturity-20261129`
-branch packed as 1.0.0-rc.4. The large app is Player's TV app (fixture
+branch packed as 1.0.0-rc.4. The large app is a private TV app (fixture
 build, about 2,650 Metro modules and a 21.6 MB bundle). Raw results are
 outside the repository, in `.local/release-1.0-20261129/rc4/` of the
 standalone checkout.
 
-## Where Player's start went
+## Where the app's start went
 
-With rc.3, Player reached `AppLaunchComplete` 33.4 s after launch. Timing
+With rc.3, the app reached `AppLaunchComplete` 33.4 s after launch. Timing
 each Metro module factory on the device (exclusive and inclusive
 milliseconds, printed at the first render) showed:
 
@@ -26,7 +26,7 @@ milliseconds, printed at the first render) showed:
 Hermes on Roku compiles each function the first time it is called. To
 compile a nested function it copies the bindings of every enclosing function
 scope. The Roku SDK build (`format: "iife"` in `@roku-sdk/tooling`) wraps the
-whole program in one function, whose scope held Player's 2,576 top-level
+whole program in one function, whose scope held the app's 2,576 top-level
 bindings, so every first call paid for all of them.
 
 Desktop Hermes (`hermes -lazy`) shows the same effect with 1,500 small
@@ -41,22 +41,22 @@ functions, each called once:
 | No large scope                            |      198 ms |
 
 `rokuSdkPipeline()` (`build/scriptScope.mjs`) now emits the channel as a
-classic script, whose top-level bindings are global `var`s. With it, Player's
+classic script, whose top-level bindings are global `var`s. With it, the app's
 modules each load in 0–1 ms.
 
-## Player, step by step
+## The app, step by step
 
-Cold launches of Player's fixture build, each change on top of the previous
+Cold launches of the app's fixture build, each change on top of the previous
 one (patched ZIPs, one traced launch each):
 
-| Build                                                     | `AppLaunchComplete` |
-| --------------------------------------------------------- | ------------------: |
-| rc.3                                                      |              33.4 s |
-| Player loads modules on first use (Metro inline requires) |              28.3 s |
-| Lazy time zones, no formatter in `configureIntlTimeZone`  |              24.8 s |
-| Classic-script build                                      |              10.3 s |
+| Build                                                      | `AppLaunchComplete` |
+| ---------------------------------------------------------- | ------------------: |
+| rc.3                                                       |              33.4 s |
+| The app loads modules on first use (Metro inline requires) |              28.3 s |
+| Lazy time zones, no formatter in `configureIntlTimeZone`   |              24.8 s |
+| Classic-script build                                       |              10.3 s |
 
-With the packed candidate installed through Player's runtime updater (all of
+With the packed candidate installed through the app's runtime updater (all of
 its gates passed), three cold launches of the fixture build reached
 `AppLaunchComplete` in 10.37, 10.34 and 10.35 s. The first launch after a
 sideload ran about 1.6 times slower in every phase and is left out.
@@ -104,16 +104,16 @@ catalog journeys, and the physical clipping check.
 
 ## What is next
 
-- **Layout of a text-heavy screen.** Opening Player's Settings takes about
+- **Layout of a text-heavy screen.** Opening the app's Settings takes about
   6.4 s, the first time and again later. Nearly all of it is Yoga: one
   `calculateLayout` of the 323-node tree takes 2.9 s, and the next commit (a
   small React update) lays the whole tree out again in 2.9 s. Text measuring
   is not the cost (130 measure calls, 50 ms; native widths 23 ms). Find which
   part of that tree makes Yoga lay nodes out repeatedly, and why the second
   commit is not incremental.
-- **Source size.** Hermes reads Player's 21.6 MB source in about 2.2 s before
+- **Source size.** Hermes reads the app's 21.6 MB source in about 2.2 s before
   the first statement (10 MB of padding cost 1.0 s). 6.5 MB of it is the
   collator's tables, which load only when `Intl.Collator` is first used but
   are still in the source. Minifying cut the bundle only to 16 MB.
-- **Player's pipeline** runs `rk build` itself; it does not lower block
+- **The app's pipeline** runs `rk build` itself; it does not lower block
   scoping (`lowerBlockScoping`), which a minified build would need.

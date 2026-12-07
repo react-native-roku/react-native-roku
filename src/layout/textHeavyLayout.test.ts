@@ -8,7 +8,7 @@ import {
   type TextMeasure,
 } from "./flexLayout";
 
-// A settings screen shaped like Player's: sections of rows, each with a title, a
+// A settings screen shaped like a large app's: sections of rows, each with a title, a
 // wrapped description and a segmented control, plus absolute focus rings,
 // percentage widths, gaps and `flex: 1`. About 300 layout nodes, 10 levels deep.
 const viewport = { width: 1920, height: 1080 };
@@ -107,7 +107,7 @@ it("lays out a text-heavy screen and an edit to one row without measuring every 
   expectFresh(initial.result, first);
   expect(initial.measures).toBeGreaterThan(100);
 
-  // One row loses a segment and gets a shorter description, as Player's
+  // One row loses a segment and gets a shorter description, as a large app's
   // settings change after their first commit: only the edited text and the
   // text with a margin are measured again, not the whole screen.
   const second = screen(keys, { section: 1, row: 2 });
