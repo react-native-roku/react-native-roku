@@ -11,6 +11,8 @@ const events = new EventEmitter();
 const clock = () => performance.now();
 let deadline = 0;
 type Task = (() => unknown) | { gen(): Promise<unknown> };
+/** Let the device handle queued input between successive collection commits. */
+export const yieldAfterInteractionTask = {};
 let sequence = 0,
   timer: ReturnType<typeof setTimeout> | undefined,
   flushing = false;
@@ -48,6 +50,10 @@ async function flush() {
           const result = next.task();
           if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function")
             await result;
+          RNR_DIRECT: if (result === yieldAfterInteractionTask) {
+            next.resolve();
+            break;
+          }
         } else if (next.task) await next.task.gen();
         next.resolve();
       } catch (error) {

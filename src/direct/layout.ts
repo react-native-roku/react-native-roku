@@ -1,5 +1,5 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
-import Yoga, { knownYogaSizes, setMeasureFunc, yogaMemory, type YogaNode } from "../layout/yoga";
+import Yoga, { setMeasureFunc, yogaMemory, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
@@ -392,6 +392,7 @@ export class DirectLayout {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
+    const knownYogaSizes = yogaMemory.rnrKnownSizes;
     if (knownYogaSizes && this.pendingCellSizes?.size) {
       cell: for (const cell of this.pendingCellSizes) {
         if (cell.knownCellPointer !== undefined) {
@@ -587,7 +588,8 @@ export class DirectLayout {
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
     this.pendingCellSizes?.delete(node);
-    if (node.knownCellPointer !== undefined) knownYogaSizes?.delete(node.knownCellPointer);
+    if (node.knownCellPointer !== undefined)
+      yogaMemory.rnrKnownSizes?.delete(node.knownCellPointer);
     this.textChecks?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;

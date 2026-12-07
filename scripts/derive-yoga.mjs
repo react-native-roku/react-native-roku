@@ -77,7 +77,7 @@ export function deriveYoga(source) {
     throw Error("The Yoga intrinsic measurement entry changed shape");
   const knownCellMeasure = `
     RNR_DIRECT:if(!i&&((e|0)===2||(f|0)===2)&&(e|0)!==0&&(f|0)!==0&&$rnrKnownYogaSizes?.size){
-      var $rnrSize=$rnrKnownYogaSizes.get(a);
+      const $rnrSize=$rnrKnownYogaSizes.get(a);
       if($rnrSize&&b>=$rnrSize.width&&c>=$rnrSize.height){
         N[a+516>>2]=(e|0)===2?$rnrSize.width:b;
         N[a+520>>2]=(f|0)===2?$rnrSize.height:c;
@@ -87,7 +87,7 @@ export function deriveYoga(source) {
   const withKnownMeasure = source
     .replace(
       moduleMemory,
-      `var $rnrKnownYogaSizes;RNR_DIRECT:{$rnrKnownYogaSizes=k.rnrKnownSizes;}${moduleMemory}`,
+      `RNR_DIRECT:var $rnrKnownYogaSizes=k.rnrKnownSizes=new Map();${moduleMemory}`,
     )
     .replace(measureEntry, measureEntry + knownCellMeasure);
   const code = withKnownMeasure.replace(

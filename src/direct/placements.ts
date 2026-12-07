@@ -182,7 +182,7 @@ export class DirectPlacements implements PlacementRegistry {
   // Reservations follow the pending host tree. Readers see only issued placements.
   private duplicates?: DuplicateIDs;
   renamed?: Map<string, string>;
-  private readonly owners = new Map<string, PlacedElement>();
+  readonly owners = new Map<string, PlacedElement>();
   readonly placedTags = new Map<number, string>();
   readonly placements: PlacementRegistry = this;
   walk: CommittedGeometry;

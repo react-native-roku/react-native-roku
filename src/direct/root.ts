@@ -260,6 +260,14 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     placement: committed.get.bind(committed),
     placementId: committed.placedTags.get.bind(committed.placedTags),
     whenCommitted: whenIssued,
+    whenCollectionUncovered(id, wake) {
+      if (!scene.coveredScreens) return;
+      const screen = scene.boundary(committed.owners.get(id));
+      if (!screen) return;
+      const wakeups = (screen.collectionWakeups ??= new Set());
+      wakeups.add(wake);
+      return () => wakeups.delete(wake);
+    },
     runSync: root.runSync,
     hasNativeFocusRouter: !!port.publishFocusTable,
     presentScroll: (layers) =>

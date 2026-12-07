@@ -148,6 +148,8 @@ export interface NativeHostContextValue {
   placement(id: string): NativePlacement | undefined;
   placementId?(tag: number): string | undefined;
   whenCommitted(): Promise<void>;
+  /** Register one background collection wakeup when its covered screen returns. @internal */
+  whenCollectionUncovered?(id: string, wake: () => void): (() => void) | undefined;
   runSync(work: () => void): void;
   /** Write the native translation of scrolled layers for the offsets the next
    * render will use. False, with nothing written, when the committed state
