@@ -713,6 +713,7 @@ export async function prepareRokuProject(
         platform: "neutral",
         target: "es2021",
         jsx: "automatic",
+        minifySyntax: engine === "planned" && profile === "production",
         // A monorepo's workspace packages (packages/ui) import what only the app
         // installs; Metro finds those through nodeModulesPaths, so look in the app's
         // node_modules after the importing file's own folders, as NODE_PATH does.
