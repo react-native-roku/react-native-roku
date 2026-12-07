@@ -154,6 +154,9 @@ What to expect when you port an app:
   ports most easily.
 - **Fonts.** Roku has no system fonts, so list your font files in
   `roku.config.json`.
+- **Text color.** Text without a `color` is white on Roku and black in React Native.
+  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
+  `color` on the text.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
 - **Startup.** The Roku parses all of an app's JavaScript at launch, and

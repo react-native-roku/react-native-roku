@@ -20,8 +20,14 @@
   the React 19.2.3 pinned by the templates.
 - Build the stock React Native welcome screen on Roku. Its documentation links
   leave the screen open because Roku has no browser.
+- Fix `ScrollView` clipping the cards below the heading in the stock React Native welcome screen.
 - Document the `node-modules` linker for Yarn installs. The doctor command
   reports that setting when it cannot reach the SDK packages in a Yarn project.
+
+### Known issues
+
+- Text without a `color` is white on Roku and black in React Native. It is invisible
+  on white backgrounds such as Expo's `with-tv` starter. Set a `color` on the text.
 
 ## [0.86.0-rc.6] - 2026-12-06
 
