@@ -17,6 +17,7 @@ import {
   NativeSystemState,
   type AppStateStatus,
   type ColorSchemeName,
+  type ColorSchemeOverride,
   type NetworkFacts,
   type SystemEvent,
 } from "./NativeSystemState";
@@ -243,7 +244,7 @@ export function subscribeNativeSystem(listener: (event: SystemEvent) => void): (
 
 export const Appearance = Object.freeze({
   getColorScheme: () => (hasSystemRoot() ? system().getColorScheme() : null),
-  setColorScheme(scheme: ColorSchemeName | "unspecified") {
+  setColorScheme(scheme: ColorSchemeOverride) {
     if (hasSystemRoot()) system().setColorScheme(scheme);
   },
   addChangeListener(listener: (event: { colorScheme: ColorSchemeName }) => void) {

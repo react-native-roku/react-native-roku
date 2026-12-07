@@ -388,16 +388,18 @@ TV behavior that Roku does not have.
   `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
   reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
 - `useColorScheme()` follows `Appearance`, so it returns what the host published
-  (possibly `null`) and updates on change.
+  (possibly `null`) and updates on change. `Appearance.setColorScheme("auto")`
+  clears the override and resumes following the host.
 - `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
   `isTesting`, `reactNativeVersion` (0.86.2) and `osVersion` when known.
   `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
-  Android, and `undefined` for an unparseable string. Roku has no platform colors:
-  `PlatformColor` draws as transparent and `DynamicColorIOS` gives its light
-  color, each with one `C05_PLATFORM_COLOR` warning in development.
+  Android, and `undefined` for an unparseable string. Roku has no platform colors.
+  `PlatformColor` uses a valid trailing `{ fallback: "color" }` option and
+  otherwise draws as transparent with a `C05_PLATFORM_COLOR` warning in
+  development. `DynamicColorIOS` gives its light color and warns in development.
 - `Button` supports `title`, `onPress`, `color` (the button background, as on
   Android), `disabled`, `accessibilityLabel`, `testID`, `hasTVPreferredFocus`,
   `nextFocusUp/Down/Left/Right` and `touchSoundDisabled` (ignored). The title is
