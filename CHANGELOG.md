@@ -16,6 +16,12 @@
   planned-engine run on the Streaming Stick grew by 1.79 MiB per 100 returns.
 - Keep rasterized text visible on repeated returns to Home by using native
   Posters and a fallback Label until each image decodes.
+- Install in React Native 0.86 apps that use any React 19.2 patch, including
+  the React 19.2.3 pinned by the templates.
+- Build the stock React Native welcome screen on Roku. Its documentation links
+  leave the screen open because Roku has no browser.
+- Document the `node-modules` linker for Yarn installs. The doctor command
+  reports that setting when it cannot reach the SDK packages in a Yarn project.
 
 ## [0.86.0-rc.6] - 2026-12-06
 
