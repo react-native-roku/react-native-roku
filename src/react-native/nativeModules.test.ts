@@ -209,10 +209,15 @@ describe("NativeModules", () => {
 
 it("drops the stub and fallback warnings from a production bundle", async () => {
   const { build } = await import("esbuild");
-  const bundled = async (development: boolean) =>
+  const bundled = async (development: boolean, useRegistry: boolean) =>
     (
       await build({
-        entryPoints: [fileURLToPath(new URL("./createNativeRoot.ts", import.meta.url))],
+        stdin: {
+          contents:
+            'export * from "./createNativeRoot";' +
+            (useRegistry ? 'export { NativeModules } from "./environment";' : ""),
+          resolveDir: fileURLToPath(new URL(".", import.meta.url)),
+        },
         bundle: true,
         write: false,
         format: "esm",
@@ -238,12 +243,15 @@ it("drops the stub and fallback warnings from a production bundle", async () => 
     "is not available on Roku",
     "has no roku, native or default value",
   ];
-  const production = await bundled(false);
+  const production = await bundled(false, true);
   for (const text of messages) expect(production).not.toContain(text);
   // The stubs themselves still work in production.
   expect(production).toContain("getConstants");
-  const development = await bundled(true);
+  const development = await bundled(true, true);
   for (const text of messages) expect(development).toContain(text);
+  const withoutRegistry = await bundled(false, false);
+  expect(withoutRegistry).not.toContain("getConstants");
+  expect(withoutRegistry).not.toContain("RNFSManager");
 });
 
 it("NativeEventEmitter counts and clears listeners as React Native's does, and tells the native module", () => {
