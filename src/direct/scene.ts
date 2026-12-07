@@ -864,11 +864,10 @@ export class DirectScene {
         if (node.displayTextNodes) updateDisplayTextTransform(node);
         if (node.layout) {
           const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
+          const style = node.hidden ? { ...node.style, display: "none" as const } : node.style;
           this.layout.updateStyle(
             node.layout,
-            scroll && (scroll[0] || scroll[1])
-              ? baselineScrollStyle(node.style, scroll)
-              : node.style,
+            scroll && (scroll[0] || scroll[1]) ? baselineScrollStyle(style, scroll) : style,
           );
         }
       }

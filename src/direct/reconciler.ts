@@ -9,7 +9,7 @@ import {
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
 import { reconcilerError, reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
-import { type Element, type TextChild, FIELDS } from "./node";
+import { type Element, type TextChild, FIELDS, STYLE } from "./node";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectScene } from "./scene";
 import type { NativeReconcilerRoot } from "./engine.types";
@@ -143,11 +143,13 @@ const config: HostConfig = {
   },
   hideInstance(n) {
     n.hidden = true;
-    n.scene.mark(n, FIELDS);
+    if (n.attached) n.scene.mark(n, FIELDS | STYLE);
+    else n.scene.textChanged(n);
   },
   unhideInstance(n) {
     n.hidden = false;
-    n.scene.mark(n, FIELDS);
+    if (n.attached) n.scene.mark(n, FIELDS | STYLE);
+    else n.scene.textChanged(n);
   },
   hideTextInstance(n) {
     n.hidden = true;
