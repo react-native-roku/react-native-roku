@@ -17,6 +17,8 @@ import type { ConnectSecureTextSocket } from "../scene/SdkSecureTextSocket";
 import { startupMark } from "../scene/performanceTrace";
 import { RokuErrorScreen } from "./errorScreen";
 
+export { beginLaunchDialog } from "./launchComplete";
+
 export interface RokuApplicationContent {
   readonly element: ReactNode;
   dispose?(): void | Promise<void>;

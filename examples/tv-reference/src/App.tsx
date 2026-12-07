@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
 import { BackHandler, View } from "react-native";
+import { beginLaunchDialog } from "react-native-roku/application";
 import { Detail } from "./Detail";
 import { Home } from "./Home";
 import type { Route } from "./NavRail";
@@ -22,6 +23,10 @@ export default function App({
   const [shellMounted, setShellMounted] = useState(false);
   const [route, setRoute] = useState<Route | "shapes">("home");
   const [detail, setDetail] = useState<Item | null>(null);
+  useLayoutEffect(
+    () => (pickerOpen && !shellMounted ? beginLaunchDialog() : undefined),
+    [pickerOpen, shellMounted],
+  );
   const pick = useCallback(
     (index: number) => {
       if (index === 3 && Shapes) {

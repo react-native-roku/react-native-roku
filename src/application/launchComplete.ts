@@ -11,6 +11,15 @@ type Launch = {
   signaled: boolean;
   signal?: () => void;
   warning?: ReturnType<typeof setTimeout>;
+  startDialog?: () => (() => void) | undefined;
+  dialog?: object;
+  shownDialog?: object;
+  afterDialogCommit?: () => void;
+};
+type DialogHost = {
+  signal(name: "AppDialogInitiate" | "AppDialogComplete"): void;
+  whenCommitted(): Promise<void>;
+  onError(error: unknown): void;
 };
 // The host and the app are bundled separately, each with its own copy of this
 // module, so the state lives on one global object they share.
@@ -24,25 +33,81 @@ export const launchHoldWarningMs = 15_000;
 
 function fire() {
   const launch = state();
-  if (launch.signaled || launch.held || !launch.committed || !launch.signal) return;
+  if (
+    launch.signaled ||
+    launch.held ||
+    launch.dialog ||
+    launch.shownDialog ||
+    !launch.committed ||
+    !launch.signal
+  )
+    return;
   launch.signaled = true;
   clearTimeout(launch.warning);
   launch.signal();
 }
 
-/** Host: a new launch starts; earlier holds and signals no longer apply. */
-export function beginLaunch(): void {
-  clearTimeout(state().warning);
-  shared[key] = fresh();
+/** Host: a new launch starts; retire it when the host closes. */
+export function beginLaunch(automatic = true): () => void {
+  clearTimeout(shared[key]?.warning);
+  const launch = (shared[key] = fresh());
+  if (automatic) {
+    launch.startDialog = () => {
+      if (launch.signaled) return;
+      const dialog = (launch.dialog = {});
+      launch.afterDialogCommit?.();
+      return () => {
+        if (launch.dialog !== dialog) return;
+        launch.dialog = undefined;
+        launch.afterDialogCommit?.();
+      };
+    };
+  }
+  return () => {
+    if (shared[key] !== launch) return;
+    clearTimeout(launch.warning);
+    shared[key] = undefined;
+  };
+}
+
+/** Marks an interactive dialog shown before Home. Return its cleanup from a layout effect. */
+export function beginLaunchDialog(): (() => void) | undefined {
+  return shared[key]?.startDialog?.();
 }
 
 /** Host: the first screen is committed. Signals now unless the app holds it. */
-export function launchCommitted(signal: () => void): void {
+export function launchCommitted(signal: () => void, dialogs?: DialogHost): void {
   const launch = state();
   launch.committed = true;
   launch.signal = signal;
+  if (dialogs) {
+    const updateDialog = () => {
+      if (launch.shownDialog === launch.dialog) return;
+      if (launch.shownDialog) dialogs.signal("AppDialogComplete");
+      launch.shownDialog = launch.dialog;
+      if (launch.shownDialog) dialogs.signal("AppDialogInitiate");
+    };
+    let revision = 0;
+    launch.afterDialogCommit = () => {
+      const requested = ++revision;
+      const current = () => requested === revision && shared[key] === launch;
+      // Wait until React finishes this commit before reading the native commit barrier.
+      void Promise.resolve()
+        .then(async () => {
+          if (!current()) return;
+          await dialogs.whenCommitted();
+          if (!current()) return;
+          updateDialog();
+          fire();
+        })
+        .catch((error: unknown) => {
+          if (current()) dialogs.onError(error);
+        });
+    };
+    updateDialog();
+  }
   fire();
-  if (!launch.signaled)
+  if (launch.held)
     launch.warning = setTimeout(
       () =>
         console.warn(

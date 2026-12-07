@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   beginLaunch,
+  beginLaunchDialog,
   holdLaunchComplete,
   launchCommitted,
   launchHoldWarningMs,
@@ -74,4 +75,92 @@ it("shares the hold between the host's copy of this module and the app's", async
   expect(signal).not.toHaveBeenCalled();
   app.releaseLaunchComplete();
   expect(signal).toHaveBeenCalledOnce();
+});
+
+it("pairs successive dialogs and preserves an independent splash hold", async () => {
+  beginLaunch();
+  holdLaunchComplete();
+  const sign = vi.fn();
+  const dismissProfile = beginLaunchDialog();
+  launchCommitted(() => sign("AppLaunchComplete"), {
+    signal: sign,
+    whenCommitted: () => Promise.resolve(),
+    onError: (error) => {
+      throw error;
+    },
+  });
+  expect(sign.mock.calls).toEqual([["AppDialogInitiate"]]);
+  dismissProfile?.();
+  const dismissAgreement = beginLaunchDialog();
+  await vi.waitFor(() =>
+    expect(sign.mock.calls).toEqual([
+      ["AppDialogInitiate"],
+      ["AppDialogComplete"],
+      ["AppDialogInitiate"],
+    ]),
+  );
+  dismissAgreement?.();
+  await vi.waitFor(() => expect(sign.mock.lastCall).toEqual(["AppDialogComplete"]));
+  expect(sign).toHaveBeenCalledTimes(4);
+  releaseLaunchComplete();
+  expect(sign.mock.lastCall).toEqual(["AppLaunchComplete"]);
+});
+
+it("ignores old dialog cleanup and late native commits after a host closes", async () => {
+  const retire = beginLaunch();
+  const dismiss = beginLaunchDialog();
+  const commit = Promise.withResolvers<void>();
+  const whenCommitted = vi.fn(() => commit.promise);
+  const previous = vi.fn();
+  launchCommitted(() => previous("AppLaunchComplete"), {
+    signal: previous,
+    whenCommitted,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  dismiss?.();
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
+  retire();
+  expect(beginLaunchDialog()).toBeUndefined();
+  beginLaunch();
+  const next = vi.fn();
+  launchCommitted(next);
+  dismiss?.();
+  commit.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(previous.mock.calls).toEqual([["AppDialogInitiate"]]);
+  expect(next).toHaveBeenCalledOnce();
+});
+
+it("waits for the latest native commit when another dialog replaces a closing one", async () => {
+  beginLaunch();
+  const dismiss = beginLaunchDialog();
+  const earlier = Promise.withResolvers<void>(),
+    later = Promise.withResolvers<void>();
+  const whenCommitted = vi.fn(() => later.promise).mockReturnValueOnce(earlier.promise);
+  const signal = vi.fn();
+  launchCommitted(() => signal("AppLaunchComplete"), {
+    signal,
+    whenCommitted,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  dismiss?.();
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
+  beginLaunchDialog();
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledTimes(2));
+  earlier.resolve();
+  await Promise.resolve();
+  expect(signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  later.resolve();
+  await vi.waitFor(() =>
+    expect(signal.mock.calls).toEqual([
+      ["AppDialogInitiate"],
+      ["AppDialogComplete"],
+      ["AppDialogInitiate"],
+    ]),
+  );
 });

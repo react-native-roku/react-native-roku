@@ -541,7 +541,7 @@
       "stability": "stable",
       "audience": "application",
       "contract": "docs/getting-started.md",
-      "summary": "mountApplication and mountRegisteredApplication for custom launchers."
+      "summary": "Application mounting for custom launchers and interactive startup dialog beacons."
     },
     "./build/resolution": {
       "stability": "internal",

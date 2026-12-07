@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
+import { beginLaunchDialog } from "../application/mountApplication";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
@@ -160,7 +161,7 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 function boot(
-  whenCommitted: Promise<void>,
+  whenCommitted: Promise<void> | (() => Promise<void>),
   behavior: {
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
@@ -190,7 +191,12 @@ function boot(
   const mount = vi.fn((_context: RokuHostContext): MountedRokuApplication => {
     if (behavior.mountError) throw behavior.mountError;
     behavior.onMount?.();
-    return { whenCommitted: () => whenCommitted, remote, publishSystem, dispose };
+    return {
+      whenCommitted: typeof whenCommitted === "function" ? whenCommitted : () => whenCommitted,
+      remote,
+      publishSystem,
+      dispose,
+    };
   });
   createRokuHost({
     components: {
@@ -401,9 +407,40 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   sdk.mounts.length = 0;
   sdk.cleanups.length = 0;
   beacon.signal.mockClear();
-  const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
+  const manual = boot(Promise.resolve(), {
+    launchCompleteBeacon: false,
+    onMount: () => expect(beginLaunchDialog()).toBeUndefined(),
+  });
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
+});
+
+it("brackets a startup dialog by native commits and leaves later profile switches alone", async () => {
+  const first = Promise.withResolvers<void>();
+  const home = Promise.withResolvers<void>();
+  const whenCommitted = vi.fn(() => first.promise);
+  let dismiss: (() => void) | undefined;
+  const state = boot(whenCommitted, { onMount: () => (dismiss = beginLaunchDialog()) });
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  first.resolve();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  whenCommitted.mockReturnValue(home.promise);
+  dismiss?.();
+  dismiss?.();
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledTimes(2));
+  expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  home.resolve();
+  await vi.waitFor(() =>
+    expect(beacon.signal.mock.calls).toEqual([
+      ["AppDialogInitiate"],
+      ["AppDialogComplete"],
+      ["AppLaunchComplete"],
+    ]),
+  );
+  expect(beginLaunchDialog()).toBeUndefined();
+  expect(state.error).not.toHaveBeenCalled();
 });
 
 it("keeps the SDK host running when Audio Guide cannot speak", async () => {
