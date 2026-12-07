@@ -126,6 +126,10 @@ Every API with its limits, what to use instead where it throws, its tests and it
 
 ## Add Roku to your React Native app
 
+react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
+start with React Native 0.88. Support for 0.88 is planned for the next
+react-native-roku release line.
+
 You need Node 24 or later (Roku's build tools require it) and a Roku in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
@@ -154,6 +158,9 @@ What to expect when you port an app:
   ports most easily.
 - **Fonts.** Roku has no system fonts, so list your font files in
   `roku.config.json`.
+- **Text color.** Text without a `color` is white on Roku and black in React Native.
+  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
+  `color` on the text.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
 - **Startup.** The Roku parses all of an app's JavaScript at launch, and

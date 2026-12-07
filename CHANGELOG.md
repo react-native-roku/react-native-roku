@@ -11,12 +11,13 @@
   native Poster loads.
 - Reduce renderer work when a directional key is released, and start with a
   smaller Yoga memory arena.
-- On the Streaming Stick, 50 of 50 cold launches reached ready without a hang.
-  Median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
-  (4,966–5,132 ms) on `0.86.0-rc.6`.
-- Picker memory growth remains open. On the Streaming Stick it measured
-  +6.22 MiB per 100 returns (interval +6.11 to +6.33) over 300 returns, with
-  zero C04 errors.
+- In 50 Streaming Stick cold launches on development snapshot `e52d1566`,
+  median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
+  (4,966–5,132 ms) on `0.86.0-rc.6`. Neither run recorded a hang.
+- Let Yoga try a second free memory region when an allocation does not fit.
+  On the Streaming Stick, picker memory growth fell from +6.51 MiB per 100
+  returns on `0.86.0-rc.6` to +0.60 MiB per 100 returns with the fix. The
+  fixed build completed 300 returns with zero C04 errors.
 
 ## [0.86.0] - 2026-12-07
 
@@ -36,8 +37,16 @@
   the React 19.2.3 pinned by the templates.
 - Build the stock React Native welcome screen on Roku. Its documentation links
   leave the screen open because Roku has no browser.
+- Fix `ScrollView` clipping the cards below the heading in the stock React Native welcome screen.
 - Document the `node-modules` linker for Yarn installs. The doctor command
   reports that setting when it cannot reach the SDK packages in a Yarn project.
+
+### Known issues
+
+- react-native-roku 0.86 requires React Native 0.86. New React Native and Expo
+  apps start with React Native 0.88, which the next release line will support.
+- Text without a `color` is white on Roku and black in React Native. It is invisible
+  on white backgrounds such as Expo's `with-tv` starter. Set a `color` on the text.
 
 ## [0.86.0-rc.6] - 2026-12-06
 
