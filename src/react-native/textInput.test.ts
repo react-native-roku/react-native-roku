@@ -521,3 +521,60 @@ it.each([
     }
   },
 );
+
+it("reports keyboard focus and blur only once per edit with a remote focus target", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const ref = createRef<NativeTextInputHandle>();
+  const calls: string[] = [];
+  let finish!: (value: string | null) => void;
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 800, height: 600 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
+    },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (size) => new Uint8Array(size),
+      textEntry: {
+        open() {
+          return {
+            result: new Promise((resolve) => {
+              finish = resolve;
+            }),
+            close() {},
+          };
+        },
+      },
+    },
+  });
+  try {
+    root.render(
+      createElement(TextInput, {
+        nativeID: "editor",
+        ref,
+        onFocus: () => calls.push("focus"),
+        onBlur: () => calls.push("blur"),
+      }),
+    );
+    await root.whenCommitted();
+    input.observeFocus("editor", true);
+    await root.whenCommitted();
+    input.dispatch({ key: "select", phase: "down" });
+    input.dispatch({ key: "select", phase: "up" });
+    expect(ref.current!.isFocused()).toBe(true);
+    input.observeFocus("editor", false);
+    await root.whenCommitted();
+    finish("accepted");
+    await Promise.resolve();
+    await root.whenCommitted();
+    expect(ref.current!.isFocused()).toBe(false);
+    expect(calls).toEqual(["focus", "blur"]);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});

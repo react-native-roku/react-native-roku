@@ -261,22 +261,45 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     flush();
   }
   let deferred = false;
+  let backgroundFailure: { error: unknown } | undefined;
   let lastHandlerReturned = 0;
   // Native blur and focus from one move can arrive together. A later SDK task
   // must see the earlier handler's state even if its microtask is still queued.
   const sameEventWindowMs = 2;
   const afters: (() => void)[] = [];
-  const settleDeferred = () => {
+  const settleDeferred = (background = false) => {
     if (!deferred) return;
     deferred = false;
-    flush();
-    for (const after of afters.splice(0)) after();
+    const callbacks = afters.splice(0);
+    let failure: { error: unknown } | undefined;
+    try {
+      flush();
+    } catch (error) {
+      failure = { error };
+    }
+    for (const after of callbacks) {
+      try {
+        after();
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) {
+      // An explicit caller receives the error now. A background commit keeps
+      // it for callers waiting on JS and native work.
+      if (background) backgroundFailure ??= failure;
+      else throw failure.error;
+    }
   };
+  const settleInBackground = settleDeferred.bind(undefined, true);
   // Host effects enqueue imperative work against the issued native tree.
   // Public callers also wait for any layout publications those effects cause.
   function whenCommitted(nativeOnly = false): Promise<void> {
     try {
       settleDeferred();
+      const failure = backgroundFailure;
+      backgroundFailure = undefined;
+      if (failure) throw failure.error;
     } catch (error) {
       return Promise.reject(error);
     }
@@ -332,7 +355,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
         if (after) afters.push(after);
         if (!deferred) {
           deferred = true;
-          queueMicrotask(settleDeferred);
+          queueMicrotask(settleInBackground);
         }
       }
     },

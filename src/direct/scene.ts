@@ -484,7 +484,7 @@ export class DirectScene {
   }
   textChanged(parent?: Element) {
     if (!parent) return;
-    if (this.raw && !parent.labelView) this.mark(parent, ORDER);
+    if (!parent.labelView && (this.raw || parent.attached)) this.mark(parent, ORDER);
     else this.ownerOfText(parent);
   }
   update(node: Element, props: SceneElementProps) {

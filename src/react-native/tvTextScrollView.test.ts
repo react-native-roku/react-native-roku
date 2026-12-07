@@ -26,36 +26,40 @@ async function fixture(props: Record<string, unknown> = {}, content = 400, conte
       root.flush();
     }
   };
-  root.render(
-    createElement(
-      View,
-      { style: { width: 640, height: 360 } },
-      createElement(Pressable, { nativeID: "above", style: { width: 100, height: 20 } }),
+  const render = async (height: number) => {
+    root.render(
       createElement(
-        TVTextScrollView,
-        {
-          nativeID: "reader",
-          style: { width: 200, height: 100 },
-          ref,
-          onScroll: (event: { nativeEvent: { contentOffset: { y: number; x: number } } }) =>
-            offsets.push(event.nativeEvent.contentOffset.y),
-          ...props,
-        },
+        View,
+        { style: { width: 640, height: 360 } },
+        createElement(Pressable, { nativeID: "above", style: { width: 100, height: 20 } }),
         createElement(
-          View,
-          { style: { width: contentWidth, height: content, flexShrink: 0 } },
-          createElement(Text, {}, "long text"),
+          TVTextScrollView,
+          {
+            nativeID: "reader",
+            style: { width: 200, height: 100 },
+            ref,
+            onScroll: (event: { nativeEvent: { contentOffset: { y: number; x: number } } }) =>
+              offsets.push(event.nativeEvent.contentOffset.y),
+            ...props,
+          },
+          createElement(
+            View,
+            { style: { width: contentWidth, height, flexShrink: 0 } },
+            createElement(Text, {}, "long text"),
+          ),
         ),
+        createElement(Pressable, { nativeID: "below", style: { width: 100, height: 20 } }),
       ),
-      createElement(Pressable, { nativeID: "below", style: { width: 100, height: 20 } }),
-    ),
-  );
-  await settle();
+    );
+    await settle();
+  };
+  await render(content);
   return {
     scene,
     input,
     offsets,
     ref,
+    render,
     settle,
     async focus(id: string) {
       input.observeFocus(id, true);
@@ -246,6 +250,20 @@ it("keeps real paging and offset observations when wrapper callbacks reject", as
     expect(focus).toEqual(["focus", "blur"]);
     expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
     expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
+  } finally {
+    f.close();
+  }
+});
+
+it("pages newly overflowing content before any offset has changed", async () => {
+  const f = await fixture({}, 60);
+  try {
+    await f.focus("reader");
+    expect(await f.press("down")).toEqual(["below"]);
+    await f.focus("reader");
+    await f.render(400);
+    expect(await f.press("down")).toEqual([]);
+    expect(f.last()).toBe(50);
   } finally {
     f.close();
   }

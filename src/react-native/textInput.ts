@@ -459,6 +459,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     {
       ...props,
       ref: label,
+      // The keyboard session owns the public focus and blur events.
+      onFocus: undefined,
+      onBlur: undefined,
       // An editable input is a remote focus target; Select opens the keyboard.
       focusable: remote && props.focusable !== false ? undefined : false,
       onPress: remote

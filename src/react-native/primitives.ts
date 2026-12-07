@@ -1279,7 +1279,7 @@ type PressableInstance = ReturnType<typeof createNativeIdentity> & {
   /** Layout effect that registers the remote target, built once. */
   readonly register: () => () => void;
   /** Passive effect that asks for the preferred focus, built once. */
-  readonly preferFocus: () => (() => void) | undefined;
+  readonly preferFocus: () => void;
   nativeProps?: PressableNativeProps;
   unfocusableNativeProps?: PressableNativeProps;
   /** What a directional move may ask of the style function; see
@@ -1314,6 +1314,7 @@ function createPressableInstance(
   // The handle, and with it the tag, only changes with the host or id.
   const nativeTag = findNodeHandle(identity.handle);
   const automatic = registerAutomaticPresentation(identity.handle);
+  let preferredRequest: object | undefined;
   return {
     ...identity,
     automatic,
@@ -1322,14 +1323,23 @@ function createPressableInstance(
     register: () => registerPressTarget(host, input, id, nativeTag, latest, setState),
     preferFocus: () => {
       const { hasTVPreferredFocus, disabled, focusable } = latest.props;
-      if (!hasTVPreferredFocus || disabled || focusable === false) return;
-      let canceled = false;
-      // The host holds the request until this control is placed, which commits
-      // still preparing their bitmaps would delay.
-      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled, "preferred");
-      return () => {
-        canceled = true;
-      };
+      if (!hasTVPreferredFocus) {
+        preferredRequest = undefined;
+        return;
+      }
+      if (preferredRequest || disabled || focusable === false) return;
+      const request = (preferredRequest = {});
+      // The host checks the handle and current props again if placement is pending.
+      host.requestFocus(
+        identity.handle.nativeID,
+        identity.handle,
+        () =>
+          preferredRequest === request &&
+          latest.props.hasTVPreferredFocus === true &&
+          !latest.props.disabled &&
+          latest.props.focusable !== false,
+        "preferred",
+      );
     },
   };
 }
@@ -1497,13 +1507,26 @@ export function Pressable(props: PressableProps) {
     input = host.input;
   if (!input)
     throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const [state, setState] = useState(INITIAL_PRESSABLE_STATE);
-  const style = typeof props.style === "function" ? props.style(state) : props.style;
+  const [presentation, setPresentation] = useState<{
+    instance: PressableInstance;
+    state: PressableState;
+  }>();
   const instance = useMemo(
-    () => createPressableInstance(host, input, props.nativeID, props, setState),
+    () => {
+      const next = createPressableInstance(host, input, props.nativeID, props, (update) => {
+        setPresentation((current) => {
+          const previous = current?.instance === next ? current.state : INITIAL_PRESSABLE_STATE;
+          const state = typeof update === "function" ? update(previous) : update;
+          return previous === state ? current : { instance: next, state };
+        });
+      });
+      return next;
+    },
     // The instance follows the host and ID; later props reach it through `latest`.
     [host, props.nativeID],
   );
+  const state = presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  const style = typeof props.style === "function" ? props.style(state) : props.style;
   const { latest, handle } = instance;
   // Only an effect publishes props, so an unfinished render cannot expose its
   // handlers. It runs on every commit because the props are new each time.
