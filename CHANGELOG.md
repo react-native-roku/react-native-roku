@@ -4,6 +4,8 @@
 
 ## [0.86.1]
 
+- Show empty list content while FlatList data or SectionList sections are loading.
+
 - Keep the next FlatList row ready in the same update as a remote focus move.
   Reuse measured text during layout when its width stays the same.
 - Give visible text priority when a screen opens. Prepare cached masks before
