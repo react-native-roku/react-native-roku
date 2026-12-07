@@ -1,4 +1,12 @@
-import { mkdtempSync, readdirSync, realpathSync, rmSync, statfsSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statfsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
@@ -47,6 +55,15 @@ export function assertQualificationSpace({ projectRoot, before, statfs = statfsS
         `${available.toFixed(1)} GiB is available. ` +
         "Free space or set RNR_QUALIFICATION_MIN_FREE_GIB.",
     );
+}
+
+/** Save an independent snapshot of generated evidence without copying installed packages. */
+export function copyConsumerEvidence(source, target) {
+  cpSync(source, target, {
+    recursive: true,
+    mode: constants.COPYFILE_FICLONE,
+    filter: (path) => !path.split(/[\\/]/).includes("node_modules"),
+  });
 }
 
 /** Remove reinstallable `node_modules` trees from a finished lane's workspace. */

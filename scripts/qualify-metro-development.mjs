@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
-import { prepareQualificationRun } from "./qualificationRun.mjs";
+import { copyConsumerEvidence, prepareQualificationRun } from "./qualificationRun.mjs";
 
 prepareQualificationRun({ projectRoot: packageRoot, label: "metro-development" });
 
@@ -145,7 +145,7 @@ try {
   assert.equal(browser.status, "passed");
   assert.equal(browser.archiveSha256, report.archiveSha256);
   report.browser = browser;
-  cpSync(resolve(consumer, ".roku"), resolve(directory, "generated-projects"), { recursive: true });
+  copyConsumerEvidence(resolve(consumer, ".roku"), resolve(directory, "generated-projects"));
   cpSync(resolve(consumer, "src"), resolve(inputs, "app-after"), { recursive: true });
   assert.equal(
     readFileSync(resolve(consumer, "src/App.tsx"), "utf8"),

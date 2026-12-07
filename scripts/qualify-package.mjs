@@ -9,7 +9,6 @@ import {
   lstatSync,
   realpathSync,
   readdirSync,
-  constants,
 } from "node:fs";
 import { basename, dirname, isAbsolute, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
@@ -18,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { packageRoot } from "../build/index.mjs";
 import {
   assertQualificationSpace,
+  copyConsumerEvidence,
   prepareQualificationRun,
   removeLaneDependencies,
 } from "./qualificationRun.mjs";
@@ -197,12 +197,7 @@ function retainDefaultConsumer(output, name) {
       .sort((a, b) => a.path.localeCompare(b.path));
   const expected = inventory(source);
   const target = resolve(output, "retained-default-consumers", name);
-  if (!existsSync(target))
-    cpSync(source, target, {
-      recursive: true,
-      mode: constants.COPYFILE_FICLONE,
-      filter: (path) => !path.split(/[\\/]/).includes("node_modules"),
-    });
+  if (!existsSync(target)) copyConsumerEvidence(source, target);
   const actual = inventory(target);
   if (
     JSON.stringify(actual) !== JSON.stringify(expected) ||
