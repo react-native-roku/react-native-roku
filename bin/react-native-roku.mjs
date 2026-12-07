@@ -323,6 +323,7 @@ async function add(options, usage) {
       .slice(1)
       .join("=");
   const { addRokuToProject, nextSteps } = await import("../build/add.mjs");
+  const { routerEntry } = await import("../build/expoRoutes.mjs");
   const result = addRokuToProject(process.cwd(), {
     packageSpecifier: option("package") ?? packageVersion(),
     entry: option("entry"),
@@ -330,8 +331,14 @@ async function add(options, usage) {
   });
   const added =
     Object.keys(result.dependencies).length + Object.keys(result.devDependencies).length;
+  const entryKind =
+    result.config.entry === routerEntry
+      ? "Expo Router entry"
+      : result.config.entryMode === "registry"
+        ? "AppRegistry entry"
+        : "root component";
   const lines = [
-    `Added Roku to ${result.config.name}: ${result.config.entryMode === "registry" ? "AppRegistry entry" : "root component"} ${result.config.entry}.`,
+    `Added Roku to ${result.config.name}: ${entryKind} ${result.config.entry}.`,
     "  roku.config.json  created",
     `  package.json      ${added} packages and ${Object.keys(result.scripts).length} scripts added`,
     ...(result.ignored.length

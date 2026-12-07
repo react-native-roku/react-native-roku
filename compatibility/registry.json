@@ -14430,6 +14430,61 @@
         }
       }
     },
+    "expo-router/native-tabs": {
+      "adapter": "react-native-roku/expo-router-native-tabs",
+      "source": "src/navigation/expoRouterNativeTabs.ts",
+      "version": "58.0.34",
+      "limitations": "NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.",
+      "contracts": ["expo-router-subpaths-subset"],
+      "device": "pending",
+      "exports": {
+        "Badge": {
+          "members": [],
+          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Icon": {
+          "members": [],
+          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Label": {
+          "members": [],
+          "props": ["children", "hidden", "selectedStyle"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeTabs": {
+          "members": ["BottomAccessory", "Trigger"],
+          "props": [
+            "backBehavior",
+            "backgroundColor",
+            "children",
+            "iconColor",
+            "labelStyle",
+            "screenListeners",
+            "tintColor"
+          ],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Trigger selection emits tabPress and held Select emits tabLongPress. Native tabPress supplies the native-tabs event data and cannot cancel the tab change."
+        },
+        "NativeTabTrigger": {
+          "members": ["Badge", "Icon", "Label", "VectorIcon"],
+          "props": ["children", "hidden", "name"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "VectorIcon": {
+          "members": [],
+          "props": ["color", "family", "name", "size"],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
     "expo-router/unstable-native-tabs": {
       "adapter": "react-native-roku/expo-router-native-tabs",
       "source": "src/navigation/expoRouterNativeTabs.ts",

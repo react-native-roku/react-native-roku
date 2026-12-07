@@ -124,11 +124,28 @@ test("add builds an Expo root component, or a lone App component, in component m
   assert.deepEqual(withoutFonts(plan.config), { name: "TvGuide", entry: "src/App.tsx" });
   assert.equal(plan.notes.length, 3);
   assert.match(plan.notes.join("\n"), /registerRootComponent/);
-  assert.match(plan.notes.join("\n"), /React 19\.2\.8; this app uses 19\.1\.0/);
+  assert.match(plan.notes.join("\n"), /React 19\.3\.0; this app uses 19\.1\.0/);
   assert.match(plan.notes.join("\n"), /"bundler": "metro"/);
   assert.deepEqual(withoutFonts(planRokuAddition(lone).config), {
     name: "Lone",
     entry: "src/App.jsx",
+  });
+});
+
+test("add keeps the stock Expo Router entry and allows an explicit component", (t) => {
+  const root = app({
+    "package.json": { name: "expo-template-default", main: "expo-router/entry" },
+    "app.json": { expo: { name: "HelloWorld" } },
+    "src/app/index.tsx": "export default () => null;",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(withoutFonts(planRokuAddition(root).config), {
+    name: "HelloWorld",
+    entry: "expo-router/entry",
+  });
+  assert.deepEqual(withoutFonts(planRokuAddition(root, { entry: "src/app/index.tsx" }).config), {
+    name: "HelloWorld",
+    entry: "src/app/index.tsx",
   });
 });
 

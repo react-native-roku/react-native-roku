@@ -1864,7 +1864,8 @@ jump to, and actions made from a path (`useLinkBuilder().buildAction`).
 `expo-router` itself also exports the themes, `useRoute`, `useRoutePath`,
 `useScrollToTop`, and the tab primitives `Label`, `Icon`, `Badge` and `VectorIcon`.
 
-`expo-router/unstable-native-tabs` draws `NativeTabs` through this package's `Tabs`.
+`expo-router/native-tabs` and `expo-router/unstable-native-tabs` draw `NativeTabs`
+through this package's `Tabs`.
 A `NativeTabs.Trigger` names a route; its `Label` gives the text, its `Icon` an image
 source, a `{ default, selected }` pair or a `VectorIcon` through `src`, its `Badge`
 the badge, and `hidden` removes the tab from the bar. `tintColor`, `iconColor`,
