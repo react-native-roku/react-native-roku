@@ -30,6 +30,7 @@ const adapters = Object.freeze({
   "react-native/Libraries/Core/Devtools/parseErrorStack": "parseErrorStack.ts",
   "react-native/Libraries/Core/Devtools/symbolicateStackTrace": "symbolicateStackTrace.ts",
   "react-native/Libraries/Core/Devtools/getDevServer": "getDevServer.ts",
+  "react-native/Libraries/Core/Devtools/openURLInBrowser": "openURLInBrowser.ts",
   "react-native/Libraries/BatchedBridge/BatchedBridge": "BatchedBridge.ts",
   "react-native/Libraries/Promise": "Promise.ts",
   "react-native/Libraries/Utilities/PolyfillFunctions": "PolyfillFunctions.ts",

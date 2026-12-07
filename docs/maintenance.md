@@ -224,9 +224,9 @@ every esbuild build runs the React Compiler on the application's source; take a
 new compiler version only after rebuilding and re-measuring the shelf fixture
 with `reactCompiler` on and off.
 Dependencies, development dependencies and the app template use exact
-versions. The React and esbuild peer ranges start at the tested version (`~`
-and `^`); `doctor` accepts any version inside them, and package checks reject a
-peer range that does not start there.
+versions. React's peer range covers the supported 19.2 minor, and the esbuild range
+starts at the tested version. `doctor` checks both ranges against the installed
+versions. Package checks also verify that development uses the exact cohort.
 
 ## Versions and releases
 
