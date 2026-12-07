@@ -157,6 +157,24 @@ export interface NativeTextProps extends NativeElementProps {
   readonly onLongPress?: (event: PressableEvent) => void;
 }
 
+export function resolveTextInputAlignment(
+  alignment: "left" | "right" | "center" | "start" | "end",
+  authoredStyle: NativeStyle,
+): "left" | "right" | "center" | undefined {
+  switch (alignment) {
+    case "left":
+    case "right":
+    case "center":
+      return alignment;
+    case "start":
+    case "end": {
+      const style = flattenStyle(authoredStyle);
+      const rightToLeft = (style?.writingDirection ?? style?.direction) === "rtl";
+      return rightToLeft === (alignment === "start") ? "right" : "left";
+    }
+  }
+}
+
 export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>) {
   return useNativeElement(useNativeHost(), props, ref, props.style);
 }
@@ -431,34 +449,44 @@ export const ScrollViewLayer = forwardRef<
         },
       } satisfies SceneElementProps);
   }
+  const nativeProps = {
+    fields: element.fields,
+    layout:
+      props.scrollTranslation || props.focusScroll
+        ? {
+            ...element.layout,
+            ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
+            ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
+          }
+        : element.layout,
+  };
+  const paint = background(element.style, host.graphics);
+  const children =
+    element.style.overflow === "hidden" && hasRoundedCorners(element.style)
+      ? createElement(SurfaceClip, { style: element.style }, props.children)
+      : props.children;
+  if (!observePress) return createElement("group", nativeProps, ...paint, children);
+  // Preserve the existing React child list when the observer mounts or retires.
+  const content =
+    paint.length === 0 &&
+    children != null &&
+    typeof children === "object" &&
+    Symbol.iterator in children
+      ? [...children]
+      : [...paint, children];
   return createElement(
     "group",
     {
-      fields: element.fields,
-      events: observePress
-        ? {
-            focusedChild(value: unknown) {
-              const placed = host.placementId?.(nativeTag) ?? element.id;
-              input.observeFocus(placed, value === placed);
-            },
-          }
-        : undefined,
-      layout:
-        props.scrollTranslation || props.focusScroll
-          ? {
-              ...element.layout,
-              ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
-              ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
-            }
-          : element.layout,
+      ...nativeProps,
+      events: {
+        focusedChild(value: unknown) {
+          const placed = host.placementId?.(nativeTag) ?? element.id;
+          input.observeFocus(placed, value === placed);
+        },
+      },
     },
-    ...background(element.style, host.graphics),
-    element.style.overflow === "hidden" && hasRoundedCorners(element.style)
-      ? createElement(SurfaceClip, { style: element.style }, props.children)
-      : props.children,
-    observePress
-      ? createElement(ViewPressTarget, { host, input, id: element.id, nativeTag, props })
-      : null,
+    ...content,
+    createElement(ViewPressTarget, { host, input, id: element.id, nativeTag, props }),
   );
 });
 export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>> =

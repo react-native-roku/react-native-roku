@@ -513,7 +513,7 @@ export const BackHandler = Object.freeze({
       );
       return { remove: () => undefined };
     }
-    const port = mountedNativeInput();
+    const port = bindings[bindings.length - 1]?.input;
     if (port) return { remove: port.addBackHandler(handler) };
     degraded(
       "C07_INPUT_HOST",

@@ -138,6 +138,19 @@ const remotePressHosts: [string, ElementType, Record<string, unknown>?][] = [
   ["DrawerLayoutAndroid", DrawerLayoutAndroid],
   ["ProgressBarAndroid", ProgressBarAndroid],
 ];
+it("keeps View child identity when remote press callbacks are added or removed", async () => {
+  const f = fixture(View);
+  const children = ["first", "second"].map((nativeID) =>
+    h(Pressable, { key: nativeID, nativeID, style: { width: 40, height: 20 } }),
+  );
+  await f.render({ focusable: true }, children);
+  const tags = children.map((child) => f.p(child.props.nativeID)?.nativeTag);
+  expect(tags.every((tag) => typeof tag === "number")).toBe(true);
+  await f.render({ focusable: true, onPressIn: () => undefined }, children);
+  expect(children.map((child) => f.p(child.props.nativeID)?.nativeTag)).toEqual(tags);
+  await f.render({ focusable: true }, children);
+  expect(children.map((child) => f.p(child.props.nativeID)?.nativeTag)).toEqual(tags);
+});
 it.each(remotePressHosts)(
   "%s reports Select edges and cancellation with the host tag",
   async (name, component, props) => {

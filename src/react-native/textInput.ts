@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Text, type NativeTextProps } from "./primitives";
+import { Text, resolveTextInputAlignment, type NativeTextProps } from "./primitives";
 import { degraded } from "../host/degrade";
 import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -17,7 +17,6 @@ import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
-import { flattenStyle } from "./styleSheet";
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -439,21 +438,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     };
   }, []);
   const display = value || props.placeholder || "";
-  let alignment: "left" | "right" | "center" | undefined;
-  switch (props.textAlign) {
-    case "left":
-    case "right":
-    case "center":
-      alignment = props.textAlign;
-      break;
-    case "start":
-    case "end": {
-      const style = flattenStyle(props.style);
-      const rightToLeft = (style?.writingDirection ?? style?.direction) === "rtl";
-      alignment = rightToLeft === (props.textAlign === "start") ? "right" : "left";
-      break;
-    }
-  }
+  const alignment = props.textAlign && resolveTextInputAlignment(props.textAlign, props.style);
   return createElement(
     Text,
     {
