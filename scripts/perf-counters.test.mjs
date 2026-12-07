@@ -64,7 +64,7 @@ test("the gate rejects missing phases or malformed counts", () => {
   assert.throws(() => compareReports(report({}), report({ rgbaBytes: NaN })), /invalid rgbaBytes/);
 });
 
-test("standalone reports require the added counters and keep Player reports comparable", () => {
+test("standalone reports require the added counters and keep app reports comparable", () => {
   const v1 = report({});
   const v2 = structuredClone(v1);
   v2.schema = standaloneSchema;

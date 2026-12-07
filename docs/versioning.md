@@ -91,5 +91,5 @@ props and members once they are classified.
 Use the RN-matched line for new candidates. Keep the old 1.0 candidate
 receipts with their original artifact hashes. The owner decides when to
 publish the new package and deprecate superseded candidate versions. A local
-runtime checkout or Player integration branch can use the packed archive
+runtime checkout or an app's integration branch can use the packed archive
 before publication.

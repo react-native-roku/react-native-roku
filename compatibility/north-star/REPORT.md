@@ -2,7 +2,7 @@
 
 The goal: an unmodified open-source React Native or Expo TV app builds with
 react-native-roku, runs on a Roku and passes focus-checked journeys, so the
-Roku-only code in a product such as Player trends to zero. This report is the first
+Roku-only code in a product built on it trends to zero. This report is the first
 measurement. Nothing here was changed in the apps: the only file added to each is
 `roku.config.json` (kept in this folder). Reproduce with `pnpm north-star all`
 (see `scripts/north-star.mjs`); the apps, commits and licenses are in `apps.json`.
@@ -203,7 +203,7 @@ pnpm north-star overlay --app=hoppix-tv --probe=ttf-empty
 pnpm north-star build --app=hoppix-tv
 # on the Roku, only through the lab and the device lock:
 heavy --roku ns-hoppix -- pnpm lab:device --app=<apps dir>/hoppix-tv/packages/example \
-  --journey=explore --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
+  --journey=explore --rollback="$(cat <lab checkout>/.local/roku-dev-builds/best.txt)"
 roku-dev recover
 ```
 
@@ -266,7 +266,7 @@ pnpm north-star all                     # fetch, install (scripts off), overlay,
 pnpm north-star overlay --app=tomotv && pnpm north-star build --app=tomotv   # one app at a time
 # only through the lab and the device lock:
 heavy --roku ns-tomotv -- pnpm lab:device --app=<apps dir>/tomotv \
-  --journey=explore --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
+  --journey=explore --rollback="$(cat <lab checkout>/.local/roku-dev-builds/best.txt)"
 roku-dev recover
 ```
 
@@ -329,7 +329,7 @@ doesn't exist` (the app's shelves call the global). Fixed.
    `expo-haptics` contain native code that Roku cannot load. Not hit in the screens above.
 
 The device now holds a demo session in tomotv's own storage (the `dev` channel's registry section);
-Player's data is not touched. The journeys start from that state and need network. One thing is
+no other channel's data is touched. The journeys start from that state and need network. One thing is
 still odd: after `home-open-back`, `explore` (Right, Right, Down, Down, Left, Up) never moves focus
 off `:rp8:`, while `home-focus-right` moves it to `:rp9:` on a fresh launch; a Back may leave the
 first card focused with the folder screen still mounted. Not traced.
@@ -421,7 +421,7 @@ pnpm north-star overlay --app=tomotv && pnpm north-star build --app=tomotv
 # only through the lab and the device lock; a large app needs --timeout-ms:
 heavy --roku ns3-tomotv -- pnpm lab:device --app=<apps dir>/tomotv --zip=<its dist/roku-app.zip> \
   --journeys=compatibility/north-star/tomotv/journeys.json --timeout-ms=120000 \
-  --rollback="$(cat <player>/.local/roku-dev-builds/best.txt)"
+  --rollback="$(cat <lab checkout>/.local/roku-dev-builds/best.txt)"
 roku-dev recover
 ```
 

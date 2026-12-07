@@ -105,7 +105,7 @@ test("existing play or unavailable media query blocks Select, and playback conti
 });
 test("readPlayback parses real ECP documents, notices 020 and omits content URLs", async () => {
   const data = {
-    "active-app": '<active-app><app id="dev">Player</app></active-app>',
+    "active-app": '<active-app><app id="dev">Example</app></active-app>',
     "media-player":
       '<player state="play" error="false"><position>4500 ms</position><duration>60 s</duration><content>https://example.invalid/video</content></player>',
     "app-ui": '<Scene><Label text="HDCP Error Detected: Error Code 020"/></Scene>',

@@ -19,7 +19,7 @@ const platformRequire = createRequire(import.meta.url);
  * Metro transform options for a Roku build. Hermes on Roku runs the channel from
  * source, so each module costs time when it first runs; with inline requires
  * (React Native's default) a module runs when its import is first used rather
- * than before the first render. Player's TV app evaluated 1,612 modules before
+ * than before the first render. A large TV app evaluated 1,612 modules before
  * its first render without them and 208 with them, and started about 5 s sooner.
  * An app that leaves `inlineRequires` unset gets it; `observe` receives the value
  * the build used, so an explicit `false` (Expo's default) can be reported.

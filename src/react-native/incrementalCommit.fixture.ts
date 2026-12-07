@@ -8,7 +8,7 @@ import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 
 /**
- * A Player-like screen for incremental-commit tests: a hero with a raster
+ * A media-browsing screen for incremental-commit tests: a hero with a raster
  * title, and lanes of rounded, bordered, scaled Pressable cards holding a
  * rounded Image, a letter-spaced shadowed title and a plain label.
  */
