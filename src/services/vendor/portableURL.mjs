@@ -1113,9 +1113,13 @@ function Q(e, t) {
 function $(e, t) {
   Object.defineProperty(e, "name", { value: t });
 }
-function xe(e, t) {
-  let n = Object.getOwnPropertyDescriptor(e, t);
-  (n?.get && $(n.get, `get ${t}`), n?.set && $(n.set, `set ${t}`));
+function exposeProperties(target, names) {
+  for (const name of names) {
+    const descriptor = Object.getOwnPropertyDescriptor(target, name);
+    if (descriptor?.get) $(descriptor.get, `get ${name}`);
+    if (descriptor?.set) $(descriptor.set, `set ${name}`);
+    Object.defineProperty(target, name, { ...descriptor, enumerable: true });
+  }
 }
 (Q(Z, 1),
   Q(Z.parse, 1),
@@ -1125,9 +1129,8 @@ function xe(e, t) {
   Q(G.prototype.has, 1),
   Q(G.prototype.forEach, 1),
   $(G.prototype.delete, `delete`));
-for (let e of [`parse`, `canParse`])
-  Object.defineProperty(Z, e, { ...Object.getOwnPropertyDescriptor(Z, e), enumerable: !0 });
-for (let e of [
+exposeProperties(Z, [`parse`, `canParse`]);
+exposeProperties(Z.prototype, [
   `href`,
   `origin`,
   `protocol`,
@@ -1142,13 +1145,8 @@ for (let e of [
   `hash`,
   `toString`,
   `toJSON`,
-])
-  (xe(Z.prototype, e),
-    Object.defineProperty(Z.prototype, e, {
-      ...Object.getOwnPropertyDescriptor(Z.prototype, e),
-      enumerable: !0,
-    }));
-for (let e of [
+]);
+exposeProperties(G.prototype, [
   `size`,
   `append`,
   `delete`,
@@ -1162,12 +1160,7 @@ for (let e of [
   `values`,
   `entries`,
   `toString`,
-])
-  (xe(G.prototype, e),
-    Object.defineProperty(G.prototype, e, {
-      ...Object.getOwnPropertyDescriptor(G.prototype, e),
-      enumerable: !0,
-    }));
+]);
 Object.defineProperty(G.prototype, Symbol.iterator, {
   ...Object.getOwnPropertyDescriptor(G.prototype, `entries`),
   value: G.prototype.entries,

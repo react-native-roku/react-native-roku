@@ -12,9 +12,9 @@ distribution notices when redistributing a generated channel with those fonts.
 `src/services/vendor/portableURL.mjs` carries the standalone URL parser from
 [`react-native-url-polyfill@4.0.0`](https://github.com/charpeni/react-native-url-polyfill/releases/tag/v4.0.0)
 (`js/URL.js`, upstream commit `4598e480a1c7c1093a4cac24990f5dd43203c7a0`).
-The local copy is formatted for this repository and omits React Native's Blob
-module lookup. The MIT license and Nicolas Charpentier copyright are included
-in the file.
+The local copy is formatted for this repository, omits React Native's Blob
+module lookup and shares one loop for exposing URL property descriptors. The MIT
+license and Nicolas Charpentier copyright are included in the file.
 
 `src/layout/yogaAssembly.mjs` is the asm.js build of Yoga 2.0.1
 (`binaries/asmjs-sync-web.js` from the `yoga-layout@2.0.1` npm package,

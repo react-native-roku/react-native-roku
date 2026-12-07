@@ -216,6 +216,12 @@ describe("application web API compatibility", () => {
     expect(URLImpl.canParse("/relative")).toBe(false);
     expect(() => URLImpl.createObjectURL(new Blob())).toThrow("Cannot create URL for blob!");
     expect(() => URLImpl.revokeObjectURL("blob:fixture")).not.toThrow();
+    const href = Object.getOwnPropertyDescriptor(URLImpl.prototype, "href");
+    expect(href?.enumerable).toBe(true);
+    expect([href?.get?.name, href?.set?.name]).toEqual(["get href", "set href"]);
+    expect(Object.keys(URLImpl)).toEqual(["parse", "canParse"]);
+    expect(SearchParams.prototype[Symbol.iterator]).toBe(SearchParams.prototype.entries);
+    expect(Object.keys(SearchParams.prototype)).toContain("size");
     release();
   });
   it("replaces and restores a non-configurable global that a classic script declared", () => {
