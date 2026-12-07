@@ -22,7 +22,7 @@
   },
   "note": "rehomed counts props whose only difference is the interface that declares them; they are not listed.",
   "typeOnlyExports": { "added": 30, "removed": 18 },
-  "classifiedEntriesAffected": 75,
+  "classifiedEntriesAffected": 471,
   "changes": [
     {
       "change": "added",
@@ -43,14 +43,14 @@
       "level": "export",
       "id": "NativeDialogManagerAndroid",
       "kind": "constant",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
       "level": "export",
       "id": "Touchable",
       "kind": "object",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -59,7 +59,7 @@
       "fields": ["deprecated"],
       "from": { "deprecated": null },
       "to": { "deprecated": true },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -77,7 +77,7 @@
       "fields": ["deprecated"],
       "from": { "deprecated": null },
       "to": { "deprecated": true },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -88,7 +88,7 @@
       "to": {
         "signatures": ["(...names: (string | { fallback: string; })[]) => NativeColorValue"]
       },
-      "affects": { "ledger": "from", "status": "unsupported" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -105,7 +105,7 @@
           "<Props extends {}>(componentName: string, options?: Readonly<{ interfaceOnly?: boolean | undefined; paperComponentName?: string | undefined; paperComponentNameDeprecated?: string | undefined; excludedPlatforms?: readonly (\"android\" | \"iOS\")[] | undefined; }> | undefined) => HostComponent<Props>"
         ]
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -124,7 +124,7 @@
         ],
         "signaturesHash": "5a96baf1be6b"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -143,7 +143,7 @@
         ],
         "signaturesHash": null
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -174,7 +174,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -183,7 +183,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -192,7 +192,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -201,7 +201,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -210,7 +210,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -219,7 +219,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -228,7 +228,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -237,7 +237,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -299,7 +299,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -311,7 +311,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -323,7 +323,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -332,7 +332,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -341,7 +341,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -353,7 +353,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -362,7 +362,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -472,7 +472,7 @@
           "(appKey: string, appParameters: AppParameters, displayMode?: number | undefined) => void"
         ]
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "unsupported" }
     },
     {
       "change": "changed",
@@ -481,7 +481,7 @@
       "fields": ["signatures"],
       "from": { "signatures": ["(taskId: number, taskKey: string, data: any) => void"] },
       "to": { "signatures": ["(taskId: number, taskKey: string, data: unknown) => void"] },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "unsupported" }
     },
     {
       "change": "changed",
@@ -525,7 +525,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ButtonProps", "platform": null },
       "to": { "source": "ButtonPropsCore", "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -587,7 +587,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -599,7 +599,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -611,7 +611,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -620,7 +620,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -629,7 +629,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -641,7 +641,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -650,7 +650,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -732,7 +732,7 @@
       "source": "VirtualizedListWithoutRenderItemProps",
       "tvos": true,
       "type": "{ first: number; last: number; }[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -742,7 +742,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -751,7 +751,7 @@
       "fields": ["typeHash"],
       "from": { "typeHash": "52a1f0645ad3" },
       "to": { "typeHash": "96a85d5e6d1d" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -784,7 +784,7 @@
       "fields": ["type"],
       "from": { "type": "boolean | \"never\" | \"always\" | \"handled\" | undefined" },
       "to": { "type": "\"never\" | \"always\" | \"handled\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -796,7 +796,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -808,7 +808,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -829,7 +829,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ScrollViewProps", "platform": "tv" },
       "to": { "source": "ScrollViewBaseProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -838,7 +838,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -847,7 +847,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -856,7 +856,7 @@
       "fields": ["type"],
       "from": { "type": "Ref<PublicScrollViewInstance> | undefined" },
       "to": { "type": "Ref<ScrollViewInstance> | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -865,7 +865,7 @@
       "fields": ["type"],
       "from": { "type": "\"end\" | \"start\" | \"center\" | undefined" },
       "to": { "type": "\"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -877,7 +877,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -886,7 +886,7 @@
       "fields": ["signatures"],
       "from": { "signatures": ["() => ReactNativeElement | null | undefined"] },
       "to": { "signatures": ["() => ScrollViewInstance | null | undefined"] },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "supported" }
     },
     {
       "change": "added",
@@ -999,7 +999,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ImagePropsBase", "platform": null },
       "to": { "source": "ImagePropsBaseCore", "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1035,7 +1035,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1080,7 +1080,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -1193,7 +1193,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ImagePropsBase", "platform": null },
       "to": { "source": "ImagePropsBaseCore", "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1229,7 +1229,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1274,7 +1274,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -1326,7 +1326,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1353,7 +1353,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1365,7 +1365,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1374,7 +1374,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1383,7 +1383,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1395,7 +1395,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1414,7 +1414,7 @@
         ],
         "signaturesHash": null
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1423,7 +1423,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "unsupported" }
     },
     {
       "change": "added",
@@ -1485,7 +1485,7 @@
       "source": "ModalBaseProps",
       "deprecated": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -1495,7 +1495,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1504,7 +1504,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1513,7 +1513,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1522,7 +1522,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1540,7 +1540,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1552,7 +1552,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1564,7 +1564,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1573,7 +1573,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1582,7 +1582,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1591,7 +1591,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1600,7 +1600,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1609,7 +1609,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1621,7 +1621,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1630,7 +1630,7 @@
       "fields": ["typeHash"],
       "from": { "typeHash": "03fe22d1a4e9" },
       "to": { "typeHash": "c7c4a7352ba3" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "supported" }
     },
     {
       "change": "changed",
@@ -1639,7 +1639,7 @@
       "fields": ["signaturesHash"],
       "from": { "signaturesHash": "c76a386497bc" },
       "to": { "signaturesHash": "73c67e8bd713" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -1726,7 +1726,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1735,7 +1735,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1744,7 +1744,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1762,7 +1762,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "macos" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1771,7 +1771,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "macos" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1780,7 +1780,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1789,7 +1789,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -1821,7 +1821,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -1883,7 +1883,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1895,7 +1895,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1907,7 +1907,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1916,7 +1916,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1925,7 +1925,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -1937,7 +1937,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -1946,7 +1946,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -1998,7 +1998,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2007,7 +2007,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2016,7 +2016,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2028,7 +2028,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2040,7 +2040,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2049,7 +2049,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2058,7 +2058,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2067,7 +2067,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2076,7 +2076,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2085,7 +2085,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2094,7 +2094,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2103,7 +2103,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2115,7 +2115,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -2124,7 +2124,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2138,7 +2138,7 @@
         "signaturesHash": "26f5d00484e3"
       },
       "to": { "signatures": ["(prevProps: RefreshControlProps) => void"], "signaturesHash": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -2200,7 +2200,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2212,7 +2212,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2224,7 +2224,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2233,7 +2233,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2242,7 +2242,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2254,7 +2254,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -2263,7 +2263,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -2345,7 +2345,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2354,7 +2354,7 @@
       "fields": ["type"],
       "from": { "type": "boolean | \"never\" | \"always\" | \"handled\" | undefined" },
       "to": { "type": "\"never\" | \"always\" | \"handled\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2366,7 +2366,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2378,7 +2378,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2387,7 +2387,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ScrollViewProps", "platform": "tv" },
       "to": { "source": "ScrollViewBaseProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2396,7 +2396,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2405,7 +2405,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2414,7 +2414,7 @@
       "fields": ["type"],
       "from": { "type": "Ref<PublicScrollViewInstance> | undefined" },
       "to": { "type": "Ref<ScrollViewInstance> | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2423,7 +2423,7 @@
       "fields": ["type"],
       "from": { "type": "\"end\" | \"start\" | \"center\" | undefined" },
       "to": { "type": "\"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -2435,7 +2435,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -2517,7 +2517,7 @@
       "source": "VirtualizedListWithoutRenderItemProps",
       "tvos": true,
       "type": "{ first: number; last: number; }[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -2527,7 +2527,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2536,7 +2536,7 @@
       "fields": ["typeHash"],
       "from": { "typeHash": "52a1f0645ad3" },
       "to": { "typeHash": "96a85d5e6d1d" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2569,7 +2569,7 @@
       "fields": ["type"],
       "from": { "type": "boolean | \"never\" | \"always\" | \"handled\" | undefined" },
       "to": { "type": "\"never\" | \"always\" | \"handled\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2581,7 +2581,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2593,7 +2593,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2614,7 +2614,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ScrollViewProps", "platform": "tv" },
       "to": { "source": "ScrollViewBaseProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2623,7 +2623,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2632,7 +2632,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2641,7 +2641,7 @@
       "fields": ["type"],
       "from": { "type": "Ref<PublicScrollViewInstance> | undefined" },
       "to": { "type": "Ref<ScrollViewInstance> | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2650,7 +2650,7 @@
       "fields": ["type"],
       "from": { "type": "\"end\" | \"start\" | \"center\" | undefined" },
       "to": { "type": "\"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -2662,7 +2662,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2671,7 +2671,7 @@
       "fields": ["kind"],
       "from": { "kind": "property" },
       "to": { "kind": "object" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -2795,7 +2795,7 @@
       "fields": ["signatures"],
       "from": { "signatures": ["(property: string, process: (nextProp: any) => any) => void"] },
       "to": { "signatures": ["<T>(property: string, process: (nextProp: T) => unknown) => void"] },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -2857,7 +2857,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2878,7 +2878,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -2890,7 +2890,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -2899,7 +2899,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2908,7 +2908,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -2920,7 +2920,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -2929,7 +2929,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -3195,7 +3195,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3252,7 +3252,7 @@
       "fields": ["platform"],
       "from": { "platform": "ios" },
       "to": { "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3261,7 +3261,7 @@
       "fields": ["source", "type"],
       "from": { "source": "ViewProps", "type": "number | Insets | null | undefined" },
       "to": { "source": "ViewBaseProps", "type": "RectOrSize | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3288,7 +3288,7 @@
       "fields": ["source", "type"],
       "from": { "source": "ViewProps", "type": "FocusDestination | undefined" },
       "to": { "source": "TVViewProps", "type": "number | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3332,7 +3332,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "f07996a2db7b"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3349,7 +3349,7 @@
         "platform": null,
         "type": "(() => unknown) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3366,7 +3366,7 @@
         "platform": null,
         "type": "(() => unknown) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3468,7 +3468,7 @@
         "platform": null,
         "type": "(() => unknown) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3483,7 +3483,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "cbec8fbc346a"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3498,7 +3498,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "cbec8fbc346a"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3515,7 +3515,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3532,7 +3532,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3549,7 +3549,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3566,7 +3566,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3583,7 +3583,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3600,7 +3600,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3617,7 +3617,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3634,7 +3634,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3651,7 +3651,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3668,7 +3668,7 @@
         "type": "((event: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: numb…",
         "typeHash": "601b850c6804"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3685,7 +3685,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3702,7 +3702,7 @@
         "type": "((e: Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventPhase: number |…",
         "typeHash": "53baa0119f18"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3714,7 +3714,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3726,7 +3726,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3738,7 +3738,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3750,7 +3750,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "5a703b7e93e1"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3762,7 +3762,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3774,7 +3774,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3786,7 +3786,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3798,7 +3798,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3810,7 +3810,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3825,7 +3825,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "cbec8fbc346a"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3840,7 +3840,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "cbec8fbc346a"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3855,7 +3855,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "cbec8fbc346a"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3872,7 +3872,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3889,7 +3889,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3906,7 +3906,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3923,7 +3923,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3940,7 +3940,7 @@
         "type": "((e: Readonly<Omit<Readonly<{ bubbles: boolean | undefined; cancelable: boolean | undefined; currentTarget: number | ReactNativeElement; defaultPrevented: boolean | undefined; dispatchConfig: Readonly<{ registrationName: string; }>; eventP…",
         "typeHash": "675062783fc9"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3964,7 +3964,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3988,7 +3988,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -3997,7 +3997,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -4006,7 +4006,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -4024,7 +4024,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -4036,7 +4036,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -4053,7 +4053,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "ComponentType<any> | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4062,7 +4062,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "readonly Readonly<{ name: string; label?: string | undefined; }>[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4072,7 +4072,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4081,7 +4081,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4091,7 +4091,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4100,7 +4100,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4110,7 +4110,7 @@
       "source": "AccessibilityPropsAndroid",
       "platform": "android",
       "type": "string | string[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4120,7 +4120,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4130,7 +4130,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4140,7 +4140,7 @@
       "source": "AccessibilityPropsAndroid",
       "platform": "android",
       "type": "\"none\" | \"polite\" | \"assertive\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4150,7 +4150,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4159,7 +4159,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "AccessibilityRole | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4169,7 +4169,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4178,7 +4178,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "AccessibilityState | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4187,7 +4187,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "AccessibilityValue | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4197,7 +4197,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4206,7 +4206,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4215,7 +4215,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4224,7 +4224,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4233,7 +4233,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4242,7 +4242,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | \"mixed\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4251,7 +4251,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4260,7 +4260,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4269,7 +4269,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4278,7 +4278,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4288,7 +4288,7 @@
       "source": "AccessibilityPropsAndroid",
       "platform": "android",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4298,7 +4298,7 @@
       "source": "AccessibilityPropsAndroid",
       "platform": "android",
       "type": "\"polite\" | \"assertive\" | \"off\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4307,7 +4307,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4316,7 +4316,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4325,7 +4325,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4334,7 +4334,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4343,7 +4343,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4352,7 +4352,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4361,7 +4361,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4370,7 +4370,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4379,7 +4379,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4388,7 +4388,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4397,7 +4397,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4406,7 +4406,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4415,7 +4415,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4424,7 +4424,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "ReactNode",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "supported" }
     },
     {
       "change": "removed",
@@ -4433,7 +4433,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4442,7 +4442,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4451,7 +4451,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "StyleProp<ViewStyle>",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4460,7 +4460,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "Insets | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4469,7 +4469,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "\"always\" | \"never\" | \"automatic\" | \"scrollableAxes\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4478,7 +4478,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "PointProp | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4487,7 +4487,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "number | \"fast\" | \"normal\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4496,7 +4496,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4505,7 +4505,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4514,7 +4514,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4523,7 +4523,7 @@
       "optional": true,
       "source": "ScrollViewPropsAndroid",
       "type": "ColorValue | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4533,7 +4533,7 @@
       "source": "ScrollViewPropsAndroid",
       "platform": "android",
       "type": "number | { start: number; end: number; } | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4542,7 +4542,7 @@
       "optional": true,
       "source": "TVViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4552,7 +4552,7 @@
       "source": "TVViewProps",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4561,7 +4561,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "number | Insets | null | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4570,7 +4570,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | null | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4579,7 +4579,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4588,7 +4588,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "\"auto\" | \"yes\" | \"no\" | \"no-hide-descendants\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4597,7 +4597,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "\"default\" | \"black\" | \"white\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4606,7 +4606,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "RefObject<View> | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4615,7 +4615,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4626,7 +4626,7 @@
       "platform": "ios",
       "deprecated": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4635,7 +4635,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "\"none\" | \"interactive\" | \"on-drag\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4644,7 +4644,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | \"always\" | \"never\" | \"handled\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4653,7 +4653,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "{ autoscrollToTopThreshold?: number | null | undefined; minIndexForVisible: number; } | null | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4662,7 +4662,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4671,7 +4671,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4680,7 +4680,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "supported" }
     },
     {
       "change": "removed",
@@ -4689,7 +4689,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4698,7 +4698,7 @@
       "optional": true,
       "source": "ScrollViewPropsAndroid",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4707,7 +4707,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "FocusDestination | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4717,7 +4717,7 @@
       "source": "ViewProps",
       "platform": "android",
       "type": "FocusDestination | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4726,7 +4726,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "FocusDestination | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4735,7 +4735,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "FocusDestination | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4744,7 +4744,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "FocusDestination | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4753,7 +4753,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "((event: AccessibilityActionEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4763,7 +4763,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "(() => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4773,7 +4773,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "(() => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4782,7 +4782,7 @@
       "optional": true,
       "source": "FocusEvents",
       "type": "((event: BlurEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4791,7 +4791,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((contentWidth: number, contentHeight: number) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4800,7 +4800,7 @@
       "optional": true,
       "source": "FocusEvents",
       "type": "((event: FocusEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4809,7 +4809,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "((event: LayoutChangeEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4819,7 +4819,7 @@
       "source": "AccessibilityPropsIOS",
       "platform": "ios",
       "type": "(() => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4828,7 +4828,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4837,7 +4837,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4846,7 +4846,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => boolean) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4855,7 +4855,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => boolean) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4864,7 +4864,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4873,7 +4873,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4882,7 +4882,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4891,7 +4891,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4900,7 +4900,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4909,7 +4909,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4918,7 +4918,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4927,7 +4927,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4936,7 +4936,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4945,7 +4945,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4954,7 +4954,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4963,7 +4963,7 @@
       "optional": true,
       "source": "PointerEvents",
       "type": "((event: PointerEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4972,7 +4972,7 @@
       "optional": true,
       "source": "PressEvents",
       "type": "((event: PressEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4981,7 +4981,7 @@
       "optional": true,
       "source": "PressEvents",
       "type": "((event: PressEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -4990,7 +4990,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -4999,7 +4999,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5008,7 +5008,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5017,7 +5017,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5026,7 +5026,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5035,7 +5035,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5044,7 +5044,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5053,7 +5053,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => boolean) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5062,7 +5062,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5071,7 +5071,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "(() => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5080,7 +5080,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5089,7 +5089,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5099,7 +5099,7 @@
       "source": "ScrollViewPropsIOS",
       "platform": "ios",
       "type": "((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5108,7 +5108,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => boolean) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5117,7 +5117,7 @@
       "optional": true,
       "source": "GestureResponderHandlers",
       "type": "((event: GestureResponderEvent) => boolean) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5126,7 +5126,7 @@
       "optional": true,
       "source": "Touchable",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5135,7 +5135,7 @@
       "optional": true,
       "source": "Touchable",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5144,7 +5144,7 @@
       "optional": true,
       "source": "Touchable",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5153,7 +5153,7 @@
       "optional": true,
       "source": "Touchable",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5162,7 +5162,7 @@
       "optional": true,
       "source": "Touchable",
       "type": "((event: GestureResponderEvent) => void) | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5171,7 +5171,7 @@
       "optional": true,
       "source": "ScrollViewPropsAndroid",
       "type": "\"auto\" | \"always\" | \"never\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5180,7 +5180,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5189,7 +5189,7 @@
       "optional": true,
       "source": "ScrollViewPropsAndroid",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5198,7 +5198,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5207,7 +5207,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "\"box-none\" | \"none\" | \"box-only\" | \"auto\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5216,7 +5216,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "ReactElement<RefreshControlProps, string | JSXElementConstructor<any>> | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5225,7 +5225,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5234,7 +5234,7 @@
       "optional": true,
       "source": "ViewPropsAndroid",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5243,7 +5243,7 @@
       "optional": true,
       "source": "AccessibilityProps",
       "type": "Role | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5253,7 +5253,7 @@
       "source": "AccessibilityPropsAndroid",
       "platform": "android",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5263,7 +5263,7 @@
       "source": "ScrollViewProps",
       "platform": "tv",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5272,7 +5272,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5281,7 +5281,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5290,7 +5290,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "Insets | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5300,7 +5300,7 @@
       "source": "ScrollViewPropsAndroid",
       "platform": "android",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5310,7 +5310,7 @@
       "source": "ViewProps",
       "platform": "tv",
       "type": "\"start\" | \"center\" | \"end\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5320,7 +5320,7 @@
       "source": "ViewProps",
       "platform": "tv",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5330,7 +5330,7 @@
       "source": "ScrollViewPropsIOS",
       "platform": "ios",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5339,7 +5339,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "RefObject<ScrollView> | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5349,7 +5349,7 @@
       "source": "ScrollViewPropsAndroid",
       "platform": "android",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5358,7 +5358,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5367,7 +5367,7 @@
       "optional": true,
       "source": "ViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5376,7 +5376,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5385,7 +5385,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5394,7 +5394,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5403,7 +5403,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "\"start\" | \"center\" | \"end\" | \"item\" | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5412,7 +5412,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5421,7 +5421,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5430,7 +5430,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "number[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5439,7 +5439,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5448,7 +5448,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "number[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5457,7 +5457,7 @@
       "optional": true,
       "source": "ScrollViewProps",
       "type": "StyleProp<ViewStyle>",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5466,7 +5466,7 @@
       "optional": true,
       "source": "ViewPropsAndroid",
       "type": "0 | -1 | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5475,7 +5475,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "string | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "removed",
@@ -5484,7 +5484,7 @@
       "optional": true,
       "source": "ViewProps",
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5494,7 +5494,7 @@
       "source": "TVViewProps",
       "platform": "ios",
       "type": "TVParallaxProperties | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5503,7 +5503,7 @@
       "optional": true,
       "source": "ScrollViewPropsIOS",
       "type": "number | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5512,7 +5512,7 @@
       "fields": ["source", "type"],
       "from": { "source": "TVTextScrollViewProps", "type": "((evt: HWEvent) => void) | undefined" },
       "to": { "source": "TVTextScrollView", "type": "((evt: Event) => void) | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -5521,7 +5521,7 @@
       "fields": ["source", "type"],
       "from": { "source": "TVTextScrollViewProps", "type": "((evt: HWEvent) => void) | undefined" },
       "to": { "source": "TVTextScrollView", "type": "((evt: Event) => void) | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -5563,7 +5563,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5572,7 +5572,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5590,7 +5590,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5599,7 +5599,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5608,7 +5608,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5617,7 +5617,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5626,7 +5626,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "ios" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5635,7 +5635,7 @@
       "fields": ["platform"],
       "from": { "platform": null },
       "to": { "platform": "android" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5644,7 +5644,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -5706,7 +5706,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5715,7 +5715,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5724,7 +5724,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5733,7 +5733,7 @@
       "fields": ["type"],
       "from": { "type": "\"left\" | \"right\" | \"center\" | undefined" },
       "to": { "type": "\"left\" | \"right\" | \"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -5745,7 +5745,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -5754,7 +5754,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -5843,7 +5843,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -5932,7 +5932,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -5951,7 +5951,7 @@
         ],
         "signaturesHash": "2750c3c295f1"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -6040,7 +6040,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -6064,7 +6064,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "added",
@@ -6126,7 +6126,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6138,7 +6138,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6150,7 +6150,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6159,7 +6159,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6168,7 +6168,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6180,7 +6180,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -6189,7 +6189,7 @@
       "kind": "method",
       "tvos": true,
       "signatures": ["() => void"],
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "added",
@@ -6271,7 +6271,7 @@
       "source": "VirtualizedListWithoutRenderItemProps",
       "tvos": true,
       "type": "{ first: number; last: number; }[] | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "removed",
@@ -6281,7 +6281,7 @@
       "source": "ViewProps",
       "tvos": true,
       "type": "boolean | undefined",
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6290,7 +6290,7 @@
       "fields": ["typeHash"],
       "from": { "typeHash": "52a1f0645ad3" },
       "to": { "typeHash": "96a85d5e6d1d" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6323,7 +6323,7 @@
       "fields": ["type"],
       "from": { "type": "boolean | \"never\" | \"always\" | \"handled\" | undefined" },
       "to": { "type": "\"never\" | \"always\" | \"handled\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6335,7 +6335,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6347,7 +6347,7 @@
         "source": "PressEventProps",
         "type": "((e: Readonly<{ target: number; }>) => void) | undefined"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6368,7 +6368,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ScrollViewProps", "platform": "tv" },
       "to": { "source": "ScrollViewBaseProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6377,7 +6377,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6386,7 +6386,7 @@
       "fields": ["source", "platform"],
       "from": { "source": "ViewProps", "platform": "tv" },
       "to": { "source": "TVViewProps", "platform": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6395,7 +6395,7 @@
       "fields": ["type"],
       "from": { "type": "Ref<PublicScrollViewInstance> | undefined" },
       "to": { "type": "Ref<ScrollViewInstance> | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6404,7 +6404,7 @@
       "fields": ["type"],
       "from": { "type": "\"end\" | \"start\" | \"center\" | undefined" },
       "to": { "type": "\"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6416,7 +6416,7 @@
         "type": "Readonly<{ enabled?: boolean | undefined; shiftDistanceX?: number | undefined; shiftDistanceY?: number | undefined; tiltAngle?: number | undefined; magnification?: number | undefined; pressMagnification?: number | undefined; pressDuration?…",
         "typeHash": "010f36596f0f"
       },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "no-op" }
     },
     {
       "change": "changed",
@@ -6425,7 +6425,7 @@
       "fields": ["signatures"],
       "from": { "signatures": ["() => PublicScrollViewInstance | null | undefined"] },
       "to": { "signatures": ["() => ScrollViewInstance | null | undefined"] },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "supported" }
     },
     {
       "change": "added",
@@ -6588,7 +6588,7 @@
       "fields": ["typeHash"],
       "from": { "typeHash": "52a1f0645ad3" },
       "to": { "typeHash": "96a85d5e6d1d" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6600,7 +6600,7 @@
         "typeHash": "f6003bb99536"
       },
       "to": { "type": "StyleProp<ViewStyle> | undefined", "typeHash": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6612,7 +6612,7 @@
         "typeHash": "f6003bb99536"
       },
       "to": { "type": "StyleProp<ViewStyle> | undefined", "typeHash": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6621,7 +6621,7 @@
       "fields": ["type"],
       "from": { "type": "boolean | \"never\" | \"always\" | \"handled\" | undefined" },
       "to": { "type": "\"never\" | \"always\" | \"handled\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6633,7 +6633,7 @@
         "typeHash": "2004cc3c826b"
       },
       "to": { "type": "((props: ScrollViewProps) => Element) | undefined", "typeHash": null },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6642,7 +6642,7 @@
       "fields": ["type"],
       "from": { "type": "Ref<PublicScrollViewInstance> | undefined" },
       "to": { "type": "Ref<ScrollViewInstance> | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     },
     {
       "change": "changed",
@@ -6651,7 +6651,7 @@
       "fields": ["type"],
       "from": { "type": "\"end\" | \"start\" | \"center\" | undefined" },
       "to": { "type": "\"start\" | \"center\" | \"end\" | undefined" },
-      "affects": { "ledger": "from", "status": "unclassified" }
+      "affects": { "ledger": "from", "status": "partial" }
     }
   ],
   "typeOnlyExportChanges": {
