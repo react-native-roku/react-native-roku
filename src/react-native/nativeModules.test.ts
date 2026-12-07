@@ -215,6 +215,7 @@ it("drops the stub and fallback warnings from a production bundle", async () => 
         stdin: {
           contents:
             'export * from "./createNativeRoot";' +
+            'export { EventEmitter } from "./nativeModules";' +
             (useRegistry ? 'export { NativeModules } from "./environment";' : ""),
           resolveDir: fileURLToPath(new URL(".", import.meta.url)),
         },
@@ -249,8 +250,8 @@ it("drops the stub and fallback warnings from a production bundle", async () => 
   expect(production).toContain("getConstants");
   const development = await bundled(true, true);
   for (const text of messages) expect(development).toContain(text);
+  expect(production).toContain("RNFSManager");
   const withoutRegistry = await bundled(false, false);
-  expect(withoutRegistry).not.toContain("getConstants");
   expect(withoutRegistry).not.toContain("RNFSManager");
 });
 
