@@ -16,6 +16,7 @@ import {
   type SceneValue,
 } from "../scene/sceneGraph.types";
 import { captureStyleOf, sameHostProps, type StyleCapture } from "./hostPropsEquality";
+import { reconcilerHostDefaults } from "./reconcilerHostDefaults";
 import {
   generatedFields,
   hasGeneratedSceneFields,
@@ -959,12 +960,18 @@ type HostConfig = Reconciler.HostConfig<
   never,
   never,
   never,
+  never,
   SceneHandle,
   Readonly<Record<string, never>>,
   never,
   ReturnType<typeof setTimeout>,
   -1,
-  null
+  null,
+  undefined,
+  never,
+  never,
+  never,
+  never
 >;
 
 declare const __DEV__: boolean;
@@ -1019,7 +1026,7 @@ function updateBackground(node: ElementNode, fields: SceneFields | undefined): v
   }
 }
 
-const configuration: HostConfig & { rendererVersion: string; rendererPackageName: string } = {
+const configuration: HostConfig = {
   rendererVersion: reactVersion,
   rendererPackageName: "react-native-roku",
   supportsMutation: true,
@@ -1166,7 +1173,7 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
     root.children.length = 0;
   },
   NotPendingTransition: null,
-  HostTransitionContext: createContext(null) as unknown as HostConfig["HostTransitionContext"],
+  HostTransitionContext: createContext(null),
   setCurrentUpdatePriority: (priority) => {
     currentPriority = priority;
   },
@@ -1183,18 +1190,12 @@ const configuration: HostConfig & { rendererVersion: string; rendererPackageName
   trackSchedulerEvent: () => undefined,
   resolveEventType: () => null,
   resolveEventTimeStamp: () => Date.now(),
-  maySuspendCommit: () => false,
-  preloadInstance: () => true,
-  startSuspendingCommit: () => undefined,
-  suspendInstance: () => undefined,
-  waitForCommitToBeReady: () => null,
+  ...reconcilerHostDefaults,
 };
 
 const reconciler = Reconciler(configuration);
 if (typeof __DEV__ !== "undefined" && __DEV__) {
-  // Pinned reconciler 0.33 reads identity from HostConfig and takes no argument.
-  // Its published type still describes the preceding DevTools API.
-  (reconciler.injectIntoDevTools as unknown as () => boolean)();
+  reconciler.injectIntoDevTools();
 }
 
 export function createSceneRoot(
@@ -1450,6 +1451,7 @@ export function createPreparedSceneRoot(
     (error) => onError(error, "caught"),
     (error) => onError(error, "recoverable"),
     () => undefined,
+    null,
   );
   const flush = () => {
     syncDepth++;

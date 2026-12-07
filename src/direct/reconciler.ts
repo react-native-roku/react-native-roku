@@ -7,6 +7,7 @@ import {
   NoEventPriority,
 } from "react-reconciler/constants";
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
+import { reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
 import { type Element, type TextChild, FIELDS } from "./node";
 import { CornerMask, type FieldTarget } from "./compactPaint";
@@ -24,12 +25,18 @@ type HostConfig = Reconciler.HostConfig<
   never,
   never,
   never,
+  never,
   SceneHandle,
   Readonly<Record<string, never>>,
   never,
   ReturnType<typeof setTimeout>,
   -1,
-  null
+  null,
+  undefined,
+  never,
+  never,
+  never,
+  never
 >;
 let priority: Reconciler.EventPriority = NoEventPriority;
 const context = Object.freeze({});
@@ -85,7 +92,7 @@ function issueCommit(scene: DirectScene) {
       }
   }
 }
-const config: HostConfig & { rendererVersion: string; rendererPackageName: string } = {
+const config: HostConfig = {
   rendererVersion: version,
   rendererPackageName: "react-native-roku",
   supportsMutation: true,
@@ -168,7 +175,7 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   getInstanceFromScope: () => null,
   detachDeletedInstance: () => undefined,
   NotPendingTransition: null,
-  HostTransitionContext: createContext(null) as unknown as HostConfig["HostTransitionContext"],
+  HostTransitionContext: createContext(null),
   setCurrentUpdatePriority: (p) => {
     priority = p;
   },
@@ -184,11 +191,7 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   trackSchedulerEvent: () => undefined,
   resolveEventType: () => null,
   resolveEventTimeStamp: Date.now,
-  maySuspendCommit: () => false,
-  preloadInstance: () => true,
-  startSuspendingCommit: () => undefined,
-  suspendInstance: () => undefined,
-  waitForCommitToBeReady: () => null,
+  ...reconcilerHostDefaults,
 };
 const reconciler = Reconciler(config);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
@@ -213,6 +216,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     (error) => onError?.(error, "caught"),
     (error) => onError?.(error, "recoverable"),
     () => undefined,
+    null,
   );
   const check = () => {
     if (!mounted) throw new RokuHostError("RETIRED_ROOT", "A retired root cannot be reused");

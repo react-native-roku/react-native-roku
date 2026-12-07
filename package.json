@@ -476,22 +476,22 @@
     "@roku-sdk/tooling": "2.19.1",
     "babel-plugin-react-compiler": "1.0.0",
     "react-native-url-polyfill": "4.0.0",
-    "react-reconciler": "0.33.0",
-    "rnr-renderer-react": "npm:react@19.2.8",
-    "scheduler": "0.27.0",
+    "react-reconciler": "0.34.0",
+    "rnr-renderer-react": "npm:react@19.3.0",
+    "scheduler": "0.28.0",
     "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "peerDependencies": {
     "esbuild": "^0.28.1",
-    "react": "~19.2.8"
+    "react": "~19.3.0"
   },
   "devDependencies": {
     "@react-navigation/bottom-tabs": "7.22.0",
     "@react-navigation/native": "7.5.2",
     "@react-navigation/native-stack": "7.21.1",
     "@types/node": "24.19.1",
-    "@types/react": "19.2.18",
-    "@types/react-reconciler": "0.33.0",
+    "@types/react": "19.3.3",
+    "@types/react-reconciler": "0.34.1",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-v8": "4.1.12",
     "brighterscript": "0.73.5",
@@ -499,7 +499,7 @@
     "fast-check": "4.10.2",
     "nativewind": "4.2.6",
     "prettier": "3.9.10",
-    "react": "19.2.8",
+    "react": "19.3.0",
     "react-native-css-interop": "0.2.6",
     "tailwindcss": "3.4.19",
     "vitest": "4.1.12"

@@ -80,7 +80,7 @@ test("cohort checks reject unanchored peers and untested development versions", 
   );
   assert.ok(
     check((value) => {
-      value.dependencies["react-reconciler"] = "0.34.0";
+      value.dependencies["react-reconciler"] = "0.34.1";
     }).some((failure) => failure.includes("cohort")),
   );
 });
@@ -93,10 +93,10 @@ test("build warnings use the React installed by each app and accept reviewed pat
     mkdirSync(directory, { recursive: true });
     const set = (version) =>
       writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name: "react", version }));
-    set("19.2.12");
+    set("19.3.1");
     assert.equal(appReactWarning(root), null);
-    set("19.3.0");
-    assert.match(appReactWarning(root), /React 19\.3\.0.*react-reconciler 0\.33\.0.*~19\.2\.8/);
+    set("19.2.12");
+    assert.match(appReactWarning(root), /React 19\.2\.12.*react-reconciler 0\.34\.0.*~19\.3\.0/);
     assert.equal(appReactWarning(root, true), null);
   } finally {
     rmSync(root, { recursive: true, force: true });
