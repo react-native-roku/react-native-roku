@@ -881,7 +881,7 @@ export class DirectScene {
         } else if (node.flags & TEXT && !node.layout.fixedSize) {
           // A fixed Label keeps its Yoga box when the text changes. Fields
           // measure the new text against that box in this same commit.
-          this.layout.markTextDirty(node.layout);
+          this.layout.markTextDirty(node.layout, !node.richText);
         }
       }
       if (node.flags & ORDER) this.structure(node);
@@ -992,6 +992,7 @@ export class DirectScene {
     // Releasing a held press can run user code and synchronously render again.
     // The new commit must begin with empty work lists and the current placements.
     afterPublication?.();
+    this.options.textRaster?.resumeQueued?.();
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       performanceTrace(this.port).checkpoint("commit");
   }

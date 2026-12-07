@@ -26,6 +26,7 @@ import {
   type CollectionLayoutState,
 } from "./flatListFrames";
 import {
+  bindFocusScrollOffset,
   notifyScrollObserver,
   ScrollView,
   type ScrollEvent,
@@ -725,7 +726,16 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
   );
   useLayoutEffect(() => {
     live.current = true;
+    let focusScroll: ReturnType<typeof bindFocusScrollOffset>;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+      scroll.current
+    )
+      focusScroll = bindFocusScrollOffset(scroll.current, setOffset);
     return () => {
+      RNR_DIRECT: if (focusScroll?.onFocusScroll === setOffset)
+        focusScroll.onFocusScroll = undefined;
       live.current = false;
       endGeneration.current++;
     };
@@ -912,10 +922,20 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
       !initialPending.current &&
       !endJump,
   );
-  const receiveScroll = (event: ScrollEvent) => {
+  const receiveScroll = (event: ScrollEvent, forceWindowUpdate = false) => {
     const value = event.nativeEvent.contentOffset[axis];
+    let needsWindowUpdate = true;
+    // A focus reveal can already have reconciled this offset in the same turn
+    // as its translation. Keep the public event and edge delivery after commit.
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+      !forceWindowUpdate &&
+      observedOffset === value
+    )
+      needsWindowUpdate = false;
     nativeOffset.current = value;
-    host.runSync(() => setOffset(value));
+    if (needsWindowUpdate) host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
     notifyScrollObserver(latest.current.onScroll, event);
   };
@@ -975,7 +995,9 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
           scroll.current?.scrollToEnd(options);
         });
       },
-      unstable_onScroll: receiveScroll,
+      unstable_onScroll(event) {
+        receiveScroll(event, true);
+      },
       unstable_onScrollBeginDrag(event) {
         recordInteraction();
         notifyScrollObserver(latest.current.onScrollBeginDrag, event);

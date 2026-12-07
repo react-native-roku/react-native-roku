@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   memoryMonitor: vi.fn(),
@@ -11,6 +13,7 @@ const sdk = vi.hoisted(() => ({
   rasterDisposed: vi.fn(),
   randomUUID: vi.fn(() => "fixture"),
   factsDisposed: vi.fn(),
+  factsProbed: vi.fn(),
   say: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
@@ -100,6 +103,7 @@ vi.mock("./SdkDeviceServices", () => ({
 vi.mock("./SdkDeviceFacts", () => ({
   SdkDeviceFacts: class {
     probe() {
+      sdk.factsProbed();
       return sdk.factsGate ?? Promise.resolve({ timeZone: "US/Eastern" });
     }
     dispose() {
@@ -310,6 +314,28 @@ it("keeps an input delivered during startup ahead of a late launch response", as
   release();
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   expect(state.mount.mock.calls[0][0].system.getSnapshot().initialURL).toBe("shelf://item/7");
+});
+
+it("requires device facts and registry readiness before mounting", async () => {
+  let releaseServices!: () => void;
+  sdk.serviceGate = new Promise((resolve) => {
+    releaseServices = resolve;
+  });
+  let finishFacts!: (value: { timeZone: string }) => void;
+  sdk.factsGate = new Promise((resolve) => {
+    finishFacts = resolve;
+  });
+  const state = boot(Promise.resolve());
+  const direct =
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+  expect(sdk.factsProbed).toHaveBeenCalledTimes(direct ? 1 : 0);
+  expect(state.mount).not.toHaveBeenCalled();
+  releaseServices();
+  await vi.waitFor(() => expect(sdk.factsProbed).toHaveBeenCalledOnce());
+  expect(state.mount).not.toHaveBeenCalled();
+  finishFacts({ timeZone: "America/New_York" });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("America/New_York");
 });
 
 it.each([

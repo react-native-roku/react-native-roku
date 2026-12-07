@@ -8,6 +8,7 @@ import type {
   TextRasterImage,
   TextRasterLease,
   InlineRasterRequest,
+  RasterPriority,
 } from "./textRaster.types";
 import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
@@ -32,6 +33,13 @@ interface Entry {
   readonly pending: Promise<TextRasterImage>;
   references: number;
   image?: TextRasterImage;
+  /** Undefined means the queued entry has an owner outside screen scheduling. */
+  owners?: RasterPriority[];
+}
+interface QueuedRaster {
+  readonly entry: Entry;
+  readonly run: () => Promise<void>;
+  readonly reject: (error: unknown) => void;
 }
 /** Bounded whole-text rasters. Visible/committing text retains its own lease. */
 export class TextRasterCache implements TextRasterProvider {
@@ -41,11 +49,23 @@ export class TextRasterCache implements TextRasterProvider {
   private disposing = false;
   private sequence = 0;
   private bytes = 0;
+  private readonly queue?: VisibleRasterQueue;
+  readonly resumeQueued?: () => void;
   constructor(
     private readonly transport: TextRasterTransport,
     private readonly maximumBytes = 8 * 1024 * 1024,
     private readonly bounds?: TextureBounds,
-  ) {}
+    prioritizeVisible = false,
+  ) {
+    RNR_DIRECT: if (prioritizeVisible) {
+      this.queue = new VisibleRasterQueue((entry) => {
+        this.entries.delete(entry.key);
+        this.bytes -= entry.size;
+      });
+      this.resumeQueued = this.queue.resume;
+    }
+  }
+
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
     const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
@@ -98,6 +118,7 @@ export class TextRasterCache implements TextRasterProvider {
   }
   async acquirePixels(request: {
     key: string;
+    priority?: RasterPriority;
     width: number;
     height: number;
     pixels: Uint8Array | (() => Uint8Array);
@@ -155,7 +176,7 @@ export class TextRasterCache implements TextRasterProvider {
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
-    request: object,
+    request: { readonly priority?: RasterPriority },
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
@@ -173,6 +194,7 @@ export class TextRasterCache implements TextRasterProvider {
       });
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
+      RNR_DIRECT: if (this.queue && request.priority) entry.owners = [request.priority];
       const owned = entry;
       let started!: number;
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
@@ -215,7 +237,18 @@ export class TextRasterCache implements TextRasterProvider {
           );
         // Keep invocation synchronous; only its result joins the published
         // pending identity shared by every current acquisition.
-        void render(name).then(resolveImage, rejectImage);
+        RNR_DIRECT: if (this.queue) {
+          this.queue.enqueue({
+            entry,
+            run: () => {
+              RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+                console.log(`RNR_T raster-issued id=${name} ${Date.now()}`);
+              return render(name).then(resolveImage, rejectImage);
+            },
+            reject: rejectImage,
+          });
+        }
+        if (!this.queue) void render(name).then(resolveImage, rejectImage);
       } catch (error) {
         rejectImage(error);
       }
@@ -223,6 +256,11 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
+      RNR_DIRECT: if (entry.owners) {
+        if (request.priority) entry.owners.push(request.priority);
+        else entry.owners = undefined;
+        this.resumeQueued!();
+      }
     }
     let image: TextRasterImage;
     try {
@@ -319,6 +357,7 @@ export class TextRasterCache implements TextRasterProvider {
   dispose(): void {
     if (this.transportDisposed || this.disposing) return;
     this.disposed = true;
+    RNR_DIRECT: this.queue?.close();
     this.entries.clear();
     this.bytes = 0;
     this.disposing = true;
@@ -328,6 +367,109 @@ export class TextRasterCache implements TextRasterProvider {
     } finally {
       this.disposing = false;
     }
+  }
+}
+
+// Give another foreground data wave a chance to arrive before using idle
+// transport time for a covered screen. Visible work always skips this delay.
+const coveredRasterDelay = 500;
+
+/** Work waits here until it can claim the serialized native raster transport. */
+class VisibleRasterQueue {
+  private readonly jobs: QueuedRaster[] = [];
+  private active = false;
+  private scheduled = false;
+  private closed = false;
+  private coveredTimer?: ReturnType<typeof setTimeout>;
+  private coveredReady = false;
+
+  constructor(private readonly removeEntry: (entry: Entry) => void) {}
+
+  enqueue(job: QueuedRaster) {
+    this.jobs.push(job);
+    this.resume();
+  }
+
+  readonly resume = () => {
+    if (this.closed || this.active || this.scheduled || !this.jobs.length) return;
+    this.scheduled = true;
+    queueMicrotask(this.drain);
+  };
+
+  private drain = () => {
+    this.scheduled = false;
+    if (this.closed || this.active) return;
+    let covered = -1;
+    for (let index = 0; index < this.jobs.length;) {
+      const job = this.jobs[index];
+      const { entry } = job;
+      const owners = entry.owners;
+      let visible = !owners;
+      if (owners) {
+        let retained = 0;
+        for (const owner of owners) {
+          const priority = owner();
+          if (priority === "obsolete") continue;
+          owners[retained++] = owner;
+          if (priority === "visible") visible = true;
+        }
+        owners.length = retained;
+        if (!retained) {
+          this.jobs.splice(index, 1);
+          this.removeEntry(entry);
+          job.reject(
+            new RokuHostError("C04_RASTER_OBSOLETE", "Queued bitmap no longer has an owner"),
+          );
+          continue;
+        }
+      }
+      if (visible) {
+        this.resetCoveredDelay();
+        this.start(index);
+        return;
+      }
+      if (covered < 0) covered = index;
+      index++;
+    }
+    if (covered < 0) this.resetCoveredDelay();
+    else if (this.coveredReady) this.start(covered);
+    else if (this.coveredTimer === undefined)
+      this.coveredTimer = setTimeout(() => {
+        this.coveredTimer = undefined;
+        this.coveredReady = true;
+        this.resume();
+      }, coveredRasterDelay);
+  };
+
+  private start(index: number) {
+    const [job] = this.jobs.splice(index, 1);
+    job.entry.owners = undefined;
+    this.active = true;
+    try {
+      void job.run().then(this.finish, this.finish);
+    } catch (error) {
+      job.reject(error);
+      this.finish();
+    }
+  }
+
+  private resetCoveredDelay() {
+    this.coveredReady = false;
+    if (this.coveredTimer === undefined) return;
+    clearTimeout(this.coveredTimer);
+    this.coveredTimer = undefined;
+  }
+
+  private finish = () => {
+    this.active = false;
+    this.resume();
+  };
+
+  close() {
+    this.closed = true;
+    this.resetCoveredDelay();
+    for (const job of this.jobs.splice(0))
+      job.reject(new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired"));
   }
 }
 

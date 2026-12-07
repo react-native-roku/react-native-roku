@@ -736,8 +736,8 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
     },
     /** A render changed no node, but what the table answers can still be different (a guide's destinations). */
-    renderSettled() {
-      engine?.commit();
+    renderSettled(repairPaint = true) {
+      engine?.commit(repairPaint);
     },
     /** A guide's destinations or a node's focus links changed outside a commit. */
     topologyChanged() {

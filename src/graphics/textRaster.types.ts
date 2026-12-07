@@ -5,7 +5,11 @@ interface RasterDisplay {
   readonly width: number;
   readonly height: number;
 }
+/** Whether a queued bitmap has an owner that can use it now. */
+export type RasterPriority = () => "visible" | "covered" | "obsolete";
+
 export interface TextRasterRequest {
+  readonly priority?: RasterPriority;
   readonly style: LayoutStyle;
   readonly layout: TextLayout;
   readonly display?: RasterDisplay;
@@ -26,6 +30,7 @@ export interface TextRasterLease {
   release(): void;
 }
 export interface InlineRasterRequest {
+  readonly priority?: RasterPriority;
   readonly display?: RasterDisplay;
   readonly runs: readonly {
     text: string;
@@ -38,9 +43,12 @@ export interface InlineRasterRequest {
 export interface TextRasterProvider {
   acquire(request: TextRasterRequest): Promise<TextRasterLease>;
   acquireInline?(request: InlineRasterRequest): Promise<TextRasterLease>;
+  /** Present when the provider defers queued work owned only by covered screens. */
+  resumeQueued?(): void;
   /** Portable RGBA graphics share the same bounded native bitmap/file owner. */
   acquirePixels?(request: {
     key: string;
+    priority?: RasterPriority;
     width: number;
     height: number;
     pixels: Uint8Array | (() => Uint8Array);

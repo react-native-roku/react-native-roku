@@ -1,3 +1,7 @@
+import { createElement as h } from "react";
+import { DirectScene } from "../direct/scene";
+import { createDirectReconciler } from "../direct/reconciler";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
@@ -363,3 +367,226 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
     cache.dispose();
   }
 });
+
+it("releases covered reservations that become obsolete or are disposed before issuing", async () => {
+  const write = vi.fn(async () => "tmp:/queued.png");
+  const cache = new TextRasterCache(
+    {
+      async mask() {
+        throw Error("Expected a pixel request");
+      },
+      write,
+      async delete() {},
+      dispose() {},
+    },
+    4,
+    undefined,
+    true,
+  );
+  let obsolete = false;
+  const first = cache.acquirePixels({
+    key: "first",
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array(4),
+    priority: () => (obsolete ? "obsolete" : "covered"),
+  });
+  const retired = expect(first).rejects.toThrow("no longer has an owner");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(cache.diagnostics()).toMatchObject({ bytes: 4, pending: 1 });
+  expect(write).not.toHaveBeenCalled();
+
+  obsolete = true;
+  cache.resumeQueued?.();
+  await retired;
+  expect(cache.diagnostics()).toEqual({ bytes: 0, entries: 0, leased: 0, pending: 0 });
+  const second = cache.acquirePixels({
+    key: "second",
+    width: 1,
+    height: 1,
+    pixels: new Uint8Array(4),
+    priority: () => "covered",
+  });
+  const disposed = expect(second).rejects.toThrow("resources have retired");
+  cache.dispose();
+  await disposed;
+  expect(write).not.toHaveBeenCalled();
+  expect(cache.diagnostics().entries).toBe(0);
+});
+
+it("lets a new visible wave take the transport and restarts the covered delay", async () => {
+  vi.useFakeTimers();
+  const draws: number[] = [];
+  const cache = new TextRasterCache(
+    {
+      async mask() {
+        throw Error("Expected pixels");
+      },
+      async write(name) {
+        return "tmp:/" + name;
+      },
+      async delete() {},
+      dispose() {},
+    },
+    undefined,
+    undefined,
+    true,
+  );
+  const pixels = (value: number) => ({
+    key: String(value),
+    width: 1,
+    height: 1,
+    pixels: () => {
+      draws.push(value);
+      return new Uint8Array([value, 0, 0, 255]);
+    },
+  });
+  try {
+    const covered = cache.acquirePixels({ ...pixels(1), priority: () => "covered" });
+    await vi.advanceTimersByTimeAsync(499);
+    expect(draws).toEqual([]);
+
+    (await cache.acquirePixels(pixels(2))).release();
+    expect(draws).toEqual([2]);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(draws).toEqual([2]);
+    await vi.advanceTimersByTimeAsync(1);
+    (await covered).release();
+    expect(draws).toEqual([2, 1]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  { prioritizeVisible: false, dwell: false },
+  { prioritizeVisible: true, dwell: false },
+  { prioritizeVisible: true, dwell: true },
+])(
+  "gives Detail raster precedence and keeps Home ready when there is a quiet dwell ($prioritizeVisible, $dwell)",
+  async ({ prioritizeVisible, dwell }) => {
+    const port = new RecordingSceneGraph();
+    const started: string[] = [];
+    const drawMs = 160;
+    let elapsed = 0;
+    let finish: (() => void) | undefined;
+    let tail = Promise.resolve();
+    const raster = new TextRasterCache(
+      {
+        draw(specs, name) {
+          const job = tail.then(
+            () =>
+              new Promise<string>((resolve) => {
+                started.push(specs[0].commands[0].text);
+                finish = () => resolve(`tmp:/${name}`);
+              }),
+          );
+          tail = job.then(() => undefined);
+          return job;
+        },
+        async mask() {
+          throw Error("Expected native text drawing");
+        },
+        async write() {
+          throw Error("Expected native text drawing");
+        },
+        async delete() {},
+        dispose() {
+          finish?.();
+        },
+      },
+      undefined,
+      undefined,
+      prioritizeVisible,
+    );
+    const acquisitions = vi.spyOn(raster, "acquire");
+    const scene = new DirectScene(port, {
+      viewport: { width: 400, height: 250 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 16, width: (value) => value.length * 8 }),
+      },
+      textRaster: raster,
+    });
+    const root = createDirectReconciler(scene);
+    const label = (text: string, key = text) =>
+      h("poster", { key, layout: { textRaster: true, style: { width: 320, height: 30 } } }, text);
+    const render = (open: boolean) =>
+      root.render(
+        h(
+          "group",
+          null,
+          h(
+            "group",
+            { key: "home", layout: { style: { display: open ? "none" : "flex" } } },
+            label("In flight"),
+            label("Home next"),
+            label("Shared"),
+          ),
+          open && h("group", { key: "detail" }, label("Shared"), label("Detail")),
+        ),
+      );
+    const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+    const reply = async () => {
+      expect(finish).toBeTypeOf("function");
+      const current = finish!;
+      finish = undefined;
+      elapsed += drawMs;
+      current();
+      await turn();
+    };
+    try {
+      if (dwell) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      render(false);
+      await turn();
+      expect(started).toEqual(["In flight"]);
+      render(true);
+      await turn();
+      expect(acquisitions).toHaveBeenCalledTimes(5);
+      // Detail's shared label joins the already pending Home entry.
+      expect(raster.diagnostics().entries).toBe(4);
+      expect(raster.diagnostics().bytes).toBe(200_192);
+      expect(started).toEqual(["In flight"]);
+      await reply();
+      if (!prioritizeVisible) await reply();
+      expect(started.at(-1)).toBe("Shared");
+      await reply();
+      expect(started.at(-1)).toBe("Detail");
+      await reply();
+      expect(started).toEqual(
+        prioritizeVisible
+          ? ["In flight", "Shared", "Detail"]
+          : ["In flight", "Home next", "Shared", "Detail"],
+      );
+      expect(raster.diagnostics().pending).toBe(prioritizeVisible ? 1 : 0);
+      expect(elapsed).toBe((prioritizeVisible ? 3 : 4) * drawMs);
+      if (dwell) {
+        port.operations.length = 0;
+        await vi.advanceTimersByTimeAsync(499);
+        expect(started.at(-1)).toBe("Detail");
+        await vi.advanceTimersByTimeAsync(1);
+        expect(started.at(-1)).toBe("Home next");
+        await reply();
+        expect(port.operations).toEqual([]);
+        expect(raster.diagnostics().pending).toBe(0);
+      }
+      const backAt = elapsed;
+      render(false);
+      await turn();
+      if (prioritizeVisible && !dwell) {
+        expect(started).toEqual(["In flight", "Shared", "Detail", "Home next"]);
+        await reply();
+      }
+      expect(raster.diagnostics().pending).toBe(0);
+      expect(elapsed - backAt).toBe(prioritizeVisible && !dwell ? drawMs : 0);
+      expect(
+        port.root.children[0].children[0].children.every((node) => node.fields.rnrBitmap),
+      ).toBe(true);
+    } finally {
+      root.unmount();
+      raster.dispose();
+      if (dwell) vi.useRealTimers();
+    }
+  },
+);
