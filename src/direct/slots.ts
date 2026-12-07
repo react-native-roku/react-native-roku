@@ -340,6 +340,19 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
   slot.field = node.applied.maskUri = image.uri;
 }
 
+function canPrimeCoveredMask(node: Element) {
+  if (!node.scene.options.textRaster?.resumeQueued || initialMaskOwner(node) !== node) return false;
+  const content = node.children[0];
+  if (content?.kind === "element" && content.relativeMasks?.size) return false;
+  // Warm only an independent mask on an already-hidden native subtree.
+  // Leave masks with held geometry or ancestry changes for the reveal commit.
+  for (let at: Element | undefined = node; at; at = at.nativeParent) {
+    if (!at.attached || at.flags || at.heldFlags || at.nativeParent !== at.parent) return false;
+    if (at.covered) return at.applied.visible === false;
+  }
+  return false;
+}
+
 export function startBitmap(node: Element, slot: Slot) {
   if (slot.started) return;
   slot.started = true;
@@ -398,6 +411,11 @@ export function startBitmap(node: Element, slot: Slot) {
             x: ((image.offsetX ?? 0) - image.inset) * density,
             y: -image.inset * density,
           };
+      if (mask && canPrimeCoveredMask(node)) {
+        slot.lease = lease;
+        node.scene.port.batch(() => publishMask(node, slot, lease));
+        return;
+      }
       if (node.scene.holdReply(node)) {
         slot.lease = lease;
         slot.field = field;
