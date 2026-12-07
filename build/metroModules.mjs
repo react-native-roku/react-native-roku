@@ -374,8 +374,21 @@ export function writeMetroModules({
         .digest("hex"),
       modules: definitions.map((node) => {
         const args = node.expression.arguments;
-        if (args.length > 4 || !ts.isArrayLiteralExpression(args[2]))
+        const dependencyMap = args[2];
+        if (
+          args.length > 4 ||
+          !dependencyMap ||
+          (dependencyMap.kind !== ts.SyntaxKind.NullKeyword &&
+            !ts.isArrayLiteralExpression(dependencyMap))
+        )
           throw Error("Review the Metro refresh serialization");
+        // Metro uses null for an empty development map and for unresolved slots.
+        // Keep the factory's positions intact and omit those slots from the inverse graph.
+        const dependencies = ts.isArrayLiteralExpression(dependencyMap)
+          ? dependencyMap.elements
+              .filter((item) => item.kind !== ts.SyntaxKind.NullKeyword)
+              .map(literal)
+          : [];
         const id = literal(args[1]);
         const raw = node.getText(source);
         const start = source.getLineAndCharacterOfPosition(node.getStart(source)),
@@ -383,7 +396,7 @@ export function writeMetroModules({
         return {
           id,
           ...metadata.moduleRefresh(id),
-          dependencies: args[2].elements.map(literal),
+          dependencies,
           code: args.length === 3 ? raw.replace(/\);\s*$/, ",undefined);") : raw,
           span: {
             startLine: start.line,

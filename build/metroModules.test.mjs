@@ -117,6 +117,39 @@ __d(function(global,require,_a,_b,module){module.exports={uri:"pkg:/images/badge
   assert.equal(application.asset(), application.asset());
 });
 
+test("Metro refresh accepts an empty dependency map and skips unresolved dependency slots", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-refresh-deps-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const code = fixture()
+    .replace("},0,[1]);", "},0,[1,null]);")
+    .replace("exports.peer=require(0);},1,[0]);", '},1,null,"Counter");');
+  const options = {
+    code,
+    outfile: resolve(root, "application.mjs"),
+    profile: "development",
+    exports: ["value"],
+    refresh: { sessionId: "refresh", generation: 1 },
+    metadata: {
+      scriptInputs: () => ({}),
+      moduleInput: () => null,
+      moduleRefresh: (id) => ({ source: `${id}.js`, safe: true }),
+      outputName: (path) => path,
+      metafile: () => ({}),
+    },
+  };
+  const { modules } = writeMetroModules(options).refreshGraph;
+  assert.deepEqual(
+    modules.map((module) => module.dependencies),
+    [[1], []],
+  );
+  assert.match(modules[1].code, /,1,null,"Counter"\);$/);
+  assert.throws(
+    () =>
+      writeMetroModules({ ...options, code: code.replace(',1,null,"Counter"', ',1,{},"Counter"') }),
+    /Metro refresh serialization/,
+  );
+});
+
 test("Metro splits regular and indexed source maps without losing original positions", () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-map-"));
   try {
