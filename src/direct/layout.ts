@@ -12,6 +12,11 @@ const empty: LayoutStyle = Object.freeze({});
 const horizontalCellMarker = Symbol.for("react-native-roku.horizontalCollectionCell");
 type CellStyle = LayoutStyle & { [horizontalCellMarker]?: true };
 
+// The cache only adds this field to nodes it indexes.
+export interface LayoutNode {
+  knownCellPointer?: number;
+}
+
 export class LayoutNode {
   parent?: LayoutNode;
   readonly children: LayoutNode[] = [];
@@ -38,7 +43,6 @@ export class LayoutNode {
   sensitiveChildren?: Set<LayoutNode>;
   fixedSize = false;
   baseline?: BaselineIndex;
-  declare knownCellPointer?: number;
   invalidatedAt = 0;
   constructor(readonly yoga: YogaNode) {}
 }
