@@ -3,9 +3,9 @@ import "@formatjs/intl-getcanonicallocales/polyfill.js";
 import "@formatjs/intl-locale/polyfill.js";
 import "@formatjs/intl-pluralrules/polyfill.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
-import "@formatjs/intl-numberformat/polyfill.js";
-import "@formatjs/intl-numberformat/locale-data/en.js";
-import "@formatjs/intl-datetimeformat/polyfill.js";
+import "./vendor/intlEnglish/numberFormat.js";
+import "./vendor/intlEnglish/numberFormatEnglish.js";
+import "./vendor/intlEnglish/dateTimeFormat.js";
 import { shouldPolyfill as shouldPolyfillCollator } from "@formatjs/intl-collator/should-polyfill.js";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { addTimeZoneDataLazily } from "./intlTimeZoneData";
@@ -16,8 +16,8 @@ const dateTimeFormat = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
   readonly __addLocaleData?: unknown;
 };
 if (typeof dateTimeFormat.__addLocaleData === "function") {
-  require("@formatjs/intl-datetimeformat/locale-data/en.js");
-  addTimeZoneDataLazily(() => require("@formatjs/intl-datetimeformat/add-golden-tz.js"));
+  require("./vendor/intlEnglish/dateTimeFormatEnglish.js");
+  addTimeZoneDataLazily(() => require("./vendor/intlEnglish/goldenTimeZones.js"));
 }
 if (shouldPolyfillCollator()) {
   // Keep the complete pinned collation data off the boot path until a caller

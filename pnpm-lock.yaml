@@ -23,21 +23,21 @@ importers:
       '@expo-google-fonts/inter':
         specifier: 0.4.2
         version: 0.4.2
+      '@formatjs/bigdecimal':
+        specifier: 0.2.10
+        version: 0.2.10
       '@formatjs/intl-collator':
         specifier: 0.3.1
         version: 0.3.1
-      '@formatjs/intl-datetimeformat':
-        specifier: 8.0.2
-        version: 8.0.2
       '@formatjs/intl-getcanonicallocales':
         specifier: 3.3.0
         version: 3.3.0
       '@formatjs/intl-locale':
         specifier: 5.4.2
         version: 5.4.2
-      '@formatjs/intl-numberformat':
-        specifier: 10.0.2
-        version: 10.0.2
+      '@formatjs/intl-localematcher':
+        specifier: 0.10.1
+        version: 0.10.1
       '@formatjs/intl-pluralrules':
         specifier: 7.0.2
         version: 7.0.2
@@ -90,6 +90,12 @@ importers:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
     devDependencies:
+      '@formatjs/intl-datetimeformat':
+        specifier: 8.0.2
+        version: 8.0.2
+      '@formatjs/intl-numberformat':
+        specifier: 10.0.2
+        version: 10.0.2
       '@react-navigation/bottom-tabs':
         specifier: 7.22.0
         version: 7.22.0(@react-navigation/native@7.5.2(react@19.2.8))(react@19.2.8)

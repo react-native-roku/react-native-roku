@@ -6,6 +6,9 @@
 
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.
 
+- Ship the English number and date formatters with the Roku runtime. The first CLI
+  install skips the full FormatJS locale distributions.
+
 ## [0.86.0-rc.4] - 2026-12-03
 
 - Restore native focus-scroll coordinates from committed fields so cached
