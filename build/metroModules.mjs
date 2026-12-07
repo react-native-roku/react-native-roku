@@ -404,6 +404,7 @@ export function writeMetroModules({
     outfile: resolve(outfile),
     modules: definitions.length,
     entryModuleId: actualId,
+    sources: trace ? [...new Set(trace.sources)] : [],
     ...(refreshGraph ? { refreshGraph } : {}),
     ...(metafile ? { metafile } : {}),
     files: output.map((file) => ({

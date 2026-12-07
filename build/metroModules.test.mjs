@@ -143,6 +143,7 @@ test("Metro splits regular and indexed source maps without losing original posit
         entryModuleId: 0,
         maxModuleBytes: 800,
       });
+      assert.deepEqual(result.sources, ["original.ts"]);
       const file = result.files.find(
         (file) => file.path.includes("module-") && file.path.endsWith(".mjs"),
       );

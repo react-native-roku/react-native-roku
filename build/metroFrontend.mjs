@@ -254,7 +254,6 @@ export async function buildRokuMetroModules({
     inlineRequires: inlineRequires !== false,
     intl,
     sourceMap: raw + ".map",
-    sources: JSON.parse(bundle.map).sources,
     assets: bundle.assets,
     ...(images
       ? { imageAssets: Object.fromEntries(images.inventory()), imagePreparationPasses }
