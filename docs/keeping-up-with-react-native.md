@@ -1,8 +1,9 @@
 # Keeping up with React Native
 
-Status: proposal, written December 7, 2026. Nothing here is built yet. The work
-starts after 0.88.0 ships and once the renderer and the device lab tooling are
-settled. The [decisions](#decisions-for-the-owner) at the end are open.
+Status: proposal, written December 7, 2026. One part is built: the
+[upstream watch](#the-upstream-watch). The rest starts after 0.88.0 ships and
+once the renderer and the device lab tooling are settled. The
+[decisions](#decisions-for-the-owner) at the end are open.
 
 ## Goal
 
@@ -276,6 +277,33 @@ main   0.90.0-nightly…   0.90.0-nightly…    3            pass     not needed
 - **The lab has to run unattended.** Devices wake, take a build, run it and
   return to a known state without a person. See
   [standalone testing](standalone-testing.md).
+
+## The upstream watch
+
+This part exists. `pnpm line:watch` compares the versions a checkout follows
+with what npm has and prints what is new:
+
+- a patch of the followed line, from React Native or from react-native-tvos;
+- a release candidate of a newer minor, and a newer stable minor with no line
+  here;
+- for each of those, whether React and Metro move with it, which is what tells
+  renderer and build work apart from API work;
+- a new React release, and the React Native version new Expo apps start on.
+
+It reads the followed versions from `compatibility/registry.json` and
+`config/toolchain.json`, so it needs no manifest yet. It reads npm's dist-tags
+and single-version manifests only. It installs nothing, runs nothing from npm
+and changes nothing in the checkout. `--root <checkout>` reports on another
+checkout, and `--json` prints the whole result.
+
+`.github/workflows/upstream-watch.yml` runs it once a day on the public
+repository. When something is new, it opens one issue labelled `upstream`, and
+it updates and comments on that issue only when the list changes. When the line
+is in step again, it closes the issue. A scheduled workflow runs from the
+default branch only, so the watch starts once this file is on `main`.
+
+The watch is the trigger for the loops above. It does not yet generate the
+surface or the diff; that is step 3 below.
 
 ## Order of work
 
