@@ -265,6 +265,8 @@ describe("application web API compatibility", () => {
         status: 200,
         headers: { "Content-Type": "application/json" },
         body: '{"ok":true}',
+        url: "https://fixture.invalid/api/write",
+        redirected: false,
       };
     });
     const request = new PortableRequest("https://fixture.invalid/api/write", {
@@ -281,6 +283,7 @@ describe("application web API compatibility", () => {
     expect(await response.json()).toEqual({ ok: true });
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.url).toBe("https://fixture.invalid/api/write");
+    expect(response.redirected).toBe(false);
   });
   it("lets an explicit null signal detach a previously aborted Request", async () => {
     const controller = new PortableAbortController();
@@ -407,6 +410,36 @@ it("retains Request security policies across cloning and rejects unsupported pol
   ).resolves.toHaveProperty("status", 200);
   expect(transport).toHaveBeenCalledOnce();
 });
+it("refuses to report a final URL or redirect status when the transport did not observe them", async () => {
+  const fetch = createPortableFetch(async () => ({ status: 200, headers: {}, body: "fixture" }));
+  const response = await fetch("https://fixture.invalid/source");
+  const clone = response.clone();
+  for (const value of [response, clone]) {
+    expect(() => value.redirected).toThrow(/C22_FETCH_REDIRECT/);
+    expect(() => value.url).toThrow(/C22_FETCH_REDIRECT/);
+    expect(await value.text()).toBe("fixture");
+  }
+});
+
+it("keeps a verified transport's redirect status and final URL through cloning", async () => {
+  const url = "https://fixture.invalid/final";
+  const fetch = createPortableFetch(async () => ({
+    status: 200,
+    headers: {},
+    body: "fixture",
+    redirected: true,
+    url,
+  }));
+  const response = await fetch("https://fixture.invalid/start");
+  for (const value of [response, response.clone()]) {
+    expect(value.redirected).toBe(true);
+    expect(value.url).toBe(url);
+  }
+  const synthetic = new PortableResponse("fixture");
+  expect(synthetic.redirected).toBe(false);
+  expect(synthetic.url).toBe("");
+});
+
 it("refuses URL credentials before a transport can observe them", async () => {
   const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "ok" }));
   await expect(

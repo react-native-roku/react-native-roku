@@ -12,6 +12,8 @@
 
 - Refuse protection methods from missing native modules and Nitro objects.
 
+- Report unavailable firmware redirect details explicitly on fetch responses.
+
 - Use the renderer’s React 19.3.0 when an app resolves an incompatible React
   version, with the same warning during the build and in `doctor`. Set
   `"rendererReact": false` to keep the app’s version.

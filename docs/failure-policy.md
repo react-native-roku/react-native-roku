@@ -374,7 +374,7 @@ continue to return the original dimensions.
 | `C22_FETCH_COOKIES`  | DEGRADE  | `credentials: 'include'` sends and stores no cookies; the request goes out as `omit`.                                            |
 | `C22_FETCH_HOST`     | KEEP     | The firmware fetch is unavailable.                                                                                               |
 | `C22_FETCH_METHOD`   | KEEP     | An HTTP method outside the firmware contract.                                                                                    |
-| `C22_FETCH_REDIRECT` | KEEP     | Security: a redirect policy the transport cannot enforce; following redirects when told not to is wrong.                         |
+| `C22_FETCH_REDIRECT` | KEEP     | Security: the transport cannot enforce the requested redirect policy or supply the requested response metadata.                  |
 | `C22_SECURE_SOCKET`  | KEEP     | Security: a secure socket failure.                                                                                               |
 | `C23_TIME_ZONE`      | KEEP     | `Intl` needs the observed device time zone; a guess would format wrong times.                                                    |
 

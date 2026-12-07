@@ -2066,8 +2066,9 @@ capability declaration. `Request` construction and cloning retain policy, and
 URL fragments are removed before dispatch. Embedded URL credentials are rejected before dispatch, and
 `credentials: "include"` goes out without cookies (one `C22_FETCH_COOKIES` warning). Host text-HTTP conformance
 can exercise this portable layer without changing those firmware restrictions.
-Final redirected URLs cannot be attested through the current firmware response
-interface. These limits must be resolved or explicitly satisfied by a verified
+Reading `Response.url` or `Response.redirected` throws `C22_FETCH_REDIRECT`
+when firmware cannot supply the corresponding observation. The response status,
+headers and body remain available. These limits must be resolved or explicitly satisfied by a verified
 transport before enabling an authenticated application that requires stricter
 fetch semantics. A host browser's full fetch port does not prove this native
 path. The SDK-host unit fixture exercises documented missing globals and late
