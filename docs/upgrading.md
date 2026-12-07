@@ -1,4 +1,17 @@
-# Upgrading to the 0.86 line
+# Upgrading react-native-roku
+
+## React Native 0.88
+
+Use the supplied candidate archive to qualify a React Native 0.88 app. The
+reviewed sources are React Native 0.88.1 and react-native-tvos 0.88.1-0. The
+renderer uses React 19.3 and its package peer range is `~19.3.0`. Published 0.88
+builds use `rn-0.88` and prereleases also use `next`.
+
+Roku's remote delivers focus and Select observations. A custom host can supply
+the pointer and touch observations supported by `TVFocusGuideView`. Use a
+packaged font face for text that relies on `fontVariationSettings`.
+
+## React Native 0.86
 
 For apps moving from 0.2.x, 0.3 alpha or the former 1.0 candidates, choose the
 runtime line for the app's React Native minor. The 0.86 line covers React

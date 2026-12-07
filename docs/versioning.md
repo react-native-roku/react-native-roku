@@ -61,8 +61,8 @@ lines instead of minors.
     recommended (normally the newest line that has device evidence).
   - `next`: the newest prerelease of any line.
   - `rn-0.86`, `rn-0.88`: the newest version of each line, so an application can
-    install `react-native-roku@rn-0.86`. A tag named `0.86` is not allowed, because
-    npm rejects dist-tags that parse as a semver range.
+    install `react-native-roku@rn-0.86` or `react-native-roku@rn-0.88`. npm
+    requires a dist-tag that does not parse as a semver range.
   - Stable preparation selects the RN line tag. Pass `--latest` only when the owner designates it as recommended.
 
 ## Adopting a new React Native minor

@@ -1,4 +1,6 @@
 export { AppRegistry } from "../application/AppRegistry";
+export { AssetRegistry } from "./assetRegistry";
+export type { AssetDestPathResolver, PackagerAsset } from "./assetRegistry";
 export { View, Text, Pressable } from "./primitives";
 export type { PressableStateCallbackType } from "./primitives";
 export { StyleSheet } from "./styleSheet";

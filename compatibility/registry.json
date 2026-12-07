@@ -26,7 +26,7 @@
       "versions": {
         "renderer": "0.2.0",
         "react": "19.2.8",
-        "reactNativeReference": "0.86.2",
+        "reactNativeReference": "0.88.1",
         "reactNativeWebReference": "0.21.2",
         "rokuSdk": "2.19.1",
         "minimumRokuOsForRoundedGraphics": "16"
@@ -363,7 +363,7 @@
       "versions": {
         "renderer": "0.2.0",
         "react": "19.2.8",
-        "reactNativeReference": "0.86.2",
+        "reactNativeReference": "0.88.1",
         "reactNativeWebReference": "0.21.2",
         "reactNativeSafeAreaContext": "5.8.1",
         "rokuSdk": "2.19.1"
@@ -474,7 +474,7 @@
         "src/animation/animatedColor.test.ts",
         "src/react-native/tvTextScrollView.test.ts"
       ],
-      "scope": "Every export of React Native 0.86 the adapter did not implement is exported so the import resolves. Android, iOS and internal APIs import without error and, when used, do what React Native does on a platform without them and warn once in development (C32_PLATFORM_API, C03 native-module, C03 native-component and C05 platform-color codes); only Networking.sendRequest, usePressability and two virtual-collection internals still throw C32_PLATFORM_API; developer and layout hooks are accepted no-ops; Animated.Color and TVTextScrollView are host-tested only. See compatibility/react-native/0.86/status.json."
+      "scope": "The 0.88 status ledger records the behavior of React Native exports on Roku. Android, iOS and internal APIs whose imports resolve may provide a fallback and warn once in development. The ledger identifies which calls throw and which do nothing. Animated.Color and TVTextScrollView remain host tested. See compatibility/react-native/0.88/status.json."
     },
     "expo-router-file-routes": {
       "tests": [
@@ -850,9 +850,9 @@
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
-      "version": "0.86.2-0",
-      "reactNativeVersion": "0.86.2",
-      "reactNativeTvosVersion": "0.86.2-0",
+      "version": "0.88.1-0",
+      "reactNativeVersion": "0.88.1",
+      "reactNativeTvosVersion": "0.88.1-0",
       "limitations": "React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.",
       "contracts": [
         "core-ui-composed-fixture",
@@ -1025,7 +1025,8 @@
           "members": ["addChangeListener", "getColorScheme", "setColorScheme"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Follows observed system appearance when the app clears its light or dark override. An unknown host appearance is null."
         },
         "AppRegistry": {
           "members": [
@@ -1059,6 +1060,13 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "AssetRegistry": {
+          "members": ["getAssetByID", "registerAsset"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Registers and looks up metadata supplied by the application. Roku imports produce packaged sources directly. Numeric IDs from this registry are not Image sources."
         },
         "BackHandler": {
           "members": ["addEventListener", "exitApp"],
@@ -1920,7 +1928,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
+          "limitations": "Uses a valid fallback color supplied as the last argument. Roku has no native platform color palette. Without a valid fallback, draws transparent and warns once with C05_PLATFORM_COLOR."
         },
         "PointPropType": {
           "members": ["isRequired"],
@@ -2058,7 +2066,7 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "limitations": "Reports the React Native release this package follows (0.86.2), the numbers of Platform.constants.reactNativeVersion, not an installed react-native."
+          "limitations": "Reports 0.88.1 through Platform.constants.reactNativeVersion. The value is the reviewed React Native release for this line."
         },
         "RefreshControl": {
           "members": [],
@@ -2558,7 +2566,8 @@
             "catalog-long-route",
             "shelf-focus",
             "stack-focus"
-          ]
+          ],
+          "limitations": "Roku uses packaged font faces. The renderer ignores fontVariationSettings."
         },
         "TextInput": {
           "members": ["State"],
@@ -2646,7 +2655,8 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-modal", "settings-typing"]
+          "deviceJourneys": ["settings-modal", "settings-typing"],
+          "limitations": "Roku uses packaged font faces and controls vertical input placement in its editor. The renderer ignores fontVariationSettings and textAlignVertical."
         },
         "TextPropTypes": {
           "members": [],
@@ -2913,7 +2923,8 @@
           "members": ["addListener"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Reports phases and optional tags and motion data observed by the Roku input host. A missing input port returns an inert subscription."
         },
         "TVFocusGuideView": {
           "members": [],
@@ -3013,7 +3024,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Directional focus on Roku is computed in JavaScript: destinations, autoFocus and trapFocus* apply to spatial moves; explicit nextFocus* links are unchanged. safePadding is accepted and ignored."
+          "limitations": "Directional focus on Roku is computed in JavaScript: destinations, autoFocus and trapFocus* apply to spatial moves; explicit nextFocus* links are unchanged. safePadding is accepted and ignored. Focus and layout use committed host observations. Pointer, touch, responder and accessibility actions require a host viewInput port. The Roku remote supplies focus and Select without synthesizing pointer, touch or click events."
         },
         "TVMenuControl": {
           "members": ["disableTVMenuKey", "enableTVMenuKey"],
@@ -3250,7 +3261,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Subscribes to the renderer's observed light or dark appearance. It returns null when the host has not reported an appearance."
         },
         "usePressability": {
           "members": [],
@@ -3263,7 +3275,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Reports phases and any target or motion data supplied by the input host. The remote does not synthesize touch or pan events."
         },
         "useWindowDimensions": {
           "members": [],

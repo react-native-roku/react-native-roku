@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## [0.88.0-rc.1] - 2026-12-07
+
+- Review the React Native 0.88.1 and react-native-tvos 0.88.1-0 API surface and
+  ship a separate compatibility ledger for the 0.88 line.
+- Follow observed system appearance and accept a fallback color in
+  `PlatformColor`. Report host focus and remote events where Roku supplies
+  the corresponding observation.
+- Use a packaged static font face for `Text` and `TextInput`. Roku ignores
+  `fontVariationSettings`.
+
 - Use the direct commit engine by default. Set `RNR_ENGINE=planned` or `"engine": "planned"` in `roku.config.json` to use the deprecated planned engine for one release. It will be removed in the next release. The legacy `direct-commit` experiment has no effect.
 
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.

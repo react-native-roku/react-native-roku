@@ -1,6 +1,6 @@
 {
   "name": "react-native-roku",
-  "version": "0.86.0-rc.4",
+  "version": "0.88.0-rc.1",
   "type": "module",
   "main": "src/index.ts",
   "types": "dist/types/index.d.ts",
@@ -544,7 +544,7 @@
     "compatibility/registry.json",
     "compatibility/public-api.json",
     "compatibility/device-records",
-    "compatibility/react-native/0.86/status.json",
+    "compatibility/react-native/0.88/status.json",
     "CHANGELOG.md",
     "docs/maintenance.md",
     "docs/qualification.md",
