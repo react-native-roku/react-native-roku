@@ -1,88 +1,12 @@
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { defaultAppsRoot, loadApps } from "./north-star.mjs";
-import { countLines } from "./player-roku-metric.mjs";
+import { loadApps } from "./north-star.mjs";
 
 const commitPattern = /^[0-9a-f]{40}$/;
 const shaPattern = /^[0-9a-f]{64}$/;
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-const git = (directory, ...args) =>
-  execFileSync("git", args, { cwd: directory, maxBuffer: 32 << 20 });
-const inventoryPath = (file) =>
-  !file.startsWith("vendor/") && !file.split("/").includes("node_modules");
-
-/** Count the committed tree, including the config file's physical lines. */
-export function playerRokuLines(directory, reference) {
-  const commit = git(
-    directory,
-    "rev-parse",
-    "--verify",
-    "--end-of-options",
-    reference + "^{commit}",
-  )
-    .toString()
-    .trim();
-  const paths = git(directory, "ls-tree", "-r", "--name-only", "-z", commit)
-    .toString()
-    .split("\0")
-    .filter((file) => file && inventoryPath(file));
-  const categories = { rokuFiles: {}, config: {}, platformChecks: {} };
-  let moduleOverrides = 0;
-  for (const file of paths) {
-    const name = basename(file);
-    if (!name.includes(".roku.") && name !== "roku.config.json") continue;
-    const bytes = git(directory, "show", commit + ":" + file);
-    const lines = countLines(bytes);
-    if (name === "roku.config.json") {
-      categories.config[file] = lines;
-      moduleOverrides += Object.keys(JSON.parse(bytes.toString("utf8")).modules ?? {}).length;
-    } else categories.rokuFiles[file] = lines;
-  }
-  const grep = spawnSync(
-    "git",
-    [
-      "grep",
-      "-I",
-      "-c",
-      "-z",
-      "-E",
-      "-e",
-      `Platform[.]OS[[:space:]]*===[[:space:]]*(["']roku["'])`,
-      commit,
-      "--",
-      "*.ts",
-      "*.tsx",
-      "*.js",
-      "*.jsx",
-      "*.mjs",
-      "*.cjs",
-    ],
-    { cwd: directory, encoding: "utf8", maxBuffer: 32 << 20 },
-  );
-  if (grep.error) throw grep.error;
-  if (![0, 1].includes(grep.status)) throw Error(grep.stderr.trim() || "git grep failed");
-  for (let start = 0; start < grep.stdout.length;) {
-    const separator = grep.stdout.indexOf("\0", start);
-    const end = grep.stdout.indexOf("\n", separator + 1);
-    const file = grep.stdout.slice(start, separator).slice(commit.length + 1);
-    if (inventoryPath(file) && !Object.hasOwn(categories.rokuFiles, file))
-      categories.platformChecks[file] = Number(grep.stdout.slice(separator + 1, end));
-    start = end + 1;
-  }
-  const files = Object.values(categories).flatMap(Object.entries);
-  return {
-    reference,
-    commit,
-    files: files.length,
-    lines: files.reduce((sum, [, count]) => sum + (count ?? 0), 0),
-    moduleOverrides,
-    categories,
-  };
-}
-
 const passedJourneys = (journeys) =>
   Array.isArray(journeys) &&
   journeys.length > 0 &&
@@ -366,37 +290,20 @@ export function main(argv = process.argv.slice(2)) {
       .map((arg) => arg.slice(name.length + 3));
   if (argv.includes("--help")) {
     console.log(
-      "Usage: pnpm north-star:metric --player=DIR --commit=REF [--commit=REF] [--runtime=SHA] [--host=FILE] [--device=DIR|FILE] [--json]",
+      "Usage: pnpm north-star:metric [--runtime=SHA] [--host=FILE] [--device=DIR|FILE] [--json]",
     );
     return;
   }
-  const player = resolve(options("player")[0] ?? join(defaultAppsRoot(), "../../..", "player"));
   const runtime = options("runtime")[0];
   if (runtime && !/^[0-9a-f]{7,40}$/.test(runtime)) throw Error("--runtime needs a commit SHA");
   const host = options("host");
   const devices = options("device");
-  const commits = options("commit");
-  const local = join(player, ".local");
-  const device = join(local, "burn2-device");
-  const report = {
-    ...measureNorthStar({
-      apps: loadApps(),
-      host: host.length
-        ? host.map((file) => resolve(file))
-        : [join(local, "astra-burn/session/north-star-host/host-results.json")],
-      devices: devices.length
-        ? devices.map((file) => resolve(file))
-        : [
-            join(player, "../.local/test-later"),
-            device,
-            join(device, "stage2-work/device/campaign"),
-          ],
-      runtime,
-    }),
-    player: (commits.length ? commits : ["HEAD"]).map((reference) =>
-      playerRokuLines(player, reference),
-    ),
-  };
+  const report = measureNorthStar({
+    apps: loadApps(),
+    host: host.map((file) => resolve(file)),
+    devices: devices.map((file) => resolve(file)),
+    runtime,
+  });
   if (argv.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return;
@@ -414,10 +321,6 @@ export function main(argv = process.argv.slice(2)) {
       `${label}: ${counts.built}/${report.pinned} built, ${counts.ran}/${report.pinned} ran, ${counts.passed}/${report.pinned} passed a journey set`,
     );
   }
-  for (const row of report.player)
-    console.log(
-      `App ${row.commit.slice(0, 8)}: ${row.files} files, ${row.lines} Roku-specific lines, ${row.moduleOverrides} module overrides`,
-    );
 }
 
 if (import.meta.main) main();
