@@ -1,7 +1,7 @@
 import { NativeInput } from "./NativeInput";
 import { createElement, createRef } from "react";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { TextInput, type NativeTextInputHandle, type NativeTextInputProps } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -305,6 +305,7 @@ it("keeps one public ref, reads current text and retires keyboard requests on ba
 it("honors editing gates, input-mode precedence and observed editor completion", async () => {
   const scene = new RecordingSceneGraph();
   const ref = createRef<NativeTextInputHandle>();
+  const close = vi.fn();
   const domains: string[] = [],
     ended: string[] = [];
   let finish!: (value: string | null) => void;
@@ -322,7 +323,7 @@ it("honors editing gates, input-mode precedence and observed editor completion",
             result: new Promise<string | null>((done) => {
               finish = done;
             }),
-            close() {},
+            close,
           };
         },
       },
@@ -364,7 +365,9 @@ it("honors editing gates, input-mode precedence and observed editor completion",
     await render({ inputMode: "tel" });
     ref.current!.focus();
     expect(domains.at(-1)).toBe("numeric");
-    ref.current!.blur();
+    await render({ inputMode: "tel", readOnly: true });
+    expect(close).toHaveBeenCalledOnce();
+    expect(ref.current!.isFocused()).toBe(false);
     expect(ended).toEqual(["final", "final"]);
     finish("stale");
     await Promise.resolve();

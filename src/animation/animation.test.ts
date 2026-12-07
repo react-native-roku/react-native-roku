@@ -567,3 +567,14 @@ describe("SceneGraph JS animation execution", () => {
     expect(scene.nodes.size).toBe(1);
   });
 });
+
+it("uses the two real rates of an overdamped spring", () => {
+  const clock = new Clock();
+  const value = makeMutable(0, clock);
+  value.value = withSpring(1, { mass: 1, stiffness: 100, damping: 40 });
+  for (let time = 50; time <= 500; time += 50) clock.advance(time);
+  const slow = -20 + Math.sqrt(300);
+  const fast = -20 - Math.sqrt(300);
+  const expected = 1 - (fast * Math.exp(slow * 0.5) - slow * Math.exp(fast * 0.5)) / (fast - slow);
+  expect(value.value).toBeCloseTo(expected, 8);
+});

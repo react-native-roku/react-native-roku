@@ -105,6 +105,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const [text, setText] = useState(props.defaultValue ?? "");
   const [editCount, setEditCount] = useState(0);
   const value = props.value ?? text;
+  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
   const latestValue = useRef(value);
   latestValue.current = value;
   const mounted = useRef(true);
@@ -190,8 +191,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     }
   };
   useLayoutEffect(() => {
-    if (props.editable === false) blur();
-  }, [props.editable]);
+    if (!editable) blur();
+  }, [editable]);
   useLayoutEffect(() => {
     if (props.value !== undefined) updateEditor(props.value);
   }, [props.value, editCount]);
@@ -433,10 +434,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       mountedInputs.delete(handle);
     };
   }, [handle]);
-  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false,
-    // A root without remote input (some tests and custom hosts) keeps the
-    // input reachable only through its ref.
-    remote = editable && host.input !== undefined;
+  // A root without remote input (some tests and custom hosts) keeps the
+  // input reachable only through its ref.
+  const remote = editable && host.input !== undefined;
   // As on react-native-tvos, autoFocus gives the input remote focus when it
   // mounts; Select then opens the keyboard.
   useEffect(() => {

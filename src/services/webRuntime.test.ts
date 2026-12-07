@@ -541,3 +541,16 @@ it("rejects a redirect result or a changed final URL when the caller requires er
     ).rejects.toThrow(TypeError);
   }
 });
+
+it("truncates fractional AbortSignal timeout durations to whole milliseconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const signal = PortableAbortSignal.timeout(1500.5);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+  } finally {
+    vi.useRealTimers();
+  }
+});

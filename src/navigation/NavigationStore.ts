@@ -48,6 +48,7 @@ export type BackBehavior = "firstRoute" | "initialRoute" | "order" | "history" |
 export interface NavigatorConfig {
   readonly type: NavigatorType;
   readonly backBehavior?: BackBehavior;
+  readonly initialRouteName?: string;
   /** Tab names in tab-bar order, for `order` back behavior. */
   readonly order?: readonly string[];
   /** Routes behind a guard that is false: navigation to them does nothing. */
@@ -273,6 +274,7 @@ export class NavigationStore implements RouterLike {
       previous &&
       previous.type === config.type &&
       previous.backBehavior === config.backBehavior &&
+      previous.initialRouteName === config.initialRouteName &&
       previous.order?.join("\0") === config.order?.join("\0") &&
       previous.declared?.join("\0") === config.declared?.join("\0") &&
       previous.blocked?.join("\0") === config.blocked?.join("\0")
@@ -871,7 +873,13 @@ export class NavigationStore implements RouterLike {
       const at = names.indexOf(current ?? "");
       return at > 0 ? activate(names[at - 1]) : null;
     }
-    const first = names[0];
+    const eligible = (name: string) => !config.blocked?.includes(name);
+    const initial =
+      behavior === "initialRoute"
+        ? (config.initialRouteName ?? this.options.settings?.(layout)?.initialRouteName)
+        : undefined;
+    const first =
+      initial && names.includes(initial) && eligible(initial) ? initial : names.find(eligible);
     return first && first !== current ? activate(first) : null;
   }
 

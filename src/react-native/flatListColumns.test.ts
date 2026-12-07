@@ -411,3 +411,17 @@ describe("FlatList fixed-height column rows", () => {
     expect(f.scene.listenerCount).toBe(0);
   });
 });
+
+it("refreshes a grid row when extraData changes after an in-place item replacement", async () => {
+  const f = fixture(8, 120);
+  try {
+    await f.render({ numColumns: 2, extraData: 0 });
+    const replacement = { id: "0", title: "updated" };
+    f.data[0] = replacement;
+    f.rendered.length = 0;
+    await f.render({ numColumns: 2, extraData: 1 });
+    expect(f.rendered).toContainEqual({ item: replacement, index: 0 });
+  } finally {
+    f.dispose();
+  }
+});

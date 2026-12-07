@@ -100,9 +100,10 @@ export class PortableAbortSignal {
     signal.abort(reason);
     return signal;
   }
-  static timeout(milliseconds: number) {
+  static timeout(duration: number) {
+    const milliseconds = typeof duration === "number" ? Math.trunc(duration) : NaN;
     if (!Number.isSafeInteger(milliseconds) || milliseconds < 0)
-      throw new RangeError("Abort timeout must be a nonnegative safe integer");
+      throw new RangeError("Abort timeout must be within the nonnegative safe integer range");
     const signal = new PortableAbortSignal();
     const clock = globalThis.performance;
     const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;

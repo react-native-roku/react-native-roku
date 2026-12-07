@@ -255,3 +255,19 @@ it.each(["link", "back", "eager"] as const)(
     expect(peek().index).toBe(enter === "eager" ? 1 : 0);
   },
 );
+
+it("returns to the configured initial tab when Back behavior is initialRoute", () => {
+  const store = make("/about", (layout) =>
+    layout.name === "(tabs)" ? { initialRouteName: "settings" } : {},
+  );
+  const tabs = store.root.children.find((child) => child.name === "(tabs)")!;
+  store.setNavigator(tabs, {
+    type: "tabs",
+    backBehavior: "initialRoute",
+    order: ["feed", "settings", "about"],
+  });
+  expect(store.canGoBack()).toBe(true);
+  store.back();
+  expect(here(store)).toBe("/settings");
+  expect(store.canGoBack()).toBe(false);
+});

@@ -1260,7 +1260,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
     for (let index = 0; index < data.length; index += columns)
       result.push(data.slice(index, index + columns));
     return result;
-  }, [data, columns]);
+  }, [data, props.extraData, columns]);
   const keyExtractor = useCallback(
     (row: readonly T[], index: number) =>
       row
