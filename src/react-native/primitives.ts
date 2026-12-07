@@ -422,6 +422,8 @@ export const ScrollViewLayer = forwardRef<
   const { input } = host;
   const { nativeTag } = element;
   const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
+  const overflow = element.style.overflow;
+  const clips = overflow === "hidden" || overflow === "scroll";
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
@@ -429,7 +431,7 @@ export const ScrollViewLayer = forwardRef<
     props.children == null &&
     !props.scrollTranslation &&
     !props.focusScroll &&
-    element.style.overflow !== "hidden" &&
+    !clips &&
     host.graphics?.effects &&
     hasRoundedCorners(element.style)
   ) {
@@ -462,7 +464,7 @@ export const ScrollViewLayer = forwardRef<
   };
   const paint = background(element.style, host.graphics);
   const children =
-    element.style.overflow === "hidden" && hasRoundedCorners(element.style)
+    clips && hasRoundedCorners(element.style)
       ? createElement(SurfaceClip, { style: element.style }, props.children)
       : props.children;
   if (!observePress) return createElement("group", nativeProps, ...paint, children);
