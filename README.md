@@ -12,6 +12,14 @@ code keeps its `react-native` imports; `Platform.OS` is `"roku"`, and a file
 ending in `.roku.tsx` replaces its shared version where Roku needs something
 different.
 
+**Before you start: these apps cannot be published to the Roku Streaming Store
+yet.** react-native-roku is built on Roku's JavaScript SDK (RSG 2.0), which is in
+public beta, and Roku does not let an app built with that SDK into the store
+during the beta. Until Roku opens the store, an app runs only on a Roku in
+developer mode (sideloading). The Roku must run Roku OS 16.0 or later. See
+[Roku certification](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/roku-certification.md)
+for what is open.
+
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
 follow React Native minors. Install `react-native-roku@rn-0.86` or depend on
@@ -130,7 +138,8 @@ react-native-roku 0.86 requires React Native 0.86. New React Native and Expo app
 start with React Native 0.88. Support for 0.88 is planned for the next
 react-native-roku release line.
 
-You need Node 24 or later (Roku's build tools require it) and a Roku in
+You need Node 24 or later (Roku's build tools require it) and a Roku running
+Roku OS 16.0 or later in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
@@ -300,3 +309,14 @@ CI, packed consumer updates, development cleanup, device capture and
 release preparation. The package is released under the [MIT License](LICENSE).
 
 Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
+
+## Trademarks
+
+react-native-roku is an independent open-source project. It is not affiliated
+with, endorsed by or sponsored by Roku, Inc., Meta Platforms, Inc. or the React
+Foundation.
+
+Roku and the other Roku names used here are trademarks and/or registered
+trademarks of Roku, Inc. in the United States and other countries. React and
+React Native are trademarks of their owners. These names are used only to say
+what this software works with.
