@@ -24,7 +24,7 @@ from one Roku Ultra 4850X on Roku OS 16.0.4 with SDK 2.19.1. Details and raw
 numbers: the
 [release candidate record](../benchmarks/navigation/results/2026-11-29-release-candidate/README.md).
 
-- **Layout, adapters and focus (rc.5).** After Player's settings screen
+- **Layout, adapters and focus (rc.5).** After a large app's settings screen
   first changes, the next layout takes 415 ms instead of 2,983 ms, and a
   text-dense settings journey makes a choice in 1.1 s instead of 1.8 s. The
   [adapter tour](../benchmarks/navigation/results/2026-11-29-adapter-tour/README.md)
@@ -40,7 +40,7 @@ numbers: the
   the checks below.
 - **Startup (rc.4).** The SDK build wrapped the channel in one function, so
   Hermes copied every top-level binding each time it compiled a function on
-  its first call: about 5 ms per module. Built as a classic script, Player's
+  its first call: about 5 ms per module. Built as a classic script, a large app's
   fixture build reaches `AppLaunchComplete` in 10.4 s instead of 33.4 s (with
   its own Metro inline requires), and the starter apps in 1.9 s instead of
   2.8 s; focus moves are unchanged. Mixed-style text, mitred borders and long
@@ -48,16 +48,16 @@ numbers: the
   ([startup record](../benchmarks/navigation/results/2026-11-29-startup/README.md)).
 - **Native text drawing (rc.3).** Letter-spaced and shadowed text no longer
   crosses to JavaScript: the device draws it, blurs any shadow and writes the
-  PNG. With Player's fixture build on the Ultra, the first detail page opened
+  PNG. With a large app's fixture build on the Ultra, the first detail page opened
   in 2.8 s instead of 37 s and `AppLaunchComplete` came at 33 s instead of
   66 s; its screens match rc.2's. The settings journey also waits for a
   shadowed line now.
-- **Text raster (rc.2).** Player's TV app did not start on the Roku with
+- **Text raster (rc.2).** A large TV app did not start on the Roku with
   rc.1: its letter-spaced text goes through the device's text raster, whose
   alpha readback took 74 s for one mask, past the 20 s deadline. rc.2 sends
   RGBA instead (milliseconds). The settings journey now waits for a
   letter-spaced line drawn by the raster; the rc.1 archive fails it at its
-  first state and the fixed runtime passes. With the fix, Player's fixture
+  first state and the fixed runtime passes. With the fix, its fixture
   build starts, opens a detail page and returns with Back on the Ultra.
 
 - **Release archive.** Every device check that
@@ -183,7 +183,7 @@ manifest and device receipt together for that release.
   preview's Gaussian blur. When a line drawn at the bitmap's font size is
   wider than its measured width, the raster draws that text up to 15%
   smaller.
-- Large apps: on the campaign branch after rc.3, Player's fixture build
+- Large apps: on the campaign branch after rc.3, a large app's fixture build
   reaches `AppLaunchComplete` in about 10 s on the Ultra instead of 33 s
   ([startup record](../benchmarks/navigation/results/2026-11-29-startup/README.md)).
   Its remaining start is mostly its own first render and the commit of the

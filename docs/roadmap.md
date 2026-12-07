@@ -72,8 +72,8 @@ are enough for focus to scroll the way the platform's focus does.
 `tvFocusScrollPlan` stays as an optional override, not a requirement.
 
 **Done when.** The shelf, grid and long-list fixtures keep the focused card in
-view and aligned the same way with no `tvFocusScrollPlan`, and the reference app
-(Player) removes every `tvFocusScrollPlan` it carries without a regression in
+view and aligned the same way with no `tvFocusScrollPlan`, and a large
+production app removes every `tvFocusScrollPlan` it carries without a regression in
 its journeys.
 
 ## 5. Libraries resolve with no app-side renames or forks
@@ -94,24 +94,24 @@ to rename an import; `react-native-video` imports as `react-native-video`.
 
 **Goal.** Each release states how many unmodified open-source React Native and
 Expo TV apps build, run and pass their journeys on Roku, and how many
-Roku-specific lines the reference app (Player) still carries. The first should
+Roku-specific lines a large production app still carries. The first should
 rise and the second trend to zero.
 
 **Done when.** The release notes carry both numbers, produced by one script
 (apps in a pinned list, each built from its own repository at a pinned commit;
-Player's `.roku.*` files, `roku.config.json` overrides and `Platform.OS ===
+the app's `.roku.*` files, `roku.config.json` overrides and `Platform.OS ===
 "roku"` branches counted by a grep), and the numbers do not regress from one
 release to the next without an explanation.
 
-Run `pnpm north-star:metric --player=../player --commit=PLAYER_SHA --runtime=RNR_SHA`
-for a release. The command reads the pinned app list, the host qualification
+Run `pnpm north-star:metric` for a release; its arguments are in the
+[north-star README](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md). The command reads the pinned app list, the host qualification
 rollup and the archived device journals. Repeat `--host=FILE` and
 `--device=FILE_OR_DIR` to supply additional receipts, and add `--json` to retain
 the evidence behind each count. Leave out `--runtime` to include historical
 runs across runtime revisions.
 
 The score shows host and TV builds, startups and passing journeys separately.
-Player's line count reads the committed tree, including every tracked
+The app's line count reads the committed tree, including every tracked
 Roku-suffixed file and Roku config outside vendor and dependency directories.
 Literal platform checks inside a Roku-suffixed file count once.
 

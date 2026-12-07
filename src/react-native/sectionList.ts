@@ -17,6 +17,7 @@ import {
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
+  EMPTY_LIST_DATA,
   FlatList,
   type FlatListHandle,
   type FlatListProps,
@@ -70,7 +71,7 @@ export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omi
   | "columnWrapperStyle"
   | "onViewableItemsChanged"
 > {
-  readonly sections: readonly SectionListData<ItemT, SectionT>[];
+  readonly sections?: readonly SectionListData<ItemT, SectionT>[] | null;
   /** Default renderer for items of sections without their own `renderItem`. */
   readonly renderItem?: SectionListRenderItem<ItemT, SectionT>;
   readonly renderSectionHeader?:
@@ -247,10 +248,8 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
   props: SectionListProps<ItemT, SectionT>,
   forwardedRef: ForwardedRef<SectionListHandle>,
 ) {
-  const latest = useRef(props);
-  latest.current = props;
   const {
-    sections,
+    sections: incomingSections,
     renderItem,
     renderSectionHeader,
     renderSectionFooter,
@@ -266,6 +265,10 @@ function SectionListInner<ItemT, SectionT = DefaultSectionT>(
     inverted,
     ...rest
   } = props;
+  const sections = incomingSections ?? EMPTY_LIST_DATA;
+  const currentProps = { ...props, sections };
+  const latest = useRef(currentProps);
+  latest.current = currentProps;
   if (inverted === true)
     degraded(
       "C05_LIST_INVERTED",

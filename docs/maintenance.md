@@ -78,8 +78,7 @@ libraries and records whether it builds for Roku and whether the app loads and d
 
 ## North-star apps
 
-`pnpm north-star` builds unmodified open-source TV apps with this checkout and
-`pnpm north-star:player -- --player=DIR` counts the Roku-only code in a Player checkout.
+`pnpm north-star` builds unmodified open-source TV apps with this checkout.
 See [`compatibility/north-star/README.md`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md).
 
 ## Compatibility register
@@ -257,7 +256,7 @@ archive and print its SHA-256; pass `--out=FILE` to choose the path. Packs made
 by the qualification lanes use development mode, which records the tree state
 without refusing. Check any archive with
 `node scripts/release.mjs --verify-archive=FILE --mode=release`. Consumers that
-vendor tarballs (such as Player) must refuse an archive that does not come from
+vendor tarballs must refuse an archive that does not come from
 a clean, tagged commit. Published versions are immutable, and no maintenance
 command commits, tags, pushes or publishes on its own.
 
