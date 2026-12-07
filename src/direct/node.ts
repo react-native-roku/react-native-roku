@@ -41,6 +41,11 @@ export interface FieldChange {
 
 export const nodeForHandle = new WeakMap<SceneHandle, Element>();
 
+// Only covered collections that register a wakeup need this field.
+export interface Element {
+  collectionWakeups?: Set<() => void>;
+}
+
 export class Element implements SceneTreeElement {
   readonly kind = "element";
   readonly children: Child[] = [];
@@ -61,7 +66,6 @@ export class Element implements SceneTreeElement {
   heldFlags = 0;
   heldBy?: Element;
   heldNodes?: Set<Element>;
-  declare collectionWakeups?: Set<() => void>;
   heldRemovals?: Set<Element>;
   lastVisibleRect?: LayoutRect;
   hidden = false;
