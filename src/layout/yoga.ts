@@ -87,14 +87,20 @@ interface YogaLibrary {
   Config: { create(): YogaConfig; destroy(config: YogaConfig): void };
   Node: { createWithConfig(config: YogaConfig): YogaNode; destroy(node: YogaNode): void };
   MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
+  HEAP32: Int32Array;
 }
 
 // The vendored allocator grows the arena and refreshes its views on demand.
 export const initialYogaArenaBytes = 2 * 1024 * 1024;
+type Size = { width: number; height: number };
+export let knownYogaSizes: Map<number, Size> | undefined;
+const options: Record<string, unknown> = { INITIAL_MEMORY: initialYogaArenaBytes };
+RNR_DIRECT: options.rnrKnownSizes = knownYogaSizes = new Map<number, Size>();
 
 startupMark("yoga-load-start");
-const lib = loadYoga({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as YogaLibrary;
+const lib = loadYoga(options) as unknown as YogaLibrary;
 startupMark("yoga-load-end");
+export const yogaMemory: Pick<YogaLibrary, "HEAP32"> = lib;
 
 /** Sets a node's measure function through an embind callback, which Yoga owns. */
 export function setMeasureFunc(node: YogaNode, measure: YogaMeasure): void {

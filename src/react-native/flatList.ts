@@ -188,6 +188,13 @@ interface CellProps<T> {
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
+let horizontalCollectionCellStyle: NativeStyle;
+RNR_DIRECT: horizontalCollectionCellStyle = {
+  flexDirection: "row",
+  flexShrink: 0,
+  [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+};
+
 function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
@@ -254,7 +261,9 @@ function FlatListCellContent<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      style: horizontal
+        ? (horizontalCollectionCellStyle ?? { flexDirection: "row", flexShrink: 0 })
+        : undefined,
       onLayout,
     },
     props.renderItem({ item: props.item, index: props.index, separators }),
