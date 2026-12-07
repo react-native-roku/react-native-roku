@@ -26,6 +26,8 @@
 
 ### Known issues
 
+- react-native-roku 0.86 requires React Native 0.86. New React Native and Expo
+  apps start with React Native 0.88, which the next release line will support.
 - Text without a `color` is white on Roku and black in React Native. It is invisible
   on white backgrounds such as Expo's `with-tv` starter. Set a `color` on the text.
 
