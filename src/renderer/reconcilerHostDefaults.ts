@@ -18,3 +18,12 @@ export const reconcilerHostDefaults = {
   waitForCommitToBeReady: () => null,
   getSuspendedCommitReason: () => null,
 };
+
+/** React can report any thrown value. Root error listeners receive an Error. */
+export function reconcilerError(value: unknown): Error {
+  return value instanceof Error
+    ? value
+    : new Error(typeof value === "string" ? value : "React threw a non-Error value", {
+        cause: value,
+      });
+}

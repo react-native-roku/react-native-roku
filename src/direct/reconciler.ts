@@ -7,7 +7,7 @@ import {
   NoEventPriority,
 } from "react-reconciler/constants";
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
-import { reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
+import { reconcilerError, reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
 import { type Element, type TextChild, FIELDS } from "./node";
 import { CornerMask, type FieldTarget } from "./compactPaint";
@@ -201,7 +201,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     depth = 0;
   // React can commit an empty recovery tree immediately after reporting an
   // uncaught render error. That successful native batch must preserve the error.
-  let renderFailure: { error: unknown } | undefined;
+  let renderFailure: Error | undefined;
   const onError = scene.options.onError;
   const container = reconciler.createContainer(
     scene,
@@ -210,11 +210,12 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     scene.options.strictMode ?? false,
     null,
     "roku-",
-    (error) => {
-      if (onError?.(error, "uncaught") !== true) renderFailure = { error };
+    (value) => {
+      const error = reconcilerError(value);
+      if (onError?.(error, "uncaught") !== true) renderFailure = error;
     },
-    (error) => onError?.(error, "caught"),
-    (error) => onError?.(error, "recoverable"),
+    (error) => onError?.(reconcilerError(error), "caught"),
+    (error) => onError?.(reconcilerError(error), "recoverable"),
     () => undefined,
     null,
   );
@@ -234,7 +235,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       depth--;
     }
     if (renderFailure) {
-      const { error } = renderFailure;
+      const error = renderFailure;
       renderFailure = undefined;
       throw error;
     }

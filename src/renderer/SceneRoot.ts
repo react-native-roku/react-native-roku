@@ -16,7 +16,7 @@ import {
   type SceneValue,
 } from "../scene/sceneGraph.types";
 import { captureStyleOf, sameHostProps, type StyleCapture } from "./hostPropsEquality";
-import { reconcilerHostDefaults } from "./reconcilerHostDefaults";
+import { reconcilerError, reconcilerHostDefaults } from "./reconcilerHostDefaults";
 import {
   generatedFields,
   hasGeneratedSceneFields,
@@ -1442,14 +1442,15 @@ export function createPreparedSceneRoot(
     options.strictMode ?? false,
     null,
     "roku-",
-    (error) => {
+    (value) => {
+      const error = reconcilerError(value);
       state.error = error;
       state.errorGeneration = state.generation;
       state.errorKind = "react";
       if (onError(error, "uncaught") === true) state.error = null;
     },
-    (error) => onError(error, "caught"),
-    (error) => onError(error, "recoverable"),
+    (error) => onError(reconcilerError(error), "caught"),
+    (error) => onError(reconcilerError(error), "recoverable"),
     () => undefined,
     null,
   );

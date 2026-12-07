@@ -107,6 +107,14 @@ it("mounts, updates, hides and unmounts retained raw nodes and keyed portals", a
 
 it.each([
   [
+    "a thrown string",
+    () =>
+      h(function ThrowsString() {
+        throw "reconciler test error";
+      }),
+    "reconciler test error",
+  ],
+  [
     "unknown host type",
     () => h("unsupported-native-widget"),
     "[Roku UNSUPPORTED_NODE] Scene node unsupported-native-widget has no admitted renderer",
@@ -141,6 +149,7 @@ it.each([
       expect.objectContaining({ message }),
       "uncaught",
     );
+    expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(scene.root.children).toEqual([]);
   } finally {
     try {
