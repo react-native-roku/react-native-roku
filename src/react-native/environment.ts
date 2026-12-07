@@ -386,8 +386,8 @@ export const AccessibilityInfo = Object.freeze({
 /** The React Native release cohort whose public API this package follows. */
 const reactNativeVersion = Object.freeze({
   major: 0,
-  minor: 86,
-  patch: 2,
+  minor: 88,
+  patch: 1,
   prerelease: null as string | null,
 });
 export interface PlatformConstants {

@@ -92,7 +92,7 @@ it("polyfillGlobal defines a global from a getter on first read", () => {
 });
 
 it("react-native/package.json names the release whose API Roku follows", () => {
-  expect(version).toMatch(/^0\.86\.\d+/);
+  expect(version).toBe("0.88.1");
   expect(reactNativePackage).toEqual({ name: "react-native", version });
 });
 

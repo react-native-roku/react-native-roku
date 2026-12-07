@@ -74,7 +74,7 @@ describe("ReactNativeVersion and DeviceInfo", () => {
     const { major, minor, patch, prerelease } = Platform.constants.reactNativeVersion;
     expect(ReactNativeVersion).toMatchObject({ major, minor, patch, prerelease });
     expect(ReactNativeVersion.getVersionString()).toBe(`${major}.${minor}.${patch}`);
-    expect(ReactNativeVersion.minor).toBe(86);
+    expect(ReactNativeVersion.getVersionString()).toBe("0.88.1");
   });
 
   it("DeviceInfo.getConstants reports the window and the screen of a mounted host", () => {
