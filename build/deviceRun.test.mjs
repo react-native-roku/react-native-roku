@@ -601,3 +601,16 @@ test("the installer page check needs both the MD5 and the byte count", () => {
   assert.equal(installerPageNames(`<td>${want.md5}</td><td>1,234</td>`, want), true);
   assert.equal(installerPageNames("No application installed", want), false);
 });
+
+test("run declines a configured destination outside the local network before requesting a password", async (t) => {
+  const { root } = project(t, { device: { host: "192.0.2.10" } });
+  await assert.rejects(
+    runRokuDeviceCommand([], { root, env: {} }),
+    /device.host.*private or link-local.*--device/,
+  );
+});
+
+test("run accepts a private configured destination without confirmation", async (t) => {
+  const { root } = project(t, { device: { host: "192.168.1.125" } });
+  await assert.rejects(runRokuDeviceCommand([], { root, env: {} }), /ROKU_DEV_PASSWORD/);
+});

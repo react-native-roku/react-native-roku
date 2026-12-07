@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { createConnection } from "node:net";
+import { createConnection, isIP } from "node:net";
 import { relative } from "node:path";
 import { rokuBuildProfile } from "./environment.mjs";
 import {
   createRokuDeviceClient,
+  isLocalRokuDeviceAddress,
   isRokuDeviceHost,
   parseActiveApp,
   parseDeviceFacts,
@@ -229,7 +231,7 @@ export async function runRokuDeviceCommand(
   };
   for (const warning of rokuConfigWarnings(root)) stderr.write(`Warning: ${warning}\n`);
   const config = readRokuConfig(root);
-  const source = options.device
+  let source = options.device
     ? "--device"
     : env.ROKU_HOST
       ? "ROKU_HOST"
@@ -237,14 +239,14 @@ export async function runRokuDeviceCommand(
         ? "device.host in roku.config.json"
         : undefined;
   let host = options.device || env.ROKU_HOST || config.device?.host;
+  let discovered;
   // In a terminal, a single Roku in developer mode on the network needs no address.
   if (!host && human && discover) {
     const found = (await discover()).filter((device) => device.developer);
     if (found.length === 1) {
-      host = found[0].host;
-      say(
-        `Using the Roku at ${host} (${found[0].name ?? "found on this network"}); pass --device to choose another.`,
-      );
+      [discovered] = found;
+      host = discovered.host;
+      source = "network discovery";
     } else if (found.length > 1)
       throw new RokuUserError(
         `${found.length} Rokus in developer mode are on this network (${found.map((device) => device.host).join(", ")}). Pass --device <ip> to choose one.`,
@@ -257,6 +259,22 @@ export async function runRokuDeviceCommand(
   if (!isRokuDeviceHost(host))
     throw new RokuUserError(
       `${source} is "${host}", which is not a device address. Use the Roku's IPv4 address or hostname without a URL, credentials, path or port.`,
+    );
+  if (source === "device.host in roku.config.json" || discovered) {
+    const addresses = isIP(host)
+      ? [{ address: host }]
+      : await lookup(host, { family: 4, all: true }).catch(() => []);
+    const local = addresses.find(({ address }) => isLocalRokuDeviceAddress(address));
+    if (!local)
+      throw new RokuUserError(
+        `${source} must select a private or link-local Roku address or a loopback relay. Pass --device <address> or set ROKU_HOST to select an address explicitly.`,
+      );
+    // Use the checked address for the subsequent connection, without resolving it again.
+    host = local.address;
+  }
+  if (discovered)
+    say(
+      `Using the Roku at ${host} (${discovered.name ?? "found on this network"}); pass --device to choose another.`,
     );
   const password = env.ROKU_DEV_PASSWORD;
   if (!password)
