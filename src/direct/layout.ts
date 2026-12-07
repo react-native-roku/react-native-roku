@@ -1,5 +1,5 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
-import { withYogaSpacingAliases } from "../layout/logicalSpacing";
+import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
 import Yoga, { setMeasureFunc, yogaMemory, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
@@ -183,7 +183,13 @@ export class DirectLayout {
     }
   }
   updateStyle(node: LayoutNode, style: CellStyle) {
-    const changed = applyChangedStyle(node.yoga, node.appliedStyle, withYogaSpacingAliases(style));
+    let yogaStyle = style;
+    for (const key in style) {
+      if (!LOGICAL_SPACING_KEYS.has(key)) continue;
+      yogaStyle = resolveYogaSpacingAliases(style);
+      break;
+    }
+    const changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
     if (node.style[horizontalCellMarker] || style[horizontalCellMarker])
       (this.pendingCellSizes ??= new Set()).add(node);
     node.style = style;

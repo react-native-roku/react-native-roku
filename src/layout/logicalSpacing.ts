@@ -14,17 +14,14 @@ export const LOGICAL_SPACING_KEYS = new Set(
 );
 export const LOGICAL_SPACING_SUFFIXES = aliases.map(([logical]) => logical);
 
-/** Match React Native's Yoga aliases, including the priority of explicit top and bottom. */
 export function withYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
-  let usesAliases = false;
-  for (const key in style) {
-    if (LOGICAL_SPACING_KEYS.has(key)) {
-      usesAliases = true;
-      break;
-    }
-  }
-  if (!usesAliases) return style;
+  for (const key in style)
+    if (LOGICAL_SPACING_KEYS.has(key)) return resolveYogaSpacingAliases(style);
+  return style;
+}
 
+/** Match React Native's Yoga aliases, including the priority of explicit top and bottom. */
+export function resolveYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
   const resolved = { ...style };
   for (const family of families) {
     for (const [logical, edge, onlyIfUnset] of aliases) {
