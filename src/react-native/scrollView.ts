@@ -508,7 +508,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             flexGrow: 1,
             flexShrink: 1,
             // Yoga measures scroll content without the viewport's main-axis cap.
-            flexDirection: autoViewport && horizontalAxis ? "row" : undefined,
+            ...(autoViewport && horizontalAxis && { flexDirection: "row" }),
             overflow: autoViewport ? "scroll" : "hidden",
           },
           viewportStyle,
