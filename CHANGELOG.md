@@ -12,7 +12,7 @@
 
 - Refuse protection methods from missing native modules and Nitro objects.
 
-- Report unavailable firmware redirect details explicitly on fetch responses.
+- Keep fetch response getters readable when firmware omits redirect details.
 
 - Keep the TextInput keyboard usable with zero or oversized text limits.
 

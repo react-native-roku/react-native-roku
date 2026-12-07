@@ -410,14 +410,30 @@ it("retains Request security policies across cloning and rejects unsupported pol
   ).resolves.toHaveProperty("status", 200);
   expect(transport).toHaveBeenCalledOnce();
 });
-it("refuses to report a final URL or redirect status when the transport did not observe them", async () => {
-  const fetch = createPortableFetch(async () => ({ status: 200, headers: {}, body: "fixture" }));
-  const response = await fetch("https://fixture.invalid/source");
-  const clone = response.clone();
-  for (const value of [response, clone]) {
-    expect(() => value.redirected).toThrow(/C22_FETCH_REDIRECT/);
-    expect(() => value.url).toThrow(/C22_FETCH_REDIRECT/);
-    expect(await value.text()).toBe("fixture");
+it("preserves ordinary fetch response reads when the transport has no redirect metadata", async () => {
+  class XMLHttpRequest {
+    readonly responseURL = "https://fixture.invalid/xhr";
+  }
+  const target = { XMLHttpRequest } as Record<string, unknown>;
+  const release = installWebRuntime(
+    async () => ({ status: 200, headers: {}, body: "fixture" }),
+    target,
+  );
+  try {
+    const fetch = target.fetch as typeof globalThis.fetch;
+    const response = await fetch("https://fixture.invalid/source#fragment");
+    const clone = response.clone();
+    for (const value of [response, clone]) {
+      expect(value.redirected).toBe(false);
+      expect(value.url).toBe("https://fixture.invalid/source");
+      expect(await value.text()).toBe("fixture");
+    }
+    expect(target.XMLHttpRequest).toBe(XMLHttpRequest);
+    expect(new (target.XMLHttpRequest as typeof XMLHttpRequest)().responseURL).toBe(
+      "https://fixture.invalid/xhr",
+    );
+  } finally {
+    release();
   }
 });
 

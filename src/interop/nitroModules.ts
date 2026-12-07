@@ -1,4 +1,5 @@
 import { degraded } from "../host/degrade";
+import { isNativeStatusOrCleanupMethod } from "../host/isNativeProtectionMethod";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
@@ -16,8 +17,8 @@ import {
  * objects, the stand-in lets the library load and warns once in development.
  * A method on an ordinary stand-in gives `undefined`.
  *
- * Objects that do cryptography or hold secrets are different. A method called on
- * one throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
+ * Objects that do cryptography or hold secrets are different. Except for status
+ * and cleanup methods, a call throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
  * signature, key or random number, which the app would trust (docs/failure-policy.md,
  * Rule 1: throw where continuing would be a security risk). Importing the
  * library still works; only calling it fails.
@@ -37,7 +38,7 @@ function hybridObjectStub(name: string): object {
     let made = methods.get(property);
     if (made) return made;
     made = (): unknown => {
-      if (secure.test(name))
+      if (secure.test(name) && !isNativeStatusOrCleanupMethod(property))
         throw new RokuHostError(
           NITRO_UNAVAILABLE,
           `${name}.${property}() cannot run on Roku: the native Nitro object ${name} is not available, and a made-up result would be a security risk.`,

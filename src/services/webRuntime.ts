@@ -233,8 +233,8 @@ export class PortableHeaders implements Iterable<[string, string]> {
 }
 
 interface ResponseDetails {
-  readonly url: string | undefined;
-  readonly redirected: boolean | undefined;
+  readonly url: string;
+  readonly redirected: boolean;
 }
 
 export class PortableResponse {
@@ -262,22 +262,10 @@ export class PortableResponse {
     this.ok = this.status >= 200 && this.status < 300;
   }
   get redirected(): boolean {
-    if (!this.details) return false;
-    if (this.details.redirected === undefined)
-      throw new RokuHostError(
-        "C22_FETCH_REDIRECT",
-        "The transport does not report redirect status",
-      );
-    return this.details.redirected;
+    return this.details?.redirected ?? false;
   }
   get url(): string {
-    if (!this.details) return "";
-    if (!this.details.url)
-      throw new RokuHostError(
-        "C22_FETCH_REDIRECT",
-        "The transport does not report the final response URL",
-      );
-    return this.details.url;
+    return this.details?.url ?? "";
   }
   async text(): Promise<string> {
     if (this.bodyUsed) throw new TypeError("Response body was already consumed");
@@ -463,9 +451,8 @@ export function createPortableFetch(transport: WebTransport) {
         [204, 205, 304].includes(result.status) ? null : result.body,
         { status: result.status, headers: result.headers },
         {
-          url: result.url,
-          redirected:
-            result.redirected ?? (result.url && result.url !== url.href ? true : undefined),
+          url: result.url || url.href,
+          redirected: result.redirected ?? Boolean(result.url && result.url !== url.href),
         },
       );
       return response as unknown as Response;

@@ -14,7 +14,7 @@ export enum DeviceType {
   TV = 4,
 }
 const device = nativeDeviceDescription();
-export const isDevice = nativeEmulatorStatus() === false;
+export const isDevice = nativeEmulatorStatus() !== true;
 export const brand: string | null = "Roku";
 export const manufacturer: string | null = device.vendor ?? "Roku";
 export const modelName: string | null = device.modelName ?? device.model ?? null;

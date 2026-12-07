@@ -41,6 +41,12 @@ async function mounted<T>(load: () => Promise<T>, facts: NativeDeviceDescription
 }
 
 describe("Expo device modules on Roku", () => {
+  it("reports a device when expo-device is imported before any root has mounted", async () => {
+    vi.resetModules();
+    const Device = await import("./expoDevice");
+    expect(Device.isDevice).toBe(true);
+  });
+
   it("describes the device through expo-device", async () => {
     const Device = await mounted(() => import("./expoDevice"));
     expect(Device.deviceType).toBe(Device.DeviceType.TV);

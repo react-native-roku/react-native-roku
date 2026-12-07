@@ -187,3 +187,15 @@ it.each([
   const object = NitroModules.createHybridObject<{ run(): unknown }>(name);
   expect(() => object.run()).toThrow(/C32_NITRO_UNAVAILABLE/);
 });
+
+it("lets a missing Nitro auth object answer questions and finish cleanup", () => {
+  const auth = NitroModules.createHybridObject<Record<string, () => unknown>>("Auth");
+  expect(auth.signIn()).toBeUndefined();
+  expect(auth.signOut()).toBeUndefined();
+  expect(auth.isAuthenticated()).toBeUndefined();
+  expect(auth.addListener()).toBeUndefined();
+  expect(auth.addCredentialsListener()).toBeUndefined();
+  expect(auth.cancelAuthentication()).toBeUndefined();
+  expect(auth.clearCredentials()).toBeUndefined();
+  expect(() => auth.authenticate()).toThrow(/C32_NITRO_UNAVAILABLE/);
+});

@@ -18,9 +18,10 @@ describe("react-native-device-info on Roku", () => {
     expect(DeviceInfo.getDeviceType()).toBe("Tv");
   });
 
-  it("requires an observed device model before answering emulator questions", async () => {
-    expect(() => DeviceInfo.isEmulatorSync()).toThrow(/unknown/i);
-    await expect(DeviceInfo.isEmulator()).rejects.toThrow(/unknown/i);
+  it("answers emulator questions before any root has mounted", async () => {
+    expect(DeviceInfo.isEmulatorSync()).toBe(false);
+    await expect(DeviceInfo.isEmulator()).resolves.toBe(false);
+    expect(DeviceInfo.useIsEmulator()).toEqual({ loading: false, result: false });
   });
 
   it("recognizes a Roku Cloud Emulator model", async () => {

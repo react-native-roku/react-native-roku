@@ -4,7 +4,7 @@ import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorageSync } from "./DeviceServices";
 import { decodeBase64, encodeBase64 } from "./base64";
-import { MMKVCipher, mmkvEncryptionError } from "./mmkvCipher";
+import { MMKVCipher } from "./mmkvCipher";
 
 /**
  * `react-native-mmkv` (version 3's `new MMKV()` and version 4's `createMMKV()`
@@ -55,6 +55,7 @@ class Store {
   private failure?: { reason: unknown };
   private cipher: MMKVCipher | undefined;
   private opened = false;
+  private warnedUnreadable = false;
   constructor(
     readonly storage: DeviceStorageSync,
     readonly prefix: string,
@@ -65,22 +66,36 @@ class Store {
         if (value !== null) this.values.set(stored.slice(prefix.length), value);
       }
   }
-  authorize(cipher: MMKVCipher | undefined): void {
-    if (this.cipher && this.values.size > 0) {
-      if (cipher !== this.cipher && !cipher?.matches(this.cipher))
-        throw mmkvEncryptionError("MMKV requires the store's encryption key");
-      return;
-    }
+  authorize(cipher: MMKVCipher | undefined): boolean {
+    if (this.cipher && this.values.size > 0)
+      return cipher === this.cipher || cipher?.matches(this.cipher) === true;
     if (!this.opened) {
       for (const [key, value] of this.values) {
         if (!MMKVCipher.isEncrypted(value)) continue;
-        if (!cipher) throw mmkvEncryptionError("MMKV requires the store's encryption key");
-        cipher.open(this.prefix + key, value);
+        if (!cipher) return false;
+        try {
+          cipher.open(this.prefix + key, value);
+        } catch {
+          return false;
+        }
+        this.cipher = cipher;
         break;
       }
       this.opened = true;
     }
-    this.cipher = cipher;
+    return true;
+  }
+  warnUnreadable(): void {
+    if (this.warnedUnreadable) return;
+    this.warnedUnreadable = true;
+    try {
+      console.warn(
+        "C21_MMKV_ENCRYPTION",
+        "MMKV could not open an encrypted store with the supplied key. Reads are empty until a matching key is supplied or a write starts fresh.",
+      );
+    } catch {
+      // Logging cannot prevent an app from opening an empty store.
+    }
   }
   recrypt(cipher: MMKVCipher | undefined): void {
     const changes = new Map<string, string>();
@@ -90,10 +105,23 @@ class Store {
       const value = this.cipher?.open(physical, raw) ?? raw;
       if (cipher || value !== raw) changes.set(key, cipher?.seal(physical, value) ?? value);
     }
-    const applied: [string, string][] = [];
+    this.applyChanges(changes);
+    this.cipher = cipher;
+  }
+  restart(key: string, value: string, cipher: MMKVCipher | undefined): void {
+    const changes = new Map<string, string | null>();
+    for (const previous of this.values.keys()) changes.set(previous, null);
+    changes.set(key, value);
+    this.applyChanges(changes);
+    this.cipher = cipher;
+    this.opened = true;
+    this.notify(key);
+  }
+  private applyChanges(changes: ReadonlyMap<string, string | null>): void {
+    const applied: [string, string | null][] = [];
     try {
       for (const [key, value] of changes) {
-        const previous = this.values.get(key)!;
+        const previous = this.values.get(key) ?? null;
         this.persist(key, value);
         applied.push([key, previous]);
       }
@@ -105,12 +133,11 @@ class Store {
         this.failure = { reason: rollbackError };
         throw new RokuHostError(
           "C21_MMKV_PERSIST",
-          "MMKV could not restore an interrupted key change",
+          "MMKV could not restore an interrupted storage change",
         );
       }
       throw error;
     }
-    this.cipher = cipher;
   }
   private persist(key: string, value: string | null): void {
     if (this.failure)
@@ -126,8 +153,12 @@ class Store {
     if (value === null) this.values.delete(key);
     else this.values.set(key, value);
   }
-  put(key: string, value: string | null): void {
+  put(key: string, value: string | null, cipher?: MMKVCipher): void {
     this.persist(key, value);
+    if (value !== null) this.cipher = cipher;
+    this.notify(key);
+  }
+  private notify(key: string): void {
     const warn = () =>
       warnOnce(
         "mmkv-value-listener",
@@ -210,36 +241,46 @@ export class MMKV {
       );
   }
   get #data(): Store {
-    const store = (this.#store ??= storeFor(this.#storeId));
-    store.authorize(this.#cipher);
-    return store;
+    return (this.#store ??= storeFor(this.#storeId));
+  }
+  #readable(): Store | undefined {
+    const store = this.#data;
+    if (store.authorize(this.#cipher)) return store;
+    store.warnUnreadable();
+    return undefined;
   }
   #write(key: string, value: string | null): void {
     if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
     const store = this.#data;
-    store.put(
-      key,
-      value === null ? null : (this.#cipher?.seal(store.prefix + key, value) ?? value),
-    );
+    const readable = this.#readable();
+    if (value === null) {
+      readable?.put(key, null);
+      return;
+    }
+    const raw = this.#cipher?.seal(store.prefix + key, value) ?? value;
+    if (readable) store.put(key, raw, this.#cipher);
+    else store.restart(key, raw, this.#cipher);
   }
   #read(key: string): string | undefined {
-    const store = this.#data;
+    const store = this.#readable();
+    if (!store) return undefined;
     const raw = store.values.get(key);
     return raw === undefined ? undefined : (this.#cipher?.open(store.prefix + key, raw) ?? raw);
   }
   #changeCipher(cipher: MMKVCipher | undefined): void {
     if (!cipher && !this.#cipher) return;
     if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
-    this.#data.recrypt(cipher);
+    this.#readable()?.recrypt(cipher);
     this.#cipher = cipher;
   }
   get length(): number {
-    return this.#data.values.size;
+    return this.#readable()?.values.size ?? 0;
   }
   /** Bytes the values take, as text. */
   get size(): number {
     let size = 0;
-    for (const [key, value] of this.#data.values) size += key.length + value.length;
+    const store = this.#readable();
+    if (store) for (const [key, value] of store.values) size += key.length + value.length;
     return size;
   }
   get byteSize(): number {
@@ -271,11 +312,11 @@ export class MMKV {
     return value?.[0] === "a" ? value : undefined;
   }
   contains(key: string): boolean {
-    return this.#data.values.has(key);
+    return this.#readable()?.values.has(key) ?? false;
   }
   /** Version 4's name for `delete`; resolves whether the key existed. */
   remove(key: string): boolean {
-    const had = this.#data.values.has(key);
+    const had = this.contains(key);
     if (had) this.#write(key, null);
     return had;
   }
@@ -284,7 +325,8 @@ export class MMKV {
     this.remove(key);
   }
   getAllKeys(): string[] {
-    return [...this.#data.values.keys()];
+    const store = this.#readable();
+    return store ? [...store.values.keys()] : [];
   }
   clearAll(): void {
     for (const key of this.getAllKeys()) this.#write(key, null);
@@ -304,8 +346,11 @@ export class MMKV {
   checkContentChanged(): void {}
   addOnValueChangedListener(onValueChanged: (key: string) => void): Listener {
     const listeners = this.#data.listeners;
-    listeners.add(onValueChanged);
-    return { remove: () => void listeners.delete(onValueChanged) };
+    const listener = (key: string) => {
+      if (this.#readable()) return onValueChanged(key);
+    };
+    listeners.add(listener);
+    return { remove: () => void listeners.delete(listener) };
   }
   importAllFrom(other: MMKV): number {
     let count = 0;

@@ -1,5 +1,4 @@
 import { nativeDeviceDescription, nativeEmulatorStatus } from "../react-native/environment";
-import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
  * `react-native-device-info` on Roku. Facts the device and the installed
@@ -49,13 +48,7 @@ export const isDisplayZoomed = (): boolean => false;
 export const hasNotch = (): boolean => false;
 export const hasDynamicIsland = (): boolean => false;
 export function isEmulatorSync(): boolean {
-  const status = nativeEmulatorStatus();
-  if (status === undefined)
-    throw new RokuHostError(
-      "C03_DEVICE_INTEGRITY",
-      "Emulator status is unknown without a Roku model",
-    );
-  return status;
+  return nativeEmulatorStatus() === true;
 }
 export const isEmulator = async (): Promise<boolean> => isEmulatorSync();
 export const isLandscapeSync = (): boolean => true;

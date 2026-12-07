@@ -26,6 +26,10 @@ app, its libraries, JSX runtimes and the reconciler. Set `"rendererReact": false
 in `roku.config.json` to retain the app’s version or `true` to select the pinned
 version explicitly.
 
+Roku firmware fetch may follow redirects without reporting them. In that case
+`response.url` is the requested URL and `response.redirected` is false. On the
+firmware transport, `redirect: "error"` rejects before sending the request.
+
 <!-- compatibility:start -->
 
 ## What works on a Roku

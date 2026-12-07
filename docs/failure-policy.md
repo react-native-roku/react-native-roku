@@ -348,7 +348,7 @@ continue to return the original dimensions.
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C21_DEVICE_SERVICES`  | KEEP     | Persistent services missing from the host or shared wrongly between roots.                                                                                                            |
 | `C21_FONT_IMAGE`       | KEEP     | `renderToImageAsync` returns a file the app would use; there is none to give.                                                                                                         |
-| `C21_MMKV_ENCRYPTION`  | KEEP     | MMKV encryption fails when the key, nonce or ciphertext cannot be authenticated or supplied.                                                                                          |
+| `C21_MMKV_ENCRYPTION`  | DEGRADE  | An encrypted store with an unavailable key reads as empty and warns once. The next successful write starts it again. Invalid key arguments and unavailable nonces still throw.        |
 | `C21_MMKV_PERSIST`     | KEEP     | Data loss: an MMKV write could not be made persistent; the next write throws.                                                                                                         |
 | `C21_MMKV_STORAGE`     | KEEP     | Data loss: the host has no synchronous registry, so MMKV would forget everything on restart.                                                                                          |
 | `C21_RANDOM_VALUES`    | KEEP     | Security: `crypto.getRandomValues` cannot be installed; no weaker source is used.                                                                                                     |
@@ -375,7 +375,7 @@ continue to return the original dimensions.
 | `C22_FETCH_COOKIES`  | DEGRADE  | `credentials: 'include'` sends and stores no cookies; the request goes out as `omit`.                                            |
 | `C22_FETCH_HOST`     | KEEP     | The firmware fetch is unavailable.                                                                                               |
 | `C22_FETCH_METHOD`   | KEEP     | An HTTP method outside the firmware contract.                                                                                    |
-| `C22_FETCH_REDIRECT` | KEEP     | Security: the transport cannot enforce the requested redirect policy or supply the requested response metadata.                  |
+| `C22_FETCH_REDIRECT` | KEEP     | Security: the transport cannot enforce the requested redirect policy.                                                            |
 | `C22_SECURE_SOCKET`  | KEEP     | Security: a secure socket failure.                                                                                               |
 | `C23_TIME_ZONE`      | KEEP     | `Intl` needs the observed device time zone; a guess would format wrong times.                                                    |
 
