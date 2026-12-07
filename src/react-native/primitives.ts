@@ -400,13 +400,15 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  const overflow = element.style.overflow;
+  const clips = overflow === "hidden" || overflow === "scroll";
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
     props.children == null &&
     !props.scrollTranslation &&
     !props.focusScroll &&
-    element.style.overflow !== "hidden" &&
+    !clips &&
     host.graphics?.effects &&
     hasRoundedCorners(element.style)
   ) {
@@ -440,7 +442,7 @@ export const ScrollViewLayer = forwardRef<
           : element.layout,
     },
     ...background(element.style, host.graphics),
-    element.style.overflow === "hidden" && hasRoundedCorners(element.style)
+    clips && hasRoundedCorners(element.style)
       ? createElement(SurfaceClip, { style: element.style }, props.children)
       : props.children,
   );

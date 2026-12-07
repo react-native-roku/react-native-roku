@@ -138,7 +138,9 @@ export function nativeNodeFields(
     visible: style.display !== "none",
   };
   if (typeof style.opacity === "number") fields.opacity = style.opacity;
-  if (style.overflow === "hidden") fields.clippingRect = [0, 0, rect.width, rect.height];
+  const overflow = style.overflow;
+  if (overflow === "hidden" || overflow === "scroll")
+    fields.clippingRect = [0, 0, rect.width, rect.height];
   const transformed = styleTransformFields(style, rect);
   if (transformed) Object.assign(fields, transformed);
   if (
