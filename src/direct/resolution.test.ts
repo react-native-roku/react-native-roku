@@ -133,9 +133,9 @@ it("reserves the missing physical pixel for the intrinsic 1080p Library label", 
   }
 });
 
-it("gives intrinsic Player picker labels enough width for the native line", () => {
+it("gives intrinsic picker labels enough width for the native line", () => {
   const port = new RecordingSceneGraph();
-  // The Player picker uses Inter Medium at 15 px. Its nominal space advance
+  // The picker this came from uses Inter Medium at 15 px. Its nominal space advance
   // is 3.999 px, and the native Label uses a full 4 px.
   const advances = new Uint16Array(128);
   for (const [letter, advance] of Object.entries({

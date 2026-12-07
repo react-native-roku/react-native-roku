@@ -416,7 +416,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   for (const row of report.player)
     console.log(
-      `Player ${row.commit.slice(0, 8)}: ${row.files} files, ${row.lines} Roku-specific lines, ${row.moduleOverrides} module overrides`,
+      `App ${row.commit.slice(0, 8)}: ${row.files} files, ${row.lines} Roku-specific lines, ${row.moduleOverrides} module overrides`,
     );
 }
 

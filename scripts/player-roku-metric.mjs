@@ -1,16 +1,16 @@
-// How much Roku-only code does Player still carry? The product goal is that this
+// How much Roku-only code does a consuming app still carry? The product goal is that this
 // trends to zero as react-native-roku takes over: an app that builds for Roku
 // unchanged needs no Roku-specific files.
 //
 //   node scripts/player-roku-metric.mjs --player=DIR [--history=FILE] [--date=YYYY-MM-DD] [--dry-run]
 //
-// Definition (version 1). Only files tracked by git in the Player checkout count,
-// and nothing under vendor/ (a vendored copy of this package is not Player's code).
+// Definition (version 1). Only files tracked by git in the app's checkout count,
+// and nothing under vendor/ (a vendored copy of this package is not the app's code).
 // A file is counted once, in the first category that matches:
 //
 //   roku-suffixed  a basename with a ".roku." part: foo.roku.ts, foo.roku.tsx,
 //                  foo.roku.test.ts, dev.roku.json. These replace a shared file in
-//                  the Roku build, so each one is a place where Player forks for Roku.
+//                  the Roku build, so each one is a place where the app forks for Roku.
 //   tooling        a file under apps/roku-react/ (the Roku application workspace:
 //                  its sources, config, ledgers and fixtures), or a file inside any
 //                  `scripts` or `tools` directory whose basename mentions "roku"
@@ -19,11 +19,11 @@
 // Lines are newline counts of text files (a final line without a newline counts);
 // a binary file (a NUL byte in its first 8 KiB) counts as a file with no lines.
 // Gaps are the entries of apps/roku-react/compatibility-gaps.json: places where
-// Player uses a React Native API the Roku build has no contract for, recorded as
+// the app uses a React Native API the Roku build has no contract for, recorded as
 // debt. `occurrences` sums each entry's allowedOccurrences.
 //
 // The script appends a dated record to compatibility/north-star/player-roku-history.json.
-// It only reads the Player checkout. Re-running at the same commit with the same
+// It only reads the app's checkout. Re-running at the same commit with the same
 // counts does not add a duplicate record.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -113,7 +113,7 @@ export function measureFiles(paths, read) {
 const git = (directory, ...args) =>
   execFileSync("git", args, { cwd: directory, encoding: "utf8", maxBuffer: 256 << 20 }).trim();
 
-/** Measure a Player checkout (read only). */
+/** Measure an app checkout (read only). */
 export function measurePlayer(directory, { date = new Date().toLocaleDateString("en-CA") } = {}) {
   const root = resolve(directory);
   if (!existsSync(join(root, ".git"))) throw Error(`${root} is not a git checkout`);
@@ -152,7 +152,7 @@ export function appendRecord(history, record) {
 export function summarize(record) {
   const { rokuSuffixed, tooling, gaps, total } = record.counts;
   return [
-    `Player ${record.player.commit.slice(0, 9)} on ${record.player.branch}${record.player.dirty ? " (uncommitted changes)" : ""}, ${record.date}`,
+    `App ${record.player.commit.slice(0, 9)} on ${record.player.branch}${record.player.dirty ? " (uncommitted changes)" : ""}, ${record.date}`,
     `  .roku. files    ${rokuSuffixed.files} files, ${rokuSuffixed.lines} lines (${rokuSuffixed.tests.files} tests, ${rokuSuffixed.tests.lines} lines)`,
     `  Roku tooling    ${tooling.files} files, ${tooling.lines} lines`,
     `  Roku-only total ${total.files} files, ${total.lines} lines`,

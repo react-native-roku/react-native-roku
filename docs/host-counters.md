@@ -32,7 +32,7 @@ V8 reports function entries without sampling or a clock. CI uses the Node
 version in `.node-version`. The raster projections read the Task and
 render-thread BrightScript in the runtime under test and apply the
 successful-path call counts to the actual draws issued by the replay. Cache
-hits contribute no native draw work. The Player recorder emits the original
+hits contribute no native draw work. An app's own recorder emits the original
 seven counters in v1 reports. Compare reports with matching schemas.
 
 The startup phase includes the first render and its layout, as checked by the
@@ -182,15 +182,15 @@ worktrees with identical fixture code and dependencies. For example, record each
 arm with `pnpm perf:counters record --runtime /path/to/runtime-worktree --workload player-like-title`,
 then run `pnpm perf:counters compare before.json after.json`.
 
-| Runtime comparison                                                      | Host title replay                                                                                                                                                                                                         | Recorded Ultra first-open delta                                                                                    |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Pre-nav `abd24189` → isolated focus-scroll `c7c3f7f8` (tree `28347640`) | Down layout entries 0 → 357, raster requests 0 → 80, commits 1 → 2, JS entries 118,884 → 332,924. Gate fails.                                                                                                             | +1.755 s on the isolated tree. The Dec 2 effective nav merge cost +1.815 s in REQ-integrate-18.                    |
-| rc.3.1 `c368577e` → navperf `5ba6f87e`                                  | Down layout entries 357 → 0, raster requests 80 → 0, commits 2 → 1, JS entries 333,105 → 119,312. The exact comparator still flags focus rebuilds on Down and both Backs, and first-called bodies on first open and Back. | −1.610 s, REQ-navperf-2. The real Player single-Down replay removed 1,250 layout entries and 12 raster cache hits. |
-| rc.2 `d3cf4d3` → rc.3.1 `c368577e`                                      | Same Down layout, raster and commit increases as the isolated focus-scroll tree. Both Backs also add 357 entries, 80 requests and one commit. First open adds 6,752 JS entries and nine of each native call count.        | +1.865 s paired, REQ-integrate-14. Arm medians 11.265 → 13.110 s.                                                  |
-| Pre-audit `2da81ee5` → ZIP A `411467aa`                                 | First open adds 9 font-interface checks, 9 reply calls, and 18 JS entries. Startup adds 240 of each native call count, 228 JS entries, and 25 first-called bodies. Gate fails.                                            | +0.485 s paired, REQ-integrate-17. This group also brackets libs and decode changes.                               |
+| Runtime comparison                                                      | Host title replay                                                                                                                                                                                                         | Recorded Ultra first-open delta                                                                                   |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Pre-nav `abd24189` → isolated focus-scroll `c7c3f7f8` (tree `28347640`) | Down layout entries 0 → 357, raster requests 0 → 80, commits 1 → 2, JS entries 118,884 → 332,924. Gate fails.                                                                                                             | +1.755 s on the isolated tree. The Dec 2 effective nav merge cost +1.815 s in REQ-integrate-18.                   |
+| rc.3.1 `c368577e` → navperf `5ba6f87e`                                  | Down layout entries 357 → 0, raster requests 80 → 0, commits 2 → 1, JS entries 333,105 → 119,312. The exact comparator still flags focus rebuilds on Down and both Backs, and first-called bodies on first open and Back. | −1.610 s, REQ-navperf-2. The real app's single-Down replay removed 1,250 layout entries and 12 raster cache hits. |
+| rc.2 `d3cf4d3` → rc.3.1 `c368577e`                                      | Same Down layout, raster and commit increases as the isolated focus-scroll tree. Both Backs also add 357 entries, 80 requests and one commit. First open adds 6,752 JS entries and nine of each native call count.        | +1.865 s paired, REQ-integrate-14. Arm medians 11.265 → 13.110 s.                                                 |
+| Pre-audit `2da81ee5` → ZIP A `411467aa`                                 | First open adds 9 font-interface checks, 9 reply calls, and 18 JS entries. Startup adds 240 of each native call count, 228 JS entries, and 25 first-called bodies. Gate fails.                                            | +0.485 s paired, REQ-integrate-17. This group also brackets libs and decode changes.                              |
 
 The synthetic shelf has more tracked labels and fewer layout entries than the
-real Player Home. In the verified production Player frontend, first open also
+real home screen of a large app. In that app's verified production frontend, first open also
 submits three single-run text draws on each arm, projecting the same nine added
 font-interface checks and nine added reply calls. The archive replay also
 exercises additional timer retirement and callback guards. Its full-frontend

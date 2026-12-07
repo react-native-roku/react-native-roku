@@ -29,7 +29,7 @@ test("classifyPath puts each file in one category", () => {
   assert.equal(classifyPath("tools/Roku-Status.py"), "tooling");
 });
 
-test("classifyPath ignores what is not Player's Roku code", () => {
+test("classifyPath ignores what is not the app's Roku code", () => {
   assert.equal(classifyPath("packages/input/src/focus.ts"), null);
   assert.equal(classifyPath("scripts/build.mjs"), null, "a script that never says roku");
   assert.equal(classifyPath("src/roku-notes.md"), null, "outside scripts and tools");
@@ -150,7 +150,7 @@ test("measurePlayer and main read a real git checkout and never write to it", (t
   git("init", "-q", "-b", "trunk");
   git("add", "-A");
   git("commit", "-q", "-m", "files");
-  // An untracked file is not Player's code yet and is not counted.
+  // An untracked file is not the app's code yet and is not counted.
   writeFileSync(join(player, "untracked.roku.ts"), "x\n");
   const measured = measurePlayer(player, { date: "2026-01-02" });
   assert.equal(measured.player.branch, "trunk");

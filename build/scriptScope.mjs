@@ -8,7 +8,7 @@ import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
  *
  * Hermes on Roku compiles each function lazily, on its first call, and copies the
  * bindings of every enclosing function scope when it does. Inside the SDK's IIFE that
- * is the whole program's top-level bindings (about 2,500 in Player's TV app), so every
+ * is the whole program's top-level bindings (about 2,500 in a large TV app), so every
  * first call paid for them: about 5 ms per module on a Roku Ultra, and 15 of the app's
  * 25 s start. At script scope the same bindings are properties of the global object,
  * which the compiler does not copy; the app then starts in about 10 s.
