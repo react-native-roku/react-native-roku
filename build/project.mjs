@@ -2,8 +2,16 @@ import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 export { lowerBlockScoping };
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, rmSync } from "node:fs";
-import { resolve, dirname, relative } from "node:path";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  copyFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
+import { resolve, dirname, isAbsolute, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
@@ -23,7 +31,7 @@ import {
   nativeLibraryWarning,
 } from "./nativeLibraries.mjs";
 import { appReactCompiler } from "./reactCompiler.mjs";
-import { prepareNativeComponents } from "./index.mjs";
+import { packageRoot, prepareNativeComponents } from "./index.mjs";
 import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { channelArtwork, stageChannelArtwork } from "./channelArtwork.mjs";
@@ -486,10 +494,37 @@ export function readRokuConfig(root = process.cwd()) {
   };
 }
 export function resolveProjectFont(root, specifier) {
-  if (specifier.startsWith(".") || specifier.startsWith("/")) return resolve(root, specifier);
+  const refuse = () =>
+    new RokuUserError(
+      `Font ${JSON.stringify(specifier)} must resolve inside the application or its named font package.`,
+    );
+  const inside = (directory, path) => {
+    if (!directory) return false;
+    const child = relative(realpathSync(directory), path);
+    return child !== ".." && !child.startsWith(".." + sep) && !isAbsolute(child);
+  };
+  if (specifier.startsWith(".") || isAbsolute(specifier)) {
+    const path = resolve(root, specifier);
+    const exists = existsSync(path);
+    const canonical = exists
+      ? realpathSync(path)
+      : resolve(realpathSync(root), relative(root, path));
+    if (!inside(root, canonical)) throw refuse();
+    return exists ? canonical : path;
+  }
+  const parts = specifier.split("/");
+  if (parts.some((part) => part === "." || part === "..") || specifier.includes("\\"))
+    throw refuse();
+  const packageName = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
   try {
-    // The application's copy, else the one react-native-roku installed (the default Inter).
-    return sdkToolchain.resolveToolchainFile(root, specifier);
+    const path = sdkToolchain.resolveToolchainFile(root, specifier);
+    if (
+      ![root, packageRoot].some((base) =>
+        inside(sdkToolchain.toolchainDirectory(base, packageName), path),
+      )
+    )
+      throw refuse();
+    return path;
   } catch (error) {
     if (error?.code !== "MODULE_NOT_FOUND") throw error;
     throw new RokuUserError(

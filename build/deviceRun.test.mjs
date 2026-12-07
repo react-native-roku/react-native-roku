@@ -601,3 +601,27 @@ test("the installer page check needs both the MD5 and the byte count", () => {
   assert.equal(installerPageNames(`<td>${want.md5}</td><td>1,234</td>`, want), true);
   assert.equal(installerPageNames("No application installed", want), false);
 });
+
+test("run gives its build a credential-free environment", async (t) => {
+  const { root } = project(t);
+  const env = { ROKU_HOST: "127.0.0.1", ROKU_DEV_PASSWORD: "fixture-only", RNR_ENGINE: "direct" };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response("<device-info><developer-enabled>true</developer-enabled></device-info>"),
+  );
+  await assert.rejects(
+    runRokuDeviceCommand([], {
+      root,
+      env,
+      build: async (_root, { env: buildEnv }) => {
+        assert.equal(Object.hasOwn(buildEnv, "ROKU_DEV_PASSWORD"), false);
+        assert.equal(buildEnv.RNR_ENGINE, "direct");
+        throw new Error("Build boundary reached");
+      },
+    }),
+    /Build boundary reached/,
+  );
+  assert.equal(Object.hasOwn(env, "ROKU_DEV_PASSWORD"), true);
+});

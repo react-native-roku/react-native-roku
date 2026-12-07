@@ -1,6 +1,7 @@
 // Finds Rokus on the local network: Roku answers SSDP searches for "roku:ecp" with its
 // ECP address, and /query/device-info says what it is and whether developer mode is on.
 import { createSocket } from "node:dgram";
+import { terminalText } from "./device.mjs";
 
 const searchTarget = "roku:ecp";
 const search = [
@@ -92,9 +93,13 @@ export function describeDevices(devices) {
     return "No Roku answered on this network. Check that it is on and on the same network as this computer, or pass --device <ip> (Settings > Network > About on the Roku shows its address).";
   const lines = [`Found ${devices.length} Roku${devices.length === 1 ? "" : "s"}:`];
   for (const device of devices) {
-    const details = [device.model, device.os && `Roku OS ${device.os}`].filter(Boolean).join(", ");
+    const singleLine = (value) => terminalText(value.replace(/[\r\n\t]+/g, " "));
+    const details = [device.model, device.os && `Roku OS ${device.os}`]
+      .filter(Boolean)
+      .map(singleLine)
+      .join(", ");
     lines.push(
-      `  ${device.host.padEnd(15)}  ${device.name ?? "Roku"}${details ? ` (${details})` : ""}  ${device.developer ? "developer mode on" : "developer mode off"}`,
+      `  ${device.host.padEnd(15)}  ${singleLine(device.name ?? "Roku")}${details ? ` (${details})` : ""}  ${device.developer ? "developer mode on" : "developer mode off"}`,
     );
   }
   const ready = devices.filter((device) => device.developer);

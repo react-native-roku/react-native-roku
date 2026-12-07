@@ -78,3 +78,10 @@ test("run uses the one Roku in developer mode when no address is configured", as
   );
   await assert.rejects(run([]), /react-native-roku devices lists the Rokus/);
 });
+
+test("device names are printed on a single terminal line", () => {
+  const device = { host: "192.168.1.125", name: "Living room\rRoku", developer: false };
+  const output = describeDevices([device]);
+  assert.match(output, /Living room Roku/);
+  assert.doesNotMatch(output, /\r/);
+});

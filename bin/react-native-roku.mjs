@@ -177,6 +177,7 @@ async function main(args) {
       return;
     }
   }
+  if (command === "build") delete process.env.ROKU_DEV_PASSWORD;
   const api = await import("../build/project.mjs");
   if (command === "doctor") {
     const result = api.doctorRokuProject();
