@@ -1,7 +1,10 @@
 import type { DeviceServices, TextEntryPort } from "../services/DeviceServices";
+import { RokuHostError } from "../scene/sceneGraph.types";
 
 /** The part of `sessionStorage` or `localStorage` that the preview uses. */
 export interface PreviewStorageBackend {
+  readonly length?: number;
+  key?(index: number): string | null;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
@@ -47,6 +50,18 @@ export function createPreviewDeviceServices(options: PreviewDeviceServicesOption
   return {
     ...(options.textEntry ? { textEntry: options.textEntry } : {}),
     storage: {
+      async keys(section) {
+        const storage = options.storage;
+        if (!storage.key || storage.length === undefined)
+          throw new RokuHostError("C21_STORAGE_HOST", "Preview storage cannot list keys");
+        const prefix = key(section, "");
+        const names: string[] = [];
+        for (let index = 0; index < storage.length; index++) {
+          const name = storage.key(index);
+          if (name?.startsWith(prefix)) names.push(name.slice(prefix.length));
+        }
+        return names;
+      },
       async read(section, name) {
         return options.storage.getItem(key(section, name));
       },

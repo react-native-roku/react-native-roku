@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
+
 - Show empty list content while FlatList data or SectionList sections are loading.
 
 - Use the renderer’s React 19.3.0 when an app resolves an incompatible React
