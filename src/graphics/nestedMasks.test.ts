@@ -9,7 +9,7 @@ import type { roundedMask } from "./surfaces";
 import type { TextRasterLease } from "./textRaster.types";
 
 // Roku places the mask of a MaskGroup nested in another MaskGroup from the
-// outermost one's origin (OS 16, Roku Ultra). A Player profile card (a
+// outermost one's origin (OS 16, Roku Ultra). A profile card (a
 // rounded card holding a rounded avatar) showed the avatar unclipped at three
 // corners, with its lower right cut away, until nested masks were placed in
 // the outermost mask's space.
@@ -39,7 +39,7 @@ function composedFixture() {
 const clip = (style: Record<string, unknown>, ...children: ReactNode[]) =>
   createElement(View, { style: { overflow: "hidden", ...style } }, ...children);
 
-/** A rounded card holding a rounded avatar, like Player's profile picker. */
+/** A rounded card holding a rounded avatar, like a profile picker. */
 const card = (avatarStyle: Record<string, unknown> = {}, between?: Record<string, unknown>) => {
   const avatar = clip(
     { width: 72, height: 72, borderRadius: 16, ...avatarStyle },

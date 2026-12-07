@@ -1044,7 +1044,7 @@ export class FlexLayoutTree {
     // reuses a measurement whose constraints match or are stricter and still
     // fit, which greedy wrapping reproduces. Marking every text dirty also
     // dirtied every ancestor and laid a text-heavy screen out again in full on
-    // each commit (2.9 s for Player's settings on a Roku Ultra), so only text
+    // each commit (2.9 s for a large app's settings on a Roku Ultra), so only text
     // with a margin is marked.
     for (const scope of scopes)
       for (const record of scope)

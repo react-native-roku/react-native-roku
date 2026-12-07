@@ -15,9 +15,9 @@ adds only the fixes named; the tag has the same runtime code as `e0ac3ce`.
 | `9840450`     | a key kept while a new screen waits for its first focus                                                                                   | video soak (50 rounds), navigation soak (240 rounds), focus diagnostic (60 tries) |
 | `e0ac3ce`     | keys replayed after a late focus report                                                                                                   | the failing step 150 times, the gates                                             |
 | `v1.0.0-rc.1` | the version, the changelog date, these docs, and fixes to the release and fixture scripts (no runtime change)                             | the device checks of the release archive, `pnpm check`                            |
-| `aa3ff3f`     | the text raster fix (rc.2)                                                                                                                | Player's fixture build by hand, the settings journey A/B                          |
+| `aa3ff3f`     | the text raster fix (rc.2)                                                                                                                | A large app's fixture build by hand, the settings journey A/B                     |
 | `v1.0.0-rc.2` | the settings fixture's raster line, the release workflow fixes, the version and these docs                                                | the device checks of the release archive, `pnpm check`                            |
-| `ded17a2`     | native text drawing: runs, shadows and the PNG on the device (rc.3)                                                                       | Player's fixture build, timed and compared with rc.2                              |
+| `ded17a2`     | native text drawing: runs, shadows and the PNG on the device (rc.3)                                                                       | A large app's fixture build, timed and compared with rc.2                         |
 | `v1.0.0-rc.3` | the settings fixture's shadowed line, the version and these docs                                                                          | the device checks of the release archive, `pnpm check`                            |
 
 The [release archive](#release-archive) section lists the checks the release
@@ -25,17 +25,17 @@ needs; they ran on the exact archive the release workflow packed from each tag.
 
 ## Native text drawing (rc.3)
 
-With rc.2 Player's fixture build started, but slowly. Timing prints in the
+With rc.2 a large app's fixture build started, but slowly. Timing prints in the
 raster task showed that native work was small: about 11 requests at startup,
 0.1–0.15 s each. The time went to JavaScript between requests: copying each
-bitmap's RGBA, colouring it, blurring its shadow (Player's titles and
+bitmap's RGBA, colouring it, blurring its shadow (the app's titles and
 descriptions carry radius 4–8 shadows) and encoding a PNG. After the detail
 page's 1080×388 title mask came back, the next request waited 24 s.
 
 rc.3 adds a native `draw` operation that takes the text's runs with their
 fonts, colours and shadows, draws the shadows on their own layer, blurs it
 with bilinear halvings and doublings, draws the ink over it and writes the
-PNG. Measured on the Ultra with Player's fixture build (patched with the same
+PNG. Measured on the Ultra with the app's fixture build (patched with the same
 native code and JavaScript):
 
 | Measure                                        |   rc.2 | native drawing |
@@ -49,13 +49,13 @@ difference of the screenshots is 0.75–3.4 of 255, at glyph edges and within
 JPEG noise. On the lighter settings fixture an early version drew shadows
 too light, because the device's blend ignores destination alpha; the canvas
 is now cleared to the shadow's RGB, and the shadowed line's mean luminance
-matches rc.2 (59.0 against 59.5). The rest of Player's startup is its own
+matches rc.2 (59.0 against 59.5). The rest of the app's startup is its own
 JavaScript, not the raster.
 
 ## Text raster fix (rc.2)
 
-After rc.1 was published, Player's TV app was sideloaded on the Ultra. It
-stayed blank: startup failed with `C04_RASTER_TIMEOUT`. Player's 0.3.0-alpha.0
+After rc.1 was published, a large TV app was sideloaded on the Ultra. It
+stayed blank: startup failed with `C04_RASTER_TIMEOUT`. Its 0.3.0-alpha.0
 build failed the same way, so this was not new in rc.1. Text with
 `letterSpacing` or a text shadow is drawn by the native text raster, and none
 of the release checks drew any.
@@ -67,7 +67,7 @@ hex text, returned after **74,385 ms**. The request deadline is 20 s.
 
 Returning the RGBA bytes instead (`getByteArray`, `toBase64String`) took 3 ms
 for a 177,248-byte mask and 6 ms for a 365,632-byte one; whole requests took
-134–292 ms. With that change Player's fixture build reached
+134–292 ms. With that change the app's fixture build reached
 `RNR_HOST_READY`, drew Home, moved focus, opened a detail page and returned
 to Home with Back, focus restored at each step. It is slow: 40 s to
 `AppLaunchComplete` and 20–30 s to open the detail page, because its

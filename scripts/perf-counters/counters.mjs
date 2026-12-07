@@ -113,7 +113,7 @@ export function createCounters(limits = tolerances) {
 }
 
 // Load-time probes for values the SceneGraph port cannot see. Match both
-// TypeScript source and the unminified Metro program from Player's host build.
+// TypeScript source and the unminified Metro program from an app's host build.
 // Require exactly one of each hook so a renderer refactor fails visibly.
 export const rendererProbes = {
   commits: [/(?:^|\n)\s*afterCommit\(tree\)\s*\{/, '"commits"'],

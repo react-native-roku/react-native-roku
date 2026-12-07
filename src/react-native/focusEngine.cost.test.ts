@@ -9,7 +9,7 @@ import { focusEngineStats } from "./root/focusEngine";
 import { tableLimit } from "./root/focusTable";
 import { View } from "./primitives";
 
-/** A root rendering the Player-like fixture screen on `scene`. */
+/** A root rendering the media-browsing fixture screen on `scene`. */
 function mountScreen(scene: RecordingSceneGraph, input: NativeInput) {
   const rasters = recordingRasters();
   const root = createNativeRoot(scene, {
@@ -118,7 +118,7 @@ it("bounds what it publishes on large screens", async () => {
   }
 }, 120_000);
 
-it("prepares what a key would do on a Player-like screen, for every node it publishes", async () => {
+it("prepares what a key would do on a media-browsing screen, for every node it publishes", async () => {
   const props = { ...defaultScreen, lanes: 4, perLane: 10 };
   const routed = new RoutedSceneGraph(() => {});
   const routedInput = new NativeInput();
