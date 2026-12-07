@@ -357,7 +357,9 @@ warning. Remote adjustment is host-tested.
 `useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,
 `right`, `select`, `playPause`, `rewind`, `fastForward`, `back` and `options`
 (Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
-`repeat` while a key is held. A held key also reports its long press once,
+`repeat` while a key is held. `tag` and `target` identify the observed focus
+target when it has a native tag. A `body` is populated only when the host
+supplies one. A held key also reports its long press once,
 when it starts repeating, as `longSelect`, `longUp` and so on, as
 react-native-tvos does on Android TV. Back is not tvOS's `menu`. Returning
 true from an observer marks the key handled, which stops focus movement and
@@ -441,7 +443,9 @@ on a Roku. Three kinds:
   `ScrollView`. While it has focus, Up and Down (Left and Right when
   `horizontal`) scroll it `pageSize` points, half the visible length by default,
   and consume the key; at the end the key moves focus on. `scrollDuration`,
-  `snapToStart` and `snapToEnd` are accepted and not used. It has run in host
+  `snapToStart` and `snapToEnd` are accepted and not used. Its focus and blur
+  callbacks report the scroller's numeric `tag` and `target` with `eventKeyAction: -1`.
+  It has run in host
   tests only.
 - **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
   next layout applies on the next commit and the end callback of

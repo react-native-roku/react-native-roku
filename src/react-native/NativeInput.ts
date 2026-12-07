@@ -28,6 +28,7 @@ type QueuedSelect = {
   phase: "down" | "up";
   gesture: object;
   selectTiming?: NativeSelectTiming;
+  body?: TVRemoteEventBody;
 };
 
 const warnRemoteObserver = () =>
@@ -103,14 +104,24 @@ export interface NativeSelectTiming {
 
 export interface NativeRemoteEvent {
   readonly selectTiming?: NativeSelectTiming;
+  readonly body?: TVRemoteEventBody;
   readonly key: NativeRemoteKey;
   readonly phase: "down" | "repeat" | "up";
   readonly route?: NativeKeyRoute;
 }
 /** react-native-tvos's long-press event names, sent once when a held key starts repeating. */
 export type NativeLongPressEvent = `long${Capitalize<NativeRemoteKey>}`;
+interface TVRemoteEventBody {
+  readonly state: string;
+  readonly x?: number;
+  readonly y?: number;
+  readonly velocityX?: number;
+  readonly velocityY?: number;
+}
 export interface TVEvent {
   readonly tag?: number;
+  readonly target?: number;
+  readonly body?: TVRemoteEventBody;
   readonly eventType: NativeRemoteKey | NativeLongPressEvent | "cancel";
   readonly reason?: "focus-request" | "inactive" | "text-entry";
   readonly eventKeyAction: 0 | 1;
@@ -634,6 +645,7 @@ export class NativeInput {
           phase: "up",
           gesture: this.queuedSelect,
           selectTiming: event.selectTiming,
+          body: event.body,
         });
         this.queuedSelect = null;
       }
@@ -656,6 +668,7 @@ export class NativeInput {
       phase: "down",
       gesture: this.queuedSelect,
       selectTiming: event.selectTiming,
+      body: event.body,
     });
     return true;
   }
@@ -671,6 +684,8 @@ export class NativeInput {
     const events: TVEvent[] = [
       {
         tag,
+        target: tag,
+        body: event.body,
         eventType: event.key,
         eventKeyAction: event.phase === "up" ? 1 : 0,
         repeat: event.phase === "repeat",
@@ -682,6 +697,7 @@ export class NativeInput {
       this.longPresses.add(event.key);
       events.push({
         tag,
+        target: tag,
         eventType: `long${event.key[0].toUpperCase()}${event.key.slice(1)}` as NativeLongPressEvent,
         eventKeyAction: 0,
         repeat: false,

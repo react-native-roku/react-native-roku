@@ -167,6 +167,77 @@ describe("native environment facts and subscriptions", () => {
     expect(input.observerCount).toBe(0);
     input.dispose();
   });
+  it("forwards the observed remote payload and removes each subscription independently", () => {
+    const input = new NativeInput();
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 1920, height: 1080 },
+      text,
+      input,
+    });
+    const callback = vi.fn();
+    function Consumer() {
+      useTVEventHandler(callback);
+      return null;
+    }
+    try {
+      root.render(createElement(Consumer));
+      input.register("target", {
+        tag: 42,
+        enabled: () => true,
+        focus() {},
+        pressed() {},
+        activate() {},
+      });
+      const first = TVEventHandler.addListener(callback);
+      const second = TVEventHandler.addListener(callback);
+      const body = { state: "Changed", x: 18, y: 6, velocityX: 3, velocityY: 2 };
+      input.observeFocus("target", true);
+      input.dispatch({ key: "options", phase: "down", body });
+      expect(callback).toHaveBeenCalledTimes(3);
+      expect(callback).toHaveBeenCalledWith({
+        eventType: "options",
+        eventKeyAction: 0,
+        repeat: false,
+        tag: 42,
+        target: 42,
+        body,
+      });
+      first.remove();
+      first.remove();
+      callback.mockClear();
+      input.dispatch({ key: "options", phase: "up" });
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenCalledWith(
+        expect.objectContaining({ eventKeyAction: 1, target: 42, body: undefined }),
+      );
+      second.remove();
+    } finally {
+      root.unmount();
+      expect(input.observerCount).toBe(0);
+      input.dispose();
+    }
+  });
+
+  it("leaves TV event subscriptions inert without a native input port", () => {
+    const callback = vi.fn();
+    const subscription = TVEventHandler.addListener(callback);
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 1920, height: 1080 },
+      text,
+    });
+    function Consumer() {
+      useTVEventHandler(callback);
+      return null;
+    }
+    try {
+      expect(() => root.render(createElement(Consumer))).not.toThrow();
+      expect(callback).not.toHaveBeenCalled();
+      expect(warnings.count("C07_INPUT_HOST")).toBe(1);
+    } finally {
+      subscription.remove();
+      root.unmount();
+    }
+  });
   it("requires a real exit capability, reads an unknown version as 0, and does not leak a failed root binding", () => {
     const input = new NativeInput();
     input.dispose();

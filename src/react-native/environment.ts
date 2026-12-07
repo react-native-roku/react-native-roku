@@ -83,11 +83,9 @@ const current = () => {
     );
   return environment;
 };
-const input = () => {
-  const port = current().input;
-  if (!port) throw new RokuHostError("C07_INPUT_HOST", "The native environment has no input port");
-  return port;
-};
+export function mountedNativeInput(): NativeInput | undefined {
+  return bindings[bindings.length - 1]?.input;
+}
 export function nativeAudioResources() {
   return bindings[bindings.length - 1]?.audioResources;
 }
@@ -515,7 +513,7 @@ export const BackHandler = Object.freeze({
       );
       return { remove: () => undefined };
     }
-    const port = bindings[bindings.length - 1]?.input;
+    const port = mountedNativeInput();
     if (port) return { remove: port.addBackHandler(handler) };
     degraded(
       "C07_INPUT_HOST",
@@ -536,14 +534,21 @@ export function useTVEventHandler(handler: (event: TVEvent) => void): void {
   const host = useNativeHost(),
     callback = useRef(handler);
   callback.current = handler;
-  useEffect(() => {
-    if (!host.input)
-      throw new RokuHostError("C07_INPUT_HOST", "TV events require a native input port");
-    return host.input.subscribe((event) => callback.current(event));
-  }, [host]);
+  useEffect(() => subscribeTVEvents(host.input, (event) => callback.current(event)), [host]);
+}
+function subscribeTVEvents(port: NativeInput | undefined, handler: (event: TVEvent) => void) {
+  if (port) return port.subscribe(handler);
+  degraded(
+    "C07_INPUT_HOST",
+    "TVEventHandler has no mounted Roku input port; the listener will not be called.",
+    "C07_INPUT_HOST:TVEventHandler",
+  );
+  return () => undefined;
 }
 export const TVEventHandler = Object.freeze({
   addListener(handler: (event: TVEvent) => void) {
-    return { remove: input().subscribe(handler) };
+    return {
+      remove: subscribeTVEvents(mountedNativeInput(), (event) => handler(event)),
+    };
   },
 });

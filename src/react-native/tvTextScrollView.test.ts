@@ -144,7 +144,14 @@ it("uses pageSize, calls onFocus and onBlur, and keeps scrollTo working", async 
   try {
     await f.focus("reader");
     expect(onFocus).toHaveBeenCalledTimes(1);
-    expect(onFocus.mock.calls[0][0].eventType).toBe("focus");
+    const tag = onFocus.mock.calls[0][0].tag;
+    expect(typeof tag).toBe("number");
+    expect(onFocus).toHaveBeenCalledWith({
+      eventType: "focus",
+      tag,
+      target: tag,
+      eventKeyAction: -1,
+    });
     await f.press("down");
     expect(f.last()).toBe(80);
     f.ref.current?.scrollTo({ y: 200, animated: false });
@@ -154,7 +161,12 @@ it("uses pageSize, calls onFocus and onBlur, and keeps scrollTo working", async 
     expect(f.last()).toBe(280);
     await f.focus("below");
     expect(onBlur).toHaveBeenCalledTimes(1);
-    expect(onBlur.mock.calls[0][0].eventType).toBe("blur");
+    expect(onBlur).toHaveBeenCalledWith({
+      eventType: "blur",
+      tag,
+      target: tag,
+      eventKeyAction: -1,
+    });
   } finally {
     f.close();
   }
