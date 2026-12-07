@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show empty list content while FlatList data or SectionList sections are loading.
+
 ## [0.86.1]
 
 - Keep the next FlatList row ready in the same update as a remote focus move.
