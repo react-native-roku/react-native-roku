@@ -366,6 +366,12 @@ true from an observer marks the key handled, which stops focus movement and
 the default Back. A focus request or a lost foreground cancels a gesture with
 the event `cancel`.
 
+Focusable host views report Select down and release through `onPressIn` and
+`onPressOut`. Each callback receives the native numeric `target`.
+Cancellation ends a held press with one `onPressOut`. These callbacks do not
+make a View focusable on their own. A placeholder that draws no host, such
+as `RefreshControl`, has no remote press surface.
+
 `react-native-keyevent` (read by react-tv-space-navigation and the Amazon multi-TV
 sample) gets Android-style events made from the same keys: `onKeyDownListener` and
 `onKeyUpListener` receive `{ keyCode, action, pressedKey }` (action 0 down, 1 up),

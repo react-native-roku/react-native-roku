@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { View, type NativeElementProps } from "./primitives";
+import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import { useNativeHost } from "./nativeHostContext";
 import { nativeViewFocusRequest, type NativeViewHandle } from "./nativeViewHandle";
 import type { NativeFocusEvent } from "./focusEvents";
@@ -18,7 +18,7 @@ import type { FocusDirection } from "./root/nativeOverrides";
 type Destination =
   NativeViewHandle | { readonly current: NativeViewHandle | null } | number | null | undefined;
 
-export interface TVFocusGuideViewProps extends NativeElementProps {
+export interface TVFocusGuideViewProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly children?: ReactNode;
   /** Where focus entering the guide goes; the first mounted, focusable one wins. */
   readonly enabled?: boolean;

@@ -11,7 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import { makeMutable, type MutableValue } from "../animation/sharedValue";
-import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
+import {
+  ScrollViewLayer,
+  View,
+  type NativeElementProps,
+  type NativeRemotePressHandlers,
+} from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusScrollGeometry";
 import type { FocusScrollSource } from "./nativeLayout";
@@ -28,7 +33,8 @@ export interface ScrollEvent {
     readonly layoutMeasurement: { width: number; height: number };
   };
 }
-export interface ScrollViewProps extends NativeElementProps, FocusScrollProps {
+export interface ScrollViewProps
+  extends NativeElementProps, NativeRemotePressHandlers, FocusScrollProps {
   readonly children?: ReactNode;
   readonly horizontal?: boolean;
   /** Accepted and ignored: there is no pull to refresh on a TV. */

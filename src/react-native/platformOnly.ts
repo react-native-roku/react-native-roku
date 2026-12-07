@@ -2,7 +2,13 @@ import { createElement, useMemo, useRef, type ReactNode } from "react";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { ActivityIndicator } from "./activityIndicator";
-import { Text, TextAncestor, View } from "./primitives";
+import {
+  Text,
+  TextAncestor,
+  View,
+  type NativeElementProps,
+  type NativeRemotePressHandlers,
+} from "./primitives";
 import { TouchableOpacity } from "./touchables";
 
 /**
@@ -229,15 +235,18 @@ export const Touchable = Object.freeze({
  * DrawerLayoutAndroid on iOS is React Native's UnimplementedView: it draws its
  * children in a plain View and no drawer. A Roku drawer is a follow-up.
  */
-export function DrawerLayoutAndroid(props: {
-  readonly children?: ReactNode;
-  readonly style?: object;
-}) {
+type PlatformFallbackPressProps = NativeRemotePressHandlers &
+  Pick<NativeElementProps, "focusable" | "nativeID">;
+export function DrawerLayoutAndroid({
+  children,
+  style,
+  ...press
+}: PlatformFallbackPressProps & { readonly children?: ReactNode; readonly style?: object }) {
   notOnRoku(
     "DrawerLayoutAndroid",
     "The drawer is not drawn; its children are. Build a drawer with View, Pressable and TVFocusGuideView.",
   );
-  return createElement(View, { style: props.style as never }, props.children);
+  return createElement(View, { ...press, style: style as never }, children);
 }
 DrawerLayoutAndroid.displayName = "DrawerLayoutAndroid";
 
@@ -246,7 +255,12 @@ DrawerLayoutAndroid.displayName = "DrawerLayoutAndroid";
  * nothing to draw it with, shows nothing (React Native draws nothing for it
  * where it is not Android).
  */
-export function ProgressBarAndroid(props: {
+export function ProgressBarAndroid({
+  indeterminate,
+  color,
+  style,
+  ...press
+}: PlatformFallbackPressProps & {
   readonly indeterminate?: boolean;
   readonly color?: string;
   readonly style?: object;
@@ -255,9 +269,9 @@ export function ProgressBarAndroid(props: {
     "ProgressBarAndroid",
     "It is drawn as an ActivityIndicator when indeterminate and not at all otherwise; use ActivityIndicator.",
   );
-  return props.indeterminate === false
+  return indeterminate === false
     ? null
-    : createElement(ActivityIndicator, { color: props.color, style: props.style as never });
+    : createElement(ActivityIndicator, { ...press, color, style: style as never });
 }
 ProgressBarAndroid.displayName = "ProgressBarAndroid";
 

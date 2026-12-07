@@ -390,7 +390,8 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
 
 // Every View retains its native group. The upstream collapse hint never removes
 // ref/measurement identity in this renderer, including collapsable={false}.
-type ViewProps = NativeElementProps & { readonly collapsable?: boolean };
+type ViewProps = NativeElementProps &
+  NativeRemotePressHandlers & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
   NativeViewHandle,
   ViewProps & {
@@ -400,9 +401,13 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  const { input } = host;
+  const { nativeTag } = element;
+  const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    !observePress &&
     props.children == null &&
     !props.scrollTranslation &&
     !props.focusScroll &&
@@ -430,6 +435,14 @@ export const ScrollViewLayer = forwardRef<
     "group",
     {
       fields: element.fields,
+      events: observePress
+        ? {
+            focusedChild(value: unknown) {
+              const placed = host.placementId?.(nativeTag) ?? element.id;
+              input.observeFocus(placed, value === placed);
+            },
+          }
+        : undefined,
       layout:
         props.scrollTranslation || props.focusScroll
           ? {
@@ -443,6 +456,9 @@ export const ScrollViewLayer = forwardRef<
     element.style.overflow === "hidden" && hasRoundedCorners(element.style)
       ? createElement(SurfaceClip, { style: element.style }, props.children)
       : props.children,
+    observePress
+      ? createElement(ViewPressTarget, { host, input, id: element.id, nativeTag, props })
+      : null,
   );
 });
 export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>> =
@@ -1070,7 +1086,15 @@ export interface PressableEvent {
     readonly timestamp: number;
   };
 }
-export interface NativePressableProps extends Omit<NativeElementProps, "style" | "children"> {
+export interface NativeRemotePressEvent extends PressableEvent {
+  readonly target: number;
+}
+export interface NativeRemotePressHandlers {
+  readonly onPressIn?: (event: NativeRemotePressEvent) => void;
+  readonly onPressOut?: (event: NativeRemotePressEvent) => void;
+}
+export interface NativePressableProps
+  extends Omit<NativeElementProps, "style" | "children">, NativeRemotePressHandlers {
   /**
    * What a directional focus move shows in its first native update, before
    * React renders it. The highlight needs no prop: it is read from the style
@@ -1089,8 +1113,6 @@ export interface NativePressableProps extends Omit<NativeElementProps, "style" |
   readonly hasTVPreferredFocus?: boolean;
   readonly delayLongPress?: number;
   readonly onPress?: (event: PressableEvent) => void;
-  readonly onPressIn?: (event: PressableEvent) => void;
-  readonly onPressOut?: (event: PressableEvent) => void;
   readonly onLongPress?: (event: PressableEvent) => void;
 }
 
@@ -1131,15 +1153,9 @@ function registerPressTarget(
   latest: { readonly props: PressHandlers },
   setState?: Dispatch<SetStateAction<PressableState>>,
 ): () => void {
-  const event = (): PressableEvent => ({
-    nativeEvent: {
-      target: nativeTag ?? undefined,
-      timestamp: Date.now(),
-    },
-  });
   const placedId = () => (nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id));
-  const notify = (handler: ((event: PressableEvent) => void) | undefined) => {
-    if (!handler) return;
+  const notify = (handler: ((event: NativeRemotePressEvent) => void) | undefined) => {
+    if (!handler || nativeTag == null) return;
     const warn = () =>
       warnOnce(
         "press-handler",
@@ -1147,7 +1163,9 @@ function registerPressTarget(
         "A press callback failed. Roku still completes the remote gesture.",
       );
     try {
-      void Promise.resolve(handler(event())).catch(warn);
+      void Promise.resolve(
+        handler({ target: nativeTag, nativeEvent: { target: nativeTag, timestamp: Date.now() } }),
+      ).catch(warn);
     } catch {
       warn();
     }
@@ -1183,6 +1201,28 @@ function registerPressTarget(
       return latest.props.delayLongPress;
     },
   });
+}
+
+function ViewPressTarget({
+  host,
+  input,
+  id,
+  nativeTag,
+  props,
+}: {
+  host: NativeHostContextValue;
+  input: NativeInput;
+  id: string;
+  nativeTag: number;
+  props: ViewProps;
+}) {
+  const latest = useLatestProps<PressHandlers>({
+    onPressIn: props.onPressIn,
+    onPressOut: props.onPressOut,
+    focusable: props.focusable === true,
+  });
+  usePressTarget(host, input, id, nativeTag, latest);
+  return null;
 }
 
 function usePressTarget(

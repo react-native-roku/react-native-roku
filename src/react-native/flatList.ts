@@ -16,7 +16,7 @@ import {
   type ReactNode,
   type RefAttributes,
 } from "react";
-import { View, type NativeElementProps } from "./primitives";
+import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import { firstFrameMatch } from "./flatListBounds";
 import {
   itemKey,
@@ -61,7 +61,7 @@ export interface FlatListRenderItemInfo<T> {
   readonly index: number;
   readonly separators: FlatListSeparators;
 }
-export interface FlatListProps<T> extends NativeElementProps {
+export interface FlatListProps<T> extends NativeElementProps, NativeRemotePressHandlers {
   /** Accepted and ignored: there is no pull to refresh on a TV. */
   readonly refreshing?: boolean | null;
   readonly onRefresh?: (() => void) | null;
