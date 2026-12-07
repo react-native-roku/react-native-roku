@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
+
 - Show empty list content while FlatList data or SectionList sections are loading.
 
 ## [0.86.1]

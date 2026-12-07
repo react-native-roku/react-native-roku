@@ -797,11 +797,11 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `@react-native-async-storage/async-storage` 2.2.0
 
-- Status: **works, with limits** (7 partial)
+- Status: **works, with limits** (11 partial)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
-- Partial APIs (7): `default`, `getItem`, `multiGet`, `multiRemove`, `multiSet`, `removeItem`, `setItem`
+- Partial APIs (11): `clear`, `default`, `getAllKeys`, `getItem`, `mergeItem`, `multiGet`, `multiMerge`, `multiRemove`, `multiSet`, `removeItem`, `setItem`
 
 ### `@react-native-clipboard/clipboard` 1.17.1
 

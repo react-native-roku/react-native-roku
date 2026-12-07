@@ -5,6 +5,7 @@ import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import * as secure from "./secureStore";
 import storage from "./asyncStorage";
+import { createMMKV } from "./mmkv";
 import { getRandomBytes, randomUUID } from "./crypto";
 import { developmentWarnings } from "../host/degrade.fixture";
 
@@ -35,6 +36,18 @@ class Registry implements RegistryPort {
     return ok;
   }
 }
+class ListingRegistry extends Registry {
+  override create(section: string): RegistrySectionPort {
+    return {
+      ...super.create(section),
+      getKeyList: () =>
+        [...this.buffered.keys()]
+          .filter((name) => name.startsWith(section + "/"))
+          .map((name) => name.slice(section.length + 1)),
+    };
+  }
+}
+
 const fixtureCodec = {
   encode: async (value: string) => `fixture-cipher:${toHex(encodeUtf8(value))}`,
   decode: async (value: string) => decodeUtf8(fromHex(value.slice(15))),
@@ -308,17 +321,7 @@ describe("durable Roku device storage", () => {
 
 describe("synchronous registry access", () => {
   it("reads and writes plain sections at once, and confirms durability with one flush", async () => {
-    const registry = new (class extends Registry {
-      override create(section: string): RegistrySectionPort {
-        return {
-          ...super.create(section),
-          getKeyList: () =>
-            [...this.buffered.keys()]
-              .filter((name) => name.startsWith(section + "/"))
-              .map((name) => name.slice(section.length + 1)),
-        };
-      }
-    })();
+    const registry = new ListingRegistry();
     const service = new RegistryStorage(registry);
     const first = service.sync.write("plain", "a", "1");
     const second = service.sync.write("plain", "b", "2");
@@ -342,4 +345,114 @@ describe("synchronous registry access", () => {
     registry.outcomes.push(false);
     await expect(service.sync.write("plain", "a", "1")).rejects.toThrow(/C21_STORAGE_FLUSH/);
   });
+});
+
+function asyncStorageFixture() {
+  const registry = new ListingRegistry();
+  const service = new RegistryStorage(registry, fixtureCodec);
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 800, height: 600 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: () => 10 }),
+    },
+    services: {
+      storage: service,
+      randomUUID: () => "fixture-uuid",
+      randomBytes: (length) => new Uint8Array(length),
+    },
+  });
+  return { registry, service, root };
+}
+
+it("lists and clears AsyncStorage keys while preserving the other registry sections", async () => {
+  const { registry, service, root } = asyncStorageFixture();
+  try {
+    const mmkv = createMMKV({ id: "async-storage-clear" });
+    mmkv.set("shared", "MMKV value");
+    await secure.setItemAsync("shared", "SecureStore value");
+    await service.credentials.update("rnr-fixture", () => "rnr adapter state");
+    await service.write("preferences", "legacy", "an existing AsyncStorage value");
+    await storage.setItem("shared", "AsyncStorage value");
+
+    const list = vi.fn();
+    expect((await storage.getAllKeys(list)).sort()).toEqual(["legacy", "shared"]);
+    expect(list).toHaveBeenCalledExactlyOnceWith(
+      undefined,
+      expect.arrayContaining(["legacy", "shared"]),
+    );
+
+    const cleared = vi.fn();
+    await storage.clear(cleared);
+    expect(cleared).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(await storage.getAllKeys()).toEqual([]);
+    expect(await storage.getItem("legacy")).toBeNull();
+    expect(await storage.getItem("shared")).toBeNull();
+    expect(await secure.getItemAsync("shared")).toBe("SecureStore value");
+    expect(await service.credentials.read("rnr-fixture")).toBe("rnr adapter state");
+    expect(registry.durable.get("react-native-roku-mmkv/19:async-storage-clear|shared")).toBe(
+      "sMMKV value",
+    );
+  } finally {
+    root.unmount();
+  }
+});
+
+it("merges nested JSON, replaces arrays and serializes writes to the same key", async () => {
+  const { root } = asyncStorageFixture();
+  try {
+    const callback = vi.fn();
+    await storage.setItem("profile", JSON.stringify({ nested: { kept: true }, list: [1, 2] }));
+    await Promise.all([
+      storage.mergeItem("profile", JSON.stringify({ nested: { first: 1 } }), callback),
+      storage.mergeItem("profile", JSON.stringify({ nested: { second: 2 }, list: [3] })),
+    ]);
+    expect(callback).toHaveBeenCalledExactlyOnceWith(undefined);
+
+    const batch = vi.fn();
+    await storage.multiMerge(
+      [
+        ["profile", JSON.stringify({ nested: { first: 3 } })],
+        ["profile", JSON.stringify({ nested: { third: 4 } })],
+        ["new", JSON.stringify({ value: false })],
+      ],
+      batch,
+    );
+    expect(batch).toHaveBeenCalledExactlyOnceWith(null);
+    expect(JSON.parse((await storage.getItem("profile"))!)).toEqual({
+      nested: { kept: true, first: 3, second: 2, third: 4 },
+      list: [3],
+    });
+    expect(await storage.getItem("new")).toBe('{"value":false}');
+  } finally {
+    root.unmount();
+  }
+});
+
+it("rejects invalid merge data and reports a failed durable write", async () => {
+  const { registry, root } = asyncStorageFixture();
+  try {
+    await storage.setItem("profile", '{"existing":true}');
+    const invalid = vi.fn();
+    await expect(
+      storage.multiMerge(
+        [
+          ["profile", '{"partial":true}'],
+          ["new", "{"],
+        ],
+        invalid,
+      ),
+    ).rejects.toThrow(SyntaxError);
+    expect(invalid).toHaveBeenCalledExactlyOnceWith([expect.any(SyntaxError)]);
+    expect(await storage.getItem("profile")).toBe('{"existing":true}');
+    expect(await storage.getItem("new")).toBeNull();
+
+    registry.outcomes.push(false, true);
+    await expect(storage.mergeItem("profile", '{"changed":true}')).rejects.toThrow(
+      /C21_STORAGE_FLUSH/,
+    );
+    expect(await storage.getItem("profile")).toBe('{"existing":true}');
+  } finally {
+    root.unmount();
+  }
 });
