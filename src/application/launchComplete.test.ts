@@ -106,6 +106,27 @@ it("pairs successive dialogs and preserves an independent splash hold", async ()
   expect(sign.mock.lastCall).toEqual(["AppLaunchComplete"]);
 });
 
+it("clears the splash warning while an interactive startup dialog is still visible", () => {
+  vi.useFakeTimers();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const retire = beginLaunch();
+  const signal = vi.fn();
+  holdLaunchComplete();
+  beginLaunchDialog();
+  launchCommitted(() => signal("AppLaunchComplete"), {
+    signal,
+    whenCommitted: () => Promise.resolve(),
+    onError: (error) => {
+      throw error;
+    },
+  });
+  releaseLaunchComplete();
+  vi.advanceTimersByTime(launchHoldWarningMs);
+  expect(signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  expect(warn).not.toHaveBeenCalled();
+  retire();
+});
+
 it("ignores old dialog cleanup and late native commits after a host closes", async () => {
   const retire = beginLaunch();
   const dismiss = beginLaunchDialog();

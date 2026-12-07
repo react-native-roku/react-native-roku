@@ -726,9 +726,9 @@ function StartupProfilePicker() {
 Mount it for the time the viewer can interact with the startup dialog. The SDK
 host sends `AppDialogInitiate` when the dialog commits and `AppDialogComplete`
 when it leaves. `AppLaunchComplete` follows the commit that shows Home, or waits
-for any separate splash hold. Use one active startup dialog at a time. A profile
-picker opened after Home, a loading screen, and a host that manages its own
-launch beacons do not need this call.
+for any separate splash hold. Use one active startup dialog at a time. For a
+loading screen, use the splash hold. With manual beacon mode, send the dialog
+and launch beacons from your own host.
 
 ## Instant resume
 

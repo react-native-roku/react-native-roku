@@ -127,6 +127,8 @@ export function holdLaunchComplete(): boolean {
 
 /** Releases the beacon; signals it when the first screen is already committed. */
 export function releaseLaunchComplete(): void {
-  state().held = false;
+  const launch = state();
+  launch.held = false;
+  clearTimeout(launch.warning);
   fire();
 }
