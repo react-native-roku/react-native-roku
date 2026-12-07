@@ -259,12 +259,12 @@ export class DirectScene {
       }
     });
   }
-  private coveredScreens = 0;
+  coveredScreens = 0;
   private coverEpoch = 0;
   private coverChanged = false;
   private crossing?: Set<Element>;
 
-  private boundary(node?: Element): Element | undefined {
+  boundary(node?: Element): Element | undefined {
     for (let at = node; at; at = at.parent ?? at.nativeParent) if (at.covered) return at;
   }
   underCover(node: Element) {
@@ -285,6 +285,11 @@ export class DirectScene {
     return true;
   }
   private resume(screen: Element) {
+    if (screen.collectionWakeups) {
+      const wakeups = screen.collectionWakeups;
+      screen.collectionWakeups = undefined;
+      for (const wake of wakeups) wake();
+    }
     const held = screen.heldNodes;
     screen.heldNodes = undefined;
     if (held)
@@ -758,6 +763,7 @@ export class DirectScene {
       node.heldRemovals = undefined;
     }
     node.heldNodes = undefined;
+    node.collectionWakeups = undefined;
     if (node.overrides) {
       node.overrides = undefined;
       this.overridden?.delete(node);

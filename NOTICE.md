@@ -25,10 +25,10 @@ license and Nicolas Charpentier copyright are included in the file.
 SHA-256 `729e2b35877e419da402bace12a1b1b574bf4b945a68ba3e5f9bc8bbe626e3d1`),
 unchanged except that its UMD footer is replaced by an ES module export.
 `src/layout/yogaAssembly.inlined.mjs`, which the layout code loads, is generated
-from it by `scripts/derive-yoga.mjs`: the build with its float-bit helper calls
-inlined, its constant `Math.fround` calls folded and a bounded Direct-engine
-retry of the next free region in a size bucket. Yoga is distributed
-under the MIT License:
+from it by `scripts/derive-yoga.mjs`. The derived build inlines float-bit helper
+calls and folds constant `Math.fround` calls. The Direct engine also tries a
+second free region in the same allocator bucket and reuses intrinsic measurements
+for eligible horizontal list cells. Yoga is distributed under the MIT License:
 
 > Copyright (c) Meta Platforms, Inc. and affiliates.
 >

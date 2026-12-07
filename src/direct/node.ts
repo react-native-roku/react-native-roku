@@ -61,6 +61,7 @@ export class Element implements SceneTreeElement {
   heldFlags = 0;
   heldBy?: Element;
   heldNodes?: Set<Element>;
+  declare collectionWakeups?: Set<() => void>;
   heldRemovals?: Set<Element>;
   lastVisibleRect?: LayoutRect;
   hidden = false;

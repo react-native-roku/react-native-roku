@@ -184,6 +184,65 @@ describe("incremental keyed collection rendering", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("leaves covered overscan queued until the returning screen owns native focus", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = fixture(),
+      rendered = new Set<string>();
+    const renderItem = ({ item }: { item: string }) => {
+      rendered.add(item);
+      return createElement(Pressable, {
+        nativeID: `row-${item}`,
+        style: { height: 20 },
+        onPress() {},
+      });
+    };
+    const render = (covered: boolean) =>
+      f.root.render(
+        createElement(
+          View,
+          { style: { display: covered ? "none" : "flex" } },
+          createElement(FlatList<string>, {
+            data: f.items,
+            keyExtractor: (item) => item,
+            renderItem,
+            getItemLayout: (_data, index) => ({ length: 20, offset: index * 20 }),
+            initialNumToRender: 2,
+            maxToRenderPerBatch: 2,
+            windowSize: 7,
+            showsVerticalScrollIndicator: false,
+            style: { width: 400, height: 40 },
+          }),
+        ),
+      );
+    try {
+      render(false);
+      await settle(f.root);
+      const first = f.rows()[0];
+      expect([...rendered]).toEqual(["0", "1"]);
+      render(true);
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(101);
+      await settle(f.root);
+      expect([...rendered]).toEqual(["0", "1"]);
+      render(false);
+      await settle(f.root);
+      f.input.requestFocus("row-0");
+      expect(f.input.focusRequestPending).toBe(true);
+      await vi.advanceTimersByTimeAsync(3);
+      expect([...rendered]).toEqual(["0", "1"]);
+      f.scene.emit(first, "focusedChild", "row-0");
+      await vi.advanceTimersByTimeAsync(3);
+      await settle(f.root);
+      expect(f.input.focusedID).toBe("row-0");
+      expect([...rendered]).toEqual(["0", "1", "2", "3"]);
+      expect(f.rows()[0]).toBe(first);
+    } finally {
+      f.root.unmount();
+      f.input.dispose();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("keeps native focus when chapters return ahead of a mounted part", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const f = fixture(60);
