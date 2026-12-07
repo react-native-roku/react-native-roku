@@ -12,8 +12,8 @@
   repeated returns to the profile picker. On the Roku Streaming Stick, picker
   memory still grew by about 6 to 6.5 MiB per 100 returns with direct in the
   release candidate runs. The Roku Ultra measured 4.62 MiB per 100 returns
-  on `0.86.0-rc.6`. An earlier planned-engine run on the Streaming Stick
-  grew by 1.79 MiB per 100 returns.
+  on `0.86.0-rc.6` with 4K59.94 HDMI output after the lab move. An earlier
+  planned-engine run on the Streaming Stick grew by 1.79 MiB per 100 returns.
 - Keep rasterized text visible on repeated returns to Home by using native
   Posters and a fallback Label until each image decodes.
 
