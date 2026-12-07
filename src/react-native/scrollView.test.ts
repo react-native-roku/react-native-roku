@@ -36,6 +36,97 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
 };
 const warnings = developmentWarnings();
 
+it.each([false, true])(
+  "measures wrapped scroll content in an auto-sized parent (horizontal: %s)",
+  async (horizontal) => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 600, height: 400 } });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { flex: 1, flexDirection: horizontal ? "row" : "column" } },
+          createElement(
+            View,
+            null,
+            createElement(
+              ScrollView,
+              { horizontal, nativeID: "auto-viewport" },
+              createElement(View, { style: horizontal ? { width: 100 } : { height: 100 } }),
+              createElement(
+                View,
+                {
+                  style: horizontal
+                    ? { flex: 1, flexDirection: "column", flexWrap: "wrap", height: 400 }
+                    : { flex: 1, flexDirection: "row", flexWrap: "wrap", width: 400 },
+                },
+                Array.from({ length: 4 }, (_, index) =>
+                  createElement(View, {
+                    key: index,
+                    style: horizontal ? { width: 60, height: 200 } : { width: 200, height: 60 },
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(root);
+      const viewport = [...scene.nodes.values()].find((node) => node.fields.id === "auto-viewport");
+      expect(viewport?.fields.clippingRect).toEqual(
+        horizontal ? [0, 0, 220, 400] : [0, 0, 600, 220],
+      );
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+it("keeps nested virtualized lists clipped to their viewport on both axes", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { text, viewport: { width: 600, height: 400 } });
+  const items = Array.from({ length: 1_000 }, (_, index) => index);
+  try {
+    root.render(
+      createElement(FlatList<number>, {
+        data: items,
+        nativeID: "rows",
+        style: { width: 200, height: 160, flexGrow: 0, flexShrink: 0 },
+        getItemLayout: (_data, index) => ({ length: 80, offset: index * 80, index }),
+        initialNumToRender: 2,
+        windowSize: 3,
+        renderItem: ({ item: row }) =>
+          createElement(FlatList<number>, {
+            data: items,
+            horizontal: true,
+            nativeID: `row-${row}`,
+            style: { width: 200, height: 80, flexGrow: 0, flexShrink: 0 },
+            getItemLayout: (_data, index) => ({ length: 40, offset: index * 40, index }),
+            initialNumToRender: 5,
+            windowSize: 3,
+            renderItem: ({ item: card }) =>
+              createElement(View, {
+                nativeID: `card-${row}-${card}`,
+                style: { width: 40, height: 80 },
+              }),
+          }),
+      }),
+    );
+    await settle(root);
+    const elements = [...scene.nodes.values()];
+    const clip = (id: string) =>
+      elements.find((node) => node.fields.id === id)?.fields.clippingRect;
+    const ids = elements.map((node) => String(node.fields.id));
+    expect(clip("rows")).toEqual([0, 0, 200, 160]);
+    expect(clip("row-0")).toEqual([0, 0, 200, 80]);
+    expect(ids).toContain("card-1-4");
+    expect(ids.filter((id) => id.startsWith("row-")).length).toBeLessThan(10);
+    expect(ids.filter((id) => id.startsWith("card-0-")).length).toBeLessThan(20);
+  } finally {
+    root.unmount();
+  }
+});
+
 it.each(["scroll", "list"] as const)(
   "keeps a %s scroll and geometry live through callback faults",
   async (kind) => {

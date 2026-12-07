@@ -171,6 +171,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       }, 800);
     };
     const horizontalAxis = props.horizontal === true;
+    const dimension = horizontalAxis ? "width" : "height";
     // An app that intercepts the scroller's focus event can place it itself.
     const customFocus = !!(props.onFocusCapture || props.onFocus);
     const before = horizontalAxis ? contentInset?.left : contentInset?.top;
@@ -197,11 +198,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         extents() {
           const frame = viewport.current,
             extent = content.current;
-          return frame && extent
-            ? horizontalAxis
-              ? { viewport: frame.width, content: extent.width }
-              : { viewport: frame.height, content: extent.height }
-            : undefined;
+          if (frame && extent) return { viewport: frame[dimension], content: extent[dimension] };
         },
       };
     }, [
@@ -261,18 +258,13 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       pending.current = null;
       host.runSync(() => {
         if (options.animated) {
-          x.value = {
-            kind: "timing",
-            to: nextX,
+          const timing = {
+            kind: "timing" as const,
             duration: 220,
-            easing: (value) => 1 - (1 - value) ** 3,
+            easing: (value: number) => 1 - (1 - value) ** 3,
           };
-          y.value = {
-            kind: "timing",
-            to: nextY,
-            duration: 220,
-            easing: (value) => 1 - (1 - value) ** 3,
-          };
+          x.value = { ...timing, to: nextX };
+          y.value = { ...timing, to: nextY };
         } else {
           // The native translation does not need to wait for React to render
           // the offset. When the committed layout cannot resolve it, or the
@@ -386,13 +378,14 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           extent = content.current;
         if (rect && extent) {
           const horizontal = !!settings.horizontal,
+            dimension = horizontal ? "width" : "height",
             current = horizontal ? x.get() : y.get();
           const target = {
             horizontal,
             start: horizontal ? rect.x : rect.y,
-            size: horizontal ? rect.width : rect.height,
-            viewport: horizontal ? frame.width : frame.height,
-            content: horizontal ? extent.width : extent.height,
+            size: rect[dimension],
+            viewport: frame[dimension],
+            content: extent[dimension],
             offset: current,
           };
           const answer = plan
@@ -404,10 +397,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             // scrollable range. When JavaScript's own, limited, offset is the
             // one it already has, nothing would render and the layer would stay
             // where the render thread put it, so write the committed layout again.
-            const range = Math.max(
-              0,
-              horizontal ? extent.width - frame.width : extent.height - frame.height,
-            );
+            const range = Math.max(0, extent[dimension] - frame[dimension]);
             if (Math.min(next, range) !== current) {
               if (next > range) host.forgetScroll?.(layerID);
               apply({ [horizontal ? "x" : "y"]: next });
@@ -458,6 +448,8 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       props.showsHorizontalScrollIndicator !== false;
     const viewportStyle = flattenStyle(props.style);
     const contentStyle = flattenStyle(props.contentContainerStyle);
+    // A viewport with an authored size already has a stable clipping window.
+    const autoViewport = typeof viewportStyle?.[dimension] !== "number";
     // Keep Yoga's edge precedence for authored logical insets and reversed flow.
     const translateContent =
       (viewportStyle?.flexDirection == null ||
@@ -510,13 +502,17 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       {
         ...props,
         ref: outer,
-        nativeID: props.nativeID,
-        testID: props.testID,
-        focusable: props.focusable,
         ...focusHandlers,
-        onBlur: props.onBlur,
-        onBlurCapture: props.onBlurCapture,
-        style: [{ flexGrow: 1, flexShrink: 1, overflow: "hidden" }, viewportStyle],
+        style: [
+          {
+            flexGrow: 1,
+            flexShrink: 1,
+            // Yoga measures scroll content without the viewport's main-axis cap.
+            flexDirection: autoViewport && horizontalAxis ? "row" : undefined,
+            overflow: autoViewport ? "scroll" : "hidden",
+          },
+          viewportStyle,
+        ],
         onLayout(event) {
           const value = geometry(event);
           const previous = viewport.current;
