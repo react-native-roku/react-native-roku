@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
-import { beginLaunchDialog } from "../application/AppRegistry";
+import { launchDialogRef } from "../application/AppRegistry";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
@@ -409,7 +409,7 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   beacon.signal.mockClear();
   const manual = boot(Promise.resolve(), {
     launchCompleteBeacon: false,
-    onMount: () => expect(beginLaunchDialog()).toBeUndefined(),
+    onMount: () => expect(launchDialogRef()).toBeUndefined(),
   });
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
@@ -420,7 +420,7 @@ it("brackets a startup dialog by native commits and leaves later profile switche
   const home = Promise.withResolvers<void>();
   const whenCommitted = vi.fn(() => first.promise);
   let dismiss: (() => void) | undefined;
-  const state = boot(whenCommitted, { onMount: () => (dismiss = beginLaunchDialog()) });
+  const state = boot(whenCommitted, { onMount: () => (dismiss = launchDialogRef()?.({})) });
   await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
   first.resolve();
@@ -439,7 +439,7 @@ it("brackets a startup dialog by native commits and leaves later profile switche
       ["AppLaunchComplete"],
     ]),
   );
-  expect(beginLaunchDialog()).toBeUndefined();
+  expect(launchDialogRef()).toBeUndefined();
   expect(state.error).not.toHaveBeenCalled();
 });
 

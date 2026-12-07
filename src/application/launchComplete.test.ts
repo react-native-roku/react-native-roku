@@ -11,7 +11,9 @@ import {
   launchHoldWarningMs,
   releaseLaunchComplete,
 } from "./launchComplete";
-import { beginLaunchDialog } from "./AppRegistry";
+import { launchDialogRef } from "./AppRegistry";
+
+const beginLaunchDialog = () => launchDialogRef()?.({});
 
 afterEach(() => {
   vi.useRealTimers();

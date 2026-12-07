@@ -7,9 +7,10 @@ type Runnable = (parameters: Props, displayMode?: number) => void;
 type Registered = Runnable & { componentProvider?: Provider };
 const applications = new Map<string, Registered>();
 const sections = new Set<string>();
-/** Tracks an interactive startup dialog. Pass it as a ref or return its cleanup from a layout effect. */
-export function beginLaunchDialog(view?: object | null): (() => void) | undefined {
-  if (view !== null) return globalThis.__rnrLaunchComplete?.startDialog?.();
+
+/** Returns the SDK host's ref for an interactive startup dialog. */
+export function launchDialogRef() {
+  return globalThis.__rnrLaunchComplete?.startDialog;
 }
 
 let instrument: (provider: Provider) => ComponentType<Props> = (provider) => provider();
@@ -44,7 +45,7 @@ function registerComponent<P extends object>(
   if (section) sections.add(key);
   return key;
 }
-const background = (_key: string | number, _provider: unknown) =>
+const background = () =>
   degraded(
     "R01_APP_REGISTRY",
     "Roku has no Android headless task scheduler; the task provider will not run.",
@@ -84,13 +85,10 @@ export const AppRegistry = Object.freeze({
     if (!run) missingApp(key);
     run(parameters, displayMode);
   },
-  registerHeadlessTask: background as (key: string, provider: unknown) => void,
-  registerCancellableHeadlessTask: background as (
-    key: string,
-    provider: unknown,
-    cancel: unknown,
-  ) => void,
-  cancelHeadlessTask: background as (id: number, key: string) => void,
+  registerHeadlessTask: (_key: string, _provider: unknown) => background(),
+  registerCancellableHeadlessTask: (_key: string, _provider: unknown, _cancel: unknown) =>
+    background(),
+  cancelHeadlessTask: (_id: number, _key: string) => background(),
   startHeadlessTask(_id: number, _key: string, _data: unknown): never {
     throw new RokuHostError("C01_APP_REGISTRY", "The host cannot start an Android headless task.");
   },

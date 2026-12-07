@@ -11,7 +11,7 @@ type Launch = {
   signaled: boolean;
   signal?: () => void;
   warning?: ReturnType<typeof setTimeout>;
-  startDialog?: () => (() => void) | undefined;
+  startDialog?: (view: object | null) => (() => void) | undefined;
   dialog?: object;
   shownDialog?: object;
   afterDialogCommit?: () => void;
@@ -44,6 +44,7 @@ function fire() {
   )
     return;
   launch.signaled = true;
+  launch.startDialog = undefined;
   clearTimeout(launch.warning);
   launch.signal();
 }
@@ -53,8 +54,8 @@ export function beginLaunch(automatic = true): () => void {
   clearTimeout(globalThis.__rnrLaunchComplete?.warning);
   const launch = (globalThis.__rnrLaunchComplete = fresh());
   if (automatic) {
-    launch.startDialog = () => {
-      if (launch.signaled) return;
+    launch.startDialog = (view) => {
+      if (!view || launch.signaled || globalThis.__rnrLaunchComplete !== launch) return;
       const dialog = (launch.dialog = {});
       launch.afterDialogCommit?.();
       return () => {
