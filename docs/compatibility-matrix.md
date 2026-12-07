@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 104 (4 supported, 83 partial, 15 no-op, 2 unsupported)
-- [Libraries](#libraries): 64
+- [Libraries](#libraries): 65
 
 ## React Native exports
 
@@ -1011,6 +1011,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Head ignores document title and meta elements on Roku. Its Provider preserves children.
 - Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
 - Partial APIs (1): `default`
+
+### `expo-router/native-tabs` 58.0.34
+
+- Status: **works, with limits** (6 partial)
+- On a Roku: pending; host tests only.
+- NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.
+- Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
+- Partial APIs (6): `Badge`, `Icon`, `Label`, `NativeTabTrigger`, `NativeTabs`, `VectorIcon`
+  - `NativeTabs`: Trigger selection emits tabPress and held Select emits tabLongPress. Native tabPress supplies the native-tabs event data and cannot cancel the tab change.
 
 ### `expo-router/react-navigation` 57.0.12
 
