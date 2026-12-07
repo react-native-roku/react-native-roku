@@ -280,7 +280,7 @@ test("a batch accepts only the fixtures it installed over the same rollback", ()
 
 test("a lab never rests on an instant-resume channel", () => {
   assert.throws(
-    () => assertRestingChannel({ title: "Player beta", instantResume: true }),
+    () => assertRestingChannel({ title: "Another channel", instantResume: true }),
     /uses instant resume/,
   );
   assertRestingChannel({ title: "react-native-roku lab idle", instantResume: false });

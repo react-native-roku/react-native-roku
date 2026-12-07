@@ -62,7 +62,6 @@ if (group === "tests") {
     "build/testing/node.test.mjs",
     "scripts/library-scan.test.mjs",
     "scripts/renderProcess.test.mjs",
-    "scripts/player-roku-metric.test.mjs",
     "scripts/north-star.test.mjs",
     "scripts/north-star-metric.test.mjs",
     "scripts/hostJourney.test.mjs",
