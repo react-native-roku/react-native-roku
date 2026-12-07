@@ -17,6 +17,14 @@ type Lib = {
   Node: { createWithConfig(config: unknown): Record<string, (...args: never[]) => unknown> };
   MeasureCallback: { implement(methods: { measure: unknown }): unknown };
 };
+type ArenaLib = {
+  HEAPU8: Uint8Array;
+  _malloc(bytes: number): number;
+  _free(address: number): void;
+  Config: { create(): YogaConfig; destroy(config: YogaConfig): void };
+  Node: { createWithConfig(config: YogaConfig): YogaNode; destroy(node: YogaNode): void };
+  MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
+};
 const load = () =>
   [loadOriginal(), loadInlined({ INITIAL_MEMORY: initialYogaArenaBytes })] as unknown as [Lib, Lib];
 
@@ -166,15 +174,31 @@ it("lays out random trees exactly as the vendored Yoga build", () => {
   // 1,200 layouts: about half a second alone, much longer on a loaded machine.
 }, 60_000);
 
+it("reuses a fitting second region in the same allocator size bucket", () => {
+  const lib = loadInlined({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as ArenaLib;
+  const fitting = lib._malloc(588);
+  const firstGuard = lib._malloc(8);
+  const smaller = lib._malloc(580);
+  const secondGuard = lib._malloc(8);
+  lib.HEAPU8[firstGuard + 7] = 11;
+  lib.HEAPU8[secondGuard + 7] = 19;
+  // Free the fitting block first so the smaller block is at the head of the bucket.
+  lib._free(fitting);
+  lib._free(smaller);
+  const reused = lib._malloc(588);
+  try {
+    expect(reused).toBe(fitting);
+    lib.HEAPU8.fill(42, reused, reused + 588);
+    expect(lib.HEAPU8[firstGuard + 7]).toBe(11);
+    expect(lib.HEAPU8[secondGuard + 7]).toBe(19);
+  } finally {
+    lib._free(reused);
+    lib._free(secondGuard);
+    lib._free(firstGuard);
+  }
+});
+
 it("grows the arena during measurement without changing the live tree or layout", () => {
-  type ArenaLib = {
-    HEAPU8: Uint8Array;
-    _malloc(bytes: number): number;
-    _free(address: number): void;
-    Config: { create(): YogaConfig; destroy(config: YogaConfig): void };
-    Node: { createWithConfig(config: YogaConfig): YogaNode; destroy(node: YogaNode): void };
-    MeasureCallback: { implement(methods: { measure: YogaMeasure }): unknown };
-  };
   const overflowBytes = 3 * 1024 * 1024;
   function measureThroughAllocation(lib: ArenaLib, shouldGrow: boolean) {
     const config = lib.Config.create();
