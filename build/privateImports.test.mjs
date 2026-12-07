@@ -146,3 +146,34 @@ test("the old tvOS TVEventHandler path uses the canonical remote event source", 
     resolvePrivateImport(name),
   );
 });
+
+test("the React Native welcome screen can call its browser helper on Roku", async (t) => {
+  const name = "react-native/Libraries/Core/Devtools/openURLInBrowser";
+  const result = await build({
+    stdin: {
+      contents: `export { default as openURLInBrowser } from ${JSON.stringify(name)};`,
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    define: { __DEV__: "true" },
+    logLevel: "silent",
+  });
+  const { openURLInBrowser } = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+  );
+  const warnings = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  assert.equal(openURLInBrowser("https://reactnative.dev/"), undefined);
+  assert.equal(openURLInBrowser("https://reactnative.dev/docs/getting-started"), undefined);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0][0], "C21_WEB_BROWSER");
+  const metro = withRoku({ projectRoot: packageRoot }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: packageRoot + "/entry.ts" }, name, "roku").filePath,
+    resolvePrivateImport(name),
+  );
+});
