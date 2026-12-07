@@ -184,9 +184,7 @@ export default class Sound {
   }
 
   getCurrentTime(callback: (position: number) => void): void {
-    const observed = this.decoder?.snapshot.position;
-    if (observed !== undefined) callback(observed);
-    else audioWarning("a playback clock before the decoder reports one");
+    callback(this.decoder?.snapshot.position ?? 0);
   }
 
   setCurrentTime(value: number): this {

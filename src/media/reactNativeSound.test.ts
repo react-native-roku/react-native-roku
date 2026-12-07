@@ -125,3 +125,21 @@ describe("react-native-sound", () => {
     }
   });
 });
+
+it("completes position queries before the decoder reports a clock", async () => {
+  const f = fixture();
+  const sound = new Sound("theme.mp3", () => {});
+  try {
+    const beforeLoad = vi.fn();
+    sound.getCurrentTime(beforeLoad);
+    expect(beforeLoad).toHaveBeenCalledExactlyOnceWith(0);
+    await f.commit();
+    f.scene.emit(f.media()!, "duration", 4);
+    const beforePlay = vi.fn();
+    sound.getCurrentTime(beforePlay);
+    expect(beforePlay).toHaveBeenCalledExactlyOnceWith(0);
+  } finally {
+    sound.release();
+    f.root.unmount();
+  }
+});

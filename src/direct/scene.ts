@@ -484,7 +484,7 @@ export class DirectScene {
   }
   textChanged(parent?: Element) {
     if (!parent) return;
-    if (this.raw && !parent.labelView) this.mark(parent, ORDER);
+    if (!parent.labelView && (this.raw || parent.attached)) this.mark(parent, ORDER);
     else this.ownerOfText(parent);
   }
   update(node: Element, props: SceneElementProps) {
@@ -864,11 +864,10 @@ export class DirectScene {
         if (node.displayTextNodes) updateDisplayTextTransform(node);
         if (node.layout) {
           const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
+          const style = node.hidden ? { ...node.style, display: "none" as const } : node.style;
           this.layout.updateStyle(
             node.layout,
-            scroll && (scroll[0] || scroll[1])
-              ? baselineScrollStyle(node.style, scroll)
-              : node.style,
+            scroll && (scroll[0] || scroll[1]) ? baselineScrollStyle(style, scroll) : style,
           );
         }
       }

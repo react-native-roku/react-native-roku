@@ -47,7 +47,10 @@ afterEach(() => {
   resetDevWarnings();
 });
 
-async function mount(registry = new Registry(), options: { sync?: boolean } = {}) {
+async function mount(
+  registry = new Registry(),
+  options: { sync?: boolean; randomBytes?: (length: number) => Uint8Array } = {},
+) {
   vi.resetModules();
   const { createNativeRoot } = await import("../react-native/createNativeRoot");
   const storage = new RegistryStorage(registry);
@@ -60,7 +63,7 @@ async function mount(registry = new Registry(), options: { sync?: boolean } = {}
           ? { read: storage.read.bind(storage), write: storage.write.bind(storage) }
           : storage,
       randomUUID: () => "fixture-uuid",
-      randomBytes: (length) => new Uint8Array(length),
+      randomBytes: options.randomBytes ?? ((length) => new Uint8Array(length)),
     },
   });
   const mmkv = await import("./mmkv");
@@ -250,37 +253,22 @@ describe("react-native-mmkv on the Roku registry", () => {
     plain.root.unmount();
   });
 
-  it("rejects encryption before registry access when the channel requires it", async () => {
-    vi.stubGlobal("__RNR_STRICT_FALLBACK_CODES__", ["C21_MMKV_ENCRYPTION"]);
-    const { root, mmkv, registry } = await mount();
+  it("refuses an invalid key or a missing nonce without changing the legacy store", async () => {
+    const { root, mmkv, registry } = await mount(new Registry(), {
+      randomBytes: () => new Uint8Array(0),
+    });
     try {
-      expect(() => mmkv.createMMKV({ encryptionKey: "private" })).toThrow(/C21_MMKV_ENCRYPTION/);
+      expect(() => mmkv.createMMKV({ encryptionKey: "" })).toThrow(/C21_MMKV_ENCRYPTION/);
       const storage = new mmkv.MMKV();
-      expect(() => storage.encrypt("private")).toThrow(/C21_MMKV_ENCRYPTION/);
-      expect(() => storage.recrypt("private")).toThrow(/C21_MMKV_ENCRYPTION/);
-      expect(registry.buffered.size).toBe(0);
-      storage.set("plain", "permitted");
-      expect(storage.getString("plain")).toBe("permitted");
+      storage.set("plain", "kept");
+      const before = [...registry.buffered];
+      expect(() => storage.encrypt("fixture")).toThrow(/C21_MMKV_ENCRYPTION/);
+      expect(storage.isEncrypted).toBe(false);
+      expect(storage.getString("plain")).toBe("kept");
+      expect([...registry.buffered]).toEqual(before);
     } finally {
       root.unmount();
-      vi.unstubAllGlobals();
     }
-  });
-
-  it("accepts an encryption key, says once that values are plain text, and reports not encrypted", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
-    const { root, mmkv } = await mount();
-    const storage = new mmkv.MMKV({ id: "secure", encryptionKey: "key" });
-    new mmkv.MMKV({ id: "secure2", encryptionKey: "key" });
-    storage.encrypt("another");
-    storage.set("token", "t");
-    expect(storage.isEncrypted).toBe(false);
-    expect(storage.getString("token")).toBe("t");
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toBe("C21_MMKV_ENCRYPTION");
-    delete (globalThis as { __DEV__?: boolean }).__DEV__;
-    root.unmount();
   });
 });
 
@@ -410,6 +398,153 @@ it("reads stable buffer snapshots across commits and publishes a replacement aft
     await root.whenCommitted();
     expect(snapshots[1]).not.toBe(snapshots[0]);
     expect([...new Uint8Array(snapshots[1]!)]).toEqual([3, 4]);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("opens legacy data synchronously and encrypts a value on its next write", async () => {
+  const registry = new Registry();
+  const physical = "react-native-roku-mmkv/6:legacy|prefs";
+  registry.buffered.set(physical, "soriginal");
+  await registry.flush();
+
+  let iv = 0;
+  const randomBytes = vi.fn((length: number) => new Uint8Array(length).fill(++iv));
+  const { root, mmkv } = await mount(registry, { randomBytes });
+  try {
+    const storage = mmkv.createMMKV({ id: "legacy", encryptionKey: "fixture" });
+    expect(storage.isEncrypted).toBe(true);
+    expect(storage.getString("prefs")).toBe("original");
+    expect(registry.buffered.get(physical)).toBe("soriginal");
+    storage.set("prefs", "sensitive fixture value");
+    const first = registry.buffered.get(physical)!;
+    expect(first).not.toContain("sensitive fixture value");
+    storage.set("prefs", "sensitive fixture value");
+    expect(registry.buffered.get(physical)).not.toBe(first);
+    expect(randomBytes).toHaveBeenCalledTimes(2);
+    expect(storage.getString("prefs")).toBe("sensitive fixture value");
+    await settle();
+    expect(registry.buffered.get(physical)).toBe(registry.durable.get(physical));
+  } finally {
+    root.unmount();
+  }
+
+  const reopened = await mount(registry);
+  try {
+    expect(
+      reopened.mmkv.createMMKV({ id: "legacy", encryptionKey: "wrong-fixture" }).getString("prefs"),
+    ).toBeUndefined();
+    expect(reopened.mmkv.createMMKV({ id: "legacy" }).getString("prefs")).toBeUndefined();
+    expect(
+      reopened.mmkv.createMMKV({ id: "legacy", encryptionKey: "fixture" }).getString("prefs"),
+    ).toBe("sensitive fixture value");
+  } finally {
+    reopened.root.unmount();
+  }
+});
+
+it.each(["wrong-fixture", undefined])(
+  "restarts encrypted storage on the first write with key %s",
+  async (encryptionKey) => {
+    const registry = new Registry();
+    const originalKey = "original-fixture";
+    let nonce = 0;
+    const options = { randomBytes: (length: number) => new Uint8Array(length).fill(++nonce) };
+    const initial = await mount(registry, options);
+    try {
+      const original = initial.mmkv.createMMKV({ encryptionKey: originalKey });
+      original.set("counter", 3);
+      original.set("secret", "fixture only");
+      await settle();
+    } finally {
+      initial.root.unmount();
+    }
+    const before = new Map(registry.durable);
+    const opened = await mount(registry, options);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const storage = opened.mmkv.createMMKV({ encryptionKey });
+      expect(storage.getString("secret")).toBeUndefined();
+      expect(storage.getNumber("counter")).toBeUndefined();
+      expect(storage.contains("counter")).toBe(false);
+      expect(storage.length).toBe(0);
+      expect(storage.getAllKeys()).toEqual([]);
+      expect(warn.mock.calls.filter(([code]) => code === "C21_MMKV_ENCRYPTION")).toHaveLength(1);
+      expect(registry.buffered).toEqual(before);
+
+      const original = opened.mmkv.createMMKV({ encryptionKey: originalKey });
+      expect(original.getString("secret")).toBe("fixture only");
+      registry.refuse.add("12:mmkv.default|replacement");
+      expect(() => storage.set("replacement", "fresh")).toThrow(/C21_STORAGE_WRITE/);
+      expect(registry.buffered).toEqual(before);
+      registry.refuse.clear();
+
+      storage.set("replacement", "fresh");
+      expect(storage.getAllKeys()).toEqual(["replacement"]);
+      expect(original.getString("secret")).toBeUndefined();
+      expect(registry.buffered.size).toBe(1);
+      await settle();
+    } finally {
+      opened.root.unmount();
+    }
+    const restarted = await mount(registry, options);
+    try {
+      const storage = restarted.mmkv.createMMKV({ encryptionKey });
+      expect(storage.getAllKeys()).toEqual(["replacement"]);
+      expect(storage.getString("replacement")).toBe("fresh");
+      expect(storage.isEncrypted).toBe(encryptionKey !== undefined);
+    } finally {
+      restarted.root.unmount();
+    }
+  },
+);
+
+it("recrypts stored values synchronously and removes encryption on request", async () => {
+  let iv = 0;
+  const { root, registry, mmkv } = await mount(new Registry(), {
+    randomBytes: (length) => new Uint8Array(length).fill(++iv),
+  });
+  try {
+    const store = mmkv.createMMKV({ id: "rotate", encryptionKey: "original-fixture" });
+    store.set("count", 42);
+    store.set("name", "fixture value");
+    store.set("unicode", "two chars 👋 unpaired surrogate \ud800");
+    store.encrypt("next-fixture", "AES-256");
+    expect(store.isEncrypted).toBe(true);
+    expect(store.getNumber("count")).toBe(42);
+    expect(store.getString("unicode")).toBe("two chars 👋 unpaired surrogate \ud800");
+    expect(
+      mmkv.createMMKV({ id: "rotate", encryptionKey: "original-fixture" }).getNumber("count"),
+    ).toBeUndefined();
+    store.recrypt("latest-fixture");
+    expect(store.getString("name")).toBe("fixture value");
+    store.recrypt(undefined);
+    expect(store.isEncrypted).toBe(false);
+    expect(registry.buffered.get("react-native-roku-mmkv/6:rotate|count")).toBe("n42");
+    expect(mmkv.createMMKV({ id: "rotate" }).getString("name")).toBe("fixture value");
+  } finally {
+    root.unmount();
+  }
+});
+
+it("restores the preceding registry writes if a key change is interrupted", async () => {
+  let iv = 0;
+  const { root, registry, mmkv } = await mount(new Registry(), {
+    randomBytes: (length) => new Uint8Array(length).fill(++iv),
+  });
+  try {
+    const store = mmkv.createMMKV({ id: "rotate", encryptionKey: "old-fixture" });
+    store.set("first", "original");
+    store.set("second", "also original");
+    await settle();
+    const before = [...registry.durable];
+    registry.refuse.add("6:rotate|second");
+    expect(() => store.recrypt("new-fixture")).toThrow(/C21_STORAGE_WRITE/);
+    expect(store.getString("first")).toBe("original");
+    expect(store.getString("second")).toBe("also original");
+    await settle();
+    expect([...registry.durable]).toEqual(before);
   } finally {
     root.unmount();
   }

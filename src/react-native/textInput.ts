@@ -14,6 +14,7 @@ import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
+import { MAX_TEXT_ENTRY_LENGTH } from "../services/textEntryRequest";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
@@ -64,6 +65,12 @@ const warnTextInputObserver = () =>
     "A TextInput callback failed. The current editor and other notifications can still continue.",
   );
 
+function textInputLimit(maxLength: number | undefined): number {
+  return maxLength == null || Number.isNaN(maxLength)
+    ? MAX_TEXT_ENTRY_LENGTH
+    : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(maxLength)));
+}
+
 function notifyTextInput<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
@@ -98,6 +105,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const [text, setText] = useState(props.defaultValue ?? "");
   const [editCount, setEditCount] = useState(0);
   const value = props.value ?? text;
+  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
   const latestValue = useRef(value);
   latestValue.current = value;
   const mounted = useRef(true);
@@ -173,8 +181,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
           "C07_TEXT_ENTRY",
           "The keyboard port cannot update an active editor",
         );
-      editorText.current = next.slice(0, current.current.maxLength ?? 4096);
-      if (pending.setText(next) === false) blur();
+      const admitted = next.slice(0, MAX_TEXT_ENTRY_LENGTH);
+      editorText.current = admitted.slice(0, textInputLimit(current.current.maxLength));
+      if (pending.setText(admitted) === false) blur();
     } catch (error) {
       // An uncertain update cannot later submit the preceding draft.
       blur();
@@ -182,8 +191,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     }
   };
   useLayoutEffect(() => {
-    if (props.editable === false) blur();
-  }, [props.editable]);
+    if (!editable) blur();
+  }, [editable]);
   useLayoutEffect(() => {
     if (props.value !== undefined) updateEditor(props.value);
   }, [props.value, editCount]);
@@ -266,13 +275,20 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                       tel: "phone-pad",
                     } as Record<string, string>
                   )[input.inputMode] ?? "default");
+            const limit = textInputLimit(input.maxLength);
+            if (input.maxLength != null && (input.maxLength !== limit || limit === 0))
+              warnOnce(
+                "text-input-native-limit",
+                "C07_TEXT_ENTRY_MAX_LENGTH",
+                "Roku's keyboard accepts limits from 1 to 4096. TextInput applies its supported limit to the submitted text.",
+              );
             const pending = port.open({
               title:
                 input["aria-label"] ??
                 input.accessibilityLabel ??
                 input.placeholder ??
                 "Enter text",
-              text: latestValue.current,
+              text: latestValue.current.slice(0, limit === 0 ? 0 : MAX_TEXT_ENTRY_LENGTH),
               secure: input.secureTextEntry === true,
               domain: input.secureTextEntry
                 ? "password"
@@ -281,20 +297,20 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   : ["number-pad", "numeric", "decimal-pad", "phone-pad"].includes(domain ?? "")
                     ? "numeric"
                     : "generic",
-              maxLength: input.maxLength ?? 4096,
+              maxLength: Math.max(1, limit),
             });
             if (!ownsRequest() || !mounted.current || !host.active) {
               pending.close();
               return;
             }
             session.current = pending;
-            editorText.current = latestValue.current.slice(0, input.maxLength ?? 4096);
+            editorText.current = latestValue.current.slice(0, limit);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
             void pending.result
               .then((result) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = result?.slice(0, current.current.maxLength ?? 4096);
+                const next = result?.slice(0, textInputLimit(current.current.maxLength));
                 const finalText = next ?? editorText.current;
                 const changed = next !== editorText.current;
                 session.current = undefined;
@@ -359,7 +375,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               };
               const removeText = pending.subscribeText?.((text) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = text.slice(0, current.current.maxLength ?? 4096);
+                const next = text.slice(0, textInputLimit(current.current.maxLength));
                 if (next === editorText.current) return;
                 editorText.current = next;
                 host.runSync(() => {
@@ -418,10 +434,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       mountedInputs.delete(handle);
     };
   }, [handle]);
-  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false,
-    // A root without remote input (some tests and custom hosts) keeps the
-    // input reachable only through its ref.
-    remote = editable && host.input !== undefined;
+  // A root without remote input (some tests and custom hosts) keeps the
+  // input reachable only through its ref.
+  const remote = editable && host.input !== undefined;
   // As on react-native-tvos, autoFocus gives the input remote focus when it
   // mounts; Select then opens the keyboard.
   useEffect(() => {
@@ -444,6 +459,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     {
       ...props,
       ref: label,
+      // The keyboard session owns the public focus and blur events.
+      onFocus: undefined,
+      onBlur: undefined,
       // An editable input is a remote focus target; Select opens the keyboard.
       focusable: remote && props.focusable !== false ? undefined : false,
       onPress: remote

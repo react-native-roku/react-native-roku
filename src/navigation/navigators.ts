@@ -391,6 +391,7 @@ export interface TabsProps {
   readonly children?: ReactNode;
   readonly screenOptions?: OptionsInput;
   readonly backBehavior?: BackBehavior;
+  readonly initialRouteName?: string;
   readonly tabBar?: (props: TabBarProps) => ReactNode;
   /** Other props of a tab navigator (`id`, `screenListeners`, `layout`) are accepted. */
   readonly [key: string]: unknown;
@@ -418,6 +419,7 @@ function TabsNavigator({
   screenOptions,
   screenListeners,
   backBehavior,
+  initialRouteName,
   tabBar,
   nativeTabEvents,
 }: TabsProps) {
@@ -433,9 +435,9 @@ function TabsNavigator({
     return [...first, ...names.filter((name) => !first.includes(name))];
   }, [declared, layout]);
   useLayoutEffect(() => {
-    store.setNavigator(layout, { type: "tabs", backBehavior, order, blocked });
+    store.setNavigator(layout, { type: "tabs", backBehavior, initialRouteName, order, blocked });
     store.removeBlocked(ownerKey);
-  }, [store, layout, ownerKey, backBehavior, order, blocked]);
+  }, [store, layout, ownerKey, backBehavior, initialRouteName, order, blocked]);
   const state = useNavigatorState(store, ownerKey);
   const optionsVersion = useOptionsVersion(store);
   const descriptors = useMemo(() => {

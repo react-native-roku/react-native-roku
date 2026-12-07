@@ -96,13 +96,17 @@ it("captures firmware-shaped globals lazily and does not require absent feature 
   });
   expect(fetch).not.toHaveBeenCalled();
   expect(abort).not.toHaveBeenCalled();
-  expect(
-    await transport({ url: "http://fixture.invalid/api", method: "GET", headers: {} }),
-  ).toMatchObject({
+  const response = await transport({
+    url: "http://fixture.invalid/api",
+    method: "GET",
+    headers: {},
+  });
+  expect(response).toMatchObject({
     status: 200,
     headers: { "content-type": "application/json" },
     body: '{"ok":true}',
   });
+  expect(response).not.toHaveProperty("url");
   expect(abort).not.toHaveBeenCalled();
   // Without native cancellation the request still goes out; an abort rejects locally.
   await expect(

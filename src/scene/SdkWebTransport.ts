@@ -114,7 +114,6 @@ export function createSdkWebTransport(
         status: response.status,
         headers,
         body,
-        url: request.url,
       };
     } finally {
       request.signal?.removeEventListener("abort", cancel);

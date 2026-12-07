@@ -30,6 +30,9 @@ export function springStep(animation: SpringAnimation, start: unknown, inherited
     omega0 = Math.sqrt(stiffness / animation.mass),
     omega1 = omega0 * Math.sqrt(1 - zeta * zeta),
     x0 = to - from,
+    fastRate = zeta > 1 ? omega0 * (zeta + Math.sqrt((zeta - 1) * (zeta + 1))) : 0,
+    slowRate = fastRate ? omega0 * (omega0 / fastRate) : 0,
+    slowWeight = fastRate ? (fastRate * x0 + v0) / (fastRate - slowRate) : 0,
     clampOvershoot = animation.overshootClamping,
     maxFrameMs = animation.useElapsedTime ? Infinity : MAX_FRAME_MS;
   let frameTime = 0,
@@ -55,6 +58,11 @@ export function springStep(animation: SpringAnimation, start: unknown, inherited
         velocity =
           zeta * omega0 * envelope * ((sin * k) / omega1 + x0 * cos) -
           envelope * (cos * k - omega1 * x0 * sin);
+      } else if (zeta > 1) {
+        const slow = slowWeight * Math.exp(-slowRate * t);
+        const fast = (x0 - slowWeight) * Math.exp(-fastRate * t);
+        position = to - slow - fast;
+        velocity = slowRate * slow + fastRate * fast;
       } else {
         const envelope = Math.exp(-omega0 * t);
         position = to - envelope * (x0 + (v0 + omega0 * x0) * t);

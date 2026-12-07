@@ -128,9 +128,15 @@ export interface CommittedProps {
 
 export const noStyleKeys: ReadonlySet<string> = new Set();
 
+/** React visibility changes layout without changing the app's authored style. */
+export function layoutStyleOf(element: SceneTreeElement): LayoutStyle {
+  const style = element.props.layout?.style ?? emptyStyle;
+  return element.hidden && style.display !== "none" ? { ...style, display: "none" } : style;
+}
+
 export function snapshotOf(element: SceneTreeElement): CommittedProps {
   return {
-    style: captureStyle(element.props.layout?.style ?? emptyStyle, noStyleKeys),
+    style: captureStyle(layoutStyleOf(element), noStyleKeys),
     lines: element.props.layout?.numberOfLines,
     ...(isRasterText(element) ? { text: labelText(element) } : {}),
   };

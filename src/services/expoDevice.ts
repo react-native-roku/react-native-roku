@@ -1,4 +1,4 @@
-import { nativeDeviceDescription } from "../react-native/environment";
+import { nativeDeviceDescription, nativeEmulatorStatus } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 /**
@@ -14,7 +14,7 @@ export enum DeviceType {
   TV = 4,
 }
 const device = nativeDeviceDescription();
-export const isDevice = true;
+export const isDevice = nativeEmulatorStatus() !== true;
 export const brand: string | null = "Roku";
 export const manufacturer: string | null = device.vendor ?? "Roku";
 export const modelName: string | null = device.modelName ?? device.model ?? null;
@@ -38,8 +38,14 @@ const unavailable = (name: string) =>
   Promise.reject(new RokuHostError("C03_EXPO_DEVICE", `${name} is not available on Roku`));
 export const getUptimeAsync = (): Promise<number> => unavailable("getUptimeAsync");
 export const getMaxMemoryAsync = (): Promise<number> => unavailable("getMaxMemoryAsync");
-export const isRootedExperimentalAsync = (): Promise<boolean> => Promise.resolve(false);
-export const isSideLoadingEnabledAsync = (): Promise<boolean> => Promise.resolve(false);
+export async function isRootedExperimentalAsync(): Promise<boolean> {
+  throw new RokuHostError("C03_DEVICE_INTEGRITY", "Rooting status is unknown on Roku");
+}
+export async function isSideLoadingEnabledAsync(): Promise<boolean> {
+  // Roku app info identifies a sideloaded channel by its dev ID.
+  if (nativeDeviceDescription().appId === "dev") return true;
+  throw new RokuHostError("C03_DEVICE_INTEGRITY", "Sideloading status is unknown for this channel");
+}
 export const getPlatformFeaturesAsync = (): Promise<string[]> => Promise.resolve([]);
 export const hasPlatformFeatureAsync = (_feature: string): Promise<boolean> =>
   Promise.resolve(false);

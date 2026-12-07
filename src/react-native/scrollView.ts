@@ -100,8 +100,14 @@ const scrollOffsets = new WeakMap<
     x: MutableValue<number>;
     y: MutableValue<number>;
     onFocusScroll?: (offset: number) => void;
+    readonly readExtents: () => { viewport: number; content: number } | undefined;
   }
 >();
+
+/** Reads the committed paging dimensions even if the scroll offset stayed fixed. */
+export function readScrollViewExtents(target: ScrollViewHandle | null) {
+  return target ? scrollOffsets.get(target)?.readExtents() : undefined;
+}
 
 /** Internal list window update for focus-driven scrolls in the current turn. */
 export function bindFocusScrollOffset(
@@ -340,7 +346,16 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           host.runSync(flash);
         },
       });
-      scrollOffsets.set(handle, { x, y });
+      scrollOffsets.set(handle, {
+        x,
+        y,
+        readExtents: () => {
+          const axis = latest.current.horizontal ? "width" : "height";
+          const frame = viewport.current;
+          const extent = content.current;
+          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
+        },
+      });
       return handle;
     }, [host]);
     useLayoutEffect(() => {

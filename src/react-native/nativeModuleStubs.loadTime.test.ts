@@ -52,3 +52,30 @@ it("answers what react-native-bootsplash reads: no splash is showing, and hide r
   expect(splash.isVisible()).toBe(false);
   expect(splash.getConstants().darkModeEnabled).toBe(false);
 });
+
+it("lets a missing native auth module answer questions and finish cleanup", async () => {
+  const auth = nativeModuleStub("RNAuthFixture") as Record<string, () => unknown>;
+  for (const method of [
+    "signIn",
+    "signOut",
+    "hasValidCredentials",
+    "isAuthenticated",
+    "canAuthenticate",
+    "supportsBiometricAuthentication",
+    "addCredentialsListener",
+    "removeAuthenticationListener",
+    "cancelAuthentication",
+    "stopAuthentication",
+    "clearCredentials",
+    "removeCredentials",
+    "deleteCredentials",
+    "resetCredentials",
+  ]) {
+    expect(auth[method](), method).toBeUndefined();
+  }
+  await expect(auth.signOutAsync()).resolves.toBeUndefined();
+  await expect(auth.clearCredentialsAsync()).resolves.toBeUndefined();
+  for (const method of ["sign", "signMessage", "signData", "signTransaction", "pinCertificate"]) {
+    expect(() => auth[method](), method).toThrow(/C03_NATIVE_PROTECTION/);
+  }
+});

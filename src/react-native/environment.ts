@@ -205,6 +205,12 @@ export function nativeDeviceDescription(): NativeDeviceDescription {
   return described.value;
 }
 
+/** Roku Cloud Emulator reserves models 2900X through 2999X. */
+export function nativeEmulatorStatus(): boolean | undefined {
+  const model = nativeDeviceDescription().model;
+  return model ? /^29[0-9]{2}X$/i.test(model) : undefined;
+}
+
 /**
  * Whether the channel packaged a font family or face of this name; undefined
  * before a root mounts or with a text provider that cannot tell.

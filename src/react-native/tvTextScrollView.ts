@@ -5,7 +5,7 @@ import { useNativeHost } from "./nativeHostContext";
 import { Pressable, type NativePressableProps } from "./primitives";
 import {
   ScrollView,
-  type ScrollEvent,
+  readScrollViewExtents,
   type ScrollViewHandle,
   type ScrollViewProps,
 } from "./scrollView";
@@ -82,8 +82,7 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
       latest = useRef(props),
       focused = useRef(false),
       // Where the last page scroll is headed, so held keys do not wait for a render.
-      target = useRef(0),
-      extents = useRef<{ content: number; viewport: number } | null>(null);
+      target = useRef(0);
     latest.current = props;
     useImperativeHandle(
       forwardedRef,
@@ -113,13 +112,13 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
       if (!input) return;
       return input.subscribe((event: TVEvent) => {
         const settings = latest.current,
-          horizontal = settings.horizontal === true,
-          size = extents.current;
+          horizontal = settings.horizontal === true;
         if (!focused.current || settings.scrollEnabled === false || event.eventKeyAction !== 0)
           return false;
         const forward = horizontal ? "right" : "down",
           backward = horizontal ? "left" : "up";
         if (event.eventType !== forward && event.eventType !== backward) return false;
+        const size = readScrollViewExtents(scroll.current);
         if (!size) return false;
         const range = Math.max(0, size.content - size.viewport),
           page = settings.pageSize && settings.pageSize > 0 ? settings.pageSize : size.viewport / 2,
@@ -173,13 +172,6 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
         ...(forwarded as ScrollViewProps),
         ref: scroll,
         style: { flex: 1 },
-        onScroll(event: ScrollEvent) {
-          const { contentSize, layoutMeasurement } = event.nativeEvent;
-          extents.current = latest.current.horizontal
-            ? { content: contentSize.width, viewport: layoutMeasurement.width }
-            : { content: contentSize.height, viewport: layoutMeasurement.height };
-          return (forwarded.onScroll as ((event: ScrollEvent) => void) | undefined)?.(event);
-        },
       }),
     );
   },

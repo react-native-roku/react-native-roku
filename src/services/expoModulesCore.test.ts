@@ -741,3 +741,35 @@ describe("expo/devtools, expo/internal/install-global and the router internals",
     expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
   });
 });
+
+it("refuses protection actions from an unavailable Expo module", async () => {
+  const { root, core } = await load();
+  try {
+    const module = core.requireNativeModule<{
+      verifyAsync(): Promise<void>;
+      encrypt(): void;
+      isAvailableAsync(): Promise<boolean>;
+    }>("ExpoProtectionFixture");
+    await expect(module.verifyAsync()).rejects.toMatchObject({ code: "ERR_UNAVAILABLE" });
+    expect(() => module.encrypt()).toThrow();
+    await expect(module.isAvailableAsync()).resolves.toBe(false);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("lets a missing Expo auth module answer questions and finish cleanup", async () => {
+  const { root, core } = await load();
+  try {
+    const auth = core.requireNativeModule<Record<string, () => unknown>>("ExpoAuthFixture");
+    expect(auth.signIn()).toBeUndefined();
+    expect(auth.signOut()).toBeUndefined();
+    await expect(auth.hasValidCredentialsAsync()).resolves.toBe(false);
+    await expect(auth.isAuthenticatedAsync()).resolves.toBe(false);
+    await expect(auth.cancelAuthenticationAsync()).resolves.toBeUndefined();
+    expect(auth.removeCredentials()).toBeUndefined();
+    expect(() => auth.signMessage()).toThrow();
+  } finally {
+    root.unmount();
+  }
+});

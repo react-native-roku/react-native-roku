@@ -18,6 +18,27 @@ describe("react-native-device-info on Roku", () => {
     expect(DeviceInfo.getDeviceType()).toBe("Tv");
   });
 
+  it("answers emulator questions before any root has mounted", async () => {
+    expect(DeviceInfo.isEmulatorSync()).toBe(false);
+    await expect(DeviceInfo.isEmulator()).resolves.toBe(false);
+    expect(DeviceInfo.useIsEmulator()).toEqual({ loading: false, result: false });
+  });
+
+  it("recognizes a Roku Cloud Emulator model", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 640, height: 360 },
+      text,
+      describeDevice: () => ({ model: "2900X" }),
+    });
+    try {
+      expect(DeviceInfo.isEmulatorSync()).toBe(true);
+      await expect(DeviceInfo.isEmulator()).resolves.toBe(true);
+      expect(DeviceInfo.useIsEmulator()).toEqual({ loading: false, result: true });
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("reads the device and channel once, on first use", async () => {
     let reads = 0;
     const scene = new RecordingSceneGraph();

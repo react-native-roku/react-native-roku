@@ -465,6 +465,7 @@
     "@formatjs/intl-pluralrules": "7.0.2",
     "@jridgewell/gen-mapping": "0.3.13",
     "@jridgewell/trace-mapping": "0.3.31",
+    "@noble/ciphers": "1.3.0",
     "@react-native/normalize-colors": "0.88.1",
     "@roku-sdk/common": "2.19.1",
     "@roku-sdk/components": "2.19.1",

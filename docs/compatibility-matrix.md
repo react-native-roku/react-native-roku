@@ -889,7 +889,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **partly unavailable** (1 supported, 16 partial, 9 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.
+- Model, Roku OS version and device type TV come from device reports. Sideload detection uses app info and rejects when unknown. Root status and uptime reject. Memory, year class and CPU facts are null.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (1): `DeviceType`
 - Partial APIs (16): `brand`, `deviceName`, `deviceType`, `getDeviceTypeAsync`, `getPlatformFeaturesAsync`, `hasPlatformFeatureAsync`, `isDevice`, `isRootedExperimentalAsync`, `isSideLoadingEnabledAsync`, `manufacturer`, `modelId`, `modelName`, `osBuildId`, `osInternalBuildId`, `osName`, `osVersion`
@@ -969,7 +969,7 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `Link`: A focusable Pressable around the text, or the child with asChild. Absolute hrefs only; prefetch, withAnchor and relativeToDirectory are ignored.
   - `Slot`: Renders only the route in front; routes behind it are unmounted, as Expo Router's Slot does.
   - `Stack`: Native-stack semantics: push keeps covered screens mounted and hidden, back reveals them and returns focus to the control that had it. Options accepted and ignored: headerShown and every other header option except a `header` function, animation, gestureEnabled, orientation, statusBarStyle. presentation transparentModal and containedTransparentModal keep the screen below shown; other presentations draw like push. Screen initialParams, listeners and getId are not applied. Stack.Protected: a guard that is false makes its screens unreachable and drops them from the stack.
-  - `Tabs`: Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs.
+  - `Tabs`: Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. Back uses initialRouteName with backBehavior initialRoute. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs.
   - `useLocalSearchParams`: On file-based routes the parameters of the screen that calls it, so a covered screen keeps its own.
   - `useNavigation`: Screen navigation reads its containing navigator state and listens for focus, blur, tabPress and tabLongPress. Dispatch handles Back, counted pop, named pop-to, pop-to-top, jump-to and path-based push, replace and navigate. Pop actions support a navigator target. An unhandled action keeps the current screen and warns once in development.
   - `useRootNavigation`: Alias of useRootNavigationState.
@@ -1216,7 +1216,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (13 partial)
 - On a Roku: pending; host tests only.
-- Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.
+- Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and an app-supplied key encrypts values with AES-GCM; legacy values are encrypted when written. Version 3's MMKV class and version 4's createMMKV both work.
 - Tests: [mmkv.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/mmkv.test.ts), [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (13): `MMKV`, `createMMKV`, `deleteMMKV`, `existsMMKV`, `resetMMKVForTests`, `useMMKV`, `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVKeys`, `useMMKVListener`, `useMMKVNumber`, `useMMKVObject`, `useMMKVString`
 

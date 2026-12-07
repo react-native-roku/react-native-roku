@@ -265,6 +265,8 @@ describe("application web API compatibility", () => {
         status: 200,
         headers: { "Content-Type": "application/json" },
         body: '{"ok":true}',
+        url: "https://fixture.invalid/api/write",
+        redirected: false,
       };
     });
     const request = new PortableRequest("https://fixture.invalid/api/write", {
@@ -281,6 +283,7 @@ describe("application web API compatibility", () => {
     expect(await response.json()).toEqual({ ok: true });
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.url).toBe("https://fixture.invalid/api/write");
+    expect(response.redirected).toBe(false);
   });
   it("lets an explicit null signal detach a previously aborted Request", async () => {
     const controller = new PortableAbortController();
@@ -407,6 +410,52 @@ it("retains Request security policies across cloning and rejects unsupported pol
   ).resolves.toHaveProperty("status", 200);
   expect(transport).toHaveBeenCalledOnce();
 });
+it("preserves ordinary fetch response reads when the transport has no redirect metadata", async () => {
+  class XMLHttpRequest {
+    readonly responseURL = "https://fixture.invalid/xhr";
+  }
+  const target = { XMLHttpRequest } as Record<string, unknown>;
+  const release = installWebRuntime(
+    async () => ({ status: 200, headers: {}, body: "fixture" }),
+    target,
+  );
+  try {
+    const fetch = target.fetch as typeof globalThis.fetch;
+    const response = await fetch("https://fixture.invalid/source#fragment");
+    const clone = response.clone();
+    for (const value of [response, clone]) {
+      expect(value.redirected).toBe(false);
+      expect(value.url).toBe("https://fixture.invalid/source");
+      expect(await value.text()).toBe("fixture");
+    }
+    expect(target.XMLHttpRequest).toBe(XMLHttpRequest);
+    expect(new (target.XMLHttpRequest as typeof XMLHttpRequest)().responseURL).toBe(
+      "https://fixture.invalid/xhr",
+    );
+  } finally {
+    release();
+  }
+});
+
+it("keeps a verified transport's redirect status and final URL through cloning", async () => {
+  const url = "https://fixture.invalid/final";
+  const fetch = createPortableFetch(async () => ({
+    status: 200,
+    headers: {},
+    body: "fixture",
+    redirected: true,
+    url,
+  }));
+  const response = await fetch("https://fixture.invalid/start");
+  for (const value of [response, response.clone()]) {
+    expect(value.redirected).toBe(true);
+    expect(value.url).toBe(url);
+  }
+  const synthetic = new PortableResponse("fixture");
+  expect(synthetic.redirected).toBe(false);
+  expect(synthetic.url).toBe("");
+});
+
 it("refuses URL credentials before a transport can observe them", async () => {
   const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "ok" }));
   await expect(
@@ -506,5 +555,18 @@ it("rejects a redirect result or a changed final URL when the caller requires er
     await expect(
       createPortableFetch(transport)("https://fixture.invalid/api", { redirect: "error" }),
     ).rejects.toThrow(TypeError);
+  }
+});
+
+it("truncates fractional AbortSignal timeout durations to whole milliseconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const signal = PortableAbortSignal.timeout(1500.5);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signal.reason).toMatchObject({ name: "TimeoutError" });
+  } finally {
+    vi.useRealTimers();
   }
 });

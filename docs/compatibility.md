@@ -587,12 +587,13 @@ launch:
 | `getVersion`, `getBuildNumber`, `getReadableVersion`           | The channel's `major.minor.build` (from `roku.config.json`), its build             |
 | `getApplicationName`, `getBundleId`                            | The channel's title, and its ID (`dev` when sideloaded)                            |
 | `getUniqueId`, `getInstanceId`                                 | Roku's `channelClientId`: stable for this device and channel                       |
-| `getDeviceType`, `isTablet`, `isEmulator`, `hasNotch`          | `Tv`, `false`, `false`, `false`                                                    |
+| `getDeviceType`, `isTablet`, `hasNotch`                        | `Tv`, `false`, `false`                                                             |
+| `isEmulator`, `isEmulatorSync`                                 | Return true only when the reported model identifies Roku Cloud Emulator.           |
 | Battery, memory, disk, carrier, addresses, install times, ABIs | `-1`, `false`, `"unknown"` or `[]`, as the library answers where a fact is missing |
 
 The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
-hooks) answer at once. Without a mounted root (a test) every fact is
-`"unknown"`. The SDK's device object leaves `channelClientId` empty on Roku OS
+hooks) answer at once. Without a mounted root, identity fields such as the
+model default to `"unknown"` and emulator status defaults to false. The SDK's device object leaves `channelClientId` empty on Roku OS
 16.0.4, so the device-facts task reads it with `GetChannelClientId()` in its
 startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
@@ -797,7 +798,13 @@ Data is kept in the channel's device registry, read and written synchronously.
 The registry is small (about 32 KB for a channel), so a write it refuses throws
 from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
-An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
+An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
+from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
+store. The first successful write with that key replaces the unreadable store.
+Legacy plaintext reads still work and an encrypted store encrypts each value
+when it is next written.
+`encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
+`recrypt(undefined)` remove encryption.
 
 ## Keychain and encrypted storage
 
@@ -818,6 +825,10 @@ constants are read when the module loads, which in a Roku app is after the
 native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
 model name and number, `Roku OS` and its version; memory, year class and CPU
 facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
+`isDevice` defaults to true and is false when the model identifies Roku Cloud
+Emulator at import time. `isSideLoadingEnabledAsync` confirms a
+sideloaded app from its channel ID and rejects when the status is unknown.
+`isRootedExperimentalAsync` rejects because Roku reports no rooting status.
 `expo-application` reports the channel's title, ID (`dev` when sideloaded) and
 `major.minor.build` version; install times reject with
 `C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
@@ -2058,8 +2069,9 @@ capability declaration. `Request` construction and cloning retain policy, and
 URL fragments are removed before dispatch. Embedded URL credentials are rejected before dispatch, and
 `credentials: "include"` goes out without cookies (one `C22_FETCH_COOKIES` warning). Host text-HTTP conformance
 can exercise this portable layer without changing those firmware restrictions.
-Final redirected URLs cannot be attested through the current firmware response
-interface. These limits must be resolved or explicitly satisfied by a verified
+When firmware supplies no redirect metadata, `Response.url` returns the
+requested URL and `Response.redirected` returns false. These fallbacks cannot
+verify the final origin. These limits must be resolved or explicitly satisfied by a verified
 transport before enabling an authenticated application that requires stricter
 fetch semantics. A host browser's full fetch port does not prove this native
 path. The SDK-host unit fixture exercises documented missing globals and late
