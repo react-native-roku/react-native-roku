@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "react-native-roku build --profile=production && node package-resources.mjs"
+    "build": "react-native-roku build --profile=development && node package-resources.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.2",

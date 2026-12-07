@@ -1539,3 +1539,33 @@ test("the native file task separates an absent file from a malformed stat snapsh
     /kind = type\(info\.size\)\s+if kind = "Integer" or kind = "roInt" or kind = "LongInteger" or kind = "roLongInteger"\s+if info\.size >= 0 then details\.size = info\.size/,
   );
 });
+
+test("production removes native test-store assets even after a development build", async (t) => {
+  const root = temporaryRoot(t, "roku-test-store-profile-");
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"App","entry":"App.tsx"}');
+  const outputDirectory = resolve(root, "scratch-channel");
+  const development = await prepareRokuProject(root, {
+    outputDirectory,
+    profile: "development",
+    frontend: false,
+  });
+  const entry = resolve(development.generated, "nativeComponents.ts");
+  const component = resolve(development.generated, "native-components/RNRTestChannelStore.xml");
+  assert.match(readFileSync(entry, "utf8"), /TestChannelStore/);
+  assert.ok(existsSync(component));
+  await prepareRokuProject(root, { outputDirectory, profile: "production", frontend: false });
+  assert.doesNotMatch(readFileSync(entry, "utf8"), /TestChannelStore/);
+  assert.equal(existsSync(component), false);
+});
+
+test("production rejects a project with reserved test-store resources", async (t) => {
+  const root = temporaryRoot(t, "roku-test-store-resources-");
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"App","entry":"App.tsx"}');
+  mkdirSync(resolve(root, "pkg/csfake"), { recursive: true });
+  await assert.rejects(
+    prepareRokuProject(root, { profile: "production", frontend: false }),
+    /csfake/,
+  );
+});

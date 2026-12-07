@@ -582,6 +582,13 @@ function iconFontsToPackage(metafile, usedSources, root, config) {
     Object.entries(iconFontAssets(files, { only })).filter(([family]) => !named.has(family)),
   );
 }
+function refuseProductionTestStore(...directories) {
+  if (directories.some((directory) => existsSync(resolve(directory, "csfake"))))
+    throw new RokuUserError(
+      "A production Roku package cannot include csfake/ test-store resources.",
+    );
+}
+
 export async function prepareRokuProject(
   root = process.cwd(),
   { outputDirectory, frontend = true, profile = "production", refresh } = {},
@@ -592,6 +599,8 @@ export async function prepareRokuProject(
     generated = resolve(outputDirectory, "src/generated");
   const buildOptions = runtimeBuildOptions(config);
   const { engine, ...buildProfile } = buildOptions;
+  if (!compilation.development)
+    refuseProductionTestStore(root, resolve(root, "pkg"), resolve(outputDirectory, "pkg"));
   if (config.entryMode === "mount")
     throw Error(
       "A custom mount entry uses generateSdkEntry and createRokuSdkConfiguration in its existing build pipeline",
@@ -600,7 +609,10 @@ export async function prepareRokuProject(
   // The SDK stage resolves @roku-sdk/* from the generated host: give it react-native-roku's
   // own copies of what the application does not have.
   sdkToolchain.linkToolchain(root, outputDirectory);
-  prepareNativeComponents(generated, { bitmapLabels: false });
+  prepareNativeComponents(generated, {
+    bitmapLabels: false,
+    testChannelStore: compilation.development,
+  });
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
       Object.entries(config.fonts.assets).map(([family, specifier]) => [
@@ -919,6 +931,7 @@ export async function buildRokuProject(
   if (built.status !== 0) throw Error(`Roku SDK build exited ${built.status}`);
   const bundle = resolve(result.directory, "dist/sdk/bundle"),
     zip = rokuZipPath(root, profile);
+  if (profile !== "development") refuseProductionTestStore(bundle);
   // Roku's Hermes gives let and const function scope; lower them before packaging.
   const blockScopingCache = openBuildCache(root, "block-scoping");
   const lowered = lowerBlockScoping(resolve(bundle, "source/compiled"), {
@@ -1274,6 +1287,10 @@ export function createRokuSdkConfiguration(root, preBuild, profile) {
       if (config.engine === "planned") console.warn(`Warning: ${plannedEngineWarning}`);
       await preBuild?.(context);
       await stageArtwork(context);
+      if (profile !== "development")
+        refuseProductionTestStore(
+          resolve(context.config.rootDir ?? root, context.config.app?.staticAssetsDir || "pkg"),
+        );
     },
     config,
     profile,

@@ -39,7 +39,7 @@ test("public adapter manifest resolves every supported integration", () => {
 test("native package assets use one registration manifest and generate consumer imports", (t) => {
   const directory = mkdtempSync(resolve(tmpdir(), "roku-native-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const result = prepareNativeComponents(directory);
+  const result = prepareNativeComponents(directory, { testChannelStore: true });
   assert.equal(result.files.length, Object.keys(result.components).length * 2);
   assert.equal(result.components.TestChannelStore, "RNRTestChannelStore");
   assert.equal(result.components.FileTask, "RNRFileTask");
