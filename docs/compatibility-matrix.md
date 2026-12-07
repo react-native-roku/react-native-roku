@@ -1216,7 +1216,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **works, with limits** (13 partial)
 - On a Roku: pending; host tests only.
-- Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.
+- Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and an app-supplied key encrypts values with AES-GCM; legacy values are encrypted when written. Version 3's MMKV class and version 4's createMMKV both work.
 - Tests: [mmkv.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/mmkv.test.ts), [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (13): `MMKV`, `createMMKV`, `deleteMMKV`, `existsMMKV`, `resetMMKVForTests`, `useMMKV`, `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVKeys`, `useMMKVListener`, `useMMKVNumber`, `useMMKVObject`, `useMMKVString`
 

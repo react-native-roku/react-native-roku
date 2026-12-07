@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { degraded, warnOnce } from "../host/degrade";
+import { warnOnce } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorageSync } from "./DeviceServices";
 import { decodeBase64, encodeBase64 } from "./base64";
+import { MMKVCipher, mmkvEncryptionError } from "./mmkvCipher";
 
 /**
  * `react-native-mmkv` (version 3's `new MMKV()` and version 4's `createMMKV()`
@@ -22,10 +23,9 @@ import { decodeBase64, encodeBase64 } from "./base64";
  *   instance is used, because an in-memory store would forget everything on
  *   restart without saying so.
  *
- * `encryptionKey` is accepted but the registry holds plain text: it is private
- * to the channel, and MMKV's own encryption only obscures the file. `isEncrypted`
- * stays `false`, and development says so once. Several instances with one id
- * share one store, as the files do. `path` and `mode` are ignored.
+ * An app-supplied key protects values with AES-GCM. An older plaintext value
+ * still reads and is encrypted when written. Several instances with one id
+ * share one store. `path` and `mode` are ignored.
  */
 export type Mode = "single-process" | "multi-process";
 export type EncryptionType = "AES-128" | "AES-256";
@@ -53,6 +53,8 @@ class Store {
   readonly values = new Map<string, string>();
   readonly listeners = new Set<(key: string) => void>();
   private failure?: { reason: unknown };
+  private cipher: MMKVCipher | undefined;
+  private opened = false;
   constructor(
     readonly storage: DeviceStorageSync,
     readonly prefix: string,
@@ -63,7 +65,54 @@ class Store {
         if (value !== null) this.values.set(stored.slice(prefix.length), value);
       }
   }
-  put(key: string, value: string | null): void {
+  authorize(cipher: MMKVCipher | undefined): void {
+    if (this.cipher && this.values.size > 0) {
+      if (cipher !== this.cipher && !cipher?.matches(this.cipher))
+        throw mmkvEncryptionError("MMKV requires the store's encryption key");
+      return;
+    }
+    if (!this.opened) {
+      for (const [key, value] of this.values) {
+        if (!MMKVCipher.isEncrypted(value)) continue;
+        if (!cipher) throw mmkvEncryptionError("MMKV requires the store's encryption key");
+        cipher.open(this.prefix + key, value);
+        break;
+      }
+      this.opened = true;
+    }
+    this.cipher = cipher;
+  }
+  recrypt(cipher: MMKVCipher | undefined): void {
+    const changes = new Map<string, string>();
+    // Prepare all records before any write, so a failed read or nonce leaves the store intact.
+    for (const [key, raw] of this.values) {
+      const physical = this.prefix + key;
+      const value = this.cipher?.open(physical, raw) ?? raw;
+      if (cipher || value !== raw) changes.set(key, cipher?.seal(physical, value) ?? value);
+    }
+    const applied: [string, string][] = [];
+    try {
+      for (const [key, value] of changes) {
+        const previous = this.values.get(key)!;
+        this.persist(key, value);
+        applied.push([key, previous]);
+      }
+    } catch (error) {
+      try {
+        // The registry batches these synchronous writes into one asynchronous flush.
+        for (const [key, previous] of applied.reverse()) this.persist(key, previous);
+      } catch (rollbackError) {
+        this.failure = { reason: rollbackError };
+        throw new RokuHostError(
+          "C21_MMKV_PERSIST",
+          "MMKV could not restore an interrupted key change",
+        );
+      }
+      throw error;
+    }
+    this.cipher = cipher;
+  }
+  private persist(key: string, value: string | null): void {
     if (this.failure)
       throw new RokuHostError(
         "C21_MMKV_PERSIST",
@@ -76,6 +125,9 @@ class Store {
     });
     if (value === null) this.values.delete(key);
     else this.values.set(key, value);
+  }
+  put(key: string, value: string | null): void {
+    this.persist(key, value);
     const warn = () =>
       warnOnce(
         "mmkv-value-listener",
@@ -144,28 +196,42 @@ function decodeStoredBuffer(value: string | undefined): ArrayBuffer | undefined 
 export class MMKV {
   readonly id: string;
   readonly isReadOnly: boolean;
-  readonly #config: Configuration;
+  readonly #storeId: string;
   #store: Store | undefined;
+  #cipher: MMKVCipher | undefined;
   constructor(configuration: Configuration = {}) {
-    this.#config = configuration;
     this.id = configuration.id ?? defaultId;
+    this.#storeId = configuration.path ? `${this.id}\u0001${configuration.path}` : this.id;
     this.isReadOnly = configuration.readOnly === true;
-    if (configuration.encryptionKey != null) this.#unencrypted();
-  }
-  #unencrypted(): void {
-    degraded(
-      "C21_MMKV_ENCRYPTION",
-      "MMKV encryption has no Roku equivalent: values are kept as plain text in the channel's private device registry, which no other channel can read.",
-    );
+    if (configuration.encryptionKey != null)
+      this.#cipher = new MMKVCipher(
+        configuration.encryptionKey,
+        configuration.encryptionType ?? "AES-128",
+      );
   }
   get #data(): Store {
-    return (this.#store ??= storeFor(
-      this.#config.path ? `${this.id}\u0001${this.#config.path}` : this.id,
-    ));
+    const store = (this.#store ??= storeFor(this.#storeId));
+    store.authorize(this.#cipher);
+    return store;
   }
   #write(key: string, value: string | null): void {
     if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
-    this.#data.put(key, value);
+    const store = this.#data;
+    store.put(
+      key,
+      value === null ? null : (this.#cipher?.seal(store.prefix + key, value) ?? value),
+    );
+  }
+  #read(key: string): string | undefined {
+    const store = this.#data;
+    const raw = store.values.get(key);
+    return raw === undefined ? undefined : (this.#cipher?.open(store.prefix + key, raw) ?? raw);
+  }
+  #changeCipher(cipher: MMKVCipher | undefined): void {
+    if (!cipher && !this.#cipher) return;
+    if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
+    this.#data.recrypt(cipher);
+    this.#cipher = cipher;
   }
   get length(): number {
     return this.#data.values.size;
@@ -179,30 +245,29 @@ export class MMKV {
   get byteSize(): number {
     return this.size;
   }
-  /** Always false: see the note on `encryptionKey` above. */
   get isEncrypted(): boolean {
-    return false;
+    return this.#cipher !== undefined;
   }
   set(key: string, value: Value): void {
     this.#write(key, encode(value));
   }
   getBoolean(key: string): boolean | undefined {
-    const value = this.#data.values.get(key);
+    const value = this.#read(key);
     return value === "b1" ? true : value === "b0" ? false : undefined;
   }
   getString(key: string): string | undefined {
-    const value = this.#data.values.get(key);
+    const value = this.#read(key);
     return value?.[0] === "s" ? value.slice(1) : undefined;
   }
   getNumber(key: string): number | undefined {
-    const value = this.#data.values.get(key);
+    const value = this.#read(key);
     return value?.[0] === "n" ? Number(value.slice(1)) : undefined;
   }
   getBuffer(key: string): ArrayBuffer | undefined {
     return decodeStoredBuffer(this[encodedBuffer](key));
   }
   [encodedBuffer](key: string): string | undefined {
-    const value = this.#data.values.get(key);
+    const value = this.#read(key);
     return value?.[0] === "a" ? value : undefined;
   }
   contains(key: string): boolean {
@@ -225,12 +290,16 @@ export class MMKV {
     for (const key of this.getAllKeys()) this.#write(key, null);
   }
   recrypt(key: string | undefined): void {
-    if (key !== undefined) this.#unencrypted();
+    this.#changeCipher(
+      key === undefined ? undefined : new MMKVCipher(key, this.#cipher?.type ?? "AES-128"),
+    );
   }
-  encrypt(_key: string, _encryptionType?: EncryptionType): void {
-    this.#unencrypted();
+  encrypt(key: string, encryptionType: EncryptionType = "AES-128"): void {
+    this.#changeCipher(new MMKVCipher(key, encryptionType));
   }
-  decrypt(): void {}
+  decrypt(): void {
+    this.#changeCipher(undefined);
+  }
   trim(): void {}
   checkContentChanged(): void {}
   addOnValueChangedListener(onValueChanged: (key: string) => void): Listener {
@@ -241,7 +310,7 @@ export class MMKV {
   importAllFrom(other: MMKV): number {
     let count = 0;
     for (const key of other.getAllKeys()) {
-      const value = other.#data.values.get(key);
+      const value = other.#read(key);
       if (value !== undefined) {
         this.#write(key, value);
         count++;

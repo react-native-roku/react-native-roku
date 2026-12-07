@@ -7,10 +7,9 @@ done exactly on a Roku, and the audit that applies it to every error code in
 
 An app can opt into a stricter answer with `strictFallbackCodes` in
 `roku.config.json`. An omitted or empty list uses the decisions below.
-For example, `{"strictFallbackCodes":["C21_MMKV_ENCRYPTION"]}` rejects an MMKV
-encryption request before the fallback can open a plaintext store. Ordinary
-unencrypted MMKV instances still work. The same option accepts `C03_VIEW_ID`,
-`C03_GAP`, `C04_RASTER_SIZE` and `C05_LIST_VIEWABILITY_PAIRS` independently.
+For example, `{"strictFallbackCodes":["C05_LIST_VIEWABILITY_PAIRS"]}` rejects
+multiple FlatList viewability pairs. The same option accepts `C03_VIEW_ID`,
+`C03_GAP` and `C04_RASTER_SIZE` independently.
 A selected condition throws a `RokuHostError` in development and production.
 
 ## Rule 1
@@ -346,7 +345,7 @@ continue to return the original dimensions.
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C21_DEVICE_SERVICES`  | KEEP     | Persistent services missing from the host or shared wrongly between roots.                                                                                                            |
 | `C21_FONT_IMAGE`       | KEEP     | `renderToImageAsync` returns a file the app would use; there is none to give.                                                                                                         |
-| `C21_MMKV_ENCRYPTION`  | DEGRADE  | MMKV's `encryptionKey` is accepted; values stay plain text in the channel's private registry and `isEncrypted` is false.                                                              |
+| `C21_MMKV_ENCRYPTION`  | KEEP     | MMKV encryption fails when the key, nonce or ciphertext cannot be authenticated or supplied.                                                                                          |
 | `C21_MMKV_PERSIST`     | KEEP     | Data loss: an MMKV write could not be made persistent; the next write throws.                                                                                                         |
 | `C21_MMKV_STORAGE`     | KEEP     | Data loss: the host has no synchronous registry, so MMKV would forget everything on restart.                                                                                          |
 | `C21_RANDOM_VALUES`    | KEEP     | Security: `crypto.getRandomValues` cannot be installed; no weaker source is used.                                                                                                     |

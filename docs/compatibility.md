@@ -797,7 +797,11 @@ Data is kept in the channel's device registry, read and written synchronously.
 The registry is small (about 32 KB for a channel), so a write it refuses throws
 from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
-An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
+An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
+from Roku. A wrong key fails authentication. Legacy plaintext reads still work
+and an encrypted store encrypts each value when it is next written.
+`encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
+`recrypt(undefined)` remove encryption.
 
 ## Keychain and encrypted storage
 

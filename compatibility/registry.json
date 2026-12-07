@@ -546,7 +546,7 @@
     },
     "react-native-mmkv-subset": {
       "tests": ["src/services/mmkv.test.ts", "src/services/RegistryStorage.test.ts"],
-      "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
+      "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, AES-GCM with app keys, legacy plaintext reads and synchronous rekeying."
     },
     "expo-router-subpaths-subset": {
       "tests": [
@@ -14132,7 +14132,7 @@
       "adapter": "react-native-roku/mmkv",
       "source": "src/services/mmkv.ts",
       "version": "4.3.2",
-      "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.",
+      "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and an app-supplied key encrypts values with AES-GCM; legacy values are encrypted when written. Version 3's MMKV class and version 4's createMMKV both work.",
       "contracts": ["react-native-mmkv-subset"],
       "device": "pending",
       "exports": {
