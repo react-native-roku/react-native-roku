@@ -14,7 +14,75 @@
 
 - Use the direct commit engine by default. Set `RNR_ENGINE=planned` or `"engine": "planned"` in `roku.config.json` to use the deprecated planned engine for one release. It will be removed in the next release. The legacy `direct-commit` experiment has no effect.
 
+## [0.86.1]
+
+- Keep the next FlatList row ready in the same update as a remote focus move.
+  Reuse measured text during layout when its width stays the same.
+- Give visible text priority when a screen opens. Prepare cached masks before
+  revealing a covered screen, and keep the fallback Label visible while the
+  native Poster loads.
+- Reduce renderer work when a directional key is released, and start with a
+  smaller Yoga memory arena.
+- In 50 Streaming Stick cold launches on development snapshot `e52d1566`,
+  median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
+  (4,966–5,132 ms) on `0.86.0-rc.6`. Neither run recorded a hang.
+- Let Yoga try a second free memory region when an allocation does not fit.
+  On the Streaming Stick, picker memory growth fell from +6.51 MiB per 100
+  returns on `0.86.0-rc.6` to +0.60 MiB per 100 returns with the fix. The
+  fixed build completed 300 returns with zero C04 errors.
+
+## [0.86.0] - 2026-12-07
+
+- The direct commit engine is now the default for Roku builds. It passed all 59
+  renderer parity checks.
+- The planned engine is deprecated. Set `RNR_ENGINE=planned` or set
+  `"engine": "planned"` in `roku.config.json` to use it for this release.
+- Reuse native Fonts and lightweight raster Posters to reduce memory growth on
+  repeated returns to the profile picker. On the Roku Streaming Stick, picker
+  memory still grew by about 6 to 6.5 MiB per 100 returns with direct in the
+  release candidate runs. The Roku Ultra measured 4.62 MiB per 100 returns
+  on `0.86.0-rc.6` with 4K59.94 HDMI output after the lab move. An earlier
+  planned-engine run on the Streaming Stick grew by 1.79 MiB per 100 returns.
+- Keep rasterized text visible on repeated returns to Home by using native
+  Posters and a fallback Label until each image decodes.
+- Install in React Native 0.86 apps that use any React 19.2 patch, including
+  the React 19.2.3 pinned by the templates.
+- Build the stock React Native welcome screen on Roku. Its documentation links
+  leave the screen open because Roku has no browser.
+- Fix `ScrollView` clipping the cards below the heading in the stock React Native welcome screen.
+- Document the `node-modules` linker for Yarn installs. The doctor command
+  reports that setting when it cannot reach the SDK packages in a Yarn project.
+
+### Known issues
+
+- react-native-roku 0.86 requires React Native 0.86. New React Native and Expo
+  apps start with React Native 0.88, which the next release line will support.
+- Text without a `color` is white on Roku and black in React Native. It is invisible
+  on white backgrounds such as Expo's `with-tv` starter. Set a `color` on the text.
+
+## [0.86.0-rc.6] - 2026-12-06
+
+- Keep rasterized text visible on repeated returns to Home. Use the native
+  Poster to load each image and show the fallback Label until decoding succeeds.
+
+## [0.86.0-rc.5] - 2026-12-06
+
+- The direct commit engine is now the default for Roku builds. It passed all 59
+  checks in the renderer parity ledger.
+- The planned engine is deprecated. Set `RNR_ENGINE=planned` when building a
+  channel, or set `"engine": "planned"` in `roku.config.json`, to select it for
+  this release. The legacy `direct-commit` experiment has no effect.
+- Reuse native Fonts and lightweight raster Posters to reduce memory growth on
+  repeated returns to the profile picker.
+- On the Roku Streaming Stick, picker memory still grows by 5.99 MiB per 100
+  returns with the direct engine, compared with 1.79 MiB per 100 returns with
+  the planned engine.
+- Earlier candidates from `0.86.0-rc.1` through `0.86.0-rc.4` were never published.
+- `0.86.0-rc.5` was tagged but never published.
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.
+
+- Ship the English number and date formatters with the Roku runtime. The first CLI
+  install skips the full FormatJS locale distributions.
 
 ## [0.86.0-rc.4] - 2026-12-03
 

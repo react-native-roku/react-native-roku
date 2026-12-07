@@ -136,6 +136,45 @@ it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale)
 });
 
 describe("direct layout", () => {
+  it("preserves horizontal cell layout across size, constraint and child changes", () => {
+    const horizontalCollectionCellStyle: LayoutStyle = {
+      flexDirection: "row",
+      flexShrink: 0,
+      [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+    };
+    const { engine, create, root, insert, remove, style, verify } = fixture();
+    const row = insert(root, create({ width: 520, height: 200, flexDirection: "row" }));
+    const cell = insert(row, create(horizontalCollectionCellStyle));
+    const card = insert(cell, create({ width: 260, height: 100, marginRight: 24 }));
+    insert(card, create({ marginLeft: 3 }, "The width of a measured descendant"));
+    verify("definite card and a nonbinding limit");
+    expect(cell.node.knownCellPointer).toBeDefined();
+    const second = insert(row, create(horizontalCollectionCellStyle));
+    const otherCard = insert(second, create({ width: 60, height: 130, marginTop: 4 }));
+    verify("append a cell");
+    style(row, { ...row.style, width: 100, height: 80 });
+    verify("both limits bind");
+    style(row, { ...row.style, width: 550, height: 200 });
+    style(card, { width: 178, height: 85, marginLeft: 5, marginBottom: 20 });
+    verify("resize the card and expand the viewport");
+    style(cell, { ...horizontalCollectionCellStyle, paddingRight: 7 });
+    verify("an additional wrapper style disables the shortcut");
+    expect(cell.node.knownCellPointer).toBeUndefined();
+    style(cell, horizontalCollectionCellStyle);
+    style(card, { ...card.style, minWidth: 220 });
+    verify("additional style disables the shortcut");
+    expect(cell.node.knownCellPointer).toBeUndefined();
+    style(card, { width: 130, height: 74, marginRight: 12 });
+    style(otherCard, { ...otherCard.style, display: "none" });
+    verify("restore the simple card and hide the other one");
+    remove(second, otherCard);
+    remove(cell, card);
+    insert(second, card);
+    verify("reparent the card");
+    engine.destroy(otherCard.node);
+    engine.dispose();
+  });
+
   it("matches a fresh full layout and reports changed rectangles after each random mutation", () => {
     for (let seed = 1; seed <= 32; seed++) {
       let state = seed;

@@ -38,7 +38,7 @@ import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { InteractionManager } from "./interactionManager";
+import { InteractionManager, yieldAfterInteractionTask } from "./interactionManager";
 import { useEdgeReached } from "./flatListEdges";
 import {
   useCollectionViewability,
@@ -189,6 +189,13 @@ interface CellProps<T> {
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
+let horizontalCollectionCellStyle: NativeStyle;
+RNR_DIRECT: horizontalCollectionCellStyle = {
+  flexDirection: "row",
+  flexShrink: 0,
+  [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+};
+
 function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
@@ -255,7 +262,12 @@ function FlatListCellContent<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      style: horizontal
+        ? typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
+          __RNR_EXPERIMENT_DIRECT_COMMIT__
+          ? horizontalCollectionCellStyle
+          : { flexDirection: "row", flexShrink: 0 }
+        : undefined,
       onLayout,
     },
     props.renderItem({ item: props.item, index: props.index, separators }),
@@ -284,6 +296,7 @@ function useBatchedWindow(
   keys: readonly string[],
   batch: number,
   period: number,
+  scroll: { readonly current: ScrollViewHandle | null },
 ) {
   const host = useNativeHost();
   const [retained, setRetained] = useState(target);
@@ -378,24 +391,34 @@ function useBatchedWindow(
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
     let stopWaiting: (() => void) | undefined;
     const timer = setTimeout(
-      function queueBatch() {
+      function queueBatch(waitForFocus?: true) {
         deferred = InteractionManager.runAfterInteractions(() => {
           if (cancelled || !host.active) return;
           RNR_DIRECT: if (
             typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-            host.input?.selectDown
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
           ) {
             const input = host.input;
-            // The visible rows are already mounted. Let the unfinished key
-            // reach its own commit before trying to expand the offscreen window.
-            stopWaiting = input.subscribeActivity((activity) => {
-              if (activity !== "key" && input.selectDown) return;
-              stopWaiting?.();
-              stopWaiting = undefined;
-              queueBatch();
-            });
-            return;
+            const id = scroll.current?.nativeID;
+            if (id !== undefined && host.whenCollectionUncovered) {
+              stopWaiting = host.whenCollectionUncovered(id, () => queueBatch(true));
+              if (stopWaiting) return;
+            }
+            if (input && (input.selectDown || (waitForFocus && input.focusRequestPending))) {
+              // Let Select publish its own commit, and let a revealed screen
+              // restore native focus before materializing more offscreen rows.
+              stopWaiting = input.subscribeActivity((activity) => {
+                if (
+                  (waitForFocus && input.focusRequestPending) ||
+                  (activity !== "key" && input.selectDown)
+                )
+                  return;
+                stopWaiting?.();
+                stopWaiting = undefined;
+                queueBatch(waitForFocus);
+              });
+              return;
+            }
           }
           caughtUp.current = false;
           const insideFirst = Math.max(first, target.first);
@@ -410,6 +433,11 @@ function useBatchedWindow(
           host.runSync(() =>
             setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
           );
+          RNR_DIRECT: if (
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
+          )
+            return yieldAfterInteractionTask;
         });
       },
       lagging ? Math.max(period, QUIET_PERIOD) : period,
@@ -630,6 +658,7 @@ function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<F
     keys,
     batch,
     period,
+    scroll,
   );
   const mounted = props.data.slice(first, last);
   const before = layout.frames[first]?.offset ?? 0,

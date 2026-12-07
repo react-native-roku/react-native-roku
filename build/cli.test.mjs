@@ -253,10 +253,9 @@ test("init completion output lists install, doctor, typecheck, dev and build", (
   ])
     assert.ok(readme.includes(step), `README mentions ${step}`);
   assert.match(readme, /127\.0\.0\.1:9389/);
-  // react-native-url-polyfill's react-native peer is replaced at build time, so pnpm should not warn.
-  assert.match(
+  assert.doesNotMatch(
     readFileSync(resolve(root, "app/pnpm-workspace.yaml"), "utf8"),
-    /peerDependencyRules:\n {2}ignoreMissing:\n {4}- react-native\n/,
+    /peerDependencyRules:/,
   );
 });
 

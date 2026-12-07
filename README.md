@@ -15,7 +15,8 @@ different.
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
 follow React Native minors. The 0.88 line is in qualification and targets
-React Native 0.88. The 0.86 line stays available as
+React Native 0.88. Use the review archive until a 0.88 prerelease is published.
+The 0.86 line stays available as
 `react-native-roku@rn-0.86` for React Native 0.86 apps. See
 [versioning](docs/versioning.md) for the release tags.
 
@@ -129,6 +130,10 @@ Every API with its limits, what to use instead where it throws, its tests and it
 
 ## Add Roku to your React Native app
 
+react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
+start with React Native 0.88. Support for 0.88 is planned for the next
+react-native-roku release line.
+
 You need Node 24 or later (Roku's build tools require it) and a Roku in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
@@ -140,11 +145,14 @@ npm run roku:doctor
 ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
 ```
 
-`add` writes `roku.config.json` for your `AppRegistry` entry, adds the Roku
-packages and the `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
-scripts, and ignores the build output. It installs nothing and changes nothing
-else. `roku:run` builds the channel, sideloads it and launches it;
-`roku:dev` opens a browser preview that reloads as you edit.
+The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
+for the install and scripts. Yarn projects need the `node-modules` linker.
+
+`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
+`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
+installation to you. `npm run roku:build` writes the channel ZIP without a
+device. `roku:run` builds, sideloads and launches the channel, and `roku:dev`
+opens a browser preview that reloads as you edit.
 
 What to expect when you port an app:
 
@@ -154,6 +162,9 @@ What to expect when you port an app:
   ports most easily.
 - **Fonts.** Roku has no system fonts, so list your font files in
   `roku.config.json`.
+- **Text color.** Text without a `color` is white on Roku and black in React Native.
+  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
+  `color` on the text.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
 - **Startup.** The Roku parses all of an app's JavaScript at launch, and
@@ -172,9 +183,9 @@ or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
 
 The direct commit engine is the default. To use the planned engine for a build,
 set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
-The environment setting takes precedence. The planned engine is deprecated and
-will be removed in the next release. Existing `RNR_EXPERIMENTS=direct-commit`
-settings can be removed.
+The environment setting takes precedence. The planned engine is deprecated
+and remains available as a rollback in 0.86.1. Existing
+`RNR_EXPERIMENTS=direct-commit` settings can be removed.
 
 ## Start a new Roku app
 

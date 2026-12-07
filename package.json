@@ -397,7 +397,8 @@
   },
   "sideEffects": [
     "./src/services/intlEnglish.ts",
-    "./src/services/getRandomValues.ts"
+    "./src/services/getRandomValues.ts",
+    "./src/services/vendor/intlEnglish/*.js"
   ],
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",
@@ -457,11 +458,11 @@
     "@babel/core": "7.29.13",
     "@babel/plugin-transform-block-scoping": "7.29.13",
     "@expo-google-fonts/inter": "0.4.2",
+    "@formatjs/bigdecimal": "0.2.10",
     "@formatjs/intl-collator": "0.3.1",
-    "@formatjs/intl-datetimeformat": "8.0.2",
     "@formatjs/intl-getcanonicallocales": "3.3.0",
     "@formatjs/intl-locale": "5.4.2",
-    "@formatjs/intl-numberformat": "10.0.2",
+    "@formatjs/intl-localematcher": "0.10.1",
     "@formatjs/intl-pluralrules": "7.0.2",
     "@jridgewell/gen-mapping": "0.3.13",
     "@jridgewell/trace-mapping": "0.3.31",
@@ -475,7 +476,6 @@
     "@roku-sdk/solid": "2.19.1",
     "@roku-sdk/tooling": "2.19.1",
     "babel-plugin-react-compiler": "1.0.0",
-    "react-native-url-polyfill": "4.0.0",
     "react-reconciler": "0.34.0",
     "rnr-renderer-react": "npm:react@19.3.0",
     "scheduler": "0.28.0",
@@ -486,6 +486,8 @@
     "react": "~19.3.0"
   },
   "devDependencies": {
+    "@formatjs/intl-datetimeformat": "8.0.2",
+    "@formatjs/intl-numberformat": "10.0.2",
     "@react-navigation/bottom-tabs": "7.22.0",
     "@react-navigation/native": "7.5.2",
     "@react-navigation/native-stack": "7.21.1",

@@ -20,6 +20,46 @@ it("preserves working native Intl constructors and system time zone", async () =
   expect(Array.from(result)).toEqual([true, true, true, "native", true]);
 });
 
+it.each(["English first", "French first"])(
+  "keeps app-installed French formatters with %s",
+  async (order) => {
+    const english = 'import { configureIntlTimeZone } from "./intlEnglish";';
+    const french = `
+    import "@formatjs/intl-numberformat/polyfill.js";
+    import "@formatjs/intl-numberformat/locale-data/fr.js";
+    import "@formatjs/intl-datetimeformat/polyfill.js";
+    import "@formatjs/intl-datetimeformat/locale-data/fr.js";
+  `;
+    const imports = order === "English first" ? english + french : french + english;
+    const { outputFiles } = await build({
+      stdin: {
+        contents:
+          imports +
+          `
+        configureIntlTimeZone("Europe/Paris");
+        globalThis.formatted = ["en", "fr"].map(locale => [
+          new Intl.NumberFormat(locale).format(1234.5),
+          new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date("2026-07-14T12:00:00Z")),
+        ]);
+      `,
+        resolveDir: new URL(".", import.meta.url).pathname,
+      },
+      bundle: true,
+      write: false,
+      platform: "neutral",
+      format: "iife",
+      target: "es2020",
+    });
+    const actual = runInNewContext(
+      `delete Intl.NumberFormat; delete Intl.DateTimeFormat; ${outputFiles[0].text}; JSON.stringify(globalThis.formatted);`,
+    );
+    expect(JSON.parse(actual)).toEqual([
+      ["1,234.5", "July"],
+      ["1 234,5", "juillet"],
+    ]);
+  },
+);
+
 it("does not decode fallback collation tables when native Intl already works", async () => {
   const code = await program;
   const decoded = runInNewContext(`let largeDecodes=0;const parse=JSON.parse;

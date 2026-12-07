@@ -6,7 +6,7 @@ reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The p
 TypeScript source and public build adapters and requires only its declared dependencies.
 
 Use the 0.88 review archive for React Native 0.88 and `react-native-roku@rn-0.86`
-for React Native 0.86.
+for React Native 0.86. The registry commands below use `next` once a 0.88 prerelease is published.
 
 ## Create and run
 
@@ -804,10 +804,9 @@ component, is built in component mode. Pass `--entry=<file>` or
 `--name=<AppName>` to choose. It then:
 
 - writes `roku.config.json`,
-- adds `react-native-roku`, the Roku SDK packages, `esbuild` and the Inter font
-  to `package.json` (the SDK packages and the font are also dependencies of
-  `react-native-roku`, so the build finds them without these entries), with `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
-  scripts,
+- adds `react-native-roku` and `esbuild` to `package.json`, with `roku:dev`,
+  `roku:build`, `roku:run` and `roku:doctor` scripts. The Roku SDK packages and
+  the Inter font come from `react-native-roku`,
 - adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
 - in a pnpm project, allows the install scripts of the Roku tooling and
   esbuild in `pnpm-workspace.yaml` (pnpm 11 stops an install that runs
@@ -817,10 +816,23 @@ component, is built in component mode. Pass `--entry=<file>` or
   for pnpm; `doctor` says so when they are missing.
 
 It installs nothing, refuses to run twice and never replaces an existing
-dependency or script. Install with the app's own package manager (npm, Yarn,
-pnpm or Bun; `doctor` checks the one the project uses), then run
-`npm run roku:doctor` and `npm run roku:run`. The Roku build bundles with
-esbuild and never loads React Native itself: `react-native` imports resolve to
+dependency or script. It uses the project's `packageManager` field or lockfile
+to choose the next commands. Install with that same package manager, then run
+the doctor and build scripts.
+
+| Package manager | Install        | Doctor                | Build                |
+| --------------- | -------------- | --------------------- | -------------------- |
+| npm             | `npm install`  | `npm run roku:doctor` | `npm run roku:build` |
+| Yarn            | `yarn install` | `yarn roku:doctor`    | `yarn roku:build`    |
+| pnpm            | `pnpm install` | `pnpm roku:doctor`    | `pnpm roku:build`    |
+| Bun             | `bun install`  | `bun run roku:doctor` | `bun run roku:build` |
+
+With Yarn 2 or later, set `nodeLinker: node-modules` in `.yarnrc.yml` before
+installing. The Roku SDK tools use files in `node_modules`, so a Yarn
+Plug'n'Play install alone cannot build the channel. See [Yarn's install modes](https://yarnpkg.com/features/linkers).
+
+`roku:build` writes `dist/roku-app.zip`. Use `roku:run` when you want to sideload
+and launch the channel. The Roku build bundles with esbuild and never loads React Native itself: `react-native` imports resolve to
 this package, so the installed `react-native` (or `react-native-tvos`)
 dependency is left for the other platforms. Apps that rely on Babel plugins
 can set `"bundler": "metro"` (see [Metro](#existing-build-pipelines-and-metro)).

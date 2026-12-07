@@ -16,7 +16,6 @@ const copied = [
   "docs",
   "LICENSE",
   ".gitignore",
-  "README.md",
   "CHANGELOG.md",
   "examples/hello-roku/package.template.json",
 ];
@@ -25,6 +24,12 @@ const registry = JSON.parse(readFileSync(resolve(packageRoot, "compatibility/reg
 const reviewedLine = registry.modules["react-native"].reactNativeVersion.split(".", 2).join(".");
 const lineVersion = `${reviewedLine}.0`;
 const lineTag = `rn-${reviewedLine}`;
+
+const installDocs = {
+  "README.md": "npx --yes react-native-roku@next init my-roku-app\n",
+  "docs/getting-started.md": "npm pack react-native-roku@next\n",
+  "docs/upgrading.md": "Run `pnpm add react-native-roku@next`.\n",
+};
 
 function git(root, ...args) {
   const result = spawnSync(
@@ -69,6 +74,8 @@ function repository(edit) {
   const root = mkdtempSync(resolve(tmpdir(), "roku-stable-"));
   for (const path of copied)
     cpSync(resolve(packageRoot, path), resolve(root, path), { recursive: true });
+  for (const [path, content] of Object.entries(installDocs))
+    writeFileSync(resolve(root, path), content);
   unprepare(root);
   edit?.(root);
   git(root, "init", "-q");

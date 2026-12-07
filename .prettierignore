@@ -8,3 +8,4 @@ pnpm-lock.yaml
 src/testing/sceneGraphSchema.generated.ts
 src/layout/yogaAssembly.mjs
 src/layout/yogaAssembly.inlined.mjs
+src/services/vendor/intlEnglish/

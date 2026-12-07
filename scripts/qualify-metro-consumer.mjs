@@ -16,7 +16,7 @@ import { dirname, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
 import { toolchain } from "../build/environment.mjs";
-import { prepareQualificationRun } from "./qualificationRun.mjs";
+import { copyConsumerEvidence, prepareQualificationRun } from "./qualificationRun.mjs";
 
 prepareQualificationRun({ projectRoot: packageRoot, label: "metro-consumer" });
 
@@ -463,7 +463,7 @@ try {
     );
     const built = await project.buildRokuProject(consumer, { profile: "production" });
     const snapshot = resolve(largeDirectory, "sdk-project");
-    cpSync(resolve(consumer, ".roku"), snapshot, { recursive: true });
+    copyConsumerEvidence(resolve(consumer, ".roku"), snapshot);
     copyFileSync(built.zip, resolve(largeDirectory, "sdk.zip"));
     const sdkImages = [];
     for (const bytes of largeRasters) {
@@ -706,7 +706,7 @@ try {
       assert.deepEqual(extracted.stdout, bytes, "SDK archive changed the packaged image");
     }
     cpSync(resolve(consumer, "src"), resolve(output, "application-inputs"), { recursive: true });
-    cpSync(generated, resolve(output, "sdk-project"), { recursive: true });
+    copyConsumerEvidence(generated, resolve(output, "sdk-project"));
     result.sdk = {
       status: "compiled",
       entryMode: development ? "component" : "registry",
@@ -742,6 +742,8 @@ try {
     installed.runtimeInputs().filter((file) => file.path !== "package.json"),
     implementation,
   );
+  // The evidence copies already hold the generated SDK projects.
+  rmSync(resolve(consumer, ".roku"), { recursive: true, force: true });
   report.status = "passed";
 } catch (error) {
   report.status = "failed";

@@ -24,15 +24,23 @@ line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
 
 1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
    back (see [getting started](getting-started.md#register-an-existing-react-application)).
-2. Install the new build: `pnpm add react-native-roku@next`, or the archive you
-   were given. React is a peer dependency in the range `~19.2.8`, and esbuild
-   (optional if you only use Metro) in `^0.28.1`. Node 24.18.1 and pnpm 11.23.0
-   are required.
+2. Install the candidate archive you were given. For a published 0.88 prerelease,
+   use `pnpm add react-native-roku@next`.
+   Use `rn-0.86` for React Native 0.86. The React peer is `~19.3.0` on 0.88
+   and `~19.2.0` on 0.86. The optional esbuild peer is `^0.28.1`. Use
+   Node 24.18.1 and pnpm 11.23.0.
 3. Run `pnpm run doctor`, `pnpm typecheck`, the preview and a production build.
 4. Build a new channel. Several fixes below only reach a device in a rebuilt
    channel, because the Scene, `Main.brs` and native helpers are generated.
 5. Sideload it and walk your main journeys on a device. Host tests do not cover
    firmware behaviour.
+
+## From 0.86.0 to 0.86.1
+
+Update to `react-native-roku@rn-0.86` and rebuild the channel to pick up the
+renderer changes. The direct engine remains the default. To use the deprecated
+planned engine for this build, set `RNR_ENGINE=planned` or set
+`"engine": "planned"` in `roku.config.json`.
 
 ## Behaviour changes
 

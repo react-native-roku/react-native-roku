@@ -26,6 +26,7 @@ const WIDTH = 20;
 /** Everything the documents are built from, read from `root`. */
 export function loadDocsData(root, { minor } = {}) {
   const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
+  const { name, publishConfig } = read("package.json");
   const registry = read("compatibility/registry.json");
   const core = registry.modules["react-native"];
   const version = core.reactNativeVersion ?? core.version;
@@ -46,6 +47,7 @@ export function loadDocsData(root, { minor } = {}) {
     surface,
     records,
     minor: line,
+    packageSpec: publishConfig.tag === "latest" ? name : `${name}@${publishConfig.tag}`,
   };
 }
 
@@ -211,7 +213,7 @@ export function renderReadmeBlock(data) {
       return `| \`${lib.name}\` | ${lib.module.version} | ${lib.status} | ${apiCounts(lib.counts)} | ${onRoku} |`;
     }),
     "",
-    `Every API with its limits, what to use instead where it throws, its tests and its device evidence: the ${link("compatibility matrix", "docs/compatibility-matrix.md")}. To see how your own app fares, run \`npx react-native-roku@next audit\` in it (see ${link("will my app work?", "docs/getting-started.md#will-my-app-work")}).`,
+    `Every API with its limits, what to use instead where it throws, its tests and its device evidence: the ${link("compatibility matrix", "docs/compatibility-matrix.md")}. To see how your own app fares, run \`npx ${data.packageSpec} audit\` in it (see ${link("will my app work?", "docs/getting-started.md#will-my-app-work")}).`,
   ];
   return lines.join("\n");
 }

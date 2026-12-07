@@ -184,6 +184,7 @@ export function projectPackageManager(root = process.cwd()) {
 
 export function doctorEnvironment(root = process.cwd(), { browser = true } = {}) {
   const checks = [];
+  const manager = projectPackageManager(root);
   const check = (name, work) => {
     try {
       const message = work();
@@ -203,7 +204,6 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
       throw Error("Build/development qualification supports macOS and Linux");
   });
   check("package manager", () => {
-    const manager = projectPackageManager(root);
     const result = spawnSync(manager, ["--version"], { encoding: "utf8", timeout: 10000 });
     const version = result.status === 0 ? result.stdout.trim() : undefined;
     if (manager !== "pnpm") {
@@ -242,6 +242,10 @@ export function doctorEnvironment(root = process.cwd(), { browser = true } = {})
     } catch {
       reachable = false;
     }
+    if (!reachable && manager === "yarn")
+      throw Error(
+        "The Roku SDK packages need Yarn's node-modules linker. Set nodeLinker: node-modules in .yarnrc.yml and run yarn install.",
+      );
     if (!reachable)
       throw Error(
         "The Roku SDK's own packages are not installed at the app root. With pnpm, set nodeLinker: hoisted in pnpm-workspace.yaml and install again.",

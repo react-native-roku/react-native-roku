@@ -23,21 +23,21 @@ importers:
       '@expo-google-fonts/inter':
         specifier: 0.4.2
         version: 0.4.2
+      '@formatjs/bigdecimal':
+        specifier: 0.2.10
+        version: 0.2.10
       '@formatjs/intl-collator':
         specifier: 0.3.1
         version: 0.3.1
-      '@formatjs/intl-datetimeformat':
-        specifier: 8.0.2
-        version: 8.0.2
       '@formatjs/intl-getcanonicallocales':
         specifier: 3.3.0
         version: 3.3.0
       '@formatjs/intl-locale':
         specifier: 5.4.2
         version: 5.4.2
-      '@formatjs/intl-numberformat':
-        specifier: 10.0.2
-        version: 10.0.2
+      '@formatjs/intl-localematcher':
+        specifier: 0.10.1
+        version: 0.10.1
       '@formatjs/intl-pluralrules':
         specifier: 7.0.2
         version: 7.0.2
@@ -77,9 +77,6 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
-      react-native-url-polyfill:
-        specifier: 4.0.0
-        version: 4.0.0
       react-reconciler:
         specifier: 0.34.0
         version: 0.34.0(react@19.3.0)
@@ -93,6 +90,12 @@ importers:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
     devDependencies:
+      '@formatjs/intl-datetimeformat':
+        specifier: 8.0.2
+        version: 8.0.2
+      '@formatjs/intl-numberformat':
+        specifier: 10.0.2
+        version: 10.0.2
       '@react-navigation/bottom-tabs':
         specifier: 7.22.0
         version: 7.22.0(@react-navigation/native@7.5.2(react@19.3.0))(react@19.3.0)
@@ -3570,11 +3573,6 @@ packages:
         optional: true
       react-native-svg:
         optional: true
-
-  react-native-url-polyfill@4.0.0:
-    resolution: {integrity: sha512-eqYM3wBAA0eL1sPYbBAoNfbES3+NkgcxUdelQ7QzmoVtqKB5qGG0U13MPTRUroAWK+y2EoJFS3MZUK0fwTf0pA==}
-    peerDependencies:
-      react-native: '*'
 
   react-reconciler@0.34.0:
     resolution: {integrity: sha512-eVibvB1fc9j5Qf1KRkiM3GzRPBdjg2P6G6QV2f3P6Eb3OGMxRBhdg2rrUwjbV5JrQaJj8nOa8uajmmJA5tJWjQ==}
@@ -7908,8 +7906,6 @@ snapshots:
       tailwindcss: 3.4.19(tsx@4.23.15)
     transitivePeerDependencies:
       - supports-color
-
-  react-native-url-polyfill@4.0.0: {}
 
   react-reconciler@0.34.0(react@19.3.0):
     dependencies:
