@@ -4,6 +4,12 @@ The authored react-native-roku implementation is distributed under the MIT
 License. See [LICENSE](LICENSE). Dependencies retain their own licenses and
 notices and are installed separately.
 
+The optional MMKV adapter uses the AES-GCM implementation from
+[`@noble/ciphers@1.3.0`](https://github.com/paulmillr/noble-ciphers/releases/tag/1.3.0).
+The package is distributed under the MIT License and includes its copyright
+and permission notice in `LICENSE`. Preserve that notice when redistributing
+a generated channel that uses MMKV.
+
 The optional English Intl bootstrap uses FormatJS and its Unicode and CLDR
 data. `src/services/vendor/intlEnglish/` contains the NumberFormat 10.0.2 and
 DateTimeFormat 8.0.2 polyfills, their English locale modules and the golden
