@@ -14,6 +14,8 @@ export interface DeviceStorageSync {
   write(section: string, key: string, value: string | null): Promise<void>;
 }
 export interface DeviceStorage {
+  /** Lists keys in one plain section when the host can enumerate it. */
+  keys?(section: string): Promise<string[]>;
   read(section: string, key: string): Promise<string | null>;
   write(section: string, key: string, value: string | null): Promise<void>;
   /** Present when the host's registry can be read and written synchronously. */

@@ -4,6 +4,10 @@ import { createPreviewDeviceServices, type PreviewStorageBackend } from "./Previ
 function backend() {
   const values = new Map<string, string>();
   const storage: PreviewStorageBackend = {
+    get length() {
+      return values.size;
+    },
+    key: (index) => [...values.keys()][index] ?? null,
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => void values.set(key, value),
     removeItem: (key) => void values.delete(key),
@@ -22,6 +26,7 @@ it("keeps each section and key under the preview's own prefix", async () => {
   ]);
   await expect(services.storage.read("credentials", "token")).resolves.toBe("secret");
   await expect(services.storage.read("credentials", "missing")).resolves.toBeNull();
+  await expect(services.storage.keys!("preferences")).resolves.toEqual(["token"]);
   await services.storage.write("credentials", "token", null);
   await expect(services.storage.read("credentials", "token")).resolves.toBeNull();
   expect(values.size).toBe(1);
