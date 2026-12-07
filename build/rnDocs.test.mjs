@@ -76,6 +76,7 @@ const data = {
   registry,
   ledger,
   surface,
+  apps: { passed: 2, total: 3, devices: "a Roku Ultra and a Roku Express", os: "16" },
   minor: "0.99",
   packageSpec: "react-native-roku@rn-0.99",
   records: new Map([
@@ -86,14 +87,21 @@ const data = {
   ]),
 };
 
-test("the status line counts exports, libraries and verified libraries", () => {
+test("the status line counts apps, core APIs, libraries and verified libraries", () => {
   const line = renderStatusLine(data);
-  assert.match(line, /^Runs React Native 0\.99 apps on Roku: 4 of 5 core APIs classified/);
-  assert.match(line, /\(1 supported, 1 partial, 1 no-op, 1 throw a clear error\)/);
-  assert.match(line, /1 of 2 libraries verified on a Roku Ultra \(Roku OS 16\)/);
   assert.match(
     line,
-    /Library status: 1 works with limits, 1 is partly unavailable\. \[See what works\]\(#what-works-on-a-roku\)\.$/,
+    /^Runs React Native 0\.99 apps on Roku\. 2 of our \[3 open-source test apps\]\(https:\/\/github\.com\/[^)]+\/compatibility\/north-star\/README\.md\) pass on a Roku Ultra and a Roku Express\./,
+  );
+  assert.match(line, / 2 of 5 core React Native APIs work, most with limits;/);
+  assert.match(
+    line,
+    /; 1 are accepted and do nothing, and 1 throw a clear error \(1 not reviewed yet\)\./,
+  );
+  assert.match(line, / 1 of 2 covered libraries work, most with limits\./);
+  assert.match(
+    line,
+    / 1 of the 2 have been checked on a Roku Ultra, the others only in host tests\. \[See what works\]\(#what-works-on-a-roku\)\.$/,
   );
 });
 
@@ -108,7 +116,11 @@ test("the README block shows counts honestly, the device, and every library", ()
     block,
     /Roku Ultra 4850X with Roku OS 16\.0\.4, from release 9\.9\.9-rc\.1 \(\[device record\]\(compatibility\/device-records\/9\.9\.9-rc\.1\.json\)\)/,
   );
-  assert.match(block, /supported +█+░+ +1\n/);
+  assert.match(block, /supported +█+░+ +1 {2}works, no known limits\n/);
+  assert.match(
+    block,
+    /\*\*Test apps:\*\* 2 of 3 open-source apps pass on a Roku Ultra and a Roku Express with Roku OS 16\./,
+  );
   assert.match(block, /unclassified +█+░+ +1\n/);
   // Props: 5 total, 3 classified, 2 not yet.
   assert.match(block, /Props: 3 of 5 classified, 2 not yet/);
