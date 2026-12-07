@@ -4,6 +4,7 @@
 
 ## [0.86.0] - 2026-12-07
 
+- Show empty list content while FlatList data or SectionList sections are loading.
 - The direct commit engine is now the default for Roku builds. It passed all 59
   renderer parity checks.
 - The planned engine is deprecated. Set `RNR_ENGINE=planned` or set

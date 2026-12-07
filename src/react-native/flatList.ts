@@ -48,6 +48,7 @@ import {
 export type { ViewabilityConfig, ViewabilityInfo, ViewToken } from "./flatListViewability";
 
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+export const EMPTY_LIST_DATA: readonly never[] = [];
 type Boundary = ReactElement | ComponentType<Record<string, never>> | null;
 export interface FlatListSeparators {
   highlight(): void;
@@ -64,7 +65,7 @@ export interface FlatListProps<T> extends NativeElementProps {
   readonly refreshing?: boolean | null;
   readonly onRefresh?: (() => void) | null;
   readonly refreshControl?: ReactNode;
-  readonly data: readonly T[];
+  readonly data?: readonly T[] | null;
   readonly keyExtractor?: (item: T, index: number) => string;
   readonly renderItem: (info: FlatListRenderItemInfo<T>) => ReactElement | null;
   readonly getItemLayout?: (
@@ -434,7 +435,12 @@ function useBatchedWindow(
   return window;
 }
 
-function FlatListWindow<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
+type FlatListWindowProps<T> = FlatListProps<T> & { readonly data: readonly T[] };
+
+function FlatListWindow<T>(
+  props: FlatListWindowProps<T>,
+  forwardedRef: ForwardedRef<FlatListHandle>,
+) {
   const horizontal = props.horizontal === true,
     axis = horizontal ? "x" : "y",
     dimension = horizontal ? "width" : "height";
@@ -1130,7 +1136,7 @@ interface ViewabilityPair {
 }
 
 const FlatListRows = forwardRef(FlatListWindow) as <T>(
-  props: FlatListProps<T> & RefAttributes<FlatListHandle>,
+  props: FlatListWindowProps<T> & RefAttributes<FlatListHandle>,
 ) => ReactElement;
 
 /** Match the pinned FlatList's row adapter: item callbacks use original indices,
@@ -1155,6 +1161,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
       "C05_LIST_VIEWABILITY_PAIRS",
       `FlatList tracks one viewability configuration; viewabilityConfigCallbackPairs has ${pairs.length}, so only the first pair's callback is called.`,
     );
+  const data = props.data ?? EMPTY_LIST_DATA;
   const columns = props.numColumns ?? 1;
   if ((props as { inverted?: boolean | null }).inverted === true)
     degraded(
@@ -1196,12 +1203,12 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
       "Changing viewability configuration or callback nullability requires a new key prop on FlatList",
     );
   const rows = useMemo(() => {
+    if (columns === 1 || data.length === 0) return EMPTY_LIST_DATA;
     const result: (readonly T[])[] = [];
-    if (columns > 1)
-      for (let index = 0; index < props.data.length; index += columns)
-        result.push(props.data.slice(index, index + columns));
+    for (let index = 0; index < data.length; index += columns)
+      result.push(data.slice(index, index + columns));
     return result;
-  }, [props.data, columns]);
+  }, [data, columns]);
   const keyExtractor = useCallback(
     (row: readonly T[], index: number) =>
       row
@@ -1225,9 +1232,9 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
     () =>
       props.getItemLayout
         ? (_rows: readonly (readonly T[])[] | null | undefined, index: number) =>
-            props.getItemLayout!(props.data, index)
+            props.getItemLayout!(data, index)
         : undefined,
-    [props.getItemLayout, props.data],
+    [props.getItemLayout, data],
   );
   const onViewableItemsChanged = useCallback(
     (info: ViewabilityInfo<readonly T[]>) => {
@@ -1245,7 +1252,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
     },
     [props.onViewableItemsChanged, props.keyExtractor, columns],
   );
-  if (columns === 1) return createElement(FlatListRows<T>, { ...props, ref: forwardedRef });
+  if (columns === 1) return createElement(FlatListRows<T>, { ...props, ref: forwardedRef, data });
   return createElement(FlatListRows<readonly T[]>, {
     ...props,
     ref: forwardedRef,
