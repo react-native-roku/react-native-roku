@@ -184,10 +184,11 @@ describe("incremental keyed collection rendering", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("leaves covered overscan queued until the returning screen owns native focus", async () => {
+  it("holds covered Direct overscan for native focus and preserves the Planned batch", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const f = fixture(),
       rendered = new Set<string>();
+    const direct = process.env.RNR_TEST_ENGINE === "direct";
     const renderItem = ({ item }: { item: string }) => {
       rendered.add(item);
       return createElement(Pressable, {
@@ -223,18 +224,18 @@ describe("incremental keyed collection rendering", () => {
       await settle(f.root);
       await vi.advanceTimersByTimeAsync(101);
       await settle(f.root);
-      expect([...rendered]).toEqual(["0", "1"]);
+      expect([...rendered]).toEqual(direct ? ["0", "1"] : ["0", "1", "2", "3"]);
       render(false);
       await settle(f.root);
       f.input.requestFocus("row-0");
       expect(f.input.focusRequestPending).toBe(true);
       await vi.advanceTimersByTimeAsync(3);
-      expect([...rendered]).toEqual(["0", "1"]);
+      expect([...rendered]).toEqual(direct ? ["0", "1"] : ["0", "1", "2", "3", "4", "5"]);
       f.scene.emit(first, "focusedChild", "row-0");
       await vi.advanceTimersByTimeAsync(3);
       await settle(f.root);
       expect(f.input.focusedID).toBe("row-0");
-      expect([...rendered]).toEqual(["0", "1", "2", "3"]);
+      expect([...rendered]).toEqual(direct ? ["0", "1", "2", "3"] : ["0", "1", "2", "3", "4", "5"]);
       expect(f.rows()[0]).toBe(first);
     } finally {
       f.root.unmount();
