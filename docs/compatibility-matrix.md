@@ -889,7 +889,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 - Status: **partly unavailable** (1 supported, 16 partial, 9 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.
+- Model, Roku OS version and device type TV come from device reports. Sideload detection uses app info and rejects when unknown. Root status and uptime reject. Memory, year class and CPU facts are null.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (1): `DeviceType`
 - Partial APIs (16): `brand`, `deviceName`, `deviceType`, `getDeviceTypeAsync`, `getPlatformFeaturesAsync`, `hasPlatformFeatureAsync`, `isDevice`, `isRootedExperimentalAsync`, `isSideLoadingEnabledAsync`, `manufacturer`, `modelId`, `modelName`, `osBuildId`, `osInternalBuildId`, `osName`, `osVersion`

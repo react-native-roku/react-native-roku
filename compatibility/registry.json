@@ -11558,7 +11558,7 @@
       "adapter": "react-native-roku/expo-device",
       "source": "src/services/expoDevice.ts",
       "version": "58.0.5",
-      "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
+      "limitations": "Model, Roku OS version and device type TV come from device reports. Sideload detection uses app info and rejects when unknown. Root status and uptime reject. Memory, year class and CPU facts are null.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
         "release": "1.0.0-rc.5",

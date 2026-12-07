@@ -8,6 +8,8 @@
 
 - Encrypt MMKV values synchronously with app-supplied keys and keep legacy values readable.
 
+- Use reported Roku facts for emulator and sideload detection. Reject unknown integrity checks.
+
 - Refuse protection methods from missing native modules and Nitro objects.
 
 - Use the renderer’s React 19.3.0 when an app resolves an incompatible React

@@ -578,21 +578,22 @@ library's named exports and default object. The SDK host describes the device
 and channel the first time an app asks, so apps that never ask pay nothing at
 launch:
 
-| Function                                                       | On Roku                                                                            |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `getModel`, `getDeviceName`                                    | The model's display name, such as `Ultra`                                          |
-| `getDeviceId`                                                  | The model number, such as `4850X`                                                  |
-| `getBrand`, `getManufacturer`                                  | `Roku`, or the TV maker for a Roku TV                                              |
-| `getSystemName`, `getSystemVersion`, `getBuildId`              | `Roku OS`, its `major.minor.revision`, its build                                   |
-| `getVersion`, `getBuildNumber`, `getReadableVersion`           | The channel's `major.minor.build` (from `roku.config.json`), its build             |
-| `getApplicationName`, `getBundleId`                            | The channel's title, and its ID (`dev` when sideloaded)                            |
-| `getUniqueId`, `getInstanceId`                                 | Roku's `channelClientId`: stable for this device and channel                       |
-| `getDeviceType`, `isTablet`, `isEmulator`, `hasNotch`          | `Tv`, `false`, `false`, `false`                                                    |
-| Battery, memory, disk, carrier, addresses, install times, ABIs | `-1`, `false`, `"unknown"` or `[]`, as the library answers where a fact is missing |
+| Function                                                       | On Roku                                                                                                                 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `getModel`, `getDeviceName`                                    | The model's display name, such as `Ultra`                                                                               |
+| `getDeviceId`                                                  | The model number, such as `4850X`                                                                                       |
+| `getBrand`, `getManufacturer`                                  | `Roku`, or the TV maker for a Roku TV                                                                                   |
+| `getSystemName`, `getSystemVersion`, `getBuildId`              | `Roku OS`, its `major.minor.revision`, its build                                                                        |
+| `getVersion`, `getBuildNumber`, `getReadableVersion`           | The channel's `major.minor.build` (from `roku.config.json`), its build                                                  |
+| `getApplicationName`, `getBundleId`                            | The channel's title, and its ID (`dev` when sideloaded)                                                                 |
+| `getUniqueId`, `getInstanceId`                                 | Roku's `channelClientId`: stable for this device and channel                                                            |
+| `getDeviceType`, `isTablet`, `hasNotch`                        | `Tv`, `false`, `false`                                                                                                  |
+| `isEmulator`, `isEmulatorSync`                                 | Use the reported model to identify Roku Cloud Emulator. With no model, the operation fails with `C03_DEVICE_INTEGRITY`. |
+| Battery, memory, disk, carrier, addresses, install times, ABIs | `-1`, `false`, `"unknown"` or `[]`, as the library answers where a fact is missing                                      |
 
 The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
-hooks) answer at once. Without a mounted root (a test) every fact is
-`"unknown"`. The SDK's device object leaves `channelClientId` empty on Roku OS
+hooks) answer at once. Without a mounted root, identity fields such as the
+model default to `"unknown"` and emulator status fails with `C03_DEVICE_INTEGRITY`. The SDK's device object leaves `channelClientId` empty on Roku OS
 16.0.4, so the device-facts task reads it with `GetChannelClientId()` in its
 startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
@@ -822,6 +823,9 @@ constants are read when the module loads, which in a Roku app is after the
 native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
 model name and number, `Roku OS` and its version; memory, year class and CPU
 facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
+`isDevice` checks the reported model. `isSideLoadingEnabledAsync` confirms a
+sideloaded app from its channel ID and rejects when the status is unknown.
+`isRootedExperimentalAsync` rejects because Roku reports no rooting status.
 `expo-application` reports the channel's title, ID (`dev` when sideloaded) and
 `major.minor.build` version; install times reject with
 `C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
