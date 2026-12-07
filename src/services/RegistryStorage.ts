@@ -81,6 +81,9 @@ export class RegistryStorage implements DeviceStorage {
       throw new RokuHostError("C21_STORAGE_RECOVERY", "Persistent storage awaits app recovery");
     return this.section(section);
   }
+  keys(section: string): Promise<string[]> {
+    return this.enqueue(async () => this.sync.keys(section));
+  }
   read(section: string, key: string): Promise<string | null> {
     return this.enqueue(() => this.readValue(this.section(section), key, section === "secure"));
   }

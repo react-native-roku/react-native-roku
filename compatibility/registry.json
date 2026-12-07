@@ -7021,12 +7021,35 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "clear": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "default": {
-          "members": ["getItem", "multiGet", "multiRemove", "multiSet", "removeItem", "setItem"],
+          "members": [
+            "clear",
+            "getAllKeys",
+            "getItem",
+            "mergeItem",
+            "multiGet",
+            "multiMerge",
+            "multiRemove",
+            "multiSet",
+            "removeItem",
+            "setItem"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["settings-storage", "adapter-tour"]
+        },
+        "getAllKeys": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "getItem": {
           "members": [],
@@ -7034,7 +7057,19 @@
           "openProps": false,
           "status": "partial"
         },
+        "mergeItem": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "multiGet": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "multiMerge": {
           "members": [],
           "props": [],
           "openProps": false,
