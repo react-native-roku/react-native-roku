@@ -73,7 +73,9 @@ export function deriveYoga(source) {
   const rotateRegion = "e=J[b+4>>2];";
   const stockSearch = firstRegion + rotateRegion;
   if (source.split(stockSearch).length !== 2) throw Error("The Yoga allocator changed shape");
-  const retryRegion = "e=J[b+8>>2];if((e|0)!=(f|0)){e=Ib(e,h,a);if(e){break a}}";
+  // Apply Ib's aligned payload limit before calling it on the second region.
+  const fitsRegion = "(((e+4+h|0)-1&0-h)+a>>>0)<=((J[e>>2]+e|0)-4>>>0)";
+  const retryRegion = `e=J[b+8>>2];if((e|0)!=(f|0)&&${fitsRegion}){e=Ib(e,h,a);if(e){break a}}`;
   const retrySearch = source.replace(stockSearch, firstRegion + retryRegion + rotateRegion);
   // ((C(a),v(2))&2147483647)>>>0 > 2139095040 is a float32 NaN test of a.
   const code = retrySearch.replace(
