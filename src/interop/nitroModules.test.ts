@@ -172,3 +172,18 @@ describe("react-native-nitro-modules", () => {
     expect(getHostComponent("HybridCamera", () => ({}))).toBeDefined();
   });
 });
+
+it.each([
+  "Encrypt",
+  "Digest",
+  "Sha",
+  "Uuid",
+  "Auth",
+  "Integrity",
+  "Attestation",
+  "SslPinning",
+  "Credential",
+])("refuses calls on the unsupported %s protection object", (name) => {
+  const object = NitroModules.createHybridObject<{ run(): unknown }>(name);
+  expect(() => object.run()).toThrow(/C32_NITRO_UNAVAILABLE/);
+});

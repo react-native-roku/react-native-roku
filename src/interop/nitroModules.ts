@@ -24,7 +24,7 @@ import {
  */
 const NITRO_UNAVAILABLE = "C32_NITRO_UNAVAILABLE";
 const secure =
-  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|shake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
+  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|shake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|encrypt|decrypt|digest|^sha(?:$|[0-9])|uuid|auth|integrity|attest|pinning|credential|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
 const probes = new Set(["then", "toJSON", "constructor", "prototype", "length", "$$typeof"]);
 
 const unavailableMessage = (name: string) =>

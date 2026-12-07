@@ -741,3 +741,19 @@ describe("expo/devtools, expo/internal/install-global and the router internals",
     expect(warn.mock.calls.filter(([code]) => code === "RNR_EXPO_ROUTE_STATE")).toHaveLength(1);
   });
 });
+
+it("refuses protection actions from an unavailable Expo module", async () => {
+  const { root, core } = await load();
+  try {
+    const module = core.requireNativeModule<{
+      verifyAsync(): Promise<void>;
+      encrypt(): void;
+      isAvailableAsync(): Promise<boolean>;
+    }>("ExpoProtectionFixture");
+    await expect(module.verifyAsync()).rejects.toMatchObject({ code: "ERR_UNAVAILABLE" });
+    expect(() => module.encrypt()).toThrow();
+    await expect(module.isAvailableAsync()).resolves.toBe(false);
+  } finally {
+    root.unmount();
+  }
+});

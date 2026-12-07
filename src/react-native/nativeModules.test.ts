@@ -172,17 +172,40 @@ describe("NativeModules", () => {
 
   it("returns resolved promises only for conventionally asynchronous names", async () => {
     const stub = (NativeModules as Record<string, any>).RNAsync;
-    for (const name of [
-      "getValueAsync",
-      "requestPermission",
-      "fetchToken",
-      "authenticate",
-      "promptUser",
-    ])
+    for (const name of ["getValueAsync", "requestPermission", "fetchToken", "promptUser"])
       expect(stub[name]()).toBeInstanceOf(Promise);
     await expect(stub.getValueAsync()).resolves.toBeUndefined();
     for (const name of ["getValue", "isEnabled", "requestor", "setFetchSize", "play"])
       expect(stub[name]()).toBeUndefined();
+  });
+
+  it("refuses protection actions on missing modules in production", async () => {
+    dev.__DEV__ = false;
+    const legacy = (NativeModules as Record<string, unknown>).RNProtection as Record<
+      string,
+      () => unknown
+    >;
+    const turbo = TurboModuleRegistry.getEnforcing("RNTurboProtection") as Record<
+      string,
+      () => unknown
+    >;
+    for (const module of [legacy, turbo]) {
+      for (const name of [
+        "verify",
+        "pin",
+        "setCertificatePinning",
+        "encrypt",
+        "decrypt",
+        "sign",
+        "unlock",
+      ])
+        expect(() => module[name]()).toThrow(/security|protection/i);
+      for (const name of ["authenticate", "verifyAsync", "requestIntegrityToken", "attestAsync"])
+        await expect(module[name]()).rejects.toThrow(/security|protection/i);
+      await expect(module.fetchToken()).resolves.toBeUndefined();
+      expect(module.play()).toBeUndefined();
+    }
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("is not mistaken for a promise, an ES module or data", () => {
