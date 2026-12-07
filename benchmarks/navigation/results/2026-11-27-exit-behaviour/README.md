@@ -10,7 +10,7 @@ read for the `UI: Exiting '...'` line, its exit reason and `AppExitComplete`;
 | ----------------------------------- | ----------------- | -----: | --------------: | ------------------ | -----------------: |
 | `hello-roku` built from this branch | ECP `exit-app`    |      3 |    5061–5084 ms | `EXIT_SYSTEM_KILL` |       5085–5141 ms |
 | Full-title Solid shelf (same SDK)   | ECP `exit-app`    |      3 |    5061–5118 ms | `EXIT_SYSTEM_KILL` |       5090–5145 ms |
-| Another React channel (Player beta) | ECP `exit-app`    |      3 |    5060–5081 ms | `EXIT_SYSTEM_KILL` |       5092–5143 ms |
+| Another React channel               | ECP `exit-app`    |      3 |    5060–5081 ms | `EXIT_SYSTEM_KILL` |       5092–5143 ms |
 | `hello-roku` built from this branch | Back on root view |      2 |         no exit | —                  |      still running |
 | Full-title Solid shelf              | Back on root view |      2 |         no exit | —                  |      still running |
 

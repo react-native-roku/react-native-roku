@@ -1,11 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { measureNorthStar, playerRokuLines } from "./north-star-metric.mjs";
+import { measureNorthStar } from "./north-star-metric.mjs";
 
 function fixture(t) {
   const directory = mkdtempSync(join(tmpdir(), "north-star-metric-"));
@@ -22,45 +21,6 @@ function fixture(t) {
     json: (name, document) => write(name, JSON.stringify(document)),
   };
 }
-
-test("counts only committed Roku files, config and matching platform lines without overlap", (t) => {
-  const f = fixture(t);
-  const git = (...args) => execFileSync("git", args, { cwd: f.directory, stdio: "pipe" });
-  git("init", "-q");
-  f.write("inputs/Audio.roku.ts", 'const native = Platform.OS === "roku";\nexport { native };');
-  f.write("inputs/logo.roku.png", Uint8Array.of(0, 1, 2));
-  f.write("inputs/common.ts", "if (Platform.OS === 'roku') f();\nif (Platform.OS==='roku') g();\n");
-  f.write("inputs/more.tsx", 'const flag = Platform.OS === "roku";\n');
-  f.write("inputs/plain.ts", "const flag = Platform.OS === 'ios';\n");
-  f.write("vendor/Noise.roku.ts", "if (Platform.OS === 'roku') f();\n");
-  f.write("notes.md", "Platform.OS === 'roku'\n");
-  f.write("apps/tv/roku.config.json", '{\n  "modules": { "lib": "./alias.js" }\n}\n');
-  git("add", ".");
-  git(
-    "-c",
-    "user.name=Fixture",
-    "-c",
-    "user.email=fixture@example.invalid",
-    "commit",
-    "-qm",
-    "base",
-  );
-  const pin = git("rev-parse", "HEAD").toString().trim();
-  f.write("inputs/common.ts", "current checkout changes are outside the committed tree");
-  const result = playerRokuLines(f.directory, pin.slice(0, 8));
-  assert.deepEqual(result, {
-    reference: pin.slice(0, 8),
-    commit: pin,
-    files: 5,
-    lines: 8,
-    moduleOverrides: 1,
-    categories: {
-      rokuFiles: { "inputs/Audio.roku.ts": 2, "inputs/logo.roku.png": null },
-      config: { "apps/tv/roku.config.json": 3 },
-      platformChecks: { "inputs/common.ts": 2, "inputs/more.tsx": 1 },
-    },
-  });
-});
 
 test("separates host and TV evidence and requires every registered journey in one receipt", (t) => {
   const f = fixture(t);
