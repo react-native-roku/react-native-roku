@@ -1,6 +1,11 @@
 declare const __RNR_PERF_TRACE__: boolean;
 import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
 import { degraded } from "../host/degrade";
+import {
+  LOGICAL_SPACING_KEYS,
+  LOGICAL_SPACING_SUFFIXES,
+  withYogaSpacingAliases,
+} from "./logicalSpacing";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   captureStyle,
@@ -109,7 +114,8 @@ function enumValue<T extends Record<string, number>>(
   throw new RokuHostError("C03_LAYOUT_VALUE", `${name}=${String(value)} is not implemented`);
 }
 
-function applyStyle(node: YogaNode, style: LayoutStyle): void {
+function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
+  const style = withYogaSpacingAliases(authoredStyle);
   for (const [name, setter, percentSetter] of DIMENSIONS) {
     const authored = style[name];
     if (authored == null) continue;
@@ -254,6 +260,7 @@ function gapValue(value: unknown, name: string): number {
  * (paint, transforms, text styling) never change a Yoga node. */
 export const YOGA_STYLE_KEYS: ReadonlySet<string> = new Set([
   ...DIMENSIONS.map(([name]) => name),
+  ...LOGICAL_SPACING_KEYS,
   ...Object.keys(EDGES).flatMap((suffix) => [
     `margin${suffix}`,
     `padding${suffix}`,
@@ -358,7 +365,7 @@ interface LayoutRecord {
   rect?: LayoutRect;
 }
 
-const EDGE_SUFFIXES = Object.keys(EDGES);
+const MARGIN_SUFFIXES = [...Object.keys(EDGES), ...LOGICAL_SPACING_SUFFIXES];
 const zeroRect: LayoutRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 
 /**
@@ -921,12 +928,12 @@ export class FlexLayoutTree {
     )
       return false;
     if (style.position === "absolute")
-      return !EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] != null);
+      return !MARGIN_SUFFIXES.some((suffix) => style[`margin${suffix}`] != null);
     if (
       Number(style.flexGrow) > 0 ||
       (style.flex != null && style.flex !== 0) ||
       (strict && style.flexShrink != null && style.flexShrink !== 0) ||
-      EDGE_SUFFIXES.some((suffix) => style[`margin${suffix}`] === "auto")
+      MARGIN_SUFFIXES.some((suffix) => style[`margin${suffix}`] === "auto")
     )
       return false;
     for (let at: LayoutRecord | undefined = record; at; at = at.parent)
@@ -1215,7 +1222,7 @@ function describeFamily(root: LayoutRecord): NonNullable<LayoutRecord["family"]>
 /** Whether the node's style sets a margin on any edge. */
 function hasMargin(record: LayoutRecord): boolean {
   const style = record.input.style;
-  return EDGE_SUFFIXES.some((suffix) => {
+  return MARGIN_SUFFIXES.some((suffix) => {
     const value = style[`margin${suffix}`];
     return value != null && value !== 0;
   });
