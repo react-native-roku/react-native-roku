@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
 import { deriveTabularFont, prepareRokuFontAssets } from "./fontVariants.mjs";
+import { extractFontMetrics } from "./packagedFontMetrics.mjs";
 
 const face = (name = "400Regular") =>
   readFileSync(
@@ -167,6 +168,50 @@ test("prepares named ordinary/variant assets with exact source identity and refu
     assert.deepEqual(readFileSync(unsafe), original);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the packaged Inter fallback uses an outline and an em advance without changing existing glyphs", (t) => {
+  const directory = mkdtempSync(resolve(tmpdir(), "roku-font-lightbulb-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const weight of ["400Regular", "700Bold", "400Regular_Italic", "700Bold_Italic"]) {
+    const original = face(weight);
+    const source = resolve(directory, `${weight}.ttf`);
+    writeFileSync(source, original);
+    const result = prepareRokuFontAssets({
+      assets: { Inter: source },
+      lightbulbFaces: ["Inter"],
+      outputDirectory: resolve(directory, "generated"),
+      emitMetrics: false,
+    });
+    const bytes = readFileSync(result.assets.Inter);
+    const before = tables(original);
+    const after = tables(bytes);
+    assert.deepEqual([...after.keys()], [...after.keys()].sort());
+    const codepoints = unicodeGlyphs(bytes);
+    const glyph = codepoints.get(0x1f4a1);
+    assert.equal(glyph, before.get("maxp").bytes.readUInt16BE(4));
+    assert.equal(after.get("maxp").bytes.readUInt16BE(4), glyph + 1);
+    codepoints.delete(0x1f4a1);
+    assert.deepEqual(codepoints, unicodeGlyphs(original));
+    for (const tag of ["glyf", "hmtx", "loca", "GPOS", "GSUB"]) {
+      const previous = before.get(tag).bytes;
+      assert.deepEqual(after.get(tag).bytes.subarray(0, previous.length), previous, tag);
+    }
+    const units = before.get("head").bytes.readUInt16BE(18);
+    assert.equal(after.get("hmtx").bytes.readUInt16BE(4 * glyph), units);
+    const offset = after.get("loca").bytes.readUInt32BE(4 * glyph);
+    assert.ok(after.get("glyf").bytes.readInt16BE(offset) > 0);
+    assert.equal(digest(readFileSync(source)), result.faces[0].sourceSha256);
+    const metrics = extractFontMetrics(bytes);
+    const priorMetrics = extractFontMetrics(original);
+    assert.deepEqual(metrics.ascii, priorMetrics.ascii);
+    assert.equal(metrics.ascent, priorMetrics.ascent);
+    assert.equal(metrics.descent, priorMetrics.descent);
+    assert.deepEqual(
+      metrics.ranges.find(([cp]) => cp === 0x1f4a1),
+      [0x1f4a1, String.fromCharCode(units)],
+    );
   }
 });
 

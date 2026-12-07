@@ -608,6 +608,10 @@ export async function prepareRokuProject(
         resolveProjectFont(root, specifier),
       ]),
     ),
+    // Give the bundled Inter faces the welcome screen's missing character.
+    lightbulbFaces: Object.entries(config.fonts.assets)
+      .filter(([, specifier]) => /^@expo-google-fonts\/inter\//.test(specifier))
+      .map(([family]) => family),
     variants: config.fonts.variants,
     families: config.fonts.families,
     outputDirectory: resolve(generated, "fonts"),

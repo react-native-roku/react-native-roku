@@ -5,6 +5,9 @@
 - Show the installed React version and the Roku renderer’s React version in
   the build and `doctor` warnings for older apps.
 
+- Draw the welcome screen’s lightbulb using a monochrome outline in the
+  packaged Inter faces.
+
 ## [0.88.0-rc.1] - 2026-12-07
 
 - Review the React Native 0.88.1 and react-native-tvos 0.88.1-0 API surface and
