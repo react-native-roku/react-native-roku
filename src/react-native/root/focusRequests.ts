@@ -145,7 +145,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   };
   /** A placed control that a focus request would be sent to now. */
   const usable = (id: string) => {
-    if (!enabled(id)) return false;
+    if (options.input?.isTargetEnabled(id) !== true) return false;
     const placement = committed.placements.get(id);
     return (
       placement !== undefined &&
@@ -348,6 +348,9 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         const target = context.preparedSpatialFocus(pool, placement.global, direction);
         return { handled: target !== undefined, target, dynamic: false };
       }
+      // The table's candidate pool already selected the enabled controls.
+      // Guides can also enter that pool without an enabled input target.
+      const preselected = pool === candidates;
       // An empty guide region can catch a move too, when it has somewhere to send it.
       const search = (assume?: boolean) => {
         const seen: Trace = assume === undefined ? trace : { dynamic: false, volatile: false };
@@ -360,7 +363,9 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
             pool,
             (candidate) =>
               candidate !== id &&
-              (enabled(candidate) || (catches(candidate, seen, assume) && !within(id, candidate))),
+              ((preselected && !guides.has(candidate)) ||
+                enabled(candidate) ||
+                (catches(candidate, seen, assume) && !within(id, candidate))),
           ),
           seen,
         );

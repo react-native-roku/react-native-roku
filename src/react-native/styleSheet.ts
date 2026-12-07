@@ -55,9 +55,33 @@ function describeColor(value: unknown): string {
 }
 
 export function rokuColor(value: unknown): string {
-  if (typeof value === "string" && /^0x[\da-f]{8}$/i.test(value)) return value;
-  const normalized =
-    typeof value === "string" || typeof value === "number" ? normalizeColor(value) : null;
+  let normalized: number | null = null;
+  if (typeof value === "string") {
+    if (/^0x[\da-f]{8}$/i.test(value)) return value;
+    if (value === "transparent") return "0x00000000";
+    if (value === "black") return "0x000000FF";
+    if (value === "white") return "0xFFFFFFFF";
+    // SceneGraph uses the same channel order as CSS hex. Keep these common
+    // styles out of the general parser and its cache.
+    const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(value)?.[1];
+    if (hex !== undefined) {
+      let channels = hex.toUpperCase();
+      if (hex.length <= 4) {
+        channels = "";
+        for (const digit of hex) channels += digit.toUpperCase().repeat(2);
+      }
+      return `0x${channels}${channels.length === 6 ? "FF" : ""}`;
+    }
+    const rgb = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/.exec(value);
+    normalized = rgb
+      ? (Math.min(255, Number(rgb[1])) << 24) |
+        (Math.min(255, Number(rgb[2])) << 16) |
+        (Math.min(255, Number(rgb[3])) << 8) |
+        255
+      : normalizeColor(value);
+  } else if (typeof value === "number") {
+    normalized = normalizeColor(value);
+  }
   if (normalized == null) {
     // React Native skips a color it cannot parse, so the property is unset.
     degraded(

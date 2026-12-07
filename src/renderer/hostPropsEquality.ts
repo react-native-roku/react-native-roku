@@ -38,29 +38,31 @@ function sameValue(a: unknown, b: unknown, depth = 0): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a === "function" && typeof b === "function") return true;
   if (depth > 16 || !a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) || Array.isArray(b))
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => sameValue(item, b[index], depth + 1))
-    );
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    const length = a.length;
+    for (let index = 0; index < length; index++) {
+      if (!(index in a)) continue;
+      const left: unknown = a[index];
+      const right: unknown = b[index];
+      if (!Object.is(left, right) && !sameValue(left, right, depth + 1)) return false;
+    }
+    return true;
+  }
   const proto = Object.getPrototypeOf(a);
   if (proto !== Object.prototype && proto !== null) return false;
   if (Object.getPrototypeOf(b) !== proto) return false;
   const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      (key) =>
-        Object.hasOwn(b, key) &&
-        sameValue(
-          (a as Record<string, unknown>)[key],
-          (b as Record<string, unknown>)[key],
-          depth + 1,
-        ),
-    )
-  );
+  if (keys.length !== Object.keys(b).length) return false;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  for (const key of keys) {
+    if (!Object.hasOwn(right, key)) return false;
+    const previous = left[key];
+    const next = right[key];
+    if (!Object.is(previous, next) && !sameValue(previous, next, depth + 1)) return false;
+  }
+  return true;
 }
 
 /** Authored scene fields: equal values, or the same frozen (generated) object. */
@@ -80,16 +82,20 @@ export function sameFieldBag(
     // Scene node references are capabilities and compare by identity only.
     if (x && typeof x === "object" && !Array.isArray(x) && "id" in x && "type" in x) {
       if (x !== y) return false;
-    } else if (!sameValue(x, y) || typeof x === "function") return false;
+    } else if (typeof x === "function" || (!Object.is(x, y) && !sameValue(x, y))) {
+      return false;
+    }
   }
   return true;
 }
 
 function sameEventKeys(a: object | undefined, b: object | undefined): boolean {
   if (a === b) return true;
-  const x = Object.keys(a ?? {}),
-    y = Object.keys(b ?? {});
-  return x.length === y.length && x.every((key) => Object.hasOwn(b ?? {}, key));
+  const keys = Object.keys(a ?? {});
+  const next = b ?? {};
+  if (keys.length !== Object.keys(next).length) return false;
+  for (const key of keys) if (!Object.hasOwn(next, key)) return false;
+  return true;
 }
 
 interface Layout {
@@ -130,7 +136,9 @@ export function sameLayout(
       if (previous[key] !== next[key]) return false;
       continue;
     }
-    if (!sameValue(previous[key], next[key])) return false;
+    const before = previous[key];
+    const after = next[key];
+    if (!Object.is(before, after) && !sameValue(before, after)) return false;
   }
   return true;
 }

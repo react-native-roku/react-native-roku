@@ -108,21 +108,29 @@ export function setStyle(node: Element) {
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) || Array.isArray(b))
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((v, i) => sameValue(v, b[i]))
-    );
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    const length = a.length;
+    for (let index = 0; index < length; index++) {
+      if (!(index in a)) continue;
+      const previous: unknown = a[index];
+      const next: unknown = b[index];
+      if (!Object.is(previous, next) && !sameValue(previous, next)) return false;
+    }
+    return true;
+  }
   if (("id" in a && "type" in a) || ("id" in b && "type" in b)) return false;
   const left = a as Record<string, unknown>,
     right = b as Record<string, unknown>;
   const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((k) => Object.hasOwn(right, k) && sameValue(left[k], right[k]))
-  );
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(right, key)) return false;
+    const previous = left[key];
+    const next = right[key];
+    if (!Object.is(previous, next) && !sameValue(previous, next)) return false;
+  }
+  return true;
 }
 
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {

@@ -63,10 +63,10 @@ function hasSensitiveLayout(node: LayoutNode) {
 
 function indexSensitiveChild(parent: LayoutNode | undefined, child: LayoutNode, add: boolean) {
   while (parent) {
-    const before = hasSensitiveLayout(parent);
+    const before = parent.sensitive || !!parent.sensitiveChildren?.size;
     if (add) (parent.sensitiveChildren ??= new Set()).add(child);
     else parent.sensitiveChildren?.delete(child);
-    if (hasSensitiveLayout(parent) === before) break;
+    if ((parent.sensitive || !!parent.sensitiveChildren?.size) === before) break;
     child = parent;
     parent = parent.parent;
   }
@@ -307,9 +307,10 @@ export class DirectLayout {
     child.parent = parent;
     this.baselines?.link(parent, child, true);
     if (child.percentage) parent.percentageChildren++;
-    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, true);
+    const sensitive = hasSensitiveLayout(child);
+    if (sensitive) indexSensitiveChild(parent, child, true);
     this.invalidateScope(parent);
-    if (child.rect && hasSensitiveLayout(child)) this.changedScopes.add(child);
+    if (child.rect && sensitive) this.changedScopes.add(child);
     child.dirty = true;
     mark(parent);
   }

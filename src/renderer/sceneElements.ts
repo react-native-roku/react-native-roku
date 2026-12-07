@@ -53,18 +53,30 @@ export function sceneNodeReference(handle: SceneHandle): Readonly<Record<string,
   return token;
 }
 export function resolveReferences(value: unknown): unknown {
-  if (value && typeof value === "object" && sceneReferences.has(value)) {
-    const ref = sceneReferences.get(value)!.nativeRef;
+  if (!value || typeof value !== "object") return value;
+  const handle = sceneReferences.get(value);
+  if (handle) {
+    const ref = handle.nativeRef;
     if (!ref)
       throw new RokuHostError("TREE_REFERENCE", "A field references an unrealized scene node");
     return ref;
   }
-  if (Array.isArray(value)) return value.map(resolveReferences);
-  if (value && typeof value === "object" && !("id" in value && "type" in value))
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, resolveReferences(entry)]),
-    );
-  return value;
+  if (Array.isArray(value)) {
+    const array = new Array<unknown>(value.length);
+    for (let index = 0; index < array.length; index++) {
+      if (!(index in value)) continue;
+      const item: unknown = value[index];
+      array[index] = item && typeof item === "object" ? resolveReferences(item) : item;
+    }
+    return array;
+  }
+  if ("id" in value && "type" in value) return value;
+  const entries = Object.entries(value);
+  for (const entry of entries) {
+    const item: unknown = entry[1];
+    if (item && typeof item === "object") entry[1] = resolveReferences(item);
+  }
+  return Object.fromEntries(entries);
 }
 
 /**

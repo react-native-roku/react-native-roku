@@ -88,7 +88,7 @@ export function captureValue(value: unknown): unknown {
   return captured === unsupported ? uncapturable : captured;
 }
 export function sameCapturedValue(value: unknown, captured: unknown): boolean {
-  return captured !== uncapturable && same(value, captured);
+  return captured !== uncapturable && (Object.is(value, captured) || same(value, captured));
 }
 
 /** Snapshot of a style's own properties except `ignored` keys. Styles with a
@@ -126,11 +126,9 @@ export function sameStyle(
   for (const key of Object.getOwnPropertyNames(style)) {
     if (ignored.has(key)) continue;
     const previous = captured.values[key];
-    if (
-      (previous === undefined && !Object.hasOwn(captured.values, key)) ||
-      !same(style[key], previous)
-    )
-      return false;
+    if (previous === undefined && !Object.hasOwn(captured.values, key)) return false;
+    const current = style[key];
+    if (!Object.is(current, previous) && !same(current, previous)) return false;
     count++;
   }
   return count === expected;

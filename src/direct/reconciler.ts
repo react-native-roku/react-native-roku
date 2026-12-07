@@ -173,7 +173,6 @@ const config: HostConfig = {
     throw new RokuHostError("UNSUPPORTED_SCOPE", "React Scope requires an adapter");
   },
   getInstanceFromScope: () => null,
-  detachDeletedInstance: () => undefined,
   NotPendingTransition: null,
   HostTransitionContext: createContext(null),
   setCurrentUpdatePriority: (p) => {

@@ -643,14 +643,14 @@ function reorderNative(
   order: readonly SceneNodeRef[],
   previous: readonly SceneNodeRef[] | undefined,
 ): void {
-  if (
-    previous &&
-    previous.length === order.length &&
-    !previous.some((ref, index) => ref !== order[index])
-  )
-    return;
-  const desired = new Set(order),
-    working = previous?.filter((ref) => desired.has(ref)) ?? [];
+  if (previous?.length === order.length) {
+    let index = 0;
+    while (index < order.length && previous[index] === order[index]) index++;
+    if (index === order.length) return;
+  }
+  const desired = new Set(order);
+  const working: SceneNodeRef[] = [];
+  if (previous) for (const ref of previous) if (desired.has(ref)) working.push(ref);
   let before: SceneNodeRef | undefined;
   for (let index = order.length - 1; index >= 0; index--) {
     const ref = order[index],
@@ -667,9 +667,19 @@ function reorderNative(
 
 /** The element children of a parent in native order: by zIndex, then as authored. */
 function nativeChildren(parent: Parent): ElementNode[] {
-  return parent.children
-    .filter((child): child is ElementNode => child.kind === "element")
-    .map((node, index) => ({ node, index, z: Number(node.props.layout?.style?.zIndex ?? 0) }))
+  const children: ElementNode[] = [];
+  const ranks: number[] = [];
+  let needsSort = false;
+  for (const child of parent.children) {
+    if (child.kind !== "element") continue;
+    const z = Number(child.props.layout?.style?.zIndex ?? 0);
+    children.push(child);
+    ranks.push(z);
+    needsSort ||= z !== 0;
+  }
+  if (!needsSort) return children;
+  return children
+    .map((node, index) => ({ node, index, z: ranks[index] }))
     .sort((a, b) => a.z - b.z || a.index - b.index)
     .map((entry) => entry.node);
 }
@@ -869,15 +879,7 @@ function commitTree(
       return true;
     };
     const visit = (parent: Parent, parentRef: SceneNodeRef) => {
-      const children = parent.children
-        .filter((child): child is ElementNode => child.kind === "element")
-        .map((node, index) => ({
-          node,
-          index,
-          z: Number(node.props.layout?.style?.zIndex ?? 0),
-        }))
-        .sort((a, b) => a.z - b.z || a.index - b.index)
-        .map((entry) => entry.node);
+      const children = nativeChildren(parent);
       for (const child of parent.children) {
         if (child.kind === "text" && child.text.trim())
           throw new RokuHostError("RAW_TEXT", "Scene text must be inside a label");
@@ -1105,7 +1107,6 @@ const configuration: HostConfig = {
     throw new RokuHostError("UNSUPPORTED_SCOPE", "React Scope requires an adapter");
   },
   getInstanceFromScope: () => null,
-  detachDeletedInstance: () => undefined,
   appendChild: insertCommitted,
   appendChildToContainer: insertCommitted,
   insertBefore: insertCommitted,

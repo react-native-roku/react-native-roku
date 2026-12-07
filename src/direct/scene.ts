@@ -1054,10 +1054,12 @@ export class DirectScene {
       if (node.maskPaint) repaint?.move(node, parent);
       node.nativeParent = parent;
     }
-    for (const parent of this.dirty)
-      parent.pendingOrder?.forEach((node, i) => {
-        node.nativeIndex = i;
-      });
+    for (const parent of this.dirty) {
+      const order = parent.pendingOrder;
+      if (order) {
+        for (let i = 0; i < order.length; i++) order[i].nativeIndex = i;
+      }
+    }
     this.beforeRemoval?.();
     while (this.stopping?.length) {
       const node = this.stopping[this.stopping.length - 1];

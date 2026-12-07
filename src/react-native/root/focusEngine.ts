@@ -102,7 +102,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   };
   const source: FocusTableSource = {
     destination(from, direction) {
-      reset();
+      if (memo.commits !== commits || memo.version !== version) reset();
       const key = `${from}\n${direction}`;
       let answer = memo.destinations.get(key);
       if (!answer)
@@ -112,7 +112,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     usable: (id) => context.source.usable(id),
     writes: context.source.writes
       ? (id, detail) => {
-          reset();
+          if (memo.commits !== commits || memo.version !== version) reset();
           const key = `${id}\n${detail}`;
           if (!memo.writes.has(key)) memo.writes.set(key, context.source.writes!(id, detail));
           return memo.writes.get(key);
