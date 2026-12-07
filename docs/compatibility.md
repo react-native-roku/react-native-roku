@@ -269,9 +269,9 @@ packaging and host observations do not certify firmware pixels or decoded media.
 
 ## Optional Intl bootstrap
 
-`react-native-roku/intl/en` installs missing Intl implementations through pinned
-FormatJS packages, with explicit English number/calendar data, collation data and
-the golden time-zone set. Import this profile before application formatting and
+`react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
+It includes English number and calendar data, collation data and the golden
+time-zone set. Import this profile before application formatting and
 call `configureIntlTimeZone(observedTimeZone)`. Working native constructors and
 their system time zone remain in place. The polyfill requires a nonempty, valid
 observed zone; an unknown zone must not silently become UTC. The SDK host obtains

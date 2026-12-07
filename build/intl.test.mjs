@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -7,6 +8,11 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { buildRokuReactModules } from "./frontend.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+
+test("the vendored English formatters match their pinned upstream modules", () => {
+  const vendor = fileURLToPath(new URL("../scripts/vendor-intl-english.mjs", import.meta.url));
+  execFileSync(process.execPath, [vendor, "--check"]);
+});
 
 test("bounded English profile preserves native Intl without decoding fallback tables", async () => {
   const temporary = mkdtempSync(resolve(tmpdir(), "rnr-intl-native-"));
