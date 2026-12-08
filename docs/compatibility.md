@@ -272,12 +272,13 @@ packaging and host observations do not certify firmware pixels or decoded media.
 
 On Roku firmware with stubbed Date locale methods, the host uses an available
 `Intl.DateTimeFormat` or formats English Gregorian dates and times using the
-device's local time or explicit `UTC`. The small formatter supports the weekday,
+device's local time or explicit `UTC` (including `GMT`, `Etc/UTC` and
+`Etc/GMT`). The small formatter supports the weekday,
 year, month, day, hour, minute and second fields, hour cycles, and date and time
 styles. It shows the local GMT offset for zone labels and warns once in
-development when a different locale or time zone falls back to English and
-local time. Use the opt-in profile below for named time-zone data, or install
-Intl with the locales your app needs.
+development when a requested locale falls back to US English formats or a
+requested time zone falls back to local time. Use the opt-in profile below for
+named time-zone data, or install Intl with the locales your app needs.
 
 ## Optional Intl bootstrap
 

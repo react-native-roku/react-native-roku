@@ -186,6 +186,23 @@ it("uses local getters for the device zone and warns once when falling back to l
   );
 });
 
+it("treats UTC aliases as UTC and warns when a regional English date uses US order", () => {
+  const { format, warn } = installFallback();
+  const stamp = Date.UTC(2026, 0, 15, 2, 4, 5);
+  const expected = formatInNode("toLocaleString", stamp, "en-US", { timeZone: "UTC" });
+  for (const timeZone of ["GMT", "Etc/UTC", "Etc/GMT", "etc/gmt"]) {
+    expect(format("toLocaleString", stamp, "en-US", { timeZone })).toBe(expected);
+  }
+  expect(warn).not.toHaveBeenCalled();
+  for (const locale of ["en-GB", "en-AU", "en-Latn-NZ"]) {
+    expect(format("toLocaleString", stamp, locale, { timeZone: "Etc/UTC" })).toBe(expected);
+  }
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    "C23_TIME_ZONE",
+    expect.stringContaining("react-native-roku/intl/en"),
+  );
+});
+
 it("uses an app's Intl when it becomes available", () => {
   const { context, format, warn } = installFallback();
   const stamp = Date.parse("2026-12-08T15:05:06Z");
