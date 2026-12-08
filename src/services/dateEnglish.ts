@@ -73,20 +73,31 @@ function nameWidth(name: string, width: (typeof textWidths)[number]): string {
   return name.slice(0, width === "short" ? 3 : 1);
 }
 
+type MarkDatePart = (type: Intl.DateTimeFormatPartTypes, value: string) => string;
+const plainPart: MarkDatePart = (_type, value) => value;
+
 function dateFields(
   date: Date,
   utc: boolean,
   options: Pick<Intl.DateTimeFormatOptions, "weekday" | "year" | "month" | "day">,
+  part: MarkDatePart,
 ): string {
   const { weekday, year, month, day } = options;
   const monthIndex = utc ? date.getUTCMonth() : date.getMonth();
   const yearValue = utc ? date.getUTCFullYear() : date.getFullYear();
   const calendarYear = yearValue > 0 ? yearValue : 1 - yearValue;
-  const w = weekday ? nameWidth(weekdays[utc ? date.getUTCDay() : date.getDay()], weekday) : "";
-  const y = year
-    ? digits(year === "2-digit" ? calendarYear % 100 : calendarYear, year === "2-digit")
+  const w = weekday
+    ? part("weekday", nameWidth(weekdays[utc ? date.getUTCDay() : date.getDay()], weekday))
     : "";
-  const d = day ? digits(utc ? date.getUTCDate() : date.getDate(), day === "2-digit") : "";
+  const y = year
+    ? part(
+        "year",
+        digits(year === "2-digit" ? calendarYear % 100 : calendarYear, year === "2-digit"),
+      )
+    : "";
+  const d = day
+    ? part("day", digits(utc ? date.getUTCDate() : date.getDate(), day === "2-digit"))
+    : "";
   if (!month) {
     if (w) {
       // The short weekday and two-digit year use the year-first skeleton without a day.
@@ -99,9 +110,10 @@ function dateFields(
     return y || d;
   }
   const numeric = month === "numeric" || month === "2-digit";
-  const m = numeric
-    ? digits(monthIndex + 1, month === "2-digit")
-    : nameWidth(months[monthIndex], month);
+  const m = part(
+    "month",
+    numeric ? digits(monthIndex + 1, month === "2-digit") : nameWidth(months[monthIndex], month),
+  );
   if (!d) {
     if (y) return m + (numeric ? "/" : " ") + y + (w ? " " + w : "");
     if (!w) return m;
@@ -122,36 +134,39 @@ function timeFields(
   options: Pick<Intl.DateTimeFormatOptions, "hour" | "minute" | "second">,
   cycle: (typeof hourCycles)[number],
   fraction: number,
+  part: MarkDatePart,
 ): string {
   const { hour, minute, second } = options;
   const hours = utc ? date.getUTCHours() : date.getHours();
   const minutes = utc ? date.getUTCMinutes() : date.getMinutes();
   const seconds = utc ? date.getUTCSeconds() : date.getSeconds();
   const fractional = fraction
-    ? ("00" + date.getUTCMilliseconds()).slice(-3).slice(0, fraction)
+    ? part("fractionalSecond", ("00" + date.getUTCMilliseconds()).slice(-3).slice(0, fraction))
     : "";
   if (!hour) {
-    if (minute && !second) return String(minutes);
+    if (minute && !second) return part("minute", String(minutes));
     if (second)
       return (
-        (minute ? digits(minutes, true) + ":" + digits(seconds, true) : seconds) +
-        (fractional ? "." + fractional : "")
+        (minute
+          ? part("minute", digits(minutes, true)) + ":" + part("second", digits(seconds, true))
+          : part("second", String(seconds))) + (fractional ? "." + fractional : "")
       );
     return fractional;
   }
   const twelve = cycle === "h11" || cycle === "h12";
   let hourValue = twelve ? hours % 12 : hours;
   if (hourValue === 0 && (cycle === "h12" || cycle === "h24")) hourValue = twelve ? 12 : 24;
-  let result = digits(hourValue, !twelve || hour === "2-digit");
+  let result = part("hour", digits(hourValue, !twelve || hour === "2-digit"));
   if (minute) {
-    result += ":" + digits(minutes, true);
-    if (second) result += ":" + digits(seconds, true) + (fractional ? "." + fractional : "");
+    result += ":" + part("minute", digits(minutes, true));
+    if (second)
+      result += ":" + part("second", digits(seconds, true)) + (fractional ? "." + fractional : "");
   }
-  if (twelve) result += hours < 12 ? " AM" : " PM";
+  if (twelve) result += " " + part("dayPeriod", hours < 12 ? "AM" : "PM");
   if (second && !minute) {
     if (cycle === "h24" || (cycle === "h23" && hour === "2-digit" && second === "numeric"))
-      return seconds + " (hour: " + result + ")";
-    result += " (second: " + seconds + ")";
+      return part("second", String(seconds)) + " (hour: " + result + ")";
+    result += " (second: " + part("second", String(seconds)) + ")";
   }
   return result;
 }
@@ -174,11 +189,21 @@ function zoneLabel(date: Date, utc: boolean, name: (typeof zoneNames)[number]): 
   );
 }
 
+function warnDateFallback() {
+  warnOnce(
+    "date-locale",
+    "C23_TIME_ZONE",
+    'Roku Date formatting uses US English; unsupported languages and zones use the device time zone. Import "react-native-roku/intl/en" for English Intl with time-zone data.',
+  );
+}
+
 export function formatEnglishDate(
   date: Date,
   locales: Intl.LocalesArgument,
   options: Intl.DateTimeFormatOptions,
   localZone: string | null | undefined,
+  markPart = plainPart,
+  warnFallback = warnDateFallback,
 ): string {
   const { english, regionalEnglish, cycle: localeCycle } = englishLocale(locales);
   const weekday = option(options.weekday, textWidths);
@@ -246,11 +271,7 @@ export function formatEnglishDate(
     options.calendar !== undefined ||
     options.numberingSystem !== undefined
   ) {
-    warnOnce(
-      "date-locale",
-      "C23_TIME_ZONE",
-      'Roku Date formatting uses US English; unsupported languages and zones use the device time zone. Import "react-native-roku/intl/en" for English Intl with time-zone data.',
-    );
+    warnFallback();
   }
 
   const useUtc = english && utc;
@@ -265,6 +286,7 @@ export function formatEnglishDate(
           day: "numeric",
         }
       : { weekday, year, month, day },
+    markPart,
   );
   let timeText = timeFields(
     date,
@@ -278,10 +300,12 @@ export function formatEnglishDate(
       : { hour, minute, second },
     cycle,
     fraction,
+    markPart,
   );
   const suffix =
     zoneName ?? (timeStyle === "full" ? "long" : timeStyle === "long" ? "short" : undefined);
-  if (suffix) timeText += (timeText ? " " : "") + zoneLabel(date, useUtc, suffix);
+  if (suffix)
+    timeText += (timeText ? " " : "") + markPart("timeZoneName", zoneLabel(date, useUtc, suffix));
   if (!dateText || !timeText) return dateText || timeText;
   const weekdayAndClock =
     weekday &&
