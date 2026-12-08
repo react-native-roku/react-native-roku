@@ -2559,6 +2559,7 @@
           ],
           "openProps": false,
           "status": "partial",
+          "limitations": "Roku uses packaged font faces. The renderer ignores fontVariationSettings.",
           "deviceJourneys": [
             "starter-smoke",
             "image-gallery",
@@ -2566,8 +2567,7 @@
             "catalog-long-route",
             "shelf-focus",
             "stack-focus"
-          ],
-          "limitations": "Roku uses packaged font faces. The renderer ignores fontVariationSettings."
+          ]
         },
         "TextInput": {
           "members": ["State"],
@@ -2655,8 +2655,8 @@
           ],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["settings-modal", "settings-typing"],
-          "limitations": "Roku uses packaged font faces and controls vertical input placement in its editor. The renderer ignores fontVariationSettings and textAlignVertical."
+          "limitations": "Roku uses packaged font faces and controls vertical input placement in its editor. The renderer ignores fontVariationSettings and textAlignVertical.",
+          "deviceJourneys": ["settings-modal", "settings-typing"]
         },
         "TextPropTypes": {
           "members": [],
@@ -7105,7 +7105,7 @@
       "adapter": "react-native-roku/expo-router",
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
-      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
+      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. Relative hrefs follow the focused file-based route, and Stack draws a configurable title header. No native transitions, gestures, prefetch, typed routes, API routes, web output, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
       "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
@@ -7165,6 +7165,7 @@
             "nativeID",
             "onPress",
             "push",
+            "relativeToDirectory",
             "replace",
             "style",
             "testID"

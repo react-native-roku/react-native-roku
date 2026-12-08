@@ -34,6 +34,15 @@ export interface RouterLike {
 
 type HrefParams = Extract<RouterHref, { readonly pathname: string }>["params"];
 
+function isBackHref(href: RouterHref): boolean {
+  const path = typeof href === "string" ? href : href.pathname;
+  return (
+    (path === ".." || path === "../") &&
+    (typeof href === "string" ||
+      Object.values(href.params ?? {}).every((value) => value === undefined))
+  );
+}
+
 export interface NavigationAction {
   readonly type: string;
   readonly target?: string;
@@ -553,6 +562,10 @@ export class NavigationStore implements RouterLike {
   }
   dismissTo(href: RouterHref): void {
     this.assertActive();
+    if ((typeof href === "string" ? href : href.pathname).startsWith(".")) {
+      if (isBackHref(href)) return this.back();
+      href = this.resolveRelativeHref(href);
+    }
     const target = this.resolve(href);
     const next = this.dismissIn(this.root, this.state, target.entries, 0, target.query);
     if (next === null) this.replace(href);
@@ -618,6 +631,32 @@ export class NavigationStore implements RouterLike {
   }
 
   // -- internals ------------------------------------------------------------
+  resolveRelativeHref(href: RouterHref, relativeToDirectory = false): RouterHref {
+    const pathname = typeof href === "string" ? href : href.pathname;
+    if (!pathname.startsWith(".") || isBackHref(href)) return href;
+    const { segments, params } = this.snapshot;
+    const base = segments
+      .map((part) => {
+        const rest = catchAllName(part);
+        if (rest) {
+          const value = params[rest];
+          return (Array.isArray(value) ? value : [String(value ?? "")])
+            .map(encodeURIComponent)
+            .join("/");
+        }
+        const name = dynamicName(part);
+        return name ? encodeURIComponent(String(params[name] ?? "")) : part;
+      })
+      .filter(Boolean)
+      .join("/");
+    const url = new URL(
+      pathname,
+      `https://roku.invalid/${base}${base && relativeToDirectory ? "/" : ""}`,
+    );
+    const path = url.pathname + url.search;
+    return typeof href === "string" ? path : { ...href, pathname: path };
+  }
+
   private resolve(href: RouterHref): {
     entries: RouteChainEntry[];
     query: RouteParams;
@@ -702,6 +741,10 @@ export class NavigationStore implements RouterLike {
 
   private navigateWith(href: RouterHref, mode: "push" | "replace" | "navigate" | "singular"): void {
     this.assertActive();
+    if ((typeof href === "string" ? href : href.pathname).startsWith(".")) {
+      if (isBackHref(href)) return this.back();
+      href = this.resolveRelativeHref(href);
+    }
     const target = this.resolve(href);
     const next = this.apply(this.root, this.state, target.entries, 0, target.query, mode);
     if (next !== this.state) this.commit(next);
