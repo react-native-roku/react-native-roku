@@ -40,6 +40,7 @@ export interface RokuMetroRefreshSession {
     graph: RokuMetroRefreshGraph;
     identity: string;
     outputDirectory: string;
+    globalNames?: readonly string[];
   }): RokuRefreshPlan;
   plan(generation: number): RokuRefreshPlan | null;
   discard(generation: number): void;

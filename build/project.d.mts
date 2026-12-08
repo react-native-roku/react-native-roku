@@ -152,6 +152,7 @@ export declare function prepareRokuProject(
     frontend?: boolean;
     profile?: RokuBuildProfile;
     refresh?: import("./metroRefresh.mjs").RokuMetroRefreshContext;
+    preview?: boolean;
   },
 ): Promise<{
   config: ReturnType<typeof readRokuConfig>;

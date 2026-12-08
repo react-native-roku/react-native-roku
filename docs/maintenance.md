@@ -73,6 +73,12 @@ renderer files match the tarball. For physical-device workloads, see the
 
 ## Library scan
 
+The [Roku global inventory](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/rokuGlobals.json)
+records the global types observed on the lab firmware before application shims.
+The recording host and the browser preview hide host-only globals before
+loading app code. The browser still supplies the preview’s canvas and network
+transport outside the application bundle.
+
 `pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
 libraries and records whether it builds for Roku and whether the app loads and draws on the host runtime, with a weighted TV score. See [library scan](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-scan.md).
 

@@ -17,7 +17,7 @@ import {
   rmSync,
 } from "node:fs";
 import { resolve, dirname, isAbsolute, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
 import { buildRokuReactModules, buildRokuMetroModules } from "./frontend.mjs";
@@ -57,6 +57,8 @@ import {
 } from "./expoRoutes.mjs";
 import { fontRequestWarnings } from "./fontRequests.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
+import { absentApplicationGlobals } from "./applicationGlobals.mjs";
+import { previewGlobalsPlugin } from "./previewGlobals.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { isStandaloneOpenType, readFontTables } from "./openType.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
@@ -680,7 +682,7 @@ function refuseProductionTestStore(...directories) {
 
 export async function prepareRokuProject(
   root = process.cwd(),
-  { outputDirectory, frontend = true, profile = "production", refresh } = {},
+  { outputDirectory, frontend = true, profile = "production", refresh, preview = false } = {},
 ) {
   const compilation = rokuBuildProfile(profile);
   outputDirectory ??= resolve(root, ".roku", compilation.development ? "development" : ".");
@@ -780,9 +782,9 @@ export async function prepareRokuProject(
     "export function mountApplication(context: RokuHostContext) {",
     "  return mountRegisteredApplication(context, {",
     `    appKey: ${key},`,
-    '    webRuntime: typeof document === "undefined" ? "portable" : "host",',
+    '    webRuntime: "portable",',
     // The device shows an error screen; the browser preview keeps its own overlay.
-    '    errorScreen: typeof document === "undefined",',
+    `    errorScreen: ${!preview},`,
     "    load() {",
     `      const entry = require(${entry});`,
     ...registerEntry,
@@ -1167,8 +1169,11 @@ export async function buildRokuPreview(
     outputDirectory: resolve(outputDirectory, "project"),
     profile,
     refresh,
+    preview: true,
   });
   const { config, generated } = result;
+  const globalProfile = JSON.parse(readFileSync(new URL("./rokuGlobals.json", import.meta.url)));
+  const absent = absentApplicationGlobals(globalProfile, "chromium");
   const resourceNames = [
     ...Object.keys(result.imageAssets),
     ...Object.keys(result.soundAssets),
@@ -1221,11 +1226,13 @@ export async function buildRokuPreview(
       graph: result.refreshGraph,
       identity,
       outputDirectory,
+      globalNames: globalProfile.names,
     });
   }
-  const source = `${bootstrap}import {CanvasSceneGraph,createCanvasTextMetrics,createCanvasTextRaster,createCanvasTextEntry} from "react-native-roku/preview";import {NativeSystemState} from "react-native-roku/system";import {mountApplication} from ${JSON.stringify(resolve(generated, "application.mjs"))};
+  const previewWebTransport = fileURLToPath(new URL("./previewWebTransport.mjs", import.meta.url));
+  const source = `${bootstrap}import {createPreviewWebTransport} from ${JSON.stringify(previewWebTransport)};import {CanvasSceneGraph,createCanvasTextMetrics,createCanvasTextRaster,createCanvasTextEntry} from "react-native-roku/preview";import {NativeSystemState} from "react-native-roku/system";import {mountApplication} from ${JSON.stringify(resolve(generated, "application.mjs"))};
  const canvas=document.querySelector('canvas'),scene=new CanvasSceneGraph(canvas),text=createCanvasTextMetrics(scene,{defaultFamily:${JSON.stringify(config.fonts.defaultFamily)},assets:${JSON.stringify(fonts)},families:${JSON.stringify(result.fonts.families)}}),system=new NativeSystemState({appState:'active',reduceMotion:false,screenReader:false,colorScheme:'dark'});const errors=[];
- const keyboard=createCanvasTextEntry();const app=mountApplication({scene,text,system,${result.fontMetrics ? `packagedFontMetrics:${JSON.stringify(result.fontMetrics)},` : ""}textEntry:keyboard,textRaster:createCanvasTextRaster(scene,text${result.fontMetrics ? ",true" : ""}),graphics:${JSON.stringify(graphics)},viewport:${JSON.stringify(config.viewport)},onError(error){errors.push(error.message);document.querySelector('#status').textContent=error.message;}});
+ const keyboard=createCanvasTextEntry();const app=mountApplication({scene,text,system,webTransport:createPreviewWebTransport(),${result.fontMetrics ? `packagedFontMetrics:${JSON.stringify(result.fontMetrics)},` : ""}textEntry:keyboard,textRaster:createCanvasTextRaster(scene,text${result.fontMetrics ? ",true" : ""}),graphics:${JSON.stringify(graphics)},viewport:${JSON.stringify(config.viewport)},onError(error){errors.push(error.message);document.querySelector('#status').textContent=error.message;}});
  globalThis.__RNR_ROKU_REFRESH__?.setApplication(app,()=>{document.querySelector('#status').textContent='Host preview · focus observations are fixtures · device qualification pending';});
  const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'select',Escape:'back'},keys=[];for(const type of ['keydown','keyup']){const handler=event=>{const key=map[event.key];if(key&&!stopped&&!keyboard.isOpen()){event.preventDefault();app.remote({key,phase:type==='keyup'?'up':event.repeat?'repeat':'down'});}};keys.push([type,handler]);document.addEventListener(type,handler);}
  let stopped=false,frame,seen=-1;function observe(){if(stopped)return;const id=scene.focusRequests.at(-1);if(id&&seen!==scene.focusRequestSequence){const node=[...scene.nodes.values()].find(value=>value.fields.id===id);if(node){seen=scene.focusRequestSequence;scene.emit(node,'focusedChild',id);}}frame=requestAnimationFrame(observe);}observe();
@@ -1247,7 +1254,10 @@ export async function buildRokuPreview(
     target: "es2022",
     sourcemap: true,
     define: { ...rokuBuildProfile(profile).defines, ...runtimeDefines(readRokuConfig(root)) },
-    ...(config.colorDefaults === "light" ? { plugins: [lightTextDefaultsPlugin] } : {}),
+    plugins: [
+      ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
+      previewGlobalsPlugin(generated, absent, globalProfile.names),
+    ],
   });
   write(
     resolve(outputDirectory, "index.html"),

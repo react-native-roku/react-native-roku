@@ -11,6 +11,8 @@
 // processes or load native addons (Node's permission model).
 import { RecordingSceneGraph } from "react-native-roku/testing";
 import { NativeSystemState } from "react-native-roku/system";
+import process from "node:process";
+import { webcrypto } from "node:crypto";
 
 const scenario =
   typeof createNorthStarScenario === "undefined"
@@ -131,8 +133,8 @@ const fakeServices = {
       },
     },
   },
-  randomUUID: () => globalThis.crypto.randomUUID(),
-  randomBytes: (length) => globalThis.crypto.getRandomValues(new Uint8Array(length)),
+  randomUUID: () => webcrypto.randomUUID(),
+  randomBytes: (length) => webcrypto.getRandomValues(new Uint8Array(length)),
 };
 
 const started = Date.now();
@@ -141,9 +143,13 @@ let scene;
 try {
   if (!application) throw Error("no --application");
   scene = scenario?.scene ?? new RecordingSceneGraph();
-  // The isolated north-star process starts with the Roku engine's clone surface.
-  // Let the packaged runtime install it before any application dependency runs.
-  if (scenario) delete globalThis.structuredClone;
+  // The isolated process starts with the device's global surface before loading any app code.
+  if (typeof __ROKU_HOST_ABSENT_GLOBALS__ !== "undefined") {
+    // Node lazily initializes its HTTP globals using Buffer. Initialize the host
+    // bindings while it is present, then hide it before the application starts.
+    void globalThis.Request;
+    hideApplicationGlobals(globalThis, __ROKU_HOST_ABSENT_GLOBALS__);
+  }
   const { mountApplication } = await import(application);
   const mounted = mountApplication({
     scene,
