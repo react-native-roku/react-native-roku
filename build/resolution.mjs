@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, extname, resolve, sep } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
@@ -58,6 +59,28 @@ export function resolveSourceVariants(base, variants) {
       }
   return null;
 }
+const require = createRequire(import.meta.url);
+const domTag =
+  /^(?:a|article|aside|button|div|footer|form|header|img|input|label|main|nav|p|section|span|textarea|ul)$/;
+const explicitPlatform = /\.(?:roku|tv|native|web|ios|android)\.[cm]?[jt]sx?$/;
+
+function rendersDom(file) {
+  const source = readFileSync(file, "utf8");
+  if (!/<[a-z]/.test(source)) return false;
+  const ts = require("@typescript/typescript6");
+  const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  function visit(node) {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      domTag.test(node.tagName.text)
+    )
+      return true;
+    return ts.forEachChild(node, visit);
+  }
+  return Boolean(visit(ast));
+}
+
 /** Source variants apply to portable app/package source, never unqualified native leaves. */
 export function resolveRokuSource(base, order) {
   const scope = base.split(sep).includes("node_modules") ? "dependencies" : "app";
@@ -66,7 +89,19 @@ export function resolveRokuSource(base, order) {
   const defaults = paperRippleLeaf.test(base.split(sep).join("/"))
     ? rokuNativeLeafVariants
     : rokuSourceVariants;
-  return resolveSourceVariants(base, order?.[scope] ?? defaults);
+  const selected = resolveSourceVariants(base, order?.[scope] ?? defaults);
+  if (!selected || scope !== "app" || order?.app || explicitPlatform.test(selected))
+    return selected;
+  // A plain source file can be the web implementation. Keep the usual order
+  // for portable files and use the native sibling when the plain file renders DOM.
+  const native = resolveSourceVariants(selected, [".native"]);
+  return native && rendersDom(selected) ? native : selected;
+}
+
+/** Apply app platform rules after the bundler resolves a TypeScript or workspace alias. */
+export function resolveRokuAppAlias(file, order) {
+  if (file.split(sep).includes("node_modules") || explicitPlatform.test(file)) return null;
+  return resolveRokuSource(file, order);
 }
 export function resolveRokuRelative(importer, specifier, order) {
   return specifier.startsWith(".")

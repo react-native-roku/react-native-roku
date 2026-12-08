@@ -907,7 +907,9 @@ never changes an app that already has Roku or native files.
   `node_modules`, in the esbuild and Metro frontends alike, and also to a
   package entry (`"main": "src/index"`) or a folder's `index` file. The build
   warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is now used when there is no plain file.
+  `.native` file is used when there is no plain file. If an app's plain file
+  renders an HTML element and a native sibling exists, Roku uses the native
+  sibling for relative imports and bundler-resolved aliases.
 - One package is the exception for now: inside `react-native-drawer-layout` a
   `.native` file beats the plain one, then `.android` does (its web `Drawer`
   calls `addEventListener` on a view, and its plain `GestureHandler` does

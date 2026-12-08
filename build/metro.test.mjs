@@ -235,3 +235,25 @@ test("Roku syntax plugins compose with upstream plugins and participate in the c
   const android = { ...args, options: { platform: "android" } };
   assert.equal(transformer.transform(android), android);
 });
+
+test("Metro applies the Roku native sibling rule to application aliases only on Roku", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-metro-app-alias-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const plain = resolve(root, "Splash.tsx");
+  const native = resolve(root, "Splash.native.tsx");
+  writeFileSync(plain, "export default () => <div />;");
+  writeFileSync(native, "export default () => null;");
+  const originModulePath = resolve(root, "App.tsx");
+  const config = withRoku({
+    projectRoot: root,
+    resolver: { resolveRequest: () => ({ type: "sourceFile", filePath: plain }) },
+  });
+  assert.equal(
+    config.resolver.resolveRequest({ originModulePath }, "@/Splash", "roku").filePath,
+    native,
+  );
+  assert.equal(
+    config.resolver.resolveRequest({ originModulePath }, "@/Splash", "web").filePath,
+    plain,
+  );
+});
