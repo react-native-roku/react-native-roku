@@ -1,3 +1,4 @@
+import { svgComponentsPlugin } from "./svgComponents.mjs";
 import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
@@ -842,6 +843,7 @@ export async function prepareRokuProject(
         define: { ...compilation.defines, ...runtimeDefines(config) },
         plugins: [
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
+          svgComponentsPlugin(root, compilation.development),
           images.esbuildPlugin(),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]

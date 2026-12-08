@@ -1684,3 +1684,52 @@ test("real fonts outside a workspace app can be packaged through relative, absol
   const project = await prepareRokuProject(root, { frontend: false });
   assert.deepEqual(readFileSync(project.fonts.assets.Brand), bytes);
 });
+
+test("the default frontend preserves SVG component imports selected by the app's Metro config", async (t) => {
+  const root = temporaryRoot(t, "roku-metro-svg-");
+  ensureAppLinks(root);
+  const library = resolve(root, "node_modules/react-native-svg-transformer");
+  mkdirSync(library, { recursive: true });
+  writeFileSync(resolve(library, "package.json"), '{"name":"react-native-svg-transformer"}');
+  const { fileURLToPath } = await import("node:url");
+  const babel = fileURLToPath(import.meta.resolve("@babel/core"));
+  writeFileSync(
+    resolve(library, "index.js"),
+    `const { parseSync } = require(${JSON.stringify(babel)});
+exports.transform = async ({ src, filename, options }) => {
+  if (!src.includes("<path") || !filename.endsWith(".svg") || options.platform !== "roku")
+    throw new Error("Unexpected SVG transformer input");
+  const output = "import Svg, { Path } from 'react-native-svg'; export default function StockComponent() { return <Svg accessibilityLabel='stock-svg-component'><Path d='M0 0L16 0L16 16Z'/></Svg>; }";
+  return { ast: parseSync(output, {
+    babelrc: false,
+    configFile: false,
+    parserOpts: { plugins: ["jsx"] }
+  }) };
+};`,
+  );
+  writeFileSync(
+    resolve(root, "metro.config.js"),
+    `module.exports = {
+      transformer: { babelTransformerPath: require.resolve("react-native-svg-transformer") },
+      resolver: { assetExts: ["png"], sourceExts: ["js", "svg"] }
+    };`,
+  );
+  writeFileSync(resolve(root, "package.json"), '{"name":"svg-consumer"}');
+  writeFileSync(
+    resolve(root, "App.tsx"),
+    'import Icon from "./icon.svg"; export default function App() { return <Icon/>; }',
+  );
+  writeFileSync(
+    resolve(root, "icon.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M0 0L16 0L16 16Z"/></svg>',
+  );
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    '{"name":"SvgConsumer","entry":"App.tsx","reactCompiler":false}',
+  );
+  const prepared = await prepareRokuProject(root);
+  assert.match(
+    readFileSync(resolve(prepared.generated, "application.mjs"), "utf8"),
+    /stock-svg-component/,
+  );
+});
