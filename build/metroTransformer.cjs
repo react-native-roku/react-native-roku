@@ -1,4 +1,4 @@
-const { prepareLibraryGenerators } = require("./libraryGenerators.cjs");
+const { prepareLibraryGenerators, typeScriptSource } = require("./libraryGenerators.cjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
@@ -95,7 +95,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         )
       )
         src = prepareNativewindPreferences(src);
-      if (path.includes(sep + "node_modules" + sep))
+      if (typeScriptSource.test(path) || path.includes(sep + "node_modules" + sep))
         src = prepareLibraryGenerators(path, src) ?? src;
       // React Refresh uses the DevTools hook and can commit outside the root's
       // synchronous entry points. Keep registration and error delivery in development.

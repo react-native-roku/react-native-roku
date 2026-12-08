@@ -41,7 +41,7 @@ import {
   navigationWorkspaceWarning,
   reactNavigationLeaf,
 } from "./reactNavigation.mjs";
-import { prepareLibraryGenerators } from "./libraryGenerators.cjs";
+import { prepareLibraryGenerators, typeScriptSource } from "./libraryGenerators.cjs";
 import { prepareMixedModule } from "./mixedModules.mjs";
 import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
 import { isRouterNavigationImport } from "./expoRoutes.mjs";
@@ -135,6 +135,12 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           return lowered === undefined ? mixed : { loader: "jsx", contents: lowered };
         },
       );
+      // esbuild resolves symlinked workspace sources to their real path, where
+      // there is no node_modules segment to identify them as library code.
+      builder.onLoad({ filter: typeScriptSource, namespace: "file" }, ({ path }) => {
+        const lowered = prepareLibraryGenerators(path, readFileSync(path, "utf8"));
+        if (lowered !== undefined) return { loader: "jsx", contents: lowered };
+      });
       // Font files: the module is a small description, and the build packages the fonts
       // that icon libraries load (build/iconFonts.mjs).
       builder.onLoad({ filter: /\.(?:ttf|otf)$/i, namespace: "file" }, (args) => ({

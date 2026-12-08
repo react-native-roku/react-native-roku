@@ -1,16 +1,23 @@
 /** The SDK's loop transform moves captured loop bodies into arrows. A yield in
  * one of those bodies then sits outside its generator and the channel cannot
- * compile. Lower published JS generator modules before either frontend links
- * them, including for-await, early return and iterator cleanup. */
+ * compile. Lower generators before either frontend links them, including
+ * for-await, early return and iterator cleanup. */
+const typeScriptSource = /\.(?:[cm]?ts|tsx)$/;
+
 function prepareLibraryGenerators(file, source) {
-  if (!/\.[cm]?js$/.test(file) || !source.includes("yield")) return undefined;
+  if ((!/\.[cm]?js$/.test(file) && !typeScriptSource.test(file)) || !source.includes("yield"))
+    return undefined;
   const ts = require("typescript");
   const parsed = ts.createSourceFile(
     file,
     source,
     ts.ScriptTarget.Latest,
     false,
-    ts.ScriptKind.JSX,
+    typeScriptSource.test(file)
+      ? file.endsWith(".tsx")
+        ? ts.ScriptKind.TSX
+        : ts.ScriptKind.TS
+      : ts.ScriptKind.JSX,
   );
   function hasGenerator(node) {
     return (ts.isFunctionLike(node) && node.asteriskToken) || ts.forEachChild(node, hasGenerator);
@@ -30,4 +37,4 @@ function prepareLibraryGenerators(file, source) {
   }).outputText;
 }
 
-module.exports = { prepareLibraryGenerators };
+module.exports = { prepareLibraryGenerators, typeScriptSource };
