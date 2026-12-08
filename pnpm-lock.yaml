@@ -94,6 +94,9 @@ importers:
       react-reconciler:
         specifier: 0.34.0
         version: 0.34.0(react@19.3.0)
+      sax:
+        specifier: 1.6.1
+        version: 1.6.1
       scheduler:
         specifier: 0.28.0
         version: 0.28.0

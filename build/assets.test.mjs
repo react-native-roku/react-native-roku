@@ -380,6 +380,66 @@ test("caps only stored pixels in both asset paths and preserves logical dimensio
   }
 });
 
+test("both bundlers draw simple Android vectors and replace unsupported assets once per format", async (t) => {
+  const appRoot = mkdtempSync(resolve(tmpdir(), "roku-portable-assets-"));
+  t.after(() => rmSync(appRoot, { recursive: true, force: true }));
+  const generatedDirectory = resolve(appRoot, "generated");
+  const vector = `<?xml version="1.0" encoding="utf-8"?>
+    <vector xmlns:android="http://schemas.android.com/apk/res/android"
+      android:width="12dp" android:height="8dp" android:viewportWidth="6" android:viewportHeight="4">
+      <path android:fillColor="#FFFF0000" android:pathData="M0,0H6V4H0Z" />
+    </vector>`;
+  const fixtures = {
+    "draw.xml": vector,
+    "layer.xml": "<layer-list/>",
+    "second-layer.xml": "<animated-vector/>",
+    "offline.db": "SQLite fixture",
+  };
+  for (const [name, contents] of Object.entries(fixtures))
+    writeFileSync(resolve(appRoot, name), contents);
+  const options = { root: appRoot, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const result = await build({
+    stdin: {
+      contents: `export default [${Object.keys(fixtures)
+        .map((name) => `require("./${name}")`)
+        .join(",")}];`,
+      resolveDir: appRoot,
+    },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    logLevel: "silent",
+    format: "esm",
+  });
+  const { default: sources } = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64")
+  );
+  assert.equal(sources[0].width, 12);
+  assert.equal(sources[0].height, 8);
+  const pixels = (asset) =>
+    sharp(resolve(generatedDirectory, "assets", asset.uri.split("/").at(-1)))
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  assert.deepEqual((await pixels(sources[0])).subarray(0, 4), Buffer.from([255, 0, 0, 255]));
+  assert.deepEqual(sources[1], sources[2]);
+  assert.deepEqual(sources[3], { uri: "", type: "db" });
+  assert.deepEqual(await pixels(sources[1]), Buffer.from([0, 0, 0, 0]));
+  assert.deepEqual(
+    compiler.assetWarnings().map((warning) => warning.match(/\.([a-z]+)\b/)[1]),
+    ["db", "xml"],
+  );
+  for (const [index, name] of Object.keys(fixtures).entries()) {
+    const metro = await packageRokuMetroAsset(
+      { type: name.split(".").at(-1), name, files: [resolve(appRoot, name)], scales: [1] },
+      options,
+    );
+    assert.deepEqual(metro.rokuSource, sources[index]);
+  }
+  assert.equal(compiler.assetWarnings().length, 2);
+});
+
 test("both bundlers give WAV imports an immutable native sound URI and stage the original bytes for the SDK", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-wave-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

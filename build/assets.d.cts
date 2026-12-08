@@ -20,6 +20,10 @@ export interface RokuImageAssetRecord {
   width: number;
   height: number;
 }
+export interface RokuUnavailableAsset {
+  uri: "";
+  type: string;
+}
 export interface RokuPackagedSound {
   uri: string;
   type: "wav";
@@ -47,6 +51,7 @@ export interface RokuMetroRasterAsset {
   height?: number;
   rokuSource?:
     | RokuPackagedImage
+    | RokuUnavailableAsset
     | RokuPackagedSound
     | RokuPackagedAudio
     | RokuPackagedVideo
@@ -54,6 +59,7 @@ export interface RokuMetroRasterAsset {
 }
 export declare function createRokuImageAssets(options: RokuImageAssetsOptions): {
   packageImage(content: Uint8Array, source: string, extension: string): Promise<RokuPackagedImage>;
+  assetWarnings(usedSources?: ReadonlySet<string>): string[];
   prepareEmbeddedSource(
     path: string,
     source: string,
@@ -89,6 +95,7 @@ export declare function packageRokuMetroAsset<T extends RokuMetroRasterAsset>(
   T & {
     rokuSource:
       | RokuPackagedImage
+      | RokuUnavailableAsset
       | RokuPackagedSound
       | RokuPackagedAudio
       | RokuPackagedVideo

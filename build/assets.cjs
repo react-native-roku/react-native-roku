@@ -14,8 +14,12 @@ const { basename, dirname, extname, isAbsolute, relative, resolve, sep } = requi
 const { toolchainRequire } = require("./toolchain.cjs");
 const { resolveBabelAssetAlias } = require("./babelAssetAliases.cjs");
 const { builtinResolution } = require("./esbuildResolution.cjs");
+const { androidDrawableSvg } = require("./androidDrawable.cjs");
 
 const rasterExtension = /\.(png|jpe?g|webp)$/i;
+const extraImageExtension = /\.(?:avif|bmp|gif|heic|ktx|psd|svg|tiff?|xml)$/i;
+const importAssetExtension =
+  /\.(?:avif|bmp|gif|heic|ktx|jpe?g|png|psd|svg|tiff?|webp|xml|aac|aiff|caf|db|html|m4a|m4v|mov|mpe?g|pdf|webm|woff2?|ya?ml|zip)$/i;
 const densitySuffix = /@(\d+(?:\.\d+)?)x$/;
 function rasterDensity(file) {
   return Number(densitySuffix.exec(basename(file, extname(file)))?.[1]) || 1;
@@ -139,6 +143,56 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     if (!existsSync(output) || !readFileSync(output).equals(raster)) write(output, raster);
     recordAsset(generatedDirectory, { name, source, width, height });
     return { uri: `pkg:/images/${name}`, width, height };
+  }
+  function unsupportedAsset(source, type, image) {
+    write(
+      resolve(metadataDirectory, sha(source).slice(0, 24) + ".unsupported"),
+      JSON.stringify({ source, type, image }),
+    );
+  }
+  function assetWarnings(used) {
+    if (!existsSync(metadataDirectory)) return [];
+    const formats = new Map();
+    for (const name of readdirSync(metadataDirectory).sort()) {
+      if (!name.endsWith(".unsupported")) continue;
+      const { source, type, image } = JSON.parse(readFileSync(resolve(metadataDirectory, name)));
+      if (used && !used.has(source)) continue;
+      formats.set(type, image);
+    }
+    return [...formats]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(
+        ([type, image]) =>
+          `Roku cannot display or load some .${type} assets. Using ${image ? "transparent images" : "unavailable asset descriptors"} instead.`,
+      );
+  }
+  async function packageImportedAsset(file, source, width, height) {
+    const extension = extname(file).slice(1).toLowerCase();
+    if (rasterExtension.test(file)) return packageImage(readFileSync(file), source, extension);
+    const image = extraImageExtension.test(file);
+    if (image) {
+      const content = readFileSync(file);
+      const input = extension === "xml" ? androidDrawableSvg(content) : content;
+      // SVG files may reference external resources. Only rasterize the SVG generated above.
+      if (input && extension !== "svg") {
+        try {
+          const raster = rasterTool()(input);
+          if (((await raster.metadata()).pages ?? 1) === 1)
+            return await packageImage(await raster.png().toBuffer(), source, "png");
+        } catch {
+          // The file is a valid import even when the installed decoder cannot display it.
+        }
+      }
+    }
+    unsupportedAsset(source, extension, image);
+    if (!image) return { uri: "", type: extension };
+    const transparent = await rasterTool()({
+      create: { width: 1, height: 1, channels: 4, background: "#00000000" },
+    })
+      .png()
+      .toBuffer();
+    const placeholder = await packageImage(transparent, source, "png");
+    return { ...placeholder, width: width ?? 1, height: height ?? 1 };
   }
   async function prepareEmbeddedSource(path, original, { inline = false } = {}) {
     if (resolve(root, path).startsWith(resolve(generatedDirectory, "embedded-images") + sep))
@@ -277,7 +331,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     );
     write(
       registry,
-      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(source?.type==="wav"&&/^pkg:\\/sounds\\/asset-[a-f0-9]{24}\\.wav$/.test(source.uri))return source;if(source?.type==="mp3"&&/^pkg:[/]audio[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp3$/.test(source.uri))return source;if(source?.type==="mp4"&&/^pkg:[/]videos[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp4$/.test(source.uri))return source;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
+      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(source?.type==="wav"&&/^pkg:\\/sounds\\/asset-[a-f0-9]{24}\\.wav$/.test(source.uri))return source;if(source?.type==="mp3"&&/^pkg:[/]audio[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp3$/.test(source.uri))return source;if(source?.type==="mp4"&&/^pkg:[/]videos[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp4$/.test(source.uri))return source;if(source?.uri===""&&typeof source.type==="string")return source;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
     );
     return { assetPlugins: [plugin], assetRegistryPath: registry };
   }
@@ -327,7 +381,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (args.importer.startsWith(embedded) && args.path === "react-native-roku/image")
             return { path: createRequire(resolve(root, "package.json")).resolve(args.path) };
         });
-        builder.onResolve({ filter: rasterExtension }, async (args) => {
+        builder.onResolve({ filter: importAssetExtension }, async (args) => {
           if (!args.importer) return undefined;
           if (args.path.startsWith(".") || isAbsolute(args.path)) {
             const file = resolve(args.resolveDir, args.path);
@@ -361,12 +415,9 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
             packageMedia(path, path.split(".").at(-1).toLowerCase(), root, generatedDirectory),
           ),
         }));
-        builder.onLoad({ filter: rasterExtension }, async ({ path }) => {
-          const source = await packageImage(
-            readFileSync(path),
-            slash(relative(sourceRoot, path)),
-            path.split(".").at(-1),
-          );
+        builder.onLoad({ filter: importAssetExtension }, async ({ path }) => {
+          const source = await packageImportedAsset(path, slash(relative(sourceRoot, path)));
+          if ("type" in source) return { loader: "json", contents: JSON.stringify(source) };
           const density = rasterDensity(path);
           return {
             loader: "json",
@@ -392,6 +443,8 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
   }
   return {
     packageImage,
+    packageImportedAsset,
+    assetWarnings,
     prepareEmbeddedSource,
     inventory,
     restoreMetroAssets,
@@ -433,16 +486,20 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
     new Set(data.scales).size !== data.scales.length
   )
     throw Error("Review the Metro raster descriptor");
+  if (data.files.some((file) => extname(file).slice(1).toLowerCase() !== type))
+    throw Error(`Unsupported Roku raster asset: ${data.files[0]}`);
   const selected = pickDensity(
     data.scales.map((scale, index) => ({ scale, path: data.files[index] })),
     normalized.scale,
   );
   const compiler = exports.createRokuImageAssets(normalized);
-  const source = await compiler.packageImage(
-    readFileSync(selected.path),
-    slash(relative(normalized.root, data.files[0])),
-    data.type,
+  const source = await compiler.packageImportedAsset(
+    selected.path,
+    slash(relative(normalized.root, selected.path)),
+    data.width === undefined ? undefined : data.width * selected.scale,
+    data.height === undefined ? undefined : data.height * selected.scale,
   );
+  if ("type" in source) return { ...data, rokuSource: source };
   const width = data.width ?? source.width / selected.scale;
   const height = data.height ?? source.height / selected.scale;
   if (
