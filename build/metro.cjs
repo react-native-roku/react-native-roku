@@ -28,6 +28,7 @@ const {
   installedVideoEntry,
   preferredEntryFile,
   preferredConditions,
+  queryContextFromApp,
 } = require("./packageResolution.mjs");
 const {
   isPromisePolyfill,
@@ -116,6 +117,12 @@ exports.withRoku = function withRoku(
               type: "sourceFile",
               filePath: resolveReact(name),
             };
+          if (queryContextFromApp(name, dirname(context.originModulePath), root))
+            return resolveFor(
+              { ...context, originModulePath: resolve(root, "package.json") },
+              name,
+              platform,
+            );
           const privateAdapter = name.startsWith("react-native/") && resolvePrivateImport(name);
           if (privateAdapter) return { type: "sourceFile", filePath: privateAdapter };
           if (name.startsWith("react-native/") || name.startsWith("@roku-sdk/"))

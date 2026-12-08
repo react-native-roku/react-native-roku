@@ -134,6 +134,21 @@ export function findPackage(name, directory) {
   }
 }
 
+/** A workspace may have separate copies of TanStack Query for each React peer,
+ * although Roku uses the same React renderer throughout a bundle. Its hooks
+ * and provider must use the same copy of a given Query version. */
+export function queryContextFromApp(specifier, directory, root) {
+  if (specifier !== "@tanstack/react-query" || !directory) return false;
+  const app = findPackage(specifier, root);
+  const dependency = findPackage(specifier, directory);
+  return Boolean(
+    app?.manifest.version &&
+    dependency?.manifest.version === app.manifest.version &&
+    dependency.directory !== app.directory &&
+    Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react"),
+  );
+}
+
 const versionManifests = new Set([
   "expo/package.json",
   "expo-router/package.json",
