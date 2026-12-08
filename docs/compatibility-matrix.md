@@ -15,7 +15,7 @@ A library's status is read from the mix of its APIs: **works** when every API is
 A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.
 
 - [React Native exports](#react-native-exports): 102 (4 supported, 83 partial, 13 no-op, 2 unsupported)
-- [Libraries](#libraries): 65
+- [Libraries](#libraries): 66
 
 ## React Native exports
 
@@ -1027,6 +1027,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 - Tests: [expoRouterApi.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterApi.test.ts), [expoRouterSubpaths.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterSubpaths.test.ts), [reactNavigationFacade.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/reactNavigationFacade.test.ts), [stackPopActions.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/stackPopActions.test.ts)
 - Partial APIs (29): `Background`, `CommonActions`, `DarkTheme`, `DefaultTheme`, `Link`, `NavigationContainer`, `NavigationIndependentTree`, `PlatformPressable`, `StackActions`, `TabActions`, `Text`, `ThemeProvider`, `createNavigationContainerRef`, `useBuildAction`, `useBuildHref`, `useFocusEffect`, `useHeaderHeight`, `useIsFocused`, `useLinkBuilder`, `useLinkProps`, `useLinkTo`, `useLocale`, `useNavigation`, `useNavigationContainerRef`, `useNavigationState`, `useRoute`, `useRoutePath`, `useScrollToTop`, `useTheme`
 - Unsupported APIs (58): `Assets`, `Badge`, `BaseNavigationContainer`, `BaseRouter`, `Button`, `CurrentRenderContext`, `DrawerActions`, `DrawerRouter`, `Header`, `HeaderBackButton`, `HeaderBackContext`, `HeaderBackground`, `HeaderButton`, `HeaderHeightContext`, `HeaderShownContext`, `HeaderTitle`, `Label`, `Lazy`, `LinkingContext`, `LocaleDirContext`, `MissingIcon`, `NavigationContainerRefContext`, `NavigationContext`, `NavigationHelpersContext`, `NavigationMetaContext`, `NavigationProvider`, `NavigationRouteContext`, `PreventRemoveContext`, `PreventRemoveProvider`, `PrivateValueStore`, `ResourceSavingView`, `SafeAreaProviderCompat`, `Screen`, `ServerContainer`, `StackRouter`, `TabRouter`, `ThemeContext`, `UNSTABLE_UnhandledLinkingContext`, `createComponentForStaticNavigation`, `createNavigatorFactory`, `createPathConfigForStaticNavigation`, `createStaticNavigation`, `findFocusedRoute`, `getActionFromState`, `getDefaultHeaderHeight`, `getDefaultSidebarWidth`, `getFocusedRouteNameFromRoute`, `getHeaderTitle`, `getLabel`, `getPathFromState`, `getStateFromPath`, `useFrameSize`, `useNavigationBuilder`, `useNavigationIndependentTree`, `usePreventRemove`, `usePreventRemoveContext`, `useStateForPath`, `validatePathConfig`. Using one throws an error that says what to use on Roku.
+
+### `expo-router/ui` 57.0.12
+
+- Status: **works, with limits** (3 supported, 14 partial)
+- On a Roku: pending; host tests only.
+- Custom headless tabs preserve children and warn once per fallback. TabSlot draws nothing and the tab hooks return idle state. Use expo-router Tabs or NativeTabs for tab navigation.
+- Tests: [subpathAdapters.test.mjs](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/subpathAdapters.test.mjs), [expoRouterUI.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/navigation/expoRouterUI.test.ts)
+- Supported APIs (3): `isTabList`, `isTabSlot`, `isTabTrigger`
+- Partial APIs (14): `TabContext`, `TabList`, `TabSlot`, `TabTrigger`, `TabTriggerMapContext`, `Tabs`, `TabsDescriptorsContext`, `TabsNavigatorContext`, `TabsStateContext`, `defaultTabsSlotRender`, `useTabSlot`, `useTabTrigger`, `useTabsWithChildren`, `useTabsWithTriggers`
 
 ### `expo-router/unstable-native-tabs` 57.0.12
 

@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 24 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 25 of 66 covered libraries work, most with limits. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -58,7 +58,7 @@ unclassified █░░░░░░░░░░░░░░░░░░░    1  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 405 of 409 classified.
 
-**Libraries: 65** (26 verified on a Roku, 39 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 66** (26 verified on a Roku, 40 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -91,6 +91,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 405 o
 | `expo-router/head`                                        | 4.0.17  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/native-tabs`                                 | 58.0.34 | partly unavailable | 6 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
 | `expo-router/react-navigation`                            | 57.0.12 | partly unavailable | 29 partial, 58 unsupported                       | pending (host tests only)                                                                                                            |
+| `expo-router/ui`                                          | 57.0.12 | works, with limits | 3 supported, 14 partial                          | pending (host tests only)                                                                                                            |
 | `expo-router/unstable-native-tabs`                        | 57.0.12 | partly unavailable | 6 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
 | `expo-secure-store`                                       | 57.0.4  | partly unavailable | 10 partial, 4 unsupported                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-splash-screen`                                      | 57.0.6  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |

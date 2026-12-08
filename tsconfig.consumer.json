@@ -65,6 +65,7 @@
       "expo-router/head": ["./dist/types/navigation/expoRouterHead.d.ts"],
       "expo-router/react-navigation": ["./dist/types/navigation/expoRouterReactNavigation.d.ts"],
       "expo-router/native-tabs": ["./dist/types/navigation/expoRouterNativeTabs.d.ts"],
+      "expo-router/ui": ["./dist/types/navigation/expoRouterUI.d.ts"],
       "expo-router/unstable-native-tabs": ["./dist/types/navigation/expoRouterNativeTabs.d.ts"],
       "react-native-keyevent": ["./dist/types/react-native/keyEvent.d.ts"],
       "react-native-gesture-handler/ReanimatedSwipeable": [

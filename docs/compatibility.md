@@ -1894,6 +1894,11 @@ jump to, and actions made from a path (`useLinkBuilder().buildAction`).
 `expo-router` itself also exports the themes, `useRoute`, `useRoutePath`,
 `useScrollToTop`, and the tab primitives `Label`, `Icon`, `Badge` and `VectorIcon`.
 
+`expo-router/ui` imports resolve when an app shares its headless tabs code.
+`Tabs`, `TabList` and `TabTrigger` draw their children. `TabSlot` draws nothing,
+and the hooks return idle state. Custom tab navigation logs a development
+warning. Use `Tabs` from `expo-router` or `NativeTabs` for Roku navigation.
+
 `expo-router/native-tabs` and `expo-router/unstable-native-tabs` draw `NativeTabs`
 through this package's `Tabs`.
 A `NativeTabs.Trigger` names a route; its `Label` gives the text, its `Icon` an image

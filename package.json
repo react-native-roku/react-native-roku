@@ -290,6 +290,10 @@
       "types": "./dist/types/navigation/expoRouterNativeTabs.d.ts",
       "default": "./src/navigation/expoRouterNativeTabs.ts"
     },
+    "./expo-router-ui": {
+      "types": "./dist/types/navigation/expoRouterUI.d.ts",
+      "default": "./src/navigation/expoRouterUI.ts"
+    },
     "./keyevent": {
       "types": "./dist/types/react-native/keyEvent.d.ts",
       "default": "./src/react-native/keyEvent.ts"
