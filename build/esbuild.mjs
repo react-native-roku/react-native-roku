@@ -49,6 +49,7 @@ import {
   browserRemap,
   installedVersionManifest,
   installedVideoEntry,
+  metroQueryContextChoice,
   preferredEntryFile,
   queryContextFromApp,
   rokuConditions,
@@ -75,6 +76,7 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const resolveReact = reactResolver(root);
+  const appChoosesQueryContext = metroQueryContextChoice(root, require);
   const dotenvNames = appDotenvImports(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
@@ -300,7 +302,11 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: resolveReact(args.path) };
-        if (queryContextFromApp(args.path, args.resolveDir, root)) {
+        if (
+          queryContextFromApp(args.path, args.resolveDir, root, () =>
+            appChoosesQueryContext(args.path, args.importer),
+          )
+        ) {
           const result = await builder.resolve(args.path, {
             kind: args.kind,
             resolveDir: root,
