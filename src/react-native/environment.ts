@@ -47,7 +47,10 @@ interface Environment {
   readonly platformVersion?: string | number;
   readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
-  readonly text?: { hasFont?(family: string): boolean };
+  readonly text?: {
+    hasFont?(family: string): boolean;
+    registerPackagedFont?(family: string, face: string): void;
+  };
 }
 const bindings: Environment[] = [],
   listeners = new Set<(event: { window: ScaledSize; screen: ScaledSize }) => void>();
@@ -217,6 +220,10 @@ export function nativeEmulatorStatus(): boolean | undefined {
  */
 export function nativeFontPackaged(family: string): boolean | undefined {
   return bindings[bindings.length - 1]?.text?.hasFont?.(family);
+}
+
+export function nativeRegisterPackagedFont(family: string, face: string): void {
+  bindings[bindings.length - 1]?.text?.registerPackagedFont?.(family, face);
 }
 
 /** The device's IANA time zone, or undefined before a root mounts or the device reports it. */

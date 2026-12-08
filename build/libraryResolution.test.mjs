@@ -761,7 +761,15 @@ export default function App() { return <><Ionicons name="home" /><Feather name="
   const result = await prepareRokuProject(root);
   // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
   // Feather's family is already named in roku.config.json, which wins.
-  assert.deepEqual(Object.keys(result.fonts.assets).sort(), ["Mine", "feather", "ionicons"]);
+  const importedIonicons =
+    "rnr-font:node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf";
+  assert.deepEqual(Object.keys(result.fonts.assets).sort(), [
+    "Mine",
+    "feather",
+    "ionicons",
+    importedIonicons,
+  ]);
+  assert.equal(result.fonts.assets[importedIonicons], result.fonts.assets.ionicons);
   assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
   assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
   const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");

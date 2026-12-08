@@ -35,7 +35,7 @@ test("warns about requested fonts that roku.config.json does not package", () =>
     mkdirSync(join(root, "node_modules/lib"), { recursive: true });
     writeFileSync(
       join(root, "src/App.tsx"),
-      `import { useFonts } from "expo-font";\nuseFonts({ Inter: require("../assets/Inter.ttf"), SpaceMono: require("../assets/fonts/SpaceMono.ttf") });`,
+      `import { useFonts } from "expo-font";\nuseFonts({ Inter: require("../assets/Inter.ttf"), SpaceMono: require("../assets/fonts/SpaceMono.ttf"), ImportedFace });`,
     );
     writeFileSync(
       join(root, "node_modules/lib/index.js"),
@@ -47,7 +47,7 @@ test("warns about requested fonts that roku.config.json does not package", () =>
       families: { Inter: { normal: { 400: "InterRegular" } } },
     });
     assert.deepEqual(warnings, [
-      'src/App.tsx asks expo-font for "SpaceMono", which roku.config.json "fonts" does not package, so it fails on the device. Add it: {"fonts": {"assets": {"SpaceMono": "./assets/fonts/SpaceMono.ttf"}}}.',
+      'src/App.tsx asks expo-font for "SpaceMono", which roku.config.json "fonts" does not package, so it draws in the default font. Add it: {"fonts": {"assets": {"SpaceMono": "./assets/fonts/SpaceMono.ttf"}}}.',
     ]);
     assert.deepEqual(fontRequestWarnings(undefined, root, {}), []);
   } finally {

@@ -34,6 +34,29 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+test("packages bundled fonts used through a computed Expo font map", async (t) => {
+  const root = temporaryRoot(t, "roku-bundled-font-");
+  writeFileSync(resolve(root, "package.json"), '{"name":"bundled-font-fixture"}');
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"FontFixture","entry":"App.tsx"}');
+  mkdirSync(resolve(root, "assets"));
+  const face = resolve(packageRoot, "build/fonts/SourceCodePro-Bold.ttf");
+  cpSync(face, resolve(root, "assets/display.ttf"));
+  cpSync(face, resolve(root, "assets/unused.ttf"));
+  writeFileSync(
+    resolve(root, "App.tsx"),
+    `import { useFonts } from "expo-font";
+import display from "./assets/display.ttf";
+const faces = Object.fromEntries([["WelcomeHeading", display]]);
+export default function App() { return useFonts(faces)[0] ? "Loaded" : null; }`,
+  );
+  ensureAppLinks(root);
+  const result = await prepareRokuProject(root);
+  assert.equal(Object.keys(result.fonts.assets).length, 2);
+  const packaged = result.fonts.assets["rnr-font:assets/display.ttf"];
+  assert.ok(packaged);
+  assert.deepEqual(readFileSync(packaged), readFileSync(face));
+});
+
 test("a project can select planned and a build environment can override it", async (t) => {
   const root = temporaryRoot(t, "roku-engine-");
   const config = resolve(root, "roku.config.json");
