@@ -286,7 +286,34 @@ export function useAnimatedStyle<T extends object>(
   updater: () => T,
   _dependencies?: readonly unknown[],
 ): T {
-  return useReactive(updater);
+  return animatedStyleTarget(useReactive(updater)) as T;
+}
+
+function animatedStyleTarget(value: unknown): unknown {
+  if (isAnimation(value)) {
+    degraded(
+      "C06_ANIMATION_VALUE",
+      "An animation returned from useAnimatedStyle is drawn at its target. Animations assigned to a shared value play normally.",
+      "C06_ANIMATION_VALUE:animated-style",
+    );
+    return isTimingTarget(value);
+  }
+  if (Array.isArray(value)) {
+    const resolved = value.map(animatedStyleTarget);
+    return resolved.some((item, index) => !Object.is(item, value[index])) ? resolved : value;
+  }
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    return value;
+  let resolved: Record<string, unknown> | undefined;
+  for (const [name, item] of Object.entries(value)) {
+    const target = animatedStyleTarget(item);
+    if (!Object.is(item, target)) (resolved ??= { ...value })[name] = target;
+  }
+  return resolved ?? value;
 }
 /** Like `useAnimatedStyle`, for the props of an animated component (`animatedProps`). */
 export function useAnimatedProps<T extends object>(

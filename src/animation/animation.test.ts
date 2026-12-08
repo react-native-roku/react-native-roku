@@ -24,6 +24,36 @@ import { developmentWarnings } from "../host/degrade.fixture";
 
 const warnings = developmentWarnings();
 
+it("draws delayed animation targets written directly in an animated style", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  let resolved: unknown;
+  function AnimatedContent() {
+    resolved = useAnimatedStyle(() => ({
+      width: withDelay(600, withTiming(90, { duration: 400 })),
+      opacity: withTiming(0.75),
+      transform: [{ translateX: withTiming(12) }],
+      height: 20,
+    }));
+    return createElement(View, { style: resolved as { width: number; height: number } });
+  }
+  try {
+    root.render(createElement(AnimatedContent));
+    await root.whenCommitted();
+    expect(resolved).toEqual({
+      width: 90,
+      opacity: 0.75,
+      transform: [{ translateX: 12 }],
+      height: 20,
+    });
+  } finally {
+    root.unmount();
+  }
+});
+
 class Clock implements AnimationClock {
   time = 0;
   sequence = 0;
