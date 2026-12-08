@@ -593,6 +593,29 @@
     "declarations": "expo-router/head.d.ts",
     "values": ["default"]
   },
+  "expo-router/ui": {
+    "version": "57.0.12",
+    "declarations": "ui.d.ts",
+    "values": [
+      "TabContext",
+      "TabList",
+      "TabSlot",
+      "TabTrigger",
+      "TabTriggerMapContext",
+      "Tabs",
+      "TabsDescriptorsContext",
+      "TabsNavigatorContext",
+      "TabsStateContext",
+      "defaultTabsSlotRender",
+      "isTabList",
+      "isTabSlot",
+      "isTabTrigger",
+      "useTabSlot",
+      "useTabTrigger",
+      "useTabsWithChildren",
+      "useTabsWithTriggers"
+    ]
+  },
   "expo-router/native-tabs": {
     "version": "58.0.34",
     "declarations": "expo-router/build/native-tabs/index.d.ts",

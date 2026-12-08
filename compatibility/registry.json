@@ -557,6 +557,10 @@
       ],
       "scope": "Route files read the containing navigator and nested state. Screen and container dispatch handle targeted stack pops and retained named destinations. NativeTabs renders triggers and delivers tab presses. Host regressions cover state, events and action handling."
     },
+    "expo-router-ui-fallback": {
+      "tests": ["build/subpathAdapters.test.mjs", "src/navigation/expoRouterUI.test.ts"],
+      "scope": "The public expo-router/ui subpath links. Tabs, TabList and TabTrigger preserve children, and TabSlot and the hooks expose idle tab state."
+    },
     "react-native-keyevent-subset": {
       "tests": ["src/react-native/keyEvent.test.ts"],
       "scope": "Key down, key up and repeat events made from the Roku remote's key events with Android key codes; one listener per kind, replaced and removed as the library does; keys are never consumed. Host tests; no device run."
@@ -18559,6 +18563,118 @@
         "VectorIcon": {
           "members": [],
           "props": ["color", "family", "name", "size"],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/ui": {
+      "adapter": "react-native-roku/expo-router-ui",
+      "source": "src/navigation/expoRouterUI.ts",
+      "version": "57.0.12",
+      "limitations": "Custom headless tabs preserve children and warn once per fallback. TabSlot draws nothing and the tab hooks return idle state. Use expo-router Tabs or NativeTabs for tab navigation.",
+      "contracts": ["expo-router-ui-fallback"],
+      "device": "pending",
+      "exports": {
+        "defaultTabsSlotRender": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "isTabList": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "isTabSlot": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "isTabTrigger": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "supported"
+        },
+        "TabContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TabList": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "Tabs": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "TabsDescriptorsContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TabSlot": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "TabsNavigatorContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TabsStateContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "TabTrigger": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "TabTriggerMapContext": {
+          "members": ["Consumer", "Provider"],
+          "props": ["children", "value"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTabSlot": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTabsWithChildren": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTabsWithTriggers": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "useTabTrigger": {
+          "members": [],
+          "props": [],
           "openProps": false,
           "status": "partial"
         }
