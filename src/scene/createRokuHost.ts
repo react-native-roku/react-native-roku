@@ -42,6 +42,7 @@ import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
+import { installRokuDateFormatting } from "../services/dateLocaleRuntime";
 
 export type {
   RokuHostOptions,
@@ -139,6 +140,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   let application: MountedRokuApplication | undefined,
     disposed = false,
     disposal: Promise<void> | undefined;
+  let releaseDateFormatting: (() => void) | undefined;
   let text: SdkTextMetrics | undefined, textRaster: TextRasterCache | undefined;
   const report = (error: unknown, phase: RokuHostPhase) => {
     const value = error instanceof Error ? error : Error(String(error));
@@ -272,6 +274,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       } catch (error) {
         failures.push(error);
       }
+      attempt(() => releaseDateFormatting?.());
       // Closing sockets can wait up to 1.5 s for the native task to answer. Start
       // it, but retire the other native tasks before waiting: when the channel is
       // exiting, the scene may be gone before a later step gets to run.
@@ -349,6 +352,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
+        releaseDateFormatting = installRokuDateFormatting(() => system.getSnapshot().timeZone);
         if (displayScale === undefined)
           warnOnce(
             "text-display-resolution",

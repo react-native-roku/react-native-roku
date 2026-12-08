@@ -482,6 +482,43 @@ it("keeps the SDK host running when Audio Guide cannot speak", async () => {
   }
   expect(state.error).not.toHaveBeenCalled();
 });
+
+it("formats locale dates and times when firmware supplies unimplemented Date methods", async () => {
+  const stub = () => "dateFormat not implemented";
+  const native = Intl.DateTimeFormat;
+  const dateString = vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(stub);
+  const timeString = vi.spyOn(Date.prototype, "toLocaleTimeString").mockImplementation(stub);
+  const combined = vi.spyOn(Date.prototype, "toLocaleString").mockImplementation(stub);
+  try {
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+    const guideDate = new Date("2026-12-08T15:05:06Z");
+    expect(
+      guideDate.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }),
+    ).toBe("Dec 8");
+    expect(guideDate.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })).toBe(
+      "Tuesday",
+    );
+    expect(
+      guideDate.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }),
+    ).toMatch(/^3:05\sPM$/);
+    expect(guideDate.toLocaleString("en-US", { year: "numeric", timeZone: "UTC" })).toBe("2026");
+    expect(new Date(NaN).toLocaleDateString()).toBe("Invalid Date");
+    expect(Intl.DateTimeFormat).toBe(native);
+    sdk.cleanups[0]();
+    await vi.waitFor(() =>
+      expect(guideDate.toLocaleDateString()).toBe("dateFormat not implemented"),
+    );
+  } finally {
+    dateString.mockRestore();
+    timeString.mockRestore();
+    combined.mockRestore();
+  }
+});
 it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
   // An Expo app calls preventAutoHideAsync while its modules load, then
   // hideAsync once its fonts or data are ready.
