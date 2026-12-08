@@ -26,6 +26,7 @@ import {
   generateSdkEntry,
   prepareRokuProject,
   createRokuSdkConfiguration,
+  buildRokuPreview,
   resolveProjectFont,
 } from "./project.mjs";
 /** Creates a temporary project root that is removed when the test finishes. */
@@ -221,6 +222,28 @@ test("color defaults set the SDK scene, splash, and unset text colors as a pair"
     assert.throws(() => readRokuConfig(root), /"colorDefaults" must be "light" or "dark"/);
   }
 });
+test("the browser preview starts with the same unknown color scheme as Roku", async (t) => {
+  const root = temporaryRoot(t, "roku-preview-appearance-");
+  writeFileSync(resolve(root, "package.json"), '{"name":"preview-appearance"}');
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    '{"name":"Appearance","entry":"App.tsx","colorDefaults":"light"}',
+  );
+  writeFileSync(
+    resolve(root, "App.tsx"),
+    'import {Text,useColorScheme} from "react-native"; export default function App() {return <Text>{String(useColorScheme())}</Text>;}',
+  );
+  ensureAppLinks(root);
+  const output = await buildRokuPreview(root);
+  const map = JSON.parse(readFileSync(resolve(output, "preview.js.map"), "utf8"));
+  const script =
+    map.sourcesContent[map.sources.findIndex((file) => file.endsWith("roku-preview-entry.ts"))];
+  assert.equal(typeof script, "string");
+  const previewState = /system\s*=\s*new NativeSystemState\w*\((\{[^}]+\})\)/.exec(script);
+  assert.ok(previewState, "the preview initializes a system state");
+  assert.doesNotMatch(previewState[1], /colorScheme:\s*['"](?:dark|light)['"]/);
+});
+
 test("text fidelity defaults to exact and reaches the SDK in custom channels", async (t) => {
   const root = temporaryRoot(t, "roku-text-fidelity-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
