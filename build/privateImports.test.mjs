@@ -177,3 +177,36 @@ test("the React Native welcome screen can call its browser helper on Roku", asyn
     resolvePrivateImport(name),
   );
 });
+
+test("both bundlers provide the legacy New App Screen color palette", async () => {
+  const specifier = "react-native/Libraries/NewAppScreen";
+  const result = await build({
+    stdin: {
+      contents: `export { Colors } from ${JSON.stringify(specifier)};`,
+      resolveDir: packageRoot,
+    },
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    plugins: [rokuPlugin({ root: packageRoot })],
+    logLevel: "silent",
+  });
+  const output = result.outputFiles[0].text;
+  const { Colors } = await import(
+    "data:text/javascript;base64," + Buffer.from(output).toString("base64")
+  );
+  assert.deepEqual(Colors, {
+    primary: "#1292B4",
+    white: "#FFF",
+    lighter: "#F3F3F3",
+    light: "#DAE1E7",
+    dark: "#444",
+    black: "#000",
+  });
+  const metro = withRoku({ projectRoot: packageRoot }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: packageRoot + "/entry.ts" }, specifier, "roku").filePath,
+    resolvePrivateImport(specifier),
+  );
+});
