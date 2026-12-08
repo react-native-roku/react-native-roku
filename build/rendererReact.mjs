@@ -15,8 +15,5 @@ export function reactResolver(root) {
     // readRokuConfig owns malformed configuration diagnostics. Metro also serves non-Roku targets.
   }
   const { bundled } = appReactSelection(root, renderer);
-  return (name) =>
-    bundled
-      ? runtime.resolve("rnr-renderer-react" + name.slice("react".length))
-      : app.resolve(name);
+  return (name) => (bundled ? runtime.resolve(name) : app.resolve(name));
 }

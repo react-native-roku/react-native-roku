@@ -53,7 +53,7 @@ test("both Roku bundlers use one selected React for the app, nested packages and
       runtime,
     );
     assert.deepEqual(module.exports, [
-      enabled ? runtime("rnr-renderer-react").version : "app",
+      enabled ? runtime("react").version : "app",
       true,
       true,
       "function",
@@ -65,9 +65,7 @@ test("both Roku bundlers use one selected React for the app, nested packages and
       },
     });
     for (const name of ["react", "react/jsx-runtime", "react/jsx-dev-runtime"]) {
-      const expected = enabled
-        ? runtime.resolve(name.replace(/^react/, "rnr-renderer-react"))
-        : app.resolve(name);
+      const expected = enabled ? runtime.resolve(name) : app.resolve(name);
       for (const file of [entry, join(dependency, "index.js"), runtime.resolve("react-reconciler")])
         assert.equal(
           metro.resolver.resolveRequest({ originModulePath: file }, name, "roku").filePath,

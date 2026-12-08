@@ -223,9 +223,11 @@ every esbuild build runs the React Compiler on the application's source; take a
 new compiler version only after rebuilding and re-measuring the shelf fixture
 with `reactCompiler` on and off.
 Dependencies, development dependencies and the app template use exact
-versions. React's peer range covers the supported 19.2 minor, and the esbuild range
-starts at the tested version. `doctor` checks both ranges against the installed
-versions. Package checks also verify that development uses the exact cohort.
+versions. React, the reconciler and Scheduler are renderer dependencies. When
+an app already has React in the tested minor, the Roku bundler uses the app's
+instance. For an app on another React minor, Roku uses the renderer's React and
+reports the switch in `doctor` and `build`. The optional esbuild peer range
+starts at the tested version. Package checks verify the exact renderer cohort.
 
 ## Versions and releases
 

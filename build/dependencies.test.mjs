@@ -29,15 +29,13 @@ test("reviewed ranges accept compatible versions only", () => {
     assert.equal(acceptsVersion(range, version), expected, `${range} ${version}`);
 });
 
-test("peers accept the React minor and compatible esbuild patches and runtime types stay dev-only", () => {
+test("the renderer owns its React and the esbuild peer accepts compatible patches", () => {
   const { dependencies, devDependencies, peerDependencies, peerDependenciesMeta } = manifest();
   assert.deepEqual(peerDependencies, {
     esbuild: `^${toolchain.packages.esbuild}`,
-    react: "~19.3.0",
   });
   assert.equal(peerDependenciesMeta.esbuild.optional, true);
-  assert.equal(devDependencies.react, toolchain.packages.react);
-  assert.equal(dependencies["rnr-renderer-react"], `npm:react@${toolchain.packages.react}`);
+  assert.equal(dependencies.react, toolchain.packages.react);
   assert.equal(devDependencies.esbuild, toolchain.packages.esbuild);
   assert.equal(dependencies["@types/react-reconciler"], undefined);
   assert.ok(devDependencies["@types/react-reconciler"]);
@@ -65,17 +63,17 @@ test("cohort checks reject unanchored peers and untested development versions", 
   );
   assert.ok(
     check((value) => {
-      value.peerDependencies.react = ">=19";
-    }).some((failure) => failure.startsWith("Anchor peer range react")),
+      value.peerDependencies.react = "~19.3.0";
+    }).some((failure) => failure.includes("without a React peer")),
   );
   assert.ok(
     check((value) => {
-      value.peerDependencies.react = "~19.2.7";
-    }).some((failure) => failure.startsWith("Anchor peer range react")),
+      value.peerDependencies.esbuild = ">=0.28.1";
+    }).some((failure) => failure.startsWith("Anchor peer range esbuild")),
   );
   assert.ok(
     check((value) => {
-      value.devDependencies.react = "19.2.9";
+      value.dependencies.react = "19.2.9";
     }).some((failure) => failure.includes("react")),
   );
   assert.ok(
@@ -88,7 +86,8 @@ test("cohort checks reject unanchored peers and untested development versions", 
 test("React selection keeps compatible patches and honors both explicit overrides", () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-react-version-"));
   try {
-    assert.deepEqual(appReactSelection(root), { bundled: false, warning: null });
+    assert.deepEqual(appReactSelection(root), { bundled: true, warning: null });
+    assert.deepEqual(appReactSelection(root, false), { bundled: false, warning: null });
     const directory = resolve(root, "node_modules/react");
     mkdirSync(directory, { recursive: true });
     const set = (version) =>
