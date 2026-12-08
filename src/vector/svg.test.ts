@@ -232,6 +232,56 @@ describe("vector adapters", () => {
     });
     root.unmount();
   });
+  it("draws an open path with the SVG root's currentColor stroke", async () => {
+    const scene = new RecordingSceneGraph();
+    const acquirePixels = vi.fn(async (request) => ({
+      image: {
+        uri: "fixture:/outline.png",
+        width: request.width,
+        height: request.height,
+        inset: 0,
+      },
+      release() {},
+    }));
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 800, height: 600 },
+      textRaster: {
+        acquire: async () => {
+          throw Error("Unexpected text raster");
+        },
+        acquirePixels,
+        dispose() {},
+      },
+    });
+    try {
+      root.render(
+        createElement(
+          Svg,
+          {
+            width: 24,
+            height: 24,
+            viewBox: "0 0 24 24",
+            color: "#1943c2",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: 2,
+          },
+          createElement(Path, { d: "M5 12H19M12 19V5" }),
+        ),
+      );
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(acquirePixels).toHaveBeenCalledTimes(1));
+      const rgba = acquirePixels.mock.calls[0][0].pixels();
+      const pixel = (x: number, y: number) => [
+        ...rgba.subarray((y * 24 + x) * 4, (y * 24 + x) * 4 + 4),
+      ];
+      expect(pixel(12, 12)).toEqual([25, 67, 194, 255]);
+      expect(pixel(8, 8)).toEqual([0, 0, 0, 0]);
+    } finally {
+      root.unmount();
+    }
+  });
   it("keeps white QR modules between adjacent butt-capped runs", async () => {
     const scene = new RecordingSceneGraph();
     const acquirePixels = vi.fn(async (request) => ({

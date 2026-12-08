@@ -40,6 +40,9 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
       ...attributes,
       opacity: number(inherited.opacity, 1) * number(attributes.opacity, 1),
     };
+    if (props.color === "currentColor") props.color = inherited.color;
+    const paintColor = (value: unknown) =>
+      String(value === "currentColor" ? (props.color ?? "black") : value);
     if (tag === "g") {
       const parent = { ...props };
       delete parent.children;
@@ -48,7 +51,13 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
     if (tag === "text") {
       if (typeof attributes.children !== "string" && typeof attributes.children !== "number")
         return skipped(tag, "text with anything but a plain string is not drawn", "C09_SVG_TEXT");
-      return [{ kind: "text", props, text: String(attributes.children) }];
+      return [
+        {
+          kind: "text",
+          props: { ...props, fill: paintColor(props.fill ?? "black") },
+          text: String(attributes.children),
+        },
+      ];
     }
     let paths: Point[][];
     if (tag === "path") {
@@ -105,8 +114,8 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
         kind: "paint",
         paint: {
           paths,
-          fill: String(props.fill ?? "black"),
-          stroke: props.stroke === undefined ? undefined : String(props.stroke),
+          fill: paintColor(props.fill ?? "black"),
+          stroke: props.stroke === undefined ? undefined : paintColor(props.stroke),
           strokeWidth: number(props.strokeWidth, 1),
           strokeLinecap: props.strokeLinecap === "butt" ? "butt" : undefined,
           opacity: number(props.opacity, 1),
@@ -185,14 +194,16 @@ export function DynamicSvg({
   box: readonly number[];
 }) {
   const [size, setSize] = useState<{ width: number; height: number }>();
+  const color = props.color ?? element.style.color;
   const commands = useMemo(
     () =>
       drawings(children, {
+        color,
         fill: props.fill ?? "black",
         stroke: props.stroke,
         strokeWidth: props.strokeWidth,
       }),
-    [children, props.fill, props.stroke, props.strokeWidth],
+    [children, color, props.fill, props.stroke, props.strokeWidth],
   );
   const layers: Array<readonly VectorPaint[] | Extract<Draw, { kind: "text" }>> = [];
   for (const command of commands) {
