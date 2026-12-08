@@ -497,6 +497,44 @@ it("includes both ascent and descent in an auto-height baseline row", () => {
   }
 });
 
+it("keeps a single baseline label measured while an adjacent shelf changes", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const row = insert(
+      root,
+      create({ flexDirection: "row", alignItems: "baseline", marginLeft: 8 }),
+    );
+    insert(row, create({}, "Library heading"));
+    insert(row, create({ alignSelf: "center", width: 8, height: 8 }));
+    const shelf = insert(root, create({ width: 120, height: 64 }));
+    verify("layout with one baseline participant");
+    const initialBaselineSolves = engine.baselineSolves;
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    style(shelf, { width: 130, height: 64 });
+    verify("adjacent shelf changes");
+    const warm = {
+      solves: engine.calculations - solves,
+      baselineSolves: engine.baselineSolves,
+      measurements: engine.measures - measures,
+    };
+
+    const second = insert(row, create({ width: 30, height: 25 }));
+    insert(second, create({}, "B"));
+    verify("second baseline participant needs convergence");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    remove(row, second);
+    engine.destroy(second.node);
+    verify("single baseline participant restored");
+    expect(engine.baselineSolves).toBe(0);
+    expect(initialBaselineSolves).toBe(0);
+    expect(warm).toEqual({ solves: 1, baselineSolves: 0, measurements: 0 });
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("converges a baseline line only in the changed formatting scope", () => {
   const work = [];
   for (const size of [500, 5000]) {

@@ -14,6 +14,38 @@ const indexed = (node: LayoutNode) => !!(node.baseline?.line || node.baseline?.b
 const participates = (style: LayoutStyle) =>
   style.alignSelf === "baseline" && style.position !== "absolute" && style.display !== "none";
 
+// A measured leaf has its baseline at its bottom edge. A line with only that
+// participant and fixed, independently aligned siblings has no separate
+// ascent and descent to converge.
+function hasSingleMeasuredBaseline(node: LayoutNode) {
+  const { alignItems, flexDirection, flexWrap } = node.style;
+  if (
+    alignItems !== "baseline" ||
+    (flexDirection !== "row" && flexDirection !== "row-reverse") ||
+    (flexWrap !== undefined && flexWrap !== "nowrap") ||
+    node.sensitive ||
+    node.sensitiveChildren?.size
+  )
+    return false;
+  let measured = false;
+  for (const child of node.children) {
+    if (child.hidden || child.style.position === "absolute") continue;
+    const alignment = child.style.alignSelf;
+    if (
+      alignment === "center" ||
+      alignment === "flex-start" ||
+      alignment === "flex-end" ||
+      alignment === "stretch"
+    ) {
+      if (!child.fixedSize) return false;
+    } else {
+      if (measured || !child.measure) return false;
+      measured = true;
+    }
+  }
+  return measured;
+}
+
 function connect(parent: LayoutNode | undefined, child: LayoutNode, add: boolean) {
   while (parent) {
     const was = indexed(parent);
@@ -110,7 +142,7 @@ export class BaselineScopes {
   private freshen(node: LayoutNode, reset: boolean) {
     if (node.hidden) return;
     this.visits++;
-    if (node.baseline?.line) this.active.push(node);
+    if (node.baseline?.line && !hasSingleMeasuredBaseline(node)) this.active.push(node);
     this.invalidate(node);
     node.dirty = true;
     // Removing a Yoga child also clears its previous computed layout. This
@@ -132,15 +164,17 @@ export class BaselineScopes {
     for (const scope of this.scopes) if (this.attached(scope, root)) this.collect(scope);
     this.scopes.clear();
     for (const line of this.pending)
-      if (line.baseline?.line && this.attached(line, root)) {
-        let above = line.parent;
-        while (above && !this.pending.has(above)) {
-          above.dirty = true;
-          above = above.parent;
-        }
-        if (!above)
-          this.freshen(line, !!line.rect && (line.sensitive || !!line.sensitiveChildren?.size));
+      if (!line.baseline?.line || !this.attached(line, root) || hasSingleMeasuredBaseline(line))
+        this.pending.delete(line);
+    for (const line of this.pending) {
+      let above = line.parent;
+      while (above && !this.pending.has(above)) {
+        above.dirty = true;
+        above = above.parent;
       }
+      if (!above)
+        this.freshen(line, !!line.rect && (line.sensitive || !!line.sensitiveChildren?.size));
+    }
     this.pending.clear();
   }
   private geometry() {
