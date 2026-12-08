@@ -14,7 +14,7 @@ import {
   createPortableFetch,
   type WebTransport,
 } from "./webRuntime";
-import { createPortableIntl } from "./portableIntl";
+import { createPortableIntl, needsPortableIntl } from "./portableIntl";
 export { createPortableFetch } from "./webRuntime";
 export type { WebTransport, WebRequest, WebResponse, WebRedirectMode } from "./webRuntime";
 
@@ -60,10 +60,14 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
-  const currentIntl = Object.getOwnPropertyDescriptor(target, "Intl")?.value;
+  const currentIntl = target.Intl;
   const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
-  if (target.Intl == null || (leasedIntl !== undefined && currentIntl === leasedIntl))
-    values.Intl = createPortableIntl(timeZone);
+  if (leasedIntl !== undefined && currentIntl === leasedIntl) values.Intl = currentIntl;
+  else if (needsPortableIntl(currentIntl))
+    values.Intl = createPortableIntl(
+      timeZone,
+      currentIntl == null ? undefined : Object(currentIntl),
+    );
   if (
     typeof target.structuredClone !== "function" ||
     target.structuredClone === portableStructuredClone
