@@ -110,6 +110,21 @@ test("workspace query hooks share the app provider across React peer variants of
   assert.equal(sameVersion.exports.current, "app");
   assert.equal(sameVersion.inputs.filter((path) => path.endsWith(`${name}/${main}`)).length, 1);
   await assert.rejects(run({ ...shared, ...workspace("5.102.7") }), /No QueryClient set/);
+  const explicit = await run({
+    ...shared,
+    ...workspace("4.43.0"),
+    "metro.config.cjs": `module.exports = {
+      resolver: {
+        resolveRequest(context, specifier, platform) {
+          const origin = specifier === "${name}"
+            ? require("node:path").join(__dirname, "index.js")
+            : context.originModulePath;
+          return context.resolveRequest({ ...context, originModulePath: origin }, specifier, platform);
+        }
+      }
+    };`,
+  });
+  assert.equal(explicit.exports.current, "app");
 });
 
 test("Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
