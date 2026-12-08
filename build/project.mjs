@@ -3,6 +3,11 @@ import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 export { lowerBlockScoping };
 import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readSync,
   readFileSync,
   writeFileSync,
   mkdirSync,
@@ -51,6 +56,7 @@ import {
 import { fontRequestWarnings } from "./fontRequests.mjs";
 import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
+import { isStandaloneOpenType, readFontTables } from "./openType.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
 import { fontFaceFamily, prepareFontFamilies } from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
@@ -493,7 +499,30 @@ export function readRokuConfig(root = process.cwd()) {
     reactCompiler: value.reactCompiler ?? (value.bundler ?? "esbuild") === "esbuild",
   };
 }
-export function resolveProjectFont(root, specifier) {
+function readExternalProjectFont(path) {
+  let file;
+  try {
+    file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const info = fstatSync(file);
+    if (!info.isFile() || info.size < 12 || info.size > 32 * 1024 * 1024) return null;
+    const signature = Buffer.alloc(4);
+    if (
+      readSync(file, signature, 0, signature.length, 0) !== signature.length ||
+      !isStandaloneOpenType(signature)
+    )
+      return null;
+    const bytes = Buffer.alloc(info.size);
+    if (readSync(file, bytes, 0, bytes.length, 0) !== bytes.length) return null;
+    const tables = readFontTables(bytes);
+    return tables.has("head") && tables.has("maxp") && tables.has("cmap") ? bytes : null;
+  } catch {
+    return null;
+  } finally {
+    if (file !== undefined) closeSync(file);
+  }
+}
+
+export function resolveProjectFont(root, specifier, externalFonts) {
   const refuse = () =>
     new RokuUserError(
       `Font ${JSON.stringify(specifier)} must resolve inside the application or its named font package.`,
@@ -509,7 +538,14 @@ export function resolveProjectFont(root, specifier) {
     const canonical = exists
       ? realpathSync(path)
       : resolve(realpathSync(root), relative(root, path));
-    if (!inside(root, canonical)) throw refuse();
+    if (!inside(root, canonical)) {
+      const bytes = readExternalProjectFont(canonical);
+      if (!bytes)
+        throw new RokuUserError(
+          `Font ${JSON.stringify(specifier)} outside the application must be a valid standalone TrueType or OpenType font.`,
+        );
+      externalFonts?.set(canonical, bytes);
+    }
     return exists ? canonical : path;
   }
   const parts = specifier.split("/");
@@ -648,13 +684,15 @@ export async function prepareRokuProject(
     bitmapLabels: false,
     testChannelStore: compilation.development,
   });
+  const externalFonts = new Map();
   let preparedFonts = prepareRokuFontAssets({
     assets: Object.fromEntries(
       Object.entries(config.fonts.assets).map(([family, specifier]) => [
         family,
-        resolveProjectFont(root, specifier),
+        resolveProjectFont(root, specifier, externalFonts),
       ]),
     ),
+    readSource: (source) => externalFonts.get(source) ?? readFileSync(source),
     // Give the bundled Inter faces the welcome screen's missing character.
     lightbulbFaces: Object.entries(config.fonts.assets)
       .filter(([, specifier]) => /^@expo-google-fonts\/inter\//.test(specifier))

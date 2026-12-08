@@ -1039,8 +1039,8 @@ General limits of the React Native adapter: React Native host subset; native foc
   - `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
   - `WHEN_UNLOCKED`: Accepted as an iOS keychainAccessible value and ignored on Roku.
   - `WHEN_UNLOCKED_THIS_DEVICE_ONLY`: Accepted as an iOS keychainAccessible value and ignored on Roku.
-  - `deleteItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
-  - `getItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
+  - `deleteItemAsync`: Ignores the iOS keychainAccessible option. Removes the item even when requireAuthentication is set.
+  - `getItemAsync`: Ignores the iOS keychainAccessible option. With requireAuthentication, returns null for a missing item and rejects an existing item with C21_SECRET_POLICY.
   - `setItemAsync`: Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.
 
 ### `expo-splash-screen` 57.0.6

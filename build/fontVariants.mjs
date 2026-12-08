@@ -472,6 +472,7 @@ function separateItalicFamilies(faces, families) {
  * a second set (the icon fonts) uses its own `filePrefix`. All sources/derivatives are validated before any font is written. */
 export function prepareRokuFontAssets({
   assets,
+  readSource = readFileSync,
   families,
   variants = [],
   outputDirectory,
@@ -492,7 +493,7 @@ export function prepareRokuFontAssets({
   for (const [index, [family, path]] of Object.entries(assets).entries()) {
     requireValue(family.length > 0 && typeof path === "string", "Use named font file paths");
     const source = resolve(path),
-      original = readFileSync(source),
+      original = readSource(source),
       sourceSha256 = hash(original);
     const bytes = lightbulbFaces.includes(family)
       ? addLightbulbFallback(original, sourceSha256)

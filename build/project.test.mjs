@@ -1571,13 +1571,42 @@ test("production rejects a project with reserved test-store resources", async (t
   );
 });
 
-test("configured font files must resolve within the app unless imported from a package", (t) => {
+test("real fonts outside a workspace app can be packaged through relative, absolute and linked paths", async (t) => {
   const directory = temporaryRoot(t, "roku-font-contained-");
-  const root = resolve(directory, "app");
-  const fixture = resolve(directory, "sample.ttf");
-  mkdirSync(root);
-  writeFileSync(fixture, "synthetic font input");
-  symlinkSync(fixture, resolve(root, "linked.ttf"));
-  for (const specifier of ["../sample.ttf", fixture, "./linked.ttf"])
-    assert.throws(() => resolveProjectFont(root, specifier), /inside the application/);
+  const root = resolve(directory, "apps/tv");
+  const fonts = resolve(directory, "packages/ui/fonts");
+  const brand = resolve(fonts, "Brand.data");
+  const invalid = resolve(fonts, "invalid.ttf");
+  mkdirSync(root, { recursive: true });
+  mkdirSync(fonts, { recursive: true });
+  const bytes = readFileSync(
+    resolve(packageRoot, "node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
+  );
+  writeFileSync(brand, bytes);
+  writeFileSync(invalid, "synthetic font input");
+  symlinkSync(fonts, resolve(root, "linked-fonts"));
+  for (const specifier of [
+    "../../packages/ui/fonts/invalid.ttf",
+    invalid,
+    "./linked-fonts/invalid.ttf",
+  ])
+    assert.throws(() => resolveProjectFont(root, specifier), { name: "RokuUserError" });
+  for (const specifier of [
+    "../../packages/ui/fonts/Brand.data",
+    brand,
+    "./linked-fonts/Brand.data",
+  ])
+    assert.equal(resolveProjectFont(root, specifier), realpathSync(brand));
+
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({
+      name: "FontWorkspace",
+      entry: "App.tsx",
+      fonts: { defaultFamily: "Brand", assets: { Brand: "./linked-fonts/Brand.data" } },
+    }),
+  );
+  const project = await prepareRokuProject(root, { frontend: false });
+  assert.deepEqual(readFileSync(project.fonts.assets.Brand), bytes);
 });

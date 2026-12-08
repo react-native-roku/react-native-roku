@@ -154,9 +154,9 @@ describe("durable Roku device storage", () => {
       await expect(
         secure.getItemAsync("credential", { requireAuthentication: true }),
       ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
-      await expect(
-        secure.deleteItemAsync("credential", { requireAuthentication: true }),
-      ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
+      await expect
+        .soft(secure.getItemAsync("missing", { requireAuthentication: true }))
+        .resolves.toBeNull();
       await expect(
         secure.setItemAsync("credential", "changed", {
           keychainAccessible: secure.WHEN_UNLOCKED,
@@ -164,6 +164,10 @@ describe("durable Roku device storage", () => {
         }),
       ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
       expect(await secure.getItemAsync("credential")).toBe("token");
+      await expect
+        .soft(secure.deleteItemAsync("credential", { requireAuthentication: true }))
+        .resolves.toBeUndefined();
+      expect(await secure.getItemAsync("credential")).toBeNull();
       expect(randomUUID()).toBe("fixture-uuid");
       expect(getRandomBytes(3)).toEqual(new Uint8Array([7, 7, 7]));
     } finally {

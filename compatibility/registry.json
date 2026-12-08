@@ -8409,7 +8409,7 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"],
-          "limitations": "Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY."
+          "limitations": "Ignores the iOS keychainAccessible option. Removes the item even when requireAuthentication is set."
         },
         "getItemAsync": {
           "members": [],
@@ -8417,7 +8417,7 @@
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["adapter-tour"],
-          "limitations": "Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY."
+          "limitations": "Ignores the iOS keychainAccessible option. With requireAuthentication, returns null for a missing item and rejects an existing item with C21_SECRET_POLICY."
         },
         "setItemAsync": {
           "members": [],

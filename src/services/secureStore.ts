@@ -20,15 +20,15 @@ function checkPolicy(options?: SecureStoreOptions) {
     );
 }
 export async function getItemAsync(key: string, options?: SecureStoreOptions) {
-  checkPolicy(options);
-  return nativeDeviceServices().storage.read("secure", key);
+  const value = await nativeDeviceServices().storage.read("secure", key);
+  if (value !== null) checkPolicy(options);
+  return value;
 }
 export async function setItemAsync(key: string, value: string, options?: SecureStoreOptions) {
   checkPolicy(options);
   if (typeof value !== "string") throw new TypeError("SecureStore values must be strings");
   await nativeDeviceServices().storage.write("secure", key, value);
 }
-export async function deleteItemAsync(key: string, options?: SecureStoreOptions) {
-  checkPolicy(options);
+export async function deleteItemAsync(key: string, _options?: SecureStoreOptions) {
   return nativeDeviceServices().storage.write("secure", key, null);
 }
