@@ -104,6 +104,7 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };
   colorDefaults: NonNullable<RokuProjectConfig["colorDefaults"]>;
+  appearanceDefault?: RokuProjectConfig["colorDefaults"];
   background: string;
   version: string;
   displayName: string;
@@ -229,7 +230,7 @@ export declare function rokuSdkPipeline(
   performance?: Pick<
     RokuProjectConfig,
     "engine" | "experiments" | "perfTrace" | "strictFallbackCodes" | "colorDefaults"
-  >,
+  > & { appearanceDefault?: RokuProjectConfig["colorDefaults"] },
   profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(

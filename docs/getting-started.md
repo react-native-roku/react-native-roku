@@ -74,6 +74,9 @@ export default function App() {
 ```
 
 Set `"colorDefaults": "dark"` if your app relies on white unset text or a dark default scene.
+When the device has no appearance setting, `Appearance.getColorScheme()` and
+`useColorScheme()` use the configured value. If you omit `colorDefaults`, they
+return `null` until the app or device supplies an appearance.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
 dependency. To override it, configure `fonts.defaultFamily` and a `fonts.assets`
