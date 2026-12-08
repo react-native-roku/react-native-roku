@@ -1,368 +1,352 @@
 # Maintaining react-native-roku
 
-This experimental platform package is published on npm. Keep it independent of any
-application's routes, server contracts, query policy and focus topology. The
-React application owns those decisions; this package owns renderer and native
-mechanics. The developer preview uses the MIT license.
+Keep this package independent of any application's
+routes, server contracts, data policy and focus topology: the application owns
+those decisions, and this package owns the renderer and the native mechanics.
+The package uses the MIT license.
+
+This guide is for working on the [package repository](https://github.com/react-native-roku/react-native-roku). Its commands
+(`pnpm setup:repo`, `pnpm check`, `pnpm test:*`) exist only in a clone of that
+repository, not in an app or the installed package. App setup is in
+[getting started](getting-started.md).
 
 ## Setup and checks
 
 Use the Node version in `.node-version` and pnpm from `packageManager`:
 
 ```sh
-pnpm setup:repo
-pnpm run doctor
-pnpm check:fast
-pnpm check
+pnpm setup:repo     # install the frozen dependency graph and check the toolchain
+pnpm run doctor     # report missing tools (Chromium, zip, SDK packages)
+pnpm check:fast     # ~30 s: format, types, unit + build tests, package checks
+pnpm check          # ~10-20 min: check:fast plus every packed-consumer lane
 ```
 
-`setup:repo` installs the frozen graph and checks Node, pnpm, macOS/Linux, ZIP
-tools, Chromium and the pinned SDK/runtime cohort. It does not install system
-software, change shell configuration, access a device or publish. Use
-`ROKU_TEST_CHROMIUM` for a nonstandard Chrome/Chromium executable. `pnpm setup`
-is pnpm's own global setup command; the repository command is `setup:repo`.
+`setup:repo` does not install system software, change shell configuration,
+touch a device or publish anything. Set `ROKU_TEST_CHROMIUM` when Chrome or
+Chromium is not in a standard location.
 
-`check:fast` checks formatting, React and SDK types, host/build contracts,
-package boundaries, public exports, toolchain consistency and the adapter
-inventory. Package checks also parse authored BrightScript helpers before
-packing or consumer installation; the SDK lane separately parses the generated
-channel. `check` additionally qualifies independent packed consumers, an
-official SDK channel, and a real browser edit/error/fix/activation journey.
-It also runs the optional Metro build, reload and Fast Refresh lanes locally. The exact-archive candidate
-runner used by runtime adoption checks all six lane reports against that same
-archive hash.
-Intentional malformed source in the browser journey produces an expected
-compiler error before recovery. Both consumer installers allow metadata fetches
-on a fresh machine instead of assuming the maintainer's offline cache exists.
+`check:fast` runs on any machine with a checkout. Its package check also
+validates `native/components` as a BrightScript project, so a missing function
+or `onChange` callback fails before packing. `check` packs the package
+once and runs the six packed-consumer lanes against that tarball (see
+[qualification](qualification.md)). Each lane runs in a fresh temporary
+directory that is deleted when the lane passes and kept, with its path printed,
+when it fails. Lanes refuse to start with less than 2 GiB free; set
+`RNR_QUALIFICATION_MIN_FREE_GIB` to change that, and pass `--keep` to keep a
+passing lane's directory. After a successful full check, the runner also removes
+its generated `.local/package-check-<uuid>` directory. A failure prints its path
+and keeps it for inspection. Use `pnpm check --keep` to retain it on success.
+The runner preserves destinations you supply with `--archive` or `--output`.
 
-GitHub Actions runs the quick Ubuntu lane on main pushes and pull requests,
-with a five-minute job limit. A manual workflow dispatch with `full_qualification` enabled runs all six lanes
-against one packed archive per host, then verifies the seal. Linux and macOS
-have separate evidence. Routine CI also checks source independence and runs the
-offline navigation regressions. The standalone release workflow prepares its own
-exact archive before a separately authorized publication.
-A workflow definition is not execution evidence; retain the run and artifact
-records for any claimed remote pass.
+The browser lane deliberately introduces a syntax error and expects a compiler
+error before recovering, so an error in its log is not by itself a failure.
 
-Hosted Linux jobs remove unused preinstalled toolchains/container images and
-install the qualification owner's Python/lsof/ZIP prerequisites before checks.
-The accepted main's November 11 fast job refused its storage startup floor
-before running checks; runner preparation funds that same unchanged gate.
-Local execution does not assert a subsequent remote pass.
+The [test guide](standalone-testing.md) describes every test layer, what it
+proves, and how long it takes. The [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) is the one page to start from
+when changing the renderer: host tests, the browser preview of a realistic TV app
+(`examples/tv-reference`) and the device lab (`pnpm lab:device`), with the commands
+and the time each takes.
 
-## Qualification storage
+## Continuous integration
 
-Under the owner lock, admission identifies terminal workspaces eligible for
-retirement. An ordinary launch with none to retire uses one fresh retained-byte
-measurement. A retirement still requires admission before mutation and a fresh
-measurement after it. Cold-history maintenance that writes a cycle record,
-inspects enrolled archives, or defers after an error also invalidates its
-measurement. Startup receipts distinguish retirement discovery from compaction.
+`.github/workflows/ci.yml` runs `check:fast` and coverage on every pull request
+and on pushes to the main branch. The nightly workflow runs the full `check` on
+Linux and macOS. The device smoke workflow runs on a self-hosted runner that is
+attached to a developer-mode Roku. A workflow file is not evidence that it
+passed — link the run when you claim a remote result.
 
-Maintainer tests require Python 3.9 or later. `pnpm test`, `check:fast`, `check`,
-and all six qualification CLIs
-delegate to one storage owner before launching work. Public consumer builds do
-not require this maintainer helper. `pnpm check` packs once, qualifies all six
-lanes against that archive and verifies the sealed result.
+## Comparing renderer builds on the host
 
-Defaults reserve 20 GiB of available disk, require 32 GiB before starting,
-limit a run to 12 GiB of tracked allocated files, and limit managed retained
-outputs/history to 20 GiB. Explicitly tracked existing reuse inputs and stable
-generated outputs also count. Another run must fit within the retained budget too.
-Only one managed heavy run can hold the shared lock. Available disk is polled
-every second; file allocation is sampled every five polls. These checks cannot
-prevent unrelated processes from filling the disk between polls.
+The [host work-counter gate](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md) checks pinned startup, focus and
+route journeys in every fast check.
 
-An owned store may retain an explicit workspace approval in `policy.json`.
-Independent processes resolve that file through this same owner; other stores
-keep the conservative defaults. The file binds the canonical store, workspace,
-account UID, retained ceiling and authorization. Malformed, foreign or symlinked
-configuration fails closed. Configure only an explicitly approved ceiling, while
-the heavy lock is free and all prior owners are terminal:
-
-```sh
-python3 scripts/qualification_storage.py configure --store=/absolute/workspace/.react-native-roku-qualification --workspace=/absolute/workspace --history-limit-gib=64 --authorization='Owner-approved qualification capacity'
-python3 scripts/qualification_storage.py status --store=/absolute/workspace/.react-native-roku-qualification
-python3 scripts/qualification_storage.py admit --project="$PWD" --store=/absolute/workspace/.react-native-roku-qualification --run-limit-gib=12 --retained-headroom-gib=2
-```
-
-The configuration ceiling is **80 GiB total retained**, with **12 GiB maximum
-per run**, **20 GiB physical reserve**, and **32 GiB startup floor**. Record any
-workspace-specific approval through `configure`. New stores retain the 20 GiB
-default.
-It is local workspace state, not a repository-wide default. Keep it
-with the shared store across sessions. `status`, `admit`, `run`, `archive` and
-`restore` report the effective policy and its provenance. Original historical
-state policies are never rewritten. Explicit Python `Policy` callers remain
-available for separately authorized task policies and small test fixtures, and
-are identified as `explicit-policy`.
-
-Admission requires the larger of the startup floor and reserve plus the complete
-run/recovery reservation. Retained usage plus the run reservation and optional
-`--retained-headroom-gib` must fit the ceiling. Before a dependency transaction,
-budget its complete recovery schedule and use at least **2 GiB** additional
-retained headroom outside the run reservation. `admit` is a read-only locked
-snapshot, not a reservation; `run` rechecks while acquiring the actual owner:
-
-```sh
-python3 scripts/qualification_storage.py run --project="$PWD" --store=/absolute/workspace/.react-native-roku-qualification --run-limit-gib=12 --retained-headroom-gib=2 --kind=benchmark --dynamic="$PWD/.local/benchmarks" -- COMMAND ARGUMENTS
-```
-
-Allocation is measured freshly; no cross-run usage cache authorizes admission.
-The walker visits overlapping namespaces once, counts actual file blocks with
-hard-link deduplication, and refuses unreadable trees. It does not follow links.
-Under the held lock, startup checks admission before compaction and again
-afterward. The latter includes the full run/recovery budget, so compaction does
-not also repeat a weaker retained-only scan immediately before it. Standalone
-compaction still enforces its own retained ceiling; archive overlap checks remain.
-
-Owner records retain `startupTiming`: total startup duration and inclusive phase
-durations for retained-root discovery, allocation, compaction, quiescence,
-archival and initial run allocation. Nested phases overlap; do not sum them as
-wall-clock time. `admit` returns `timingPhases` on success. Refusals state the
-available/required capacity or retained/run/recovery/ceiling values and shortfall.
-The tiny isolated CLI test fixtures supply synthetic free space explicitly;
-production commands and production floor tests keep the actual policy.
-
-Declare every output/reuse namespace needed by that schedule using the existing
-`--track`, `--dynamic` and `--evidence` options. Children inherit the actual owner's
-session, temporary namespace, recorded policy and heavy lock; they cannot start
-a second owner or enlarge its budget. The canonical Python session validator
-checks nonce, terminal status, canonical paths, live process ancestry and lock
-ownership. The JavaScript bootstrap uses that validator too. Never construct
-session credentials. Configuration is captured as an immutable run input.
-
-The owned store defaults to `../.react-native-roku-qualification`, outside both producer
-and consumer checkouts; `RNR_QUALIFICATION_STORAGE_ROOT` can select another
-owned location. Temporary consumers and browser profiles use its `workspaces`
-directory. Successful sealed cohorts retain their evidence and retire their
-temporary environments and unretained dependency caches. Failed/unsealed work
-keeps its inputs; earlier raw temporary environments are compacted when their
-entry types can be archived losslessly. A terminal test fixture containing a
-symbolic link is compacted using versioned link metadata without following or
-flattening its target. FIFOs, sockets and other unsupported entry types stay raw,
-with an explicit archive refusal in their owner record; those bytes remain charged.
-Link archives use `rnr-qualification-archive/v2`, which old restorers reject.
-Regular-file archives keep their existing format. Manual archive calls still
-refuse links unless `--preserve-links` is explicit. Restore refuses link archives
-until the operator inspects their recorded targets and supplies `--restore-links`.
-That option recreates original links, including absolute and dangling targets,
-only after writing regular files; it never reads or writes through their targets.
-No archive entry may descend through a file or link, and linked destination
-ancestors reject before extraction.
-Quiescence, changed-input failures, all admission limits and manual archive
-refusals remain enforced. Archives preserve paths, file contents, modes and times,
-deduplicate equal contents, and verify every object before source retirement.
-No retained inventory's `node_modules` namespace is treated as a cache.
-The serial package runner also retires completed lanes' reinstallable
-dependencies before starting the next independent lane. It waits for the SDK's
-dependent browser journey, verifies the passed archive-bound proof and retained
-inputs, and refuses active or unowned trees. Generated and captured files remain
-available for final sealing; each retirement has a record in the cohort.
-
-Inspect usage and compact a terminal, superseded private evidence directory:
-
-```sh
-python3 scripts/qualification_storage.py status --store=../.react-native-roku-qualification
-python3 scripts/qualification_storage.py archive --root=/absolute/.local/old-evidence --store=../.react-native-roku-qualification --manifest-sha256=RECORDED_FILES_JSON_SHA256 --retire
-python3 scripts/qualification_storage.py restore --archive=/absolute/history/ARCHIVE.zip --sha256=RECORDED_ARCHIVE_SHA256 --destination=/absolute/fresh-restored-evidence
-```
-
-Retirement requires process/open-file inspection (`ps` and `lsof`) and refuses
-active, changed, unowned or symlinked evidence. Index records under the store's
-`index` retain original locations and archive hashes. Restore refuses existing
-destinations and verifies the original inventory. When a budget is full, stop
-and compact or explicitly retire verified environments; do not raise limits or
-delete source captures to make a test pass. Storage-limit exits are failures,
-never qualification passes.
-Cleanup reaps its direct `Popen` child even when the process-group signal reports
-absence, observing the child's actual exit status rather than inferring it from
-the group probe. A denied probe remains an error; interrupted evidence and the
-caller's signal handler retain the diagnostic behavior above.
-
-Success-only temporary retirement (including `--cleanup-success`) also verifies
-that its root is unchanged, retained evidence does not overlap it, and no process
-or open file still uses it. Busy or denied inspection records an interrupted
-`temporary-cleanup` phase and preserves the data. A successful child exit alone
-does not authorize deleting a detached process's working files. Durable external
-evidence remains retained; failed children never use this cleanup path.
-
-Besides private `.local` evidence, an explicit `archive --root ...` may seal and
-retire a child of a project's `build-artifacts` only when a terminal owner record
-names that exact evidence directory. The manifest hash, shared lock, quiescence,
-unchanged-input verification and policy checks still apply. A project root,
-arbitrary cache, active run or merely tracked output is not admitted by this rule.
-
-## Renderer fixture comparisons
-
-Run the package-owned catalog workload on the exact archive.
+Run the catalog workload against a packed archive:
 
 ```sh
 node scripts/host-performance.mjs --archive=/path/to/runtime.tgz --output=/path/to/new-directory
 ```
 
-The runner installs a frozen independent consumer and verifies the renderer inputs against the tarball. For physical workloads see [navigation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md).
+The runner installs the archive into a fresh consumer and checks that its
+renderer files match the tarball. For physical-device workloads, see the
+[navigation benchmarks](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) and the rules for
+[device campaigns](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/campaigns.md).
 
-## Compatibility ownership
+## Library scan
 
-`compatibility/registry.json` owns the adapter aliases, reviewed upstream
-versions, exported runtime API inventory, member/prop surfaces, contract test
-references, implementation limits and device-pending status. The bundler and
-consumer TypeScript paths use this alias owner. `check:compatibility` compares
-the recorded surface with the actual TypeScript exports. A new export begins as
-`review-required`; author its behavior/failure/cleanup contracts and review its
-limits before changing that status. Refresh inventory explicitly with:
+`pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
+libraries and records whether it builds for Roku and whether the app loads and draws on the host runtime, with a weighted TV score. See [library scan](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-scan.md).
+
+## North-star apps
+
+`pnpm north-star` builds unmodified open-source TV apps with this checkout.
+See [`compatibility/north-star/README.md`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md).
+
+## Compatibility register
+
+`compatibility/registry.json` records the adapter aliases, the reviewed upstream
+versions, the exported API surface, the tests that cover each API, known limits,
+and whether device testing is still pending. `check:compatibility` compares the
+register with the real TypeScript exports. A new export starts as
+`review-required`; write its behavior, failure and cleanup tests before changing
+that status.
+
+For `react-native`, consumers compare `version` with the package installed
+under that import name. It matches `reactNativeTvosVersion`, the reviewed TV
+fork. `reactNativeVersion` identifies the reviewed upstream React Native
+release. `check:rn-surface` validates both pins against the extracted surfaces.
 
 ```sh
 pnpm compatibility:refresh
 pnpm check:compatibility
 ```
 
-An exported type is not proof of complete implementation. Partial adapters,
-unsupported placeholders, open SVG attributes and dynamic/spread usage remain
-explicit. Host contracts cannot certify firmware, secure storage, decoding or
-native accessibility. Do not turn device-pending into device-tested without
-source- and artifact-attested device evidence.
+An API that ran in a recorded device journey names it in `deviceJourneys`, and
+the top-level `deviceJourneys` map records the device, firmware and the reports
+in the repository. That is evidence of use on one device, not a qualification.
+Add a journey only after a run that passed, with its report committed.
 
-The public `auditCompatibility` helper checks literal imports, members and JSX
-props. A consuming application supplies its workspace prefixes and reviewed
-third-party library versions. New dependencies and unregistered API usage must
-fail review. A consumer may track exact existing gaps, with reasons and bounded
-occurrence counts; those gaps are debt and must remain visible in reports.
-Never regenerate a gap baseline automatically during build or package update.
-
-`pnpm test:metro` is a separate finite local qualification lane for the optional
-Metro resolver/Babel transformer. It installs the actual archive and the reviewed
-optional tool cohort, retains failure evidence, and compiles cold production and
-development output through the public frontend and project/SDK builders, using
-both entry conventions, full Intl data and compiled CSS interop. It does not
-expand the automatic CI lane.
-Set `ROKU_QUALIFY_ARCHIVE` to test an existing archive, `ROKU_QUALIFY_EVIDENCE_DIR`
-for a durable evidence root, and `ROKU_HERMES_EXECUTABLE` for actual host-Hermes
-execution. An unset Hermes path is recorded as not requested. The source/maps,
-host runners and SDK payloads remain in its owned workspace after completion;
-firmware and Fast Refresh need separate evidence.
-
-`pnpm test:metro-development` generates another fresh Metro app from the archive,
-installs it, runs types/doctor and the real public CLI SDK build, then reuses
-`qualify-development.mjs` for fonts, edit/reload, syntax-error retention,
-correction, session restoration and activation. Its SDK input report comes from
-that successful build. Preexecution helper/installed-source copies, logs,
-generated projects and ZIPs remain under its owned `.local` evidence directory.
-This lane keeps full reload distinct from state-preserving Fast Refresh. The
-existing manual Actions matrix remains the default esbuild SDK/browser lane;
-these additional Metro lanes run locally and do not expand automatic CI.
-
-`pnpm test:fast-refresh` installs another archived Metro consumer and exercises
-the public project development server in Chromium with dynamic code disabled.
-It checks preserved state, module/render/syntax failure and correction, changed
-hook signatures, resource/asset/font/config reloads, rapid edits, both entry
-conventions and complete retirement. Each stage retains its inputs, browser
-snapshot, actual preview/patch programs and source maps. Required font/image
-bytes are retained separately. `ROKU_QUALIFY_ARCHIVE` and
-`ROKU_QUALIFY_EVIDENCE_DIR` select the same archive/evidence contracts as the
-other lanes. This is browser Canvas evidence; native SDK package reload and
-native stateful hot reload require separate mechanisms and qualification.
-
-`compatibility/public-api.json` classifies every package export by audience:
-application, advanced host, build, testing, types or metadata. All are currently
-experimental. Adding an export without a classification fails package checks.
-Avoid consumers reaching through private filesystem paths to repair a missing
-public contract.
-
-## Development lifetime and timing
-
-The watch server serializes/coalesces builds and keeps the last good app after
-an error. Its owned workspace retains two published generations and any active
-candidate. Normal shutdown removes the workspace. Startup removes abandoned
-workspaces only when they have the ownership manifest and their process is no
-longer alive. Active, unowned and symlinked directories are preserved.
-
-Source directories use recursive filesystem events. Individual configuration
-files use a 100 ms metadata check, including inode and timestamps, because an
-atomic rename notification may not identify the destination file reliably.
-Watches start before cold compilation; edits during it coalesce into a fresh
-candidate before publication. Close/error paths retire both event watchers and
-file polling timers.
-
-`/__roku/status` includes a bounded window of build durations, successful
-generation count, failure count and edit-to-ready timing.
-Metro development uses React Refresh at safe component boundaries.
-The esbuild workflow and production-profile previews use full page reload.
-Configuration, dependency graph, runtime, asset/font and unsafe module lifetime
-changes also reload. Syntax/build errors retain the last good app. Static update
-chunks are loaded before applying factories to the existing Metro runtime;
-source maps refer back to original source. A discarded/coalesced candidate never
-becomes the refresh base. `createRokuProjectDevServer` owns this lifetime for
-custom callers, including watchers, refresh session and workspace cleanup.
-
-## Dependency and release policy
-
-`config/toolchain.json` defines the accepted Node/pnpm and runtime cohort. React,
-reconciler and scheduler move together; all SDK packages share one reviewed
-version. NativeWind/CSS interop/Tailwind and Yoga have explicit upgrade groups.
-Dependabot proposes grouped changes; do not auto-merge upgrades. Update the
-cohort, templates, adapters, inventory and conformance evidence together.
-
-Before 1.0, a breaking public contract increments the minor version; patch
-releases preserve the documented subset. Record changes in `CHANGELOG.md`.
-Published versions are immutable.
+A module leaves `device: "pending"` only through a module device record: a file
+in `compatibility/device-records/` that names a release, its commit and archive,
+and the result of each check a journey ran on a build of that archive. A
+journey with `checks` (such as `adapter-tour`) maps each result on its screen to
+the modules it covers. After a release, build the journey from the released
+archive, run it, and write the record:
 
 ```sh
-pnpm release:prepare
-pnpm release:check
+node benchmarks/consumers/prepare.mjs react-native-roku-X.tgz build-dir adapters
+node benchmarks/navigation/lab.mjs adapters react build-dir/fixture.zip ROLLBACK.zip run-dir
+pnpm release:device-record --evidence=device.json --archive=react-native-roku-X.tgz \
+  --journey=adapter-tour,build-dir,run-dir
 ```
 
-Preparation prints blockers without publishing. The check fails while the
-package is private/UNLICENSED, lacks a source commit, has a dirty tree, lacks the exact
-version tag, or has inconsistent public API/cohort/changelog metadata. Stable
-1.0+ releases additionally need an explicit qualified release policy and device
-evidence. No maintenance command commits, tags, pushes or publishes.
+`device.json` is the release's device evidence (`pnpm release:device-evidence`).
+The record is refused unless the archive is the one the evidence names, the
+build came from that archive and the run used the same device. Modules whose
+checks all passed then read `{"release": "X", "record": "compatibility/device-records/X.json"}`;
+a module with a failed check goes back to `"pending"`. `check:compatibility`
+rejects a module whose record is missing, of another release, or does not show
+its checks passing. A record says the module's checks passed on that device
+with that release; it does not cover what the checks do not exercise.
 
-Dispatch `release.yml` at the reviewed source ref with the inputs blank to
-prepare. The job packs once through `pnpm check --archive=ABSOLUTE_TGZ --output=ABSOLUTE_EVIDENCE`,
-uploads the tarball and six-lane evidence as `release-candidate-<attempt>`, and verifies
-a fresh download using the upload’s immutable artifact ID and SHA-256. Record the run ID, source commit and both SHA-256 values from
-the run summary. Verify an independent download before building the device
-consumer from it:
+An exported type is not proof of a complete implementation. Partial adapters
+and unsupported placeholders stay marked as such. Host tests cannot prove
+firmware rendering, secure storage, decoding or native accessibility, so do not
+mark an API device-tested without a device run on a build of the same commit.
+
+The public `auditCompatibility` helper checks an application's literal imports,
+members and JSX props against the register. Applications list their known gaps
+with reasons and counts; never regenerate a gap list automatically.
+
+`compatibility/public-api.json` classifies every export as stable, experimental
+or internal, with its audience, contract document and a one-line summary.
+[API stability](api-stability.md) explains what each class promises and how
+deprecations work. An export without a classification, or a classification for
+an export that no longer exists, fails package checks.
+
+## Bundle size and module side effects
+
+`package.json` declares `sideEffects`, so bundlers leave out the modules an app
+does not use: the starter's program is about 640 KB, not the 712 KB it is with
+every module of the `react-native` barrel. Only files listed there may do work
+on import that something else relies on (today the Intl polyfill entry). A new
+module that registers, patches a global or installs a polyfill when imported
+must be added to the list, or a bundle can silently drop it. Code that every
+app mounts (`mountApplication`, the root, the alert host) should not import
+optional APIs; hand them over at first use instead, as `Alert.alert` does with
+its dialog.
+
+## Optional Metro lanes
+
+`pnpm test:metro`, `pnpm test:metro-development` and `pnpm test:fast-refresh`
+install the packed archive into Metro-based consumers and check production
+builds, development reload and Fast Refresh in Chromium. They run as part of
+`pnpm check`. Set `ROKU_QUALIFY_ARCHIVE` to test an existing archive,
+`ROKU_QUALIFY_EVIDENCE_DIR` to keep results in a specific directory, and
+`ROKU_HERMES_EXECUTABLE` to execute output with a host Hermes binary (when unset,
+the Hermes step is reported as not run). Browser results do not prove native
+SDK reload behavior.
+
+## Build caches
+
+Rebuilds skip work whose inputs have not changed. Each cache is content-addressed:
+its key is the exact bytes and options a step read plus the versions of the tools
+that ran it, so a changed input, option or tool looks in a different place and
+misses. Caches are plain directories under the built project's
+`node_modules/.cache/react-native-roku`, which is never committed:
+
+| Directory       | Step                                                                        | Key                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sdk-transform` | The Roku SDK's per-file Babel compilation inside `rk build`                 | File bytes, file path, SDK build configuration, `@roku-sdk/tooling` version and source, installed dependency versions, Babel configuration |
+| `metro`         | Metro's transformed modules (applications that pass a configuration object) | Metro's own key; the Roku transformer's part follows the transformer code, configuration and package manifest, not the rest of the package |
+| `block-scoping` | `lowerBlockScoping` over the SDK output of `react-native-roku build`        | Output code and source map, path, `compact`, installed Babel versions                                                                      |
+
+`auditCompatibility` and `buildSvgAtlas`-style steps in an application's own tooling can use the
+same idea: pass `cache` (an object with `enabled`, `get(key)` and `put(key, data)`, such as
+`createBuildCache` from `build/buildCache.mjs`) to `auditCompatibility` and each file's findings are
+stored under its bytes, path, the audit's own source and the reviewed registry.
+
+Each directory is limited to 768 MB and pruned least recently used first at the end of
+a build. `RNR_BUILD_CACHE=off` disables every cache, `RNR_BUILD_CACHE=<directory>` moves
+them, and `RNR_BUILD_CACHE_MAX_MB` changes the limit. A build with caches produces the
+same files as one without; `build/*Cache*.test.mjs` and `build/transformerInputs.test.mjs`
+cover the keys.
+
+## Development server
+
+The watch server builds one change at a time, coalesces rapid edits, and keeps
+the last good app on screen when a build fails. Source directories use
+recursive file events; configuration files are polled every 100 ms because an
+atomic rename may not report the destination file. `/__roku/status` reports
+recent build durations, failure counts and edit-to-ready time.
+
+Metro development uses React Refresh at safe component boundaries. The esbuild
+workflow uses a full page reload. Configuration, dependency, asset and font
+changes always reload. `createRokuProjectDevServer` exposes the same lifecycle
+to custom callers.
+
+## Dependencies
+
+`config/toolchain.json` defines the accepted Node, pnpm and runtime versions.
+React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
+share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
+vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);
+the layout code loads `src/layout/yogaAssembly.inlined.mjs`, which
+`node scripts/derive-yoga.mjs` generates from it with fewer function calls for
+Roku's interpreter. Upgrading Yoga means replacing the vendored file,
+regenerating the derived one, and passing `yogaAssemblyInlined.test.ts` (both
+lay out random trees identically), the layout property tests and the core UI
+parity lane.
+Dependabot proposes grouped upgrades; review them, never auto-merge, and update
+templates, adapters and the compatibility register in the same change.
+`babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
+every esbuild build runs the React Compiler on the application's source; take a
+new compiler version only after rebuilding and re-measuring the shelf fixture
+with `reactCompiler` on and off.
+Dependencies, development dependencies and the app template use exact
+versions. React's peer range covers the supported 19.2 minor, and the esbuild range
+starts at the tested version. `doctor` checks both ranges against the installed
+versions. Package checks also verify that development uses the exact cohort.
+
+## Versions and releases
+
+The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the decisions and
+evidence for the first stable release.
+
+Versions follow React Native minors (see [versioning](versioning.md)):
+`0.86.x` supports React Native 0.86, the patch number is this package's own
+counter within the line, and a new React Native minor starts a new line. Within a
+line a patch breaks no stable export and lists any experimental change in the
+changelog; see [API stability](api-stability.md). Record changes in
+`CHANGELOG.md`. Every build a consumer adopts gets its own version (use
+prerelease versions such as `0.86.0-rc.2` or `0.86.1-next.0` between releases)
+and is packed from a clean commit:
 
 ```sh
-node scripts/qualify-package.mjs --verify-only --archive=DOWNLOADED_TGZ \
-  --output=DOWNLOADED_EVIDENCE --manifest-sha256=ORIGINAL_SEAL_SHA256
+pnpm release:prepare     # lists blockers; never publishes; refuses a dirty tree
+pnpm release:check       # fails on a dirty tree, missing tag, wrong dist-tag or stale metadata
+pnpm release:snapshot    # packs a local alpha snapshot from a clean tree
+git tag v<version>       # the owner tags the reviewed commit
+pnpm release:pack        # packs a release; requires HEAD to carry v<version>
 ```
 
-The first npm submission requires an approved public GitHub repository matching
-`package.json` and the protected `npm-release` environment. For a new package,
-the owner supplies an npm granular token with **Read and write (stage only)** package permission and **Bypass two-factor authentication** unchecked as
-`NPM_BOOTSTRAP_STAGE_TOKEN` on that environment. Staging a new name creates a
-public `0.0.0-stage` placeholder. The owner can configure
-[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for this
-repository, `release.yml`, and `npm-release` once the package exists, then remove
-the bootstrap secret and revoke the token.
+Every `pnpm pack` runs the `prepack` hook, which builds `dist/types` and writes
+`provenance.json` (commit, `v<version>` tag if present, clean or dirty tree, and
+pack mode) into the archive. `release:snapshot` and `release:pack` verify the
+archive and print its SHA-256; pass `--out=FILE` to choose the path. Packs made
+by the qualification lanes use development mode, which records the tree state
+without refusing. Check any archive with
+`node scripts/release.mjs --verify-archive=FILE --mode=release`. Consumers that
+vendor tarballs must refuse an archive that does not come from
+a clean, tagged commit. Published versions are immutable, and no maintenance
+command commits, tags, pushes or publishes on its own.
 
-After the fresh Ultra journey and [physical Roku clipping check](qualification.md#physical-roku-clipping)
-pass on ZIPs built from that archive, obtain owner authorization. Supply the compact verified JSON as the staging input `clipping-receipt`. Dispatch the same workflow
-on `v<version>` with `preparation-run`, `tarball-sha256` and `seal-sha256` from
-the original run. The job checks the run's source commit and both digests,
-downloads and verifies the sealed files, and stages the tarball with public
-access, provenance, and the explicit `latest` dist-tag, including for preview
-versions. This makes each approved release the default install. Inspect the
-staged version and download it in an empty directory to compare its SHA-256
-with the reviewed tarball. The owner uses `npm stage approve <stage-id>` with 2FA
-to publish those bytes. Verify that `npm view react-native-roku@latest version`
-matches the approved version. For a preview, also run
-`npm dist-tag add react-native-roku@<approved-version> preview` to keep existing
-`@preview` consumers on that release. Check that the main package page shows
-the release README. npm refreshes that README on publication of a new version.
-[npm package README updates](https://docs.npmjs.com/about-package-readme-files/)
-See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+Prerelease versions publish under the `next` npm dist-tag; stable versions under
+`latest`, the tag in `publishConfig.tag` and `distTag` in `config/release.json`.
+Every version of a line (`0.86.x`) also belongs under that line's dist-tag,
+`rn-0.86`. `npm stage publish` takes one tag, so the workflow stages with the
+first and the owner adds the other after approving the staged version (step 5):
+`pnpm release:check` prints it as `additionalDistTags`. `release:check` also
+fails when the version's minor is not the React Native minor that
+`compatibility/registry.json` reviews, or when that minor has no status ledger.
+A stable version, or any version from 1.0, needs the device evidence of step 3; a
+prerelease of a line does not. To release:
 
-## Device evidence
+0. For the first stable version, run `pnpm release:stable <version>` from a clean
+   checkout. It sets the version, `publishConfig.tag` (`latest`) and the
+   `qualified` phase, dates the changelog and replaces the
+   `react-native-roku@next` install commands in the docs. For a candidate
+   (`pnpm release:stable 0.86.0-rc.1`) it sets the version and the `qualified`
+   phase and dates the changelog, but keeps the `next` dist-tag and the install
+   commands; a later candidate (`0.86.0-rc.2`) or the release itself (`0.86.0`)
+   then follows from the prepared candidate. It accepts `0.<minor>.<patch>` only
+   for the React Native minor that `compatibility/registry.json` reviews, and
+   `1.0.0` or later. It refuses a dirty tree, an older version than the current
+   one and a tree it has already prepared; it does not write device evidence,
+   commit or tag. Review and commit its changes before step 1.
+1. Tag the reviewed commit `v<version>` and dispatch `release.yml` on that tag
+   with the inputs blank. The job runs `pnpm check` against one packed archive,
+   checks its provenance, uploads the tarball and lane evidence as
+   `release-candidate-<attempt>`, and verifies a fresh download of that upload
+   by its immutable artifact ID and SHA-256. On any other ref it packs a
+   snapshot that cannot be staged. Record the run ID, source commit and both
+   SHA-256 values from the run summary. If the job fails, its log ends with the
+   last lines of each failed lane.
+2. Build the device app from that archive and pass the device checks (the
+   navigation journey and the [physical clipping check](qualification.md#physical-roku-clipping)).
+3. For a stable version (or any version from 1.0), `config/release.json` must have
+   `phase: "qualified"` (committed before the tag; `release:stable` sets it) and
+   you write the device evidence from the receipts of step 2, from a clean checkout of the tagged
+   commit and with the archive that `release:pack` made from it:
 
-The public Node device helper implements ECP requests, observation parsing and
-developer-installer screenshots without putting passwords in command arguments
-or reports. It follows the installed SDK's public developer-installer behavior;
-retail devices need not expose the privileged ECP screenshot endpoint. See
-[Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
+   ```sh
+   pnpm release:device-evidence --archive="$ARCHIVE" \
+     --smoke="$RUN/smoke/report.json" --smoke-build="$RUN/clipping-build" \
+     --journey="$RUN/images-build,$RUN/gallery-device" \
+     --journey="$RUN/settings-build,$RUN/settings-device" \
+     --clipping="$RUN/clipping-receipt.json"
+   ```
 
-Use the [standalone navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for physical runs. Supply device credentials locally. Store receipts outside the checkout. Score SDK swaps, settled pixels, and physical presentation separately.
+   It refuses a dirty tree, an archive that was not packed from HEAD in
+   release mode, and any receipt that failed, that names a different archive
+   or that comes from a different device. It then writes
+   `release-evidence/device.json` with the commit, the archive SHA-256, and the
+   device model and firmware. The file names the commit it is written for, so
+   git ignores `release-evidence/` and the file is never committed; write it
+   again after any new commit or archive. The smoke ZIP and each journey must be
+   built from the archive with `benchmarks/consumers/prepare.mjs`, because the
+   smoke report records only its ZIP. A journey counts when it has a pass or
+   fail result (images, settings, settings-storage, catalog and the deep
+   routes); trace-only runs do not.
+
+4. Dispatch the workflow again on the tag with `preparation-run`,
+   `tarball-sha256`, `seal-sha256` and the `clipping-receipt`. For a stable
+   version also pass the contents of `release-evidence/device.json` as
+   `device-evidence`, because the workflow checks out a clean tag and cannot see
+   your local file. It verifies the run, both digests and the release-mode
+   provenance, then stages the same tarball on npm without repacking.
+5. Download the staged version in an empty directory, compare its SHA-256 with
+   the reviewed tarball, and approve it with `npm stage approve <stage-id>`
+   (2FA). See [npm staged publishing](https://docs.npmjs.com/staged-publishing/).
+   Then add the line's dist-tag that staging could not set, for example
+   `npm dist-tag add react-native-roku@0.86.0-rc.1 rn-0.86` (the tags are in
+   `additionalDistTags` of `pnpm release:check`). The first version of the 0.86
+   line is followed by `npm deprecate` of the `1.0.0-rc.*` versions, which is
+   the owner's decision, not a script.
+
+The first npm submission needs an approved public GitHub repository matching
+`package.json` and the protected `npm-release` environment. For a new package
+name, the owner supplies a stage-only npm token as `NPM_BOOTSTRAP_STAGE_TOKEN`;
+once the package exists, configure
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and revoke
+the token.
+
+## Device checks
+
+The public Node device helper sends ECP requests, parses device observations and
+takes developer-installer screenshots without putting passwords in command
+arguments or reports. Retail devices need not expose the privileged ECP
+screenshot endpoint. See [Roku ECP](https://developer.roku.com/dev/docs/external-control-api).
+Use `pnpm test:device-smoke` for the automated smoke test and the
+[navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for performance work.
+Supply device credentials through the environment and keep receipts outside
+the checkout.

@@ -49,6 +49,9 @@ export async function restartDevChannel(client, save, delay = wait) {
       await delay(80);
     } while (performance.now() < until);
     assert.ok(inactive, "Dev channel did not become inactive before cold launch");
+    // A launch that reaches the device while the previous instance is still ending
+    // can leave it unable to start any channel (results/2026-11-28-stability).
+    await delay(1500);
     origin = performance.now();
     try {
       await client.launch();

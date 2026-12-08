@@ -1,0 +1,21 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "raw-portals": {
+      "description": "Compare mounted, updated, hidden, restored and unmounted raw portal fields",
+      "start": "raw:next",
+      "startTimeoutMs": 12000,
+      "steps": [
+        { "wait": 500, "expect": "raw:next", "screenshot": "mounted" },
+        { "key": "Select", "expect": "raw:next" },
+        { "wait": 500, "expect": "raw:next", "screenshot": "updated" },
+        { "key": "Select", "expect": "raw:next" },
+        { "wait": 500, "expect": "raw:next", "screenshot": "hidden" },
+        { "key": "Select", "expect": "raw:next" },
+        { "wait": 500, "expect": "raw:next", "screenshot": "restored" },
+        { "key": "Select", "expect": "raw:next" },
+        { "wait": 500, "expect": "raw:next", "screenshot": "unmounted" }
+      ]
+    }
+  }
+}

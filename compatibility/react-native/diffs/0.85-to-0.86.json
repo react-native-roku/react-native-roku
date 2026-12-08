@@ -1,0 +1,184 @@
+{
+  "schema": "react-native-roku-rn-diff/v1",
+  "from": {
+    "minor": "0.85",
+    "reactNative": "0.85.3",
+    "reactNativeTvos": "0.85.3-3",
+    "typesSource": "strict-api"
+  },
+  "to": {
+    "minor": "0.86",
+    "reactNative": "0.86.2",
+    "reactNativeTvos": "0.86.2-0",
+    "typesSource": "strict-api"
+  },
+  "warnings": [],
+  "summary": {
+    "exports": { "added": 7, "removed": 0, "changed": 2 },
+    "props": { "added": 0, "removed": 0, "changed": 2, "rehomed": 0 },
+    "members": { "added": 0, "removed": 0, "changed": 3 }
+  },
+  "note": "rehomed counts props whose only difference is the interface that declares them; they are not listed.",
+  "typeOnlyExports": { "added": 5, "removed": 0 },
+  "classifiedEntriesAffected": 0,
+  "changes": [
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_DEFAULT_INITIAL_NUM_TO_RENDER",
+      "kind": "constant",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_VirtualArray",
+      "kind": "class",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_VirtualColumn",
+      "kind": "function",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_VirtualColumnGenerator",
+      "kind": "object",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_VirtualRow",
+      "kind": "function",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_createVirtualCollectionView",
+      "kind": "function",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "added",
+      "level": "export",
+      "id": "unstable_getScrollParent",
+      "kind": "function",
+      "affects": { "ledger": "to", "status": "unclassified" }
+    },
+    {
+      "change": "changed",
+      "level": "export",
+      "id": "findNodeHandle",
+      "fields": ["signatures"],
+      "from": {
+        "signatures": [
+          "<TElementType extends React.ElementType>(componentOrHandle: number | ComponentRef<TElementType> | null | undefined) => number | null | undefined"
+        ]
+      },
+      "to": {
+        "signatures": [
+          "<TElementType extends React.ElementType>(componentOrHandle: number | ComponentRef<TElementType> | undefined) => number | undefined"
+        ]
+      },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "export",
+      "id": "unstable_batchedUpdates",
+      "fields": ["signatures"],
+      "from": { "signatures": ["<T>(fn: ($$PARAM_0$$: T) => void, bookkeeping: T) => void"] },
+      "to": { "signatures": ["<T>(fn: (bookkeeping: T) => void, bookkeeping: T) => void"] },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "members",
+      "id": "BackHandler.members.addEventListener",
+      "fields": ["signatures"],
+      "from": {
+        "signatures": [
+          "(eventName: BackPressEventName, handler: () => boolean | undefined) => { remove: () => void; }"
+        ]
+      },
+      "to": {
+        "signatures": [
+          "(eventName: BackPressEventName, handler: (event: HardwareBackPressEvent) => boolean | undefined) => { remove: () => void; }"
+        ]
+      },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "props",
+      "id": "TextInput.props.autoComplete",
+      "fields": ["type", "typeHash"],
+      "from": {
+        "type": "\"off\" | \"email\" | \"name\" | \"nickname\" | \"username\" | \"password\" | \"additional-name\" | \"address-line1\" | \"address-line2\" | \"birthdate-day\" | \"birthdate-full\" | \"birthdate-month\" | \"birthdate-year\" | \"cc-csc\" | \"cc-exp\" | \"cc-exp-day\" | \"cc-…",
+        "typeHash": "3656485bfad2"
+      },
+      "to": {
+        "type": "\"off\" | \"email\" | \"name\" | \"nickname\" | \"username\" | \"password\" | \"2fa-app-otp\" | \"additional-name\" | \"address-line1\" | \"address-line2\" | \"birthdate-day\" | \"birthdate-full\" | \"birthdate-month\" | \"birthdate-year\" | \"cc-csc\" | \"cc-exp\" | \"cc…",
+        "typeHash": "ab05e2b3a465"
+      },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "props",
+      "id": "TouchableNativeFeedback.props.background",
+      "fields": ["type", "typeHash"],
+      "from": {
+        "type": "Readonly<{ type: \"ThemeAttrAndroid\"; attribute: \"selectableItemBackground\" | \"selectableItemBackgroundBorderless\"; rippleRadius: number | undefined; }> | Readonly<{ type: \"RippleAndroid\"; color: number | undefined; borderless: boolean; rip…",
+        "typeHash": "31bde31b8c3e"
+      },
+      "to": {
+        "type": "Readonly<{ type: \"ThemeAttrAndroid\"; attribute: \"selectableItemBackground\" | \"selectableItemBackgroundBorderless\"; rippleRadius: number | undefined; }> | Readonly<{ type: \"RippleAndroid\"; color: ProcessedColorValue | undefined; borderless:…",
+        "typeHash": "3a652289d353"
+      },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "members",
+      "id": "TouchableNativeFeedback.members.Ripple",
+      "fields": ["signatures"],
+      "from": {
+        "signatures": [
+          "(color: string, borderless: boolean, rippleRadius?: number | null | undefined) => Readonly<{ borderless: boolean; color: number | undefined; rippleRadius: number | undefined; type: \"RippleAndroid\"; }>"
+        ]
+      },
+      "to": {
+        "signatures": [
+          "(color: ____ColorValue_Internal, borderless: boolean, rippleRadius?: number | null | undefined) => Readonly<{ borderless: boolean; color: ProcessedColorValue | undefined; rippleRadius: number | undefined; type: \"RippleAndroid\"; }>"
+        ]
+      },
+      "affects": { "ledger": "from", "status": null }
+    },
+    {
+      "change": "changed",
+      "level": "members",
+      "id": "TouchableNativeFeedback.instanceMembers.componentDidUpdate",
+      "fields": ["signaturesHash"],
+      "from": { "signaturesHash": "8fad9740e552" },
+      "to": { "signaturesHash": "1db52c8e1f4d" },
+      "affects": { "ledger": "from", "status": null }
+    }
+  ],
+  "typeOnlyExportChanges": {
+    "added": [
+      "unstable_VirtualCollection",
+      "unstable_VirtualCollectionGenerator",
+      "unstable_VirtualCollectionLayoutComponent",
+      "unstable_VirtualCollectionViewComponent",
+      "unstable_VirtualItem"
+    ],
+    "removed": []
+  }
+}

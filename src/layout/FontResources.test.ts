@@ -6,6 +6,7 @@ import {
   type FontEngine,
   type FontResourcesOptions,
 } from "./FontResources";
+import { fontFaceFamily, nearestFontWeight } from "./fontFaces.mjs";
 
 const options = {
   assets: { Inter: "pkg:/fonts/Inter.ttf" },
@@ -144,10 +145,12 @@ describe("font resource ownership", () => {
     const families = { Body: { normal: { 400: "Inter" } } };
     const fonts = new FontResources(scene, engine, { ...options, defaultFamily: "Body", families });
     try {
-      expect(() => fonts.prepare({ fontWeight: 700 })).toThrow(/C04_FONT_FACE/);
-      expect(() => fonts.prepare({ fontStyle: "italic" })).toThrow(/C04_FONT_FACE/);
-      expect(() => fonts.prepare({ fontWeight: "bolder" })).toThrow(/C04_FONT_WEIGHT/);
-      expect(() => fonts.prepare({ fontStyle: "oblique" })).toThrow(/C04_FONT_STYLE/);
+      // A missing weight or italic draws with the nearest real face.
+      expect(fonts.fontAsset({ fontWeight: 700 })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontStyle: "italic" })).toBe("pkg:/fonts/Inter.ttf");
+      // A weight or style React Native does not know draws the nearest real face.
+      expect(fonts.fontAsset({ fontWeight: "bolder" as never })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontStyle: "oblique" as never })).toBe("pkg:/fonts/Inter.ttf");
       expect(scene.nodes.size).toBe(1);
     } finally {
       fonts.dispose();
@@ -178,7 +181,7 @@ describe("font resource ownership", () => {
     }
   });
 
-  it("snapshots face declarations and refuses synthetic weight for an unconfigured physical family", async () => {
+  it("snapshots face declarations and finds a physical file's other weights in its family", async () => {
     const scene = new RecordingSceneGraph(),
       families = { Body: { normal: { 400: "Inter", 700: "Bold" } } };
     const fonts = new FontResources(
@@ -195,9 +198,7 @@ describe("font resource ownership", () => {
       families.Body.normal[700] = "Inter";
       await fonts.prepare({ fontWeight: 700 });
       expect(fonts.fontAsset({ fontWeight: 700 })).toBe("pkg:/bold.ttf");
-      expect(() => fonts.prepare({ fontFamily: "Inter", fontWeight: 700 })).toThrow(
-        /C04_FONT_FACE/,
-      );
+      expect(fonts.fontAsset({ fontFamily: "Inter", fontWeight: 700 })).toBe("pkg:/bold.ttf");
     } finally {
       fonts.dispose();
     }
@@ -236,7 +237,7 @@ describe("font resource ownership", () => {
     expect(scene.nodes.size).toBe(1);
   });
 
-  it("refuses unconfigured or unsupported font variants before allocating a native font", () => {
+  it("draws the plain face for font variants it has no file for", () => {
     const scene = new RecordingSceneGraph();
     const fonts = new FontResources(
       scene,
@@ -244,12 +245,12 @@ describe("font resource ownership", () => {
       options,
     );
     try {
-      expect(() => fonts.prepare({ fontVariant: ["tabular-nums"] })).toThrow(
-        /C04_FONT_VARIANT_ASSET/,
-      );
-      expect(() => fonts.prepare({ fontVariant: ["small-caps"] })).toThrow(/C04_FONT_VARIANT/);
-      expect(() => fonts.prepare({ fontVariant: "tabular-nums" })).toThrow(/C04_FONT_VARIANT/);
-      expect(scene.nodes.size).toBe(1);
+      // A variant without a packaged file, or a variant Roku lacks, draws the plain face.
+      const plain = fonts.fontAsset({});
+      expect(fonts.fontAsset({ fontVariant: ["tabular-nums"] })).toBe(plain);
+      expect(fonts.fontAsset({ fontVariant: ["small-caps"] })).toBe(plain);
+      expect(fonts.fontAsset({ fontVariant: "tabular-nums" })).toBe(plain);
+      expect(() => fonts.prepare({ fontVariant: ["small-caps"] })).not.toThrow();
     } finally {
       fonts.dispose();
     }
@@ -300,12 +301,43 @@ describe("font resource ownership", () => {
     );
     const preparation = fonts.prepare({});
     const assertion = expect(preparation).rejects.toThrow(/did not become measurable/);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(101);
     await assertion;
     expect(observed.aborted).toBe(true);
     expect(scene.nodes.size).toBe(1);
     expect(vi.getTimerCount()).toBe(0);
     fonts.dispose();
+  });
+
+  it("lets queued readiness complete when the deadline is delivered in the same turn", async () => {
+    vi.useFakeTimers();
+    const scene = new RecordingSceneGraph();
+    let ready!: () => void;
+    const fonts = new FontResources(
+      scene,
+      {
+        ready: () =>
+          new Promise<void>((resolve) => {
+            ready = resolve;
+          }),
+        metrics: () => metrics,
+      },
+      { ...options, timeoutMs: 100 },
+    );
+    try {
+      const outcome = Promise.resolve(fonts.prepare({})).then(
+        () => "ready",
+        () => "timed out",
+      );
+      await Promise.resolve();
+      // Model the Roku delivering its timer callbacks before promise work.
+      vi.advanceTimersByTime(100);
+      ready();
+      expect(await outcome).toBe("ready");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      fonts.dispose();
+    }
   });
 
   it("cancels outstanding preparation during unmount without a late native allocation", async () => {
@@ -331,7 +363,7 @@ describe("font resource ownership", () => {
     expect(scene.nodes.size).toBe(1);
   });
 
-  it("rejects missing assets, invalid metrics and resource-budget growth", async () => {
+  it("rejects invalid metrics and resource-budget growth, and draws a missing family in the default", async () => {
     const scene = new RecordingSceneGraph();
     const fonts = new FontResources(
       scene,
@@ -341,10 +373,146 @@ describe("font resource ownership", () => {
       },
       { ...options, maximumFonts: 1 },
     );
-    expect(() => fonts.prepare({ fontFamily: "Missing" })).toThrow(/No packaged font/);
+    // A family the build did not package draws in the default family.
+    expect(fonts.fontAsset({ fontFamily: "Missing" })).toBe(fonts.fontAsset({}));
     await expect(fonts.prepare({ fontSize: 15 })).rejects.toThrow(/invalid metrics/);
     expect(scene.nodes.size).toBe(1);
     expect(() => fonts.prepare({ fontSize: 16 })).toThrow(/budget/);
     fonts.dispose();
+  });
+});
+
+describe("font face matching", () => {
+  it("picks the nearest declared weight in CSS order", () => {
+    const declared = ["300", "400", "700"];
+    expect(nearestFontWeight("500", declared)).toBe("400");
+    expect(nearestFontWeight("600", declared)).toBe("700");
+    expect(nearestFontWeight("900", declared)).toBe("700");
+    expect(nearestFontWeight("200", declared)).toBe("300");
+    expect(nearestFontWeight("100", ["700"])).toBe("700");
+    expect(nearestFontWeight("500", ["300", "600"])).toBe("300");
+    expect(nearestFontWeight("400", [])).toBeUndefined();
+  });
+
+  it("draws a physical family with no declared family in its own face", () => {
+    const scene = new RecordingSceneGraph();
+    const fonts = new FontResources(
+      scene,
+      { ready: async () => undefined, metrics: () => metrics },
+      options,
+    );
+    try {
+      expect(fonts.fontAsset({ fontWeight: "600" })).toBe("pkg:/fonts/Inter.ttf");
+      expect(fonts.fontAsset({ fontWeight: "bold", fontStyle: "italic" })).toBe(
+        "pkg:/fonts/Inter.ttf",
+      );
+    } finally {
+      fonts.dispose();
+    }
+  });
+});
+
+describe("system font names", () => {
+  // React Navigation's default theme asks for "sans-serif" and "sans-serif-medium"
+  // on every platform but iOS and web, and iOS code asks for "System".
+  const assets = {
+    Inter_400: "pkg:/400.ttf",
+    Inter_500: "pkg:/500.ttf",
+    Inter_700: "pkg:/700.ttf",
+    Inter_400i: "pkg:/400i.ttf",
+  };
+  const families = {
+    Inter: {
+      normal: { 400: "Inter_400", 500: "Inter_500", 700: "Inter_700" },
+      italic: { 400: "Inter_400i" },
+    },
+  };
+  const create = (extra: Partial<FontResourcesOptions> = {}) =>
+    new FontResources(
+      new RecordingSceneGraph(),
+      { ready: async () => undefined, metrics: () => metrics },
+      { assets, families, defaultFamily: "Inter", ...extra },
+    );
+
+  it("draws generic system families in the app's default family", () => {
+    const fonts = create();
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif", fontWeight: "600" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "System", fontWeight: "700" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "system-ui", fontStyle: "italic" })).toBe(
+        "pkg:/400i.ttf",
+      );
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("takes the weight from Android's suffixed names unless the style sets one", () => {
+    const fonts = create();
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium", fontWeight: "normal" })).toBe(
+        "pkg:/500.ttf",
+      );
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium" })).toBe("pkg:/500.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-light" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-black" })).toBe("pkg:/700.ttf");
+      expect(fonts.fontAsset({ fontFamily: "sans-serif-medium", fontWeight: "bold" })).toBe(
+        "pkg:/700.ttf",
+      );
+      expect(fonts.fontFamily({ fontFamily: "sans-serif-condensed" })).toBe("Inter_400");
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("keeps a family the app declares under a system name, and draws other unknown names in the default", () => {
+    const fonts = create({
+      families: { ...families, "sans-serif": { normal: { 400: "Inter_700" } } },
+    });
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/700.ttf");
+      // Another unknown name draws in the app's default family.
+      expect(fonts.fontAsset({ fontFamily: "Helvetica" })).toBe(fonts.fontAsset({}));
+      expect(fonts.fontAsset({ fontFamily: "monospace" })).toBe(fonts.fontAsset({}));
+    } finally {
+      fonts.dispose();
+    }
+  });
+
+  it("draws system names in a default family that is a single font file", () => {
+    const fonts = create({ families: {}, defaultFamily: "Inter_400" });
+    try {
+      expect(fonts.fontAsset({ fontFamily: "sans-serif" })).toBe("pkg:/400.ttf");
+      expect(fonts.fontAsset({ fontFamily: "System", fontWeight: "bold" })).toBe("pkg:/400.ttf");
+    } finally {
+      fonts.dispose();
+    }
+  });
+});
+
+describe("explicit font files", () => {
+  const families = {
+    Inter: {
+      normal: { 400: "Inter_400", 700: "Inter_700" },
+      italic: { 400: "Inter_400i" },
+    },
+  };
+  const assets = {
+    Inter_400: "pkg:/400.ttf",
+    Inter_700: "pkg:/700.ttf",
+    Inter_400i: "pkg:/400i.ttf",
+  };
+  it("resolves a named file's weight in its family, and its other slant nearest its own weight", () => {
+    expect(fontFaceFamily("Inter_400", { fontWeight: "bold" }, assets, families)).toBe("Inter_700");
+    expect(fontFaceFamily("Inter_700", { fontWeight: "300" }, assets, families)).toBe("Inter_400");
+    expect(fontFaceFamily("Inter_700", { fontWeight: "bold" }, assets, families)).toBe("Inter_700");
+    expect(
+      fontFaceFamily("Inter_700", { fontStyle: "italic", fontWeight: "normal" }, assets, families),
+    ).toBe("Inter_400i");
+    // A named file at the default weight is the file itself, italic or not.
+    expect(fontFaceFamily("Inter_400i", { fontStyle: "normal" }, assets, families)).toBe(
+      "Inter_400i",
+    );
   });
 });

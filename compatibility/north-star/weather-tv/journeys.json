@@ -1,0 +1,68 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "movie-open-back": {
+      "start": "Big Buck Bunny, 2008",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "Play Big Buck Bunny"
+        },
+        {
+          "key": "Back",
+          "expect": "Big Buck Bunny, 2008"
+        }
+      ]
+    },
+    "last-movie-return": {
+      "start": "Big Buck Bunny, 2008",
+      "steps": [
+        {
+          "wait": 300,
+          "expect": "Big Buck Bunny, 2008",
+          "label": "home-restore-settled"
+        },
+        {
+          "key": "Right",
+          "expect": "Sintel, 2010"
+        },
+        {
+          "key": "Right",
+          "expect": "Elephants Dream, 2006"
+        },
+        {
+          "key": "Right",
+          "expect": "Tears of Steel, 2012"
+        },
+        {
+          "key": "Right",
+          "expect": "Glass Tide, 2016"
+        },
+        {
+          "key": "Right",
+          "expect": "Field Notes, 2019"
+        },
+        {
+          "key": "Right",
+          "expect": "Night Signal, 2021"
+        },
+        {
+          "key": "Right",
+          "expect": "Open Frame, 2014"
+        },
+        {
+          "key": "Select",
+          "expect": "Play Open Frame"
+        },
+        {
+          "key": "Back",
+          "expect": "Open Frame, 2014"
+        },
+        {
+          "key": "Left",
+          "expect": "Night Signal, 2021"
+        }
+      ]
+    }
+  }
+}

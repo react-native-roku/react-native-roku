@@ -1,3 +1,4 @@
+import { degraded } from "../host/degrade";
 import type {
   AbortControllerInstance,
   FetchFunction,
@@ -6,7 +7,7 @@ import type {
   ResponseInstance,
 } from "@roku-sdk/interfaces";
 import { RokuHostError } from "./sceneGraph.types";
-import { PortableDOMException, type WebTransport } from "../services/webRuntime";
+import { abortReason, type WebTransport } from "../services/webRuntime";
 
 interface NativeWebBindings {
   readonly fetch: FetchFunction;
@@ -44,17 +45,17 @@ export function createSdkWebTransport(
         "C22_FETCH_METHOD",
         "This HTTP method is outside the firmware fetch contract",
       );
-    const abortReason = () =>
-      request.signal?.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
-    if (request.signal?.aborted) throw abortReason();
+    if (request.signal?.aborted) throw abortReason(request.signal);
     let controller: AbortControllerInstance | undefined;
     if (request.signal) {
       try {
         controller = new NativeAbortController();
       } catch {
-        throw new RokuHostError(
+        // The caller still sees AbortError and never sees a late response; the
+        // firmware request itself runs to its end.
+        degraded(
           "C22_FETCH_ABORT",
-          "Firmware request cancellation is unavailable; no request was started",
+          "Firmware request cancellation is unavailable; an aborted fetch rejects with AbortError but the request is not stopped.",
         );
       }
     }
@@ -67,7 +68,7 @@ export function createSdkWebTransport(
     const wait = <T>(pending: Promise<T>) =>
       request.signal ? Promise.race([pending, cancelled]) : pending;
     const cancel = () => {
-      rejectCancellation(abortReason());
+      rejectCancellation(abortReason(request.signal));
       try {
         controller?.abort("Roku request cancelled");
       } catch {
@@ -79,7 +80,7 @@ export function createSdkWebTransport(
     try {
       if (request.signal?.aborted) {
         cancel();
-        throw abortReason();
+        throw abortReason(request.signal);
       }
       const response: ResponseInstance = await wait(
         nativeFetch(
@@ -91,7 +92,7 @@ export function createSdkWebTransport(
           }),
         ),
       );
-      if (request.signal?.aborted) throw abortReason();
+      if (request.signal?.aborted) throw abortReason(request.signal);
       const headers = Object.fromEntries(
         response.headers
           .keys()
@@ -108,7 +109,7 @@ export function createSdkWebTransport(
           "Firmware text fetch cannot return this binary response without loss",
         );
       const body = await wait(response.text());
-      if (request.signal?.aborted) throw abortReason();
+      if (request.signal?.aborted) throw abortReason(request.signal);
       return {
         status: response.status,
         headers,

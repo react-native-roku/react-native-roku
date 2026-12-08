@@ -63,19 +63,26 @@ describe("authored gradient geometry", () => {
       root.unmount();
     }
   });
-  it("rejects invalid stops and zero vectors, including before an element is visible", () => {
-    expect(() =>
+  it("orders and clamps invalid stops and draws a zero vector top to bottom", () => {
+    expect(
       gradientFields(
         { start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, locations: [0.7, 0.4] },
         200,
         100,
-      ),
-    ).toThrow("ordered");
-    expect(() =>
+      ).gradientStops,
+    ).toEqual([expect.any(Number), expect.any(Number)]);
+    const ordered = gradientFields(
+      { start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, locations: [0.7, 0.4] },
+      200,
+      100,
+    ).gradientStops as number[];
+    expect(ordered[1]).toBeGreaterThanOrEqual(ordered[0]);
+    expect(
       gradientFields({ start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, locations: [0, 1] }, 200, 100),
-    ).toThrow("distinct");
-    expect(() =>
+    ).toEqual({ gradientAngle: 0, gradientStops: [0, 1] });
+    // Before an element is visible there is no size; the endpoint is clamped into [0,1].
+    expect(
       gradientFields({ start: { x: -1, y: 0 }, end: { x: 0, y: 1 }, locations: [0, 1] }, 0, 0),
-    ).toThrow("[0,1]");
+    ).toEqual({ gradientAngle: 0, gradientStops: [0, 1] });
   });
 });

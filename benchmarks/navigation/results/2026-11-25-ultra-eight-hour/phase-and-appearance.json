@@ -1,0 +1,2269 @@
+{
+  "pressableShelf": {
+    "fixture": {
+      "exactZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+      "markedZipSha256": "6e033c3421b99641d53d047822c3652ec4cb168bd6840af1d063d33c5385dde0",
+      "changed": ["source/compiled/index.js"],
+      "timeKeys": [
+        "observe",
+        "callback",
+        "appSchedule",
+        "appScheduled",
+        "callbackEnd",
+        "render",
+        "mutation",
+        "renderer",
+        "prepare",
+        "prepared",
+        "fields",
+        "publish",
+        "published",
+        "effects",
+        "effectsEnd",
+        "deliveryReturn",
+        "submit"
+      ],
+      "fontProbe": false,
+      "pressablePhases": [
+        "contextAndState",
+        "nativeIdentity",
+        "nativeDescriptors",
+        "registration",
+        "preferredFocus",
+        "visualEquality",
+        "visualConstruction"
+      ]
+    },
+    "matchedMoves": 30,
+    "markedMinusExactSwapMs": -0.26629599999999876,
+    "medianAggregatePressableMs": 6.723000000000001,
+    "medianRenderAndReconcileMs": 13.9775,
+    "phases": {
+      "contextAndState": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 1.4815
+      },
+      "nativeIdentity": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 1.4785
+      },
+      "nativeDescriptors": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 0.633
+      },
+      "registration": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 0.4605
+      },
+      "preferredFocus": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 0.564
+      },
+      "visualEquality": {
+        "callsPerTurnFrequency": {
+          "24": 30
+        },
+        "medianAggregateMs": 0.727
+      },
+      "visualConstruction": {
+        "callsPerTurnFrequency": {
+          "2": 30
+        },
+        "medianAggregateMs": 0.2325
+      }
+    },
+    "moves": [
+      {
+        "key": "Right",
+        "from": 0,
+        "to": 1,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.759
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.707
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.703
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.527
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.619
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.813
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.277
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 1,
+        "to": 2,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.773
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 3.368
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.757
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.568
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.664
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.958
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.317
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 2,
+        "to": 10,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 2.039
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.965
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.836
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.697
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.834
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.989
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.32
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 10,
+        "to": 11,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.495
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 3.999
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.662
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.55
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.575
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.787
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.273
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 11,
+        "to": 19,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.159
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 3.353
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.51
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.39
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.44
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.666
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.198
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 19,
+        "to": 18,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.25
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.255
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.559
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.396
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.47
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.639
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.192
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 18,
+        "to": 17,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.374
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.438
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.636
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.455
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.528
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.713
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.233
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 17,
+        "to": 9,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.19
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.162
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.498
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.377
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.551
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.59
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.197
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 9,
+        "to": 1,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.368
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.331
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.577
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.422
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 2.66
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.706
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.23
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 1,
+        "to": 0,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.629
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.647
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.714
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.516
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.604
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.789
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.326
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 0,
+        "to": 8,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.175
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.214
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.512
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.489
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.441
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.614
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.204
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 8,
+        "to": 16,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.517
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 4.314
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.743
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.493
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.564
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.775
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.369
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 16,
+        "to": 17,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.184
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.185
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.518
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.38
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.439
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.608
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.195
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 17,
+        "to": 18,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.799
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.69
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.714
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.559
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.676
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.898
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.196
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 18,
+        "to": 19,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.377
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.442
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.601
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.449
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.547
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.734
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.232
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 19,
+        "to": 11,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 2.102
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 4.772
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.795
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.608
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.71
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.929
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.272
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 11,
+        "to": 3,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.315
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.369
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.562
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.453
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.532
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.712
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.228
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 3,
+        "to": 2,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.183
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.318
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.53
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.389
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.468
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.633
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.191
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 2,
+        "to": 1,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.156
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.335
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.555
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.41
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.449
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.591
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.196
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 1,
+        "to": 0,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.357
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.467
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 1.609
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.441
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.492
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.635
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.33
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 0,
+        "to": 1,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.712
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.66
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.779
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.546
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.653
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 3.929
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.331
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 1,
+        "to": 9,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 2.081
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 2.001
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.908
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 3.559
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.753
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 1.118
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.334
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 9,
+        "to": 10,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 3.913
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.448
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.608
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.457
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.55
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.763
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.253
+          }
+        }
+      },
+      {
+        "key": "Down",
+        "from": 10,
+        "to": 18,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.872
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.906
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.832
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.582
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.678
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.94
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.375
+          }
+        }
+      },
+      {
+        "key": "Right",
+        "from": 18,
+        "to": 19,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.354
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.351
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.561
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.416
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 2.587
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.661
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.194
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 19,
+        "to": 18,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.468
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 3.756
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.63
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.464
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.54
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.785
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.199
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 18,
+        "to": 10,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 3.432
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.188
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.509
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.388
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.458
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.637
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.199
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 10,
+        "to": 9,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 4.339
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.689
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.711
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.526
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.618
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.833
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.268
+          }
+        }
+      },
+      {
+        "key": "Up",
+        "from": 9,
+        "to": 1,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.581
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.49
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.65
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.506
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 0.564
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.72
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.275
+          }
+        }
+      },
+      {
+        "key": "Left",
+        "from": 1,
+        "to": 0,
+        "phases": {
+          "contextAndState": {
+            "calls": 24,
+            "ms": 1.211
+          },
+          "nativeIdentity": {
+            "calls": 24,
+            "ms": 1.286
+          },
+          "nativeDescriptors": {
+            "calls": 24,
+            "ms": 0.522
+          },
+          "registration": {
+            "calls": 24,
+            "ms": 0.375
+          },
+          "preferredFocus": {
+            "calls": 24,
+            "ms": 2.473
+          },
+          "visualEquality": {
+            "calls": 24,
+            "ms": 0.663
+          },
+          "visualConstruction": {
+            "calls": 2,
+            "ms": 0.2
+          }
+        }
+      }
+    ]
+  },
+  "holdoutPreparation": {
+    "immediate": {
+      "run": "device/startup-preparation-immediate/journey",
+      "rendererEntryToPublishMs": 110.146852,
+      "preparationMs": 99.792704,
+      "nativeWritesMs": 9.683704,
+      "publishToJsDeliveryMs": 5.163444,
+      "startupTrace": {
+        "fixtureSha256": "e42c190c6a80c130301ade40f61144006665d052d3e2c49f23a2043b22a717ac",
+        "requestedDelayMs": 0,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7817.799375,
+        "priorSubmissionsDuringCapture": 10,
+        "lastPriorApplyToFirstKeyMs": 45.8821,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 1.360125,
+            "bridgeMs": {
+              "field": 0.5259,
+              "send": 1.4239,
+              "receive": 88.2322,
+              "end": 112.6993
+            },
+            "deviceFocusMs": {
+              "start": 112.2383,
+              "commit": 112.81,
+              "applyStart": 112.9002,
+              "apply": 113.064
+            },
+            "programReceiveToFocusSubmitMs": 24.5778,
+            "focusTransactionStartToCommitMs": 0.5717,
+            "appliesBeforeKeyLinkedFocus": [
+              {
+                "start": 76.8329,
+                "commit": 87.7316,
+                "apply": 89.4302
+              }
+            ],
+            "nativeApplies": 3,
+            "lastApplyMs": 135.3167,
+            "lastApplyDiagnosticSwapMs": 136.0837
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 375.076,
+            "bridgeMs": {
+              "field": 1.125,
+              "send": 2.337,
+              "receive": 2.4066,
+              "end": 3.9471
+            },
+            "deviceFocusMs": {
+              "start": 3.7045,
+              "commit": 4.0268,
+              "applyStart": 4.1324,
+              "apply": 4.3554
+            },
+            "programReceiveToFocusSubmitMs": 1.6203,
+            "focusTransactionStartToCommitMs": 0.3223,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 30.3091,
+            "lastApplyDiagnosticSwapMs": 31.0504
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    },
+    "paced": {
+      "run": "device/startup-preparation-paced/journey",
+      "rendererEntryToPublishMs": 109.498963,
+      "preparationMs": 99.194444,
+      "nativeWritesMs": 9.623963,
+      "publishToJsDeliveryMs": 147.493296,
+      "startupTrace": {
+        "fixtureSha256": "e42c190c6a80c130301ade40f61144006665d052d3e2c49f23a2043b22a717ac",
+        "requestedDelayMs": 240,
+        "warmWithUp": false,
+        "hostLaunchToReadyObservationMs": 7632.116875,
+        "priorSubmissionsDuringCapture": 11,
+        "lastPriorApplyToFirstKeyMs": 136.8429,
+        "steps": [
+          {
+            "key": "Down",
+            "destination": "route-2",
+            "hostReadyToCommandMs": 242.831917,
+            "bridgeMs": {
+              "field": 0.6807,
+              "send": 2.1595,
+              "receive": 2.2287,
+              "end": 30.1812
+            },
+            "deviceFocusMs": {
+              "start": 29.9953,
+              "commit": 30.2428,
+              "applyStart": 30.3145,
+              "apply": 30.4764
+            },
+            "programReceiveToFocusSubmitMs": 28.0141,
+            "focusTransactionStartToCommitMs": 0.2475,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 53.3529,
+            "lastApplyDiagnosticSwapMs": 54.1641
+          },
+          {
+            "key": "Down",
+            "destination": "route-3",
+            "hostReadyToCommandMs": 530.034584,
+            "bridgeMs": {
+              "field": 0.5746,
+              "send": 1.883,
+              "receive": 1.9516,
+              "end": 3.4893
+            },
+            "deviceFocusMs": {
+              "start": 3.2746,
+              "commit": 3.5727,
+              "applyStart": 3.6769,
+              "apply": 3.9367
+            },
+            "programReceiveToFocusSubmitMs": 1.6211,
+            "focusTransactionStartToCommitMs": 0.2981,
+            "appliesBeforeKeyLinkedFocus": [],
+            "nativeApplies": 2,
+            "lastApplyMs": 29.0803,
+            "lastApplyDiagnosticSwapMs": 30.0047
+          }
+        ],
+        "endpoint": "Startup diagnostic. The last-apply swap has no separate field attribution.",
+        "firstVisibleHighlight": "UNMEASURED"
+      }
+    }
+  },
+  "holdoutCpuProfiles": {
+    "react": {
+      "run": "device/holdout-cpu-react",
+      "identity": {
+        "sha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "model": "4850X",
+        "firmware": "16.0.4"
+      },
+      "requestedHz": 1000,
+      "intervalApplied": true,
+      "totalProfileSamples": 6970,
+      "profileSha256": "c86738ad7715101938673e435c6c3854f8766cce860f6921eb3dbb87d4b6b142",
+      "moves": [
+        {
+          "step": 1,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 27.6184,
+            "samples": 24,
+            "leafSamples": [
+              ["", 11],
+              ["invokeCallback", 4],
+              ["onKeyEvent", 3],
+              ["remote", 3],
+              ["dispatch", 2],
+              ["[root]", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 11,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 19,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.1793,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 21.1466,
+            "samples": 16,
+            "leafSamples": [
+              ["[GC Young Gen]", 3],
+              ["observeFocus", 3],
+              ["[Native] numberIsFinite", 1],
+              ["background", 1],
+              ["", 1],
+              ["checkDidRenderIdHook", 1],
+              ["primitiveStyle", 1],
+              ["[Native] jsonStringify", 1],
+              ["updateEffectImpl", 1],
+              ["prepareFields", 1],
+              ["[Host Function] flowEvent", 1],
+              ["afterCommit", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 1,
+              "Pressable": 1,
+              "Image2": 0,
+              "prepareFields": 4,
+              "renderRootSync": 7,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 3
+            }
+          }
+        },
+        {
+          "step": 2,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.5777,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.1775,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 17.7905,
+            "samples": 16,
+            "leafSamples": [
+              ["", 2],
+              ["[GC Young Gen]", 2],
+              ["[Native] arrayPrototypeEvery", 1],
+              ["[Native] objectPrototypeHasOwnProperty", 1],
+              ["useNativeElement", 1],
+              ["coerceRef", 1],
+              ["updateImperativeHandle", 1],
+              ["bubbleProperties", 1],
+              ["hasLocalPlacement", 1],
+              ["finish", 1],
+              ["_loop_1", 1],
+              ["[Native] mapIteratorPrototypeNext", 1],
+              ["afterCommit", 1],
+              ["[root]", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 2,
+              "Pressable": 1,
+              "Image2": 0,
+              "prepareFields": 4,
+              "renderRootSync": 8,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 2
+            }
+          }
+        },
+        {
+          "step": 3,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.899,
+            "samples": 2,
+            "leafSamples": [
+              ["startTransaction", 1],
+              ["[root]", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 1,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 1,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.2703,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 29.7491,
+            "samples": 28,
+            "leafSamples": [
+              ["[GC Young Gen]", 4],
+              ["deleteRemainingChildren", 2],
+              ["sameScalarFieldInputs", 2],
+              ["markUpdateLaneFromFiberToRoot", 1],
+              ["", 1],
+              ["FlatListWindow", 1],
+              ["updateImperativeHandle", 1],
+              ["hasRoundedCorners", 1],
+              ["normalizeAccessibility", 1],
+              ["background", 1],
+              ["placeSingleChild", 1],
+              ["nativeLayout", 1],
+              ["[Native] jsonStringify", 1],
+              ["beginWork", 1],
+              ["primitiveStyle", 1],
+              ["Holdout", 1],
+              ["commitBeforeMutationEffects", 1],
+              ["commitUpdate", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 1,
+              "Pressable": 1,
+              "Image2": 0,
+              "prepareFields": 1,
+              "renderRootSync": 13,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 4
+            }
+          }
+        },
+        {
+          "step": 4,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 1.3523,
+            "samples": 2,
+            "leafSamples": [
+              ["submitDirectionalPresentation", 1],
+              ["[Host Function] end", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 1,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 1,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.2388,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 27.6617,
+            "samples": 28,
+            "leafSamples": [
+              ["", 3],
+              ["[GC Young Gen]", 3],
+              ["normalizeAccessibility", 2],
+              ["createWorkInProgress", 1],
+              ["[Native] arrayPrototypeMap", 1],
+              ["[Native] objectPrototypeHasOwnProperty", 1],
+              ["beginWork", 1],
+              ["propagateParentContextChanges", 1],
+              ["hasRoundedCorners", 1],
+              ["createFunctionComponentUpdateQueue", 1],
+              ["useNativeIdentity", 1],
+              ["areHookInputsEqual", 1],
+              ["updateWorkInProgressHook", 1],
+              ["updateInsertionEffect", 1],
+              ["completeWork", 1],
+              ["commitMutationEffectsOnFiber", 1],
+              ["placementFor", 1],
+              ["[Native] objectGetOwnPropertyNames", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 1,
+              "FlatListWindow": 3,
+              "Pressable": 6,
+              "Image2": 0,
+              "prepareFields": 4,
+              "renderRootSync": 20,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 3
+            }
+          }
+        },
+        {
+          "step": 5,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 1.7489,
+            "samples": 1,
+            "leafSamples": [["[Native] arrayPrototypeForEach", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.2417,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 29.8543,
+            "samples": 23,
+            "leafSamples": [
+              ["", 7],
+              ["updateWorkInProgressHook", 3],
+              ["normalizeAccessibility", 2],
+              ["updateElement", 1],
+              ["popTreeContext", 1],
+              ["areHookInputsEqual", 1],
+              ["renderWithHooks", 1],
+              ["get", 1],
+              ["[GC Young Gen]", 1],
+              ["retainedLayout", 1],
+              ["[Host Function] getOneLineHeight", 1],
+              ["relocate", 1],
+              ["updateFields", 1],
+              ["commitLayoutEffectOnFiber", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 1,
+              "FlatListWindow": 2,
+              "Pressable": 3,
+              "Image2": 0,
+              "prepareFields": 4,
+              "renderRootSync": 15,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 1
+            }
+          }
+        },
+        {
+          "step": 6,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.6832,
+            "samples": 1,
+            "leafSamples": [["dispatchSetStateInternal", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.1726,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 26.3881,
+            "samples": 22,
+            "leafSamples": [
+              ["[GC Young Gen]", 3],
+              ["", 2],
+              ["background", 2],
+              ["updateSlot", 1],
+              ["useNativeHost", 1],
+              ["get", 1],
+              ["useNativeIdentity", 1],
+              ["[Native] functionPrototypeBind", 1],
+              ["reconcileChildrenArray", 1],
+              ["areHookInputsEqual", 1],
+              ["createWorkInProgress", 1],
+              ["popTreeContext", 1],
+              ["commitBeforeMutationEffects", 1],
+              ["sameLayoutStyle", 1],
+              ["[Native] arrayPrototypeMap", 1],
+              ["[Native] objectKeys", 1],
+              ["Handler", 1],
+              ["Promise", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 2,
+              "Pressable": 3,
+              "Image2": 0,
+              "prepareFields": 2,
+              "renderRootSync": 14,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 3
+            }
+          }
+        },
+        {
+          "step": 7,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.7341,
+            "samples": 1,
+            "leafSamples": [["getRootForUpdatedFiber", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.1662,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 28.4776,
+            "samples": 25,
+            "leafSamples": [
+              ["[GC Young Gen]", 3],
+              ["normalizeAccessibility", 3],
+              ["", 2],
+              ["FlatListWindow", 1],
+              ["[Native] functionPrototypeCall", 1],
+              ["get", 1],
+              ["nativeLayout", 1],
+              ["Holdout", 1],
+              ["pushSimpleEffect", 1],
+              ["hasRoundedCorners", 1],
+              ["updateWorkInProgressHook", 1],
+              ["renderItem", 1],
+              ["createWorkInProgress", 1],
+              ["[Native] mapPrototypeGet", 1],
+              ["hasLocalPlacement", 1],
+              ["[Native] hermesBuiltinCopyDataProperties", 1],
+              ["[Native] mapIteratorPrototypeNext", 1],
+              ["[Native] objectEntries", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 2,
+              "FlatListWindow": 2,
+              "Pressable": 2,
+              "Image2": 0,
+              "prepareFields": 5,
+              "renderRootSync": 16,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 3
+            }
+          }
+        }
+      ]
+    },
+    "solid": {
+      "run": "device/holdout-cpu-solid",
+      "identity": {
+        "sha256": "fa337bb114a256dde4b343656041c6590d3a306ee2645a6d986ff2c085768da7",
+        "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+        "model": "4850X",
+        "firmware": "16.0.4"
+      },
+      "requestedHz": 1000,
+      "intervalApplied": true,
+      "totalProfileSamples": 5996,
+      "profileSha256": "7b4fb818d8cabf245d29142e161b27c6afd8b1651c15063dfae459517003b8cd",
+      "moves": [
+        {
+          "step": 1,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 5.4489,
+            "samples": 3,
+            "leafSamples": [["runQueue", 3]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 3,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 3.21,
+            "samples": 2,
+            "leafSamples": [["releaseFocus", 2]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 2,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 3.9577,
+            "samples": 2,
+            "leafSamples": [
+              ["Handler", 1],
+              ["[Host Function] flowEvent", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 2,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.4407,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 1.4069,
+            "samples": 1,
+            "leafSamples": [["", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 1,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 3.9727,
+            "samples": 4,
+            "leafSamples": [
+              ["[Native] arrayPrototypePush", 3],
+              ["readSignal", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 3,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.4151,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 1.3709,
+            "samples": 1,
+            "leafSamples": [["cleanNode", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 1,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 13.4208,
+            "samples": 12,
+            "leafSamples": [
+              ["insertExpression", 6],
+              ["", 3],
+              ["[Host Function] createArray", 1],
+              ["[Native] weakMapPrototypeSet", 1],
+              ["reconcileArrays", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 4,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.2854,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 0.9981,
+            "samples": 1,
+            "leafSamples": [["[root]", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 2.0076,
+            "samples": 1,
+            "leafSamples": [["[Native] arrayPrototypeForEach", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 5,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.4609,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 4.4033,
+            "samples": 4,
+            "leafSamples": [
+              ["[GC Young Gen]", 2],
+              ["[root]", 2]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 2,
+              "[GC Young Gen]": 2
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 3.5644,
+            "samples": 3,
+            "leafSamples": [
+              ["trace", 1],
+              ["setProp", 1],
+              ["[root]", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 6,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.4202,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 1.9669,
+            "samples": 1,
+            "leafSamples": [["[Host Function] setFocus", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 5.7631,
+            "samples": 8,
+            "leafSamples": [
+              ["[root]", 3],
+              ["removeNodeRecursively", 2],
+              ["readSignal", 1],
+              ["", 1],
+              ["normalizeIncomingArray", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        },
+        {
+          "step": 7,
+          "firstDownProgramReceiptToFocusStart": {
+            "ms": 0.4228,
+            "samples": 0,
+            "leafSamples": [],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusTransactionStartToCommit": {
+            "ms": 2.0096,
+            "samples": 1,
+            "leafSamples": [["[Host Function] flowEvent", 1]],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          },
+          "focusApplyToNextSubmission": {
+            "ms": 4.5996,
+            "samples": 4,
+            "leafSamples": [
+              ["updateComputation", 1],
+              ["[Native] arrayPrototypePush", 1],
+              ["", 1],
+              ["[Host Function] removeNode", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 0,
+              "[GC Young Gen]": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "settledCatalogCaptures": {
+    "launches": {
+      "capture-retained-catalog-repeat": {
+        "observedAt": "2026-11-26T06:06:02.576Z",
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "file": "settled.jpg",
+        "bytes": 42754,
+        "screenshotSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+        "nativeTreeSha256": "07c2a959bd2b7ae55d21c285276082e363703c8cdb39252e9583f8e889ffca6e",
+        "consecutiveIdenticalCaptures": 2,
+        "attempts": 3
+      },
+      "capture-retained-catalog-reference": {
+        "observedAt": "2026-11-26T06:08:49.805Z",
+        "fixtureSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "file": "settled.jpg",
+        "bytes": 42754,
+        "screenshotSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+        "nativeTreeSha256": "07c2a959bd2b7ae55d21c285276082e363703c8cdb39252e9583f8e889ffca6e",
+        "consecutiveIdenticalCaptures": 2,
+        "attempts": 3
+      }
+    },
+    "decodedComparison": {
+      "controlZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "candidateZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "controlImageSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+      "candidateImageSha256": "b06c7f21092526ac733da949fa71cc7c7e7989944b0074e0c78d0361887047fe",
+      "width": 1920,
+      "height": 1080,
+      "pixelDifferences": 0,
+      "maximumChannelDifference": 0,
+      "meanAbsoluteChannelDifference": 0,
+      "firstVisibleHighlight": "UNMEASURED"
+    },
+    "focusedRowInteriorPixel": {
+      "x": 600,
+      "y": 282,
+      "srgb": [52, 86, 193],
+      "nativeColour": "#3456c0ff"
+    },
+    "firstCaptureDisposition": "Excluded from appearance comparison because its image was one applied state behind the native tree."
+  }
+}

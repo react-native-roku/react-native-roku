@@ -1,0 +1,213 @@
+{
+  "identity": {
+    "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+    "markedZipSha256": "20ab2c54050dc2eb3a8421f8773043f730846a39ec5091a592c1ab1fe75b8d07",
+    "changed": ["source/compiled/index.js"],
+    "intermediateZipSha256": "e42c190c6a80c130301ade40f61144006665d052d3e2c49f23a2043b22a717ac",
+    "admissionProbeInputSha256": "f32f16fa77e36a8dbddf5ff371f14c6fe823a1522d7a979a0210368a1eddc9a9"
+  },
+  "layoutAdmissionCounts": {
+    "beforeRequiredSubmit": {
+      "retained": 7
+    },
+    "afterRequiredSubmit": {
+      "structural": 5
+    }
+  },
+  "phaseAttribution": "Separate marked fixture; ordinary scored launch remains unmarked.",
+  "moves": [
+    {
+      "destination": "route-2",
+      "requiredSubmitMs": 57.750592,
+      "eligibleSwapMs": 58.694444,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 33,
+          "mutations": 35,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 2.100963,
+          "fromKeyToPrepareMs": 50.049741,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -8.644703
+        }
+      ]
+    },
+    {
+      "destination": "route-3",
+      "requiredSubmitMs": 31.264185,
+      "eligibleSwapMs": 33.231333,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 33,
+          "mutations": 35,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 2.917148,
+          "fromKeyToPrepareMs": 25.44963,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -7.781703
+        }
+      ]
+    },
+    {
+      "destination": "route-4",
+      "requiredSubmitMs": 24.144037,
+      "eligibleSwapMs": 25.218852,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 33,
+          "mutations": 35,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 3.274518,
+          "fromKeyToPrepareMs": 17.433334,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -7.785518
+        },
+        {
+          "yogaNodes": [38],
+          "reason": "structural",
+          "previousNodes": 33,
+          "mutations": -1,
+          "isolatedText": false,
+          "relation": "afterRequiredSubmit",
+          "fullPrepareMs": 112.948185,
+          "fromKeyToPrepareMs": 68.30863,
+          "startAfterEligibleSwap": true,
+          "startRelativeToEligibleSwapMs": 43.089778
+        }
+      ]
+    },
+    {
+      "destination": "route-5",
+      "requiredSubmitMs": 24.386259,
+      "eligibleSwapMs": 25.370852,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 37,
+          "mutations": 39,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 3.55826,
+          "fromKeyToPrepareMs": 17.878037,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -7.492815
+        },
+        {
+          "yogaNodes": [42],
+          "reason": "structural",
+          "previousNodes": 37,
+          "mutations": -1,
+          "isolatedText": false,
+          "relation": "afterRequiredSubmit",
+          "fullPrepareMs": 123.433852,
+          "fromKeyToPrepareMs": 68.41563,
+          "startAfterEligibleSwap": true,
+          "startRelativeToEligibleSwapMs": 43.044778
+        }
+      ]
+    },
+    {
+      "destination": "route-6",
+      "requiredSubmitMs": 35.549481,
+      "eligibleSwapMs": 36.400815,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 41,
+          "mutations": 43,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 3.859852,
+          "fromKeyToPrepareMs": 28.447407,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -7.953408
+        },
+        {
+          "yogaNodes": [46],
+          "reason": "structural",
+          "previousNodes": 41,
+          "mutations": -1,
+          "isolatedText": false,
+          "relation": "afterRequiredSubmit",
+          "fullPrepareMs": 136.407444,
+          "fromKeyToPrepareMs": 71.589,
+          "startAfterEligibleSwap": true,
+          "startRelativeToEligibleSwapMs": 35.188185
+        }
+      ]
+    },
+    {
+      "destination": "route-7",
+      "requiredSubmitMs": 36.765815,
+      "eligibleSwapMs": 37.704148,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 45,
+          "mutations": 47,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 6.644074,
+          "fromKeyToPrepareMs": 26.602963,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -11.101185
+        },
+        {
+          "yogaNodes": [50],
+          "reason": "structural",
+          "previousNodes": 45,
+          "mutations": -1,
+          "isolatedText": false,
+          "relation": "afterRequiredSubmit",
+          "fullPrepareMs": 149.471259,
+          "fromKeyToPrepareMs": 72.213296,
+          "startAfterEligibleSwap": true,
+          "startRelativeToEligibleSwapMs": 34.509148
+        }
+      ]
+    },
+    {
+      "destination": "route-8",
+      "requiredSubmitMs": 38.047333,
+      "eligibleSwapMs": 39.012555,
+      "layouts": [
+        {
+          "yogaNodes": [],
+          "reason": "retained",
+          "previousNodes": 49,
+          "mutations": 51,
+          "isolatedText": false,
+          "relation": "beforeRequiredSubmit",
+          "fullPrepareMs": 4.462666,
+          "fromKeyToPrepareMs": 29.909037,
+          "startAfterEligibleSwap": false,
+          "startRelativeToEligibleSwapMs": -9.103518
+        },
+        {
+          "yogaNodes": [50],
+          "reason": "structural",
+          "previousNodes": 49,
+          "mutations": -1,
+          "isolatedText": false,
+          "relation": "afterRequiredSubmit",
+          "fullPrepareMs": 147.417,
+          "fromKeyToPrepareMs": 95.40774,
+          "startAfterEligibleSwap": true,
+          "startRelativeToEligibleSwapMs": 56.395185
+        }
+      ]
+    }
+  ]
+}

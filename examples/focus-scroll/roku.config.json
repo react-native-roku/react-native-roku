@@ -1,0 +1,6 @@
+{
+  "name": "FocusScroll",
+  "displayName": "Focus Scroll",
+  "entry": "App.tsx",
+  "labFocus": "native"
+}

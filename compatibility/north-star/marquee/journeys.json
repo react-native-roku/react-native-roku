@@ -1,0 +1,33 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "poster-open-back": {
+      "start": "poster.harbor-lights",
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "detail.watch"
+        },
+        {
+          "key": "Back",
+          "expect": "poster.harbor-lights"
+        }
+      ]
+    },
+    "cold-poster-open-back": {
+      "description": "On a cold launch, wait up to six seconds for native focus on Harbor Lights, open its detail and return to the exact same poster.",
+      "start": "poster.harbor-lights",
+      "startTimeoutMs": 6000,
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "detail.watch"
+        },
+        {
+          "key": "Back",
+          "expect": "poster.harbor-lights"
+        }
+      ]
+    }
+  }
+}

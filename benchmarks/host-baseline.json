@@ -1,0 +1,43 @@
+{
+  "schema": "rnr-host-timings/v1",
+  "node": "v24.18.1",
+  "samplesPerMetric": 60,
+  "metrics": {
+    "declarative-opacity/large": 2.8927,
+    "declarative-opacity/medium": 0.8695,
+    "declarative-opacity/small": 0.1861,
+    "focus-style/large": 2.8622,
+    "focus-style/medium": 0.942,
+    "focus-style/small": 0.2599,
+    "imperative-opacity/large": 0.0017,
+    "imperative-opacity/medium": 0.0017,
+    "imperative-opacity/small": 0.0021,
+    "imperative-width/large": 12.6699,
+    "imperative-width/medium": 3.4639,
+    "imperative-width/small": 0.8328,
+    "initial-mount/large": 21.2449,
+    "initial-mount/medium": 6.3067,
+    "initial-mount/small": 1.0574,
+    "same-element-control/large": 0.0018,
+    "same-element-control/medium": 0.0016,
+    "same-element-control/small": 0.0025,
+    "unchanged-render/large": 3.4171,
+    "unchanged-render/medium": 0.7924,
+    "unchanged-render/small": 0.1775,
+    "unmount/large": 0.999,
+    "unmount/medium": 0.3212,
+    "unmount/small": 0.0519,
+    "virtual-list-scroll/1000-rows": 7.7073,
+    "virtual-list-scroll/10000-rows": 7.4646
+  },
+  "runs": 3,
+  "note": "Host benchmark medians from one machine. Compare only against runs on similar hardware.",
+  "recordedAt": "2026-11-27",
+  "machine": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2",
+    "cpus": 8,
+    "node": "v24.18.1"
+  }
+}

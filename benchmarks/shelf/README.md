@@ -52,6 +52,11 @@ extra line spacing. Compare the rendered title crop and the world-space
 bounds because the React title inherits its translation from a parent.
 Keep the original 0.1.0 ZIP for historical measurements.
 
+The React Compiler is on in the React fixture, as in a default app build. Set
+`ROKU_SHELF_COMPILER=0` when running `prepare.mjs` to build the same source
+with `"reactCompiler": false`; `inputs.json` records the choice, and `host.mjs`
+bundles the app the same way (`ROKU_SHELF_COMPILER=1` or `0` overrides it).
+
 Use the same authored consumer revision and dependency lock for all legs. Only
 the React renderer tarball and its integrity entry change. Run at least 30
 scored moves per build in each order. Run the exact same ZIP again as a control
@@ -69,6 +74,50 @@ The `catalog.geometry` trace event records total geometry time and native
 line-height and width calls. The device capture establishes render and
 completed-swap timings. First visible highlight requires synchronized display
 capture.
+
+### Catalog with the app's re-renders removed
+
+`ROKU_SHELF_WORKLOAD=catalog-ideal` (React only: `react` or `host` mode) builds
+`CatalogIdealScreen.tsx`. It draws the same native tree as the catalog, so the
+device journey, replay and scoring apply unchanged. The `catalog` workload
+re-renders all 24 cards on every move. In this screen the card window and each
+card are memoized, every callback is stable and the title is its own component,
+so a move re-renders the screen root, the title and the two cards whose focus
+changed. Measure it to find how fast React gets when the application avoids
+needless renders, then compare it with `catalog` to see what a library-side
+bailout could recover. `catalogIdeal.test.ts` drives both screens through the
+same focus, scroll, Select and Back sequence and requires identical native
+trees and writes, and it counts renders per move (24 Pressables against 2).
+The device journey needs nothing extra: `suite.py device` and `lab.mjs` score
+it with the `catalog` expectations, and the replay scripts also accept
+`ROKU_SHELF_WORKLOAD=catalog-ideal`.
+
+### Catalog with early focus presentation
+
+`ROKU_SHELF_WORKLOAD=catalog-presented` (React only: `react` or `host` mode)
+builds `CatalogPresentedScreen.tsx`: the `catalog` screen plus
+`tvFocusPresentation` on every card (the card colours and
+`label: { nativeID: "selection", text: catalogTitle(index) }`). A directional
+focus move then writes the two card colours and the new title, with its new
+height and line count, in the same native transaction as `gainFocus`; React's
+render and commit follow and write nothing more when they agree. The title is
+a fixed-width, automatic-height label in a fixed-size frame, so it is
+presented only when the renderer can lay the new text out exactly as the
+commit will. `catalogPresented.test.ts` drives the plain and presented screens
+through the same journey and requires the same native tree after every move.
+Scripts that accept `catalog-ideal` accept this name too.
+
+### Catalog with a scale highlight
+
+`ROKU_SHELF_WORKLOAD=catalog-scale` (React only: `react` or `host` mode)
+builds `CatalogScaleScreen.tsx`: the plain `catalog` screen whose card style
+function also sets `transform: [{ scale: focused ? 1.06 : 1 }]`, a common TV
+focus style. It passes no `tvFocusPresentation`, so it measures what the
+package draws early on its own for a color and scale highlight. Every nativeID
+and the structure are the plain catalog's, so the device journey, replay and
+scoring apply unchanged. `catalogScale.test.ts` checks that a move writes both
+cards' colors and scale before React renders and that React's commit writes
+neither again. Scripts that accept `catalog-ideal` accept this name too.
 
 ## Fast host measurement
 

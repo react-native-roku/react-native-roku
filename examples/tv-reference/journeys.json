@@ -1,0 +1,107 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "renderer-shapes": {
+      "description": "Open the fourth profile, wait for the intended Home row, then compare the settled text on Home and detail",
+      "start": "profile:0",
+      "startTimeoutMs": 30000,
+      "steps": [
+        { "key": "Right", "expect": "profile:1" },
+        { "key": "Right", "expect": "profile:2" },
+        { "key": "Right", "expect": "profile:3" },
+        {
+          "key": "Select",
+          "expect": "shape:intended",
+          "label": "late-home-focus",
+          "timeoutMs": 10000
+        },
+        { "wait": 10000, "expect": "shape:intended", "screenshot": "tight-labels" },
+        {
+          "key": "Select",
+          "expect": "shape:play",
+          "label": "open-text-shapes",
+          "timeoutMs": 15000
+        },
+        { "wait": 10000, "expect": "shape:play", "screenshot": "synopsis-credits" },
+        { "key": "Back", "expect": "shape:intended" },
+        { "key": "Back", "expect": "profile:0" }
+      ]
+    },
+    "renderer-shapes-reentry": {
+      "description": "Move across the picker after returning from the shapes fixture",
+      "requires": ["renderer-shapes"],
+      "start": "profile:0",
+      "steps": [
+        { "key": "Right", "expect": "profile:1" },
+        { "key": "Left", "expect": "profile:0" }
+      ]
+    },
+    "pick-profile": {
+      "description": "Move across the profile cards, pick the first and wait for Home's first row to arrive",
+      "start": "profile:0",
+      "steps": [
+        { "key": "Right", "expect": "profile:1", "label": "profile-move" },
+        { "key": "Left", "expect": "profile:0", "label": "profile-move" },
+        { "key": "Select", "expect": "card:0:0", "label": "enter-home", "timeoutMs": 10000 }
+      ]
+    },
+    "open-back": {
+      "description": "Open a card's detail screen, let its three data waves land, go Back to the hidden Home",
+      "requires": ["pick-profile"],
+      "start": "card:0:0",
+      "repeat": 3,
+      "steps": [
+        { "key": "Select", "expect": "detail:play", "label": "open" },
+        { "wait": 1500, "expect": "detail:play" },
+        { "key": "Back", "expect": "card:0:0", "label": "back" }
+      ]
+    },
+    "row-move": {
+      "description": "Walk right along the first row far enough to scroll it, then walk back",
+      "requires": ["pick-profile"],
+      "start": "card:0:0",
+      "steps": [
+        { "key": "Right", "expect": "card:0:1", "label": "right" },
+        { "key": "Right", "expect": "card:0:2", "label": "right" },
+        { "key": "Right", "expect": "card:0:3", "label": "right" },
+        { "key": "Right", "expect": "card:0:4", "label": "right" },
+        { "key": "Right", "expect": "card:0:5", "label": "right" },
+        { "key": "Right", "expect": "card:0:6", "label": "right" },
+        { "key": "Left", "expect": "card:0:5", "label": "left" },
+        { "key": "Left", "expect": "card:0:4", "label": "left" },
+        { "key": "Left", "expect": "card:0:3", "label": "left" },
+        { "key": "Left", "expect": "card:0:2", "label": "left" },
+        { "key": "Left", "expect": "card:0:1", "label": "left" },
+        { "key": "Left", "expect": "card:0:0", "label": "left" }
+      ]
+    },
+    "row-cross": {
+      "description": "Move down through the rows so the page scrolls, then back up",
+      "requires": ["pick-profile"],
+      "start": "card:0:0",
+      "steps": [
+        { "key": "Down", "expect": "card:1:0", "label": "down" },
+        { "key": "Down", "expect": "card:2:0", "label": "down" },
+        { "key": "Down", "expect": "card:3:0", "label": "down" },
+        { "key": "Up", "expect": "card:2:0", "label": "up" },
+        { "key": "Up", "expect": "card:1:0", "label": "up" },
+        { "key": "Up", "expect": "card:0:0", "label": "up" }
+      ]
+    },
+    "detail-modal": {
+      "description": "Open a detail screen, open and close its modal, go Back to Home",
+      "requires": ["pick-profile"],
+      "start": "card:0:0",
+      "steps": [
+        { "key": "Select", "expect": "detail:play", "label": "open" },
+        { "key": "Right", "expect": "detail:more", "label": "detail-move" },
+        { "key": "Select", "expect": "modal:ok", "label": "modal-open" },
+        { "key": "Right", "expect": "modal:cancel", "label": "modal-move" },
+        { "key": "Left", "expect": "modal:ok", "label": "modal-move" },
+        { "key": "Back", "expect": "detail:more", "label": "modal-close" },
+        { "wait": 1500, "expect": "detail:more" },
+        { "key": "Back", "expect": "card:0:0", "label": "back" }
+      ]
+    }
+  }
+}

@@ -1,15 +1,20 @@
-import { createElement, createRef } from "react";
-import { describe, expect, it } from "vitest";
+import { createElement, createRef, type ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resetDegradedForTests } from "../host/degrade";
 import { normalizeAccessibility } from "./accessibility";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeSystemState } from "./NativeSystemState";
 import { NativeInput } from "./NativeInput";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { View, Text, Pressable } from "./primitives";
-import type { NativeViewHandle } from "./nativeViewHandle";
+import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { FlatList } from "./flatList";
+import { Image } from "./image";
 import { TextInput } from "./textInput";
+import { ScrollView } from "./scrollView";
+import { SectionList } from "./sectionList";
+import { TouchableHighlight } from "./touchables";
 
 const text = {
   prepare() {},
@@ -59,6 +64,80 @@ function fixture() {
 }
 
 describe("committed accessibility semantics (host contracts; firmware speech pending)", () => {
+  it("uses ARIA range and disabled values on Text before their React Native aliases", async () => {
+    const f = fixture();
+    try {
+      await f.render(
+        createElement(
+          Text,
+          {
+            nativeID: "range",
+            accessibilityValue: { min: 0, now: 3, max: 10 },
+            accessibilityState: { disabled: true },
+            "aria-valuemax": 5,
+            "aria-disabled": false,
+          },
+          "Progress",
+        ),
+      );
+      const semantics = f.host.placement("range")?.accessibility;
+      expect(semantics?.value).toMatchObject({ min: 0, now: 3, max: 5 });
+      expect(semantics?.state.disabled).toBe(false);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("updates Text announcements using the React Native live-region modes", async () => {
+    const f = fixture();
+    const render = (mode: "polite" | "assertive" | "none", message: string) =>
+      f.render(createElement(Text, { nativeID: "notice", accessibilityLiveRegion: mode }, message));
+    try {
+      await render("polite", "Ready");
+      await render("polite", "Ready");
+      await render("assertive", "Failed");
+      await render("none", "Silent");
+      expect(f.speech).toEqual([
+        { message: "Ready", queue: true },
+        { message: "Failed", queue: false },
+      ]);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it("keeps Image rendered while aria-hidden toggles its accessibility exposure", async () => {
+    const f = fixture();
+    const render = (hidden: boolean) =>
+      f.render(
+        createElement(
+          View,
+          { accessible: true },
+          createElement(Image, {
+            nativeID: "poster",
+            source: "pkg:/poster.png",
+            accessible: true,
+            "aria-hidden": hidden,
+            accessibilityElementsHidden: true,
+            style: { width: 80, height: 60 },
+          }),
+        ),
+      );
+    try {
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster");
+      expect(poster?.fields.uri).toBe("pkg:/poster.png");
+      await render(true);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(true);
+      await render(false);
+      expect(f.host.placement("poster")?.accessibilityHidden).toBe(false);
+      expect([...f.scene.nodes.values()].find((node) => node.type === "poster")).toBe(poster);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it("parses ARIA IDREF whitespace separately from explicit RN label identities", () => {
     expect(
       normalizeAccessibility({
@@ -228,32 +307,93 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
     }
   });
 
-  it("rejects duplicate native label identities before resolving relationships", async () => {
-    const f = fixture();
-    try {
-      await expect(
-        f.render(
+  describe("two views with one nativeID (C03_VIEW_ID)", () => {
+    const dev = globalThis as { __DEV__?: boolean };
+    const warnings: unknown[][] = [];
+    const warn = console.warn;
+    beforeEach(() => {
+      dev.__DEV__ = true;
+      resetDegradedForTests();
+      warnings.length = 0;
+      console.warn = (...args: unknown[]) => void warnings.push(args);
+    });
+    afterEach(() => {
+      console.warn = warn;
+      delete dev.__DEV__;
+      resetDegradedForTests();
+    });
+    const nodesWithId = (f: ReturnType<typeof fixture>, id: unknown) =>
+      [...f.scene.nodes.values()].filter((node) => node.fields.id === id);
+
+    it("renders both, warns once, and relations resolve to the first", async () => {
+      const f = fixture();
+      const tree = (second: string) =>
+        createElement(
+          View,
+          {},
+          createElement(Text, { nativeID: "duplicate" }, "First"),
+          createElement(Text, { nativeID: "duplicate" }, second),
+          createElement(Pressable, {
+            nativeID: "control",
+            role: "button",
+            "aria-labelledby": "duplicate",
+          }),
+        );
+      try {
+        await f.render(tree("Second"));
+        expect(nodesWithId(f, "duplicate")).toHaveLength(1);
+        expect(nodesWithId(f, "duplicate~2")).toHaveLength(1);
+        expect(f.host.placement("duplicate")?.accessibilityLabel).toBe("First");
+        expect(f.host.placement("duplicate~2")?.accessibilityLabel).toBe("Second");
+        f.focus("control");
+        expect(f.speech.at(-1)?.message).toBe("First, button");
+        // A later commit that changes the second one does not move the id or warn again.
+        await f.render(tree("Changed"));
+        expect(nodesWithId(f, "duplicate~2")).toHaveLength(1);
+        expect(f.host.placement("duplicate")?.accessibilityLabel).toBe("First");
+        expect(f.host.placement("duplicate~2")?.accessibilityLabel).toBe("Changed");
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0][0]).toBe("C03_VIEW_ID");
+        expect(String(warnings[0][1])).toContain('"duplicate"');
+      } finally {
+        f.dispose();
+      }
+    });
+
+    it("gives the id back when the first view leaves, and does not warn for unique ids", async () => {
+      const f = fixture();
+      try {
+        await f.render(
           createElement(
             View,
             {},
-            createElement(Text, { nativeID: "duplicate" }, "First"),
-            createElement(Text, { nativeID: "duplicate" }, "Second"),
-            createElement(Pressable, { nativeID: "control", "aria-labelledby": "duplicate" }),
+            createElement(Text, { key: "a", nativeID: "one" }, "A"),
+            createElement(Text, { key: "b", nativeID: "two" }, "B"),
           ),
-        ),
-      ).rejects.toThrow("Duplicate native view identity duplicate");
-      expect(f.speech).toEqual([]);
-    } finally {
-      // A failed preparation remains an error during retirement too.
-      try {
-        f.root.unmount();
-      } catch (error) {
-        expect(String(error)).toContain("Duplicate native view identity duplicate");
+        );
+        expect(warnings).toHaveLength(0);
+        expect(nodesWithId(f, "one~2")).toHaveLength(0);
+        await f.render(
+          createElement(
+            View,
+            {},
+            createElement(Text, { key: "a", nativeID: "two" }, "A"),
+            createElement(Text, { key: "b", nativeID: "two" }, "B"),
+          ),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(nodesWithId(f, "two")).toHaveLength(1);
+        expect(nodesWithId(f, "two~2")).toHaveLength(1);
+        await f.render(
+          createElement(View, {}, createElement(Text, { key: "b", nativeID: "two" }, "B")),
+        );
+        expect(nodesWithId(f, "two")).toHaveLength(1);
+        expect(f.host.placement("two")?.accessibilityLabel).toBe("B");
+        expect(nodesWithId(f, "two~2")).toHaveLength(0);
+      } finally {
+        f.dispose();
       }
-      f.input.dispose();
-      expect(f.scene.nodes.size).toBe(1);
-      expect(f.scene.listenerCount).toBe(0);
-    }
+    });
   });
 
   it("normalizes ARIA token fallbacks without confusing current and selected states", () => {
@@ -647,6 +787,49 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
     }
   });
 
+  it("announces already-focused content when the screen reader becomes available", async () => {
+    const f = fixture();
+    try {
+      f.system.publish({ screenReader: false, appState: "active" });
+      await f.render(
+        createElement(Pressable, {
+          nativeID: "focused",
+          accessibilityRole: "button",
+          accessibilityLabel: "Open Library",
+          onPress() {},
+        }),
+      );
+      f.focus("focused");
+      assertFocus();
+      expect(f.speech).toEqual([]);
+
+      f.system.publish({ screenReader: true });
+      f.system.publish({ screenReader: true });
+      assertFocus();
+      expect(f.speech).toEqual([{ message: "Open Library, button", queue: false }]);
+
+      f.system.publish({ screenReader: false, appState: "background" });
+      f.system.publish({ screenReader: true });
+      expect(f.speech).toHaveLength(1);
+      f.system.publish({ appState: "active" });
+      assertFocus();
+      expect(f.speech).toHaveLength(2);
+      expect(f.speech.at(-1)).toEqual({ message: "Open Library, button", queue: false });
+
+      f.system.publish({ screenReader: false, appState: "background" });
+      f.system.publish({ screenReader: true, appState: "active" });
+      assertFocus();
+      expect(f.speech).toHaveLength(3);
+      expect(f.speech.at(-1)).toEqual({ message: "Open Library, button", queue: false });
+    } finally {
+      f.dispose();
+    }
+
+    function assertFocus() {
+      expect(f.input.focusedID).toBe("focused");
+    }
+  });
+
   it("queues polite live updates, interrupts assertive ones, coalesces duplicates and retires removed regions", async () => {
     const f = fixture();
     const render = (value: string, busy = false, live: "polite" | "assertive" | "off" = "polite") =>
@@ -760,4 +943,160 @@ describe("committed accessibility semantics (host contracts; firmware speech pen
       f.dispose();
     }
   });
+});
+
+it("commits label overrides for list and image and the scroll live region", async () => {
+  const f = fixture();
+  try {
+    await f.render(
+      createElement(
+        View,
+        {},
+        createElement(FlatList<string>, {
+          nativeID: "audit-list",
+          data: ["row"],
+          renderItem: ({ item }) => createElement(Text, {}, item),
+          accessibilityLabel: "Long list label",
+          "aria-label": "Results",
+        }),
+        createElement(Image, {
+          nativeID: "audit-image",
+          source: "pkg:/poster.png",
+          accessibilityLabel: "Long image label",
+          "aria-label": "Poster",
+          style: { width: 30, height: 30 },
+        }),
+        createElement(ScrollView, {
+          nativeID: "audit-scroll",
+          accessibilityLiveRegion: "polite",
+          style: { width: 100, height: 100 },
+        }),
+      ),
+    );
+    expect(f.host.placement("audit-list")?.accessibility?.label).toBe("Results");
+    expect(f.host.placement("audit-image")?.accessibility?.label).toBe("Poster");
+    expect(f.host.placement("audit-scroll")?.accessibility?.live).toBe("polite");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("updates Text exposure without removing its rendered label", async () => {
+  const f = fixture();
+  const render = (
+    props: Pick<ComponentProps<typeof Text>, "accessible" | "importantForAccessibility">,
+  ) => f.render(createElement(Text, { nativeID: "audit-text", ...props }, "Visible text"));
+  try {
+    await render({ accessible: false });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(true);
+    await render({ accessible: true, importantForAccessibility: "no" });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(true);
+    await render({ accessible: true, importantForAccessibility: "auto" });
+    expect(f.host.placement("audit-text")?.accessibilityHidden).toBe(false);
+    expect([...f.scene.nodes.values()].some((node) => node.fields.text === "Visible text")).toBe(
+      true,
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+it("resolves TextInput label references and forwards explicit checked state", async () => {
+  const f = fixture();
+  try {
+    await f.render(
+      createElement(
+        View,
+        {},
+        createElement(Text, { nativeID: "audit-entry-label" }, "Type your answer"),
+        createElement(TextInput, {
+          nativeID: "audit-entry",
+          "aria-labelledby": "audit-entry-label",
+          "aria-checked": "mixed",
+          accessibilityLabel: "Fallback label",
+          accessibilityState: { checked: false },
+        }),
+      ),
+    );
+    const entry = f.host.placement("audit-entry");
+    expect(entry?.accessibility?.labelledBy).toEqual(["audit-entry-label"]);
+    expect(entry?.accessibilityLabel).toBe("Type your answer");
+    expect(entry?.accessibility?.state.checked).toBe("mixed");
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps TouchableHighlight's ARIA metadata and authored remote focus policy", async () => {
+  const f = fixture();
+  const render = (focusable: boolean) =>
+    f.render(
+      createElement(
+        TouchableHighlight,
+        {
+          nativeID: "audit-touchable",
+          onPress: () => {},
+          role: "checkbox",
+          accessibilityState: { checked: false },
+          accessibilityValue: { max: 10 },
+          "aria-checked": true,
+          "aria-valuemax": 5,
+          focusable,
+          style: { width: 100, height: 40 },
+        },
+        createElement(View, {}),
+      ),
+    );
+  try {
+    await render(false);
+    const placement = f.host.placement("audit-touchable");
+    expect(placement?.accessibility?.state.checked).toBe(true);
+    expect(placement?.accessibility?.value.max).toBe(5);
+    expect(f.input.isTargetEnabled("audit-touchable")).toBe(false);
+    await render(true);
+    expect(f.input.isTargetEnabled("audit-touchable")).toBe(true);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("publishes declared Image and SectionList directions on their outer nodes", async () => {
+  const f = fixture();
+  const target = createRef<NativeViewHandle>();
+  const render = (tag: number | null) =>
+    f.render([
+      createElement(Pressable, {
+        key: "target",
+        nativeID: "audit-focus-target",
+        ref: target,
+        style: { width: 40, height: 40 },
+      }),
+      createElement(Image, {
+        key: "image",
+        nativeID: "audit-poster",
+        source: "pkg:/poster.png",
+        style: { width: 20, height: 20 },
+        nextFocusDown: tag,
+      }),
+      createElement(SectionList<string>, {
+        key: "section",
+        nativeID: "audit-section",
+        sections: [{ data: ["row"] }],
+        renderItem: ({ item }) => createElement(Text, {}, item),
+        nextFocusRight: tag,
+        style: { width: 150, height: 80 },
+      }),
+    ]);
+  try {
+    await render(null);
+    expect(f.host.placement("audit-poster")?.focusTargets?.down).toBeNull();
+    expect(f.host.placement("audit-section")?.focusTargets?.right).toBeNull();
+    const tag = findNodeHandle(target.current);
+    expect(typeof tag).toBe("number");
+    await render(tag);
+    expect(f.host.placement("audit-poster")?.focusTargets?.down).toBe(tag);
+    expect(f.host.placement("audit-section")?.focusTargets?.right).toBe(tag);
+  } finally {
+    f.dispose();
+  }
 });

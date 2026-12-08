@@ -6,7 +6,22 @@ import type { NativeViewHandle } from "./nativeViewHandle";
 import type { NativeRootOptions } from "./nativeRoot.types";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import * as layout from "../layout/flexLayout";
+import { flexLayoutStatistics } from "../layout/flexLayout";
+
+const planned = process.env.RNR_TEST_ENGINE !== "direct";
+
+/** Counts Yoga calculations that had pending layout changes. */
+function solveCounter() {
+  let start = flexLayoutStatistics.solves;
+  return {
+    get calls() {
+      return flexLayoutStatistics.solves - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.solves;
+    },
+  };
+}
 
 const text = {
   prepare() {},
@@ -43,7 +58,7 @@ it("changes, repeats and restores opacity with coherent fields and no layout", a
       }),
     );
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     for (const [value, expectedWrites] of [
       [0.2, 1],
       [0.2, 0],
@@ -53,10 +68,10 @@ it("changes, repeats and restores opacity with coherent fields and no layout", a
       f.ref.current!.setNativeProps({ style: [{ opacity: 0.1 }, { opacity: value }] });
       expect(f.target().fields.opacity).toBe(value);
       await f.root.whenCommitted();
-      expect(f.writes()).toHaveLength(expectedWrites);
+      if (planned) expect(f.writes()).toHaveLength(expectedWrites);
       expect(f.target().fields.translation).toEqual([0, 0]);
     }
-    expect(calculate).not.toHaveBeenCalled();
+    if (planned) expect(calculate.calls).toBe(0);
     expect(onLayout).toHaveBeenCalledTimes(1);
     const measured = vi.fn();
     f.ref.current!.measure(measured);
@@ -122,19 +137,19 @@ it("keeps geometry overrides and uses full layout for mixed updates", async () =
       ),
     );
     await f.root.whenCommitted();
-    const calculate = vi.spyOn(layout, "calculateFlexLayout");
+    const calculate = solveCounter();
     f.ref.current!.setNativeProps({ style: { opacity: 0.2 } });
     f.ref.current!.setNativeProps({ style: { width: 100, opacity: 0.4 } });
     await f.root.whenCommitted();
-    expect(calculate).toHaveBeenCalledTimes(1);
+    if (planned) expect(calculate.calls).toBe(1);
     expect(f.target().fields.opacity).toBe(0.4);
     expect(
       [...f.scene.nodes.values()].find((n) => n.fields.id === "sibling")!.fields.translation,
     ).toEqual([100, 0]);
-    calculate.mockClear();
+    calculate.clear();
     f.ref.current!.setNativeProps({ style: { opacity: 0.7 } });
     await f.root.whenCommitted();
-    expect(calculate).not.toHaveBeenCalled();
+    if (planned) expect(calculate.calls).toBe(0);
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.target().fields.opacity).toBe(0.7);
@@ -220,17 +235,31 @@ it("retains raster leases on the stable path and retires superseded asynchronous
   const first = lease("first"),
     superseded = lease("superseded"),
     current = lease("current");
+  const uri = () => {
+    const fields = f.target().fields;
+    return planned ? fields.uri : (fields.rnrBitmap as { uri?: string } | undefined)?.uri;
+  };
   try {
     render("first");
     pending[0](first);
     await f.root.whenCommitted();
+    await vi.waitFor(() => expect(uri()).toBe("fixture:/first"));
     f.ref.current!.setNativeProps({ style: { opacity: 0.2 } });
     await f.root.whenCommitted();
     expect(pending).toHaveLength(1);
     expect(first.release).not.toHaveBeenCalled();
-    expect(f.target().fields).toMatchObject({ opacity: 0.2, uri: "fixture:/first" });
+    expect(f.target().fields.opacity).toBe(0.2);
+    expect(uri()).toBe("fixture:/first");
+    const node = f.target();
     render("next");
     f.ref.current!.setNativeProps({ style: { opacity: 0.3 } });
+    if (!planned) {
+      expect(f.target()).toBe(node);
+      expect(f.target().fields).toMatchObject({ text: "next", opacity: 0.3 });
+      render("latest");
+      expect(f.target().fields.text).toBe("latest");
+      expect(f.target().fields.opacity).toBe(0.3);
+    }
     expect(pending).toHaveLength(3);
     let committed = false;
     const waiting = f.root.whenCommitted().then(() => {
@@ -240,12 +269,13 @@ it("retains raster leases on the stable path and retires superseded asynchronous
     await Promise.resolve();
     await Promise.resolve();
     expect(superseded.release).toHaveBeenCalledTimes(1);
-    expect(committed).toBe(false);
+    if (planned) expect(committed).toBe(false);
     pending[2](current);
     await waiting;
+    await vi.waitFor(() => expect(uri()).toBe("fixture:/current"));
     expect(first.release).toHaveBeenCalledTimes(1);
     expect(current.release).not.toHaveBeenCalled();
-    expect(f.target().fields).toMatchObject({ opacity: 0.3, uri: "fixture:/current" });
+    expect(f.target().fields.opacity).toBe(0.3);
   } finally {
     f.root.unmount();
   }

@@ -1,0 +1,110 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "shelf-grid-list": {
+      "start": "shelf-0",
+      "steps": [
+        {
+          "key": "Right",
+          "expect": "shelf-1"
+        },
+        {
+          "key": "Right",
+          "expect": "shelf-2"
+        },
+        {
+          "key": "Right",
+          "expect": "shelf-3"
+        },
+        {
+          "key": "Right",
+          "expect": "shelf-4"
+        },
+        {
+          "key": "Left",
+          "expect": "shelf-3"
+        },
+        {
+          "key": "Select",
+          "expect": "grid-0"
+        },
+        {
+          "key": "Right",
+          "expect": "grid-1"
+        },
+        {
+          "key": "Down",
+          "expect": "grid-4"
+        },
+        {
+          "key": "Down",
+          "expect": "grid-7"
+        },
+        {
+          "key": "Down",
+          "expect": "grid-10"
+        },
+        {
+          "key": "Up",
+          "expect": "grid-7"
+        },
+        {
+          "key": "Select",
+          "expect": "list-0"
+        },
+        {
+          "key": "Down",
+          "expect": "list-1"
+        },
+        {
+          "key": "Down",
+          "expect": "list-2"
+        },
+        {
+          "key": "Down",
+          "expect": "list-3"
+        },
+        {
+          "key": "Down",
+          "expect": "list-4"
+        },
+        {
+          "key": "Down",
+          "expect": "list-5"
+        },
+        {
+          "key": "Down",
+          "expect": "list-6"
+        },
+        {
+          "key": "Down",
+          "expect": "list-7"
+        },
+        {
+          "key": "Down",
+          "expect": "list-8"
+        },
+        {
+          "key": "Down",
+          "expect": "list-9"
+        },
+        {
+          "key": "Down",
+          "expect": "list-10"
+        },
+        {
+          "key": "Down",
+          "expect": "list-11"
+        },
+        {
+          "key": "Down",
+          "expect": "list-12"
+        },
+        {
+          "key": "Up",
+          "expect": "list-11"
+        }
+      ]
+    }
+  }
+}

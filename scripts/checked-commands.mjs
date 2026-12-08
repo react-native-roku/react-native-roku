@@ -1,36 +1,58 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 import { qualifyPackage, verifyPackedQualification } from "./qualify-package.mjs";
 
 const group = process.argv[2];
-if (!["fast", "tests", "full"].includes(group)) throw Error("Choose fast, tests or full checks");
-if (group === "full") {
-  const directory = resolve(packageRoot, ".local/package-check-" + randomUUID());
-  if (!process.argv.some((arg) => arg.startsWith("--output=")))
-    process.argv.push("--output=" + resolve(directory, "evidence"));
-  if (!process.argv.some((arg) => arg.startsWith("--archive=")))
-    process.argv.push("--archive=" + resolve(directory, "runtime.tgz"));
-  if (existsSync(process.argv.find((arg) => arg.startsWith("--archive=")).slice(10)))
-    throw Error("Choose a fresh package-check archive; existing evidence is preserved");
-}
-const archive = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
-await ensureQualificationStorage({
-  projectRoot: packageRoot,
-  kind: "producer-" + group,
-  cleanupSuccess: true,
-  track: archive ? [resolve(archive, "..")] : [],
-});
-function run(program, args) {
-  const result = spawnSync(program, args, { cwd: packageRoot, env: process.env, stdio: "inherit" });
+if (!["fast", "tests", "coverage", "full"].includes(group))
+  throw Error("Choose fast, tests, coverage or full checks");
+const archiveArg = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
+const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice(9);
+function run(program, args, env = process.env) {
+  const result = spawnSync(program, args, { cwd: packageRoot, env, stdio: "inherit" });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) {
+    const reason = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
+    console.error(`Check stopped in ${group}: ${program} ${args.join(" ")} (${reason})`);
+    process.exit(result.status ?? 1);
+  }
+}
+function measureCoverage() {
+  const directory = mkdtempSync(resolve(tmpdir(), "rnr-coverage-"));
+  process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
+  const blobs = resolve(directory, "blobs"),
+    vitest = resolve(packageRoot, "node_modules/vitest/vitest.mjs");
+  const env = { ...process.env };
+  delete env.RNR_COVERAGE_PART;
+  run(
+    process.execPath,
+    [
+      vitest,
+      "run",
+      "--coverage",
+      "--reporter=blob",
+      "--outputFile=" + resolve(blobs, "planned.json"),
+    ],
+    {
+      ...env,
+      RNR_TEST_ENGINE: "planned",
+      RNR_COVERAGE_PART: resolve(directory, "planned"),
+    },
+  );
+  run(process.execPath, ["scripts/check-direct-tests.mjs", "--coverage=" + directory], env);
+  run(process.execPath, [vitest, "run", "--merge-reports=" + blobs, "--coverage"], env);
 }
 if (group === "tests") {
-  run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  if ((process.env.RNR_TEST_ENGINE ?? "direct") === "direct") {
+    run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
+    run(process.execPath, ["scripts/check-direct-tests.mjs"]);
+  } else {
+    run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
+  }
   run(process.execPath, [
     "--test",
     ...readdirSync(resolve(packageRoot, "build"))
@@ -38,23 +60,52 @@ if (group === "tests") {
       .sort()
       .map((name) => "build/" + name),
     "build/testing/node.test.mjs",
+    "scripts/library-scan.test.mjs",
+    "scripts/renderProcess.test.mjs",
+    "scripts/north-star.test.mjs",
+    "scripts/north-star-metric.test.mjs",
+    "scripts/hostJourney.test.mjs",
+    "scripts/timedRaster.test.mjs",
+    "scripts/perf-counters.test.mjs",
   ]);
+} else if (group === "coverage") {
+  measureCoverage();
 } else if (group === "fast") {
+  run("pnpm", ["format:check"]);
+  run("pnpm", ["perf:counters", "--engine=planned"]);
+  run("pnpm", ["perf:counters", "gate-direct"]);
   for (const script of [
-    "format:check",
     "typecheck",
     "test",
     "check:package",
     "check:compatibility",
+    "check:rn-surface",
+    "check:compat-readme",
     "check:independence",
     "test:navigation",
   ])
     run("pnpm", [script]);
 } else {
+  if (archiveArg !== undefined && existsSync(archiveArg))
+    throw Error("Choose a fresh package-check archive; existing evidence is preserved");
+  prepareQualificationRun({ projectRoot: packageRoot, label: "package-check" });
+  let directory;
+  if (archiveArg === undefined || outputArg === undefined) {
+    const parent = resolve(packageRoot, ".local");
+    mkdirSync(parent, { recursive: true });
+    directory = resolve(parent, "package-check-" + randomUUID());
+    mkdirSync(directory);
+    console.error(`Package check directory: ${directory}`);
+    process.on("exit", (code) => {
+      if (code === 0 && !process.argv.includes("--keep")) rmSync(directory, { recursive: true });
+      else console.error(`Package check kept at ${directory}`);
+    });
+  }
+  const archive = archiveArg ?? resolve(directory, "runtime.tgz");
+  const output = outputArg ?? resolve(directory, "evidence");
   run("pnpm", ["check:fast"]);
   mkdirSync(dirname(resolve(archive)), { recursive: true });
   run("pnpm", ["pack", "--out", archive]);
-  const output = process.argv.find((arg) => arg.startsWith("--output=")).slice(9);
   const result = qualifyPackage(["--archive=" + archive, "--output=" + output]);
   verifyPackedQualification({ archive, output, manifestSha256: result.manifestSha256 });
   console.log(JSON.stringify(result));

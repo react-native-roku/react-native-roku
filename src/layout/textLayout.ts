@@ -1,29 +1,90 @@
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
+import { cacheableParagraphLength } from "./paragraphCache";
+import type { PreparedTextMetrics } from "./preparedTextMetrics";
+import {
+  breakParagraph,
+  graphemeBoundaries,
+  largestFitting,
+  spaceAt,
+  trimBreakableEnd,
+} from "./textSegmentation";
 
 export interface TextMetrics {
   readonly lineHeight: number;
   width(text: string): number;
+  /** Pixel-aligned advances for the intrinsic box of a packaged native Label. */
+  labelWidth?(text: string, clearEdge?: boolean): number;
 }
+export interface PaintFont {
+  readonly font: import("../scene/sceneGraph.types").SceneNodeRef;
+  readonly metrics: TextMetrics;
+}
+
 export interface TextLayout {
   readonly text: string;
   readonly lines: readonly string[];
   readonly width: number;
   readonly height: number;
 }
-/** Internal capability for providers that keep ready font refs stable until disposal. */
+/** React Native `Text` ellipsizeMode. */
+export type EllipsizeMode = "tail" | "head" | "middle" | "clip";
+/** Internal capability for providers that keep ready font refs stable until
+ * disposal or invalidation. A font that is no longer ready reads as NaN. */
 export type RetainedFontMetrics = TextMetricProvider & {
   readRetainedFontLineHeight?(font: import("../scene/sceneGraph.types").SceneNodeRef): number;
 };
 
+export interface SystemLabelSize {
+  readonly width: number;
+  readonly height: number;
+}
+export type SystemLabelMetrics = (
+  labels: readonly { readonly font: string; readonly text: string }[],
+) => Promise<readonly (SystemLabelSize | undefined)[]>;
+
 export interface TextMetricProvider {
+  /** Natural dimensions of the widest line and of one line in a fixed native system font. */
+  readonly measureSystemLabels?: SystemLabelMetrics;
   prepare(style: LayoutStyle): void | Promise<void>;
   metrics(style: LayoutStyle): TextMetrics;
+  /** Native point size when the layout provider normalizes a display font. */
+  fontSize?(style: LayoutStyle): number;
+  /** Physical pixels per scene unit, when the native compositor reports it. */
+  readonly displayScale?: number;
+  /** An optional font for painting at display density, independent of layout fonts. */
+  paintFont?(style: LayoutStyle): PaintFont | Promise<PaintFont>;
+  /** Whether the channel packaged a font family or face of this name. */
+  hasFont?(family: string): boolean;
+  /** Whether this selected physical face is declared in an italic family mapping. */
+  isItalicFace?(face: string): boolean;
+  /**
+   * Called with a layout error. Return true when the error means a prepared
+   * font was lost and the provider has marked it for replacement, so the
+   * renderer can prepare the tree again.
+   */
+  recoverReadiness?(error: unknown, fallback?: boolean): boolean;
+  /** System fonts draw as native Labels instead of using the packaged rasterizer. */
+  usesSystemFont?(): boolean;
+  nativeLabelFont?(style: LayoutStyle): string | undefined;
+  /** A temporary paint font while a specific packaged drawing font finishes loading. */
+  loadingLabelFallback?(error: unknown, style: LayoutStyle): string | undefined;
   font?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
-  /** Ready native font whose measured glyph widths are stable for its lifetime. */
-  preparedFieldFont?(style: LayoutStyle): import("../scene/sceneGraph.types").SceneNodeRef;
+  /**
+   * Ready native font whose measured glyph widths are stable for its lifetime,
+   * or undefined when the font was invalidated and must be prepared again.
+   */
+  preparedFieldFont?(
+    style: LayoutStyle,
+  ): import("../scene/sceneGraph.types").SceneNodeRef | undefined;
   fontFamily?(style: LayoutStyle): string;
   fontAsset?(style: LayoutStyle): string;
+  /** Observe a drawing Font for the lifetime of its native Labels. A host may signal loss after resume. */
+  observeLabelFont?(
+    ref: import("../scene/sceneGraph.types").SceneNodeRef,
+    invalidate: () => void,
+  ): () => void;
   dispose?(): void;
 }
 
@@ -32,45 +93,220 @@ export interface TextMetricProvider {
 const fitsMeasuredWidth = (measured: number, available: number) =>
   Math.fround(measured) <= Math.fround(available);
 
-function fittingPrefix(text: string, width: number, metrics: TextMetrics, suffix = ""): string {
-  // UTF-16 offsets are already code-point boundaries when there are no
-  // surrogates. Keep full code-point slicing for other strings.
-  const points = /[\uD800-\uDFFF]/.test(text) ? Array.from(text) : undefined;
-  const prefix = (length: number) =>
-    points ? points.slice(0, length).join("") : text.slice(0, length);
-  let low = 0,
-    high = points?.length ?? text.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (fitsMeasuredWidth(metrics.width(prefix(middle) + suffix), width)) low = middle;
-    else high = middle - 1;
+const ellipsizeModes: readonly unknown[] = ["tail", "head", "middle", "clip"];
+
+type Fits = (width: number) => boolean;
+
+/**
+ * React Native reads a negative or fractional numberOfLines as a count it can
+ * use and draws the text anyway. A count that is not a nonnegative integer is
+ * rounded down; one that is not a number or is negative means no limit.
+ */
+export function usableNumberOfLines(numberOfLines: unknown): number {
+  if (Number.isInteger(numberOfLines) && (numberOfLines as number) >= 0)
+    return numberOfLines as number;
+  degraded(
+    "C04_TEXT_LINES",
+    `numberOfLines ${String(numberOfLines)} is not a nonnegative integer; ${
+      typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
+        ? "it is rounded down"
+        : "the text is not limited"
+    }.`,
+  );
+  return typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
+    ? Math.floor(numberOfLines)
+    : 0;
+}
+/** An ellipsizeMode React Native does not know draws as its default, "tail". */
+export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
+  if (mode === undefined || ellipsizeModes.includes(mode)) return mode ?? "tail";
+  degraded(
+    "C04_TEXT_ELLIPSIS",
+    `ellipsizeMode ${String(mode)} is not tail, head, middle or clip; the text is cut with "tail".`,
+  );
+  return "tail";
+}
+/** Letter spacing that is not a finite number, and text transforms Roku lacks, draw as none. */
+function usableStyle(style: LayoutStyle): LayoutStyle {
+  let result = style;
+  if (style.letterSpacing != null && !Number.isFinite(Number(style.letterSpacing))) {
+    degraded(
+      "C04_LETTER_SPACING",
+      `letterSpacing ${String(style.letterSpacing)} is not a finite number; the line is drawn without spacing.`,
+      "C04_LETTER_SPACING:finite",
+    );
+    result = { ...result, letterSpacing: 0 };
   }
-  return prefix(low);
+  const transform = style.textTransform;
+  if (
+    transform != null &&
+    !["none", "uppercase", "lowercase", "capitalize"].includes(String(transform))
+  ) {
+    degraded(
+      "C04_TEXT_TRANSFORM",
+      `textTransform ${String(transform)} is not none, uppercase, lowercase or capitalize; the text is drawn as written.`,
+    );
+    result = { ...result, textTransform: "none" };
+  }
+  return result;
 }
 
-function ellipsize(text: string, width: number, metrics: TextMetrics): string {
-  if (fitsMeasuredWidth(metrics.width(text), width)) return text;
-  if (!fitsMeasuredWidth(metrics.width("…"), width)) return "";
-  return fittingPrefix(text, width, metrics, "…") + "…";
+/** The remaining text of the last visible line, cut at a grapheme boundary
+ * and followed by an ellipsis unless the mode is clip. */
+function cutTail(
+  rest: string,
+  metrics: TextMetrics,
+  fits: Fits,
+  guess: number,
+  clip: boolean,
+): string {
+  const boundaries = graphemeBoundaries(rest);
+  const prefix = (count: number) => trimBreakableEnd(rest.slice(0, boundaries[count]));
+  const suffix = clip ? "" : "…";
+  const kept = largestFitting(boundaries.length - 1, guess, (count) =>
+    fits(metrics.width(prefix(count) + suffix)),
+  );
+  // A clipped line still shows its first grapheme, like a wrapped line.
+  return prefix(clip ? Math.max(1, kept) : kept) + suffix;
 }
 
-/** Uses the renderer's real font widths; it never estimates glyph widths from character count. */
+/** Single-line head or middle truncation of text that does not fit. */
+function cutHeadOrMiddle(
+  text: string,
+  metrics: TextMetrics,
+  fits: Fits,
+  guess: number,
+  middle: boolean,
+): string {
+  const boundaries = graphemeBoundaries(text);
+  const count = boundaries.length - 1;
+  const parts = (kept: number) => {
+    const before = middle ? Math.ceil(kept / 2) : 0;
+    let after = count - (kept - before);
+    while (after < count && spaceAt(text, boundaries, after)) after++;
+    return [trimBreakableEnd(text.slice(0, boundaries[before])), text.slice(boundaries[after])];
+  };
+  const kept = largestFitting(count, guess, (value) => fits(metrics.width(parts(value).join("…"))));
+  return parts(kept).join("…");
+}
+
+/** Uses the renderer's real font widths; it never estimates glyph widths from character count.
+ *
+ * Lines break after breakable spaces, after hyphens inside words and between
+ * ideographs, never next to a no-break space or word joiner, and never inside
+ * a grapheme cluster. With `numberOfLines`, the last visible line holds the
+ * rest of its paragraph, shortened to fit with an ellipsis. Head and middle
+ * truncation apply to single-line text; other line counts use tail.
+ *
+ * `reuseSoon` says the same layout is about to be asked for again (an early
+ * presentation, whose React commit follows), so it is kept even when it was
+ * cheap and the text is new. */
 export function layoutText(
   text: string,
   style: LayoutStyle,
-  metrics: TextMetrics,
+  metrics: PreparedTextMetrics,
   maxWidth = Infinity,
   numberOfLines = 0,
+  ellipsizeMode: EllipsizeMode = "tail",
+  reuseSoon?: boolean,
+): TextLayout {
+  numberOfLines = usableNumberOfLines(numberOfLines);
+  ellipsizeMode = usableEllipsizeMode(ellipsizeMode);
+  style = usableStyle(style);
+  const cache = metrics.paragraphs;
+  if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
+    return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+  const spacing = Number(style.letterSpacing ?? 0);
+  const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : undefined;
+  // The font is the cache's scope. Everything else that can change the lines,
+  // the width or the height is compared with each stored layout of this text.
+  const cached = cache.find(
+    text,
+    maxWidth,
+    numberOfLines,
+    ellipsizeMode,
+    spacing,
+    style.textTransform,
+    lineHeight,
+    metrics.lineHeight,
+  );
+  if (cached) return cached;
+  const generation = cache.generation;
+  const reads = widthReads;
+  const layout = computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+  cache.store(
+    generation,
+    // More than a whole-text read and a line read means the text had to be broken.
+    reuseSoon || widthReads - reads > 2,
+    text,
+    maxWidth,
+    numberOfLines,
+    ellipsizeMode,
+    spacing,
+    style.textTransform,
+    lineHeight,
+    metrics.lineHeight,
+    layout,
+  );
+  return layout;
+}
+
+/** Widths read from the font by `computeLayout` so far. */
+let widthReads = 0;
+
+/** Code points in `text`, which `Array.from(text).length` would count. */
+function codePointCount(text: string) {
+  let count = text.length;
+  for (let index = 1; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      const high = text.charCodeAt(index - 1);
+      // A pair is one code point.
+      if (high >= 0xd800 && high <= 0xdbff) count--;
+    }
+  }
+  return count;
+}
+
+function computeLayout(
+  text: string,
+  style: LayoutStyle,
+  metrics: TextMetrics,
+  maxWidth: number,
+  numberOfLines: number,
+  ellipsizeMode: EllipsizeMode,
 ): TextLayout {
   const spacing = Number(style.letterSpacing ?? 0);
-  if (!Number.isFinite(spacing))
-    throw new RokuHostError("C04_LETTER_SPACING", "Letter spacing must be finite");
   if (spacing) {
     const original = metrics;
     metrics = {
       lineHeight: original.lineHeight,
       width: (value) =>
-        Math.max(0, original.width(value) + Math.max(0, Array.from(value).length - 1) * spacing),
+        Math.max(0, original.width(value) + Math.max(0, codePointCount(value) - 1) * spacing),
+    };
+  }
+  // One layout reads the same substring more than once, for example a line
+  // measured while breaking and again for the result width. Read each once.
+  // The first width sits in two variables; a map is only built for a second.
+  {
+    const measured = metrics;
+    let firstText: string | undefined,
+      firstWidth = 0;
+    let others: Map<string, number> | undefined;
+    metrics = {
+      lineHeight: measured.lineHeight,
+      width: (value) => {
+        if (value === firstText) return firstWidth;
+        let width = others?.get(value);
+        if (width !== undefined) return width;
+        width = measured.width(value);
+        widthReads++;
+        if (firstText === undefined) {
+          firstText = value;
+          firstWidth = width;
+        } else (others ??= new Map()).set(value, width);
+        return width;
+      },
     };
   }
   if (style.textTransform === "uppercase") text = text.toUpperCase();
@@ -80,59 +316,86 @@ export function layoutText(
       /(^|\s)(\S)/gu,
       (_match, space: string, character: string) => space + character.toUpperCase(),
     );
-  else if (style.textTransform != null && style.textTransform !== "none")
-    throw new RokuHostError(
-      "C04_TEXT_TRANSFORM",
-      `Text transform ${String(style.textTransform)} needs conformance`,
-    );
   const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : metrics.lineHeight;
   if (!(lineHeight > 0) || !Number.isFinite(lineHeight) || maxWidth < 0 || Number.isNaN(maxWidth))
     throw new RokuHostError("C04_TEXT_METRICS", "Text requires valid width and line height");
-  if (!Number.isInteger(numberOfLines) || numberOfLines < 0)
-    throw new RokuHostError("C04_TEXT_LINES", "numberOfLines must be a nonnegative integer");
+  const fits: Fits = (width) => fitsMeasuredWidth(width, maxWidth);
+  const finite = Number.isFinite(maxWidth);
   const paragraphs = text.replaceAll("\r\n", "\n").split("\n");
   const lines: string[] = [];
+  if (numberOfLines === 1 && (ellipsizeMode === "head" || ellipsizeMode === "middle")) {
+    // Like a single-line native field, newlines read as spaces.
+    const whole = paragraphs.join(" ");
+    const width = finite ? metrics.width(whole) : 0;
+    lines.push(
+      fits(width)
+        ? whole
+        : maxWidth === 0
+          ? ""
+          : cutHeadOrMiddle(
+              whole,
+              metrics,
+              fits,
+              (whole.length * maxWidth) / width,
+              ellipsizeMode === "middle",
+            ),
+    );
+    return result(lines, lineHeight, metrics, maxWidth);
+  }
+  let last = { paragraph: "", start: 0, length: 0 },
+    cut = false;
   for (const paragraph of paragraphs) {
-    if (!Number.isFinite(maxWidth) || fitsMeasuredWidth(metrics.width(paragraph), maxWidth)) {
-      lines.push(paragraph);
-      continue;
-    }
-    if (numberOfLines === 1) {
-      lines.push(ellipsize(paragraphs.join(" "), maxWidth, metrics));
+    if (numberOfLines && lines.length === numberOfLines) {
+      cut = true;
       break;
     }
-    let remaining = paragraph;
-    while (remaining.length) {
-      const fitting = fittingPrefix(remaining, maxWidth, metrics);
-      if (!fitting) {
-        lines.push("");
-        break;
-      }
-      const boundary = fitting.search(/\s+\S*$/u);
-      const line =
-        boundary > 0 && fitting.length < remaining.length ? fitting.slice(0, boundary) : fitting;
-      lines.push(line.trimEnd());
-      remaining = remaining.slice(line.length).trimStart();
+    const width = finite ? metrics.width(paragraph) : 0;
+    if (fits(width) || maxWidth === 0) {
+      // Zero width shows nothing. Keep one empty line per paragraph rather
+      // than stacking every grapheme on its own line.
+      lines.push(fits(width) ? paragraph : "");
+      last = { paragraph, start: 0, length: paragraph.length };
+      continue;
+    }
+    const broken = breakParagraph(
+      paragraph,
+      (start, end) => metrics.width(paragraph.slice(start, end)),
+      fits,
+      {
+        maxLines: numberOfLines ? numberOfLines - lines.length : Infinity,
+        estimate: maxWidth / width,
+      },
+    );
+    for (const line of broken.lines) lines.push(paragraph.slice(line.start, line.end));
+    const final = broken.lines.at(-1)!;
+    last = { paragraph, start: final.start, length: final.end - final.start };
+    if (broken.more) {
+      cut = true;
+      break;
     }
   }
-  if (numberOfLines && lines.length > numberOfLines) {
-    const truncated = lines.slice(0, numberOfLines);
-    // The omitted continuation requires an ellipsis even if this line happened to fit.
-    truncated[numberOfLines - 1] = ellipsize(
-      truncated[numberOfLines - 1] + " …",
-      maxWidth,
+  if (cut && maxWidth > 0)
+    lines[lines.length - 1] = cutTail(
+      last.paragraph.slice(last.start),
       metrics,
+      fits,
+      last.length,
+      ellipsizeMode === "clip",
     );
-    return result(truncated, lineHeight, metrics);
-  }
-  return result(lines, lineHeight, metrics);
+  return result(lines, lineHeight, metrics, maxWidth);
 }
 
-function result(lines: string[], lineHeight: number, metrics: TextMetrics): TextLayout {
+function result(
+  lines: string[],
+  lineHeight: number,
+  metrics: TextMetrics,
+  maxWidth: number,
+): TextLayout {
   return {
     text: lines.join("\n"),
     lines,
-    width: Math.max(0, ...lines.map((line) => metrics.width(line))),
+    // A grapheme wider than the whole line overflows; the frame stays within the constraint.
+    width: Math.min(maxWidth, Math.max(0, ...lines.map((line) => metrics.width(line)))),
     height: Math.max(1, lines.length) * lineHeight,
   };
 }

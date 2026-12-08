@@ -44,7 +44,8 @@ class Run:
         trace_clean(path / "trace-stats.csv")
         self.keys = [r for r in self.rows if r["name"] == "keyEvent" and r["press"] == "1"]
         self.key_names = [norm(k["key"]) for k in self.keys]
-        self.command_names = [norm(c["key"]) for c in (self.replay.get("commands") or self.replay["steps"])]
+        commands = self.replay.get("commands") or self.replay["steps"]
+        self.command_names = [norm(command["key"]) for command in commands if command["key"]]
         self.keys_match = self.key_names == self.command_names
         self.swaps = frames(self.rows)
         self.native = []

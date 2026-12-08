@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { FlatList, type FlatListHandle, type FlatListProps } from "./flatList";
 import { createNativeRoot } from "./createNativeRoot";
 import { View } from "./primitives";
@@ -119,14 +120,46 @@ it.each([true, false])(
   },
 );
 
-it("rejects multiple callback pairs rather than forwarding them as an unimplemented prop", async () => {
+it("uses the first viewability pair and says once that further pairs are never called", async () => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const f = fixture();
   try {
-    await expect(
-      f.render({ viewabilityConfigCallbackPairs: [] } as Partial<FlatListProps<Item>>),
-    ).rejects.toThrow("Multiple viewability callbacks");
+    const first = vi.fn<(info: Info) => void>();
+    const second = vi.fn<(info: Info) => void>();
+    await f.render({
+      onViewableItemsChanged: undefined,
+      viewabilityConfigCallbackPairs: [
+        { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: first },
+        {
+          viewabilityConfig: { viewAreaCoveragePercentThreshold: 10 },
+          onViewableItemsChanged: second,
+        },
+      ],
+    } as Partial<FlatListProps<Item>>);
+    expect(first).toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter((call) => call[0] === "C05_LIST_VIEWABILITY_PAIRS")).toHaveLength(
+      1,
+    );
+    // One pair is honored without a warning.
+    warn.mockClear();
+    const only = vi.fn<(info: Info) => void>();
+    await f.render(
+      {
+        onViewableItemsChanged: undefined,
+        viewabilityConfigCallbackPairs: [
+          { viewabilityConfig: { itemVisiblePercentThreshold: 50 }, onViewableItemsChanged: only },
+        ],
+      } as Partial<FlatListProps<Item>>,
+      "one-pair",
+    );
+    expect(only).toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   } finally {
     f.dispose();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
   }
 });
 
@@ -242,6 +275,37 @@ it("expands viewable row tokens into original multi-column items, including inco
     f.dispose();
   }
 });
+
+const warnings = developmentWarnings();
+
+it.each([0, 20])(
+  "keeps multi-column viewability live through observer faults (%d ms)",
+  async (delay) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const f = fixture(false, 2);
+    const published: string[][] = [];
+    try {
+      await f.render({
+        viewabilityConfig: { itemVisiblePercentThreshold: 1, minimumViewTime: delay },
+        onViewableItemsChanged: (info) => {
+          published.push(info.viewableItems.map(({ key }) => key));
+          if (published.length === 1) throw new Error("viewability threw");
+          if (published.length === 2) return Promise.reject(new Error("viewability rejected"));
+        },
+      });
+      await vi.advanceTimersByTimeAsync(delay);
+      for (const offset of [40, 80]) {
+        await f.move(offset);
+        await vi.advanceTimersByTimeAsync(delay);
+      }
+      expect(published.map((keys) => keys[0])).toEqual(["0", "4", "8"]);
+      expect(warnings.count("C05_LIST_VIEWABILITY_CALLBACK")).toBe(1);
+    } finally {
+      f.dispose();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
 
 it("waits for explicit interaction; programmatic scrolling alone does not record a native drag", async () => {
   const f = fixture();

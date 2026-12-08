@@ -17,19 +17,19 @@ export function withPressableStyleCallbacks(Interop: ComponentType<NativePressab
       style: typeof props.style === "function" ? props.style(state.current) : props.style,
       onFocus: (event) => {
         publish({ focused: true });
-        props.onFocus?.(event);
+        return props.onFocus?.(event);
       },
       onBlur: (event) => {
         publish({ focused: false, pressed: false });
-        props.onBlur?.(event);
+        return props.onBlur?.(event);
       },
       onPressIn: (event) => {
         publish({ pressed: true });
-        props.onPressIn?.(event);
+        return props.onPressIn?.(event);
       },
       onPressOut: (event) => {
         publish({ pressed: false });
-        props.onPressOut?.(event);
+        return props.onPressOut?.(event);
       },
     } as NativePressableProps);
   });

@@ -1,3 +1,5 @@
+import type { PlacementRegistry } from "../direct/engine.types";
+import { warnOnce } from "../host/degrade";
 import type { NativePlacement } from "./nativeHostContext";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
@@ -28,19 +30,36 @@ export interface NativeFocusHandlers {
 
 export type NativeFocusBinding = NativeFocusHandlers | (() => NativeFocusHandlers);
 
+const warnFocusObserver = () =>
+  warnOnce(
+    "native-focus-observer",
+    "C07_FOCUS_CALLBACK",
+    "A focus callback failed. Subsequent focus and blur notifications can still run.",
+  );
+
+export function observeNativeFocusCallback(callback: () => unknown): void {
+  try {
+    void Promise.resolve(callback()).catch(warnFocusObserver);
+  } catch {
+    warnFocusObserver();
+  }
+}
+
 export function dispatchNativeFocus(
-  placements: ReadonlyMap<string, NativePlacement>,
+  placements: PlacementRegistry,
   id: string,
   focused: boolean,
   active: () => boolean,
-): void {
+): boolean {
   const target = placements.get(id);
-  if (!target?.view) return;
+  if (!target?.view) return false;
   const path: { placement: NativePlacement; handlers: NativeFocusHandlers | undefined }[] = [],
     seen = new Set<NativePlacement>();
   let node: NativePlacement | undefined = target;
   while (node && !seen.has(node)) {
-    const binding = node.focusEvents;
+    // A parent that rendered again with the same props gave the node new handlers
+    // without a change to plan, so the node has the current ones.
+    const binding = node.node ? node.node.props.layout?.focusEvents : node.focusEvents;
     // Snapshot the committed handlers before capture starts. A reentrant commit
     // must not replace a callback on the currently dispatching ancestry.
     path.push({ placement: node, handlers: typeof binding === "function" ? binding() : binding });
@@ -57,7 +76,7 @@ export function dispatchNativeFocus(
     if (stopped || !active() || !current.view) return;
     const handler = handlers?.[key];
     if (!handler) return;
-    handler({
+    const event: NativeFocusEvent = {
       target: target.view!,
       currentTarget: current.view,
       nativeEvent: { target: target.nativeTag, timestamp },
@@ -77,9 +96,11 @@ export function dispatchNativeFocus(
       },
       isDefaultPrevented: () => prevented,
       persist() {},
-    });
+    };
+    observeNativeFocusCallback(() => handler(event));
   };
   for (const current of [...path].reverse())
     invoke(current, focused ? "onFocusCapture" : "onBlurCapture");
   for (const current of path) invoke(current, focused ? "onFocus" : "onBlur");
+  return prevented || stopped;
 }

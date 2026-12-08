@@ -3,11 +3,26 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pinRuntimeArchive } from "../shelf/runtimeLock.mjs";
+import { writeLargeApp } from "./largeApp.mjs";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
 assert.ok(
-  archive && directory && ["catalog", "images", "settings", "clipping"].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping]",
+  archive &&
+    directory &&
+    [
+      "catalog",
+      "images",
+      "settings",
+      "clipping",
+      "video",
+      "dense",
+      "adapters",
+      "large",
+      "large-lazy",
+      "stack",
+    ].includes(screen),
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large|large-lazy|stack]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -33,6 +48,12 @@ const entry = {
   images: "Gallery.tsx",
   settings: "Settings.tsx",
   clipping: "Clipping.tsx",
+  video: "Video.tsx",
+  dense: "Dense.tsx",
+  adapters: "Adapters.tsx",
+  large: "Large.tsx",
+  "large-lazy": "Large.tsx",
+  stack: "Stack.tsx",
 }[screen];
 if (screen === "clipping") {
   for (const file of [entry, "coreUiFixture.tsx"])
@@ -43,21 +64,33 @@ if (screen === "clipping") {
 } else if (screen !== "catalog") {
   copyFileSync(join(import.meta.dirname, entry), join(app, "src", entry));
 }
+if (screen.startsWith("large"))
+  writeLargeApp(join(app, "src", "large"), { lazy: screen === "large-lazy" });
+if (screen === "video") {
+  // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
+  const origin = process.env.ROKU_MEDIA_ORIGIN;
+  assert.match(
+    origin ?? "",
+    /^https?:\/\/[^/]+$/,
+    "Set ROKU_MEDIA_ORIGIN, e.g. http://192.168.1.15:8099",
+  );
+  writeFileSync(
+    join(app, "src", "videoOrigin.ts"),
+    "export const MEDIA_ORIGIN = " + JSON.stringify(origin) + ";\n",
+  );
+}
 const config = join(app, "roku.config.json");
 const manifest = JSON.parse(readFileSync(config));
 if (screen === "settings") manifest.storageNamespace = "rnr_settings_fixture";
 manifest.entry = "src/" + entry;
 writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
-const lock = readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8");
-const marker = /integrity: sha512-[^,\r\n]+, tarball: file:\.\.\/runtime\.tgz/g;
-assert.equal([...lock.matchAll(marker)].length, 1, "Expected one archive integrity entry");
+// The lockfile names the renderer as file:../runtime.tgz; pin it to this
+// archive's integrity and version so a frozen install accepts it.
 writeFileSync(
   join(app, "pnpm-lock.yaml"),
-  lock.replace(
-    marker,
-    "integrity: sha512-" +
-      createHash("sha512").update(bytes).digest("base64") +
-      ", tarball: file:../runtime.tgz",
+  pinRuntimeArchive(
+    readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8"),
+    join(output, "runtime.tgz"),
   ),
 );
 for (const args of [

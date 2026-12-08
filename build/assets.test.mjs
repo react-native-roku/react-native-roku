@@ -341,3 +341,189 @@ test("esbuild resolves the original embedded value to its packaged Poster and re
     rmSync(generatedDirectory, { recursive: true, force: true });
   }
 });
+
+test("caps only stored pixels in both asset paths and preserves logical dimensions", async () => {
+  const generatedDirectory = mkdtempSync(resolve(tmpdir(), "roku-downscale-"));
+  try {
+    const options = { root, generatedDirectory, maxImageDimension: 32 };
+    const compiler = createRokuImageAssets(options);
+    const input = await image(160, 80, "red", "webp");
+    const uri = await compiler.packageImage(input, "cover.webp", "webp");
+    assert.equal(uri.width, 160);
+    assert.equal(uri.height, 80);
+    const meta = await sharp(
+      resolve(generatedDirectory, "assets", uri.uri.split("/").at(-1)),
+    ).metadata();
+    assert.equal(meta.width, 32);
+    assert.equal(meta.height, 16);
+    const original = resolve(generatedDirectory, "cover.webp");
+    writeFileSync(original, input);
+    const metro = await packageRokuMetroAsset(
+      { type: "webp", name: "cover", files: [original], scales: [1], width: 160, height: 80 },
+      options,
+    );
+    assert.deepEqual(metro.rokuSource, uri);
+    const small = await image(12, 4, "blue");
+    const prepared = await compiler.packageImage(small, "small.png", "png");
+    assert.equal(
+      readFileSync(resolve(generatedDirectory, "assets", prepared.uri.split("/").at(-1))).equals(
+        small,
+      ),
+      true,
+    );
+    assert.throws(
+      () => createRokuImageAssets({ ...options, maxImageDimension: -1 }),
+      /positive integer/,
+    );
+  } finally {
+    rmSync(generatedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("both bundlers give WAV imports an immutable native sound URI and stage the original bytes for the SDK", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-wave-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const wav = Buffer.from(
+    "524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000",
+    "hex",
+  );
+  const asset = resolve(root, "tap.wav");
+  writeFileSync(asset, wav);
+  const name = "asset-" + createHash("sha256").update(wav).digest("hex").slice(0, 24) + ".wav";
+  const expected = { uri: "pkg:/sounds/" + name, type: "wav" };
+  const options = { root, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const result = await build({
+    stdin: { contents: 'export default require("./tap.wav");', resolveDir: root },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "neutral",
+  });
+  const esbuildAsset = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64")
+  );
+  assert.deepEqual(esbuildAsset.default, expected);
+  const descriptor = { type: "wav", name: "tap", scales: [1], files: [asset] };
+  const metroAsset = await packageRokuMetroAsset(descriptor, options);
+  const { registerAsset } = await import(
+    pathToFileURL(compiler.metroConfiguration().assetRegistryPath)
+  );
+  assert.deepEqual(registerAsset(metroAsset), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: "https://example.invalid/tap.wav" } }),
+  );
+  rmSync(resolve(generatedDirectory, "asset-metadata"), { recursive: true });
+  await compiler.restoreMetroAssets([metroAsset]);
+  const module = resolve(generatedDirectory, "resources.ts");
+  assert.deepEqual(
+    [...compiler.writeSdkModule(module, undefined, { includeSounds: true })],
+    [[name, { source: "tap.wav", type: "wav" }]],
+  );
+  assert.equal(compiler.inventory().size, 0);
+  assert.equal(compiler.writeSdkModule(module).size, 0);
+  assert.match(readFileSync(module, "utf8"), /import sound0 from ".*\.wav";/);
+  assert.deepEqual(readFileSync(resolve(generatedDirectory, "assets", name)), wav);
+});
+
+test("ordinary MP4 imports stage only the used video bytes under the channel package", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-video-assets-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const packageDirectory = resolve(root, "pkg");
+  const bytes = Buffer.from("00000014667479706d703432000000006d703432", "hex");
+  const name = "asset-" + sha(bytes) + ".mp4";
+  const expected = { uri: "pkg:/videos/rnr-assets/" + name, type: "mp4" };
+  const asset = resolve(root, "clip.mp4");
+  writeFileSync(asset, bytes);
+  const compiler = createRokuImageAssets({ root, generatedDirectory });
+  const result = await build({
+    absWorkingDir: root,
+    stdin: { contents: 'export default require("./clip.mp4");', resolveDir: root },
+    write: false,
+    bundle: true,
+    format: "esm",
+    plugins: [compiler.esbuildPlugin()],
+    metafile: true,
+  });
+  assert.ok(Object.hasOwn(result.metafile.inputs, "clip.mp4"));
+  const bundled = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+  );
+  assert.deepEqual(bundled.default, expected);
+  const descriptor = { type: "mp4", name: "clip", scales: [1], files: [asset] };
+  const prepared = await packageRokuMetroAsset(descriptor, { root, generatedDirectory });
+  assert.deepEqual(prepared.rokuSource, expected);
+  const config = compiler.metroConfiguration();
+  const { registerAsset } = await import(pathToFileURL(config.assetRegistryPath).href);
+  assert.deepEqual(registerAsset(prepared), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: "https://fixture.invalid/clip.mp4" } }),
+  );
+  const used = new Set(["clip.mp4"]);
+  assert.deepEqual(
+    [...compiler.writeVideoAssets(packageDirectory, used)],
+    [[name, { source: "clip.mp4", type: "mp4" }]],
+  );
+  const target = resolve(packageDirectory, "videos/rnr-assets", name);
+  assert.deepEqual(readFileSync(target), bytes);
+  const sdk = resolve(generatedDirectory, "sdk-assets.ts");
+  assert.equal(compiler.writeSdkModule(sdk, used, { includeSounds: true }).size, 0);
+  assert.doesNotMatch(readFileSync(sdk, "utf8"), /\.mp4/);
+  assert.equal(compiler.writeVideoAssets(packageDirectory, new Set()).size, 0);
+  assert.throws(() => readFileSync(target), { code: "ENOENT" });
+});
+
+test("MP3 imports in both frontend paths retain the original bytes in the SDK package", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-mp3-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const generatedDirectory = resolve(root, "generated");
+  const packageDirectory = resolve(root, "pkg");
+  const file = resolve(root, "music.mp3");
+  const bytes = Buffer.from("49443304000000000000fffb9064", "hex");
+  writeFileSync(file, bytes);
+  const name = "asset-" + sha(bytes) + ".mp3";
+  const expected = { uri: "pkg:/audio/rnr-assets/" + name, type: "mp3" };
+  const options = { root, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const bundled = await build({
+    absWorkingDir: root,
+    stdin: { contents: 'export default require("./music.mp3");', resolveDir: root },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    format: "esm",
+    logLevel: "silent",
+  });
+  const esbuild = await import(
+    "data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].contents).toString("base64")
+  );
+  assert.deepEqual(esbuild.default, expected);
+  const fromMetro = await packageRokuMetroAsset(
+    { type: "mp3", name: "music", files: [file], scales: [1] },
+    options,
+  );
+  const { registerAsset } = await import(
+    pathToFileURL(compiler.metroConfiguration().assetRegistryPath)
+  );
+  assert.deepEqual(registerAsset(fromMetro), expected);
+  assert.throws(() =>
+    registerAsset({ rokuSource: { ...expected, uri: expected.uri.replace(".mp3", ".mp4") } }),
+  );
+  rmSync(resolve(generatedDirectory, "asset-metadata"), { recursive: true });
+  await compiler.restoreMetroAssets([fromMetro]);
+  const resources = resolve(generatedDirectory, "resources.ts");
+  assert.equal(compiler.writeSdkModule(resources, undefined, { includeSounds: true }).size, 0);
+  assert.doesNotMatch(readFileSync(resources, "utf8"), /\.mp3/);
+  const used = new Set(["music.mp3"]);
+  assert.deepEqual(
+    [...compiler.writeAudioAssets(packageDirectory, used)],
+    [[name, { source: "music.mp3", type: "mp3" }]],
+  );
+  const staged = resolve(packageDirectory, "audio/rnr-assets", name);
+  assert.deepEqual(readFileSync(staged), bytes);
+  assert.equal(compiler.writeAudioAssets(packageDirectory, new Set()).size, 0);
+  assert.throws(() => readFileSync(staged), { code: "ENOENT" });
+});

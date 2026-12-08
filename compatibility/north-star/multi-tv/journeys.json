@@ -1,0 +1,19 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "explore": {
+      "description": "Move down from Home to Explore in the initial navigation drawer and back up to Home.",
+      "start": "Home",
+      "steps": [
+        {
+          "key": "Down",
+          "expect": "Explore"
+        },
+        {
+          "key": "Up",
+          "expect": "Home"
+        }
+      ]
+    }
+  }
+}

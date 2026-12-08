@@ -1,6 +1,6 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import { tmTransaction } from "@roku-sdk/solid";
+import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
 import {
   RokuHostError,
   type SceneFieldListener,
@@ -9,21 +9,125 @@ import {
   type SceneValue,
 } from "./sceneGraph.types";
 
+// The SDK Tree reports Audio and Video read clocks in milliseconds. The scene
+// port and seek commands use elapsed seconds. UTC video frame samples have a
+// separate clock domain.
+function mediaTimeObservation(field: string, value: unknown): unknown {
+  if ((field === "position" || field === "duration") && typeof value === "number")
+    return value / 1000;
+  if (field === "positionInfo" && value && typeof value === "object") {
+    const sample = value as { epoch?: unknown; video?: unknown };
+    if (sample.epoch === 0 && typeof sample.video === "number")
+      return { ...sample, video: sample.video / 1000 };
+  }
+  return value;
+}
+
+interface BitmapImage {
+  uri: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}
+
+interface BitmapLabel {
+  label: DomNode;
+  poster?: DomNode;
+  uri?: string;
+  loadStatus?: SceneFieldListener;
+}
+
+// Glyph fields belong to the fallback Label; transforms and focus belong to its Group.
+const bitmapLabelFields = new Set([
+  "text",
+  "color",
+  "font",
+  "width",
+  "height",
+  "horizAlign",
+  "vertAlign",
+  "wrap",
+  "numLines",
+  "lineSpacing",
+  "displayPartialLines",
+]);
+
+// Fields the native Audio component owns so it can hold a seek until playback takes it.
+const AUDIO_COMPONENT_FIELDS = new Map([
+  ["control", "rnrAudioControl"],
+  ["mute", "rnrRequestedMute"],
+  ["seek", "rnrPlayingSeek"],
+]);
+
+/** SceneGraph's defaults for the fields a renderer can stop setting. */
+const clearedDefaults: ReadonlyMap<string, SceneValue> = new Map<string, SceneValue>([
+  ["opacity", 1],
+  ["scale", [1, 1]],
+  ["rotation", 0],
+  ["scaleRotateCenter", [0, 0]],
+  ["translation", [0, 0]],
+  ["clippingRect", [0, 0, 0, 0]],
+  // A string field cleared with null is a type mismatch, which the SDK reports
+  // as a transaction error and does not apply. A text bitmap that stops
+  // showing (its node is hidden, or its text changes to a plain label) clears
+  // these.
+  ["uri", ""],
+  ["loadDisplayMode", "noScale"],
+  ["maskUri", ""],
+  ["maskSize", [0, 0]],
+  ["maskOffset", [0, 0]],
+  ["text", ""],
+]);
+
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
+  requestMaskRepaint?: SceneGraphPort["requestMaskRepaint"];
   readonly root: SceneNodeRef;
   private nextId = 0;
   private readonly nativeNodes = new Map<SceneNodeRef, DomNode>();
+  /** Reverse of nativeNodes, so removal only visits the removed subtree. */
+  private readonly refs = new WeakMap<DomNode, SceneNodeRef>();
   private readonly issuedRefs = new WeakSet<object>();
+
+  readonly createBitmapLabel?: () => SceneNodeRef;
+  private bitmapLabels?: WeakMap<DomNode, BitmapLabel>;
 
   private focusSampleSequence = 0;
   private releaseFocusSample?: () => void;
 
+  /** Present only with a focus router: hands it the table of prepared moves. */
+  readonly publishFocusTable?: (table: string) => void;
+
+  /**
+   * @param focusControl The app control node that answers focus samples.
+   * @param audioComponent The registered native Audio component (RNRAudio).
+   *   Without it, Audio nodes use the SDK Audio fields directly.
+   * @param focusRouter The focus router (RNRFocusRouter), when the host runs
+   *   the render-thread focus engine.
+   */
   constructor(
     container: DomNode,
     private readonly focusControl?: DomNode,
+    private readonly audioComponent?: string,
+    focusRouter?: DomNode,
+    bitmapLabels = false,
   ) {
     this.root = this.retain(container);
+    RNR_DIRECT: if (bitmapLabels && focusControl) {
+      const labels = (this.bitmapLabels = new WeakMap());
+      this.createBitmapLabel = () => {
+        joinSdkTransaction();
+        const group = tmTransaction.createElement("group");
+        const label = tmTransaction.createElement("label");
+        tmTransaction.insertNode(group, label);
+        labels.set(group, { label });
+        return this.retain(group, "label");
+      };
+    }
+    if (focusRouter)
+      this.publishFocusTable = (table) =>
+        this.batch(() => tmTransaction.setProperty(focusRouter, "focusTable", table));
   }
   cancelFocusSample(): void {
     this.releaseFocusSample?.();
@@ -59,56 +163,152 @@ export class SdkSceneGraph implements SceneGraphPort {
       tmTransaction.setProperty(control, "focusSampleTicket", ticket);
     });
   }
+  // Every tree operation joins the current SDK transaction, as the SDK's own
+  // renderer does, so work outside batch() (for example an unsubscribe during
+  // cleanup) is still committed.
   create(type: string): SceneNodeRef {
+    joinSdkTransaction();
+    if (type === "audio" && this.audioComponent)
+      return this.retain(tmTransaction.createElement(this.audioComponent), type);
     return this.retain(tmTransaction.createElement(type));
   }
   set(node: SceneNodeRef, field: string, value: SceneValue): void {
-    // The SDK coerces a cleared float to zero. SceneGraph opacity defaults to one.
-    const nativeValue = field === "opacity" && value === null ? 1 : value;
-    tmTransaction.setProperty(this.native(node), field, this.convert(nativeValue) as TmValue);
+    const property =
+      node.type === "audio" && this.audioComponent
+        ? (AUDIO_COMPONENT_FIELDS.get(field) ?? field)
+        : field;
+    // The SDK coerces a cleared float to zero and leaves a cleared vector as it
+    // was, so a style that stops setting one of these restores SceneGraph's default.
+    const nativeValue = value === null ? (clearedDefaults.get(property) ?? null) : value;
+    let nativeNode = this.native(node);
+    RNR_DIRECT: if (this.bitmapLabels) {
+      const bitmap = this.bitmapLabels.get(nativeNode);
+      if (bitmap) {
+        if (property === "rnrBitmap") {
+          joinSdkTransaction();
+          this.setBitmapLabel(nativeNode, bitmap, nativeValue);
+          return;
+        }
+        if (bitmapLabelFields.has(property)) nativeNode = bitmap.label;
+      }
+    }
+    const converted = this.convert(nativeValue) as TmValue;
+    joinSdkTransaction();
+    tmTransaction.setProperty(nativeNode, property, converted);
+  }
+  private setBitmapLabel(owner: DomNode, bitmap: BitmapLabel, value: SceneValue) {
+    const image = value && typeof value === "object" ? (value as Partial<BitmapImage>) : undefined;
+    const uri = image?.uri ?? "";
+    if (!bitmap.poster && !uri) return;
+    if (bitmap.poster && bitmap.uri === uri) {
+      this.placeBitmap(bitmap.poster, image);
+      return;
+    }
+    if (bitmap.poster) tmTransaction.removeNode(owner, bitmap.poster);
+    bitmap.poster = undefined;
+    bitmap.uri = uri;
+    tmTransaction.setProperty(bitmap.label, "visible", true);
+    if (!uri) return;
+    // A separate Poster for each URI also gives its decode event a stable
+    // identity. A retired source cannot hide the fallback for a newer one.
+    const poster = (bitmap.poster = tmTransaction.createElement("poster"));
+    tmTransaction.setProperty(poster, "loadSync", true);
+    tmTransaction.setProperty(poster, "loadDisplayMode", "scaleToFill");
+    tmTransaction.setProperty(poster, "visible", false);
+    this.placeBitmap(poster, image);
+    tmTransaction.setProperty(poster, "onLoadStatus", (status: unknown) => {
+      if (bitmap.poster !== poster || !this.refs.has(owner)) return;
+      if (status !== "ready" && status !== "failed") return;
+      const ready = status === "ready";
+      joinSdkTransaction();
+      tmTransaction.setProperty(poster, "visible", ready);
+      tmTransaction.setProperty(bitmap.label, "visible", !ready);
+      bitmap.loadStatus?.(status);
+    });
+    tmTransaction.insertNode(owner, poster);
+    tmTransaction.setProperty(poster, "uri", uri);
+  }
+  private placeBitmap(poster: DomNode, image?: Partial<BitmapImage>) {
+    tmTransaction.setProperty(poster, "width", image?.width ?? 0);
+    tmTransaction.setProperty(poster, "height", image?.height ?? 0);
+    tmTransaction.setProperty(poster, "translation", [image?.x ?? 0, image?.y ?? 0]);
+  }
+  /** Seek a paused Audio node without starting playback. */
+  setPausedAudioSeek(node: SceneNodeRef, seconds: number): void {
+    if (node.type !== "audio") throw new RokuHostError("C31_AUDIO_SEEK", "Expected an Audio node");
+    this.set(node, this.audioComponent ? "rnrPausedSeek" : "seek", seconds);
   }
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void {
     const nativeParent = this.native(parent),
-      nativeChild = this.native(child);
+      nativeChild = this.native(child),
+      nativeBefore = before && this.native(before);
+    joinSdkTransaction();
     // The SDK maintains parent.c for same-parent moves only. Detach a moved node
     // from the old bookkeeping tree before insertion cancels deferred removal.
     if (nativeChild.parent && nativeChild.parent !== nativeParent)
       tmTransaction.removeNode(nativeChild.parent, nativeChild);
-    tmTransaction.insertNode(nativeParent, nativeChild, before && this.native(before));
+    tmTransaction.insertNode(nativeParent, nativeChild, nativeBefore);
   }
   remove(parent: SceneNodeRef, child: SceneNodeRef): void {
-    const nativeChild = this.native(child);
-    tmTransaction.removeNode(this.native(parent), nativeChild);
-    const retired = new Set<DomNode>();
-    const visit = (node: DomNode) => {
-      retired.add(node);
-      for (const descendant of node.c ?? []) visit(descendant);
-    };
-    visit(nativeChild);
-    for (const [ref, native] of this.nativeNodes)
-      if (retired.has(native)) this.nativeNodes.delete(ref);
+    const nativeParent = this.native(parent),
+      nativeChild = this.native(child);
+    joinSdkTransaction();
+    tmTransaction.removeNode(nativeParent, nativeChild);
+    // Forget the removed subtree. Iterative, so deep trees cannot overflow the stack.
+    const pending: DomNode[] = [nativeChild];
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      const ref = this.refs.get(node);
+      if (ref) {
+        this.refs.delete(node);
+        this.nativeNodes.delete(ref);
+      }
+      for (const descendant of node.c ?? []) pending.push(descendant);
+    }
   }
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
-    const property = `on${field.charAt(0).toUpperCase()}${field.slice(1)}`;
-    tmTransaction.setProperty(native, property, listener as TmValue);
+    RNR_DIRECT: if (field === "loadStatus") {
+      const bitmap = this.bitmapLabels?.get(native);
+      if (bitmap) {
+        bitmap.loadStatus = listener;
+        return () => {
+          if (bitmap.loadStatus === listener) bitmap.loadStatus = undefined;
+        };
+      }
+    }
+    // The native Audio component republishes the decoder state it acts on.
+    const observedField =
+      node.type === "audio" && this.audioComponent && field === "state" ? "rnrAudioState" : field;
+    const property = `on${observedField.charAt(0).toUpperCase()}${observedField.slice(1)}`;
+    const elapsedClock =
+      (node.type === "audio" || node.type === "video") &&
+      (field === "position" || field === "duration");
+    const videoFrameClock = node.type === "video" && field === "positionInfo";
+    const observe: SceneFieldListener =
+      elapsedClock || videoFrameClock
+        ? (value) => listener(mediaTimeObservation(field, value))
+        : listener;
+    joinSdkTransaction();
+    tmTransaction.setProperty(native, property, observe as TmValue);
     return () => {
-      tmTransaction.setProperty(native, property, null as unknown as TmValue, listener as TmValue);
+      joinSdkTransaction();
+      tmTransaction.setProperty(native, property, null as unknown as TmValue, observe as TmValue);
     };
   }
+  /** Group changes into the current SDK transaction; see inSdkTransaction. */
   batch(work: () => void): void {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   native(ref: SceneNodeRef): DomNode {
     const node = this.nativeNodes.get(ref);
     if (!node) throw new RokuHostError("STALE_NODE", `Unknown or retired SDK node ${ref.id}`);
     return node;
   }
-  private retain(node: DomNode): SceneNodeRef {
-    const ref = Object.freeze({ id: ++this.nextId, type: node.t ?? "anchor" });
+  private retain(node: DomNode, type = node.t ?? "anchor"): SceneNodeRef {
+    const ref = Object.freeze({ id: ++this.nextId, type });
     this.issuedRefs.add(ref);
     this.nativeNodes.set(ref, node);
+    this.refs.set(node, ref);
     return ref;
   }
   private convert(value: unknown): unknown {

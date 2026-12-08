@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
 import { transactionManager } from "@roku-sdk/common/transaction";
@@ -31,7 +32,12 @@ export class SdkTextEntry implements TextEntryPort {
   private readonly uncertain = new Set<number>();
   private readonly reply = (value: unknown) => {
     if (this.disposed || value === "") return;
-    this.set("textEntryReply", "");
+    try {
+      this.set("textEntryReply", "");
+    } catch {
+      this.retireUnclearedReply();
+      return;
+    }
     if (typeof value !== "string" || value.length > 65536) return;
     let packet: {
       version?: number;
@@ -126,6 +132,25 @@ export class SdkTextEntry implements TextEntryPort {
       packet.closed,
     );
   };
+  private retireUnclearedReply(): void {
+    const active = this.current;
+    for (const entry of this.pending.values()) {
+      this.uncertain.add(entry.id);
+      entry.finish(null, false);
+    }
+    if (active) {
+      try {
+        this.set("textEntryRequest", JSON.stringify({ version: 2, id: active.id, close: true }));
+      } catch {
+        // An observed native close is still required before another session can open.
+      }
+    }
+    warnOnce(
+      "native-text-reply-clear",
+      "C07_TEXT_ENTRY",
+      "The Roku keyboard reply could not be cleared. The editor was retired without publishing its draft.",
+    );
+  }
   constructor(private readonly node: DomNode) {
     this.set("onTextEntryReply", this.reply as TmValue);
   }

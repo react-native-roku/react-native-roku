@@ -1,6 +1,7 @@
-import type { SceneTreeElement } from "../renderer/SceneRoot";
+import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { LayoutStyle } from "./flexLayout";
 import { layoutText, type TextMetricProvider } from "./textLayout";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 export interface InlineTextRun {
   readonly text: string;
@@ -9,20 +10,29 @@ export interface InlineTextRun {
 export function inlineTextRuns(
   node: SceneTreeElement,
   inherited: LayoutStyle = {},
+  nested = false,
 ): InlineTextRun[] {
-  if (!["label", "multiStyleLabel", "inlineText", "poster"].includes(node.type))
-    throw new RokuHostError("C04_INLINE_CONTENT", "Inline text admits text runs only");
-  const style = {
-      ...inherited,
-      ...((node.props.layout?.style as LayoutStyle) ?? {}),
-    },
+  const textNode = ["label", "multiStyleLabel", "inlineText", "poster"].includes(node.type);
+  if (!textNode) {
+    if (!nested) throw new RokuHostError("C04_INLINE_CONTENT", "Inline text admits text runs only");
+    degraded(
+      "C04_INLINE_ATTACHMENT",
+      "A native view inside Text cannot draw inline on Roku. Its text descendants are kept.",
+    );
+  }
+  const style = textNode
+      ? {
+          ...inherited,
+          ...((node.props.layout?.style as LayoutStyle) ?? {}),
+        }
+      : inherited,
     runs: InlineTextRun[] = [];
   const scalar = node.props.layout?.scalarText;
   if (typeof scalar === "string" && scalar !== "") return [{ text: scalar, style }];
   for (const child of node.children) {
     if (child.kind === "text") {
       if (!child.hidden) runs.push({ text: child.text, style });
-    } else runs.push(...inlineTextRuns(child, style));
+    } else if (!child.hidden) runs.push(...inlineTextRuns(child, style, true));
   }
   return runs;
 }
@@ -42,14 +52,15 @@ export function measureInlineText(
         run.style.textShadowColor != null ||
         run.style.textShadowRadius != null)
     )
-      throw new RokuHostError(
+      degraded(
         "C04_INLINE_RASTER",
-        "Tracked or shadowed mixed text requires the multi-run raster adapter",
+        "Tracked or shadowed mixed text needs the multi-run raster adapter, which is not installed; its runs are drawn without letter spacing or shadow.",
       );
     if (run.text.includes("\n"))
-      throw new RokuHostError(
+      degraded(
         "C04_INLINE_WRAP",
-        "Multiline mixed text requires inline line shaping",
+        "Mixed text on a single line has no line shaping; it is drawn on one line.",
+        "C04_INLINE_WRAP:newline",
       );
     const metrics = text.metrics(run.style);
     width += raster
@@ -63,6 +74,10 @@ export function measureInlineText(
     maximumWidth != null &&
     Math.fround(width) > Math.fround(maximumWidth)
   )
-    throw new RokuHostError("C04_INLINE_WRAP", "Wrapped mixed text requires inline line shaping");
+    degraded(
+      "C04_INLINE_WRAP",
+      "Mixed text wider than its box has no line shaping; it is drawn on one line and clipped to the box.",
+      "C04_INLINE_WRAP:wide",
+    );
   return { width: Math.min(width, maximumWidth ?? Infinity), height };
 }

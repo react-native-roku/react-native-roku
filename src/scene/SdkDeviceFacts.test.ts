@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const bridge = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
@@ -119,4 +120,201 @@ it("serializes raw probes, fences reply IDs, routes native observations and disp
   event(JSON.stringify({ type: "system", snapshot: { appState: "active" } }));
   expect(system).toHaveLength(1);
   await expect(facts.probe({})).rejects.toThrow("retired");
+});
+
+it("rejects a native error reply at once and runs the next probe", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts(
+    {} as DomNode,
+    () => {},
+    () => {},
+  );
+  const first = facts.probe({ video: [{ id: "bad" }], audio: [] }),
+    second = facts.probe({ video: [], audio: [] });
+  await Promise.resolve();
+  // Native code reads the id from the end of the raw text when a request does not parse.
+  expect(String(bridge.fields.get("request"))).toMatch(/,"id":1\}$/);
+  const reply = bridge.fields.get("onReply") as (value: unknown) => void;
+  reply(JSON.stringify({ id: 1, error: "Invalid decoder query" }));
+  await expect(first).rejects.toThrow("[Roku C31_DEVICE_FACTS] Invalid decoder query");
+  await Promise.resolve();
+  expect(bridge.requests.at(-1)?.id).toBe(2);
+  reply(JSON.stringify({ id: 2, facts: { native: true } }));
+  expect(await second).toEqual({ native: true });
+  // Neither probe waited for its timeout.
+  expect(vi.getTimerCount()).toBe(0);
+  facts.dispose();
+});
+
+it("rejects unserializable probes and sends an immutable request snapshot with its own id last", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts({} as DomNode, vi.fn(), vi.fn());
+  const circular: Record<string, unknown> = { audio: [], video: [] };
+  circular.circular = circular;
+  try {
+    const rejected = facts.probe(circular);
+    expect(rejected).toBeInstanceOf(Promise);
+    await expect(rejected).rejects.toMatchObject({ code: "C31_DEVICE_FACTS" });
+    expect(bridge.requests).toHaveLength(0);
+    const video: unknown[] = [];
+    const request = { id: "caller-owned", video, audio: [] };
+    const pending = facts.probe(request);
+    video.push({ id: "added after submission" });
+    await Promise.resolve();
+    expect(bridge.requests).toEqual([{ video: [], audio: [], id: 1 }]);
+    expect(bridge.fields.get("request")).toBe('{"video":[],"audio":[],"id":1}');
+    const reply = bridge.fields.get("onReply") as (value: string) => void;
+    reply(JSON.stringify({ id: 1, facts: { live: true } }));
+    await expect(pending).resolves.toEqual({ live: true });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    facts.dispose();
+  }
+});
+
+const warnings = developmentWarnings();
+
+it("keeps actual probe replies and retirement live when timer cancellation is refused", async () => {
+  vi.useFakeTimers();
+  const facts = new SdkDeviceFacts({} as DomNode, vi.fn(), vi.fn());
+  const first = facts.probe({}),
+    second = facts.probe({});
+  const settled = expect(second).rejects.toThrow("retired");
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementation(() => {
+    throw Error("Cannot clear native probe timer");
+  });
+  try {
+    await Promise.resolve();
+    const reply = bridge.fields.get("onReply") as (value: string) => void;
+    expect(() => reply(JSON.stringify({ id: 1, facts: { native: true } }))).not.toThrow();
+    await expect(first).resolves.toEqual({ native: true });
+    await Promise.resolve();
+    expect(bridge.requests.at(-1)?.id).toBe(2);
+    expect(() => facts.dispose()).not.toThrow();
+    await settled;
+    expect(bridge.fields.get("onReply")).toBeNull();
+    expect(bridge.fields.get("onEvent")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(warnings.count("C31_DEVICE_FACTS_TIMER_CLEANUP")).toBe(1);
+  } finally {
+    clear.mockRestore();
+    facts.dispose();
+  }
+});
+
+it("continues native observation delivery after subscriber throws and rejections", async () => {
+  const routes = vi.fn(),
+    pressure = vi.fn(),
+    system = vi.fn().mockRejectedValueOnce(new Error("system rejected")),
+    memory = vi.fn().mockImplementationOnce(() => {
+      throw new Error("memory observer threw");
+    });
+  const facts = new SdkDeviceFacts({} as DomNode, system, memory);
+  const throws = vi.fn().mockImplementationOnce(() => {
+    throw new Error("audio route listener threw");
+  });
+  const rejects = vi.fn().mockRejectedValueOnce(new Error("resource listener rejected"));
+  facts.addListener("onAudioRouteChanged", throws);
+  facts.addListener("onAudioRouteChanged", routes);
+  facts.addListener("onResourcePressure", rejects);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  try {
+    event(JSON.stringify({ type: "capabilities", routeEpoch: 4 }));
+    event(JSON.stringify({ type: "memory", level: "low" }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "inactive" } }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "active" } }));
+    await Promise.resolve();
+    expect(routes).toHaveBeenCalledExactlyOnceWith({ audioRouteEpoch: 4 });
+    expect(pressure).toHaveBeenCalledExactlyOnceWith({ level: "warning" });
+    expect(system.mock.calls).toEqual([[{ appState: "inactive" }], [{ appState: "active" }]]);
+    expect(warnings.count("C31_DEVICE_FACTS_OBSERVER")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
+it("maps numeric memory observations using the pinned firmware enum", () => {
+  vi.stubGlobal("roku", { MemoryLevel: { NORMAL: 12, LOW: 34, CRITICAL: 56 } });
+  const memory = vi.fn();
+  const pressure = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, () => {}, memory);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  try {
+    for (const level of [12, 34, 56, 99, 100]) event(JSON.stringify({ type: "memory", level }));
+    expect(memory.mock.calls).toEqual([["normal"], ["warning"], ["critical"]]);
+    expect(pressure.mock.calls).toEqual([
+      [{ level: "normal" }],
+      [{ level: "warning" }],
+      [{ level: "critical" }],
+    ]);
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
+it("forwards only well-formed native system, memory and route observations", () => {
+  const system = vi.fn(),
+    memory = vi.fn(),
+    routes = vi.fn(),
+    pressure = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, system, memory);
+  facts.addListener("onAudioRouteChanged", routes);
+  facts.addListener("onResourcePressure", pressure);
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  const publish = (payload: object) => event(JSON.stringify(payload));
+  try {
+    publish({ type: "system", snapshot: ["active"] });
+    publish({ type: "system", snapshot: { appState: "bogus", network: { connected: "no" } } });
+    publish({ type: "memory", level: { general: "critical" } });
+    publish({ type: "capabilities", routeEpoch: -1 });
+    expect(system).not.toHaveBeenCalled();
+    expect(memory).not.toHaveBeenCalled();
+    expect(pressure).not.toHaveBeenCalled();
+    expect(routes).not.toHaveBeenCalled();
+
+    publish({
+      type: "system",
+      snapshot: { screenReader: false, network: { connected: true, connectionType: "Wired" } },
+    });
+    publish({ type: "memory", level: "low" });
+    publish({ type: "capabilities", routeEpoch: 4 });
+    expect(system).toHaveBeenCalledExactlyOnceWith({
+      screenReader: false,
+      network: { connected: true, connectionType: "Wired" },
+    });
+    expect(memory).toHaveBeenCalledExactlyOnceWith("warning");
+    expect(pressure).toHaveBeenCalledExactlyOnceWith({ level: "warning" });
+    expect(routes).toHaveBeenCalledExactlyOnceWith({ audioRouteEpoch: 4 });
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+  }
+});
+
+it("ignores malformed native packets without losing the live probe or observer", async () => {
+  vi.useFakeTimers();
+  const onSystem = vi.fn();
+  const facts = new SdkDeviceFacts({} as DomNode, onSystem, vi.fn());
+  const pending = facts.probe({ video: [], audio: [] });
+  const reply = bridge.fields.get("onReply") as (value: string) => void;
+  const event = bridge.fields.get("onEvent") as (value: string) => void;
+  await Promise.resolve();
+  try {
+    for (const packet of ["null", "[]", "123", "{"]) {
+      expect(() => reply(packet)).not.toThrow();
+      expect(() => event(packet)).not.toThrow();
+    }
+    expect(vi.getTimerCount()).toBe(1);
+    reply(JSON.stringify({ id: 1, facts: { live: true } }));
+    event(JSON.stringify({ type: "system", snapshot: { appState: "active" } }));
+    expect(await pending).toEqual({ live: true });
+    expect(onSystem).toHaveBeenCalledExactlyOnceWith({ appState: "active" });
+    expect(warnings.count("C31_DEVICE_FACTS")).toBe(1);
+  } finally {
+    facts.dispose();
+    await pending.catch(() => {});
+  }
 });

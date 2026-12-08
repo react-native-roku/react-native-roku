@@ -1,0 +1,8 @@
+{
+  "name": "TVReanimated",
+  "displayName": "TV Reanimated Demo",
+  "entry": "index.js",
+  "entryMode": "registry",
+  "rendererReact": true,
+  "labFocus": "native"
+}

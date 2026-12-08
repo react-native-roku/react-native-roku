@@ -1,0 +1,11 @@
+{
+  "testMode": true,
+  "products": {
+    "TS1": {
+      "entitlement": "premium",
+      "type": "subs",
+      "price": 1.99,
+      "currency": "USD"
+    }
+  }
+}

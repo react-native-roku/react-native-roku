@@ -44,6 +44,12 @@ def linked_moves(samples, rows):
     return movements
 
 
+def timed_moves(samples, rows):
+    """Older scorer shape: the frame after the second linked apply."""
+    return [(zero, deadline, applies, first, post_apply_frame(applies, 2, candidates))
+            for zero, deadline, applies, first, candidates in linked_moves(samples, rows)]
+
+
 def post_apply_frame(applies, ordinal, candidates):
     needed = applies[ordinal - 1][1]
     match = next((frame for frame in candidates if needed <= frame[0]), None)
@@ -93,6 +99,7 @@ def measure(path, marked=False, attribution=None):
         groups = epochs(rows, read_json(path / "native-probe.json"), (moves[0][0], moves[-1][1]))
         check(any(b <= moves[0][0] for _, b, _ in groups), "field observers absent during warmup")
 
+    commits = [r for r in rows if r["name"] == "transaction.commit" and r["track"] == "ts_event_dev"]
     data = []
     for i, (sample, (zero, deadline, applies, first, candidates)) in enumerate(zip(samples, moves)):
         offset = offset_for(sample["to"], offset)
@@ -110,7 +117,12 @@ def measure(path, marked=False, attribution=None):
             check(len(applies) == 2, "paced move does not match the two-apply field attribution")
             ordinal = 2
         after = post_apply_frame(applies, ordinal, candidates)
+        first_apply = applies[0][1]
+        submits = [row for row in commits if zero <= start(row) < deadline]
         data.append(dict(sample, nativeApplies=len(applies), requiredApplyOrdinal=ordinal,
+                         keyToFirstApplyMs=(first_apply - zero) / 1e6,
+                         firstApplyToSecondSubmitMs=(start(submits[1]) - first_apply) / 1e6
+                         if len(submits) >= 2 else None,
                          keyToPostApplySwapMs=(after[1] - zero) / 1e6,
                          keyToPostApplyRenderMs=(after[0] - zero) / 1e6,
                          keyToRequiredApplyEndMs=(applies[ordinal-1][1] - zero) / 1e6,

@@ -8,6 +8,9 @@ export type {
   RokuMetroRefreshContext,
 } from "./metroRefresh.mjs";
 export declare function buildRokuMetroModules(options: {
+  engine?: import("./project.mjs").RokuProjectConfig["engine"];
+  perfTrace?: boolean;
+  experiments?: readonly string[];
   root?: string;
   entry: string;
   outfile: string;
@@ -28,6 +31,8 @@ export declare function buildRokuMetroModules(options: {
   bundler: "metro";
   bundle: string;
   bundleSha256: string;
+  /** False when the app's Metro configuration turned inline requires off. */
+  inlineRequires: boolean;
   sourceMap: string;
   sources: string[];
   assets: Array<{

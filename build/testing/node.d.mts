@@ -1,7 +1,4 @@
-import type {
-  createPortableFetch as portableFetch,
-  WebTransport,
-} from "../../src/services/webRuntime";
+import type { createPortableFetch as portableFetch, WebTransport } from "react-native-roku/web";
 
 export function canvasImageSource<Image extends { src: string | Uint8Array }>(
   image: Image,

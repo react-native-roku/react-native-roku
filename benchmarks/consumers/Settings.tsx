@@ -45,6 +45,22 @@ export default function Settings() {
   return (
     <View style={{ width: 1920, height: 1080, padding: 60 }}>
       <Text nativeID="settings-title">Settings</Text>
+      {/* Letter spacing draws through the device text raster; a slow raster
+          leaves the first screen blank, so the journeys wait for this line. */}
+      <Text nativeID="settings-tracked" style={{ fontSize: 24, letterSpacing: 2 }}>
+        Profile and layout settings are saved on this device for the next launch
+      </Text>
+      <Text
+        nativeID="settings-shadowed"
+        style={{
+          fontSize: 32,
+          textShadowColor: "rgba(0,0,0,0.72)",
+          textShadowOffset: { width: 0, height: 2 },
+          textShadowRadius: 8,
+        }}
+      >
+        Shadowed text is drawn and blurred on the device
+      </Text>
       <Pressable
         nativeID="settings-edit"
         accessibilityRole="button"

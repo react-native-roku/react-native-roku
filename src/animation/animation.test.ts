@@ -12,12 +12,16 @@ import {
   withDelay,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from "./reanimated";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { AnimationClock } from "./clock";
+import { developmentWarnings } from "../host/degrade.fixture";
+
+const warnings = developmentWarnings();
 
 class Clock implements AnimationClock {
   time = 0;
@@ -124,6 +128,60 @@ describe("SceneGraph JS animation execution", () => {
     value.value = 3;
     expect(observed).toHaveBeenCalledTimes(1);
   });
+  it("delivers later shared-value notifications through throwing or rejecting listeners", async () => {
+    const value = makeMutable(0);
+    const failure = new Error("shared value listener failed");
+    const observed = vi.fn();
+    value.addListener(1, () => {
+      if (value.value === 1) throw failure;
+    });
+    value.addListener(2, (next) => {
+      if (next === 2) return Promise.reject(failure);
+    });
+    value.addListener(3, observed);
+    value.value = 1;
+    value.value = 2;
+    value.value = 3;
+    await Promise.resolve();
+    expect(observed.mock.calls).toEqual([[1], [2], [3]]);
+    expect(warnings.count("C06_ANIMATION_CALLBACK")).toBe(1);
+  });
+  it("finishes later Reanimated steps and reports cancellation after callback faults", async () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const failure = new Error("animation completion failed");
+    const finished = vi.fn();
+    value.value = withSequence(
+      withTiming(1, { duration: 10 }, () => {
+        throw failure;
+      }),
+      withTiming(2, { duration: 10 }, () => Promise.reject(failure)),
+      withTiming(3, { duration: 10 }, finished),
+    );
+    for (const time of [10, 20, 30]) clock.advance(time);
+    expect(value.value).toBe(3);
+    expect(finished).toHaveBeenCalledExactlyOnceWith(true, 3);
+    expect(clock.callbacks.size).toBe(0);
+
+    const repeatFinished = vi.fn();
+    value.value = withRepeat(
+      withTiming(4, { duration: 10 }, () => {
+        throw failure;
+      }),
+      2,
+      false,
+      repeatFinished,
+    );
+    value.cancel();
+    const delayed = vi.fn().mockRejectedValue(failure);
+    value.value = withDelay(20, withTiming(5, { duration: 10 }, delayed));
+    value.cancel();
+    await Promise.resolve();
+    expect(repeatFinished).toHaveBeenCalledExactlyOnceWith(false);
+    expect(delayed).toHaveBeenCalledExactlyOnceWith(false, 3);
+    expect(clock.callbacks.size).toBe(0);
+    expect(warnings.count("C06_ANIMATION_CALLBACK")).toBe(1);
+  });
   it("handles delays, sequences, finite and infinite reversed repetition without accumulating frames", () => {
     const clock = new Clock(),
       value = makeMutable(0, clock),
@@ -158,6 +216,88 @@ describe("SceneGraph JS animation execution", () => {
     }
     expect(value.value).toBeCloseTo(0.5);
     cancelAnimation(value);
+    expect(clock.callbacks.size).toBe(0);
+  });
+  it("yields immediate repeats to one frame at a time and keeps cancellation available", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const reached = vi.fn();
+    const completed = vi.fn();
+    value.value = withRepeat(withTiming(1, { duration: 0 }, reached), -1, false, completed);
+    expect(reached).toHaveBeenCalledExactlyOnceWith(true, 1);
+    expect(clock.callbacks.size).toBe(1);
+    clock.advance(16);
+    expect(reached.mock.calls).toEqual([
+      [true, 1],
+      [true, 1],
+    ]);
+    expect(clock.callbacks.size).toBe(1);
+    value.cancel();
+    expect(reached.mock.calls.at(-1)).toEqual([false, 0]);
+    expect(completed).toHaveBeenCalledExactlyOnceWith(false);
+    expect(clock.callbacks.size).toBe(0);
+    expect(warnings.count("C06_ANIMATION_LOOP")).toBe(1);
+  });
+
+  it("finishes a finite sequence whose immediate stages exceed one frame's work budget", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    value.value = withSequence(
+      ...Array.from({ length: 10001 }, (_, i) => withTiming(i + 1, { duration: 0 })),
+    );
+    expect(value.value).toBe(10000);
+    expect(clock.callbacks.size).toBe(1);
+    clock.advance(16);
+    expect(value.value).toBe(10001);
+    expect(clock.callbacks.size).toBe(0);
+  });
+
+  it("repeats a spring in reverse and finishes at the original value", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    const reached: unknown[] = [];
+    const complete = vi.fn();
+    value.value = withRepeat(
+      withSpring(1, { stiffness: 200, damping: 22, mass: 1 }, (finished, position) => {
+        reached.push([finished, position]);
+      }),
+      2,
+      true,
+      complete,
+    );
+    for (let time = 16; time < 3000 && clock.callbacks.size > 0; time += 16) clock.advance(time);
+    expect(reached).toEqual([
+      [true, 1],
+      [true, 0],
+    ]);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(true);
+    expect(value.value).toBe(0);
+    expect(clock.callbacks.size).toBe(0);
+  });
+  it("rejects unsupported reverse composition before disturbing an active animation", () => {
+    const clock = new Clock();
+    const value = makeMutable(0, clock);
+    value.value = withTiming(1, { duration: 50 });
+    expect(() => {
+      value.value = withRepeat(withSequence(withTiming(9, { duration: 10 })), 2, true);
+    }).toThrow(/C06_ANIMATION_REPEAT/);
+    clock.advance(50);
+    expect(value.value).toBe(1);
+    expect(clock.callbacks.size).toBe(0);
+  });
+  it("tells the delayed animation it was canceled while it was still waiting", () => {
+    const clock = new Clock(),
+      value = makeMutable(0, clock),
+      completions: unknown[] = [];
+    value.value = withDelay(
+      100,
+      withTiming(1, { duration: 100 }, (finished, current) =>
+        completions.push([finished, current]),
+      ),
+    );
+    clock.advance(40);
+    value.cancel();
+    expect(completions).toEqual([[false, 0]]);
     expect(clock.callbacks.size).toBe(0);
   });
   it("interpolates compatible dimensions and RGBA colors and preserves explicit extrapolation", () => {

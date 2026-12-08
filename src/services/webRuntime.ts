@@ -1,3 +1,4 @@
+import { degraded, warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "./utf8";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
@@ -7,22 +8,68 @@ export class PortableDOMException extends Error {
     this.name = name;
   }
 }
+
+export function abortReason(signal: { readonly reason?: unknown } | null | undefined): unknown {
+  const reason = signal?.reason;
+  return reason === undefined
+    ? new PortableDOMException("The operation was aborted", "AbortError")
+    : reason;
+}
+
 type AbortListener = EventListenerOrEventListenerObject;
+type AbortRegistration = { once: boolean; release?: () => void };
+function reportAbortListenerFailure(): void {
+  warnOnce(
+    "abort-listener",
+    "RNR_ABORT_LISTENER",
+    "An abort listener failed; remaining listeners still receive the cancellation.",
+  );
+}
+function deliverAbortListener(work: () => unknown): void {
+  try {
+    const result = work();
+    if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function")
+      void Promise.resolve(result).catch(reportAbortListenerFailure);
+  } catch {
+    reportAbortListenerFailure();
+  }
+}
 export class PortableAbortSignal {
   aborted = false;
   reason: unknown;
   onabort: ((event: Event) => void) | null = null;
-  private readonly listeners = new Map<AbortListener, boolean>();
+  private readonly listeners = new Map<AbortListener, AbortRegistration>();
   addEventListener(
     type: string,
     listener: AbortListener | null,
     options?: boolean | AddEventListenerOptions,
   ) {
-    if (type === "abort" && listener && !this.listeners.has(listener))
-      this.listeners.set(listener, typeof options === "object" && options.once === true);
+    if (type !== "abort" || !listener || this.aborted || this.listeners.has(listener)) return;
+    const configuration = typeof options === "object" ? options : undefined;
+    const owner = configuration?.signal;
+    if (owner?.aborted || Object.is(owner, this)) return;
+    const registration: AbortRegistration = { once: configuration?.once === true };
+    this.listeners.set(listener, registration);
+    if (!owner) return;
+    const retire = () => {
+      if (this.listeners.get(listener) === registration) this.removeAbortListener(listener);
+    };
+    registration.release = () => owner.removeEventListener("abort", retire);
+    try {
+      owner.addEventListener("abort", retire, { once: true });
+    } catch (error) {
+      retire();
+      throw error;
+    }
+    if (owner.aborted) retire();
   }
   removeEventListener(type: string, listener: AbortListener | null) {
-    if (type === "abort" && listener) this.listeners.delete(listener);
+    if (type === "abort" && listener) this.removeAbortListener(listener);
+  }
+  private removeAbortListener(listener: AbortListener) {
+    const registration = this.listeners.get(listener);
+    this.listeners.delete(listener);
+    if (registration?.release) deliverAbortListener(registration.release);
   }
   throwIfAborted() {
     if (this.aborted) throw this.reason;
@@ -36,14 +83,17 @@ export class PortableAbortSignal {
       target: this,
       currentTarget: this,
     } as unknown as Event;
-    this.onabort?.(event);
-    for (const [listener, once] of [...this.listeners]) {
-      if (!this.listeners.has(listener)) continue;
-      if (once) this.listeners.delete(listener);
-      if (typeof listener === "function") listener.call(this as unknown as EventTarget, event);
-      else listener.handleEvent(event);
+    deliverAbortListener(() => this.onabort?.(event));
+    for (const [listener, registration] of [...this.listeners]) {
+      if (this.listeners.get(listener) !== registration) continue;
+      if (registration.once) this.removeAbortListener(listener);
+      deliverAbortListener(() =>
+        typeof listener === "function"
+          ? listener.call(this as unknown as EventTarget, event)
+          : listener.handleEvent(event),
+      );
     }
-    this.listeners.clear();
+    for (const listener of this.listeners.keys()) this.removeAbortListener(listener);
   }
   static abort(reason?: unknown) {
     const signal = new PortableAbortSignal();
@@ -51,16 +101,63 @@ export class PortableAbortSignal {
     return signal;
   }
   static timeout(milliseconds: number) {
-    if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > 2_147_483_647)
-      throw new RangeError("Abort timeout must fit a nonnegative native timer");
+    if (!Number.isSafeInteger(milliseconds) || milliseconds < 0)
+      throw new RangeError("Abort timeout must be a nonnegative safe integer");
     const signal = new PortableAbortSignal();
-    const timer = setTimeout(
-      () => signal.abort(new PortableDOMException("The operation timed out", "TimeoutError")),
-      milliseconds,
-    );
-    // Node host qualification must not stay alive solely for a retired deadline.
-    (timer as unknown as { unref?: () => void }).unref?.();
-    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    const clock = globalThis.performance;
+    const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;
+    const sampleClock = (): number | undefined => {
+      try {
+        const value = now();
+        if (Number.isFinite(value)) return value;
+      } catch {
+        // The timer can still deliver the deadline using its scheduled intervals.
+      }
+      warnOnce(
+        "abort-timeout-clock",
+        "RNR_ABORT_TIMEOUT_CLOCK",
+        "Roku could not read the timeout clock. The abort deadline uses its scheduled intervals.",
+      );
+    };
+    let started = sampleClock();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = (remaining: number) => {
+      const delay = Math.min(remaining, 2_147_483_647);
+      try {
+        timer = setTimeout(() => {
+          if (signal.aborted) return;
+          timer = undefined;
+          // A suspended JS turn can resume after more than one chunk elapsed.
+          let left = remaining - delay;
+          if (left > 0 && started !== undefined) {
+            const measured = sampleClock();
+            if (measured === undefined) started = undefined;
+            else left = Math.min(left, milliseconds - Math.max(0, measured - started));
+          }
+          if (left > 0) schedule(Math.ceil(left));
+          else signal.abort(new PortableDOMException("The operation timed out", "TimeoutError"));
+        }, delay);
+        if (timer != null) {
+          // A deadline alone should not keep a Node host test alive.
+          (timer as unknown as { unref?: () => void }).unref?.();
+          return;
+        }
+      } catch {
+        // Retire the signal if the host refuses the initial deadline or a later chunk.
+      }
+      warnOnce(
+        "abort-timeout-scheduler",
+        "RNR_ABORT_TIMEOUT",
+        "Roku could not schedule the abort deadline. The operation is cancelled.",
+      );
+      signal.abort(
+        new PortableDOMException("The abort deadline could not be scheduled", "AbortError"),
+      );
+    };
+    signal.addEventListener("abort", () => (timer == null ? undefined : clearTimeout(timer)), {
+      once: true,
+    });
+    schedule(milliseconds);
     return signal;
   }
 }
@@ -187,6 +284,13 @@ export class PortableResponse {
   }
 }
 
+function encodeSearchBody(body: RequestInit["body"], headers: PortableHeaders) {
+  if (typeof URLSearchParams !== "function" || !(body instanceof URLSearchParams)) return body;
+  if (!headers.has("content-type"))
+    headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");
+  return body.toString();
+}
+
 export class PortableRequest {
   readonly url: string;
   readonly method: string;
@@ -208,11 +312,9 @@ export class PortableRequest {
       !["follow", "error", "manual"].includes(this.redirect)
     )
       throw new TypeError("Unsupported Request credential or redirect policy");
-    this.signal =
-      init.signal ??
-      previous?.signal ??
-      (new PortableAbortController().signal as unknown as AbortSignal);
-    const body = init.body ?? previous?.data ?? "";
+    const signal = init.signal === undefined ? previous?.signal : init.signal;
+    this.signal = signal ?? (new PortableAbortController().signal as unknown as AbortSignal);
+    const body = encodeSearchBody(init.body ?? previous?.data ?? "", this.headers);
     if (typeof body !== "string")
       throw new RokuHostError("C22_FETCH_BODY", "Request admits text bodies only");
     if (["GET", "HEAD"].includes(this.method) && (init.body != null || body))
@@ -266,11 +368,13 @@ export function createPortableFetch(transport: WebTransport) {
       throw new TypeError("Fetch requires an HTTP URL");
     if (url.username || url.password) throw new TypeError("Fetch URLs cannot contain credentials");
     url.hash = "";
-    const signal = init.signal ?? request?.signal;
-    if (signal?.aborted)
-      throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
+    const signal = init.signal === undefined ? request?.signal : init.signal;
+    if (signal?.aborted) throw abortReason(signal);
     if ((init.credentials ?? request?.credentials) === "include")
-      throw new RokuHostError("C22_FETCH_COOKIES", "Native requests have no browser cookie jar");
+      degraded(
+        "C22_FETCH_COOKIES",
+        'Native requests have no browser cookie jar; credentials: "include" sends and stores no cookies. Send an Authorization header instead.',
+      );
     const redirect = init.redirect ?? request?.redirect ?? "follow";
     if (!["follow", "error", "manual"].includes(redirect))
       throw new TypeError("Invalid redirect policy");
@@ -283,35 +387,31 @@ export function createPortableFetch(transport: WebTransport) {
     if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(method))
       throw new TypeError("Unsupported request method");
     const headers = new PortableHeaders(init.headers ?? request?.headers);
-    let body = init.body;
-    if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
-      body = await request.clone().text();
-    if (body instanceof URLSearchParams) {
-      if (!headers.has("content-type"))
-        headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");
-      body = body.toString();
-    }
-    if (body != null && typeof body !== "string")
-      throw new RokuHostError(
-        "C22_FETCH_BODY",
-        "This native transport admits text request bodies only",
-      );
-    if (["GET", "HEAD"].includes(method) && body != null)
-      throw new TypeError("GET and HEAD requests cannot have a body");
-    // Reading a caller's cloned Request body can yield. An abort in that window
-    // predates listener registration and must still prevent native dispatch.
-    if (signal?.aborted)
-      throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
-    let cancel: (() => void) | undefined;
+    let rejectCancellation!: (reason: unknown) => void;
     const cancelled = new Promise<never>((_, reject) => {
-      cancel = () =>
-        reject(
-          signal?.reason ?? new PortableDOMException("The operation was aborted", "AbortError"),
-        );
-      signal?.addEventListener("abort", cancel, { once: true });
+      rejectCancellation = reject;
     });
+    // A body reader or transport can synchronously abort and throw before its race attaches.
+    void cancelled.catch(() => {});
+    const cancel = () => rejectCancellation(abortReason(signal));
+    const wait = <Value>(pending: Promise<Value>) => Promise.race([pending, cancelled]);
     try {
-      const result = await Promise.race([
+      signal?.addEventListener("abort", cancel, { once: true });
+      if (signal?.aborted) throw abortReason(signal);
+      let body = init.body;
+      if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
+        body = await wait(request.clone().text());
+      body = encodeSearchBody(body, headers);
+      if (body != null && typeof body !== "string")
+        throw new RokuHostError(
+          "C22_FETCH_BODY",
+          "This native transport admits text request bodies only",
+        );
+      if (["GET", "HEAD"].includes(method) && body != null)
+        throw new TypeError("GET and HEAD requests cannot have a body");
+      // Do not issue the native request if the body completed during cancellation.
+      if (signal?.aborted) throw abortReason(signal);
+      const result = await wait(
         transport({
           url: url.href,
           method,
@@ -320,10 +420,8 @@ export function createPortableFetch(transport: WebTransport) {
           ...(body == null ? {} : { body }),
           ...(signal ? { signal } : {}),
         }),
-        cancelled,
-      ]);
-      if (signal?.aborted)
-        throw signal.reason ?? new PortableDOMException("The operation was aborted", "AbortError");
+      );
+      if (signal?.aborted) throw abortReason(signal);
       if (
         redirect === "error" &&
         ([301, 302, 303, 307, 308].includes(result.status) ||
@@ -340,7 +438,7 @@ export function createPortableFetch(transport: WebTransport) {
       response.url = result.url ?? url.href;
       return response as unknown as Response;
     } finally {
-      if (cancel) signal?.removeEventListener("abort", cancel);
+      signal?.removeEventListener("abort", cancel);
     }
   };
 }

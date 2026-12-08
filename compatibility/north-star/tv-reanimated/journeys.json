@@ -1,0 +1,25 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "animation-menu": {
+      "description": "Move to the next animation demo and return to the original control.",
+      "start": {
+        "pattern": "^.*Animated Style Update$"
+      },
+      "steps": [
+        {
+          "key": "Down",
+          "expect": {
+            "pattern": "^.*Animation Modifiers .Wobble Effect.$"
+          }
+        },
+        {
+          "key": "Up",
+          "expect": {
+            "relative": "start"
+          }
+        }
+      ]
+    }
+  }
+}

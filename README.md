@@ -1,48 +1,294 @@
 # react-native-roku
 
-Experimental, source-distributed React Native-compatible host for Roku SceneGraph
-(RSG 2.0 / Roku SDK 2.19.1). It renders React 19.2.8 through a custom reconciler,
-Yoga layout, native text metrics, and explicit platform adapters. It is not a
-complete React Native implementation.
+<!-- compatibility:status:start -->
 
-## Create your first Roku app
+Runs React Native 0.86 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 104 core React Native APIs work, most with limits; 15 are accepted and do nothing, and 2 throw a clear error. 49 of 64 covered libraries work, most with limits. 26 of the 64 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+<!-- compatibility:status:end -->
 
-Use Node 24.18.1 and pnpm 11.23.0. The default npm release includes previews. The starter includes a counter and a virtualized catalog you can navigate with a remote.
+Run your React Native app on Roku TVs and streaming players. react-native-roku
+renders React Native components (React 19) to Roku's own SceneGraph nodes, lays
+them out with Yoga and moves remote focus the way tvOS and Android TV do. Your
+code keeps its `react-native` imports; `Platform.OS` is `"roku"`, and a file
+ending in `.roku.tsx` replaces its shared version where Roku needs something
+different.
+
+**Before you start: these apps cannot be published to the Roku Streaming Store
+yet.** react-native-roku is built on Roku's JavaScript SDK (RSG 2.0), which is in
+public beta, and Roku does not let an app built with that SDK into the store
+during the beta. Until Roku opens the store, an app runs only on a Roku in
+developer mode (sideloading). The Roku must run Roku OS 16.0 or later. See
+[Roku certification](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/roku-certification.md)
+for what is open.
+
+It is not all of React Native: a Roku runs no Android or iOS code, so a library
+with native code needs a Roku version (see [libraries](#libraries)). Versions
+follow React Native minors. Install `react-native-roku@rn-0.86` or depend on
+`~0.86.0` to stay on React Native 0.86. The earlier `1.0.0-rc.*` candidates
+are deprecated. See [versioning](docs/versioning.md).
+
+A TV app pinned to an earlier React release can set `"rendererReact": true` in
+`roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX
+runtimes and the reconciler against the renderer’s pinned React 19.2.8. The
+default uses the React version installed by the app.
+
+<!-- compatibility:start -->
+
+## What works on a Roku
+
+Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.86 status ledger (`compatibility/react-native/0.86/status.json`); `pnpm compat:docs` rewrites it.
+
+- **React Native** 0.86.2, with the TV additions of react-native-tvos 0.86.2-0.
+- **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). The other libraries have host tests only.
+- **Test apps:** 13 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
+
+**Core React Native APIs: 104 exports**
+
+```text
+supported    █░░░░░░░░░░░░░░░░░░░    4  works, no known limits
+partial      ████████████████░░░░   83  works, with limits
+no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
+unsupported  █░░░░░░░░░░░░░░░░░░░    2  throws a clear error when used
+unclassified ░░░░░░░░░░░░░░░░░░░░    0
+```
+
+**Props: 3448 of 3448 classified, 0 not yet**
+
+```text
+classified   ████████████████████ 3448  supported 4, partial 1653, no-op 1791, unsupported 0
+unclassified ░░░░░░░░░░░░░░░░░░░░    0  not reviewed yet; that is not the same as unsupported
+```
+
+Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
+
+**Libraries: 64** (26 verified on a Roku, 38 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+
+| Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
+| --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 83 partial, 15 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
+| `@d11/react-native-fast-image`                            | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@nozbe/watermelondb/adapters/sqlite`                     | 0.28.0  | unavailable        | 1 unsupported                                    | pending (host tests only)                                                                                                            |
+| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@react-native-clipboard/clipboard`                       | 1.17.1  | works, with limits | 1 supported, 1 partial                           | pending (host tests only)                                                                                                            |
+| `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@react-native-community/slider`                          | 5.2.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `@react-native-masked-view/masked-view`                   | 0.3.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `@shopify/flash-list`                                     | 2.3.2   | works, with limits | 1 supported, 5 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@shopify/react-native-skia`                              | 2.14.0  | partly unavailable | 23 supported, 26 partial, 74 unsupported         | pending (host tests only)                                                                                                            |
+| `expo`                                                    | 58.1.0  | works, with limits | 28 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-application`                                        | 58.1.2  | partly unavailable | 1 supported, 5 partial, 5 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-asset`                                              | 57.0.10 | works, with limits | 2 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-constants`                                          | 57.0.20 | works, with limits | 3 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-crypto`                                             | 57.0.3  | works, with limits | 8 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-device`                                             | 58.0.5  | partly unavailable | 1 supported, 16 partial, 9 unsupported           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-font`                                               | 57.0.1  | works, with limits | 4 supported, 5 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-image`                                              | 57.0.2  | works, with limits | 3 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-keep-awake`                                         | 57.0.1  | works, with limits | 2 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-linear-gradient`                                    | 57.0.1  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-linking`                                            | 57.0.5  | works, with limits | 18 partial                                       | pending (host tests only)                                                                                                            |
+| `expo-localization`                                       | 58.0.5  | works, with limits | 2 supported, 4 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-modules-core`                                       | 58.2.0  | works, with limits | 24 partial                                       | pending (host tests only)                                                                                                            |
+| `expo-router`                                             | 57.0.12 | works, with limits | 2 supported, 30 partial                          | pending (host tests only)                                                                                                            |
+| `expo-router/build/global-state/getRouteInfoFromState`    | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-router/build/global-state/internalNavigationEvents` | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-router/head`                                        | 4.0.17  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-router/react-navigation`                            | 57.0.12 | works, with limits | 29 partial                                       | pending (host tests only)                                                                                                            |
+| `expo-router/unstable-native-tabs`                        | 57.0.12 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-secure-store`                                       | 57.0.4  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-splash-screen`                                      | 57.0.6  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-status-bar`                                         | 57.0.1  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-video`                                              | 58.0.14 | partly unavailable | 7 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
+| `expo-web-browser`                                        | 57.0.3  | partly unavailable | 4 supported, 5 partial, 2 unsupported            | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo/devtools`                                           | 58.1.0  | works, with limits | 7 partial                                        | pending (host tests only)                                                                                                            |
+| `expo/internal/install-global`                            | 58.1.0  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `lottie-react-native`                                     | 7.5.1   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-device-info`                                | 15.0.2  | partly unavailable | 27 partial, 103 unsupported                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-encrypted-storage`                          | 4.0.3   | works              | 1 supported                                      | pending (host tests only)                                                                                                            |
+| `react-native-fast-image`                                 | 10.11.0 | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-gesture-handler`                            | 3.5.0   | works, with limits | 30 partial                                       | pending (host tests only)                                                                                                            |
+| `react-native-gesture-handler/ReanimatedSwipeable`        | 3.5.0   | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-gesture-handler/Swipeable`                  | 3.5.0   | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-get-random-values`                          | 2.1.0   | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-google-cast`                                | 4.9.1   | partly unavailable | 11 supported, 15 partial, 1 unsupported          | pending (host tests only)                                                                                                            |
+| `react-native-keyboard-controller`                        | 1.24.0  | works, with limits | 3 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-keyevent`                                   | 0.3.2   | works, with limits | 8 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-linear-gradient`                            | 2.8.3   | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-localize`                                   | 3.8.0   | partly unavailable | 13 partial, 1 unsupported                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-maps`                                       | 1.29.11 | partly unavailable | 3 supported, 1 partial, 27 unsupported           | pending (host tests only)                                                                                                            |
+| `react-native-mmkv`                                       | 4.3.2   | works, with limits | 13 partial                                       | pending (host tests only)                                                                                                            |
+| `react-native-nitro-modules`                              | 0.37.2  | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-pager-view`                                 | 10.0.3  | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-permissions`                                | 5.7.0   | partly unavailable | 10 supported, 4 partial, 2 unsupported           | pending (host tests only)                                                                                                            |
+| `react-native-reanimated`                                 | 4.5.3   | works, with limits | 148 partial                                      | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-safe-area-context`                          | 5.8.1   | works, with limits | 8 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-screens`                                    | 4.30.1  | partly unavailable | 25 partial, 1 unsupported                        | pending (host tests only)                                                                                                            |
+| `react-native-share`                                      | 12.3.1  | partly unavailable | 2 supported, 1 partial, 4 unsupported            | pending (host tests only)                                                                                                            |
+| `react-native-sound`                                      | 0.13.0  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-svg`                                        | 15.15.5 | works, with limits | 28 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-svg/css`                                    | 15.16.2 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
+| `react-native-video`                                      | 6.20.0  | works, with limits | 7 supported, 2 partial                           | pending (host tests only)                                                                                                            |
+| `react-native-webview`                                    | 14.0.1  | unavailable        | 2 unsupported                                    | pending (host tests only)                                                                                                            |
+| `react-native-worklets`                                   | 0.11.3  | works, with limits | 39 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `react-native-youtube-iframe`                             | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
+
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.86 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+<!-- compatibility:end -->
+
+## Add Roku to your React Native app
+
+react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
+start with React Native 0.88. Support for 0.88 is planned for the next
+react-native-roku release line.
+
+You need Node 24 or later (Roku's build tools require it) and a Roku running
+Roku OS 16.0 or later in
+[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
+root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@latest init my-roku-app
+npx --yes react-native-roku@rn-0.86 add
+npm install
+npm run roku:doctor
+ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
+```
+
+The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
+for the install and scripts. Yarn projects need the `node-modules` linker.
+
+`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
+`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
+installation to you. `npm run roku:build` writes the channel ZIP without a
+device. `roku:run` builds, sideloads and launches the channel, and `roku:dev`
+opens a browser preview that reloads as you edit.
+
+What to expect when you port an app:
+
+- **Focus.** Something is always focused, the remote moves between focusable
+  controls such as `Pressable` and `TextInput`, and closing a screen returns
+  focus to the control that opened it. An app built for tvOS or Android TV
+  ports most easily.
+- **Fonts.** Roku has no system fonts, so list your font files in
+  `roku.config.json`.
+- **Text color.** Text without a `color` is white on Roku and black in React Native.
+  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
+  `color` on the text.
+- **Native libraries.** The build names any library with Android or iOS code
+  that has no Roku version, and the file that imports it.
+- **Startup.** The Roku parses all of an app's JavaScript at launch, and
+  every module the entry imports runs before the first screen. Load the
+  screens a viewer does not see first with `React.lazy`
+  ([start fast in a large app](docs/getting-started.md#start-fast-in-a-large-app)).
+  With `"bundler": "metro"`, modules also load on first use (Metro's inline
+  requires); the build warns if your Metro configuration turns that off, as
+  Expo's default does.
+- **Iteration.** The browser preview reloads as you save; the Roku itself needs
+  a build and sideload.
+
+[Getting started](docs/getting-started.md#add-roku-to-an-existing-app) covers
+entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
+or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
+
+The direct commit engine is the default. To use the planned engine for a build,
+set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
+The environment setting takes precedence. The planned engine is deprecated and
+will be removed in the next release. Existing `RNR_EXPERIMENTS=direct-commit`
+settings can be removed.
+
+## Start a new Roku app
+
+```sh
+npx --yes react-native-roku@rn-0.86 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
 pnpm dev
 ```
 
-Edit `src/App.tsx` in the browser preview. Stop the preview and run `pnpm build` to create `dist/roku-app.zip` for a Roku in developer mode. Follow the [device setup and sideload guide](docs/getting-started.md).
+The starter has a counter and a virtualized catalog you can navigate with a
+remote. Edit `src/App.tsx` in the browser preview; `pnpm build` creates
+`dist/roku-app.zip`, and `pnpm run device` (with `ROKU_HOST` and
+`ROKU_DEV_PASSWORD` set) builds, sideloads and launches it. See the
+[device setup and sideload guide](docs/getting-started.md).
 
-## What the preview supports
+## Libraries
 
-The [compatibility matrix](docs/compatibility.md) lists supported React Native APIs and platform differences. Physical navigation testing covers the Roku Ultra 4850X. Performance on lower-tier hardware, long-session memory behavior, and spoken screen-reader output need further testing.
+JavaScript-only libraries work unchanged. A library with native code calls Java
+or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
+of that, so it works only through an adapter: a Roku version of its JavaScript
+API built on Roku's own nodes, which the build substitutes so your imports stay
+the same. Adapters exist for React Navigation (with `react-native-screens` and
+`react-native-gesture-handler`), `react-native-video`,
+`@react-native-community/netinfo`, `react-native-linear-gradient`,
+`react-native-fast-image`, `@react-native-async-storage/async-storage`,
+`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`,
+`react-native-device-info`, `react-native-localize`, `react-native-config` and
+several Expo modules; the [registry](compatibility/registry.json) lists each
+export. Options Roku cannot support fail with an error that says so.
 
-The public `rokuPlugin` from `react-native-roku/build/esbuild` owns platform
-resolution and pinned compatibility transforms. React code can extend
-`react-native-roku/tsconfig`; SDK code uses `createRokuHost` from
-`react-native-roku/sdk-host`. A normal app supplies `src/App.tsx` and `roku.config.json`. The CLI generates
-SDK anchors, Scene/Main files and native helpers under `.roku/`; application
-code keeps ordinary React and supported `react-native` imports. Advanced
-consumers can retain their existing build pipeline through the public host and
-configuration helpers.
+For any other native library, give Roku its own version in a `.roku.tsx` file
+next to the importing file, or point the package at a file of yours with
+`"modules"` in `roku.config.json`. Capabilities Roku does not have, such as a
+camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
+(Skia), cannot be adapted. [More on libraries](docs/getting-started.md#libraries-with-android-or-ios-code).
 
-Use `pnpm dev` for the Canvas watch/reload preview, `pnpm run doctor` for readiness,
-and `pnpm build` for a finite SDK ZIP build. This development loop reloads the
-page after successful compilation; it does not preserve React state through
-Fast Refresh. `react-native-roku/metro` also supplies a target-scoped resolver
-adapter for existing Metro configurations. The separate Metro lanes cover
-packaged builds, browser reload and browser Fast Refresh. Native device
-updates require another build and sideload.
+## What has been tested
 
-## Develop
+The [compatibility matrix](docs/compatibility.md) lists supported React Native
+APIs and platform differences. The open-source test apps run on a Roku Ultra and
+a Roku Streaming Stick. Most other device testing so far is on a Roku
+Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
+text, and Back and exit, including an hour-long, 14,400-input navigation soak
+with flat memory, HLS and MP4 video, a React Navigation stack, and typing
+through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
+the device, among them AsyncStorage, secure storage, safe-area insets,
+FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
+gradient drawing; 26 modules have a device record for 1.0.0-rc.5. Audio playback, Expo Router and
+most of Reanimated have only host tests. Roku Express models,
+hours of video playback and spoken screen-reader output are not yet tested.
+[Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
+did not.
 
-Use Node 24.18.1 and pnpm 11.23.0:
+## Existing build pipelines
+
+An app with its own build can keep it: `rokuPlugin` from
+`react-native-roku/build/esbuild` resolves imports for Roku,
+`react-native-roku/metro` supplies `withRoku` for a Metro configuration,
+`createRokuSdkConfiguration` from `react-native-roku/build/project` configures
+the Roku SDK build, and `createRokuHost` from `react-native-roku/sdk-host` owns
+the native host. React code can extend `react-native-roku/tsconfig`. See
+[existing build pipelines and Metro](docs/getting-started.md#existing-build-pipelines-and-metro).
+
+## Fast focus moves
+
+A card's highlight reaches the screen in the first update after a remote key
+without any code from you, when its `Pressable` style function changes only
+`backgroundColor`, `opacity` and a `scale` transform between focused and
+resting. Development builds print a one-line hint naming the property when a
+card does not qualify. The React Compiler runs on your source by default, so
+components need no hand-written `memo` or `useCallback`. To move a title with
+focus too, pass its text:
+
+```tsx
+<Pressable
+  tvFocusPresentation={{ label: { nativeID: "selection", text: title(index) } }}
+  onFocus={() => setActive(index)}
+  style={({ focused }) => ({ backgroundColor: focused ? "#3456c0" : "#303040" })}
+/>
+```
+
+On a Roku Ultra a 24-card shelf's moves completed in 7.1 ms for one-line
+titles and 9.0 ms for wrapping titles (Solid on the same screen: 8.7 and
+16.2 ms), 18 to 23 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
+and the measurements](docs/tv-focus-performance.md).
+
+## Develop the package itself
+
+This section is for contributors working in the
+[package repository](https://github.com/react-native-roku/react-native-roku). The
+commands below exist only in that checkout; they are not in your app or in the
+installed package. To build an app, use the commands in
+[getting started](docs/getting-started.md).
+
+In a clone of the repository, use Node 24 (tested with 24.18.1) and pnpm 11.23.0:
 
 ```sh
 pnpm setup:repo
@@ -62,6 +308,17 @@ for the bounded support contract and release gates.
 
 See [maintenance](docs/maintenance.md) for the executable compatibility register,
 CI, packed consumer updates, development cleanup, device capture and
-release preparation. This developer preview uses the [MIT License](LICENSE).
+release preparation. The package is released under the [MIT License](LICENSE).
 
-See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
+Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
+
+## Trademarks
+
+react-native-roku is an independent open-source project. It is not affiliated
+with, endorsed by or sponsored by Roku, Inc., Meta Platforms, Inc. or the React
+Foundation.
+
+Roku and the other Roku names used here are trademarks and/or registered
+trademarks of Roku, Inc. in the United States and other countries. React and
+React Native are trademarks of their owners. These names are used only to say
+what this software works with.

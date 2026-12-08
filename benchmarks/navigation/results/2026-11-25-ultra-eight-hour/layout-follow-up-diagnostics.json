@@ -1,0 +1,835 @@
+{
+  "fixedRowLayout": {
+    "control": {
+      "fixtureSha256": "f32f16fa77e36a8dbddf5ff371f14c6fe823a1522d7a979a0210368a1eddc9a9",
+      "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+      "preparationMs": 99.602815,
+      "nativeWritesMs": 9.655259,
+      "publishToProgramKeyDeliveryMs": 161.451482,
+      "retainedBoxes": 0,
+      "yoga": [
+        {
+          "constructionMs": 20.010259,
+          "computeMs": 58.455852,
+          "readAndFreeMs": 10.680629,
+          "nodes": 34,
+          "allocations": 34,
+          "measureCallbacks": 0,
+          "measureWallMs": 0.0
+        }
+      ]
+    },
+    "trial": {
+      "fixtureSha256": "e28358538202b0b6f9b7211be59ba1d3433d3cc9bbbb3a518545885b70fcadd6",
+      "exactZipSha256": "0f402803bbea2e2e7b414bf2187d89e58cdd8467480cde035cffe854e5b24a6a",
+      "preparationMs": 72.061223,
+      "nativeWritesMs": 9.480482,
+      "publishToProgramKeyDeliveryMs": 137.174889,
+      "retainedBoxes": 7,
+      "yoga": [
+        {
+          "constructionMs": 9.963741,
+          "computeMs": 42.844334,
+          "readAndFreeMs": 5.754259,
+          "nodes": 20,
+          "allocations": 20,
+          "measureCallbacks": 0,
+          "measureWallMs": 0.0
+        }
+      ]
+    },
+    "requiredApplies": [
+      {
+        "route": "route-2",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-3",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-4",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-5",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-6",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-7",
+        "requiredApplyOrdinal": 2
+      },
+      {
+        "route": "route-8",
+        "requiredApplyOrdinal": 2
+      }
+    ]
+  },
+  "sparseShelf": {
+    "exactZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+    "markedZipSha256": "c67cb410128446e19438a938ae81f51f761d1a60aa25e4b246acea3ed175c090",
+    "matched": 30,
+    "missing": [],
+    "timingMs": {
+      "placement": {
+        "n": 30,
+        "median": 0.18377749999999998,
+        "p95": 0.493,
+        "worst": 2.230408
+      },
+      "assemble": {
+        "n": 30,
+        "median": 0.21437050000000002,
+        "p95": 0.330259,
+        "worst": 0.353222
+      },
+      "setup_walk": {
+        "n": 30,
+        "median": 0.012944500000000001,
+        "p95": 0.020778,
+        "worst": 0.020963
+      },
+      "walk": {
+        "n": 30,
+        "median": 0.5244445,
+        "p95": 2.908259,
+        "worst": 6.409852
+      },
+      "finalize": {
+        "n": 30,
+        "median": 0.028944499999999998,
+        "p95": 0.045,
+        "worst": 0.067296
+      },
+      "stable": {
+        "n": 30,
+        "median": 0.5071849999994811,
+        "p95": 0.8540740000007645,
+        "worst": 2.5825929999991786
+      }
+    },
+    "counts": {
+      "changed": {
+        "median": 10.0,
+        "min": 10,
+        "max": 10
+      },
+      "visited": {
+        "median": 3.0,
+        "min": 3,
+        "max": 5
+      },
+      "prepared": {
+        "median": 3.0,
+        "min": 3,
+        "max": 5
+      },
+      "affected": {
+        "median": 3.0,
+        "min": 3,
+        "max": 4
+      },
+      "realized": {
+        "median": 78.0,
+        "min": 78,
+        "max": 78
+      },
+      "preview": {
+        "median": 0.0,
+        "min": 0,
+        "max": 0
+      }
+    },
+    "perMove": [
+      {
+        "from": 0,
+        "to": 1,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.168963,
+          "assemble": 0.195407,
+          "setup_walk": 0.012593,
+          "walk": 0.472926,
+          "finalize": 0.022963,
+          "stable": 0.4745549999988725
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 1,
+        "to": 2,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.175963,
+          "assemble": 0.208371,
+          "setup_walk": 0.012444,
+          "walk": 0.504444,
+          "finalize": 0.024852,
+          "stable": 0.5060739999989892
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 2,
+        "to": 10,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.174445,
+          "assemble": 0.216185,
+          "setup_walk": 0.012482,
+          "walk": 0.502593,
+          "finalize": 0.027185,
+          "stable": 0.5103709999984858
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 10,
+        "to": 11,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.268592,
+          "assemble": 0.217111,
+          "setup_walk": 0.013296,
+          "walk": 0.503408,
+          "finalize": 0.026185,
+          "stable": 0.508295999999973
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 11,
+        "to": 19,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.179519,
+          "assemble": 0.226777,
+          "setup_walk": 0.013926,
+          "walk": 1.979111,
+          "finalize": 0.03263,
+          "stable": 0.613111000000572
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 19,
+        "to": 18,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.183,
+          "assemble": 0.208667,
+          "setup_walk": 0.017037,
+          "walk": 0.461296,
+          "finalize": 0.026185,
+          "stable": 0.5392959999990126
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 18,
+        "to": 17,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.170704,
+          "assemble": 0.222333,
+          "setup_walk": 0.013,
+          "walk": 0.542667,
+          "finalize": 0.030851,
+          "stable": 0.5160739999992074
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 17,
+        "to": 9,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.173259,
+          "assemble": 0.191111,
+          "setup_walk": 0.011926,
+          "walk": 0.487333,
+          "finalize": 0.023592,
+          "stable": 0.47140699999908975
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 9,
+        "to": 1,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.187297,
+          "assemble": 0.234185,
+          "setup_walk": 0.012963,
+          "walk": 2.019259,
+          "finalize": 0.029037,
+          "stable": 0.5215549999993527
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.310556,
+          "assemble": 0.353222,
+          "setup_walk": 0.020778,
+          "walk": 1.045185,
+          "finalize": 0.042889,
+          "stable": 0.8455190000004222
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 0,
+        "to": 8,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.184555,
+          "assemble": 0.213296,
+          "setup_walk": 0.012704,
+          "walk": 0.527963,
+          "finalize": 0.029592,
+          "stable": 0.5041110000001936
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 8,
+        "to": 16,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.191852,
+          "assemble": 0.256778,
+          "setup_walk": 0.014111,
+          "walk": 2.006703,
+          "finalize": 0.032889,
+          "stable": 0.529593000001114
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 16,
+        "to": 17,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.180333,
+          "assemble": 0.195333,
+          "setup_walk": 0.012852,
+          "walk": 0.486222,
+          "finalize": 0.02337,
+          "stable": 0.47699999999895226
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 17,
+        "to": 18,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.271038,
+          "assemble": 0.330259,
+          "setup_walk": 0.020963,
+          "walk": 0.847407,
+          "finalize": 0.045,
+          "stable": 0.8540740000007645
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 18,
+        "to": 19,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.17063,
+          "assemble": 0.223074,
+          "setup_walk": 0.013259,
+          "walk": 0.558704,
+          "finalize": 0.031889,
+          "stable": 0.4948889999996027
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 19,
+        "to": 11,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.190592,
+          "assemble": 0.219592,
+          "setup_walk": 0.012926,
+          "walk": 0.522963,
+          "finalize": 0.027963,
+          "stable": 0.4948519999998098
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 11,
+        "to": 3,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.253297,
+          "assemble": 0.214815,
+          "setup_walk": 0.013407,
+          "walk": 1.989296,
+          "finalize": 0.030889,
+          "stable": 0.5506289999993896
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 3,
+        "to": 2,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.179444,
+          "assemble": 0.213926,
+          "setup_walk": 0.012445,
+          "walk": 0.500259,
+          "finalize": 0.031444,
+          "stable": 0.4908140000006824
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 2,
+        "to": 1,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.274666,
+          "assemble": 0.219704,
+          "setup_walk": 0.013889,
+          "walk": 0.539889,
+          "finalize": 0.067296,
+          "stable": 0.5057770000003075
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.166926,
+          "assemble": 0.210741,
+          "setup_walk": 0.012926,
+          "walk": 0.5,
+          "finalize": 0.025703,
+          "stable": 0.4989999999997963
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 0,
+        "to": 1,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 2.230408,
+          "assemble": 0.212556,
+          "setup_walk": 0.012926,
+          "walk": 0.460704,
+          "finalize": 0.026259,
+          "stable": 0.4912220000005618
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 1,
+        "to": 9,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.176852,
+          "assemble": 0.206667,
+          "setup_walk": 0.013185,
+          "walk": 0.487852,
+          "finalize": 0.028407,
+          "stable": 0.49770300000091083
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 9,
+        "to": 10,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.176852,
+          "assemble": 0.21237,
+          "setup_walk": 0.01263,
+          "walk": 2.908259,
+          "finalize": 0.028778,
+          "stable": 0.5780739999991056
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 10,
+        "to": 18,
+        "key": "Down",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.181222,
+          "assemble": 0.243185,
+          "setup_walk": 0.019889,
+          "walk": 6.409852,
+          "finalize": 0.044925,
+          "stable": 0.7427779999998165
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 18,
+        "to": 19,
+        "key": "Right",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.242741,
+          "assemble": 0.215629,
+          "setup_walk": 0.013667,
+          "walk": 0.525926,
+          "finalize": 0.028815,
+          "stable": 0.489000000001397
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 19,
+        "to": 18,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.302704,
+          "assemble": 0.195148,
+          "setup_walk": 0.012482,
+          "walk": 0.479481,
+          "finalize": 0.027593,
+          "stable": 2.5825929999991786
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 18,
+        "to": 10,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.296963,
+          "assemble": 0.200593,
+          "setup_walk": 0.012222,
+          "walk": 0.489296,
+          "finalize": 0.02963,
+          "stable": 0.4757030000000668
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 10,
+        "to": 9,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.199,
+          "assemble": 0.217704,
+          "setup_walk": 0.013629,
+          "walk": 0.565185,
+          "finalize": 0.032037,
+          "stable": 0.5590740000006917
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 9,
+        "to": 1,
+        "key": "Up",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.175482,
+          "assemble": 0.204703,
+          "setup_walk": 0.012223,
+          "walk": 1.895444,
+          "finalize": 0.028852,
+          "stable": 0.5268520000026911
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 5,
+          "prepared": 5,
+          "affected": 4,
+          "realized": 78,
+          "preview": 0
+        }
+      },
+      {
+        "from": 1,
+        "to": 0,
+        "key": "Left",
+        "sparse": true,
+        "timingMs": {
+          "placement": 0.493,
+          "assemble": 0.196703,
+          "setup_walk": 0.01226,
+          "walk": 0.477259,
+          "finalize": 0.033778,
+          "stable": 0.47581500000160304
+        },
+        "counts": {
+          "changed": 10,
+          "visited": 3,
+          "prepared": 3,
+          "affected": 3,
+          "realized": 78,
+          "preview": 0
+        }
+      }
+    ],
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "sparseShelfTurnMedians": {
+    "keyToFirstApply": 3.8358334999999997,
+    "applyToDelivery": 0.2389995,
+    "deliveryToSubmission": 24.359703500000002,
+    "clockAlignmentDelta": 0.1563705,
+    "applyToSubmission": 24.647055,
+    "submissionToApply": 0.1517035,
+    "applyToEligibleRender": 0.0531115,
+    "renderToSwap": 2.1688335,
+    "keyToSwap": 30.2918705,
+    "appSchedule": 0.031000000000000028,
+    "callbackReturnToSubmit": 0.09785150000000001,
+    "callback": 0.485,
+    "scheduledToRender": 0.041999999999999926,
+    "renderAndReconcile": 13.7335,
+    "mutation": 0.6239999999999979,
+    "prepareFields": 6.292499999999999,
+    "nativeWrites": 1.2719999999999985,
+    "publish": 0.4275000000000002,
+    "layoutEffects": 0.26750000000000007,
+    "rendererToDeliveryReturn": 9.345,
+    "retainedLayoutValidation": 1.6864999999999997,
+    "markedMinusExactSwap": 1.2509815
+  }
+}

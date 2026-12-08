@@ -1,13 +1,27 @@
+import { warnOnce } from "../host/degrade";
+import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import type { TextRasterTransport } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
 import { decodeBase64, encodeBase64 } from "../services/base64";
 import { RokuHostError } from "./sceneGraph.types";
+import { inSdkTransaction } from "./SdkTransaction";
+/**
+ * Wire protocol shared with native/components/RNRTextRasterTask.brs; change
+ * both together. Version 2 added the version field and one-byte alpha masks,
+ * and replaced `lineHeight` with the Label's `layoutSize` and
+ * `layoutLineHeight`, which native code checks against the same face.
+ * Requests put `id` last so native code can answer even a request it cannot
+ * parse.
+ */
+const textRasterProtocol = 3;
 interface Reply {
   readonly id: number;
+  readonly version?: number;
   readonly error?: string;
+  /** "alpha8": one alpha byte per pixel. "rgba8": four bytes per pixel, alpha last. */
+  readonly format?: string;
   readonly pixels?: string;
   readonly uri?: string;
 }
@@ -26,17 +40,27 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     timer: ReturnType<typeof setTimeout>;
   };
   private readonly listener = (value: unknown) => {
-    let reply: Reply;
-    try {
-      reply = JSON.parse(String(value)) as Reply;
-    } catch {
-      return;
-    }
+    const reply = nativeJsonRecord<Reply>(value, () =>
+      warnOnce(
+        "native-raster-invalid-reply",
+        "C04_RASTER_PROTOCOL",
+        "Ignored a malformed native text raster reply.",
+      ),
+    );
+    if (!reply) return;
     const pending = this.current;
     if (!pending || reply.id !== pending.id) return;
     this.current = undefined;
-    clearTimeout(pending.timer);
-    if (reply.error) pending.reject(new RokuHostError("C04_NATIVE_RASTER", reply.error));
+    clearRequestDeadline(pending.timer);
+    // Native error replies reject at once instead of waiting for the timeout.
+    if (reply.version !== textRasterProtocol)
+      pending.reject(
+        new RokuHostError(
+          "C04_RASTER_PROTOCOL",
+          `Native text raster uses protocol ${reply.version ?? 1}, expected ${textRasterProtocol}; rebuild the channel so its native components match this package`,
+        ),
+      );
+    else if (reply.error) pending.reject(new RokuHostError("C04_NATIVE_RASTER", reply.error));
     else pending.resolve(reply);
   };
   constructor(
@@ -53,8 +77,7 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     });
   }
   private batch(work: () => void): void {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   private request(payload: Record<string, unknown>): Promise<Reply> {
     if (this.disposed)
@@ -81,11 +104,15 @@ export class SdkTextRasterTransport implements TextRasterTransport {
           this.current = { id, resolve, reject, timer };
           try {
             this.batch(() =>
-              tmTransaction.setProperty(this.node, "request", JSON.stringify({ ...payload, id })),
+              tmTransaction.setProperty(
+                this.node,
+                "request",
+                JSON.stringify({ ...payload, version: textRasterProtocol, id }),
+              ),
             );
           } catch (error) {
-            clearTimeout(timer);
             if (this.current?.id === id) this.current = undefined;
+            clearRequestDeadline(timer);
             reject(error);
           }
         }),
@@ -106,30 +133,74 @@ export class SdkTextRasterTransport implements TextRasterTransport {
       height: spec.height,
       font,
       size: spec.fontSize,
-      lineHeight: spec.lineHeight,
+      layoutSize: spec.layoutSize,
+      layoutLineHeight: spec.layoutLineHeight,
       commands: spec.commands,
     });
-    const rgba = decodeBase64(reply.pixels ?? "");
-    if (rgba.length !== spec.width * spec.height * 4)
+    if (reply.format !== "alpha8" && reply.format !== "rgba8")
+      throw new RokuHostError(
+        "C04_RASTER_PIXELS",
+        `Unknown native font mask format ${JSON.stringify(reply.format)}`,
+      );
+    const pixels = decodeBase64(reply.pixels ?? ""),
+      count = spec.width * spec.height;
+    if (pixels.length !== (reply.format === "alpha8" ? count : count * 4))
       throw new RokuHostError("C04_RASTER_PIXELS", "Native font mask has the wrong byte length");
-    const alpha = new Uint8Array(spec.width * spec.height);
-    for (let index = 0; index < alpha.length; index++) alpha[index] = rgba[index * 4 + 3];
+    if (reply.format === "alpha8") return pixels;
+    // Native falls back to RGBA when it cannot extract the alpha channel.
+    const alpha = new Uint8Array(count);
+    for (let index = 0; index < count; index++) alpha[index] = pixels[index * 4 + 3];
     return alpha;
   }
+  /** Draws runs in their colours into one bitmap and writes the PNG on the
+   * device; no pixels return. */
+  async draw(specs: readonly TextRasterSpec[], name: string): Promise<string> {
+    assertRasterName(name);
+    const first = specs[0];
+    if (!first || specs.length > 64)
+      throw new RokuHostError("C04_INLINE_RUNS", "A native text draw takes 1–64 runs");
+    const runs = specs.map((spec) => {
+      const font = this.fonts[spec.fontFamily];
+      if (!font)
+        throw new RokuHostError("C04_FONT_ASSET", "No packaged font exists for the raster request");
+      if (spec.width !== first.width || spec.height !== first.height)
+        throw new RokuHostError("C04_RASTER_PIXELS", "Text runs must share one bitmap size");
+      return {
+        font,
+        size: spec.fontSize,
+        layoutSize: spec.layoutSize,
+        layoutLineHeight: spec.layoutLineHeight,
+        commands: spec.commands,
+        // BrightScript draws with a 32-bit RGBA integer; JSON carries it signed.
+        color: Number(spec.color) | 0,
+        // A shadow with no alpha draws nothing, so it is left out.
+        ...((Number(spec.shadowColor) & 255) !== 0 && {
+          shadow: {
+            color: Number(spec.shadowColor) | 0,
+            x: spec.shadowX,
+            y: spec.shadowY,
+            radius: spec.shadowRadius,
+          },
+        }),
+      };
+    });
+    const reply = await this.request({
+      type: "draw",
+      width: first.width,
+      height: first.height,
+      name,
+      runs,
+    });
+    return temporaryUri(reply.uri);
+  }
   async write(name: string, bytes: Uint8Array): Promise<string> {
-    if (!/^text-\d+\.png$/.test(name))
-      throw new RokuHostError("C04_RASTER_PATH", "Invalid temporary raster name");
+    assertRasterName(name);
     const reply = await this.request({
       type: "write",
       name,
       data: encodeBase64(bytes),
     });
-    if (!reply.uri?.startsWith("tmp:/react-native-roku-text-"))
-      throw new RokuHostError(
-        "C04_RASTER_PATH",
-        "Native text raster returned an invalid temporary URI",
-      );
-    return reply.uri;
+    return temporaryUri(reply.uri);
   }
   async delete(uri: string): Promise<void> {
     await this.request({ type: "delete", uri });
@@ -188,4 +259,29 @@ export class SdkTextRasterTransport implements TextRasterTransport {
     // only a failed step; neither a failed step nor a late reply reopens input.
     if (failures.length) throw failures[0];
   }
+}
+
+function clearRequestDeadline(timer: ReturnType<typeof setTimeout>): void {
+  try {
+    clearTimeout(timer);
+  } catch {
+    warnOnce(
+      "native-raster-timer-cleanup",
+      "C04_RASTER_TIMER_CLEANUP",
+      "Roku could not clear a retired raster deadline. The operation's result is still available.",
+    );
+  }
+}
+
+function assertRasterName(name: string): void {
+  if (!/^(text|icon)-\d+\.png$/.test(name))
+    throw new RokuHostError("C04_RASTER_PATH", "Invalid temporary raster name");
+}
+function temporaryUri(uri: string | undefined): string {
+  if (!uri?.startsWith("tmp:/react-native-roku-text-"))
+    throw new RokuHostError(
+      "C04_RASTER_PATH",
+      "Native text raster returned an invalid temporary URI",
+    );
+  return uri;
 }

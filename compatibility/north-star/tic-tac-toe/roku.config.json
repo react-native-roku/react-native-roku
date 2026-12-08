@@ -1,0 +1,16 @@
+{
+  "name": "TicTacToe",
+  "displayName": "Tic Tac Toe",
+  "entry": "expo-router/entry",
+  "labFocus": "native",
+  "rendererReact": true,
+  "fonts": {
+    "defaultFamily": "Inter",
+    "assets": {
+      "Inter": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+      "SpaceMono": "./assets/fonts/SpaceMono-Regular.ttf",
+      "FeatherBold": "./assets/fonts/Feather-Bold.ttf",
+      "DinNextRounded": "./assets/fonts/DIN-Next-Rounded.ttf"
+    }
+  }
+}

@@ -2,23 +2,30 @@ import {
   createElement,
   forwardRef,
   useEffect,
+  useMemo,
   useLayoutEffect,
   useImperativeHandle,
   useRef,
   useState,
 } from "react";
-import { Text, type NativeElementProps } from "./primitives";
-import { aliasNativeViewHandle, type NativeViewHandle } from "./nativeViewHandle";
+import { Text, type NativeTextProps } from "./primitives";
+import { degraded } from "../host/degrade";
+import { aliasNativeViewHandle, findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
+import { warnOnce } from "../host/degrade";
 
-export interface NativeTextInputProps extends NativeElementProps {
+export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
   readonly defaultValue?: string;
   readonly editable?: boolean;
+  readonly readOnly?: boolean;
+  readonly showSoftInputOnFocus?: boolean;
+  readonly inputMode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+  readonly onEndEditing?: (event: { nativeEvent: { text: string } }) => void;
   readonly placeholder?: string;
   readonly placeholderTextColor?: string;
   readonly secureTextEntry?: boolean;
@@ -33,6 +40,11 @@ export interface NativeTextInputProps extends NativeElementProps {
   readonly onFocus?: (event: unknown) => void;
   readonly onBlur?: (event: unknown) => void;
   readonly onSubmitEditing?: (event: { nativeEvent: { text: string } }) => void;
+  /** Gives the input remote focus when it mounts (Select opens the keyboard). */
+  readonly autoFocus?: boolean;
+  readonly onChange?: (event: {
+    nativeEvent: { text: string; eventCount: number; target: number | null };
+  }) => void;
 }
 export interface NativeTextInputHandle extends NativeViewHandle {
   focus(): void;
@@ -41,10 +53,47 @@ export interface NativeTextInputHandle extends NativeViewHandle {
   isFocused(): boolean;
 }
 
+// Inputs that are mounted, for `TextInput.State`.
+const mountedInputs = new Set<NativeTextInputHandle>();
+
+const warnTextInputObserver = () =>
+  warnOnce(
+    "text-input-observer",
+    "C07_TEXT_INPUT_CALLBACK",
+    "A TextInput callback failed. The current editor and other notifications can still continue.",
+  );
+
+function notifyTextInput<Args extends unknown[]>(
+  callback: ((...args: Args) => void) | undefined,
+  ...args: Args
+): void {
+  if (!callback) return;
+  try {
+    const result: unknown = callback(...args);
+    if (result != null && (typeof result === "object" || typeof result === "function"))
+      void Promise.resolve(result).catch(warnTextInputObserver);
+  } catch {
+    warnTextInputObserver();
+  }
+}
+
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
-export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
+const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
+  const changeCount = useRef(0);
+  /** React Native's onChange, sent with every onChangeText. */
+  const emitChange = (text: string) => {
+    const { onChange } = current.current;
+    if (onChange)
+      notifyTextInput(onChange, {
+        nativeEvent: {
+          text,
+          eventCount: ++changeCount.current,
+          target: findNodeHandle(label.current),
+        },
+      });
+  };
   const [text, setText] = useState(props.defaultValue ?? "");
   const [editCount, setEditCount] = useState(0);
   const value = props.value ?? text;
@@ -97,7 +146,8 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
   const blur = () => {
     const pending = session.current;
     if (!pending) return;
-    requestEpoch.current++;
+    const epoch = ++requestEpoch.current;
+    const finalText = editorText.current;
     session.current = undefined;
     editorText.current = "";
     try {
@@ -109,7 +159,9 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
         pending.close();
       }
     }
-    current.current.onBlur?.({ nativeEvent: {} });
+    notifyTextInput(current.current.onEndEditing, { nativeEvent: { text: finalText } });
+    if (mounted.current && requestEpoch.current === epoch)
+      notifyTextInput(current.current.onBlur, { nativeEvent: {} });
   };
   const updateEditor = (next: string) => {
     const pending = session.current;
@@ -140,8 +192,9 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
     });
     return subscription.remove;
   }, []);
-  useImperativeHandle(
-    ref,
+  // One handle for the mounted lifetime: the ref receives it, and a remote
+  // Select on the input opens the keyboard through it.
+  const handle = useMemo(
     () =>
       aliasNativeViewHandle(
         {
@@ -178,24 +231,40 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
             if (
               !mounted.current ||
               !host.active ||
-              input.editable === false ||
+              (input.readOnly !== undefined ? input.readOnly : input.editable === false) ||
+              input.showSoftInputOnFocus === false ||
+              input.inputMode === "none" ||
               session.current ||
               AppState.currentState === "background" ||
               AppState.currentState === "inactive"
             )
               return;
             const port = host.textEntry;
-            if (!port)
-              throw new RokuHostError(
+            if (!port) {
+              degraded(
                 "C07_TEXT_ENTRY",
-                "An editable input requires the native keyboard port",
+                "The Roku host has no keyboard port; TextInput remains visible without opening an editor.",
+                "C07_TEXT_ENTRY:no-keyboard",
               );
+              return;
+            }
             const ownsRequest = prepareKeyboardFocus();
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
             host.cancelInput();
             // Press-out/cancel callbacks may have admitted a newer editor.
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
             const epoch = ++requestEpoch.current;
+            const domain =
+              input.inputMode === undefined
+                ? input.keyboardType
+                : ((
+                    {
+                      email: "email-address",
+                      decimal: "decimal-pad",
+                      numeric: "numeric",
+                      tel: "phone-pad",
+                    } as Record<string, string>
+                  )[input.inputMode] ?? "default");
             const pending = port.open({
               title:
                 input["aria-label"] ??
@@ -206,11 +275,9 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
               secure: input.secureTextEntry === true,
               domain: input.secureTextEntry
                 ? "password"
-                : input.keyboardType === "email-address"
+                : domain === "email-address"
                   ? "email"
-                  : ["number-pad", "numeric", "decimal-pad", "phone-pad"].includes(
-                        input.keyboardType ?? "",
-                      )
+                  : ["number-pad", "numeric", "decimal-pad", "phone-pad"].includes(domain ?? "")
                     ? "numeric"
                     : "generic",
               maxLength: input.maxLength ?? 4096,
@@ -223,25 +290,52 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
             editorText.current = latestValue.current.slice(0, input.maxLength ?? 4096);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
-            void pending.result.then((result) => {
-              if (!currentRequest() || session.current !== pending) return;
-              const next = result?.slice(0, current.current.maxLength ?? 4096);
-              const changed = next !== editorText.current;
-              session.current = undefined;
-              editorText.current = "";
-              releaseKeyboard();
-              releaseText();
-              host.runSync(() => {
-                if (next !== undefined) {
-                  setText(next);
-                  if (current.current.value === undefined) latestValue.current = next;
-                  if (changed) current.current.onChangeText?.(next);
-                  if (!currentRequest()) return;
-                  current.current.onSubmitEditing?.({ nativeEvent: { text: next } });
+            void pending.result
+              .then((result) => {
+                if (!currentRequest() || session.current !== pending) return;
+                const next = result?.slice(0, current.current.maxLength ?? 4096);
+                const finalText = next ?? editorText.current;
+                const changed = next !== editorText.current;
+                session.current = undefined;
+                editorText.current = "";
+                releaseKeyboard();
+                releaseText();
+                host.runSync(() => {
+                  if (next !== undefined) {
+                    setText(next);
+                    if (current.current.value === undefined) latestValue.current = next;
+                    if (changed) {
+                      notifyTextInput(current.current.onChangeText, next);
+                      emitChange(next);
+                    }
+                    if (!currentRequest()) return;
+                    notifyTextInput(current.current.onSubmitEditing, {
+                      nativeEvent: { text: next },
+                    });
+                  }
+                  if (currentRequest())
+                    notifyTextInput(current.current.onEndEditing, {
+                      nativeEvent: { text: finalText },
+                    });
+                  if (currentRequest())
+                    notifyTextInput(current.current.onBlur, { nativeEvent: {} });
+                });
+              })
+              .catch(() => {
+                if (!currentRequest()) return;
+                if (session.current === pending) {
+                  try {
+                    blur();
+                  } catch {
+                    // blur retires the session before invoking the provider or callbacks.
+                  }
                 }
-                if (currentRequest()) current.current.onBlur?.({ nativeEvent: {} });
+                warnOnce(
+                  "text-entry-result",
+                  "RNR_TEXT_ENTRY_RESULT",
+                  "The TextInput editing session could not finish; the field remains editable.",
+                );
               });
-            });
             keyboardRelease.current = trackKeyboardSession(
               pending,
               () => {
@@ -250,7 +344,7 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
               () => mounted.current && host.active,
             );
             try {
-              current.current.onFocus?.({ nativeEvent: {} });
+              notifyTextInput(current.current.onFocus, { nativeEvent: {} });
               if (!currentRequest() || session.current !== pending) return;
               const retain = (remove: (() => void) | undefined) => {
                 // A synchronous replay may retire this input before subscribe
@@ -271,7 +365,8 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
                   setText(next);
                   setEditCount((count) => count + 1);
                   if (current.current.value === undefined) latestValue.current = next;
-                  current.current.onChangeText?.(next);
+                  notifyTextInput(current.current.onChangeText, next);
+                  emitChange(next);
                 });
               });
               if (!retain(removeText)) return;
@@ -291,7 +386,7 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
                   lastSelection = { start, end };
                   if (current.current.onSelectionChange)
                     host.runSync(() =>
-                      current.current.onSelectionChange?.({
+                      notifyTextInput(current.current.onSelectionChange, {
                         nativeEvent: { selection: { start, end } },
                       }),
                     );
@@ -315,13 +410,47 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
       ),
     [host],
   );
+  useImperativeHandle(ref, () => handle, [handle]);
+  useEffect(() => {
+    mountedInputs.add(handle);
+    return () => {
+      mountedInputs.delete(handle);
+    };
+  }, [handle]);
+  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false,
+    // A root without remote input (some tests and custom hosts) keeps the
+    // input reachable only through its ref.
+    remote = editable && host.input !== undefined;
+  // As on react-native-tvos, autoFocus gives the input remote focus when it
+  // mounts; Select then opens the keyboard.
+  useEffect(() => {
+    if (!props.autoFocus || !editable) return;
+    let canceled = false;
+    void host.whenCommitted().then(
+      () => {
+        if (!canceled) label.current?.requestTVFocus();
+      },
+      () => undefined,
+    );
+    return () => {
+      canceled = true;
+    };
+  }, []);
   const display = value || props.placeholder || "";
   return createElement(
     Text,
     {
       ...props,
       ref: label,
-      focusable: false,
+      // An editable input is a remote focus target; Select opens the keyboard.
+      focusable: remote && props.focusable !== false ? undefined : false,
+      onPress: remote
+        ? (event) => {
+            notifyTextInput(props.onPress, event);
+            handle.focus();
+          }
+        : undefined,
+      accessibilityRole: props.accessibilityRole ?? (props.role ? undefined : "text"),
       numberOfLines: props.multiline ? 0 : 1,
       style: [
         props.style,
@@ -331,4 +460,15 @@ export const TextInput = forwardRef<NativeTextInputHandle, NativeTextInputProps>
     props.secureTextEntry && value ? "•".repeat(value.length) : display,
   );
 });
-TextInput.displayName = "RokuTextInput";
+TextInputComponent.displayName = "RokuTextInput";
+
+/** React Native's static helpers. An input is focused while its keyboard
+ * dialog is open; navigation libraries use these to close the keyboard first. */
+export const TextInput = Object.assign(TextInputComponent, {
+  State: Object.freeze({
+    currentlyFocusedInput: (): NativeTextInputHandle | null =>
+      [...mountedInputs].find((input) => input.isFocused()) ?? null,
+    focusTextInput: (input?: NativeTextInputHandle | null): void => input?.focus(),
+    blurTextInput: (input?: NativeTextInputHandle | null): void => input?.blur(),
+  }),
+});

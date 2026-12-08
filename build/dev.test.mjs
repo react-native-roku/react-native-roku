@@ -12,8 +12,28 @@ import {
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createRokuDevServer } from "./dev.mjs";
-test("repeated shutdown waits for the active build before callers may remove its workspace", async () => {
+
+/** Poll `condition` until it returns true, failing with `message` after `timeoutMs`. */
+async function waitFor(condition, message, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await condition())) {
+    if (Date.now() > deadline) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+const refusesConnections = async (url) => {
+  try {
+    await fetch(url);
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+test("repeated shutdown waits for the active build before callers may remove its workspace", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-dev-close-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(resolve(root, "index.html"), "initial");
   let calls = 0,
     release,
@@ -41,13 +61,15 @@ test("repeated shutdown waits for the active build before callers may remove its
   second.then(() => {
     finished = true;
   });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  // Once the listener is gone, the only thing left for close() is the blocked build.
+  await waitFor(() => refusesConnections(server.url), "The server kept accepting connections");
   assert.equal(finished, false);
   release();
   await Promise.all([first, second, rebuild]);
 });
-test("watch builds serialize, coalesce and retain the last good output after an error", async () => {
+test("watch builds serialize, coalesce and retain the last good output after an error", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-dev-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   let calls = 0,
     active = 0,
     max = 0,
@@ -90,8 +112,9 @@ test("watch builds serialize, coalesce and retain the last good output after an 
   }
 });
 
-test("changes arriving during a build coalesce without exposing an incomplete generation", async () => {
+test("changes arriving during a build coalesce without exposing an incomplete generation", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-dev-coalesce-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   let calls = 0,
     active = 0,
     maxActive = 0,
@@ -156,20 +179,13 @@ test("an initial error recovers and atomic configuration replacements remain wat
       return root;
     },
   });
-  const waitForConfig = async (value) => {
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline) {
-      if (
+  const waitForConfig = (value) =>
+    waitFor(
+      async () =>
         server.snapshot().state === "ready" &&
-        (await (await fetch(server.url)).text()).includes(`<h1>config:${value}</h1>`)
-      )
-        return;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    assert.fail(
+        (await (await fetch(server.url)).text()).includes(`<h1>config:${value}</h1>`),
       `Atomic configuration ${value} was not served: ${JSON.stringify(server.snapshot())}`,
     );
-  };
   try {
     assert.equal(server.snapshot().state, "error");
     assert.match(await (await fetch(server.url)).text(), /Waiting for a successful/);
@@ -184,7 +200,11 @@ test("an initial error recovers and atomic configuration replacements remain wat
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("an atomic configuration edit during cold compilation is published without another save", async () => {
+test("an atomic configuration edit during cold compilation is published without another save", async (t) => {
+  // The dev server polls a single watched file every 100 ms. Drive that poll
+  // with mocked interval timers so the edit is always seen before the cold
+  // build finishes, instead of sleeping and hoping the poll ran.
+  t.mock.timers.enable({ apis: ["setInterval"] });
   const root = mkdtempSync(resolve(tmpdir(), "roku-dev-cold-edit-"));
   const config = resolve(root, "roku.config.json");
   writeFileSync(config, "before");
@@ -219,7 +239,7 @@ test("an atomic configuration edit during cold compilation is published without 
     const replacement = resolve(root, "replacement.json");
     writeFileSync(replacement, "after");
     renameSync(replacement, config);
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    t.mock.timers.tick(100);
     release();
     server = await starting;
     assert.ok(calls >= 2, "The edit must trigger a second build during startup");

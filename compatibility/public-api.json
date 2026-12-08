@@ -1,327 +1,685 @@
 {
-  "schema": "react-native-roku-public-api/v1",
+  "schema": "react-native-roku-public-api/v2",
   "phase": "experimental",
-  "policy": "Every export is a maintained contract within its documented subset; none implies the entire upstream React Native API. Breaking changes before 1.0 require a minor version.",
+  "policy": "docs/api-stability.md",
   "exports": {
     ".": {
+      "stability": "stable",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Package entry: renderer roots, input events and the host error and port types."
     },
     "./react-native": {
+      "stability": "stable",
       "audience": "application",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "The supported React Native subset that applications import as react-native. tvFocusPresentation.presence and tvFocusScrollPlan are experimental."
     },
     "./scene": {
+      "stability": "stable",
       "audience": "types",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SceneGraph port types for custom hosts; the common ones are also exported from the package entry."
     },
     "./text": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Text layout engine; its types are also exported from the package entry."
     },
     "./text-raster": {
-      "audience": "types",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "types",
+      "contract": "docs/compatibility.md",
+      "summary": "Text raster port types for custom hosts."
     },
     "./text-raster-cache": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Raster cache used by the SDK host and previews."
     },
     "./sdk": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK SceneGraph port composed by createRokuHost."
     },
     "./sdk-text": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK text metrics composed by createRokuHost."
     },
     "./sdk-text-raster": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK text raster transport composed by createRokuHost."
     },
     "./testing": {
+      "stability": "stable",
       "audience": "testing",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "RecordingSceneGraph for application tests without a device."
     },
     "./testing/node": {
+      "stability": "stable",
       "audience": "testing",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Node text, HTTP and image-source adapters for tests."
     },
     "./preview": {
+      "stability": "stable",
       "audience": "testing",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "CanvasSceneGraph for browser and Node previews."
     },
     "./expo-router": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-router: a partial subset of a third-party API."
     },
     "./router": {
-      "audience": "advanced-host",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "advanced-host",
+      "contract": "docs/compatibility.md",
+      "summary": "Router store behind the expo-router alias, for custom navigation hosts."
     },
     "./vector": {
-      "audience": "types",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "types",
+      "contract": "docs/compatibility.md",
+      "summary": "SVG atlas types for custom hosts."
     },
     "./graphics": {
-      "audience": "advanced-host",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "advanced-host",
+      "contract": "docs/compatibility.md",
+      "summary": "Native graphics port types and surface helpers for custom hosts."
     },
     "./services": {
-      "audience": "advanced-host",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "advanced-host",
+      "contract": "docs/compatibility.md",
+      "summary": "Device service port types for custom hosts."
     },
     "./timers": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Native timer and animation-frame installation used by hosts."
     },
     "./sdk-services": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK device services composed by createRokuHost."
     },
     "./keys": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Remote key session used by the native root and SDK host."
     },
     "./media": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "SceneGraphAudio; documented, but the audio surface is still growing."
     },
     "./web": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Portable web runtime installation for hosts and previews."
     },
     "./sdk-web": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK web transport composed by createRokuHost."
     },
     "./system": {
+      "stability": "stable",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "NativeSystemState, the store of system facts that hosts publish."
     },
     "./sdk-device-facts": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "SDK device facts composed by createRokuHost."
     },
     "./package.json": {
+      "stability": "stable",
       "audience": "metadata",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Package metadata."
     },
     "./svg": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-svg: a partial subset of a third-party API."
     },
     "./svg-key": {
+      "stability": "internal",
       "audience": "application",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "SVG shape key shared by the runtime and the build."
     },
     "./reanimated": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-reanimated: a partial subset of a third-party API."
     },
     "./worklets": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-worklets: a partial subset of a third-party API."
+    },
+    "./webview": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-webview: draws an empty view with the given style; nothing loads."
+    },
+    "./maps": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-maps: draws an empty view; markers and overlays draw nothing."
+    },
+    "./google-cast": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-google-cast: no devices, no session; every answer is not available."
+    },
+    "./youtube-iframe": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-youtube-iframe: an empty view of the given size; the player never becomes ready."
+    },
+    "./skia": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @shopify/react-native-skia: Canvas draws an empty view and drawing components draw nothing."
+    },
+    "./svg-css": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-svg/css: SvgXml, SvgUri, LocalSvg and the other document components draw an empty view, because an SVG document that arrives at run time is not rasterized."
+    },
+    "./nitro-modules": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-nitro-modules: createHybridObject gives a stand-in for the native object, and one that does cryptography throws when called."
+    },
+    "./share": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-share: there is no share sheet, so open reports that the person did not share."
+    },
+    "./keyboard-controller": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-keyboard-controller: preserves provider children and scrolling with the system keyboard dialog."
+    },
+    "./lottie": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for LottieView using the Roku AnimatedImage decoder."
+    },
+    "./pager-view": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-pager-view: draws the current page; setPage changes it at once."
+    },
+    "./slider": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @react-native-community/slider with remote adjustment and view styling."
+    },
+    "./reanimated/package.json": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-reanimated/package.json: the name and reviewed version libraries read to detect Reanimated."
+    },
+    "./worklets/package.json": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-worklets/package.json: the name and reviewed version libraries read to detect Worklets."
     },
     "./image": {
+      "stability": "stable",
       "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-image: a partial subset of a third-party API."
+    },
+    "./masked-view": {
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @react-native-masked-view/masked-view: applies a packaged PNG as a full-size alpha mask on OpenGL Roku players."
     },
     "./linear-gradient": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-linear-gradient: a partial subset of a third-party API."
     },
     "./safe-area": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-safe-area-context: a partial subset of a third-party API."
+    },
+    "./screens": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-screens: screens as plain Views, a partial subset of a third-party API."
+    },
+    "./gesture-handler": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-gesture-handler: a partial subset where touch gestures never fire."
+    },
+    "./clipboard": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @react-native-clipboard/clipboard with app-local text."
+    },
+    "./permissions": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-permissions: mobile permission capabilities report unavailable."
     },
     "./async-storage": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for @react-native-async-storage/async-storage: a partial subset of a third-party API."
+    },
+    "./encrypted-storage": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-encrypted-storage: Promise and callback access to the encrypted channel registry."
     },
     "./secure-store": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-secure-store: a partial subset of a third-party API."
     },
     "./crypto": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-crypto: a partial subset of a third-party API."
+    },
+    "./video": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-video: a partial subset of a third-party API."
+    },
+    "./netinfo": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for @react-native-community/netinfo: a partial subset of a third-party API."
+    },
+    "./sound": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-sound with one observed Roku audio resource per instance."
+    },
+    "./react-native-linear-gradient": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-linear-gradient: a partial subset of a third-party API."
+    },
+    "./fast-image": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-fast-image and @d11/react-native-fast-image: a partial subset of a third-party API."
+    },
+    "./device-info": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-device-info: a partial subset of a third-party API."
+    },
+    "./localize": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for react-native-localize: a partial subset of a third-party API."
+    },
+    "./expo-device": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-device: a partial subset of a third-party API."
+    },
+    "./expo-application": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-application: a partial subset of a third-party API."
+    },
+    "./expo-localization": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-localization: a partial subset of a third-party API."
+    },
+    "./expo": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo: registerRootComponent, the event hooks and EventEmitter."
+    },
+    "./expo-video": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-video: a partial subset of a third-party API."
     },
     "./expo-constants": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-constants: a partial subset of a third-party API."
     },
     "./expo-linking": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-linking: a partial subset of a third-party API."
     },
     "./expo-status-bar": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-status-bar: a partial subset of a third-party API."
+    },
+    "./expo-font": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-font: packaged fonts report as loaded; others fail with the roku.config.json change."
+    },
+    "./expo-splash-screen": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/getting-started.md",
+      "summary": "Alias target for expo-splash-screen: holding the splash holds Roku's AppLaunchComplete beacon until it is hidden."
+    },
+    "./expo-keep-awake": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-keep-awake: calls succeed and do nothing; isAvailableAsync resolves false."
+    },
+    "./expo-web-browser": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-web-browser: opening a page or auth session rejects with what to do instead."
+    },
+    "./flash-list": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for @shopify/flash-list: FlashList drawn with the windowed FlatList."
+    },
+    "./expo-asset": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-asset: imported files resolve to their packaged addresses, already downloaded."
     },
     "./fonts": {
-      "audience": "advanced-host",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "advanced-host",
+      "contract": "docs/compatibility.md",
+      "summary": "FontResources for custom preview hosts."
     },
     "./registry-storage": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Registry-backed storage used by the SDK host services."
     },
     "./interop/nativewind": {
+      "stability": "internal",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "NativeWind interop module that rokuPlugin and the Metro transformer inject."
     },
     "./build": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
-    },
-    "./build/yoga": {
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "Adapter resolution and native helper preparation for custom pipelines."
     },
     "./build/nativewind": {
+      "stability": "internal",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "NativeWind source corrections used by rokuPlugin and the Metro transformer."
     },
     "./build/surfaces": {
+      "stability": "internal",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "Surface asset generation used by the project builders."
     },
     "./native/manifest": {
+      "stability": "internal",
       "audience": "metadata",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Native component manifest read by the build."
     },
     "./build/esbuild": {
+      "stability": "stable",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "rokuPlugin, the documented bundler integration for applications."
     },
     "./sdk-host": {
+      "stability": "stable",
       "audience": "advanced-host",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "createRokuHost, the documented entry for SDK host code. Its focusEngine option is experimental."
     },
     "./tsconfig": {
+      "stability": "stable",
       "audience": "types",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "Base TypeScript configuration that application code extends."
     },
     "./host": {
+      "stability": "stable",
       "audience": "types",
-      "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "contract": "docs/compatibility.md",
+      "summary": "React-side host port types for custom hosts."
     },
     "./app-registry": {
+      "stability": "stable",
       "audience": "application",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "Registered application lookup for custom launchers."
     },
     "./application": {
+      "stability": "stable",
       "audience": "application",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "mountApplication and mountRegisteredApplication for custom launchers."
     },
     "./build/resolution": {
+      "stability": "internal",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "Source variant resolution used by rokuPlugin and withRoku."
     },
     "./build/project": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "Project builders and SDK entry generation documented for custom pipelines; the CLI uses the same functions."
     },
     "./build/dev": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "Development server for custom preview systems."
     },
     "./metro": {
+      "stability": "stable",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "withRoku and withRokuBabelTransformer for existing Metro configurations."
     },
     "./build/environment": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "Build profiles, toolchain data and doctor checks."
     },
     "./build/compatibility": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "auditCompatibility for application import review."
     },
     "./build/dev-workspace": {
+      "stability": "internal",
       "audience": "build",
-      "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "contract": "docs/getting-started.md",
+      "summary": "Development workspace lifetime used by the development server."
     },
     "./build/device": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/maintenance.md"
+      "audience": "build",
+      "contract": "docs/maintenance.md",
+      "summary": "Node device helper for ECP requests and developer screenshots."
     },
     "./intl/en": {
-      "audience": "application",
       "stability": "experimental",
-      "contract": "docs/compatibility.md"
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "English Intl data for applications that format dates and numbers."
     },
     "./build/frontend": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "Lower-level frontend and Metro refresh builders for custom pipelines."
     },
     "./build/assets": {
-      "audience": "build",
       "stability": "experimental",
-      "contract": "docs/getting-started.md"
+      "audience": "build",
+      "contract": "docs/getting-started.md",
+      "summary": "Image asset packaging for custom pipelines."
+    },
+    "./expo-modules-core": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-modules-core and the same names from expo: Expo's errors, events, shared objects and uuid, with native modules answering as on a platform without the feature."
+    },
+    "./expo-devtools": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo/devtools: an unconnected dev tools client."
+    },
+    "./expo-install-global": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo/internal/install-global: defines a lazy global."
+    },
+    "./expo-router-global-state": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for two expo-router/build/global-state files that @sentry/react-native reads."
+    },
+    "./expo-router-react-navigation": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-router/react-navigation: the hooks, themes and action creators Expo Router re-exports from React Navigation, answered by this package's router."
+    },
+    "./expo-router-head": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Native Expo Router head metadata renders nothing. Its provider preserves children."
+    },
+    "./expo-router-native-tabs": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-router/unstable-native-tabs: NativeTabs and its Trigger draw this package's Tabs."
+    },
+    "./keyevent": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-keyevent: Android-style key events made from the Roku remote."
+    },
+    "./gesture-handler-swipeable": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-gesture-handler/ReanimatedSwipeable and /Swipeable: a row that draws its children and cannot be swiped."
+    },
+    "./get-random-values": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-get-random-values: importing installs crypto.getRandomValues from the device's secure random bytes."
+    },
+    "./mmkv": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for react-native-mmkv, kept in the device registry."
+    },
+    "./watermelon-sqlite": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Reports unavailable SQLite storage through WatermelonDB adapter callbacks and promises."
     }
   }
 }

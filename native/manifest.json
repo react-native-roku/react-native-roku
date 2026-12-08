@@ -2,6 +2,13 @@
   "AppControl": "RNRAppControl",
   "TextRaster": "RNRTextRaster",
   "TextRasterTask": "RNRTextRasterTask",
+  "SystemLabelMetrics": "RNRSystemLabelMetrics",
   "DeviceFacts": "RNRDeviceFacts",
-  "DeviceFactsTask": "RNRDeviceFactsTask"
+  "DeviceFactsTask": "RNRDeviceFactsTask",
+  "SecureTextSocketTask": "RNRSecureTextSocketTask",
+  "FileTask": "RNRFileTask",
+  "Audio": "RNRAudio",
+  "AnimatedImage": "RNRAnimatedImage",
+  "FocusRouter": "RNRFocusRouter",
+  "TestChannelStore": "RNRTestChannelStore"
 }

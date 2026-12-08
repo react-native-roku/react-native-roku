@@ -22,6 +22,7 @@ export function writeMetroModules({
   maxModuleBytes = 2 * 1024 * 1024,
   refresh,
   refreshMap,
+  perfTrace = false,
 }) {
   if (!Number.isSafeInteger(maxModuleBytes) || maxModuleBytes <= 0)
     throw Error("Invalid Metro module budget");
@@ -165,6 +166,7 @@ export function writeMetroModules({
     .update(JSON.stringify(map ?? null))
     .update(JSON.stringify(names))
     .update(JSON.stringify(compilation?.name ?? null))
+    .update(perfTrace ? "perf-trace" : "")
     .update(String(maxModuleBytes))
     .update(JSON.stringify(refresh ?? null))
     .digest("hex")
@@ -234,12 +236,27 @@ export function writeMetroModules({
       exports: [...bindings, "__d", "__r"],
       imports: [],
     });
+  // Keep Metro's registry, lazy evaluation and circular imports. Time the
+  // outermost factory call so nested dependencies count once. No module
+  // identifiers or application data go to the console.
+  // In SDK script-scope output the local __d can become globalThis.__d. Capture
+  // Metro's original registry before installing the timed wrapper.
+  const register = perfTrace
+    ? `(define=>(factory,...args)=>define(function(...params){
+      if(globalThis.__rnrFactoryActive)return factory.apply(this,params);
+      const started=Date.now();globalThis.__rnrFactoryActive=true;
+      try{return factory.apply(this,params)}finally{
+        globalThis.__rnrFactoryActive=false;
+        console.log("RNR_COST jsFactory "+started+" "+Date.now());
+      }
+    },...args))(globalThis.__d)`
+    : "globalThis.__d";
   emit(
     runtime,
     0,
     statements[first].pos,
     "",
-    `\n${compilation ? `process=Object.assign({},process,{env:Object.assign({},process.env,{NODE_ENV:${JSON.stringify(compilation.name)}})});\n` : ""}const __d=globalThis.__d,__r=globalThis.__r;\n${refresh ? `globalThis.__RNR_ROKU_REFRESH__.attachRuntime(${JSON.stringify(refresh)},{${[...bindings, "__d", "__r"].join(",")}});\n` : ""}export {${[...bindings, "__d", "__r"].join(",")}};\n`,
+    `\n${compilation ? `process=Object.assign({},process,{env:Object.assign({},process.env,{NODE_ENV:${JSON.stringify(compilation.name)}})});\n` : ""}const __d=${register},__r=globalThis.__r;\n${refresh ? `globalThis.__RNR_ROKU_REFRESH__.attachRuntime(${JSON.stringify(refresh)},{${[...bindings, "__d", "__r"].join(",")}});\n` : ""}export {${[...bindings, "__d", "__r"].join(",")}};\n`,
   );
   const prefix = `import {${[...bindings, "__d"].join(",")}} from './runtime.mjs';\n`;
   const describeModule = (path, start, end) => {

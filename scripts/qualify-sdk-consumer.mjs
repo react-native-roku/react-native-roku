@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import {
+  chmodSync,
   mkdtempSync,
   existsSync,
   mkdirSync,
@@ -20,8 +21,8 @@ import { Parser, ParseMode } from "brighterscript";
 import { build } from "esbuild";
 import ts from "typescript";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "sdk-consumer" });
 const temporary = mkdtempSync(resolve(tmpdir(), "react-native-roku-sdk-"));
 const evidence = resolve(process.env.ROKU_QUALIFY_EVIDENCE_DIR ?? resolve(packageRoot, ".local"));
 const archive = process.env.ROKU_QUALIFY_ARCHIVE
@@ -138,6 +139,7 @@ for (const name of [
   "RNRTextRasterTask",
   "RNRDeviceFacts",
   "RNRDeviceFactsTask",
+  "RNRFocusRouter",
 ])
   for (const extension of ["xml", "brs"])
     assert.ok(files.includes(`components/${name}.${extension}`));
@@ -171,6 +173,36 @@ assert.ok(
   program.includes("fixture-columns"),
   "The bounded column fixture must reach SDK compilation",
 );
+// Store packages can carry Hermes bytecode (rk build --compile-ts). The SDK's
+// compiler must accept the program; it rejects syntax the device parses, such
+// as regular expression property escapes, so the runtime avoids that syntax.
+const hermesc = resolve(
+  consumer,
+  "node_modules/@roku-sdk/tooling/bin",
+  process.platform,
+  process.arch,
+  process.platform === "win32" ? "hermesc.exe" : "hermesc",
+);
+if (existsSync(hermesc)) {
+  // As the SDK does: package installs do not keep the binary's executable bit.
+  if (process.platform !== "win32") chmodSync(hermesc, 0o755);
+  const compiled = spawnSync(
+    hermesc,
+    [
+      "-emit-binary",
+      "-w",
+      "-out",
+      resolve(temporary, "index.hbc"),
+      resolve(bundle, "source/compiled/index.js"),
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(
+    compiled.status,
+    0,
+    `hermesc rejected the program:\n${compiled.error?.message ?? compiled.stderr.slice(0, 2000)}`,
+  );
+} else console.log(`No hermesc for ${process.platform}-${process.arch}; bytecode check skipped`);
 
 const native = files.filter((path) => path.endsWith(".brs"));
 for (const path of native)
@@ -200,7 +232,9 @@ try {
     env: { ...process.env, CI: "1", ROKU_DEV_PORT: String(occupied.address().port) },
   });
   assert.equal(failure.status, 1, failure.stdout + failure.stderr);
-  assert.match(failure.stderr, /EADDRINUSE/);
+  // The CLI reports a busy port in one line that names the port and the ways to change it.
+  assert.match(failure.stderr, /^Error: Port \d+ is already in use\..*ROKU_DEV_PORT/m);
+  assert.doesNotMatch(failure.stderr, /\n\s+at /, "A busy port must not print a stack trace");
   assert.deepEqual(
     readdirSync(resolve(consumer, ".roku/dev")),
     [],
@@ -723,7 +757,7 @@ async function qualify(){
  const first=raster.delete('tmp:/failed.png'),second=raster.delete('tmp:/current.png');
  await rejected(first,failure);await drain();
  const current=JSON.parse(boundary.get(node2,'request'));
- boundary.emit(node2,'reply',JSON.stringify({id:current.id-1}));boundary.emit(node2,'reply',JSON.stringify({id:current.id}));
+ boundary.emit(node2,'reply',JSON.stringify({version:3,id:current.id-1}));boundary.emit(node2,'reply',JSON.stringify({version:3,id:current.id}));
  await second;demand(timers.size===0,'Failed RPC predecessor left an owned timer');raster.dispose();
  demand(boundary.registrations.size===0,'Raster observer did not unregister');
  checks.push('failed-request-timer-and-current-reply-ownership');
@@ -738,7 +772,7 @@ async function qualify(){
  checks.push('failed-dispose-and-unregister-step-retry');
  const node4={r:12,t:'raster'},fonts={Body:'pkg:/original.ttf'},captured=new SdkTextRasterTransport(node4,fonts,'font-identity');
  fonts.Body='pkg:/replacement.ttf';
- const pendingMask=captured.mask({fontFamily:'Body',width:1,height:1,fontSize:20,lineHeight:20,commands:[{text:'a',x:0,y:0}],inset:0,scale:1,color:'white',shadowColor:'transparent',shadowX:0,shadowY:0,shadowRadius:0});
+ const pendingMask=captured.mask({fontFamily:'Body',width:1,height:1,fontSize:20,layoutSize:20,layoutLineHeight:20,commands:[{text:'a',x:0,y:0}],inset:0,scale:1,color:'white',shadowColor:'transparent',shadowX:0,shadowY:0,shadowRadius:0});
  await drain();demand(JSON.parse(boundary.get(node4,'request')).font==='pkg:/original.ttf','A caller map edit changed the captured physical font');
  captured.dispose();await rejected(pendingMask,'retired');
  checks.push('captured-font-request-identity');

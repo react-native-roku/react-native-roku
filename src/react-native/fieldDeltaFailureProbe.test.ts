@@ -33,7 +33,9 @@ it("recovers a failed retained field update with a complete subsequent tree", as
       if (field === "text" && value === "Failed") throw Error("native write failed");
       set(node, field, value);
     });
-    change("Failed");
+    if (process.env.RNR_TEST_ENGINE === "direct")
+      expect(() => change("Failed")).toThrow("native write failed");
+    else change("Failed");
     await expect(root.whenCommitted()).rejects.toThrow("native write failed");
     expect(prepare).not.toHaveBeenCalled();
     expect(fields("title").text).toBe("One");

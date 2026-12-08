@@ -1,5 +1,6 @@
 import { createElement, createRef } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { View, Pressable } from "./primitives";
@@ -20,6 +21,47 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
     root.flush();
   }
 };
+
+const warnings = developmentWarnings();
+
+it("preserves capture and bubble order when focus and blur observers fail", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
+  const calls: string[] = [];
+  try {
+    root.render(
+      createElement(
+        View,
+        {
+          onFocusCapture: () => {
+            calls.push("capture");
+            throw new Error("focus capture threw");
+          },
+          onFocus: () => calls.push("bubble"),
+          onBlur: () => calls.push("blur bubble"),
+        },
+        createElement(Pressable, {
+          nativeID: "entry",
+          onFocus: async () => {
+            calls.push("target");
+            throw new Error("focus target rejected");
+          },
+          onBlur: () => calls.push("blur target"),
+        }),
+      ),
+    );
+    await settle(root);
+    input.observeFocus("entry", true);
+    input.observeFocus("entry", false);
+    await settle(root);
+    expect(calls).toEqual(["capture", "target", "bubble", "blur target", "blur bubble"]);
+    expect(warnings.count("C07_FOCUS_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
 
 describe("committed native focus propagation", () => {
   it("keeps authored empty native IDs in the observed focus path", async () => {
@@ -60,11 +102,11 @@ describe("committed native focus propagation", () => {
     const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
     const target = createRef<NativeViewHandle>(),
       calls: string[] = [],
+      observations: NativeFocusEvent[] = [],
       measured: number[] = [];
     const record = (name: string) => (event: NativeFocusEvent) => {
       calls.push(name + ":" + event.currentTarget.nativeID);
-      expect(event.target).toBe(target.current);
-      expect(event.nativeEvent.target).toBe(findNodeHandle(target.current));
+      observations.push(event);
       event.target.measureInWindow((_x: number, y: number) => measured.push(y));
     };
     try {
@@ -112,6 +154,10 @@ describe("committed native focus propagation", () => {
         "bubble:scroll",
         "bubble:page",
       ]);
+      for (const event of observations) {
+        expect(event.target).toBe(target.current);
+        expect(event.nativeEvent.target).toBe(findNodeHandle(target.current));
+      }
       expect(measured).toEqual([220, 220, 220, 220, 220, 220]);
       input.observeFocus("entry", true);
       expect(calls).toHaveLength(6);

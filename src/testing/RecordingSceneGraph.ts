@@ -5,6 +5,47 @@ import {
   type SceneNodeRef,
   type SceneValue,
 } from "../scene/sceneGraph.types";
+import { sceneGraphSchema } from "./sceneGraphSchema.generated";
+
+export interface RecordingSceneGraphOptions {
+  /**
+   * Reject node types and field names that the pinned Roku SDK and this
+   * package's BrightScript components do not define, and non-finite numbers.
+   * Defaults to true. Turn it off only for tests that use synthetic node types.
+   */
+  readonly strict?: boolean;
+}
+
+// Fields every Task node has; Task is not a JSX intrinsic in the SDK manifest.
+const TASK_FIELDS = ["control", "functionName", "state", "id"];
+const fontRefs = new WeakSet<object>();
+
+const fieldsByType: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const sdk = sceneGraphSchema.sdk as Record<string, readonly string[]>;
+  const map = new Map<string, Set<string>>();
+  for (const [type, fields] of Object.entries(sdk)) map.set(type, new Set(fields));
+  for (const [type, component] of Object.entries(sceneGraphSchema.native)) {
+    // A component inherits its SDK base node's fields (Group, Audio, ...).
+    const extended = component.extends ?? "Group";
+    const base =
+      extended === "Task"
+        ? TASK_FIELDS
+        : (sdk[extended.charAt(0).toLowerCase() + extended.slice(1)] ?? sdk.group ?? []);
+    map.set(type, new Set([...base, ...component.fields]));
+  }
+  // The recording root stands in for the Scene the renderer attaches to.
+  map.set("root", new Set([...(sdk.scene ?? []), ...(sdk.group ?? [])]));
+  return map;
+})();
+
+function nonFiniteNumber(value: unknown, depth = 0): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  if (depth > 4 || value === null || typeof value !== "object") return false;
+  // A native Font field holds a handle. Its recording parent and fields are
+  // separate scene state, so validate those fields only when they are written.
+  if (fontRefs.has(value)) return false;
+  return Object.values(value).some((entry) => nonFiniteNumber(entry, depth + 1));
+}
 
 export interface RecordedSceneNode extends SceneNodeRef {
   readonly fields: Record<string, SceneValue>;
@@ -30,9 +71,25 @@ export class RecordingSceneGraph implements SceneGraphPort {
   readonly nodes = new Map<number, RecordedSceneNode>([[0, this.root]]);
   private nextId = 0;
   private readonly listeners = new Map<string, Set<SceneFieldListener>>();
+  private readonly strict: boolean;
   hostCommits = 0;
 
+  constructor(options: RecordingSceneGraphOptions = {}) {
+    this.strict = options.strict ?? true;
+  }
+
+  private bitmapLabels?: WeakSet<SceneNodeRef>;
+  createBitmapLabel(): RecordedSceneNode {
+    const label = this.create("label");
+    (this.bitmapLabels ??= new WeakSet()).add(label);
+    return label;
+  }
   create(type: string): RecordedSceneNode {
+    if (this.strict && !fieldsByType.has(type))
+      throw new RokuHostError(
+        "TEST_UNKNOWN_NODE",
+        `SceneGraph node type "${type}" is not defined by the Roku SDK or this package`,
+      );
     const node: RecordedSceneNode = {
       id: ++this.nextId,
       type,
@@ -40,6 +97,7 @@ export class RecordingSceneGraph implements SceneGraphPort {
       children: [],
       parent: null,
     };
+    if (type === "font") fontRefs.add(node);
     this.nodes.set(node.id, node);
     this.operations.push({ operation: "create", node: node.id, value: type });
     return node;
@@ -47,6 +105,19 @@ export class RecordingSceneGraph implements SceneGraphPort {
 
   set(ref: SceneNodeRef, field: string, value: SceneValue): void {
     const node = this.lookup(ref);
+    if (this.strict) {
+      const fields = fieldsByType.get(this.bitmapLabels?.has(node) ? "RNRBitmapLabel" : node.type);
+      if (fields && !fields.has(field))
+        throw new RokuHostError(
+          "TEST_UNKNOWN_FIELD",
+          `SceneGraph node type "${node.type}" has no field "${field}"`,
+        );
+      if (nonFiniteNumber(value))
+        throw new RokuHostError(
+          "TEST_NON_FINITE",
+          `Field "${field}" on "${node.type}" received a non-finite number`,
+        );
+    }
     node.fields[field] = value;
     this.operations.push({ operation: "set", node: node.id, field, value });
   }

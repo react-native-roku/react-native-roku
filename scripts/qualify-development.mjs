@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
-import { openTestBrowser, until, pause } from "./browserHarness.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { openTestBrowser, until } from "./browserHarness.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "development" });
 const evidence = resolve(process.env.ROKU_QUALIFY_EVIDENCE_DIR ?? resolve(packageRoot, ".local"));
 const sdk = JSON.parse(readFileSync(resolve(evidence, "sdk-consumer-proof.json")));
 const root = sdk.consumer,
@@ -635,15 +635,23 @@ try {
   writeFileSync(app, "export default function Broken( {");
   await until(() => server.snapshot().state === "error");
   assert.ok((await texts()).includes("Hello, live Roku"));
-  assert.ok(await browser.evaluate("!document.querySelector('#roku-build-status').hidden"));
+  await until(() => browser.evaluate("!document.querySelector('#roku-build-status').hidden"));
   stage = "compile-error-recovery";
-  writeFileSync(app, withKeyboard(original.replace("Hello, Roku", "Hello, recovered Roku")));
+  // Wait for the recovered app's own focus event before sending Select.
+  assert.ok(original.includes('nativeID="counter"'), "The fixture needs its preferred counter");
+  const recovered = original
+    .replace("Hello, Roku", "Hello, recovered Roku")
+    .replace(
+      'nativeID="counter"',
+      'nativeID="counter" onFocus={() => { (globalThis as any).__RECOVERED_COUNTER_FOCUSED__ = true }} onBlur={() => { (globalThis as any).__RECOVERED_COUNTER_FOCUSED__ = false }}',
+    );
+  writeFileSync(app, withKeyboard(recovered));
   await until(async () => {
     const value = await texts();
     return value?.includes("Hello, recovered Roku");
   });
   stage = "activation-after-reload";
-  await pause(150);
+  await until(() => browser.evaluate("globalThis.__RECOVERED_COUNTER_FOCUSED__ === true"));
   await browser.evaluate(
     "window.__ROKU_DEV__.remote({key:'select',phase:'down'});window.__ROKU_DEV__.remote({key:'select',phase:'up'})",
   );

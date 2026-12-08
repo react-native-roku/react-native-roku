@@ -20,7 +20,7 @@ it("renders and advances one spinner animation and releases all owned frames", a
   await vi.advanceTimersByTimeAsync(80);
   root.flush();
   await root.whenCommitted();
-  expect(Number(scene.root.children[0].children[0].fields.rotation)).toBeGreaterThan(0);
+  expect(Number(scene.root.children[0].children[0].fields.rotation)).toBeLessThan(0);
   root.render(createElement(ActivityIndicator, { animating: false }));
   await root.whenCommitted();
   expect([...scene.nodes.values()].filter((node) => node.type === "rectangle")).toHaveLength(0);

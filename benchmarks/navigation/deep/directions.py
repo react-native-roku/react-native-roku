@@ -120,7 +120,8 @@ def analyze_stress(run):
     keys = linked_keys(run)
     indexes = result.get('directions',[])
     first_key = start(keys[indexes[0]]) if indexes else None
-    end_key = start(keys[result['back']]) if 'back' in result else float('inf')
+    terminal = 'select' if result['route'] == 'long' else 'back'
+    end_key = start(keys[result[terminal]]) if terminal in result else float('inf')
     focused_marks = [(d,m['value']['focus'][0]) for d in run.native if first_key is not None and first_key<=d['apply']<end_key
                      for m in d['marks'] if m['kind']=='focus' and len(m['value']['focus'])==1]
     moves = []

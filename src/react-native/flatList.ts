@@ -13,10 +13,20 @@ import {
   type ComponentType,
   type ForwardedRef,
   type ReactElement,
+  type ReactNode,
   type RefAttributes,
 } from "react";
 import { View, type NativeElementProps } from "./primitives";
+import { firstFrameMatch } from "./flatListBounds";
 import {
+  itemKey,
+  resolveKeys,
+  resolveLayout,
+  type CollectionKeys,
+  type CollectionLayoutState,
+} from "./flatListFrames";
+import {
+  notifyScrollObserver,
   ScrollView,
   type ScrollEvent,
   type ScrollViewHandle,
@@ -24,8 +34,10 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { InteractionManager } from "./interactionManager";
+import { useEdgeReached } from "./flatListEdges";
 import {
   useCollectionViewability,
   viewabilityConfigIdentity,
@@ -34,6 +46,9 @@ import {
   type ViewToken,
 } from "./flatListViewability";
 export type { ViewabilityConfig, ViewabilityInfo, ViewToken } from "./flatListViewability";
+
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+export const EMPTY_LIST_DATA: readonly never[] = [];
 type Boundary = ReactElement | ComponentType<Record<string, never>> | null;
 export interface FlatListSeparators {
   highlight(): void;
@@ -46,7 +61,11 @@ export interface FlatListRenderItemInfo<T> {
   readonly separators: FlatListSeparators;
 }
 export interface FlatListProps<T> extends NativeElementProps {
-  readonly data: readonly T[];
+  /** Accepted and ignored: there is no pull to refresh on a TV. */
+  readonly refreshing?: boolean | null;
+  readonly onRefresh?: (() => void) | null;
+  readonly refreshControl?: ReactNode;
+  readonly data?: readonly T[] | null;
   readonly keyExtractor?: (item: T, index: number) => string;
   readonly renderItem: (info: FlatListRenderItemInfo<T>) => ReactElement | null;
   readonly getItemLayout?: (
@@ -65,6 +84,14 @@ export interface FlatListProps<T> extends NativeElementProps {
   readonly extraData?: unknown;
   readonly viewabilityConfig?: ViewabilityConfig;
   readonly onViewableItemsChanged?: (info: ViewabilityInfo<T>) => void;
+  /** Called once per content length when the visible end comes within
+   * `onEndReachedThreshold` viewport lengths (default 2) of the content end,
+   * and again after the data grows or the list has been scrolled away. */
+  readonly onEndReached?: ((info: { distanceFromEnd: number }) => void) | null;
+  readonly onEndReachedThreshold?: number | null;
+  /** The same for the start of the content. */
+  readonly onStartReached?: ((info: { distanceFromStart: number }) => void) | null;
+  readonly onStartReachedThreshold?: number | null;
   /** Native groups in the retained React window are always preserved. */
   readonly removeClippedSubviews?: boolean;
   readonly contentContainerStyle?: NativeStyle;
@@ -77,7 +104,17 @@ export interface FlatListProps<T> extends NativeElementProps {
   readonly showsVerticalScrollIndicator?: boolean;
   readonly showsHorizontalScrollIndicator?: boolean;
   readonly scrollEventThrottle?: number;
+  readonly contentInset?: ScrollViewProps["contentInset"];
+  readonly snapToInterval?: ScrollViewProps["snapToInterval"];
+  readonly snapToAlignment?: ScrollViewProps["snapToAlignment"];
+  readonly snapToOffsets?: ScrollViewProps["snapToOffsets"];
+  /** Experimental; see `ScrollView`. */
+  readonly tvFocusScrollPlan?: ScrollViewProps["tvFocusScrollPlan"];
   readonly onScroll?: (event: ScrollEvent) => void;
+  readonly onScrollBeginDrag?: (event: ScrollEvent) => void;
+  readonly onScrollEndDrag?: (event: ScrollEvent) => void;
+  readonly onMomentumScrollBegin?: (event: ScrollEvent) => void;
+  readonly onMomentumScrollEnd?: (event: ScrollEvent) => void;
   readonly onContentSizeChange?: (width: number, height: number) => void;
   readonly onScrollToIndexFailed?: (info: {
     averageItemLength: number;
@@ -86,6 +123,7 @@ export interface FlatListProps<T> extends NativeElementProps {
   }) => void;
   readonly maintainVisibleContentPosition?: { minIndexForVisible?: number };
   readonly horizontal?: boolean;
+  readonly scrollEnabled?: boolean;
   /** Vertical rows of equal-height items; geometry and scroll indices address rows. */
   readonly numColumns?: number;
   readonly columnWrapperStyle?: NativeStyle;
@@ -99,20 +137,33 @@ export interface FlatListHandle {
   }): void;
   scrollToOffset(options: { offset: number; animated?: boolean }): void;
   scrollToEnd(options?: { animated?: boolean }): void;
+  scrollToItem(options: {
+    item: unknown;
+    animated?: boolean;
+    viewPosition?: number;
+    viewOffset?: number;
+  }): void;
   getNativeScrollRef(): ScrollViewHandle | null;
+  getScrollRef(): ScrollViewHandle | null;
+  getScrollResponder(): ScrollViewHandle | null;
+  getScrollableNode(): number | null;
+  readonly state: {
+    readonly cellsAroundViewport: { readonly first: number; readonly last: number };
+  };
+  hasMore(): boolean;
+  unstable_onScroll(event: ScrollEvent): void;
+  unstable_onScrollBeginDrag(event: ScrollEvent): void;
+  unstable_onScrollEndDrag(event: ScrollEvent): void;
+  unstable_onMomentumScrollBegin(event: ScrollEvent): void;
+  unstable_onMomentumScrollEnd(event: ScrollEvent): void;
+  measureLayoutRelativeToContainingList(): void;
+  setState(...args: unknown[]): never;
+  setNativeProps(props: Readonly<Record<string, unknown>>): void;
+  flashScrollIndicators(): void;
   recordInteraction(): void;
 }
 function boundary(value?: Boundary): ReactElement | null {
   return value == null ? null : isValidElement(value) ? value : createElement(value);
-}
-
-function itemKey<T>(item: T, index: number): string {
-  if (typeof item === "object" && item !== null) {
-    const keyed = item as { key?: unknown; id?: unknown };
-    if (keyed.key != null) return String(keyed.key);
-    if (keyed.id != null) return String(keyed.id);
-  }
-  return String(index);
 }
 
 interface CollectionWindow {
@@ -128,26 +179,16 @@ interface CellProps<T> {
   readonly previousKey?: string;
   readonly horizontal: boolean;
   readonly separator?: FlatListProps<T>["ItemSeparatorComponent"];
-  readonly itemRenderer: Pick<FlatListProps<T>, "renderItem">;
-  readonly onLayout: NativeElementProps["onLayout"];
+  readonly renderItem: FlatListProps<T>["renderItem"];
+  /** Passed only so a changed extraData re-renders memoized cells. */
+  readonly extraData: unknown;
+  readonly measure: (key: string, length: number) => void;
   readonly updates: Map<string, SeparatorUpdate>;
 }
 
-// A list update from its parent supplies fresh props (including extraData).
-// Internal window and measurement updates can keep the existing item subtree.
-function FlatListItemBody<T>({
-  itemRenderer,
-  item,
-  index,
-  separators,
-}: Pick<CellProps<T>, "itemRenderer" | "item" | "index"> & { separators: FlatListSeparators }) {
-  return itemRenderer.renderItem({ item, index, separators });
-}
-const FlatListItem = memo(FlatListItemBody) as typeof FlatListItemBody;
-
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
-function FlatListCell<T>(props: CellProps<T>) {
+function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
     live = useRef(false),
@@ -194,6 +235,16 @@ function FlatListCell<T>(props: CellProps<T>) {
         ),
     };
   }, [host, update]);
+  const { cellKey, horizontal, measure } = props;
+  const onLayout = useCallback(
+    (event: unknown) =>
+      measure(
+        cellKey,
+        (event as { nativeEvent: { layout: { width: number; height: number } } }).nativeEvent
+          .layout[horizontal ? "width" : "height"],
+      ),
+    [cellKey, horizontal, measure],
+  );
   const separator =
     props.separator == null
       ? null
@@ -203,18 +254,24 @@ function FlatListCell<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: props.horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
-      onLayout: props.onLayout,
+      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      onLayout,
     },
-    createElement(FlatListItem<T>, {
-      itemRenderer: props.itemRenderer,
-      item: props.item,
-      index: props.index,
-      separators,
-    }),
+    props.renderItem({ item: props.item, index: props.index, separators }),
     separator,
   );
 }
+
+/** Every cell prop is stable while its row, renderItem, extraData and
+ * separator are unchanged, so scroll commits skip renderItem for retained
+ * rows. A shallow comparison of all props is the intended rule. */
+const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
+
+/** How long the window may stay short of its full overscan after the last scroll.
+ * It outlasts a held key's repeat and the 240 ms between paced presses, so
+ * moves in a run share one catch-up, yet it is short enough that the settled
+ * window is complete well within a second of the last move. */
+const QUIET_PERIOD = 400;
 
 /** Visible rows have priority. Grow the remaining retained window in bounded
  * JS batches, without replacing the existing keyed/native rows. Every queued
@@ -231,17 +288,28 @@ function useBatchedWindow(
   const [retained, setRetained] = useState(target);
   const committedKeys = useRef(keys);
   const committedVisible = useRef<CollectionWindow | undefined>(undefined);
+  // True once the mounted window has reached its wanted overscan. From then on a
+  // scroll may leave the window slightly behind (or slightly long) so several
+  // single-row scrolls share one structural commit instead of paying for one
+  // each. The window catches up in full once the list has been quiet for
+  // QUIET_PERIOD. Changed keys, a first measurement and any catch-up clear it.
+  const caughtUp = useRef(false);
   const trimFirst = Math.max(retained.first, target.first);
   const trimLast = Math.min(retained.last, target.last);
   const surplus = trimFirst - retained.first + retained.last - trimLast;
   // A nearby scroll can reuse the mounted window for its visible update. One
   // retiring edge row can go with the next offscreen batch instead of forcing
   // two structural commits. Larger jumps and changed keys use the usual window.
-  const sameKeys =
-    keys === committedKeys.current ||
-    (keys.length === committedKeys.current.length &&
-      keys.every((key, index) => key === committedKeys.current[index]));
-  const mayDeferTrim = surplus === 1 && retained.last <= keys.length && sameKeys;
+  // Derived keys keep their array identity while their contents are equal.
+  const sameKeys = keys === committedKeys.current;
+  // After the window has caught up, up to half of the wanted overscan may lag
+  // or linger. The visible rows and their neighbours always stay mounted.
+  const slack =
+    caughtUp.current && sameKeys
+      ? Math.floor(Math.max(visible.first - target.first, target.last - visible.last) / 2)
+      : 0;
+  const mayDeferTrim =
+    surplus >= 1 && surplus <= Math.max(1, slack) && retained.last <= keys.length && sameKeys;
   const previous = committedVisible.current;
   const nearby =
     previous &&
@@ -258,15 +326,31 @@ function useBatchedWindow(
         last: Math.min(target.last, visible.last + 1),
       }
     : visible;
+  const settled =
+    retained.first > visible.first || retained.last < visible.last
+      ? visible
+      : { first: trimFirst, last: trimLast };
+  // A reset or a prepend can move mounted rows outside the old index range.
+  // Extend the window over the rows whose keys were mounted, so an offscreen
+  // batch cannot unmount and recreate a row that holds native focus.
+  const keepMountedKeys = ({ first, last }: CollectionWindow): CollectionWindow => {
+    const mounted = new Set(committedKeys.current.slice(retained.first, retained.last));
+    for (let index = target.first; index < target.last; index++) {
+      if (!mounted.has(keys[index])) continue;
+      first = Math.min(first, index);
+      last = Math.max(last, index + 1);
+    }
+    return { first, last };
+  };
   const window = !measured
     ? target
-    : nearby && (adjacent.first < trimFirst || adjacent.last > trimLast)
-      ? { first: Math.min(trimFirst, adjacent.first), last: Math.max(trimLast, adjacent.last) }
-      : retained.first > visible.first || retained.last < visible.last
-        ? visible
-        : mayDeferTrim
+    : !sameKeys
+      ? keepMountedKeys(settled)
+      : nearby && (adjacent.first < trimFirst || adjacent.last > trimLast)
+        ? { first: Math.min(trimFirst, adjacent.first), last: Math.max(trimLast, adjacent.last) }
+        : mayDeferTrim && settled !== visible
           ? retained
-          : { first: trimFirst, last: trimLast };
+          : settled;
   const { first, last } = window;
   useLayoutEffect(() => {
     committedKeys.current = keys;
@@ -277,39 +361,84 @@ function useBatchedWindow(
       setRetained({ first, last });
       return;
     }
-    if (!measured || (first === target.first && last === target.last)) return;
+    if (!measured) return;
+    if (first === target.first && last === target.last) {
+      caughtUp.current = true;
+      return;
+    }
+    // Inside the allowed lag the catch-up waits for the list to go quiet. Any
+    // scroll that moves the window cancels this timer through the cleanup below.
+    const lagging =
+      slack >= 1 &&
+      Math.abs(first - target.first) <= slack &&
+      Math.abs(last - target.last) <= slack;
+    if (!lagging) caughtUp.current = false;
     let cancelled = false;
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
-    const timer = setTimeout(() => {
-      deferred = InteractionManager.runAfterInteractions(() => {
-        if (cancelled || !host.active) return;
-        const insideFirst = Math.max(first, target.first);
-        const insideLast = Math.min(last, target.last);
-        const before = insideFirst - target.first,
-          after = target.last - insideLast;
-        // Split work across both edges, then use any spare allowance on the
-        // unfinished edge. The visible interval can never be removed here.
-        const leading = Math.min(before, Math.ceil(batch / 2));
-        const trailing = Math.min(after, batch - leading);
-        const extra = Math.min(before - leading, batch - leading - trailing);
-        host.runSync(() =>
-          setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
-        );
-      });
-    }, period);
+    let stopWaiting: (() => void) | undefined;
+    const timer = setTimeout(
+      function queueBatch() {
+        deferred = InteractionManager.runAfterInteractions(() => {
+          if (cancelled || !host.active) return;
+          RNR_DIRECT: if (
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+            host.input?.selectDown
+          ) {
+            const input = host.input;
+            // The visible rows are already mounted. Let the unfinished key
+            // reach its own commit before trying to expand the offscreen window.
+            stopWaiting = input.subscribeActivity((activity) => {
+              if (activity !== "key" && input.selectDown) return;
+              stopWaiting?.();
+              stopWaiting = undefined;
+              queueBatch();
+            });
+            return;
+          }
+          caughtUp.current = false;
+          const insideFirst = Math.max(first, target.first);
+          const insideLast = Math.min(last, target.last);
+          const before = insideFirst - target.first,
+            after = target.last - insideLast;
+          // Split work across both edges, then use any spare allowance on the
+          // unfinished edge. The visible interval can never be removed here.
+          const leading = Math.min(before, Math.ceil(batch / 2));
+          const trailing = Math.min(after, batch - leading);
+          const extra = Math.min(before - leading, batch - leading - trailing);
+          host.runSync(() =>
+            setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
+          );
+        });
+      },
+      lagging ? Math.max(period, QUIET_PERIOD) : period,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
       deferred?.cancel();
+      RNR_DIRECT: stopWaiting?.();
     };
-  }, [host, measured, first, last, target.first, target.last, retained, keys, batch, period]);
+  }, [
+    host,
+    measured,
+    first,
+    last,
+    target.first,
+    target.last,
+    retained,
+    keys,
+    batch,
+    period,
+    slack,
+  ]);
   return window;
 }
 
-type WindowProps<T> = FlatListProps<T> & Pick<CellProps<T>, "itemRenderer">;
+type FlatListWindowProps<T> = FlatListProps<T> & { readonly data: readonly T[] };
 
 function FlatListWindow<T>(
-  { itemRenderer, ...props }: WindowProps<T>,
+  props: FlatListWindowProps<T>,
   forwardedRef: ForwardedRef<FlatListHandle>,
 ) {
   const horizontal = props.horizontal === true,
@@ -333,21 +462,27 @@ function FlatListWindow<T>(
       "C05_LIST_BATCH",
       "Collection batches require a positive integer limit and a finite nonnegative timer delay",
     );
-  const initialIndex = useRef(props.initialScrollIndex ?? 0).current;
-  const initialPending = useRef(initialIndex !== 0);
-  if (!Number.isSafeInteger(initialIndex) || initialIndex < 0)
+  const requestedIndex = useRef(props.initialScrollIndex ?? 0).current;
+  if (!Number.isSafeInteger(requestedIndex) || requestedIndex < 0)
     throw new RokuHostError(
       "C05_LIST_INDEX",
       "An initial collection index must be a nonnegative integer",
     );
-  if (
-    initialPending.current &&
-    (!props.getItemLayout || (props.data.length > 0 && initialIndex >= props.data.length))
-  )
-    throw new RokuHostError(
+  // Without declared geometry (getItemLayout) the offset of the index is not
+  // known before its rows are drawn, so the list starts at the top, as React
+  // Native's does until it can measure.
+  const initialUsable =
+    requestedIndex === 0 ||
+    (props.getItemLayout != null &&
+      (props.data.length === 0 || requestedIndex < props.data.length));
+  if (!initialUsable)
+    degraded(
       "C05_LIST_INITIAL_LAYOUT",
-      "An initial collection index requires declared geometry and an in-range item",
+      "initialScrollIndex needs getItemLayout and an index inside data; the list starts at the top.",
     );
+  const initialIndex = initialUsable ? requestedIndex : 0;
+  const initialPending = useRef(initialIndex !== 0);
+  const nativeOffset = useRef(0);
   const anchorMinimum = props.maintainVisibleContentPosition?.minIndexForVisible ?? 0;
   if (!Number.isSafeInteger(anchorMinimum) || anchorMinimum < 0)
     throw new RokuHostError(
@@ -374,18 +509,25 @@ function FlatListWindow<T>(
     firstRows = Math.max(1, Math.floor(props.initialNumToRender ?? 6));
   const anchor = useRef<{
     keys: readonly string[];
+    data: readonly T[];
     key?: string;
     intra: number;
     minimum: number;
     enabled: boolean;
   } | null>(null);
-  const keys = useMemo(
-    () =>
-      props.data.map((item, index) => props.keyExtractor?.(item, index) ?? itemKey(item, index)),
-    [props.data, props.keyExtractor],
+  // Callback identity is compared over the last committed window. A scroll
+  // commit keeps the same props, so it reuses both caches without callbacks.
+  const committedWindow = useRef<CollectionWindow>({ first: 0, last: 0 });
+  const keyCache = useRef<CollectionKeys<T> | null>(null);
+  const keyState = resolveKeys(
+    keyCache.current,
+    props.data,
+    props.keyExtractor,
+    props.extraData,
+    committedWindow.current,
   );
-  if (new Set(keys).size !== keys.length)
-    throw new RokuHostError("C05_LIST_KEY", "Collection keys must be unique");
+  keyCache.current = keyState;
+  const { keys: reportedKeys, cellKeys: keys, duplicates } = keyState;
   const style = flattenStyle(props.contentContainerStyle),
     padding = Number(
       (horizontal
@@ -399,65 +541,30 @@ function FlatListWindow<T>(
       "C05_LIST_INSET",
       "Collection leading padding must be finite and nonnegative",
     );
-  const layout = useMemo(() => {
-    const known = [...measurements.current.values()],
-      average = known.length
-        ? known.reduce((sum, value) => sum + value, 0) / known.length
-        : Math.max(1, host.viewport[dimension] / firstRows);
-    const start =
-      props.data.length && props.getItemLayout ? props.getItemLayout(props.data, 0).offset : 0;
-    let cursor = 0;
-    const frames = props.data.map((_item, index) => {
-      const declared = props.getItemLayout?.(props.data, index),
-        next =
-          props.ItemSeparatorComponent && index + 1 < props.data.length
-            ? props.getItemLayout?.(props.data, index + 1)
-            : undefined,
-        measured = measurements.current.get(keys[index]);
-      const length =
-          (declared && next ? next.offset - declared.offset : declared?.length) ??
-          measured ??
-          average,
-        position = declared ? declared.offset - start : cursor;
-      const alignmentLength = declared?.length ?? length;
-      if (
-        !Number.isFinite(length) ||
-        length < 0 ||
-        !Number.isFinite(alignmentLength) ||
-        alignmentLength < 0 ||
-        !Number.isFinite(position) ||
-        position < cursor - 0.5
-      )
-        throw new RokuHostError(
-          "C05_LIST_GEOMETRY",
-          "Collection geometry must be finite and ordered",
-        );
-      cursor = position + length;
-      return {
-        offset: position,
-        length,
-        alignmentLength,
-        measured: declared != null || measured != null,
-      };
-    });
-    return { frames, total: cursor, average };
-  }, [
-    props.data,
-    props.getItemLayout,
-    props.ItemSeparatorComponent,
-    keys,
-    measurementVersion,
-    firstRows,
-    host,
-    dimension,
-  ]);
+  const layoutCache = useRef<CollectionLayoutState<T> | null>(null);
+  const layoutState = resolveLayout(
+    layoutCache.current,
+    {
+      data: props.data,
+      getItemLayout: props.getItemLayout,
+      separated: props.ItemSeparatorComponent != null,
+      cellKeys: keys,
+      measurements: measurements.current,
+      measurementVersion,
+      estimate: Math.max(1, host.viewport[dimension] / firstRows),
+      extraData: props.extraData,
+    },
+    committedWindow.current,
+  );
+  layoutCache.current = layoutState;
+  const { layout } = layoutState;
   const previousAnchor = anchor.current,
     anchorFrame =
       !initialPending.current &&
       props.maintainVisibleContentPosition &&
       previousAnchor?.enabled &&
       previousAnchor.key &&
-      previousAnchor.keys !== keys &&
+      (previousAnchor.keys !== keys || previousAnchor.data !== props.data) &&
       previousAnchor.minimum === anchorMinimum
         ? layout.frames[keys.indexOf(previousAnchor.key)]
         : undefined;
@@ -470,8 +577,11 @@ function FlatListWindow<T>(
   const contentOffset = offset - header - padding,
     relative = Math.max(0, contentOffset),
     visibleExtentEnd = Math.max(0, contentOffset + viewport),
-    start = layout.frames.findIndex(
-      (frame) => frame.offset + frame.length >= Math.max(0, relative - budget),
+    overscanStart = Math.max(0, relative - budget),
+    start = firstFrameMatch(
+      layout.frames,
+      layout.ordered,
+      (frame) => frame.offset + frame.length >= overscanStart,
     );
   const desiredFirst = endJump
       ? Math.max(
@@ -484,7 +594,11 @@ function FlatListWindow<T>(
         : start < 0
           ? Math.max(0, props.data.length - firstRows)
           : start,
-    end = layout.frames.findIndex((frame) => frame.offset > relative + viewport + budget);
+    end = firstFrameMatch(
+      layout.frames,
+      layout.ordered,
+      (frame) => frame.offset > relative + viewport + budget,
+    );
   const desiredLast = Math.min(
     props.data.length,
     endJump
@@ -495,8 +609,16 @@ function FlatListWindow<T>(
           ? props.data.length
           : Math.max(desiredFirst + firstRows, end),
   );
-  const visibleStart = layout.frames.findIndex((frame) => frame.offset + frame.length > relative);
-  const visibleEnd = layout.frames.findIndex((frame) => frame.offset >= visibleExtentEnd);
+  const visibleStart = firstFrameMatch(
+    layout.frames,
+    layout.ordered,
+    (frame) => frame.offset + frame.length > relative,
+  );
+  const visibleEnd = firstFrameMatch(
+    layout.frames,
+    layout.ordered,
+    (frame) => frame.offset >= visibleExtentEnd,
+  );
   const visibleFirst = Math.max(
     desiredFirst,
     Math.min(desiredLast, visibleStart < 0 ? Math.max(0, props.data.length - 1) : visibleStart),
@@ -529,7 +651,6 @@ function FlatListWindow<T>(
     viewportMeasured,
     offset,
     first,
-    keys,
   });
   windowState.current = {
     layout,
@@ -539,16 +660,23 @@ function FlatListWindow<T>(
     viewportMeasured,
     offset,
     first,
-    keys,
   };
   const pendingAnchor = useRef<number | null>(null);
+  const measureCell = useCallback((key: string, length: number) => {
+    if (!latest.current.getItemLayout && length > 0 && measurements.current.get(key) !== length) {
+      measurements.current.set(key, length);
+      setMeasurementVersion((value) => value + 1);
+    }
+  }, []);
   const scrollToOffset = useCallback(
     (options: { offset: number; animated?: boolean }, preserveAnchorWindow = false) => {
-      if (!Number.isFinite(options.offset) || options.offset < 0)
-        throw new RokuHostError(
+      if (!(options.offset >= 0)) {
+        degraded(
           "C05_SCROLL_OFFSET",
-          "Collection offsets must be finite and nonnegative",
+          `Scroll offset ${String(options.offset)} is negative or not a number; the list scrolls to its start.`,
         );
+        options = { ...options, offset: 0 };
+      }
       pendingAnchor.current = null;
       initialPending.current = false;
       endGeneration.current++;
@@ -572,6 +700,34 @@ function FlatListWindow<T>(
       });
     },
     [host, axis],
+  );
+  // Only a rejected native command uses this path. Both the offset and a
+  // pending jump must roll back together before the commit barrier resolves.
+  function restoreScrollWindow(command: string, action: string, end = false) {
+    host.runSync(() => {
+      setOffset(nativeOffset.current);
+      if (end) setEndJump(false);
+    });
+    warnOnce(
+      "flat-list-" + command + "-scroll",
+      "C05_LIST_SCROLL_COMMAND",
+      "FlatList could not " + action + ". It keeps the last observed position.",
+    );
+  }
+  const scrollToAnchor = useCallback(
+    (desired: number, preserveAnchorWindow = false) => {
+      const generation = endGeneration.current + 1;
+      try {
+        scrollToOffset({ offset: desired, animated: false }, preserveAnchorWindow);
+        return live.current && host.active && generation === endGeneration.current;
+      } catch {
+        if (live.current && host.active && generation === endGeneration.current) {
+          restoreScrollWindow("anchor", "keep its visible anchor");
+        }
+        return false;
+      }
+    },
+    [host, scrollToOffset],
   );
   useLayoutEffect(() => {
     live.current = true;
@@ -597,11 +753,17 @@ function FlatListWindow<T>(
         if (cancelled || !live.current || !host.active || !initialPending.current) return;
         const current = windowState.current,
           frame = current.layout.frames[initialIndex];
-        if (frame)
+        if (!frame) return;
+        const generation = endGeneration.current + 1;
+        try {
           scrollToOffset({
             offset: current.header + current.padding + frame.offset,
             animated: false,
           });
+        } catch {
+          if (!live.current || !host.active || endGeneration.current !== generation) return;
+          restoreScrollWindow("initial", "apply its initial scroll");
+        }
       },
       () => {},
     );
@@ -623,27 +785,28 @@ function FlatListWindow<T>(
   useLayoutEffect(() => {
     if (!endJump) return;
     const token = ++endGeneration.current;
-    void host.whenCommitted().then(
-      () => {
-        if (
-          !live.current ||
-          token !== endGeneration.current ||
-          !layout.frames.slice(first, last).every((frame) => frame.measured)
-        )
-          return;
-        // Measured tail rows can correct the estimated total. Submit End against
-        // that committed content before releasing the forced destination window.
-        scroll.current?.scrollToEnd({ animated: false });
-        void host.whenCommitted().then(
-          () => {
-            if (live.current && token === endGeneration.current)
-              host.runSync(() => setEndJump(false));
-          },
-          () => {},
-        );
-      },
-      () => {},
-    );
+    const isCurrent = () => live.current && host.active && token === endGeneration.current;
+    void host
+      .whenCommitted()
+      .then(
+        () => {
+          if (!isCurrent() || !layout.frames.slice(first, last).every((frame) => frame.measured))
+            return;
+          // Submit End against measured content before releasing the forced window.
+          scroll.current?.scrollToEnd({ animated: false });
+          return host.whenCommitted().then(
+            () => {
+              if (isCurrent()) host.runSync(() => setEndJump(false));
+            },
+            () => {},
+          );
+        },
+        () => {},
+      )
+      .catch(() => {
+        if (!isCurrent()) return;
+        restoreScrollWindow("end", "correct its end scroll", true);
+      });
   }, [endJump, first, last, layout, host]);
   useLayoutEffect(() => {
     const currentKeys = new Set(keys);
@@ -651,26 +814,56 @@ function FlatListWindow<T>(
       if (!currentKeys.has(key)) measurements.current.delete(key);
   }, [keys]);
   useLayoutEffect(() => {
-    const previous = anchor.current;
-    const visible = layout.frames.findIndex(
-      (frame, index) =>
-        index >= anchorMinimum &&
-        frame.offset + frame.length > relative &&
-        frame.offset < visibleExtentEnd,
+    committedWindow.current = { first, last };
+  }, [first, last]);
+  const warnedDuplicates = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    if (duplicates.length === 0 || warnedDuplicates.current === duplicates) return;
+    warnedDuplicates.current = duplicates;
+    const shown = duplicates.slice(0, 3).map((key) => JSON.stringify(key));
+    console.warn(
+      "C05_LIST_KEY",
+      `FlatList keys should be unique; found repeated key${duplicates.length === 1 ? "" : "s"} ` +
+        shown.join(", ") +
+        (duplicates.length > shown.length ? ` and ${duplicates.length - shown.length} more` : "") +
+        ". Later rows with a repeated key use a generated key.",
     );
+  }, [duplicates]);
+  useLayoutEffect(() => {
+    const previous = anchor.current,
+      enabled = props.maintainVisibleContentPosition != null;
+    // Only an enabled anchor needs the first visible eligible row. It cannot
+    // precede visibleStart, and ordered frames end the search at the first
+    // row beyond the viewport, so scroll commits avoid a scan from row 0.
+    let visible = -1;
+    if (enabled && visibleStart >= 0)
+      for (
+        let index = Math.max(anchorMinimum, visibleStart);
+        index < layout.frames.length;
+        index++
+      ) {
+        const frame = layout.frames[index];
+        if (!frame) continue;
+        if (frame.offset + frame.length > relative && frame.offset < visibleExtentEnd) {
+          visible = index;
+          break;
+        }
+        if (layout.ordered && frame.offset >= visibleExtentEnd) break;
+      }
     anchor.current = {
       keys,
+      data: props.data,
       key: visible < 0 ? undefined : keys[visible],
       intra: offset - header - padding - (layout.frames[visible]?.offset ?? 0),
       minimum: anchorMinimum,
-      enabled: props.maintainVisibleContentPosition != null,
+      enabled,
     };
     if (
       initialPending.current ||
-      !props.maintainVisibleContentPosition ||
+      !enabled ||
       !previous?.enabled ||
       !previous.key ||
-      previous.keys === keys ||
+      (previous.keys === keys && previous.data === props.data) ||
       previous.minimum !== anchorMinimum
     )
       return;
@@ -681,28 +874,37 @@ function FlatListWindow<T>(
     // The selected keyed anchor already uses the arriving layout. Preserve
     // that window until its new native content measurement can apply the
     // pending command against the grown extent.
-    scrollToOffset({ offset: desired, animated: false }, true);
-    pendingAnchor.current = desired;
+    if (scrollToAnchor(desired, true)) pendingAnchor.current = desired;
   }, [
     keys,
+    props.data,
     layout,
     offset,
     header,
     padding,
     relative,
+    visibleStart,
     visibleExtentEnd,
     props.maintainVisibleContentPosition,
     anchorMinimum,
     viewport,
-    scrollToOffset,
+    scrollToAnchor,
   ]);
+  const observeEdges = useEdgeReached(
+    props,
+    {
+      start: layout.frames[0]?.measured ?? true,
+      end: layout.frames[props.data.length - 1]?.measured ?? true,
+    },
+    observedOffset,
+  );
   const recordInteraction = useCollectionViewability(
     props.viewabilityConfig,
     props.onViewableItemsChanged,
     props.extraData,
     {
       data: props.data,
-      keys,
+      keys: reportedKeys,
       frames: layout.frames,
       first,
       last,
@@ -716,39 +918,53 @@ function FlatListWindow<T>(
       !initialPending.current &&
       !endJump,
   );
-  useImperativeHandle(
-    forwardedRef,
-    () => ({
+  const receiveScroll = (event: ScrollEvent) => {
+    const value = event.nativeEvent.contentOffset[axis];
+    nativeOffset.current = value;
+    host.runSync(() => setOffset(value));
+    observeEdges({ offset: value });
+    notifyScrollObserver(latest.current.onScroll, event);
+  };
+  useImperativeHandle(forwardedRef, () => {
+    const scrollToIndex = (options: Parameters<FlatListHandle["scrollToIndex"]>[0]) => {
+      const { layout, header, padding, viewport } = windowState.current,
+        index = Math.floor(options.index),
+        frame = layout.frames[index];
+      if (!frame || !Number.isFinite(options.index) || index !== options.index)
+        throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
+      if (index >= layout.firstUnmeasured) {
+        notifyScrollObserver(latest.current.onScrollToIndexFailed, {
+          averageItemLength: layout.average,
+          index,
+          highestMeasuredFrameIndex: layout.firstUnmeasured - 1,
+        });
+        return;
+      }
+      scrollToOffset({
+        offset: Math.max(
+          0,
+          header +
+            padding +
+            frame.offset -
+            (viewport - frame.alignmentLength) *
+              Math.min(1, Math.max(0, options.viewPosition ?? 0)) -
+            (options.viewOffset ?? 0),
+        ),
+        animated: options.animated,
+      });
+    };
+    return {
       scrollToOffset,
       recordInteraction,
-      scrollToIndex(options) {
-        const { layout, header, padding, viewport } = windowState.current,
-          index = Math.floor(options.index),
-          frame = layout.frames[index];
-        if (!frame || !Number.isFinite(options.index) || index !== options.index)
-          throw new RokuHostError("C05_LIST_INDEX", "Collection index is outside the current data");
-        const knownThrough = layout.frames.slice(0, index + 1).every((value) => value.measured);
-        if (!knownThrough) {
-          latest.current.onScrollToIndexFailed?.({
-            averageItemLength: layout.average,
-            index,
-            highestMeasuredFrameIndex: layout.frames.findIndex((value) => !value.measured) - 1,
-          });
-          return;
-        }
-        scrollToOffset({
-          offset: Math.max(
-            0,
-            header +
-              padding +
-              frame.offset -
-              (viewport - frame.alignmentLength) *
-                Math.min(1, Math.max(0, options.viewPosition ?? 0)) -
-              (options.viewOffset ?? 0),
-          ),
-          animated: options.animated,
-        });
+      scrollToItem({ item, ...options }) {
+        const list = latest.current;
+        const index =
+          (list.numColumns ?? 1) > 1
+            ? list.data.findIndex((row) => Array.isArray(row) && row.includes(item))
+            : list.data.indexOf(item as T);
+        if (index !== -1) scrollToIndex({ ...options, index });
       },
+      scrollToIndex,
       scrollToEnd(options) {
         const { layout, header, padding, viewport } = windowState.current;
         pendingAnchor.current = null;
@@ -765,12 +981,55 @@ function FlatListWindow<T>(
           scroll.current?.scrollToEnd(options);
         });
       },
+      unstable_onScroll: receiveScroll,
+      unstable_onScrollBeginDrag(event) {
+        recordInteraction();
+        notifyScrollObserver(latest.current.onScrollBeginDrag, event);
+      },
+      unstable_onScrollEndDrag(event) {
+        notifyScrollObserver(latest.current.onScrollEndDrag, event);
+      },
+      unstable_onMomentumScrollBegin(event) {
+        notifyScrollObserver(latest.current.onMomentumScrollBegin, event);
+      },
+      unstable_onMomentumScrollEnd(event) {
+        notifyScrollObserver(latest.current.onMomentumScrollEnd, event);
+      },
+      measureLayoutRelativeToContainingList() {
+        degraded(
+          "C05_LIST_WINDOW",
+          "Roku lists calculate their own viewport on layout; the nested-list measurement request is ignored.",
+        );
+      },
+      setState(..._args: unknown[]): never {
+        throw new RokuHostError(
+          "C05_LIST_INTERNAL_STATE",
+          "The window belongs to the renderer. Change list props or use a scroll method.",
+        );
+      },
       getNativeScrollRef: () => scroll.current,
-    }),
-    [scrollToOffset, recordInteraction],
-  );
+      getScrollRef: () => scroll.current,
+      getScrollResponder: () => scroll.current?.getScrollResponder() ?? null,
+      getScrollableNode: () => scroll.current?.getScrollableNode() ?? null,
+      flashScrollIndicators: () => scroll.current?.flashScrollIndicators(),
+      setNativeProps: (values) => scroll.current?.setNativeProps(values),
+      get state() {
+        const { first, last } = committedWindow.current;
+        return { cellsAroundViewport: { first, last: last - 1 } };
+      },
+      hasMore: () => committedWindow.current.last < latest.current.data.length,
+    };
+  }, [scrollToOffset, recordInteraction]);
+  // Pull to refresh has no meaning with a remote: these are accepted and never
+  // reach the ScrollView.
+  const {
+    refreshing: _refreshing,
+    onRefresh: _onRefresh,
+    refreshControl: _refreshControl,
+    ...scrollable
+  } = props;
   const scrollProps: ScrollViewProps & { ref: typeof scroll } = {
-    ...props,
+    ...scrollable,
     ref: scroll,
     style: props.style,
     contentContainerStyle: props.contentContainerStyle,
@@ -786,18 +1045,17 @@ function FlatListWindow<T>(
       if (length > 0) {
         setViewport(length);
         setViewportMeasured(true);
+        observeEdges({ viewport: length });
       }
-      props.onLayout?.(event);
+      return props.onLayout?.(event);
     },
-    onScroll(event) {
-      host.runSync(() => setOffset(event.nativeEvent.contentOffset[axis]));
-      props.onScroll?.(event);
-    },
+    onScroll: receiveScroll,
     onContentSizeChange(width, height) {
       contentExtent.current = horizontal ? width : height;
+      observeEdges({ content: contentExtent.current });
       const desired = pendingAnchor.current;
-      if (desired != null) scrollToOffset({ offset: desired, animated: false });
-      props.onContentSizeChange?.(width, height);
+      if (desired != null) scrollToAnchor(desired);
+      return props.onContentSizeChange?.(width, height);
     },
     children: createElement(
       Fragment,
@@ -848,20 +1106,9 @@ function FlatListWindow<T>(
                 horizontal,
                 updates: separatorUpdates,
                 separator: index + 1 < props.data.length ? props.ItemSeparatorComponent : undefined,
-                itemRenderer,
-                onLayout(event) {
-                  const length = (
-                    event as { nativeEvent: { layout: { width: number; height: number } } }
-                  ).nativeEvent.layout[dimension];
-                  if (
-                    !props.getItemLayout &&
-                    length > 0 &&
-                    measurements.current.get(key) !== length
-                  ) {
-                    measurements.current.set(key, length);
-                    setMeasurementVersion((value) => value + 1);
-                  }
-                },
+                renderItem: props.renderItem,
+                extraData: props.extraData,
+                measure: measureCell,
               });
             }),
             createElement(View, {
@@ -883,14 +1130,44 @@ function FlatListWindow<T>(
     : createElement(ScrollView, scrollProps);
 }
 
+interface ViewabilityPair {
+  readonly viewabilityConfig?: FlatListProps<unknown>["viewabilityConfig"];
+  readonly onViewableItemsChanged?: FlatListProps<unknown>["onViewableItemsChanged"];
+}
+
 const FlatListRows = forwardRef(FlatListWindow) as <T>(
-  props: WindowProps<T> & RefAttributes<FlatListHandle>,
+  props: FlatListWindowProps<T> & RefAttributes<FlatListHandle>,
 ) => ReactElement;
 
 /** Match the pinned FlatList's row adapter: item callbacks use original indices,
  * while virtualization, separators, layout and scroll commands address rows. */
-function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
+function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef<FlatListHandle>) {
+  // `viewabilityConfigCallbackPairs` carries one or more configuration and callback pairs.
+  // The list tracks one, so the first pair stands in for `viewabilityConfig` and
+  // `onViewableItemsChanged`; any others are never called, and that is said once.
+  const pairs = (incoming as { viewabilityConfigCallbackPairs?: readonly ViewabilityPair[] | null })
+    .viewabilityConfigCallbackPairs;
+  const props: FlatListProps<T> =
+    pairs == null
+      ? incoming
+      : {
+          ...incoming,
+          viewabilityConfig: pairs[0]?.viewabilityConfig ?? incoming.viewabilityConfig,
+          onViewableItemsChanged:
+            pairs[0]?.onViewableItemsChanged ?? incoming.onViewableItemsChanged,
+        };
+  if (pairs != null && pairs.length > 1)
+    degraded(
+      "C05_LIST_VIEWABILITY_PAIRS",
+      `FlatList tracks one viewability configuration; viewabilityConfigCallbackPairs has ${pairs.length}, so only the first pair's callback is called.`,
+    );
+  const data = props.data ?? EMPTY_LIST_DATA;
   const columns = props.numColumns ?? 1;
+  if ((props as { inverted?: boolean | null }).inverted === true)
+    degraded(
+      "C05_LIST_INVERTED",
+      "FlatList does not draw inverted lists; the rows are drawn in their normal order. Reverse the data to show the newest last.",
+    );
   const mountedColumns = useRef(props.numColumns).current;
   const mountedHorizontal = useRef(props.horizontal === true).current;
   if (mountedHorizontal !== (props.horizontal === true))
@@ -925,21 +1202,13 @@ function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<Fl
       "C05_LIST_VIEWABILITY_CHANGE",
       "Changing viewability configuration or callback nullability requires a new key prop on FlatList",
     );
-  if (
-    (props as FlatListProps<T> & { viewabilityConfigCallbackPairs?: unknown })
-      .viewabilityConfigCallbackPairs != null
-  )
-    throw new RokuHostError(
-      "C05_LIST_VIEWABILITY_PAIRS",
-      "Multiple viewability callbacks are not supported by this collection profile",
-    );
   const rows = useMemo(() => {
+    if (columns === 1 || data.length === 0) return EMPTY_LIST_DATA;
     const result: (readonly T[])[] = [];
-    if (columns > 1)
-      for (let index = 0; index < props.data.length; index += columns)
-        result.push(props.data.slice(index, index + columns));
+    for (let index = 0; index < data.length; index += columns)
+      result.push(data.slice(index, index + columns));
     return result;
-  }, [props.data, columns]);
+  }, [data, columns]);
   const keyExtractor = useCallback(
     (row: readonly T[], index: number) =>
       row
@@ -963,9 +1232,9 @@ function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<Fl
     () =>
       props.getItemLayout
         ? (_rows: readonly (readonly T[])[] | null | undefined, index: number) =>
-            props.getItemLayout!(props.data, index)
+            props.getItemLayout!(data, index)
         : undefined,
-    [props.getItemLayout, props.data],
+    [props.getItemLayout, data],
   );
   const onViewableItemsChanged = useCallback(
     (info: ViewabilityInfo<readonly T[]>) => {
@@ -976,20 +1245,18 @@ function FlatListInner<T>(props: FlatListProps<T>, forwardedRef: ForwardedRef<Fl
             return { ...token, item, index, key: (props.keyExtractor ?? itemKey)(item, index) };
           }),
         );
-      props.onViewableItemsChanged?.({
+      return props.onViewableItemsChanged?.({
         viewableItems: expand(info.viewableItems),
         changed: expand(info.changed),
       });
     },
     [props.onViewableItemsChanged, props.keyExtractor, columns],
   );
-  if (columns === 1)
-    return createElement(FlatListRows<T>, { ...props, itemRenderer: props, ref: forwardedRef });
+  if (columns === 1) return createElement(FlatListRows<T>, { ...props, ref: forwardedRef, data });
   return createElement(FlatListRows<readonly T[]>, {
     ...props,
     ref: forwardedRef,
     data: rows,
-    itemRenderer: { renderItem },
     onViewableItemsChanged: props.onViewableItemsChanged ? onViewableItemsChanged : undefined,
     keyExtractor,
     renderItem,

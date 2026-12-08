@@ -6,6 +6,7 @@ export interface VectorPaint {
   readonly fill?: string;
   readonly stroke?: string;
   readonly strokeWidth?: number;
+  readonly strokeLinecap?: "butt";
   readonly opacity?: number;
   readonly fillOpacity?: number;
   readonly strokeOpacity?: number;
@@ -51,9 +52,6 @@ export function svgPixels(
     const fill = color(command.fill),
       stroke = color(command.stroke),
       opacity = command.opacity ?? 1;
-    const edges = command.paths.flatMap((path) =>
-      path.slice(1).map((b, index) => [path[index], b] as const),
-    );
     const points = command.paths.flat();
     if (!points.length) continue;
     const ys = points.map((point) => point[1]),
@@ -102,7 +100,19 @@ export function svgPixels(
     const radius = (command.strokeWidth ?? 1) / 2;
     if (stroke[3] && radius > 0) {
       const coverage = new Float32Array(width * height);
-      for (const [a, b] of edges) {
+      const edges = command.paths.flatMap((path) => {
+        const start = path[0];
+        const end = path.at(-1);
+        const butt =
+          command.strokeLinecap === "butt" && (start?.[0] !== end?.[0] || start?.[1] !== end?.[1]);
+        return path
+          .slice(1)
+          .map(
+            (b, index) =>
+              [path[index], b, butt && index === 0, butt && index === path.length - 2] as const,
+          );
+      });
+      for (const [a, b, startCap, endCap] of edges) {
         const dx = b[0] - a[0],
           dy = b[1] - a[1],
           length = dx * dx + dy * dy;
@@ -111,16 +121,20 @@ export function svgPixels(
           x2 = Math.min(width, Math.ceil(Math.max(a[0], b[0]) + radius + 1));
         const y1 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - radius - 1)),
           y2 = Math.min(height, Math.ceil(Math.max(a[1], b[1]) + radius + 1));
+        const axisLength = startCap || endCap ? Math.sqrt(length) : 0;
         for (let y = y1; y < y2; y++)
           for (let x = x1; x < x2; x++) {
-            const t = Math.max(
-              0,
-              Math.min(1, ((x + 0.5 - a[0]) * dx + (y + 0.5 - a[1]) * dy) / length),
-            );
+            const projection = ((x + 0.5 - a[0]) * dx + (y + 0.5 - a[1]) * dy) / length;
+            const t = Math.max(0, Math.min(1, projection));
             const distance = Math.hypot(x + 0.5 - a[0] - t * dx, y + 0.5 - a[1] - t * dy);
+            const capCoverage = Math.min(
+              1,
+              startCap ? 0.5 + projection * axisLength : 1,
+              endCap ? 0.5 + (1 - projection) * axisLength : 1,
+            );
             coverage[y * width + x] = Math.max(
               coverage[y * width + x],
-              Math.max(0, Math.min(1, radius + 0.5 - distance)),
+              Math.max(0, Math.min(capCoverage, radius + 0.5 - distance)),
             );
           }
       }

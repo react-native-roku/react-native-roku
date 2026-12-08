@@ -1,0 +1,1028 @@
+{
+  "selectedRuntime": {
+    "runtimeCommit": "d4f751b6f6365e06a40ceb1610ad3667872c47f4",
+    "packageSha256": "6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57",
+    "evidenceArchive": "replay-inputs/retained/control-runtime.tgz",
+    "directRaceLaunches": 48,
+    "confirmationLaunches": 8,
+    "decision": "Retain the signed renderer",
+    "terminalGateList": "terminal-inputs/retained-gates.tsv"
+  },
+  "hostChecks": {
+    "runtimeCommit": "d4f751b6f6365e06a40ceb1610ad3667872c47f4",
+    "repackedRuntimeSha256": "6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57",
+    "exactArchiveMatches": true,
+    "verifiedSourceSignatures": ["d4f751b", "e9e5aea"],
+    "renderer": {
+      "files": 90,
+      "tests": 631,
+      "status": "PASS"
+    },
+    "focusedHostLifecycle": {
+      "files": 8,
+      "tests": 97,
+      "status": "PASS"
+    },
+    "nodeBuildTests": 110,
+    "navigationPythonTests": 16,
+    "navigationNodeTests": 15,
+    "runtimeTypes": "PASS",
+    "sdkTypes": "PASS",
+    "formatting": "PASS",
+    "package": {
+      "status": "passed",
+      "exports": 64,
+      "inputs": 189
+    },
+    "compatibilityHost": {
+      "status": "passed",
+      "modules": 14,
+      "apis": 131,
+      "deviceQualified": false
+    },
+    "independence": {
+      "tracked": 567,
+      "classifiedApiEntries": 131
+    },
+    "fullSealAdmission": {
+      "status": "REFUSED BEFORE START",
+      "availableGiB": 12.57,
+      "requiredGiB": 32.0,
+      "shortfallGiB": 19.43,
+      "exitCode": 75,
+      "log": "checks/terminal-full-seal.log"
+    }
+  },
+  "deviceAttempts": {
+    "renderer": "retained",
+    "checks": [
+      {
+        "launch": "terminal-retained-reversal",
+        "scenario": "reversal",
+        "runnerExit": 0,
+        "requestedZipSha256": "5017efae39f093fc4c0878c00fb3837f9393a4210ae172fe8faeb0e5313104cb",
+        "restoredOriginal": true,
+        "zipSha256": "5017efae39f093fc4c0878c00fb3837f9393a4210ae172fe8faeb0e5313104cb",
+        "strictTraceStatus": "PASS",
+        "settledActivationAndBack": "PASS",
+        "beforeNextKey": 11,
+        "beforeNextFocusOrSelect": 11,
+        "total": 11,
+        "moves": [
+          {
+            "card": 18,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 32.385112
+          },
+          {
+            "card": 19,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 21.690815
+          },
+          {
+            "card": 20,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 27.421
+          },
+          {
+            "card": 21,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 27.178371
+          },
+          {
+            "card": 22,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 21.484741
+          },
+          {
+            "card": 23,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 33.477148
+          },
+          {
+            "card": 24,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 27.157037
+          },
+          {
+            "card": 23,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 22.506592
+          },
+          {
+            "card": 22,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 21.179445
+          },
+          {
+            "card": 21,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 22.348
+          },
+          {
+            "card": 20,
+            "offset": 104,
+            "nativeStateApplied": true,
+            "beforeNextKey": true,
+            "beforeNextFocusOrSelect": true,
+            "eligibleSwapMs": 22.473185
+          }
+        ],
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retained-immediate-select",
+        "scenario": "deep-triple",
+        "runnerExit": 0,
+        "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "restoredOriginal": true,
+        "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "strictTraceStatus": "PASS",
+        "complete": true,
+        "downCount": 3,
+        "settledDetailBack": false,
+        "detail": {
+          "title": "Mountain route 40",
+          "focus": "catalog-info",
+          "checkedHostMs": 8878.197792
+        },
+        "restoration": {
+          "offset": 1320,
+          "rows": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-39",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 11116.876417
+        },
+        "finalWindow": {
+          "offset": 1320,
+          "rows": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-39",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 11146.116792
+        },
+        "selectPressAndRelease": true,
+        "recordedActivations": null,
+        "exactlyOneActivation": null,
+        "timedMoves": 3,
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retained-nine-down-fields",
+        "scenario": "deep-long-fields",
+        "runnerExit": 1,
+        "requestedZipSha256": "bbd84bd5ddfbe1ed60633ab5cc4c962a7113a984e94362b3feb39a2098691a7a",
+        "restoredOriginal": true,
+        "zipSha256": "bbd84bd5ddfbe1ed60633ab5cc4c962a7113a984e94362b3feb39a2098691a7a",
+        "strictTraceStatus": "FAIL",
+        "complete": true,
+        "downCount": 9,
+        "settledDetailBack": true,
+        "detail": {
+          "title": "Mountain route 64",
+          "focus": "catalog-info",
+          "checkedHostMs": 15950.338917
+        },
+        "restoration": {
+          "offset": 2520,
+          "rows": [9, 10, 11, 12, 13, 14, 15, 16, 17],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-63",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 18013.236459
+        },
+        "finalWindow": {
+          "offset": 2520,
+          "rows": [9, 10, 11, 12, 13, 14, 15, 16, 17],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-63",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 18042.696209
+        },
+        "selectPressAndRelease": true,
+        "recordedActivations": [
+          {
+            "id": 63,
+            "offset": 2520
+          }
+        ],
+        "exactlyOneActivation": true,
+        "timedMoves": 2,
+        "status": "FAIL"
+      },
+      {
+        "launch": "terminal-retained-nine-down",
+        "scenario": "deep-long",
+        "runnerExit": 0,
+        "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "restoredOriginal": true,
+        "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "strictTraceStatus": "PASS",
+        "complete": true,
+        "downCount": 9,
+        "settledDetailBack": true,
+        "detail": {
+          "title": "Mountain route 64",
+          "focus": "catalog-info",
+          "checkedHostMs": 15802.356875
+        },
+        "restoration": {
+          "offset": 2520,
+          "rows": [9, 10, 11, 12, 13, 14, 15, 16, 17],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-63",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 17862.434875
+        },
+        "finalWindow": {
+          "offset": 2520,
+          "rows": [9, 10, 11, 12, 13, 14, 15, 16, 17],
+          "x": 1226,
+          "y": 669,
+          "name": "catalog-card-63",
+          "bounds": "{1146, 0, 366, 188}",
+          "checkedHostMs": 17889.799292
+        },
+        "selectPressAndRelease": true,
+        "recordedActivations": null,
+        "exactlyOneActivation": null,
+        "timedMoves": 9,
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retained-missed-focus",
+        "scenario": "recovery",
+        "runnerExit": 0,
+        "requestedZipSha256": "2af31eda121be1bbf5492b6390eb811c50a84b6df7c22a336d86e5237df69695",
+        "restoredOriginal": true,
+        "zipSha256": "2af31eda121be1bbf5492b6390eb811c50a84b6df7c22a336d86e5237df69695",
+        "replayPass": true,
+        "observations": [
+          {
+            "stage": "ready",
+            "hostMs": 10.57887500000001,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 70.021792,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 128.543167,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 187.634625,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 244.81141700000003,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 305.60458400000005,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 368.764375,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 431.5250000000001,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 491.126625,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 549.193292,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 605.793584,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 666.3100420000001,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 725.4919590000001,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 785.576959,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 844.30925,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 902.5523340000001,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 960.906959,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1024.4049169999998,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1085.0255419999999,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1145.595167,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1205.2912919999999,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1265.2665,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1327.6919169999999,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1388.033334,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1447.484917,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1507.3445419999998,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1566.893292,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1625.469959,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1685.1532499999998,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1745.479917,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1803.261167,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1862.137084,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1921.163834,
+            "focused": [],
+            "titles": [],
+            "offset": null
+          },
+          {
+            "stage": "ready",
+            "hostMs": 1985.299584,
+            "focused": ["shelf-0"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2035.4372919999998,
+            "focused": ["shelf-0"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2097.316667,
+            "focused": ["shelf-0"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2161.709584,
+            "focused": ["shelf-0"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2222.175834,
+            "focused": ["shelf-0"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2288.7178750000003,
+            "focused": ["shelf-1"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2351.455,
+            "focused": ["shelf-1"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2415.256084,
+            "focused": ["shelf-1"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2477.5661250000003,
+            "focused": ["shelf-1"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2538.631209,
+            "focused": ["shelf-1"],
+            "titles": ["Selected Card 1"],
+            "offset": 0
+          },
+          {
+            "stage": "recovered",
+            "hostMs": 2601.1074590000003,
+            "focused": ["shelf-1"],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          },
+          {
+            "stage": "detail",
+            "hostMs": 2648.371709,
+            "focused": ["shelf-1"],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          },
+          {
+            "stage": "detail",
+            "hostMs": 2710.822584,
+            "focused": ["shelf-1"],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          },
+          {
+            "stage": "detail",
+            "hostMs": 2771.673292,
+            "focused": ["shelf-1"],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          },
+          {
+            "stage": "detail",
+            "hostMs": 2834.743792,
+            "focused": [],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0,
+            "detail": "Details for Selected Card 2"
+          },
+          {
+            "stage": "restored",
+            "hostMs": 2883.3287090000003,
+            "focused": [],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0,
+            "detail": "Details for Selected Card 2"
+          },
+          {
+            "stage": "restored",
+            "hostMs": 2943.747042,
+            "focused": [],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0,
+            "detail": "Details for Selected Card 2"
+          },
+          {
+            "stage": "restored",
+            "hostMs": 3009.584459,
+            "focused": [],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0,
+            "detail": "Details for Selected Card 2"
+          },
+          {
+            "stage": "restored",
+            "hostMs": 3072.978375,
+            "focused": ["shelf-1"],
+            "titles": [
+              "Selected Card 2 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          },
+          {
+            "stage": "next",
+            "hostMs": 3122.918334,
+            "focused": ["shelf-2"],
+            "titles": [
+              "Selected Card 3 \u00b7 A feature-length selection with an extended catalog&#10;description. A feature-length selection with an extended catalog description.&#10;A feature-length selection with an extended catalog description."
+            ],
+            "offset": 0
+          }
+        ],
+        "withheldFocusEvidence": "[TS]: RNR_WITHHELD_FOCUS|shelf-1",
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retained-resize",
+        "scenario": "holdout",
+        "runnerExit": 0,
+        "requestedZipSha256": "4fd6524c446f0d65ff25ce42d0a0b6df0523def662e4abdbec0c05cac4558ef2",
+        "restoredOriginal": true,
+        "zipSha256": "4fd6524c446f0d65ff25ce42d0a0b6df0523def662e4abdbec0c05cac4558ef2",
+        "replayPass": true,
+        "detailTitles": [
+          {
+            "width": 720,
+            "height": 72,
+            "text": "Route 8 \u2014 Long ridge walk past the lakes and back to the valley"
+          },
+          {
+            "width": 320,
+            "height": 108,
+            "text": "Route 8 \u2014 Long ridge walk past the lakes and back to the valley"
+          },
+          {
+            "width": 720,
+            "height": 72,
+            "text": "Route 8 \u2014 Long ridge walk past the lakes and back to the valley"
+          },
+          {
+            "width": 720,
+            "height": 72,
+            "text": "Route 8 \u2014 Long ridge walk past the lakes and back to the valley"
+          },
+          {
+            "width": 720,
+            "height": 36,
+            "text": "Route 9 \u2014 Valley walk"
+          }
+        ],
+        "positionsOnRoute8": [
+          {
+            "key": "Down",
+            "card": {
+              "id": "route-8",
+              "y": 192,
+              "image": true
+            },
+            "pass": true
+          },
+          {
+            "key": "Back",
+            "card": {
+              "id": "route-8",
+              "y": 192,
+              "image": true
+            },
+            "pass": true
+          }
+        ],
+        "returnFocus": "route-9",
+        "returnCard": {
+          "id": "route-9",
+          "y": 192,
+          "image": true
+        },
+        "settledCapture": {
+          "observedAt": "2026-11-26T12:08:46.861Z",
+          "fixtureSha256": "4fd6524c446f0d65ff25ce42d0a0b6df0523def662e4abdbec0c05cac4558ef2",
+          "file": "settled.jpg",
+          "bytes": 42754,
+          "screenshotSha256": "641c1a95b1a467d5fcbf5a086c02ab389c1ef76747dcb70bcad24b84dc6de7bb",
+          "nativeTreeSha256": "ac6e118ed81cf4551e9d56c23a271ed2ec88dca0b9de0ef2a366e66a9d87316c",
+          "consecutiveIdenticalCaptures": 2,
+          "attempts": 3
+        },
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retained-images",
+        "scenario": "images",
+        "runnerExit": 1,
+        "requestedZipSha256": "639d0fa02cf113fcd5f014b38c464f896ccb1a031df4ba188aa02301cb36e4dd",
+        "restoredOriginal": true,
+        "status": "UNMEASURED",
+        "reason": "Fixture did not reach the replay",
+        "nativeStartupError": "No active app"
+      },
+      {
+        "launch": "terminal-retained-modal",
+        "scenario": "settings",
+        "runnerExit": 1,
+        "requestedZipSha256": "db14f27f99fc0a3bd42c1af2c1b5e51e29db87846bed7be3e3e0a3db28375bf6",
+        "restoredOriginal": true,
+        "status": "UNMEASURED",
+        "reason": "Fixture did not reach the replay",
+        "nativeStartupError": "No active app"
+      },
+      {
+        "launch": "terminal-retained-compiler-off",
+        "scenario": "warm",
+        "runnerExit": 1,
+        "requestedZipSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+        "restoredOriginal": true,
+        "status": "UNMEASURED",
+        "reason": "Fixture did not reach the replay",
+        "nativeStartupError": "No active app"
+      },
+      {
+        "launch": "terminal-retained-paced-reversal",
+        "scenario": "deep-second",
+        "runnerExit": 1,
+        "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "restoredOriginal": true,
+        "status": "UNMEASURED",
+        "reason": "Fixture did not reach the replay",
+        "nativeStartupError": "No active app"
+      },
+      {
+        "launch": "terminal-retry-retained-images",
+        "scenario": "images",
+        "runnerExit": 0,
+        "requestedZipSha256": "639d0fa02cf113fcd5f014b38c464f896ccb1a031df4ba188aa02301cb36e4dd",
+        "restoredOriginal": true,
+        "zipSha256": "639d0fa02cf113fcd5f014b38c464f896ccb1a031df4ba188aa02301cb36e4dd",
+        "replayPass": true,
+        "observations": ["loaded", "missing", "unmounted", "reloaded"],
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retry-retained-settings",
+        "scenario": "settings",
+        "runnerExit": 1,
+        "requestedZipSha256": "db14f27f99fc0a3bd42c1af2c1b5e51e29db87846bed7be3e3e0a3db28375bf6",
+        "restoredOriginal": true,
+        "status": "UNMEASURED",
+        "reason": "Fixture did not reach the replay"
+      },
+      {
+        "launch": "terminal-retry-retained-compiler-off",
+        "scenario": "warm",
+        "runnerExit": 0,
+        "requestedZipSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+        "restoredOriginal": true,
+        "zipSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+        "correctlyTimedMoves": 30,
+        "settledCapture": {
+          "observedAt": "2026-11-26T12:22:25.897Z",
+          "fixtureSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+          "file": "settled.jpg",
+          "bytes": 46981,
+          "screenshotSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+          "nativeTreeSha256": "a2449d8df22801717c33f294ca439f11b64037a459f2d699f3740fe47e439e96",
+          "consecutiveIdenticalCaptures": 2,
+          "attempts": 2
+        },
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-retry-retained-paced-reversal",
+        "scenario": "deep-second",
+        "runnerExit": 0,
+        "requestedZipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "restoredOriginal": true,
+        "zipSha256": "804ca6f26fbd8702b8711fc30886205f833a228ad697f7f56befd3d128e6e83b",
+        "strictTraceStatus": "PASS",
+        "trials": 6,
+        "detailBackPasses": 6,
+        "oneshotSelectPresses": 6,
+        "completeTimedDirectionalPairs": 6,
+        "status": "PASS"
+      },
+      {
+        "launch": "terminal-home-retained-settings",
+        "scenario": "settings",
+        "runnerExit": 0,
+        "requestedZipSha256": "db14f27f99fc0a3bd42c1af2c1b5e51e29db87846bed7be3e3e0a3db28375bf6",
+        "restoredOriginal": true,
+        "zipSha256": "db14f27f99fc0a3bd42c1af2c1b5e51e29db87846bed7be3e3e0a3db28375bf6",
+        "replayPass": true,
+        "observations": [
+          "initial",
+          "opened-Back",
+          "restored-Back",
+          "opened-Select",
+          "restored-Select"
+        ],
+        "status": "PASS"
+      }
+    ],
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "terminalTracedVerification": {
+    "verified": [
+      {
+        "launch": "terminal-retained-reversal",
+        "gate": "reversal",
+        "traceSha256": "ee906450827cde9a1b60fcd875b7644f81d669cbde10ded0e5503e3167b8a8e4",
+        "matchedArtifacts": ["attribution.csv", "trace-stats.csv"]
+      },
+      {
+        "launch": "terminal-retained-immediate-select",
+        "gate": "deep-triple",
+        "traceSha256": "a304ed7193928a1d640570fefff7c4ef16024c58f1fb26d4bab91f492d1453e3",
+        "matchedArtifacts": [
+          "attribution.csv",
+          "trace-stats.csv",
+          "transport.csv",
+          "direction-score.json"
+        ]
+      },
+      {
+        "launch": "terminal-retained-nine-down-fields",
+        "gate": "deep-long-fields",
+        "traceSha256": "b63c6b7085dd6026fc4c38ae32bb5b17f1907c8bae305f024792b5ee66f91275",
+        "matchedArtifacts": [
+          "attribution.csv",
+          "trace-stats.csv",
+          "transport.csv",
+          "direction-score.json"
+        ]
+      },
+      {
+        "launch": "terminal-retained-nine-down",
+        "gate": "deep-long",
+        "traceSha256": "9be8f8678d44f67e3836d2c921cb22f6679fbd1d5d695940779e8981fd5964e9",
+        "matchedArtifacts": [
+          "attribution.csv",
+          "trace-stats.csv",
+          "transport.csv",
+          "direction-score.json"
+        ]
+      },
+      {
+        "launch": "terminal-retry-retained-compiler-off",
+        "gate": "warm",
+        "traceSha256": "9019cf25fac002c9e350b3997bc7b141900bc5228fc3de97708bdc65012419f2",
+        "matchedArtifacts": [
+          "attribution.csv",
+          "device-summary.json",
+          "timeline.csv",
+          "trace-stats.csv"
+        ]
+      },
+      {
+        "launch": "terminal-retry-retained-paced-reversal",
+        "gate": "deep-second",
+        "traceSha256": "0583f5b1cdc981432bcdb1d21c1f8db8e68c8a0316607524f0879781e744f7e5",
+        "matchedArtifacts": [
+          "attribution.csv",
+          "trace-stats.csv",
+          "transport.csv",
+          "direction-score.json"
+        ]
+      }
+    ],
+    "unmeasured": [
+      {
+        "launch": "terminal-retained-compiler-off",
+        "gate": "warm",
+        "reason": "No usable raw trace"
+      },
+      {
+        "launch": "terminal-retained-paced-reversal",
+        "gate": "deep-second",
+        "reason": "No usable raw trace"
+      }
+    ]
+  },
+  "compilerEmission": {
+    "proof": [
+      {
+        "renderer": "retained",
+        "appCompiler": false,
+        "archiveSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+        "emittedProgramSha256": "c695fea80ac28b53570d7a73c257e8bbc0b79f66f21d65b2a82fd97991fbc304",
+        "catalogAppMemoSlots": 0,
+        "compiledCatalogHeader": [
+          "function Catalog() {",
+          "    const [active, setActive] = (0, import_react20.useState)(0);",
+          "    const [detail, setDetail] = (0, import_react20.useState)(null);",
+          "    "
+        ]
+      },
+      {
+        "renderer": "direction",
+        "appCompiler": false,
+        "archiveSha256": "47a6cd4f44c4295484be23905faf9694ce19e830947bb2d6f4ab5cd2def1b2fa",
+        "emittedProgramSha256": "97f3539d31fa5c785962de9b732554fde121fcd2dd5c29c4f35bd400d4a36536",
+        "catalogAppMemoSlots": 0,
+        "compiledCatalogHeader": [
+          "function Catalog() {",
+          "    const [active, setActive] = (0, import_react20.useState)(0);",
+          "    const [detail, setDetail] = (0, import_react20.useState)(null);",
+          "    "
+        ]
+      },
+      {
+        "renderer": "retained",
+        "appCompiler": true,
+        "archiveSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+        "emittedProgramSha256": "fc3d9a22a8c07286658a1ab9af18fe6954c26deb35f1fc61a671656e1f62c452",
+        "catalogAppMemoSlots": 33,
+        "compiledCatalogHeader": [
+          "function Catalog() {",
+          "    const $2 = (0, import_compiler_runtime.c)(33);",
+          "    const [active, setActive] = (0, import_react20.useState)(0);",
+          "    const [detail, setDetail] = (0, import_react20.useState)(null);",
+          "    "
+        ]
+      }
+    ]
+  },
+  "compilerOffAppearance": {
+    "controlZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+    "candidateZipSha256": "7eccaf24e563fbc5986d6bd69a67c1b82e7648e1df293134c0f4c1e4318a36bb",
+    "controlImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+    "candidateImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+    "width": 1920,
+    "height": 1080,
+    "pixelDifferences": 0,
+    "maximumChannelDifference": 0,
+    "meanAbsoluteChannelDifference": 0,
+    "firstVisibleHighlight": "UNMEASURED",
+    "nativeTreeByteIdentical": true,
+    "compilerOffLaunch": "terminal-retry-retained-compiler-off",
+    "ordinaryLaunch": "capture-retained-shelf-01"
+  },
+  "restoration": {
+    "observedAt": "2026-11-26T12:28:31.051Z",
+    "rollbackSha256": "ff57e0fafd7f0d1c1506c6695d07ddaab4f171357f48b6bb4861501c4f54d284",
+    "installedDigestAndBytesMatch": true,
+    "foreground": "rollback",
+    "playback": "none",
+    "leaseReleased": true
+  },
+  "firstVisibleHighlight": "UNMEASURED"
+}

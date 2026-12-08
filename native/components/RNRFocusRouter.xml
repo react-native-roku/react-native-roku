@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="RNRFocusRouter" extends="Group" focusable="true">
+  <interface>
+    <field id="focusTable" type="string" onChange="onFocusTable" alwaysNotify="true" />
+    <field id="selectHoldCheck" type="integer" onChange="onSelectHoldCheck" alwaysNotify="true" />
+    <field id="performanceTrace" type="boolean" />
+    <field id="keyEvent" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="RNRFocusRouter.brs" />
+</component>

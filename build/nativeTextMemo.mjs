@@ -50,6 +50,105 @@ export function nativeTextMemo(babel, selected) {
     );
   };
 
+  const retainImage = (path, program) => {
+    const node = path.node;
+    const { name, attributes } = node.openingElement;
+    const parent = path.parentPath;
+    if (
+      !node.openingElement.selfClosing ||
+      !fromNative(path, name, ["Image"]) ||
+      !parent.isJSXElement() ||
+      !fromNative(parent, parent.node.openingElement.name, ["View", "Pressable"]) ||
+      attributes.length !== 2 ||
+      optsOut(program.path.node) ||
+      path.findParent((ancestor) => ancestor.isFunction() && optsOut(ancestor.node.body)) ||
+      program.hasBinding("Object", { noGlobals: true })
+    )
+      return false;
+    const [source, style] = attributes;
+    if (
+      !t.isJSXAttribute(source) ||
+      source.name.name !== "source" ||
+      !t.isJSXExpressionContainer(source.value) ||
+      t.isJSXEmptyExpression(source.value.expression) ||
+      !t.isJSXAttribute(style) ||
+      style.name.name !== "style" ||
+      !t.isJSXExpressionContainer(style.value) ||
+      !t.isObjectExpression(style.value.expression)
+    )
+      return false;
+    const geometry = style.value.expression.properties;
+    if (
+      geometry.length !== 2 ||
+      geometry.some((property) => !t.isObjectProperty(property) || property.computed) ||
+      new Set(geometry.map(({ key }) => key.name ?? key.value)).size !== 2 ||
+      geometry.some(({ key }) => !["width", "height"].includes(key.name ?? key.value))
+    )
+      return false;
+
+    // The production image loader emits URI descriptors for these file
+    // imports. Arbitrary object sources stay on the ordinary render path.
+    const sourceBinding = t.isIdentifier(source.value.expression)
+      ? path.scope.getBinding(source.value.expression.name)?.path
+      : undefined;
+    const packaged =
+      sourceBinding?.isImportDefaultSpecifier() &&
+      /^\.{1,2}\/.*\.(png|jpe?g|webp)$/i.test(sourceBinding.parent.source.value);
+    const helper = program.generateUidIdentifier("renderNativeImage");
+    const storage = program.generateUidIdentifier("nativeImageCache");
+    const currentSource = program.generateUidIdentifier("source");
+    const dimensions = geometry.map(() => program.generateUidIdentifier("dimension"));
+    const result = program.generateUidIdentifier("element");
+    const element = t.cloneNode(node);
+    element.openingElement.attributes[0].value.expression = t.cloneNode(currentSource);
+    element.openingElement.attributes[1].value.expression.properties = geometry.map(
+      ({ key }, index) => t.objectProperty(t.cloneNode(key), t.cloneNode(dimensions[index])),
+    );
+    const [first, second] = dimensions.map(({ name }) => name);
+    const { name: sourceName } = currentSource;
+    const { name: uriName } = program.generateUidIdentifier("imageURI");
+    const { name: descriptorName } = program.generateUidIdentifier("imageDescriptor");
+    const descriptorRead = packaged
+      ? `
+  if (typeof ${sourceName} === "object" && ${sourceName} !== null &&
+      Object.getPrototypeOf(${sourceName}) === Object.prototype && !("headers" in ${sourceName})) {
+    const ${descriptorName} = Object.getOwnPropertyDescriptor(${sourceName}, "uri");
+    if (typeof ${descriptorName}?.value === "string" && ${descriptorName}.value.startsWith("pkg:/images/"))
+      ${uriName} = ${descriptorName}.value;
+  }`
+      : "";
+    // Snapshot the authored URI on each render. If the descriptor is edited,
+    // gains headers or becomes an accessor, let Image read its current props.
+    const declaration = template.statement(`
+function ${helper.name}() {
+  // A data URI can gain a native target through packaged-image registration.
+  let ${uriName} = typeof ${sourceName} === "string" && !${sourceName}.startsWith("data:image/")
+    ? ${sourceName}
+    : undefined;
+  ${descriptorRead}
+  if (${uriName} !== undefined && ${storage.name} &&
+    ${storage.name}[1] === ${sourceName} && ${storage.name}[2] === ${uriName} &&
+    Object.is(${storage.name}[3], ${first}) && Object.is(${storage.name}[4], ${second}))
+    return ${storage.name}[0];
+  const ${result.name} = %%ELEMENT%%;
+  if (${uriName} !== undefined && typeof ${first} === "number" && typeof ${second} === "number")
+    ${storage.name} = [${result.name}, ${sourceName}, ${uriName}, ${first}, ${second}];
+  return ${result.name};
+}
+`)({ ELEMENT: element });
+    declaration.params = [currentSource, ...dimensions];
+    emitted.add(element);
+    helpers.push(t.variableDeclaration("var", [t.variableDeclarator(storage)]), declaration);
+    path.replaceWith(
+      t.jsxExpressionContainer(
+        t.callExpression(helper, [source.value.expression, ...geometry.map(({ value }) => value)]),
+      ),
+    );
+    path.skip();
+    selected();
+    return true;
+  };
+
   const retainPressableStyle = (path, program) => {
     const element = path.node.openingElement;
     if (
@@ -153,6 +252,7 @@ function ${helper.name}() {
           if (state.hasCustomJsxRuntime) return;
           if (!path.getFunctionParent() || emitted.has(path.node)) return;
           const program = path.scope.getProgramParent();
+          if (retainImage(path, program)) return;
           const node = path.node;
           const { name, attributes } = node.openingElement;
           if (!fromNative(path, name, ["Text"]) || attributes.length !== 1) return;

@@ -1,16 +1,27 @@
 import type { LayoutRect, LayoutStyle } from "./flexLayout";
-import { layoutText, type TextLayout, type TextMetricProvider } from "./textLayout";
-import type { SceneTreeElement } from "../renderer/SceneRoot";
+import {
+  layoutText,
+  type EllipsizeMode,
+  type TextLayout,
+  type TextMetrics,
+  type TextMetricProvider,
+} from "./textLayout";
+import type { SceneTreeElement } from "../renderer/sceneElements";
 import { RokuHostError, type SceneFields, type SceneValue } from "../scene/sceneGraph.types";
+import { degraded } from "../host/degrade";
 import { rokuColor } from "../react-native/styleSheet";
-import { sceneTransform } from "./transform";
-import { sceneNodeReference } from "../renderer/SceneRoot";
+import { styleTransformFields } from "./transform";
+import { sceneNodeReference } from "../renderer/sceneElements";
 import { inlineTextRuns } from "./inlineText";
 import { layoutInlineParagraph } from "./inlineParagraph";
 
 export function labelText(node: SceneTreeElement): string {
   const scalar = node.props.layout?.scalarText;
   if (typeof scalar === "string") return scalar;
+  if (node.props.layout?.plainInlineText)
+    return inlineTextRuns(node)
+      .map((run) => run.text)
+      .join("");
   if (node.children.some((child) => child.kind === "element"))
     throw new RokuHostError("C04_TEXT_RUNS", "Nested styled text requires an inline-text renderer");
   return node.children.length
@@ -18,6 +29,85 @@ export function labelText(node: SceneTreeElement): string {
         .map((child) => (child.kind === "text" && !child.hidden ? child.text : ""))
         .join("")
     : String(node.props.fields?.text ?? "");
+}
+
+const escapeMarkup = (value: string) =>
+  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * Fields for one native MultiStyleLabel line. Roku takes the line's ascent
+ * from the label's `default` drawing style, or from its large system font
+ * when there is none, which drew mixed text about 14 px below its box. It also
+ * lays runs out at the screen's scale and ellipsized text that measured exactly
+ * its width. The SDK breaks and truncates lines itself, so each label declares
+ * only its own runs' styles, uses the tallest of them as `default`, and gets one
+ * spare pixel per run. Centered and right-aligned labels move back by the spare
+ * width (`shift`) so their text stays where it was measured.
+ */
+function mixedLabelFields(
+  runs: readonly { readonly text: string; readonly style: LayoutStyle }[],
+  fallback: LayoutStyle,
+  keyOf: (style: LayoutStyle) => string,
+  styleOf: (style: LayoutStyle) => SceneValue,
+  lineHeightOf: (style: LayoutStyle) => number,
+  width: number,
+  align: string,
+) {
+  const drawingStyles: Record<string, SceneValue> = {};
+  let tallest = fallback,
+    tallestHeight = -Infinity;
+  for (const run of runs) {
+    drawingStyles[keyOf(run.style)] = styleOf(run.style);
+    const height = lineHeightOf(run.style);
+    if (height > tallestHeight) {
+      tallest = run.style;
+      tallestHeight = height;
+    }
+  }
+  drawingStyles.default = styleOf(tallest);
+  const spare = Math.max(1, runs.length);
+  return {
+    text: runs
+      .map((run) => {
+        const key = keyOf(run.style);
+        return `<${key}>${escapeMarkup(run.text)}</${key}>`;
+      })
+      .join(""),
+    drawingStyles,
+    width: width + spare,
+    shift: align === "center" ? spare / 2 : align === "right" ? spare : 0,
+  };
+}
+
+/** Distinct drawing-style keys in first-use order, and their native styles. */
+function drawingStyleKeys(text: TextMetricProvider) {
+  const keys = new Map<LayoutStyle, string>(),
+    heights = new Map<LayoutStyle, number>();
+  return {
+    keyOf(style: LayoutStyle) {
+      let key = keys.get(style);
+      if (key === undefined) keys.set(style, (key = `s${keys.size}`));
+      return key;
+    },
+    styleOf(style: LayoutStyle): SceneValue {
+      const uri = text.fontAsset?.(style);
+      if (!uri)
+        throw new RokuHostError(
+          "C04_INLINE_FONT",
+          "Mixed text requires the exact packaged font URI",
+        );
+      return {
+        fontUri: uri,
+        fontSize: text.fontSize?.(style) ?? Number(style.fontSize ?? 14),
+        color: rokuColor(style.color ?? "white"),
+      };
+    },
+    lineHeightOf(style: LayoutStyle) {
+      let height = heights.get(style);
+      if (height === undefined) heights.set(style, (height = text.metrics(style).lineHeight));
+      return height;
+    },
+  };
 }
 
 export interface MeasuredLabel {
@@ -48,10 +138,16 @@ export function nativeNodeFields(
     visible: style.display !== "none",
   };
   if (typeof style.opacity === "number") fields.opacity = style.opacity;
-  if (style.overflow === "hidden") fields.clippingRect = [0, 0, rect.width, rect.height];
-  if (style.transform != null || style.transformOrigin != null)
-    Object.assign(fields, sceneTransform(style.transform ?? [], rect, style.transformOrigin));
-  if (["rectangle", "poster", "label", "multiStyleLabel", "video"].includes(node.type)) {
+  const overflow = style.overflow;
+  if (overflow === "hidden" || overflow === "scroll")
+    fields.clippingRect = [0, 0, rect.width, rect.height];
+  const transformed = styleTransformFields(style, rect);
+  if (transformed) Object.assign(fields, transformed);
+  if (
+    ["rectangle", "poster", "label", "multiStyleLabel", "video", "RNRAnimatedImage"].includes(
+      node.type,
+    )
+  ) {
     if (rect.width <= 0 || rect.height <= 0) fields.visible = false;
     fields.width = rect.width;
     fields.height = rect.height;
@@ -60,7 +156,11 @@ export function nativeNodeFields(
   if (effect?.kind === "element") fields.effect = sceneNodeReference(effect.handle);
   if (node.type === "label") {
     if (style.letterSpacing != null && style.letterSpacing !== 0)
-      throw new RokuHostError("C04_LETTER_SPACING", "Letter spacing requires a glyph-run renderer");
+      degraded(
+        "C04_LETTER_SPACING",
+        "Letter spacing needs a glyph-run renderer, which this text does not have; the line is drawn whole, without spacing.",
+        "C04_LETTER_SPACING:label",
+      );
     const metrics = text.metrics(style);
     const value =
       measuredLabel &&
@@ -73,6 +173,7 @@ export function nativeNodeFields(
             metrics,
             rect.width,
             Number(node.props.layout?.numberOfLines ?? 0),
+            node.props.layout?.ellipsizeMode as EllipsizeMode | undefined,
           );
     fields.text = value.text;
     fields.color = rokuColor(style.color ?? "white");
@@ -88,31 +189,29 @@ export function nativeNodeFields(
       // native font line box extends beyond that height.
       fields.displayPartialLines = true;
     }
-    const font = text.font?.(style);
+    const font = text.nativeLabelFont?.(style) ?? text.font?.(style);
     if (font) fields.font = font;
   }
   if (node.type === "multiStyleLabel") {
     const runs = inlineTextRuns(node),
-      styles: Record<string, unknown> = {};
-    const escape = (value: string) =>
-      value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    fields.text = runs
-      .map((run, index) => {
-        const uri = text.fontAsset?.(run.style);
-        if (!uri)
-          throw new RokuHostError(
-            "C04_INLINE_FONT",
-            "Mixed text requires the exact packaged font URI",
-          );
-        styles[`s${index}`] = {
-          fontUri: uri,
-          fontSize: Number(run.style.fontSize ?? 14),
-          color: rokuColor(run.style.color ?? "white"),
-        };
-        return `<s${index}>${escape(run.text)}</s${index}>`;
-      })
-      .join("");
-    fields.drawingStyles = styles;
+      keys = drawingStyleKeys(text),
+      align = String(style.textAlign ?? "left");
+    const label = mixedLabelFields(
+      runs,
+      runs[0]?.style ?? style,
+      keys.keyOf,
+      keys.styleOf,
+      keys.lineHeightOf,
+      rect.width,
+      align,
+    );
+    fields.text = label.text;
+    fields.drawingStyles = label.drawingStyles;
+    fields.width = label.width;
+    if (label.shift && Array.isArray(fields.translation)) {
+      const [x, y] = fields.translation as [number, number];
+      fields.translation = [x - label.shift, y];
+    }
     fields.wrap = false;
     fields.numLines = 1;
     fields.maxLines = 1;
@@ -141,39 +240,69 @@ export function nativeInlineTextLines(
     rect.width,
     Number(node.props.layout?.numberOfLines ?? 0),
   );
-  const keys = new Map<LayoutStyle, string>();
-  const drawingStyles: Record<string, SceneValue> = {};
+  // Keys follow the paragraph's first use of each style, so a style keeps its
+  // key on every line and across edits. Every run needs its exact font, even
+  // one that truncation leaves off screen.
+  const keys = drawingStyleKeys(text);
   for (const run of runs) {
-    if (keys.has(run.style)) continue;
-    const key = `s${keys.size}`,
-      uri = text.fontAsset?.(run.style);
-    if (!uri)
-      throw new RokuHostError("C04_INLINE_FONT", "Mixed text requires the exact packaged font URI");
-    keys.set(run.style, key);
-    drawingStyles[key] = {
-      fontUri: uri,
-      fontSize: Number(run.style.fontSize ?? 14),
-      color: rokuColor(run.style.color ?? "white"),
-    };
+    keys.keyOf(run.style);
+    keys.styleOf(run.style);
   }
-  const escape = (value: string) =>
-    value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  return layout.lines.map((line) => ({
-    translation: [0, line.y],
-    width: rect.width,
-    height: line.paintHeight,
-    text: line.runs
-      .map((run) => {
-        const key = keys.get(run.style)!;
-        return `<${key}>${escape(run.text)}</${key}>`;
-      })
-      .join(""),
-    drawingStyles,
-    wrap: false,
-    numLines: 1,
-    maxLines: 1,
-    ellipsisText: "…",
-    horizAlign: String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left")),
-    vertAlign: "top",
-  }));
+  const align = String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left"));
+  return layout.lines.map((line) => {
+    const label = mixedLabelFields(
+      line.runs,
+      runs[0]?.style ?? style,
+      keys.keyOf,
+      keys.styleOf,
+      keys.lineHeightOf,
+      rect.width,
+      align,
+    );
+    return {
+      translation: [0 - label.shift, line.y],
+      width: label.width,
+      height: line.paintHeight,
+      text: label.text,
+      drawingStyles: label.drawingStyles,
+      wrap: false,
+      numLines: 1,
+      maxLines: 1,
+      ellipsisText: "…",
+      horizAlign: align,
+      vertAlign: "top",
+    };
+  });
+}
+
+/**
+ * A committed label that a focus presentation can write a new text into, and
+ * the inputs of that text's layout. Key time and idle prefetching both lay out
+ * through `layoutPresentedLabel`, so they ask the paragraph cache the same
+ * question.
+ */
+export interface PresentedLabel {
+  readonly node: SceneTreeElement;
+  /** The label is a fixed-size one: its geometry does not depend on its text. */
+  readonly fixed: boolean;
+  readonly style: LayoutStyle;
+  readonly metrics: TextMetrics;
+  readonly width: number;
+  readonly lines: number;
+  readonly ellipsizeMode: NonNullable<SceneTreeElement["props"]["layout"]>["ellipsizeMode"];
+}
+
+/** Lay out `text` for the label. The result stays in the font's paragraph
+ * cache for the commit that follows a presentation, and for the next visit. */
+export function layoutPresentedLabel(label: PresentedLabel, text: string): TextLayout {
+  return layoutText(
+    text,
+    label.style,
+    label.metrics,
+    label.width,
+    label.lines,
+    label.ellipsizeMode,
+    // React's commit lays out this same text next. Keep the layout for it.
+    true,
+  );
 }

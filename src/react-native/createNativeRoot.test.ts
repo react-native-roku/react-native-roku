@@ -1,4 +1,5 @@
-import { createElement, createRef, useLayoutEffect, type ElementRef } from "react";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { createElement, createRef, useLayoutEffect, useState, type ElementRef } from "react";
 import { describe, expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { View, Text, Pressable } from "./primitives";
@@ -10,6 +11,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { rokuColor, StyleSheet } from "./styleSheet";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { NativeSystemState } from "./NativeSystemState";
+
+const direct = process.env.RNR_TEST_ENGINE === "direct";
 
 const text: TextMetricProvider = {
   prepare: () => undefined,
@@ -113,6 +116,8 @@ describe("native primitive conformance (host evidence)", () => {
     expect(() => ref.current!.setNativeProps({ style: { opacity: NaN } })).toThrow(
       "renderer binding",
     );
+    // A style Roku does not bind is ignored.
+    expect(() => ref.current!.setNativeProps({ style: { backgroundColor: "red" } })).not.toThrow();
     root.unmount();
     expect(scene.nodes.size).toBe(1);
   });
@@ -227,15 +232,24 @@ describe("native primitive conformance (host evidence)", () => {
       viewport: { width: 800, height: 600 },
       text: {
         prepare: () => Promise.reject(new Error("font failed")),
-        metrics: text.metrics,
+        metrics: direct
+          ? () => {
+              throw new Error("font failed");
+            }
+          : text.metrics,
         dispose: () => {
           disposed++;
         },
       },
     });
-    root.render(createElement(Text, {}, "Unmeasurable"));
+    const render = () => root.render(createElement(Text, {}, "Unmeasurable"));
+    if (direct) expect(render).toThrow("font failed");
+    else render();
     await expect(root.whenCommitted()).rejects.toThrow("font failed");
-    expect(() => root.unmount()).toThrow("font failed");
+    // A synchronous failure has already reached the caller. An asynchronous
+    // preparation failure first surfaces through the barrier and retirement.
+    if (direct) root.unmount();
+    else expect(() => root.unmount()).toThrow("font failed");
     expect(root.mounted).toBe(false);
     expect(disposed).toBe(1);
     root.unmount();
@@ -327,8 +341,13 @@ describe("native primitive conformance (host evidence)", () => {
     const tag = findNodeHandle(ref.current);
     expect(tag).toBeTypeOf("number");
     ref.current!.requestTVFocus();
-    expect(measurements).toEqual([]);
-    expect(port.nodes.size).toBe(1);
+    if (direct) {
+      expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
+      expect(port.root.children[0].children[0].fields.gainFocus).toBe(true);
+    } else {
+      expect(measurements).toEqual([]);
+      expect(port.nodes.size).toBe(1);
+    }
     release();
     await root.whenCommitted();
     await Promise.resolve();
@@ -373,15 +392,23 @@ describe("native primitive conformance (host evidence)", () => {
       text: { ...text, prepare: () => (ready ? undefined : preparation) },
     });
     const ref = createRef<NativeViewHandle>();
-    root.render(
-      createElement(
+    const requestAndBackground = () => {
+      ref.current!.requestTVFocus();
+      system.publish({ appState: "background" });
+    };
+    function Target() {
+      useLayoutEffect(() => {
+        // Direct has a real pending focus request between this effect and issue.
+        if (direct) requestAndBackground();
+      }, []);
+      return createElement(
         Pressable,
         { ref, style: { width: 100, height: 50 } },
         createElement(Text, null, "pending"),
-      ),
-    );
-    ref.current!.requestTVFocus();
-    system.publish({ appState: "background" });
+      );
+    }
+    root.render(createElement(Target));
+    if (!direct) requestAndBackground();
     release();
     await root.whenCommitted();
     expect(port.operations.some((op) => op.field === "gainFocus")).toBe(false);
@@ -433,7 +460,8 @@ describe("native primitive conformance (host evidence)", () => {
     port.operations.length = 0;
     blocked = true;
     root.render(createElement(Retained, { enabled: true }));
-    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(false);
+    // Layout effects and eligibility publish in a single direct turn.
+    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(direct);
     release();
     await root.whenCommitted();
     await Promise.resolve();
@@ -457,7 +485,8 @@ describe("native primitive conformance (host evidence)", () => {
     });
     expect(rokuColor("rgba(255, 0, 128, 0.5)")).toBe("0xFF008080");
     expect(rokuColor("#abcd")).toBe("0xAABBCCDD");
-    expect(() => rokuColor("var(--unresolved-color)")).toThrow(/C05_COLOR/);
+    // A color Roku cannot parse draws as transparent.
+    expect(rokuColor("var(--unresolved-color)")).toBe("0x00000000");
   });
 
   it("styles Pressable from observed native focus and preserves one activation across repeats", async () => {
@@ -501,6 +530,9 @@ describe("native primitive conformance (host evidence)", () => {
     expect(events).toEqual([]);
     port.emit(button, "focusedChild", "button");
     expect(input.focusedID).toBe("button");
+    // The focused style renders in the task after the observation.
+    expect(button.fields.opacity).toBe(0.5);
+    await root.whenCommitted();
     expect(button.fields.opacity).toBe(1);
     input.dispatch({ key: "select", phase: "down" });
     input.dispatch({ key: "select", phase: "repeat" });
@@ -575,6 +607,103 @@ it("preserves View ref, native identity and measurement across collapse hints", 
     await root.whenCommitted();
     expect(ref.current).toBe(handle);
     expect([...scene.nodes.values()].find((node) => node.fields.id === "measured")).toBe(node);
+  } finally {
+    root.unmount();
+  }
+  expect(scene.nodes.size).toBe(1);
+});
+
+const layoutWarnings = developmentWarnings();
+
+it("continues a committed layout batch through observer throws and rejections", async () => {
+  const scene = new RecordingSceneGraph();
+  const errors: Error[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text,
+    onError: (error) => errors.push(error),
+  });
+  const measured: number[] = [];
+  const render = (height: number) =>
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(View, {
+          style: { height },
+          onLayout: () => {
+            throw new Error("layout observer threw");
+          },
+        }),
+        createElement(View, {
+          style: { height },
+          onLayout: async () => {
+            throw new Error("layout observer rejected");
+          },
+        }),
+        createElement(View, {
+          style: { height },
+          onLayout: (event) =>
+            measured.push(
+              (event as { nativeEvent: { layout: { height: number } } }).nativeEvent.layout.height,
+            ),
+        }),
+      ),
+    );
+  try {
+    render(20);
+    await root.whenCommitted();
+    render(20);
+    await root.whenCommitted();
+    render(30);
+    await root.whenCommitted();
+    expect(measured).toEqual([20, 30]);
+    expect(errors).toEqual([]);
+    expect(layoutWarnings.count("C03_LAYOUT_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("delivers every pending onLayout of a publication in one synchronous commit", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+  const rows = 12;
+  const delivered: number[] = [];
+  let renders = 0;
+  function List() {
+    const [heights, setHeights] = useState<Readonly<Record<number, number>>>({});
+    renders++;
+    const total = Object.values(heights).reduce((sum, value) => sum + value, 0);
+    return createElement(
+      View,
+      null,
+      createElement(Text, { nativeID: "total" }, `total ${total}`),
+      ...Array.from({ length: rows }, (_, index) =>
+        createElement(View, {
+          key: index,
+          style: { height: 10 + index },
+          onLayout: (event: unknown) => {
+            const { height } = (event as { nativeEvent: { layout: { height: number } } })
+              .nativeEvent.layout;
+            delivered.push(index);
+            setHeights((previous) => ({ ...previous, [index]: height }));
+          },
+        }),
+      ),
+    );
+  }
+  try {
+    root.render(createElement(List));
+    const mounted = scene.hostCommits;
+    expect(renders).toBe(1);
+    await root.whenCommitted();
+    // Twelve state updates from one publication render and commit once.
+    expect(delivered).toEqual(Array.from({ length: rows }, (_, index) => index));
+    expect(renders).toBe(2);
+    expect(scene.hostCommits - mounted).toBe(1);
+    const total = [...scene.nodes.values()].find((node) => node.fields.id === "total");
+    expect(total?.fields.text).toBe(`total ${12 * 10 + (11 * 12) / 2}`);
   } finally {
     root.unmount();
   }

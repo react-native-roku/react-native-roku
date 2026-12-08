@@ -1,0 +1,292 @@
+import { createElement as h, StrictMode } from "react";
+import { expect, it, vi } from "vitest";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { NativeInput } from "./NativeInput";
+import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
+import { Pressable, Text, View } from "./primitives";
+
+const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
+function fixture(strictMode: boolean) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 1280, height: 720 },
+    input,
+    strictMode,
+    text: { prepare() {}, metrics },
+  });
+  return {
+    scene,
+    input,
+    root,
+    field: (id: string, name: string) =>
+      [...scene.nodes.values()].find((node) => node.fields.id === id)?.fields[name],
+    dispose() {
+      root.unmount();
+      input.dispose();
+      expect(scene.nodes.size).toBe(1);
+      expect(scene.listenerCount).toBe(0);
+      expect(input.targetCount).toBe(0);
+    },
+  };
+}
+
+it.each([false, true])(
+  "moves the ref, target and handlers to the new identity when nativeID changes (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const refs: Array<NativeViewHandle | null> = [];
+    const first = vi.fn(),
+      second = vi.fn();
+    const render = (nativeID: string, onPress: () => void) => {
+      const card = h(
+        Pressable,
+        {
+          ref: (node: NativeViewHandle | null) => {
+            refs.push(node);
+          },
+          nativeID,
+          onPress,
+        },
+        h(Text, null, "Card"),
+      );
+      f.root.render(strictMode ? h(StrictMode, null, card) : card);
+    };
+    try {
+      render("one", first);
+      await f.root.whenCommitted();
+      f.input.observeFocus("one", true);
+      await f.root.whenCommitted();
+      const firstHandle = refs.at(-1)!;
+      expect(firstHandle.nativeID).toBe("one");
+      const firstTag = findNodeHandle(firstHandle);
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(first).toHaveBeenCalledTimes(1);
+
+      // Same identity, new handler: the committed handler is the one that runs.
+      render("one", second);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(second).toHaveBeenCalledTimes(1);
+      expect(findNodeHandle(refs.at(-1))).toBe(firstTag);
+
+      // A new identity gets its own handle and target; the old one is released.
+      render("two", second);
+      await f.root.whenCommitted();
+      const secondHandle = refs.filter(Boolean).at(-1)!;
+      expect(secondHandle.nativeID).toBe("two");
+      expect(findNodeHandle(secondHandle)).not.toBe(firstTag);
+      expect(findNodeHandle(firstHandle)).toBeNull();
+      expect(refs.at(-1)).toBe(secondHandle);
+      expect(f.input.targetCount).toBe(1);
+      f.input.observeFocus("two", true);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(second).toHaveBeenCalledTimes(2);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("rewrites the native focusable field when disabled toggles and back", async () => {
+  const f = fixture(false);
+  const render = (disabled: boolean) =>
+    f.root.render(h(Pressable, { nativeID: "toggle", disabled }, h(Text, null, "Card")));
+  try {
+    render(false);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(true);
+    render(true);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(false);
+    render(false);
+    await f.root.whenCommitted();
+    expect(f.field("toggle", "focusable")).toBe(true);
+    // The observed-focus event still maps to the same identity afterward.
+    f.input.observeFocus("toggle", true);
+    expect(f.input.focusedID).toBe("toggle");
+  } finally {
+    f.dispose();
+  }
+});
+
+it.each([false, true])(
+  "gives Pressables without a nativeID separate identities that keep working (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const pressed: string[] = [];
+    const handles: Array<NativeViewHandle | null> = [];
+    const card = (name: string) =>
+      h(
+        Pressable,
+        {
+          ref: (node: NativeViewHandle | null) => {
+            if (name === "a") handles.push(node);
+          },
+          onPress: () => pressed.push(name),
+        },
+        h(Text, null, name),
+      );
+    try {
+      f.root.render(strictMode ? h(StrictMode, null, card("a")) : card("a"));
+      await f.root.whenCommitted();
+      expect(f.input.targetCount).toBe(1);
+      const first = handles.filter(Boolean).at(-1)!;
+      expect(first.nativeID).toMatch(/^:rp\d+:$/);
+      f.input.observeFocus(first.nativeID, true);
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(pressed).toEqual(["a"]);
+      // Re-rendering keeps the same identity, so focus and the target survive.
+      f.root.render(strictMode ? h(StrictMode, null, card("a")) : card("a"));
+      await f.root.whenCommitted();
+      expect(handles.filter(Boolean).at(-1)).toBe(first);
+      expect(f.input.focusedID).toBe(first.nativeID);
+      expect(f.input.targetCount).toBe(1);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it.each([false, true])(
+  "routes duplicate Pressables by placement through focus, press and retirement (StrictMode %s)",
+  async (strictMode) => {
+    const f = fixture(strictMode);
+    const handles = new Map<string, NativeViewHandle>();
+    const hits: string[] = [];
+    const card = (name: string, children?: ReturnType<typeof h>) =>
+      h(
+        Pressable,
+        {
+          key: name,
+          nativeID: "card",
+          ref: (handle: NativeViewHandle | null) => {
+            if (handle) handles.set(name, handle);
+          },
+          onPress: () => hits.push(name),
+          style: { width: 90, height: 30 },
+        },
+        children,
+      );
+    const render = (nested: boolean) =>
+      f.root.render(h(View, {}, card("outer", nested ? card("inner") : undefined), card("last")));
+    const observe = (name: string) => {
+      const handle = handles.get(name)!;
+      const node = [...f.scene.nodes.values()].find((node) => node.fields.id === handle.nativeID)!;
+      handle.requestTVFocus();
+      expect(node.fields.gainFocus).toBe(true);
+      f.scene.emit(node, "focusedChild", handle.nativeID);
+      expect(f.input.focusedID).toBe(handle.nativeID);
+    };
+    try {
+      render(true);
+      await f.root.whenCommitted();
+      expect(["outer", "inner", "last"].map((name) => handles.get(name)?.nativeID)).toEqual([
+        "card",
+        "card~2",
+        "card~3",
+      ]);
+      for (const name of ["inner", "outer", "last", "inner"]) {
+        observe(name);
+        f.input.dispatch({ key: "select", phase: "down" });
+        f.input.dispatch({ key: "select", phase: "up" });
+        await f.root.whenCommitted();
+      }
+      expect(hits).toEqual(["inner", "outer", "last", "inner"]);
+      f.input.dispatch({ key: "select", phase: "down" });
+      render(false);
+      await f.root.whenCommitted();
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(hits).toHaveLength(4);
+      expect(findNodeHandle(handles.get("inner"))).toBeNull();
+      observe("last");
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(hits.at(-1)).toBe("last");
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("keeps a held press with its native control when a sibling frees its authored ID", async () => {
+  const f = fixture(false);
+  const activated: string[] = [];
+  const handles = new Map<string, NativeViewHandle>();
+  const render = (names: string[]) =>
+    f.root.render(
+      h(
+        View,
+        {},
+        ...names.map((name) =>
+          h(Pressable, {
+            key: name,
+            nativeID: "shared",
+            ref: (view: NativeViewHandle | null) => {
+              if (view) handles.set(name, view);
+            },
+            onPress: () => activated.push(name),
+          }),
+        ),
+      ),
+    );
+  try {
+    render(["a", "b", "c"]);
+    await f.root.whenCommitted();
+    f.input.observeFocus(handles.get("b")!.nativeID, true);
+    f.input.dispatch({ key: "select", phase: "down" });
+    render(["b", "c"]);
+    await f.root.whenCommitted();
+    expect(handles.get("b")!.nativeID).toBe("shared");
+    expect(f.input.focusedID).toBe("shared");
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(activated).toEqual(["b"]);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps duplicate native IDs distinct across authored suffixes and sibling moves", async () => {
+  const f = fixture(false);
+  const handles = new Map<string, NativeViewHandle>();
+  const labels: Record<string, string> = { a: "tile", b: "tile", c: "tile~2", d: "tile" };
+  const render = async (keys: string[]) => {
+    f.root.render(
+      h(
+        View,
+        {},
+        ...keys.map((key) =>
+          h(Pressable, {
+            key,
+            nativeID: labels[key],
+            ref: (node: NativeViewHandle | null) => {
+              if (node) handles.set(key, node);
+            },
+          }),
+        ),
+      ),
+    );
+    await f.root.whenCommitted();
+    const ids = keys.map((key) => handles.get(key)!.nativeID);
+    expect(new Set(ids).size).toBe(keys.length);
+    expect(f.input.targetCount).toBe(keys.length);
+    for (const id of ids) expect(f.field(id, "focusable")).toBe(true);
+    return ids;
+  };
+  try {
+    expect(await render(["a", "c", "b", "d"])).toEqual(["tile", "tile~2", "tile~3", "tile~4"]);
+    await render(["d", "c", "b", "a"]);
+    expect(await render(["c", "b"])).toEqual(["tile~2", "tile"]);
+    expect(await render(["c"])).toEqual(["tile~2"]);
+    expect(await render(["a", "c", "b"])).toEqual(["tile", "tile~2", "tile~3"]);
+  } finally {
+    f.dispose();
+  }
+});

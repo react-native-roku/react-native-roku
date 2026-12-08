@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { calculateFlexLayout, type LayoutInput, type LayoutStyle } from "./flexLayout";
 
+const warnings = developmentWarnings();
 const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): LayoutInput => ({
   style,
   children,
@@ -104,14 +106,32 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(layout.get(card)).toEqual({ x: 0, y: 0, width: 180, height: 260 });
   });
 
-  it("refuses invalid metrics, unsupported wrapped gaps and dimensions rather than fabricating layout", () => {
+  it("lays out children with percentage gutters on the point-only Yoga backend", () => {
+    const first = node({ width: 20, height: 20 });
+    const second = node({ width: 20, height: 20 });
+    const third = node({ width: 20, height: 20 });
+    const parent = node(
+      { width: 50, flexDirection: "row", flexWrap: "wrap", gap: "2%", rowGap: 5 },
+      [first, second, third],
+    );
+    const layout = calculateFlexLayout(node({}, [parent]), viewport);
+    expect(layout.get(second)?.x).toBe(20);
+    expect(layout.get(third)?.y).toBe(25);
+    calculateFlexLayout(node({ gap: "2%" }, [first, second]), viewport);
+    expect(warnings.count("C03_GAP")).toBe(1);
+  });
+
+  it("treats a negative gap as 0, as Yoga does, with one warning", () => {
+    const child = node({ width: 10, height: 10 }),
+      other = node({ width: 10, height: 10 });
+    const parent = node({ flexDirection: "row", gap: -4, rowGap: -2 }, [child, other]);
+    const layout = calculateFlexLayout(parent, viewport);
+    expect(layout.get(other)?.x).toBe(10);
+    expect(warnings.count("C03_GAP")).toBe(1);
+  });
+
+  it("refuses invalid metrics and dimensions rather than fabricating layout", () => {
     expect(() => calculateFlexLayout(node({}, [], "text"), viewport)).toThrow(/C04_TEXT_METRICS/);
-    expect(() =>
-      calculateFlexLayout(
-        node({ flexWrap: "wrap", alignContent: "space-between", gap: 8 }),
-        viewport,
-      ),
-    ).toThrow(/C03_WRAP_GAP/);
     expect(() => calculateFlexLayout(node({ width: "calc(100% - 20px)" }), viewport)).toThrow(
       /C03_LAYOUT_VALUE/,
     );
@@ -121,6 +141,21 @@ describe("P02 admitted flex layout (host evidence)", () => {
         height: 1,
       })),
     ).toThrow(/C04_TEXT_METRICS/);
+  });
+
+  it("wraps columns with gaps natively", () => {
+    const items = [0, 1, 2].map(() => node({ width: 40, height: 40 }));
+    const layout = calculateFlexLayout(
+      node({}, [
+        node({ height: 100, flexWrap: "wrap", alignContent: "space-between", gap: 10 }, items),
+      ]),
+      viewport,
+    );
+    expect(layout.get(items[0])).toEqual({ x: 0, y: 0, width: 40, height: 40 });
+    expect(layout.get(items[1])).toEqual({ x: 0, y: 50, width: 40, height: 40 });
+    // The second column follows the first after one column gap, and
+    // space-between puts it at the far edge of the stretched container.
+    expect(layout.get(items[2])).toEqual({ x: viewport.width - 40, y: 0, width: 40, height: 40 });
   });
 
   it("releases partially built layout trees after a rejected child and can continue rendering", () => {

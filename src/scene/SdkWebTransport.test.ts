@@ -104,6 +104,7 @@ it("captures firmware-shaped globals lazily and does not require absent feature 
     body: '{"ok":true}',
   });
   expect(abort).not.toHaveBeenCalled();
+  // Without native cancellation the request still goes out; an abort rejects locally.
   await expect(
     transport({
       url: "http://fixture.invalid/api",
@@ -111,8 +112,8 @@ it("captures firmware-shaped globals lazily and does not require absent feature 
       headers: {},
       signal: new PortableAbortController().signal as unknown as AbortSignal,
     }),
-  ).rejects.toMatchObject({ code: "C22_FETCH_ABORT" });
-  expect(fetch).toHaveBeenCalledTimes(1);
+  ).resolves.toMatchObject({ status: 200 });
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 it("recognizes case-sensitive firmware binary headers before decoding and fences unsupported methods", async () => {
   const text = vi.fn(async () => "lossy");
@@ -185,31 +186,36 @@ it("a late firmware body cannot satisfy a retired request and its abort listener
   expect(remove).toHaveBeenCalledOnce();
 });
 
-it("retires its listener promptly when cancelled firmware never completes", async () => {
-  const abort = vi.fn();
-  const transport = createSdkWebTransport({
-    fetch: vi.fn(() => new Promise(() => {})) as unknown as FetchFunction,
-    Request: class {
-      constructor(readonly url: string) {}
-    } as RequestConstructor,
-    AbortController: class {
-      signal = { aborted: false, reason: null };
-      abort = abort;
-    },
-  });
-  const controller = new PortableAbortController();
-  const remove = vi.spyOn(controller.signal, "removeEventListener");
-  const pending = transport({
-    url: "https://fixture.invalid/slow",
-    method: "GET",
-    headers: {},
-    signal: controller.signal as unknown as AbortSignal,
-  });
-  controller.abort();
-  await expect(pending).rejects.toHaveProperty("name", "AbortError");
-  expect(abort).toHaveBeenCalledOnce();
-  expect(remove).toHaveBeenCalledOnce();
-}, 1000);
+it.each([undefined, null])(
+  "retires firmware with the original abort reason %s",
+  async (reason) => {
+    const abort = vi.fn();
+    const transport = createSdkWebTransport({
+      fetch: vi.fn(() => new Promise(() => {})) as unknown as FetchFunction,
+      Request: class {
+        constructor(readonly url: string) {}
+      } as RequestConstructor,
+      AbortController: class {
+        signal = { aborted: false, reason: null };
+        abort = abort;
+      },
+    });
+    const controller = new PortableAbortController();
+    const remove = vi.spyOn(controller.signal, "removeEventListener");
+    const pending = transport({
+      url: "https://fixture.invalid/slow",
+      method: "GET",
+      headers: {},
+      signal: controller.signal as unknown as AbortSignal,
+    });
+    controller.abort(reason);
+    if (reason === null) await expect(pending).rejects.toBeNull();
+    else await expect(pending).rejects.toHaveProperty("name", "AbortError");
+    expect(abort).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledOnce();
+  },
+  1000,
+);
 
 it("does not decode a late response or throw from a broken native cancellation callback", async () => {
   let finish!: (value: unknown) => void;

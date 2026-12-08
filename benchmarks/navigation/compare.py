@@ -5,11 +5,12 @@ import re
 from statistics import median
 
 from burst import read_json, trace_clean
-from catalog import offset_for, require
+from catalog import expected, offset_for, require
 from warm import measure
 
 METRICS = ("keyToRenderMs", "keyToSwapCompleteMs")
-AFTER_APPLY = ("keyToSecondApplyEndMs", "keyToPostApplyRenderMs", "keyToPostApplySwapMs")
+AFTER_APPLY = ("keyToFirstApplyMs", "firstApplyToSecondSubmitMs", "keyToSecondApplyEndMs",
+               "keyToPostApplyRenderMs", "keyToPostApplySwapMs")
 
 
 def describe(values):
@@ -41,14 +42,23 @@ def launch(path, post_apply, attributions=None):
     require(all(hardware), "missing device configuration")
     sha = replay["artifact"]["sha256"]
     require(re.fullmatch("[0-9a-f]{64}", sha), "missing artifact identity")
-    strata = {"overall": [], "scrolling": [], "nonScrolling": []}
+    strata = {"overall": [], "scrolling": [], "nonScrolling": [],
+              "stationaryShort": [], "stationaryWrapping": []}
     offset = 0
+    for step in replay["warmup"]:
+        offset = offset_for(step["to"], offset)
     for step, sample in zip(schedule, samples):
         require(all(sample[k] == step[k] for k in ("key", "from", "to")), "schedule mismatch")
         require(all(isinstance(sample[m], (int, float)) and math.isfinite(sample[m])
-                    and sample[m] >= 0 for m in metrics), "missing or invalid latency")
+                    and (m == "firstApplyToSecondSubmitMs" or sample[m] >= 0) for m in metrics), "missing or invalid latency")
         new_offset = offset_for(step["to"], offset)
-        strata["scrolling" if new_offset != offset else "nonScrolling"].append(sample)
+        if new_offset != offset:
+            strata["scrolling"].append(sample)
+        else:
+            strata["nonScrolling"].append(sample)
+            stratum = ("stationaryShort" if expected(step["to"], offset)["lines"] == 1
+                       else "stationaryWrapping")
+            strata[stratum].append(sample)
         strata["overall"].append(sample)
         offset = new_offset
     metadata = (hardware, replay["spacingMs"], replay["warmup"], schedule, summary["deviceClock"])

@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { resolve, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -102,6 +109,59 @@ test("partition retries retain shared state and only the final emitted graph", a
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("partitioning does not take a plugin's virtual module as an entry", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-partition-virtual-"));
+  try {
+    writeFileSync(
+      resolve(root, "entry.mjs"),
+      'import { big } from "virtual-big"; export const length = big.length;',
+    );
+    for (let n = 0; n < 4; n++)
+      writeFileSync(
+        resolve(root, `small-${n}.mjs`),
+        `export const data = ${JSON.stringify("s".repeat(2048))};`,
+      );
+    writeFileSync(
+      resolve(root, "entry-small.mjs"),
+      Array.from({ length: 4 }, (_, n) => `import { data as d${n} } from "./small-${n}.mjs";`).join(
+        "\n",
+      ) +
+        `\nimport { big } from "virtual-big";\nexport const length = big.length + d0.length + d1.length + d2.length + d3.length;`,
+    );
+    // The default-interop module of build/defaultInterop.mjs is one: it has a namespace, not a file.
+    const virtual = {
+      name: "virtual",
+      setup(builder) {
+        builder.onResolve({ filter: /^virtual-big$/ }, () => ({
+          path: "/big.js",
+          namespace: "roku-default-interop",
+        }));
+        builder.onLoad({ filter: /.*/, namespace: "roku-default-interop" }, () => ({
+          loader: "js",
+          contents: `export const big = ${JSON.stringify("v".repeat(6 * 1024))};`,
+        }));
+      },
+    };
+    const result = await buildRokuReactModules(
+      {
+        absWorkingDir: root,
+        entryPoints: ["entry-small.mjs"],
+        outfile: "dist/application.mjs",
+        bundle: true,
+        format: "esm",
+        plugins: [virtual],
+      },
+      { maxModuleBytes: 10 * 1024 },
+    );
+    assert.ok(Object.keys(result.metafile.outputs).length > 1);
+    assert.equal(
+      (await import(pathToFileURL(resolve(root, "dist/application.mjs")))).length,
+      6 * 1024 + 4 * 2048,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 test("bounded frontend preserves one shared module instance and the original application result", async () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-frontend-"));
   try {
@@ -151,4 +211,40 @@ test("bounded frontend preserves one shared module instance and the original app
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("partitioning finds its output when the project is reached through a symlink", async (t) => {
+  const real = mkdtempSync(resolve(tmpdir(), "rnr-partition-real-"));
+  const linkParent = mkdtempSync(resolve(tmpdir(), "rnr-partition-link-"));
+  t.after(() => {
+    rmSync(real, { recursive: true, force: true });
+    rmSync(linkParent, { recursive: true, force: true });
+  });
+  const root = resolve(linkParent, "project");
+  symlinkSync(real, root, "dir");
+  for (let n = 0; n < 40; n++)
+    writeFileSync(
+      resolve(root, `module-${n}.mjs`),
+      `export const data=${JSON.stringify(String(n).repeat(2048))};`,
+    );
+  writeFileSync(
+    resolve(root, "entry.mjs"),
+    Array.from({ length: 40 }, (_, n) => `import {data as d${n}} from './module-${n}.mjs';`).join(
+      "\n",
+    ) + `\nexport const total=[${Array.from({ length: 40 }, (_, n) => `d${n}.length`).join(",")}];`,
+  );
+  // An absolute outfile under the symlinked path, as project builds pass it.
+  const result = await buildRokuReactModules(
+    {
+      absWorkingDir: root,
+      entryPoints: ["entry.mjs"],
+      outfile: resolve(root, "dist/application.mjs"),
+      bundle: true,
+      format: "esm",
+    },
+    { maxModuleBytes: 24 * 1024 },
+  );
+  assert.ok(Object.values(result.metafile.outputs).every((file) => file.bytes <= 24 * 1024));
+  const { total } = await import(pathToFileURL(resolve(real, "dist/application.mjs")));
+  assert.equal(total.length, 40);
 });

@@ -1,5 +1,6 @@
 export declare const packageRoot: string;
 export declare const adapterModules: Readonly<Record<string, string>>;
+export declare const adapterSubpaths: Readonly<Record<string, string>>;
 export declare function resolveAdapter(specifier: string): string | null;
 export declare function resolveRuntime(subpath?: string): string;
 export declare function isRuntimeSource(path: string): boolean;
@@ -10,13 +11,23 @@ export interface RuntimeInput {
 export interface NativeComponents {
   readonly AppControl: string;
   readonly TextRaster: string;
+  readonly SystemLabelMetrics?: string;
   readonly TextRasterTask: string;
   readonly DeviceFacts: string;
   readonly DeviceFactsTask: string;
+  readonly SecureTextSocketTask: string;
+  readonly Audio: string;
+  readonly AnimatedImage: string;
+  readonly BitmapLabel?: string;
 }
 export declare const nativeComponents: NativeComponents;
-export declare function prepareNativeComponents(generatedDirectory: string): {
+export declare function prepareNativeComponents(
+  generatedDirectory: string,
+  options?: { bitmapLabels?: boolean },
+): {
   components: NativeComponents;
   files: RuntimeInput[];
 };
 export declare function runtimeInputs(): RuntimeInput[];
+/** The `MAJOR.MINOR` of the React Native release the registry pins for `react-native`. */
+export declare function packagedReactNativeMinor(): string;

@@ -1,0 +1,23 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "rich-layout": {
+      "description": "Observe the panel resize, its text limit, insertion, and callback-only replacement",
+      "start": "layout:next",
+      "startTimeoutMs": 12000,
+      "steps": [
+        { "wait": 500, "expect": "layout:next", "screenshot": "initial" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "wider" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "one-line" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "child" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "callback-only" },
+        { "key": "Select", "expect": "layout:next" },
+        { "wait": 500, "expect": "layout:next", "screenshot": "same-pixel-width" }
+      ]
+    }
+  }
+}

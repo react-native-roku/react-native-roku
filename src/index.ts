@@ -1,9 +1,8 @@
-export { createSceneRoot } from "./renderer/SceneRoot";
-export { createNativeRoot } from "./react-native/createNativeRoot";
+export { createNativeRoot, createSceneRoot } from "./react-native/nativeRootEngine";
 export { NativeInput } from "./react-native/NativeInput";
 export { NativeSystemState } from "./react-native/NativeSystemState";
 export type { NativeRemoteEvent, NativeRemoteKey, TVEvent } from "./react-native/NativeInput";
-export type { NativeRootOptions } from "./react-native/createNativeRoot";
+export type { NativeRootOptions } from "./react-native/nativeRoot.types";
 export type { LayoutStyle, LayoutRect } from "./layout/flexLayout";
 export type { TextMetricProvider, TextMetrics } from "./layout/textLayout";
 export type {

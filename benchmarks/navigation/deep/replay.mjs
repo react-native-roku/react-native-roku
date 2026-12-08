@@ -59,8 +59,10 @@ export function verify(sample, id) {
     assert.match(card.poster, /^pkg:\/images\/asset-/);
     const long = card.id % 7 === 2;
     assert.deepEqual(card.titleBounds, [12, 105, 342, long ? 58 : 29]);
+    // Like React Native, the last visible line is cut to fit before the
+    // ellipsis, even inside a word.
     if (long)
-      assert.equal(card.title, "A field guide to the mountain&#10;passes, alpine lakes, and …");
+      assert.equal(card.title, "A field guide to the mountain&#10;passes, alpine lakes, and win…");
     else assert.equal(card.title, "Mountain route " + (card.id + 1));
     assert.equal(
       card.paint,

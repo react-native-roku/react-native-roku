@@ -1,0 +1,539 @@
+{
+  "components": [
+    "ActivityIndicator",
+    "Button",
+    "FlatList",
+    "Image",
+    "ImageBackground",
+    "KeyboardAvoidingView",
+    "Modal",
+    "Pressable",
+    "SafeAreaView",
+    "ScrollView",
+    "SectionList",
+    "Switch",
+    "TVFocusGuideView",
+    "TVTextScrollView",
+    "Text",
+    "TextInput",
+    "TouchableHighlight",
+    "TouchableOpacity",
+    "TouchableWithoutFeedback",
+    "View",
+    "VirtualizedList"
+  ],
+  "callbacks": [
+    "onAccessibilityAction",
+    "onAccessibilityEscape",
+    "onAccessibilityTap",
+    "onClick",
+    "onClickCapture",
+    "onGotPointerCapture",
+    "onGotPointerCaptureCapture",
+    "onHoverIn",
+    "onHoverOut",
+    "onKeyDown",
+    "onKeyDownCapture",
+    "onKeyUp",
+    "onKeyUpCapture",
+    "onLostPointerCapture",
+    "onLostPointerCaptureCapture",
+    "onMagicTap",
+    "onMouseEnter",
+    "onMouseLeave",
+    "onMoveShouldSetResponder",
+    "onMoveShouldSetResponderCapture",
+    "onPointerCancel",
+    "onPointerCancelCapture",
+    "onPointerDown",
+    "onPointerDownCapture",
+    "onPointerEnter",
+    "onPointerEnterCapture",
+    "onPointerLeave",
+    "onPointerLeaveCapture",
+    "onPointerMove",
+    "onPointerMoveCapture",
+    "onPointerOut",
+    "onPointerOutCapture",
+    "onPointerOver",
+    "onPointerOverCapture",
+    "onPointerUp",
+    "onPointerUpCapture",
+    "onPressMove",
+    "onResponderEnd",
+    "onResponderGrant",
+    "onResponderMove",
+    "onResponderReject",
+    "onResponderRelease",
+    "onResponderStart",
+    "onResponderTerminate",
+    "onResponderTerminationRequest",
+    "onStartShouldSetResponder",
+    "onStartShouldSetResponderCapture",
+    "onTouchCancel",
+    "onTouchCancelCapture",
+    "onTouchEnd",
+    "onTouchEndCapture",
+    "onTouchMove",
+    "onTouchMoveCapture",
+    "onTouchStart",
+    "onTouchStartCapture"
+  ],
+  "settings": {
+    "accessibilityIgnoresInvertColors": true,
+    "accessibilityLanguage": "fr-FR",
+    "accessibilityLargeContentTitle": "Preview",
+    "accessibilityRespondsToUserInteraction": true,
+    "accessibilityShowsLargeContentViewer": true,
+    "accessibilityActions": [
+      {
+        "name": "activate",
+        "label": "Example"
+      }
+    ],
+    "nativeBackgroundAndroid": {
+      "type": "ThemeAttrAndroid",
+      "attribute": "selectableItemBackground"
+    },
+    "nativeForegroundAndroid": {
+      "type": "RippleAndroid",
+      "color": 123,
+      "borderless": true
+    },
+    "needsOffscreenAlphaCompositing": true,
+    "renderToHardwareTextureAndroid": true,
+    "shouldRasterizeIOS": true,
+    "tvParallaxProperties": {
+      "enabled": true,
+      "magnification": 1.2
+    },
+    "screenReaderFocusable": true,
+    "scrollSnapAlign": "end",
+    "scrollSnapOffset": 15,
+    "collapsableChildren": false,
+    "experimental_accessibilityOrder": ["control"],
+    "nextFocusForward": 44,
+    "hitSlop": {
+      "top": 20,
+      "right": 15,
+      "bottom": 10,
+      "left": 5
+    }
+  },
+  "groups": [
+    {
+      "components": [
+        "ActivityIndicator",
+        "Button",
+        "FlatList",
+        "Image",
+        "ImageBackground",
+        "KeyboardAvoidingView",
+        "Modal",
+        "Pressable",
+        "SafeAreaView",
+        "ScrollView",
+        "SectionList",
+        "Switch",
+        "TVFocusGuideView",
+        "TVTextScrollView",
+        "Text",
+        "TextInput",
+        "TouchableHighlight",
+        "TouchableOpacity",
+        "TouchableWithoutFeedback",
+        "View",
+        "VirtualizedList"
+      ],
+      "settings": {
+        "tvFocusable": true,
+        "tabIndex": -1,
+        "id": "platform-id"
+      },
+      "callbacks": []
+    },
+    {
+      "components": [
+        "View",
+        "Image",
+        "ImageBackground",
+        "ScrollView",
+        "FlatList",
+        "VirtualizedList",
+        "SectionList",
+        "ActivityIndicator",
+        "KeyboardAvoidingView",
+        "SafeAreaView"
+      ],
+      "settings": {
+        "hasTVPreferredFocus": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": [
+        "ActivityIndicator",
+        "Button",
+        "Image",
+        "ImageBackground",
+        "KeyboardAvoidingView",
+        "Modal",
+        "Pressable",
+        "SafeAreaView",
+        "ScrollView",
+        "SectionList",
+        "Switch",
+        "TVFocusGuideView",
+        "TVTextScrollView",
+        "Text",
+        "TextInput",
+        "TouchableHighlight",
+        "TouchableOpacity",
+        "TouchableWithoutFeedback",
+        "View",
+        "VirtualizedList"
+      ],
+      "settings": {
+        "collapsable": false
+      },
+      "callbacks": []
+    },
+    {
+      "components": [
+        "View",
+        "Text",
+        "Image",
+        "Pressable",
+        "ScrollView",
+        "ActivityIndicator",
+        "KeyboardAvoidingView",
+        "ImageBackground",
+        "SafeAreaView"
+      ],
+      "settings": {
+        "removeClippedSubviews": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": [
+        "View",
+        "Image",
+        "ScrollView",
+        "FlatList",
+        "VirtualizedList",
+        "SectionList",
+        "ActivityIndicator",
+        "SafeAreaView",
+        "KeyboardAvoidingView"
+      ],
+      "settings": {},
+      "callbacks": ["onPressIn", "onPressOut"]
+    },
+    {
+      "components": [
+        "ScrollView",
+        "FlatList",
+        "VirtualizedList",
+        "SectionList",
+        "TVTextScrollView"
+      ],
+      "settings": {
+        "alwaysBounceHorizontal": true,
+        "alwaysBounceVertical": true,
+        "automaticallyAdjustKeyboardInsets": true,
+        "bounces": true,
+        "bouncesZoom": true,
+        "centerContent": true,
+        "directionalLockEnabled": true,
+        "disableIntervalMomentum": true,
+        "disableScrollViewPanResponder": true,
+        "invertStickyHeaders": true,
+        "nestedScrollEnabled": true,
+        "pagingEnabled": true,
+        "persistentScrollbar": true,
+        "pinchGestureEnabled": true,
+        "scrollToOverflowEnabled": true,
+        "showsScrollIndex": true,
+        "stickyHeaderHiddenOnScroll": true,
+        "experimental_endDraggingSensitivityMultiplier": 2,
+        "zoomScale": 1.5,
+        "minimumZoomScale": 0.5,
+        "maximumZoomScale": 3,
+        "fadingEdgeLength": 12,
+        "snapToInterval": 28,
+        "snapToItemPadding": 4,
+        "canCancelContentTouches": false,
+        "automaticallyAdjustContentInsets": false,
+        "automaticallyAdjustsScrollIndicatorInsets": false,
+        "scrollAnimationEnabled": false,
+        "scrollsChildToFocus": false,
+        "scrollsToTop": false,
+        "contentInset": {
+          "top": 7,
+          "bottom": 9,
+          "left": 3,
+          "right": 11
+        },
+        "contentInsetAdjustmentBehavior": "always",
+        "decelerationRate": "fast",
+        "endFillColor": "#123456",
+        "indicatorStyle": "white",
+        "keyboardDismissMode": "on-drag",
+        "keyboardShouldPersistTaps": "always",
+        "overScrollMode": "never",
+        "scrollIndicatorInsets": {
+          "top": 5,
+          "bottom": 6,
+          "left": 7,
+          "right": 8
+        },
+        "scrollPerfTag": "review",
+        "snapToAlignment": "center",
+        "snapToOffsets": [30, 45],
+        "stickyHeaderIndices": [0]
+      },
+      "callbacks": [
+        "StickyHeaderComponent",
+        "onKeyboardDidHide",
+        "onKeyboardDidShow",
+        "onKeyboardWillHide",
+        "onKeyboardWillShow",
+        "onMomentumScrollBegin",
+        "onMomentumScrollEnd",
+        "onScrollBeginDrag",
+        "onScrollEndDrag",
+        "onScrollToTop",
+        "innerViewRef",
+        "scrollViewRef"
+      ]
+    },
+    {
+      "components": ["ScrollView", "FlatList", "VirtualizedList", "SectionList"],
+      "settings": {
+        "snapToStart": false,
+        "snapToEnd": false
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["FlatList", "VirtualizedList", "SectionList"],
+      "settings": {
+        "disableVirtualization": true,
+        "debug": true,
+        "progressViewOffset": 12,
+        "additionalRenderRegions": [
+          {
+            "first": 0,
+            "last": 0
+          }
+        ]
+      },
+      "callbacks": ["CellRendererComponent", "ListItemComponent"]
+    },
+    {
+      "components": ["Text", "TextInput"],
+      "settings": {
+        "maxFontSizeMultiplier": 1.25,
+        "lineBreakStrategyIOS": "standard",
+        "textBreakStrategy": "balanced",
+        "selectionColor": "magenta"
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["Text"],
+      "settings": {
+        "selectable": true,
+        "adjustsFontSizeToFit": true,
+        "suppressHighlighting": true,
+        "minimumFontScale": 0.6,
+        "dynamicTypeRamp": "headline",
+        "android_hyphenationFrequency": "full",
+        "dataDetectorType": "link"
+      },
+      "callbacks": ["onTextLayout"]
+    },
+    {
+      "components": [
+        "ActivityIndicator",
+        "Button",
+        "FlatList",
+        "Image",
+        "ImageBackground",
+        "KeyboardAvoidingView",
+        "Modal",
+        "Pressable",
+        "SafeAreaView",
+        "ScrollView",
+        "SectionList",
+        "Switch",
+        "TVFocusGuideView",
+        "TVTextScrollView",
+        "Text",
+        "TextInput",
+        "TouchableHighlight",
+        "TouchableOpacity",
+        "TouchableWithoutFeedback",
+        "View",
+        "VirtualizedList"
+      ],
+      "settings": {
+        "pressRetentionOffset": {
+          "top": 15,
+          "left": 16,
+          "bottom": 17,
+          "right": 19
+        }
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["Pressable"],
+      "settings": {
+        "android_disableSound": true,
+        "blockNativeResponder": true,
+        "testOnly_pressed": true,
+        "delayHoverIn": 230,
+        "delayHoverOut": 130,
+        "unstable_pressDelay": 90,
+        "cancelable": false,
+        "android_ripple": {
+          "color": "#123456",
+          "radius": 15
+        }
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["Image", "ImageBackground"],
+      "settings": {
+        "capInsets": {
+          "top": 5,
+          "right": 6,
+          "bottom": 3,
+          "left": 4
+        },
+        "internal_analyticTag": "proof"
+      },
+      "callbacks": ["onPartialLoad"]
+    },
+    {
+      "components": ["Modal"],
+      "settings": {
+        "allowSwipeDismissal": true,
+        "hardwareAccelerated": true,
+        "navigationBarTranslucent": true,
+        "statusBarTranslucent": true,
+        "supportedOrientations": ["landscape"],
+        "presentationStyle": "pageSheet"
+      },
+      "callbacks": ["onOrientationChange", "modalRef"]
+    },
+    {
+      "components": ["TextInput"],
+      "settings": {
+        "caretHidden": true,
+        "clearTextOnFocus": true,
+        "contextMenuHidden": true,
+        "disableFullscreenUI": true,
+        "disableKeyboardShortcuts": true,
+        "enablesReturnKeyAutomatically": true,
+        "selectTextOnFocus": true,
+        "smartInsertDelete": true,
+        "inlineImagePadding": 6,
+        "autoCapitalize": "characters",
+        "autoComplete": "postal-code",
+        "autoCorrect": false,
+        "clearButtonMode": "always",
+        "cursorColor": "magenta",
+        "dataDetectorTypes": "link",
+        "experimental_acceptDragAndDropTypes": ["text/plain"],
+        "importantForAutofill": "yes",
+        "inlineImageLeft": "asset",
+        "inputAccessoryViewButtonLabel": "Accept",
+        "inputAccessoryViewID": "extra",
+        "keyboardAppearance": "dark",
+        "lineBreakModeIOS": "middle",
+        "passwordRules": "minlength: 12;",
+        "returnKeyLabel": "Proceed",
+        "selectionHandleColor": "magenta",
+        "spellCheck": false,
+        "textContentType": "postalCode",
+        "underlineColorAndroid": "magenta"
+      },
+      "callbacks": []
+    },
+    {
+      "components": [
+        "ScrollView",
+        "FlatList",
+        "SectionList",
+        "VirtualizedList",
+        "TVTextScrollView"
+      ],
+      "settings": {
+        "contentOffset": {
+          "x": 20,
+          "y": 30
+        }
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["ScrollView"],
+      "settings": {
+        "maintainVisibleContentPosition": {
+          "minIndexForVisible": 1
+        }
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["FlatList"],
+      "settings": {
+        "collapsable": false,
+        "strictMode": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["TouchableHighlight", "TouchableOpacity", "TouchableWithoutFeedback"],
+      "settings": {
+        "delayPressIn": 101,
+        "delayPressOut": 111,
+        "rejectResponderTermination": true,
+        "touchSoundDisabled": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["TouchableOpacity"],
+      "settings": {},
+      "callbacks": ["hostRef"]
+    },
+    {
+      "components": ["TouchableHighlight"],
+      "settings": {
+        "testOnly_pressed": true
+      },
+      "callbacks": []
+    },
+    {
+      "components": ["TVFocusGuideView"],
+      "settings": {
+        "hasTVPreferredFocus": true,
+        "isTVSelectable": true,
+        "removeClippedSubviews": true
+      },
+      "callbacks": ["onPressIn", "onPressOut"]
+    },
+    {
+      "components": ["VirtualizedList", "SectionList"],
+      "settings": {
+        "refreshing": true
+      },
+      "callbacks": ["onRefresh"]
+    }
+  ]
+}

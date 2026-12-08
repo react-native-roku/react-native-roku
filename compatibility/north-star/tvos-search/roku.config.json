@@ -1,0 +1,6 @@
+{
+  "name": "TvosSearch",
+  "displayName": "Expo tvOS Search Demo",
+  "entry": "expo-router/entry",
+  "labFocus": "native"
+}

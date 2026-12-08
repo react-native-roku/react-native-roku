@@ -1,0 +1,423 @@
+{
+  "unmarkedSameBuild": {
+    "pairs": [
+      {
+        "workload": "shelf",
+        "renderer": "retained",
+        "zipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+        "launches": [
+          {
+            "launch": "h4-noise-shelf-01-retained",
+            "statisticsMs": {
+              "n": 30,
+              "median": 28.5720925,
+              "p95": 35.939963,
+              "worst": 36.554482
+            },
+            "individualMovesMs": [
+              26.549519, 28.77863, 32.198667, 32.723593, 36.554482, 19.606333, 31.401925, 27.752704,
+              28.461111, 21.341444, 35.939963, 28.930963, 31.590037, 29.142926, 25.716481,
+              32.573074, 30.53563, 26.398926, 26.194185, 28.742481, 19.346741, 27.455444, 26.714185,
+              25.937704, 33.915926, 27.698888, 21.412889, 28.683074, 31.390334, 19.489852
+            ]
+          },
+          {
+            "launch": "h4-noise-shelf-02-retained",
+            "statisticsMs": {
+              "n": 30,
+              "median": 28.947574,
+              "p95": 38.340445,
+              "worst": 39.151037
+            },
+            "individualMovesMs": [
+              26.563667, 34.130963, 31.133852, 26.364926, 30.648592, 25.274703, 39.151037, 20.604,
+              28.995407, 24.658593, 31.644296, 28.800741, 28.296111, 23.613777, 29.892186,
+              38.340445, 29.144259, 36.596222, 30.811963, 20.494185, 18.882185, 30.26237, 33.806592,
+              28.913666, 32.841148, 20.194334, 28.981482, 27.677666, 28.736778, 25.948518
+            ]
+          }
+        ],
+        "matchedAbsoluteMedianMs": 4.456722499999998,
+        "launchP95AbsoluteDifferenceMs": 2.400482000000004
+      },
+      {
+        "workload": "shelf",
+        "renderer": "direction",
+        "zipSha256": "5b4e2bea93939880210627134bd63facdee67297ae696a797bf05963a4be115a",
+        "launches": [
+          {
+            "launch": "h4-noise-shelf-03-direction",
+            "statisticsMs": {
+              "n": 30,
+              "median": 29.843648,
+              "p95": 38.251963,
+              "worst": 38.850111
+            },
+            "individualMovesMs": [
+              26.387593, 37.298593, 31.073074, 35.14237, 30.602, 27.773111, 35.037889, 31.098445,
+              29.195629, 20.146926, 31.839778, 38.850111, 28.970074, 28.909148, 38.251963, 37.282,
+              34.211037, 38.204111, 26.012111, 28.283408, 19.449666, 20.806, 30.375333, 27.643371,
+              34.17126, 20.535556, 29.311963, 25.232148, 31.022926, 27.645445
+            ]
+          },
+          {
+            "launch": "h4-noise-shelf-04-direction",
+            "statisticsMs": {
+              "n": 30,
+              "median": 29.4955925,
+              "p95": 34.672629,
+              "worst": 37.580592
+            },
+            "individualMovesMs": [
+              33.576408, 26.376592, 30.885259, 33.409111, 34.028222, 20.482592, 32.550074,
+              20.150148, 29.007, 26.032186, 34.672629, 27.727445, 31.150519, 25.685815, 29.738667,
+              31.758889, 28.642851, 30.898074, 33.967704, 19.904334, 22.207444, 20.770778,
+              37.580592, 32.829703, 32.729148, 27.999852, 29.252518, 28.123407, 31.023926, 23.228445
+            ]
+          }
+        ],
+        "matchedAbsoluteMedianMs": 4.801666000000001,
+        "launchP95AbsoluteDifferenceMs": 3.579334000000003
+      },
+      {
+        "workload": "holdout",
+        "renderer": "direction",
+        "zipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+        "launches": [
+          {
+            "launch": "h4-noise-holdout-01-direction",
+            "statisticsMs": {
+              "n": 7,
+              "median": 28.955852,
+              "p95": 51.773815,
+              "worst": 51.773815
+            },
+            "individualMovesMs": [
+              51.773815, 28.955852, 34.137148, 24.752259, 27.173778, 28.009519, 31.966963
+            ]
+          },
+          {
+            "launch": "h4-noise-holdout-02-direction",
+            "statisticsMs": {
+              "n": 7,
+              "median": 32.033556,
+              "p95": 43.335259,
+              "worst": 43.335259
+            },
+            "individualMovesMs": [
+              43.335259, 28.229222, 34.699148, 32.666704, 31.330963, 27.332703, 32.033556
+            ]
+          }
+        ],
+        "matchedAbsoluteMedianMs": 0.7266300000000001,
+        "launchP95AbsoluteDifferenceMs": 8.438555999999998
+      },
+      {
+        "workload": "holdout",
+        "renderer": "retained",
+        "zipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "launches": [
+          {
+            "launch": "h4-noise-holdout-03-retained",
+            "statisticsMs": {
+              "n": 7,
+              "median": 31.857333,
+              "p95": 55.757889,
+              "worst": 55.757889
+            },
+            "individualMovesMs": [
+              55.757889, 32.729852, 36.393074, 31.857333, 30.587148, 28.26537, 31.379889
+            ]
+          },
+          {
+            "launch": "h4-noise-holdout-04-retained",
+            "statisticsMs": {
+              "n": 7,
+              "median": 30.780444,
+              "p95": 56.750481,
+              "worst": 56.750481
+            },
+            "individualMovesMs": [
+              56.750481, 29.283704, 24.053778, 31.809518, 30.780444, 27.515222, 32.293852
+            ]
+          }
+        ],
+        "matchedAbsoluteMedianMs": 0.9139630000000025,
+        "launchP95AbsoluteDifferenceMs": 0.9925920000000019
+      }
+    ],
+    "raceEndpointsReused": false,
+    "firstVisibleHighlight": "UNMEASURED"
+  },
+  "retainedFiberBudget": {
+    "launches": [
+      {
+        "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "markedZipSha256": "46d0b15e532f395532f26c78974ce25bdc52df1275349a7704dad017807d0301",
+        "moves": [
+          {
+            "destination": "route-2",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 14.31537,
+              "renderWithHooks": 10.69,
+              "componentBodies": 10.414,
+              "childReconciliation": 1.561,
+              "fiberCompletion": 0.634,
+              "hookWrapperOutsideComponent": 0.2759999999999998
+            }
+          },
+          {
+            "destination": "route-3",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 18.685963,
+              "renderWithHooks": 14.232,
+              "componentBodies": 13.86,
+              "childReconciliation": 1.682,
+              "fiberCompletion": 0.842,
+              "hookWrapperOutsideComponent": 0.3719999999999999
+            }
+          },
+          {
+            "destination": "route-4",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 19.09,
+              "renderWithHooks": 12.42,
+              "componentBodies": 12.019,
+              "childReconciliation": 1.838,
+              "fiberCompletion": 0.832,
+              "hookWrapperOutsideComponent": 0.4009999999999998
+            }
+          },
+          {
+            "destination": "route-5",
+            "calls": {
+              "renderWithHooks": 41,
+              "componentBodies": 41,
+              "childReconciliation": 79,
+              "fiberCompletion": 90
+            },
+            "elapsedMs": {
+              "synchronousRender": 15.077556,
+              "renderWithHooks": 11.192,
+              "componentBodies": 8.957,
+              "childReconciliation": 1.596,
+              "fiberCompletion": 0.721,
+              "hookWrapperOutsideComponent": 2.2349999999999994
+            }
+          },
+          {
+            "destination": "route-6",
+            "calls": {
+              "renderWithHooks": 45,
+              "componentBodies": 45,
+              "childReconciliation": 87,
+              "fiberCompletion": 99
+            },
+            "elapsedMs": {
+              "synchronousRender": 16.087037,
+              "renderWithHooks": 9.899,
+              "componentBodies": 9.562,
+              "childReconciliation": 3.554,
+              "fiberCompletion": 0.783,
+              "hookWrapperOutsideComponent": 0.33699999999999974
+            }
+          },
+          {
+            "destination": "route-7",
+            "calls": {
+              "renderWithHooks": 49,
+              "componentBodies": 49,
+              "childReconciliation": 95,
+              "fiberCompletion": 108
+            },
+            "elapsedMs": {
+              "synchronousRender": 16.624778,
+              "renderWithHooks": 11.686,
+              "componentBodies": 11.273,
+              "childReconciliation": 2.034,
+              "fiberCompletion": 0.951,
+              "hookWrapperOutsideComponent": 0.41300000000000026
+            }
+          },
+          {
+            "destination": "route-8",
+            "calls": {
+              "renderWithHooks": 53,
+              "componentBodies": 53,
+              "childReconciliation": 103,
+              "fiberCompletion": 117
+            },
+            "elapsedMs": {
+              "synchronousRender": 18.530593,
+              "renderWithHooks": 13.582,
+              "componentBodies": 13.185,
+              "childReconciliation": 2.025,
+              "fiberCompletion": 0.936,
+              "hookWrapperOutsideComponent": 0.39700000000000024
+            }
+          }
+        ],
+        "laterMedianMs": {
+          "synchronousRender": 17.5776855,
+          "renderWithHooks": 12.053,
+          "componentBodies": 11.646,
+          "childReconciliation": 1.9315,
+          "fiberCompletion": 0.837,
+          "hookWrapperOutsideComponent": 0.399
+        }
+      },
+      {
+        "exactZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "markedZipSha256": "46d0b15e532f395532f26c78974ce25bdc52df1275349a7704dad017807d0301",
+        "moves": [
+          {
+            "destination": "route-2",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 14.214889,
+              "renderWithHooks": 10.559,
+              "componentBodies": 10.285,
+              "childReconciliation": 1.562,
+              "fiberCompletion": 0.666,
+              "hookWrapperOutsideComponent": 0.27399999999999913
+            }
+          },
+          {
+            "destination": "route-3",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 13.761704,
+              "renderWithHooks": 10.401,
+              "componentBodies": 10.123,
+              "childReconciliation": 1.316,
+              "fiberCompletion": 0.646,
+              "hookWrapperOutsideComponent": 0.27800000000000047
+            }
+          },
+          {
+            "destination": "route-4",
+            "calls": {
+              "renderWithHooks": 37,
+              "componentBodies": 37,
+              "childReconciliation": 71,
+              "fiberCompletion": 81
+            },
+            "elapsedMs": {
+              "synchronousRender": 22.575889,
+              "renderWithHooks": 14.699,
+              "componentBodies": 14.252,
+              "childReconciliation": 4.606,
+              "fiberCompletion": 0.959,
+              "hookWrapperOutsideComponent": 0.4469999999999992
+            }
+          },
+          {
+            "destination": "route-5",
+            "calls": {
+              "renderWithHooks": 41,
+              "componentBodies": 41,
+              "childReconciliation": 79,
+              "fiberCompletion": 90
+            },
+            "elapsedMs": {
+              "synchronousRender": 20.851148,
+              "renderWithHooks": 13.102,
+              "componentBodies": 12.684,
+              "childReconciliation": 2.117,
+              "fiberCompletion": 0.9,
+              "hookWrapperOutsideComponent": 0.41800000000000104
+            }
+          },
+          {
+            "destination": "route-6",
+            "calls": {
+              "renderWithHooks": 45,
+              "componentBodies": 45,
+              "childReconciliation": 87,
+              "fiberCompletion": 99
+            },
+            "elapsedMs": {
+              "synchronousRender": 24.061518,
+              "renderWithHooks": 15.131,
+              "componentBodies": 14.63,
+              "childReconciliation": 5.258,
+              "fiberCompletion": 1.161,
+              "hookWrapperOutsideComponent": 0.5009999999999994
+            }
+          },
+          {
+            "destination": "route-7",
+            "calls": {
+              "renderWithHooks": 49,
+              "componentBodies": 49,
+              "childReconciliation": 95,
+              "fiberCompletion": 108
+            },
+            "elapsedMs": {
+              "synchronousRender": 22.222852,
+              "renderWithHooks": 15.405,
+              "componentBodies": 14.89,
+              "childReconciliation": 2.513,
+              "fiberCompletion": 1.089,
+              "hookWrapperOutsideComponent": 0.5149999999999988
+            }
+          },
+          {
+            "destination": "route-8",
+            "calls": {
+              "renderWithHooks": 53,
+              "componentBodies": 53,
+              "childReconciliation": 103,
+              "fiberCompletion": 117
+            },
+            "elapsedMs": {
+              "synchronousRender": 23.961408,
+              "renderWithHooks": 17.057,
+              "componentBodies": 16.558,
+              "childReconciliation": 3.268,
+              "fiberCompletion": 1.088,
+              "hookWrapperOutsideComponent": 0.4989999999999988
+            }
+          }
+        ],
+        "laterMedianMs": {
+          "synchronousRender": 22.3993705,
+          "renderWithHooks": 14.915,
+          "componentBodies": 14.441,
+          "childReconciliation": 2.8905,
+          "fiberCompletion": 1.0235,
+          "hookWrapperOutsideComponent": 0.472999999999999
+        }
+      }
+    ],
+    "timingCohort": "separately marked retained diagnostics"
+  }
+}

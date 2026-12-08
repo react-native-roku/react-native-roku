@@ -10,6 +10,7 @@ from burst import score
 from compare import compare
 from solid_report import markdown, scorecard
 from warm import measure
+from holdout_startup import measure_startup
 from holdout_timing import measure_holdout
 
 HERE = Path(__file__).resolve().parent
@@ -26,7 +27,7 @@ def extract(args, path, scenario):
     if scenario in ("warm", "warm-fields"):
         queries.append((SHELF / "timeline.sql", "timeline.csv"))
     queries.append((HERE / "attribution.sql", "attribution.csv"))
-    if scenario.startswith("deep-"):
+    if scenario.startswith("deep-") or scenario == "holdout-startup":
         queries.append((HERE / "deep/transport.sql", "transport.csv"))
     for query, name in queries:
         data = subprocess.check_output([args.processor, "-q", str(query),
@@ -63,11 +64,11 @@ def main():
     holdout.add_argument("--marked", action="store_true")
     holdout.add_argument("--attribution", type=Path, help="matched marked timing JSON")
     process = commands.add_parser("extract", help="export CSVs from a saved trace into its directory")
-    process.add_argument("scenario", choices=("burst", "warm", "warm-fields", "holdout", "holdout-fields") + DEEP)
+    process.add_argument("scenario", choices=("burst", "warm", "warm-fields", "holdout", "holdout-fields", "holdout-startup") + DEEP)
     process.add_argument("run", type=Path)
     process.add_argument("--processor", required=True)
     live = commands.add_parser("device", help="run a journey on an already-installed fixture")
-    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "cold", "catalog-cold", "recovery", "images", "settings", "settings-storage", "clipping") + DEEP)
+    live.add_argument("scenario", choices=("warm", "warm-fields", "reversal", "scrolling", "held", "catalog", "holdout", "holdout-timing", "holdout-fields", "holdout-startup", "cold", "catalog-cold", "recovery", "images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "stack", "stack-soak", "clipping") + DEEP)
     live.add_argument("renderer", choices=("react", "solid"))
     live.add_argument("zip", type=Path)
     live.add_argument("receipt", type=Path)
@@ -81,7 +82,11 @@ def main():
         test_env = dict(os.environ)
         test_env.pop("ROKU_SHELF_WORKLOAD", None)
         subprocess.run(["node", "--test", str(HERE / "tests/device.test.mjs"),
-                        str(SHELF / "score.test.mjs"), str(SHELF / "burst.test.mjs")], env=test_env, check=True)
+                        str(SHELF / "score.test.mjs"), str(SHELF / "burst.test.mjs"),
+                        str(HERE.parent / "media/video-journey.test.mjs"),
+                        str(HERE.parent / "startup.test.mjs"),
+                        str(HERE.parent / "largeApp.test.mjs"),
+                        str(HERE.parent / "tourPixels.test.mjs")], env=test_env, check=True)
         return 0
     if args.command == "rescore":
         results = [score(p) for p in args.runs]
@@ -109,7 +114,7 @@ def main():
     paths = [str(p.resolve()) for p in (args.zip, args.receipt, args.output)]
     if args.rounds is not None and (args.scenario != "catalog" or not 1 <= args.rounds <= 2000):
         parser.error("--rounds applies to catalog and must be between 1 and 2000")
-    if args.scenario in ("images", "settings", "settings-storage", "clipping"):
+    if args.scenario in ("images", "settings", "settings-storage", "settings-typing", "dense", "adapters", "large", "stack", "stack-soak", "clipping"):
         if args.renderer != "react":
             parser.error("the public fixture requires React")
         if args.scenario == "clipping":
@@ -148,9 +153,17 @@ def main():
         return captured.returncode or result.returncode
     if captured.returncode:
         return captured.returncode
-    if trace_scenario.startswith("holdout"):
-        with (args.output / "holdout-timing.json").open("x") as output:
-            json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields"), output, indent=2)
+    if trace_scenario == "holdout-startup":
+        diagnostic = measure_startup(args.output)
+        with (args.output / "startup-timing.json").open("x") as output:
+            json.dump(diagnostic, output, indent=2)
+    elif trace_scenario.startswith("holdout"):
+        delay = env.get("ROKU_HOLDOUT_DIAGNOSTIC_DOWN_MS")
+        diagnostic = int(delay) if delay and args.scenario == "holdout-timing" else None
+        name = "holdout-spacing.json" if diagnostic is not None else "holdout-timing.json"
+        with (args.output / name).open("x") as output:
+            json.dump(measure_holdout(args.output, trace_scenario == "holdout-fields",
+                                      diagnostic_delay=diagnostic), output, indent=2)
     if burst:
         result = score(args.output)
         print(json.dumps(result, indent=2))

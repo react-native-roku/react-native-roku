@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="RNRTestChannelStore" extends="Task">
+  <interface>
+    <field id="request" type="string" />
+    <field id="reply" type="string" alwaysNotify="true" />
+  </interface>
+  <children><ChannelStore id="store" fakeServer="true" /></children>
+  <script type="text/brightscript" uri="RNRTestChannelStore.brs" />
+</component>

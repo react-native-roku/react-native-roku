@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="RNRAppControl" extends="Group" focusable="false">
   <interface>
+    <field id="bitmapLabelPresentation" type="assocarray" onChange="onBitmapLabelPresentation" alwaysNotify="true" />
     <field id="focusSampleTarget" type="node" />
     <field id="focusSamplePrevious" type="node" />
     <field id="focusSampleTicket" type="integer" onChange="onFocusSample" />

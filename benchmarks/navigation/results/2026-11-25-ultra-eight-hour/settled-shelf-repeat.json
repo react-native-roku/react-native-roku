@@ -1,0 +1,12 @@
+{
+  "controlZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+  "candidateZipSha256": "7642387f5aec3f990a08989770a300115a847d702d6ac70432454fc7d69931fb",
+  "controlImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+  "candidateImageSha256": "439e1eba82d50c916687b8adb1f0a1d178612c09dba742bbca1e369c03ab62c8",
+  "width": 1920,
+  "height": 1080,
+  "pixelDifferences": 0,
+  "maximumChannelDifference": 0,
+  "meanAbsoluteChannelDifference": 0,
+  "firstVisibleHighlight": "UNMEASURED"
+}

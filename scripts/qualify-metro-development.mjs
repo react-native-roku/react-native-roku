@@ -6,9 +6,9 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 
-await ensureQualificationStorage({ projectRoot: packageRoot });
+prepareQualificationRun({ projectRoot: packageRoot, label: "metro-development" });
 
 // Keep one browser journey owner. This lane supplies a real freshly installed
 // Metro app and its actual public CLI SDK proof to qualify-development.mjs.

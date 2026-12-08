@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import {
   createRokuDeviceClient,
   parseMediaPlayer,
@@ -50,17 +51,24 @@ test("device evidence parses native observations without retaining stream URLs o
     { state: "play", error: "false", positionSeconds: 2, durationSeconds: 30 },
   );
   assert.equal(parseActiveApp('<active-app><app id="dev">Fixture</app></active-app>').id, "dev");
-  assert.equal(
-    JSON.stringify(
-      parseDeviceFacts(
-        "<device-info><model-number>4850X</model-number><serial-number>private</serial-number></device-info>",
-      ),
-    ).includes("private"),
-    false,
+  assert.deepEqual(
+    parseDeviceFacts(
+      "<device-info><model-number>4850X</model-number><model-name>Ultra</model-name>" +
+        "<software-version>16.0.4</software-version><software-build>853</software-build>" +
+        "<developer-enabled>true</developer-enabled><serial-number>private</serial-number></device-info>",
+    ),
+    {
+      model: "4850X",
+      modelName: "Ultra",
+      firmware: "16.0.4",
+      firmwareBuild: "853",
+      developerEnabled: "true",
+    },
   );
 });
 test("device transport authenticates installer screenshots, refuses redirects and validates the sideloaded app", async () => {
   let authorized = 0;
+  const keys = [];
   let running = true;
   const server = createServer(async (request, response) => {
     if (request.url === "/exit-app/dev/true") {
@@ -77,6 +85,7 @@ test("device transport authenticates installer screenshots, refuses redirects an
       return;
     }
     if (request.url.startsWith("/keypress/")) {
+      keys.push(request.url.slice(10));
       response.end();
       return;
     }
@@ -113,6 +122,13 @@ test("device transport authenticates installer screenshots, refuses redirects an
     assert.equal(await client.appInstalled("Fixture"), true);
     assert.equal(await client.appInstalled("Other"), false);
     await client.keypress("Right");
+    // Typing into a keyboard dialog: Backspace and one literal character at a time.
+    await client.keypress("Backspace");
+    for (const key of ["Lit_A", "Lit_ ", "Lit_é", "Lit_/"]) await client.keypress(key);
+    assert.deepEqual(keys, ["Right", "Backspace", "Lit_A", "Lit_%20", "Lit_%C3%A9", "Lit_%2F"]);
+    for (const key of ["Lit_ab", "Lit_", "Lit_\n", "PowerOff"])
+      await assert.rejects(client.keypress(key), /Unsupported qualification key/);
+    assert.equal(keys.length, 6);
     assert.equal(await client.terminate(), "terminated");
     assert.equal(await client.terminate(), "not-running");
     assert.equal((await client.screenshot("fixture-password")).format, "png");
@@ -128,9 +144,8 @@ test("device transport authenticates installer screenshots, refuses redirects an
 });
 test("diagnostic connection readiness, bounded lines and split UTF-8 survive real TCP framing", async () => {
   let connection;
-  const server = createTcpServer((socket) => {
-    connection = socket;
-  });
+  const server = createTcpServer();
+  const accepted = once(server, "connection");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const capture = captureRokuDiagnostics("127.0.0.1", {
     port: server.address().port,
@@ -139,6 +154,7 @@ test("diagnostic connection readiness, bounded lines and split UTF-8 survive rea
   });
   try {
     assert.equal(await capture.ready, true);
+    [connection] = await accepted;
     connection.write("RNR_" + "x".repeat(1000) + "\n");
     const bytes = Buffer.from('RNR_HOST_READY {"label":"café"}\n');
     const split = bytes.indexOf(Buffer.from("é")) + 1;
@@ -202,6 +218,31 @@ test("an unterminated native crash line is retained and redacted when its stream
     assert.ok(!report.errors[0].includes("fixture-private"));
   } finally {
     capture.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("a query the device dropped on a closed connection is asked once more; a key press is not", async () => {
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push(request.url);
+    // The Roku closes idle keep-alive connections; the first attempt of each
+    // path finds the connection gone.
+    if (seen.filter((url) => url === request.url).length === 1) {
+      request.socket.destroy();
+      return;
+    }
+    response.end("ok");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const client = createRokuDeviceClient({ host: "127.0.0.1", ecpPort: server.address().port });
+    assert.equal(await client.query("device-info"), "ok");
+    assert.deepEqual(seen, ["/query/device-info", "/query/device-info"]);
+    await assert.rejects(client.keypress("Select"));
+    assert.equal(seen.filter((url) => url === "/keypress/Select").length, 1);
+  } finally {
+    server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   }
 });

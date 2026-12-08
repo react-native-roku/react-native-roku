@@ -1,8 +1,79 @@
+import { warnOnce } from "../host/degrade";
+import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
 import { tmTransaction } from "@roku-sdk/solid";
-import { transactionManager } from "@roku-sdk/common/transaction";
 import { RokuHostError } from "./sceneGraph.types";
+import { inSdkTransaction } from "./SdkTransaction";
 import type { SystemSnapshot } from "../react-native/NativeSystemState";
+
+const warnInvalidPacket = () =>
+  warnOnce(
+    "device-facts-invalid-packet",
+    "C31_DEVICE_FACTS",
+    "Ignored a malformed native device facts packet.",
+  );
+
+const warnObserverFailure = () =>
+  warnOnce(
+    "device-facts-observer",
+    "C31_DEVICE_FACTS_OBSERVER",
+    "A native device facts observer failed. Subsequent observations are still delivered.",
+  );
+
+function notifyObserver<T>(listener: (value: T) => void, value: T): void {
+  try {
+    void Promise.resolve(listener(value)).catch(warnObserverFailure);
+  } catch {
+    warnObserverFailure();
+  }
+}
+
+function clearProbeDeadline(timer: ReturnType<typeof setTimeout>): void {
+  try {
+    clearTimeout(timer);
+  } catch {
+    warnOnce(
+      "device-facts-timer-cleanup",
+      "C31_DEVICE_FACTS_TIMER_CLEANUP",
+      "Roku could not clear a retired device facts deadline. The probe result is preserved.",
+    );
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isSystemSnapshot(value: unknown): value is Partial<SystemSnapshot> {
+  if (!isRecord(value)) return false;
+  const { appState, colorScheme, appFocused, reduceMotion, screenReader, timeZone, network } =
+    value;
+  if (
+    appState != null &&
+    appState !== "active" &&
+    appState !== "inactive" &&
+    appState !== "background"
+  )
+    return false;
+  if (colorScheme != null && colorScheme !== "light" && colorScheme !== "dark") return false;
+  for (const preference of [appFocused, reduceMotion, screenReader])
+    if (preference !== undefined && typeof preference !== "boolean") return false;
+  if (timeZone !== undefined && typeof timeZone !== "string") return false;
+  if (network === undefined) return true;
+  if (!isRecord(network) || typeof network.connected !== "boolean") return false;
+  if (network.connectionType !== undefined && typeof network.connectionType !== "string")
+    return false;
+  return network.internet === undefined || typeof network.internet === "boolean";
+}
+
+function observedMemoryLevel(level: unknown): string | undefined {
+  if (typeof level === "string") return level.trim() ? level : undefined;
+  if (typeof level !== "number" || typeof roku === "undefined") return;
+  const levels = roku.MemoryLevel;
+  if (level === levels?.NORMAL) return "normal";
+  if (level === levels?.LOW) return "low";
+  if (level === levels?.CRITICAL) return "critical";
+}
 
 /** Bounded raw DeviceInfo RPC. Codec policy lives in shared playback code. */
 export class SdkDeviceFacts {
@@ -20,40 +91,38 @@ export class SdkDeviceFacts {
     Set<(event: Readonly<Record<string, unknown>>) => void>
   >();
   private readonly reply = (value: unknown) => {
-    let packet: { id?: number; facts?: unknown; error?: string };
-    try {
-      packet = JSON.parse(String(value));
-    } catch {
-      return;
-    }
+    const packet = nativeJsonRecord<{ id?: number; facts?: unknown; error?: string }>(
+      value,
+      warnInvalidPacket,
+    );
+    if (!packet) return;
     if (!this.current || packet.id !== this.current.id) return;
     const pending = this.current;
     this.current = undefined;
-    clearTimeout(pending.timer);
+    clearProbeDeadline(pending.timer);
     if (packet.error) pending.reject(new RokuHostError("C31_DEVICE_FACTS", packet.error));
     else pending.resolve(packet.facts);
   };
   private readonly event = (value: unknown) => {
     if (this.disposed) return;
-    let packet: {
-      type?: string;
-      snapshot?: Partial<SystemSnapshot>;
-      routeEpoch?: number;
-      level?: string;
-    };
-    try {
-      packet = JSON.parse(String(value));
-    } catch {
-      return;
-    }
-    if (packet.type === "system" && packet.snapshot) this.onSystem(packet.snapshot);
-    else if (packet.type === "capabilities")
+    const packet = nativeJsonRecord<Record<string, unknown>>(value, warnInvalidPacket);
+    if (!packet) return;
+    if (packet.type === "system") {
+      if (!isSystemSnapshot(packet.snapshot)) return warnInvalidPacket();
+      notifyObserver(this.onSystem, packet.snapshot);
+    } else if (packet.type === "capabilities") {
+      const { routeEpoch } = packet;
+      if (typeof routeEpoch !== "number" || !Number.isSafeInteger(routeEpoch) || routeEpoch < 0)
+        return warnInvalidPacket();
       for (const listener of this.listeners.get("onAudioRouteChanged") ?? [])
-        listener({ audioRouteEpoch: packet.routeEpoch });
-    else if (packet.type === "memory") {
-      const level = packet.level === "low" ? "warning" : packet.level;
-      this.onMemory(level);
-      for (const listener of this.listeners.get("onResourcePressure") ?? []) listener({ level });
+        notifyObserver(listener, { audioRouteEpoch: routeEpoch });
+    } else if (packet.type === "memory") {
+      const observed = observedMemoryLevel(packet.level);
+      if (!observed) return warnInvalidPacket();
+      const level = observed === "low" ? "warning" : observed;
+      notifyObserver(this.onMemory, level);
+      for (const listener of this.listeners.get("onResourcePressure") ?? [])
+        notifyObserver(listener, { level });
     }
   };
   constructor(
@@ -67,11 +136,20 @@ export class SdkDeviceFacts {
     });
   }
   private batch(work: () => void) {
-    transactionManager.startTransaction();
-    work();
+    inSdkTransaction(work);
   }
   probe(request: Readonly<Record<string, unknown>>): Promise<unknown> {
-    const payload = JSON.stringify(request);
+    let payload: string;
+    try {
+      if (!isRecord(request)) throw new TypeError();
+      // Serialize once, before this request can wait behind another native operation.
+      const { id: _id, toJSON: _toJSON, ...fields } = request;
+      payload = JSON.stringify(fields);
+    } catch {
+      return Promise.reject(
+        new RokuHostError("C31_DEVICE_FACTS", "Decoder request is not a serializable record"),
+      );
+    }
     if (payload.length > 16_384)
       return Promise.reject(
         new RokuHostError("C31_DEVICE_FACTS", "Decoder request exceeds the bridge limit"),
@@ -92,12 +170,12 @@ export class SdkDeviceFacts {
           }, 5000);
           this.current = { id, resolve, reject, timer };
           try {
-            this.batch(() =>
-              tmTransaction.setProperty(this.node, "request", JSON.stringify({ ...request, id })),
-            );
+            // Native code reads the final id from raw text even when it cannot parse the request.
+            const wire = payload === "{}" ? `{"id":${id}}` : `${payload.slice(0, -1)},"id":${id}}`;
+            this.batch(() => tmTransaction.setProperty(this.node, "request", wire));
           } catch (error) {
-            clearTimeout(timer);
-            this.current = undefined;
+            if (this.current?.id === id) this.current = undefined;
+            clearProbeDeadline(timer);
             reject(error);
           }
         }),
@@ -125,10 +203,11 @@ export class SdkDeviceFacts {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.current) {
-      clearTimeout(this.current.timer);
-      this.current.reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
-      this.current = undefined;
+    const pending = this.current;
+    this.current = undefined;
+    if (pending) {
+      clearProbeDeadline(pending.timer);
+      pending.reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
     }
     for (const listeners of this.listeners.values()) listeners.clear();
     this.listeners.clear();

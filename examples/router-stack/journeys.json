@@ -1,0 +1,62 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "stack-and-tabs": {
+      "start": "home-1",
+      "steps": [
+        {
+          "key": "Down",
+          "expect": "home-2"
+        },
+        {
+          "key": "Select",
+          "expect": "next-2"
+        },
+        {
+          "key": "Back",
+          "expect": "home-2"
+        },
+        {
+          "key": "Down",
+          "expect": "home-3"
+        },
+        {
+          "key": "Down",
+          "expect": "open-tabs"
+        },
+        {
+          "key": "Select",
+          "expect": "feed-counter"
+        },
+        {
+          "key": "Select",
+          "expect": "feed-counter"
+        },
+        {
+          "key": "Down",
+          "expect": "tab-feed"
+        },
+        {
+          "key": "Right",
+          "expect": "tab-settings"
+        },
+        {
+          "key": "Select",
+          "expect": "tab-settings"
+        },
+        {
+          "key": "Left",
+          "expect": "tab-feed"
+        },
+        {
+          "key": "Select",
+          "expect": "tab-feed"
+        },
+        {
+          "key": "Up",
+          "expect": "feed-counter"
+        }
+      ]
+    }
+  }
+}

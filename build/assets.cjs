@@ -10,6 +10,7 @@ const {
   writeFileSync,
 } = require("node:fs");
 const { dirname, relative, resolve, sep } = require("node:path");
+const { toolchainRequire } = require("./toolchain.cjs");
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const slash = (path) => path.split(sep).join("/");
@@ -29,9 +30,20 @@ function settings(options) {
   const root = resolve(options.root ?? process.cwd());
   const scale = options.scale ?? 1;
   if (!(Number.isFinite(scale) && scale > 0)) throw Error("Roku image scale must be positive");
-  return { root, generatedDirectory: resolve(root, options.generatedDirectory), scale };
+  const maxImageDimension = options.maxImageDimension;
+  if (
+    maxImageDimension !== undefined &&
+    (!Number.isSafeInteger(maxImageDimension) || maxImageDimension < 1)
+  )
+    throw Error("maxImageDimension must be a positive integer");
+  return {
+    root,
+    generatedDirectory: resolve(root, options.generatedDirectory),
+    scale,
+    maxImageDimension,
+  };
 }
-function recordImage(generatedDirectory, record) {
+function recordAsset(generatedDirectory, record) {
   write(
     resolve(
       generatedDirectory,
@@ -42,16 +54,30 @@ function recordImage(generatedDirectory, record) {
   );
 }
 
+const streamAssetDirectories = Object.freeze({
+  mp3: "audio/rnr-assets",
+  mp4: "videos/rnr-assets",
+});
+
+/** Name media by content so packages can import same-named files independently. */
+function packageMedia(file, type, root, generatedDirectory) {
+  const bytes = readFileSync(file);
+  const name = `asset-${sha(bytes).slice(0, 24)}.${type}`;
+  const output = resolve(generatedDirectory, "assets", name);
+  if (!existsSync(output) || !readFileSync(output).equals(bytes)) write(output, bytes);
+  recordAsset(generatedDirectory, { name, source: slash(relative(root, file)), type });
+  const directory = type === "wav" ? "sounds" : streamAssetDirectories[type];
+  return { uri: `pkg:/${directory}/${name}`, type };
+}
+
 /** Shared raster preparation for esbuild, Metro workers and cache-hit builds. */
 exports.createRokuImageAssets = function createRokuImageAssets(options) {
-  const { root, generatedDirectory, scale } = settings(options);
+  const { root, generatedDirectory, scale, maxImageDimension } = settings(options);
   let sharp;
   const metadataDirectory = resolve(generatedDirectory, "asset-metadata");
   if (options.reset) rmSync(metadataDirectory, { recursive: true, force: true });
   function rasterTool() {
-    return (sharp ??= createRequire(resolve(root, "node_modules/@roku-sdk/tooling/package.json"))(
-      "sharp",
-    ));
+    return (sharp ??= toolchainRequire(root, "@roku-sdk/tooling")("sharp"));
   }
   async function packageImage(content, source, extension) {
     extension = extension.toLowerCase();
@@ -62,15 +88,28 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     const originalMetadata = await rasterTool()(content).metadata();
     if ((originalMetadata.pages ?? 1) !== 1)
       throw Error(`Roku raster needs a single static image: ${source}`);
-    const raster = extension === "webp" ? await rasterTool()(content).png().toBuffer() : content;
+    const { width, height } = originalMetadata;
+    if (!(width > 0 && height > 0)) throw Error(`Roku raster needs dimensions: ${source}`);
+    const resize = maxImageDimension !== undefined && Math.max(width, height) > maxImageDimension;
+    let raster = content;
+    if (resize || extension === "webp") {
+      let pipeline = rasterTool()(content);
+      if (resize)
+        pipeline = pipeline.resize({
+          width: maxImageDimension,
+          height: maxImageDimension,
+          fit: "inside",
+          withoutEnlargement: true,
+        });
+      if (extension === "webp") pipeline = pipeline.png();
+      raster = await pipeline.toBuffer();
+    }
     const suffix = extension === "webp" ? "png" : extension === "jpeg" ? "jpg" : extension;
     const name = `asset-${sha(raster).slice(0, 24)}.${suffix}`;
-    const { width, height, pages } = await rasterTool()(raster).metadata();
-    if (!(width > 0 && height > 0) || (pages ?? 1) !== 1)
-      throw Error(`Roku raster needs a single static image with dimensions: ${source}`);
+    // Source dimensions belong to RN layout, even when the channel stores fewer pixels.
     const output = resolve(generatedDirectory, "assets", name);
     if (!existsSync(output) || !readFileSync(output).equals(raster)) write(output, raster);
-    recordImage(generatedDirectory, { name, source, width, height });
+    recordAsset(generatedDirectory, { name, source, width, height });
     return { uri: `pkg:/images/${name}`, width, height };
   }
   async function prepareEmbeddedSource(path, original, { inline = false } = {}) {
@@ -162,7 +201,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
       "\n";
     return original.slice(0, insert) + prefix + original.slice(insert);
   }
-  function inventory(used) {
+  function resourceInventory(used) {
     const assets = new Map();
     if (!existsSync(metadataDirectory)) return assets;
     for (const name of readdirSync(metadataDirectory).sort()) {
@@ -173,11 +212,16 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
       if (!old || record.source < old.source)
         assets.set(record.name, {
           source: record.source,
-          width: record.width,
-          height: record.height,
+          ...(record.type ? { type: record.type } : { width: record.width, height: record.height }),
         });
     }
     return new Map([...assets].sort(([a], [b]) => a.localeCompare(b)));
+  }
+  function imagesOnly(resources) {
+    return new Map([...resources].filter(([, record]) => !record.type));
+  }
+  function inventory(used) {
+    return imagesOnly(resourceInventory(used));
   }
   async function restoreMetroAssets(descriptors) {
     if (!Array.isArray(descriptors))
@@ -187,6 +231,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
         root,
         generatedDirectory,
         scale,
+        maxImageDimension,
       });
       if (
         descriptor.rokuSource &&
@@ -200,16 +245,32 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     const registry = resolve(generatedDirectory, "image-asset-registry.mjs");
     write(
       plugin,
-      `module.exports=data=>require(${JSON.stringify(__filename)}).packageRokuMetroAsset(data,${JSON.stringify({ root, generatedDirectory, scale })});\n`,
+      `module.exports=data=>require(${JSON.stringify(__filename)}).packageRokuMetroAsset(data,${JSON.stringify({ root, generatedDirectory, scale, maxImageDimension })});\n`,
     );
     write(
       registry,
-      'export function registerAsset(data){const source=data.rokuSource;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
+      'export function registerAsset(data){const source=data.rokuSource;if(source&&source.font===true&&typeof source.uri==="string")return{uri:source.uri,type:source.type};if(source?.type==="wav"&&/^pkg:\\/sounds\\/asset-[a-f0-9]{24}\\.wav$/.test(source.uri))return source;if(source?.type==="mp3"&&/^pkg:[/]audio[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp3$/.test(source.uri))return source;if(source?.type==="mp4"&&/^pkg:[/]videos[/]rnr-assets[/]asset-[a-f0-9]{24}[.]mp4$/.test(source.uri))return source;if(!source||!/^pkg:\\/images\\/asset-[a-f0-9]{24}\\.(png|jpe?g)$/.test(source.uri))throw Error("Unprepared Roku raster asset");return source;}\n',
     );
     return { assetPlugins: [plugin], assetRegistryPath: registry };
   }
-  function writeSdkModule(path, used) {
-    const assets = inventory(used);
+  function writeStreamAssets(packageDirectory, used, type) {
+    const directory = resolve(packageDirectory, streamAssetDirectories[type]);
+    const assets = new Map([...resourceInventory(used)].filter(([, asset]) => asset.type === type));
+    const generatedName = new RegExp("^asset-[a-f0-9]{24}[.]" + type + "$");
+    if (existsSync(directory))
+      for (const name of readdirSync(directory))
+        if (generatedName.test(name) && !assets.has(name))
+          rmSync(resolve(directory, name), { force: true });
+    for (const name of assets.keys())
+      write(resolve(directory, name), readFileSync(resolve(generatedDirectory, "assets", name)));
+    return assets;
+  }
+  function writeSdkModule(path, used, { includeSounds = false } = {}) {
+    const assets = new Map(
+      [...resourceInventory(used)].filter(
+        ([, asset]) => !Object.hasOwn(streamAssetDirectories, asset.type),
+      ),
+    );
     write(
       path,
       [...assets.keys()]
@@ -217,12 +278,15 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           const specifier = slash(
             relative(dirname(path), resolve(generatedDirectory, "assets", name)),
           );
-          return `import * as image${i} from ${JSON.stringify(specifier.startsWith(".") ? specifier : "./" + specifier)};`;
+          const from = JSON.stringify(specifier.startsWith(".") ? specifier : "./" + specifier);
+          return name.endsWith(".wav")
+            ? `import sound${i} from ${from};`
+            : `import * as image${i} from ${from};`;
         })
         .join("\n") +
-        `\nexport const staticAssets:readonly {readonly uri:string}[]=[${[...assets.keys()].map((_, i) => `image${i}`).join(",")}];\n`,
+        `\nexport const staticAssets:readonly {readonly uri:string}[]=[${[...assets.keys()].map((name, i) => (name.endsWith(".wav") ? `{uri:sound${i}}` : `image${i}`)).join(",")}];\n`,
     );
-    return assets;
+    return includeSounds ? assets : imagesOnly(assets);
   }
   function esbuildPlugin() {
     return {
@@ -234,6 +298,12 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (args.importer.startsWith(embedded) && args.path === "react-native-roku/image")
             return { path: createRequire(resolve(root, "package.json")).resolve(args.path) };
         });
+        builder.onLoad({ filter: /\.(?:wav|mp3|mp4)$/i }, ({ path }) => ({
+          loader: "json",
+          contents: JSON.stringify(
+            packageMedia(path, path.split(".").at(-1).toLowerCase(), root, generatedDirectory),
+          ),
+        }));
         builder.onLoad({ filter: /\.(png|jpe?g|webp)$/i }, async ({ path }) => ({
           loader: "json",
           contents: JSON.stringify(
@@ -264,6 +334,8 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     restoreMetroAssets,
     metroConfiguration,
     writeSdkModule,
+    writeAudioAssets: (directory, used) => writeStreamAssets(directory, used, "mp3"),
+    writeVideoAssets: (directory, used) => writeStreamAssets(directory, used, "mp4"),
     esbuildPlugin,
   };
 };
@@ -271,6 +343,23 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
 /** Metro assetPlugin: choose the first adequate density, or the largest. */
 exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, options) {
   const normalized = settings(options);
+  const type = data.type?.toLowerCase();
+  if ((type === "wav" || Object.hasOwn(streamAssetDirectories, type)) && data.files?.length === 1)
+    return {
+      ...data,
+      rokuSource: packageMedia(data.files[0], type, normalized.root, normalized.generatedDirectory),
+    };
+  // A font file is not packaged here: the build packages the fonts icon libraries use
+  // (build/iconFonts.mjs). The module describes the file, as the esbuild loader does.
+  if (/^(?:ttf|otf)$/i.test(data.type) && Array.isArray(data.files) && data.files.length)
+    return {
+      ...data,
+      rokuSource: {
+        font: true,
+        uri: slash(relative(normalized.root, data.files[0])),
+        type: data.type.toLowerCase(),
+      },
+    };
   if (
     !Array.isArray(data.files) ||
     !data.files.length ||
@@ -301,7 +390,7 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
   // the selected packaged raster with every physical member so SDK emission
   // filtering retains the group even when no 1x source exists.
   for (const path of data.files)
-    recordImage(normalized.generatedDirectory, {
+    recordAsset(normalized.generatedDirectory, {
       name: source.uri.split("/").at(-1),
       source: slash(relative(normalized.root, path)),
       width: source.width,

@@ -5,6 +5,8 @@ export interface RokuImageAssetsOptions {
   generatedDirectory: string;
   /** Target raster density. The current logical-pixel host defaults to 1. */
   scale?: number;
+  /** Limit the longest packaged edge; authored dimensions are preserved. */
+  maxImageDimension?: number;
   /** Clear owned metadata before a new build. Physical assets remain reusable. */
   reset?: boolean;
 }
@@ -18,6 +20,24 @@ export interface RokuImageAssetRecord {
   width: number;
   height: number;
 }
+export interface RokuPackagedSound {
+  uri: string;
+  type: "wav";
+}
+export interface RokuPackagedAudio {
+  readonly uri: string;
+  readonly type: "mp3";
+}
+export interface RokuPackagedVideo {
+  uri: string;
+  type: "mp4";
+}
+export interface RokuPackagedFont {
+  font: true;
+  uri: string;
+  type: string;
+}
+export type RokuAssetRecord = RokuImageAssetRecord | { source: string; type: "wav" };
 export interface RokuMetroRasterAsset {
   files: readonly string[];
   scales: readonly number[];
@@ -25,7 +45,12 @@ export interface RokuMetroRasterAsset {
   name?: string;
   width?: number;
   height?: number;
-  rokuSource?: RokuPackagedImage;
+  rokuSource?:
+    | RokuPackagedImage
+    | RokuPackagedSound
+    | RokuPackagedAudio
+    | RokuPackagedVideo
+    | RokuPackagedFont;
 }
 export declare function createRokuImageAssets(options: RokuImageAssetsOptions): {
   packageImage(content: Uint8Array, source: string, extension: string): Promise<RokuPackagedImage>;
@@ -41,10 +66,32 @@ export declare function createRokuImageAssets(options: RokuImageAssetsOptions): 
     path: string,
     usedSources?: ReadonlySet<string>,
   ): Map<string, RokuImageAssetRecord>;
+  writeSdkModule(
+    path: string,
+    usedSources: ReadonlySet<string> | undefined,
+    options: { includeSounds: true },
+  ): Map<string, RokuAssetRecord>;
+  writeAudioAssets(
+    packageDirectory: string,
+    usedSources?: ReadonlySet<string>,
+  ): Map<string, { source: string; type: "mp3" }>;
+  writeVideoAssets(
+    packageDirectory: string,
+    usedSources?: ReadonlySet<string>,
+  ): Map<string, { source: string; type: "mp4" }>;
   /** Standalone esbuild compilation. Custom Babel owners call prepareEmbeddedSource themselves. */
   esbuildPlugin(): Plugin;
 };
 export declare function packageRokuMetroAsset<T extends RokuMetroRasterAsset>(
   descriptor: T,
   options: RokuImageAssetsOptions,
-): Promise<T & { rokuSource: RokuPackagedImage }>;
+): Promise<
+  T & {
+    rokuSource:
+      | RokuPackagedImage
+      | RokuPackagedSound
+      | RokuPackagedAudio
+      | RokuPackagedVideo
+      | RokuPackagedFont;
+  }
+>;

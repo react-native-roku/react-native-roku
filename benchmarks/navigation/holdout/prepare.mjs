@@ -11,7 +11,7 @@ const example = resolve(here, "../../../examples/hello-roku/src");
 
 // Reuse the locked shelf SDK projects, archive installer and manifest/font verification.
 export function stage(root) {
-  for (const path of ["prepare.mjs", "react", "solid", "shared", "diagnostic"])
+  for (const path of ["prepare.mjs", "runtimeLock.mjs", "react", "solid", "shared", "diagnostic"])
     cpSync(join(shelf, path), join(root, path), { recursive: true });
   const hashes = {};
   for (const renderer of ["react", "solid"]) {

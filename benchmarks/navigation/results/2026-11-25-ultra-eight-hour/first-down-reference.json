@@ -1,0 +1,1562 @@
+[
+  {
+    "cohort": "retained",
+    "launch": "exact-holdout-reference-01-react",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.6923,
+          "send": 2.0602,
+          "receive": 2.1354,
+          "end": 35.5916
+        },
+        "nativeFocus": {
+          "start": 35.47,
+          "commit": 35.6565,
+          "applyStart": 35.7239,
+          "apply": 35.8835,
+          "render": 58.3419,
+          "swap": 59.1073
+        },
+        "programReceiveToFocusSubmitMs": 33.5211,
+        "content": {
+          "start": 52.9737,
+          "commit": 58.1394,
+          "applyStart": 58.2257,
+          "apply": 58.2735,
+          "render": 58.3419,
+          "swap": 59.1073
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.6079,
+          "send": 1.7982,
+          "receive": 1.8624,
+          "end": 2.9054
+        },
+        "nativeFocus": {
+          "start": 2.7465,
+          "commit": 2.992,
+          "applyStart": 3.0919,
+          "apply": 3.2977,
+          "render": 24.9837,
+          "swap": 25.7066
+        },
+        "programReceiveToFocusSubmitMs": 1.1295,
+        "content": {
+          "start": 23.3663,
+          "commit": 24.7992,
+          "applyStart": 24.8711,
+          "apply": 24.9175,
+          "render": 24.9837,
+          "swap": 25.7066
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.6049,
+          "send": 1.7316,
+          "receive": 1.799,
+          "end": 2.877
+        },
+        "nativeFocus": {
+          "start": 2.7119,
+          "commit": 2.9681,
+          "applyStart": 3.062,
+          "apply": 3.2945,
+          "render": 32.5943,
+          "swap": 33.3253
+        },
+        "programReceiveToFocusSubmitMs": 1.1691,
+        "content": {
+          "start": 29.741,
+          "commit": 32.3879,
+          "applyStart": 32.4584,
+          "apply": 32.5353,
+          "render": 32.5943,
+          "swap": 33.3253
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.6031,
+          "send": 1.7069,
+          "receive": 1.7754,
+          "end": 2.9094
+        },
+        "nativeFocus": {
+          "start": 2.7474,
+          "commit": 3.0396,
+          "applyStart": 3.1557,
+          "apply": 3.3974,
+          "render": 34.6084,
+          "swap": 35.3583
+        },
+        "programReceiveToFocusSubmitMs": 1.2642,
+        "content": {
+          "start": 32.2918,
+          "commit": 34.4033,
+          "applyStart": 34.4712,
+          "apply": 34.5503,
+          "render": 34.6084,
+          "swap": 35.3583
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 1.4781,
+          "send": 2.6447,
+          "receive": 2.7251,
+          "end": 3.8881
+        },
+        "nativeFocus": {
+          "start": 3.7311,
+          "commit": 3.9771,
+          "applyStart": 4.0771,
+          "apply": 4.3043,
+          "render": 30.9136,
+          "swap": 32.5464
+        },
+        "programReceiveToFocusSubmitMs": 1.252,
+        "content": {
+          "start": 28.3131,
+          "commit": 30.7156,
+          "applyStart": 30.7863,
+          "apply": 30.856,
+          "render": 30.9136,
+          "swap": 32.5464
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.495,
+          "send": 1.2427,
+          "receive": 1.2894,
+          "end": 2.0881
+        },
+        "nativeFocus": {
+          "start": 1.9553,
+          "commit": 2.1526,
+          "applyStart": 2.2262,
+          "apply": 2.3843,
+          "render": 27.1686,
+          "swap": 27.8709
+        },
+        "programReceiveToFocusSubmitMs": 0.8632,
+        "content": {
+          "start": 24.4954,
+          "commit": 26.9683,
+          "applyStart": 27.0494,
+          "apply": 27.1151,
+          "render": 27.1686,
+          "swap": 27.8709
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.5037,
+          "send": 1.2303,
+          "receive": 1.2754,
+          "end": 2.1078
+        },
+        "nativeFocus": {
+          "start": 1.9964,
+          "commit": 2.1693,
+          "applyStart": 2.2319,
+          "apply": 2.393,
+          "render": 31.0047,
+          "swap": 31.7505
+        },
+        "programReceiveToFocusSubmitMs": 0.8939,
+        "content": {
+          "start": 28.4697,
+          "commit": 30.8186,
+          "applyStart": 30.8859,
+          "apply": 30.9519,
+          "render": 31.0047,
+          "swap": 31.7505
+        },
+        "nativeApplies": 3
+      }
+    ]
+  },
+  {
+    "cohort": "retained",
+    "launch": "exact-holdout-reference-02-solid",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.732,
+          "send": 2.0344,
+          "receive": 2.1001,
+          "end": 10.509
+        },
+        "nativeFocus": {
+          "start": 7.6061,
+          "commit": 10.6367,
+          "applyStart": 10.7299,
+          "apply": 10.9891,
+          "render": 11.1065,
+          "swap": 11.712
+        },
+        "programReceiveToFocusSubmitMs": 8.5366,
+        "content": {
+          "start": 11.2829,
+          "commit": 12.0329,
+          "applyStart": 12.0987,
+          "apply": 12.1604,
+          "render": 12.2141,
+          "swap": 13.6324
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.782,
+          "send": 1.8852,
+          "receive": 1.9506,
+          "end": 3.6961
+        },
+        "nativeFocus": {
+          "start": 2.408,
+          "commit": 3.7748,
+          "applyStart": 3.8753,
+          "apply": 4.1414,
+          "render": 4.3087,
+          "swap": 5.1865
+        },
+        "programReceiveToFocusSubmitMs": 1.8242,
+        "content": {
+          "start": 4.5241,
+          "commit": 5.7806,
+          "applyStart": 5.8785,
+          "apply": 5.9791,
+          "render": 6.0558,
+          "swap": 7.4348
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.597,
+          "send": 1.696,
+          "receive": 1.7621,
+          "end": 4.3014
+        },
+        "nativeFocus": {
+          "start": 2.6011,
+          "commit": 4.3916,
+          "applyStart": 4.4916,
+          "apply": 4.7597,
+          "render": 4.9044,
+          "swap": 5.7518
+        },
+        "programReceiveToFocusSubmitMs": 2.6294,
+        "content": {
+          "start": 5.1756,
+          "commit": 17.987,
+          "applyStart": 18.0636,
+          "apply": 19.0739,
+          "render": 19.1702,
+          "swap": 20.0978
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.4001,
+          "send": 1.1468,
+          "receive": 1.1926,
+          "end": 2.4383
+        },
+        "nativeFocus": {
+          "start": 1.4874,
+          "commit": 2.4968,
+          "applyStart": 2.5616,
+          "apply": 2.7737,
+          "render": 2.8453,
+          "swap": 3.4631
+        },
+        "programReceiveToFocusSubmitMs": 1.3043,
+        "content": {
+          "start": 3.0181,
+          "commit": 4.8566,
+          "applyStart": 4.915,
+          "apply": 5.5889,
+          "render": 5.6863,
+          "swap": 7.677
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.608,
+          "send": 1.7145,
+          "receive": 1.7824,
+          "end": 6.5514
+        },
+        "nativeFocus": {
+          "start": 2.2462,
+          "commit": 6.6446,
+          "applyStart": 6.7522,
+          "apply": 7.1064,
+          "render": 7.2525,
+          "swap": 8.2679
+        },
+        "programReceiveToFocusSubmitMs": 4.8621,
+        "content": {
+          "start": 7.5236,
+          "commit": 10.4967,
+          "applyStart": 10.5897,
+          "apply": 11.6081,
+          "render": 11.756,
+          "swap": 13.1658
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.6248,
+          "send": 1.7082,
+          "receive": 1.7724,
+          "end": 4.0341
+        },
+        "nativeFocus": {
+          "start": 2.2115,
+          "commit": 4.1216,
+          "applyStart": 4.2298,
+          "apply": 4.5658,
+          "render": 4.7627,
+          "swap": 5.7167
+        },
+        "programReceiveToFocusSubmitMs": 2.3491,
+        "content": {
+          "start": 5.031,
+          "commit": 10.9202,
+          "applyStart": 11.0334,
+          "apply": 12.141,
+          "render": 12.2558,
+          "swap": 13.1728
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.5942,
+          "send": 1.6982,
+          "receive": 1.765,
+          "end": 4.9745
+        },
+        "nativeFocus": {
+          "start": 2.6153,
+          "commit": 5.07,
+          "applyStart": 5.1839,
+          "apply": 5.4908,
+          "render": 5.6113,
+          "swap": 6.5554
+        },
+        "programReceiveToFocusSubmitMs": 3.3049,
+        "content": {
+          "start": 5.8689,
+          "commit": 11.587,
+          "applyStart": 11.6864,
+          "apply": 13.0412,
+          "render": 13.2228,
+          "swap": 16.4502
+        },
+        "nativeApplies": 2
+      }
+    ]
+  },
+  {
+    "cohort": "retained",
+    "launch": "exact-holdout-reference-03-solid",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.6964,
+          "send": 2.0706,
+          "receive": 2.1355,
+          "end": 10.7308
+        },
+        "nativeFocus": {
+          "start": 7.5474,
+          "commit": 10.8295,
+          "applyStart": 10.9351,
+          "apply": 11.229,
+          "render": 11.354,
+          "swap": 12.2395
+        },
+        "programReceiveToFocusSubmitMs": 8.694,
+        "content": {
+          "start": 11.6173,
+          "commit": 14.2744,
+          "applyStart": 14.3725,
+          "apply": 14.5166,
+          "render": 14.6038,
+          "swap": 15.4275
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.6383,
+          "send": 1.8224,
+          "receive": 1.8868,
+          "end": 3.6627
+        },
+        "nativeFocus": {
+          "start": 2.3297,
+          "commit": 3.7486,
+          "applyStart": 3.8561,
+          "apply": 4.1211,
+          "render": 4.2733,
+          "swap": 5.2192
+        },
+        "programReceiveToFocusSubmitMs": 1.8619,
+        "content": {
+          "start": 5.0243,
+          "commit": 6.4206,
+          "applyStart": 6.5217,
+          "apply": 6.6176,
+          "render": 6.7029,
+          "swap": 7.5806
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.6047,
+          "send": 2.291,
+          "receive": 2.36,
+          "end": 4.0804
+        },
+        "nativeFocus": {
+          "start": 2.7945,
+          "commit": 4.1655,
+          "applyStart": 4.2929,
+          "apply": 4.5764,
+          "render": 4.73,
+          "swap": 5.6999
+        },
+        "programReceiveToFocusSubmitMs": 1.8054,
+        "content": {
+          "start": 5.0309,
+          "commit": 18.0148,
+          "applyStart": 18.0971,
+          "apply": 19.1213,
+          "render": 19.2215,
+          "swap": 20.1737
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.6274,
+          "send": 1.7246,
+          "receive": 1.7907,
+          "end": 3.7248
+        },
+        "nativeFocus": {
+          "start": 2.2136,
+          "commit": 3.8036,
+          "applyStart": 3.9356,
+          "apply": 4.2396,
+          "render": 4.2694,
+          "swap": 5.2364
+        },
+        "programReceiveToFocusSubmitMs": 2.0129,
+        "content": {
+          "start": 5.3701,
+          "commit": 10.0494,
+          "applyStart": 10.1556,
+          "apply": 11.2257,
+          "render": 11.3739,
+          "swap": 14.7502
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.642,
+          "send": 1.7451,
+          "receive": 1.8135,
+          "end": 6.4831
+        },
+        "nativeFocus": {
+          "start": 2.2846,
+          "commit": 6.5723,
+          "applyStart": 6.6871,
+          "apply": 6.9831,
+          "render": 7.1156,
+          "swap": 8.0726
+        },
+        "programReceiveToFocusSubmitMs": 4.7588,
+        "content": {
+          "start": 7.4102,
+          "commit": 12.9703,
+          "applyStart": 13.0729,
+          "apply": 14.1015,
+          "render": 14.3013,
+          "swap": 15.7003
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.608,
+          "send": 1.8387,
+          "receive": 1.9063,
+          "end": 4.1411
+        },
+        "nativeFocus": {
+          "start": 2.3436,
+          "commit": 4.222,
+          "applyStart": 4.3277,
+          "apply": 4.6339,
+          "render": 4.7906,
+          "swap": 5.741
+        },
+        "programReceiveToFocusSubmitMs": 2.3157,
+        "content": {
+          "start": 5.0731,
+          "commit": 10.3403,
+          "applyStart": 10.4509,
+          "apply": 11.5218,
+          "render": 11.6786,
+          "swap": 13.3426
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.6005,
+          "send": 1.7014,
+          "receive": 1.7665,
+          "end": 4.1617
+        },
+        "nativeFocus": {
+          "start": 2.2328,
+          "commit": 4.2445,
+          "applyStart": 4.3439,
+          "apply": 4.6433,
+          "render": 4.7724,
+          "swap": 5.721
+        },
+        "programReceiveToFocusSubmitMs": 2.478,
+        "content": {
+          "start": 5.0603,
+          "commit": 8.6401,
+          "applyStart": 8.7179,
+          "apply": 9.8273,
+          "render": 9.9719,
+          "swap": 12.1978
+        },
+        "nativeApplies": 2
+      }
+    ]
+  },
+  {
+    "cohort": "retained",
+    "launch": "exact-holdout-reference-04-react",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.571,
+          "send": 2.8773,
+          "receive": 2.9454,
+          "end": 34.3865
+        },
+        "nativeFocus": {
+          "start": 34.2581,
+          "commit": 34.4486,
+          "applyStart": 34.5383,
+          "apply": 34.7028,
+          "render": 56.3796,
+          "swap": 57.1109
+        },
+        "programReceiveToFocusSubmitMs": 31.5031,
+        "content": {
+          "start": 51.4736,
+          "commit": 56.157,
+          "applyStart": 56.242,
+          "apply": 56.3013,
+          "render": 56.3796,
+          "swap": 57.1109
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.601,
+          "send": 1.8531,
+          "receive": 1.922,
+          "end": 2.9726
+        },
+        "nativeFocus": {
+          "start": 2.8177,
+          "commit": 3.0546,
+          "applyStart": 3.1909,
+          "apply": 3.4194,
+          "render": 27.6941,
+          "swap": 28.3823
+        },
+        "programReceiveToFocusSubmitMs": 1.1326,
+        "content": {
+          "start": 26.1384,
+          "commit": 27.5238,
+          "applyStart": 27.5914,
+          "apply": 27.6344,
+          "render": 27.6941,
+          "swap": 28.3823
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.6494,
+          "send": 1.9314,
+          "receive": 1.9942,
+          "end": 3.0565
+        },
+        "nativeFocus": {
+          "start": 2.8989,
+          "commit": 3.1424,
+          "applyStart": 3.267,
+          "apply": 3.4991,
+          "render": 32.9057,
+          "swap": 33.7196
+        },
+        "programReceiveToFocusSubmitMs": 1.1482,
+        "content": {
+          "start": 30.6414,
+          "commit": 32.7091,
+          "applyStart": 32.7793,
+          "apply": 32.8537,
+          "render": 32.9057,
+          "swap": 33.7196
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.6387,
+          "send": 1.7517,
+          "receive": 1.8192,
+          "end": 3.2845
+        },
+        "nativeFocus": {
+          "start": 3.1247,
+          "commit": 3.3688,
+          "applyStart": 3.5221,
+          "apply": 3.739,
+          "render": 30.7501,
+          "swap": 31.4684
+        },
+        "programReceiveToFocusSubmitMs": 1.5496,
+        "content": {
+          "start": 28.3929,
+          "commit": 30.5721,
+          "applyStart": 30.6347,
+          "apply": 30.7,
+          "render": 30.7501,
+          "swap": 31.4684
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.627,
+          "send": 1.7709,
+          "receive": 1.8394,
+          "end": 2.9951
+        },
+        "nativeFocus": {
+          "start": 2.8369,
+          "commit": 3.082,
+          "applyStart": 3.1784,
+          "apply": 3.3976,
+          "render": 30.862,
+          "swap": 31.7612
+        },
+        "programReceiveToFocusSubmitMs": 1.2426,
+        "content": {
+          "start": 28.3524,
+          "commit": 30.6825,
+          "applyStart": 30.7435,
+          "apply": 30.8111,
+          "render": 30.862,
+          "swap": 31.7612
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.423,
+          "send": 1.1438,
+          "receive": 1.1904,
+          "end": 2.0111
+        },
+        "nativeFocus": {
+          "start": 1.8946,
+          "commit": 2.0717,
+          "applyStart": 2.1336,
+          "apply": 2.2872,
+          "render": 27.1177,
+          "swap": 27.8397
+        },
+        "programReceiveToFocusSubmitMs": 0.8814,
+        "content": {
+          "start": 24.56,
+          "commit": 26.9689,
+          "applyStart": 27.043,
+          "apply": 27.1046,
+          "render": 27.1177,
+          "swap": 27.8397
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.4264,
+          "send": 1.1552,
+          "receive": 1.2034,
+          "end": 2.0442
+        },
+        "nativeFocus": {
+          "start": 1.9266,
+          "commit": 2.1316,
+          "applyStart": 2.1969,
+          "apply": 2.3587,
+          "render": 31.2092,
+          "swap": 31.9156
+        },
+        "programReceiveToFocusSubmitMs": 0.9282,
+        "content": {
+          "start": 28.6777,
+          "commit": 31.0083,
+          "applyStart": 31.0892,
+          "apply": 31.1554,
+          "render": 31.2092,
+          "swap": 31.9156
+        },
+        "nativeApplies": 3
+      }
+    ]
+  },
+  {
+    "cohort": "fresh",
+    "launch": "baseline-holdout-01-react",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.7202,
+          "send": 2.0443,
+          "receive": 2.1347,
+          "end": 29.7613
+        },
+        "nativeFocus": {
+          "start": 29.6371,
+          "commit": 29.8214,
+          "applyStart": 29.8871,
+          "apply": 30.0434,
+          "render": 51.5241,
+          "swap": 52.3134
+        },
+        "programReceiveToFocusSubmitMs": 27.6867,
+        "content": {
+          "start": 46.6222,
+          "commit": 51.3104,
+          "applyStart": 51.3964,
+          "apply": 51.4447,
+          "render": 51.5241,
+          "swap": 52.3134
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.6984,
+          "send": 1.9246,
+          "receive": 1.9929,
+          "end": 3.7848
+        },
+        "nativeFocus": {
+          "start": 3.5953,
+          "commit": 3.8721,
+          "applyStart": 3.9719,
+          "apply": 4.1994,
+          "render": 29.7855,
+          "swap": 30.4667
+        },
+        "programReceiveToFocusSubmitMs": 1.8792,
+        "content": {
+          "start": 28.1081,
+          "commit": 29.6006,
+          "applyStart": 29.6681,
+          "apply": 29.7087,
+          "render": 29.7855,
+          "swap": 30.4667
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.661,
+          "send": 1.7803,
+          "receive": 1.8494,
+          "end": 2.9407
+        },
+        "nativeFocus": {
+          "start": 2.7628,
+          "commit": 3.0292,
+          "applyStart": 3.1319,
+          "apply": 3.4386,
+          "render": 28.9801,
+          "swap": 29.7388
+        },
+        "programReceiveToFocusSubmitMs": 1.1798,
+        "content": {
+          "start": 25.9463,
+          "commit": 28.7651,
+          "applyStart": 28.8403,
+          "apply": 28.9247,
+          "render": 28.9801,
+          "swap": 29.7388
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.633,
+          "send": 1.7556,
+          "receive": 1.8263,
+          "end": 2.9225
+        },
+        "nativeFocus": {
+          "start": 2.7625,
+          "commit": 3.0134,
+          "applyStart": 3.1539,
+          "apply": 3.3705,
+          "render": 31.5925,
+          "swap": 32.2877
+        },
+        "programReceiveToFocusSubmitMs": 1.1871,
+        "content": {
+          "start": 29.2925,
+          "commit": 31.414,
+          "applyStart": 31.4771,
+          "apply": 31.5435,
+          "render": 31.5925,
+          "swap": 32.2877
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.4203,
+          "send": 1.2147,
+          "receive": 1.2612,
+          "end": 2.0274
+        },
+        "nativeFocus": {
+          "start": 1.9145,
+          "commit": 2.0907,
+          "applyStart": 2.1679,
+          "apply": 2.3242,
+          "render": 26.4444,
+          "swap": 27.1818
+        },
+        "programReceiveToFocusSubmitMs": 0.8295,
+        "content": {
+          "start": 23.1708,
+          "commit": 25.4227,
+          "applyStart": 26.3509,
+          "apply": 26.416,
+          "render": 26.4444,
+          "swap": 27.1818
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.4432,
+          "send": 1.1834,
+          "receive": 1.228,
+          "end": 2.0448
+        },
+        "nativeFocus": {
+          "start": 1.937,
+          "commit": 2.1024,
+          "applyStart": 2.1627,
+          "apply": 2.3227,
+          "render": 26.7784,
+          "swap": 27.5237
+        },
+        "programReceiveToFocusSubmitMs": 0.8744,
+        "content": {
+          "start": 24.3187,
+          "commit": 26.6282,
+          "applyStart": 26.7017,
+          "apply": 26.7647,
+          "render": 26.7784,
+          "swap": 27.5237
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.3959,
+          "send": 1.1122,
+          "receive": 1.1612,
+          "end": 2.0088
+        },
+        "nativeFocus": {
+          "start": 1.8982,
+          "commit": 2.0659,
+          "applyStart": 2.1272,
+          "apply": 2.2679,
+          "render": 31.6077,
+          "swap": 32.3708
+        },
+        "programReceiveToFocusSubmitMs": 0.9047,
+        "content": {
+          "start": 28.9987,
+          "commit": 31.412,
+          "applyStart": 31.4834,
+          "apply": 31.5509,
+          "render": 31.6077,
+          "swap": 32.3708
+        },
+        "nativeApplies": 3
+      }
+    ]
+  },
+  {
+    "cohort": "fresh",
+    "launch": "baseline-holdout-02-solid",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 1.0478,
+          "send": 2.3401,
+          "receive": 2.4054,
+          "end": 11.5949
+        },
+        "nativeFocus": {
+          "start": 8.473,
+          "commit": 11.702,
+          "applyStart": 11.8123,
+          "apply": 12.0941,
+          "render": 12.2263,
+          "swap": 13.1144
+        },
+        "programReceiveToFocusSubmitMs": 9.2966,
+        "content": {
+          "start": 12.4813,
+          "commit": 13.7522,
+          "applyStart": 13.8468,
+          "apply": 13.9384,
+          "render": 14.0135,
+          "swap": 15.3114
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.6309,
+          "send": 1.7738,
+          "receive": 1.838,
+          "end": 4.432
+        },
+        "nativeFocus": {
+          "start": 2.3096,
+          "commit": 4.518,
+          "applyStart": 4.6248,
+          "apply": 4.9078,
+          "render": 5.0422,
+          "swap": 5.9447
+        },
+        "programReceiveToFocusSubmitMs": 2.68,
+        "content": {
+          "start": 5.3593,
+          "commit": 6.6269,
+          "applyStart": 6.7568,
+          "apply": 6.8634,
+          "render": 6.8903,
+          "swap": 8.1487
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.7263,
+          "send": 1.883,
+          "receive": 1.9495,
+          "end": 4.4104
+        },
+        "nativeFocus": {
+          "start": 2.7767,
+          "commit": 4.4884,
+          "applyStart": 4.625,
+          "apply": 4.9223,
+          "render": 5.0422,
+          "swap": 5.9738
+        },
+        "programReceiveToFocusSubmitMs": 2.5389,
+        "content": {
+          "start": 5.3115,
+          "commit": 18.7089,
+          "applyStart": 18.8247,
+          "apply": 20.1092,
+          "render": 20.334,
+          "swap": 21.6751
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.7825,
+          "send": 1.9151,
+          "receive": 1.9816,
+          "end": 3.974
+        },
+        "nativeFocus": {
+          "start": 2.419,
+          "commit": 4.082,
+          "applyStart": 4.1889,
+          "apply": 4.4724,
+          "render": 4.6068,
+          "swap": 5.542
+        },
+        "programReceiveToFocusSubmitMs": 2.1004,
+        "content": {
+          "start": 4.8896,
+          "commit": 7.9683,
+          "applyStart": 8.0547,
+          "apply": 9.5251,
+          "render": 9.6705,
+          "swap": 13.1378
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.6252,
+          "send": 1.7482,
+          "receive": 1.812,
+          "end": 6.552
+        },
+        "nativeFocus": {
+          "start": 2.2812,
+          "commit": 6.6466,
+          "applyStart": 6.7636,
+          "apply": 7.0825,
+          "render": 7.2211,
+          "swap": 8.2283
+        },
+        "programReceiveToFocusSubmitMs": 4.8346,
+        "content": {
+          "start": 7.5141,
+          "commit": 10.7163,
+          "applyStart": 10.8172,
+          "apply": 12.245,
+          "render": 12.3856,
+          "swap": 13.7021
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.6588,
+          "send": 1.8731,
+          "receive": 1.9389,
+          "end": 4.9689
+        },
+        "nativeFocus": {
+          "start": 2.3544,
+          "commit": 5.0488,
+          "applyStart": 5.1621,
+          "apply": 5.4873,
+          "render": 5.6196,
+          "swap": 6.57
+        },
+        "programReceiveToFocusSubmitMs": 3.1099,
+        "content": {
+          "start": 5.8877,
+          "commit": 13.6329,
+          "applyStart": 13.7326,
+          "apply": 14.8183,
+          "render": 14.9681,
+          "swap": 16.3833
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.4801,
+          "send": 1.3057,
+          "receive": 1.3516,
+          "end": 2.9231
+        },
+        "nativeFocus": {
+          "start": 1.7057,
+          "commit": 2.9917,
+          "applyStart": 3.0615,
+          "apply": 3.2848,
+          "render": 3.3609,
+          "swap": 3.995
+        },
+        "programReceiveToFocusSubmitMs": 1.6401,
+        "content": {
+          "start": 3.5454,
+          "commit": 5.7105,
+          "applyStart": 5.7958,
+          "apply": 6.7951,
+          "render": 6.8933,
+          "swap": 8.9889
+        },
+        "nativeApplies": 2
+      }
+    ]
+  },
+  {
+    "cohort": "fresh",
+    "launch": "baseline-holdout-03-solid",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.7645,
+          "send": 2.2198,
+          "receive": 2.2854,
+          "end": 10.8592
+        },
+        "nativeFocus": {
+          "start": 7.7518,
+          "commit": 10.95,
+          "applyStart": 11.0545,
+          "apply": 11.3371,
+          "render": 11.4543,
+          "swap": 12.35
+        },
+        "programReceiveToFocusSubmitMs": 8.6646,
+        "content": {
+          "start": 11.7168,
+          "commit": 13.0351,
+          "applyStart": 13.1307,
+          "apply": 13.2284,
+          "render": 13.3108,
+          "swap": 14.5315
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.3858,
+          "send": 1.1145,
+          "receive": 1.158,
+          "end": 2.7141
+        },
+        "nativeFocus": {
+          "start": 1.7007,
+          "commit": 2.7652,
+          "applyStart": 2.8449,
+          "apply": 3.0359,
+          "render": 3.0533,
+          "swap": 3.6426
+        },
+        "programReceiveToFocusSubmitMs": 1.6073,
+        "content": {
+          "start": 3.709,
+          "commit": 4.4711,
+          "applyStart": 4.5332,
+          "apply": 4.595,
+          "render": 4.6456,
+          "swap": 5.1641
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.8399,
+          "send": 2.1458,
+          "receive": 2.2114,
+          "end": 3.9525
+        },
+        "nativeFocus": {
+          "start": 2.6595,
+          "commit": 4.0418,
+          "applyStart": 4.1442,
+          "apply": 4.4181,
+          "render": 4.5889,
+          "swap": 5.4341
+        },
+        "programReceiveToFocusSubmitMs": 1.8303,
+        "content": {
+          "start": 4.8923,
+          "commit": 18.8263,
+          "applyStart": 18.9693,
+          "apply": 20.4443,
+          "render": 20.6239,
+          "swap": 22.0517
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.6209,
+          "send": 1.7649,
+          "receive": 1.834,
+          "end": 3.7866
+        },
+        "nativeFocus": {
+          "start": 2.2604,
+          "commit": 3.8744,
+          "applyStart": 3.975,
+          "apply": 4.2856,
+          "render": 4.4109,
+          "swap": 5.3684
+        },
+        "programReceiveToFocusSubmitMs": 2.0404,
+        "content": {
+          "start": 4.6821,
+          "commit": 7.7116,
+          "applyStart": 7.8087,
+          "apply": 9.2984,
+          "render": 9.4589,
+          "swap": 12.6753
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.6112,
+          "send": 1.7264,
+          "receive": 1.8971,
+          "end": 7.2602
+        },
+        "nativeFocus": {
+          "start": 2.545,
+          "commit": 7.3491,
+          "applyStart": 7.4484,
+          "apply": 7.751,
+          "render": 7.8899,
+          "swap": 8.9284
+        },
+        "programReceiveToFocusSubmitMs": 5.4521,
+        "content": {
+          "start": 8.1939,
+          "commit": 11.3952,
+          "applyStart": 11.4991,
+          "apply": 12.9681,
+          "render": 13.1196,
+          "swap": 14.4517
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 1.459,
+          "send": 2.6516,
+          "receive": 2.7147,
+          "end": 5.7263
+        },
+        "nativeFocus": {
+          "start": 3.542,
+          "commit": 5.8038,
+          "applyStart": 5.9125,
+          "apply": 6.2072,
+          "render": 6.3376,
+          "swap": 7.2994
+        },
+        "programReceiveToFocusSubmitMs": 3.0891,
+        "content": {
+          "start": 6.6313,
+          "commit": 12.0817,
+          "applyStart": 12.187,
+          "apply": 13.2597,
+          "render": 13.4032,
+          "swap": 14.9517
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.5995,
+          "send": 1.7367,
+          "receive": 1.8017,
+          "end": 4.9903
+        },
+        "nativeFocus": {
+          "start": 2.2229,
+          "commit": 5.0897,
+          "applyStart": 5.1984,
+          "apply": 5.541,
+          "render": 5.6733,
+          "swap": 6.6304
+        },
+        "programReceiveToFocusSubmitMs": 3.288,
+        "content": {
+          "start": 5.9473,
+          "commit": 9.7541,
+          "applyStart": 9.8573,
+          "apply": 11.2262,
+          "render": 11.401,
+          "swap": 14.3771
+        },
+        "nativeApplies": 2
+      }
+    ]
+  },
+  {
+    "cohort": "fresh",
+    "launch": "baseline-holdout-04-react",
+    "downs": [
+      {
+        "route": 2,
+        "bridge": {
+          "field": 0.6956,
+          "send": 2.2356,
+          "receive": 2.3045,
+          "end": 32.9208
+        },
+        "nativeFocus": {
+          "start": 32.7941,
+          "commit": 32.9848,
+          "applyStart": 33.1715,
+          "apply": 33.3965,
+          "render": 55.6772,
+          "swap": 56.4063
+        },
+        "programReceiveToFocusSubmitMs": 30.6803,
+        "content": {
+          "start": 50.4389,
+          "commit": 55.4809,
+          "applyStart": 55.5635,
+          "apply": 55.6121,
+          "render": 55.6772,
+          "swap": 56.4063
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 3,
+        "bridge": {
+          "field": 0.7569,
+          "send": 1.8951,
+          "receive": 1.966,
+          "end": 3.4137
+        },
+        "nativeFocus": {
+          "start": 3.1027,
+          "commit": 3.5101,
+          "applyStart": 3.608,
+          "apply": 3.8336,
+          "render": 33.6334,
+          "swap": 34.2896
+        },
+        "programReceiveToFocusSubmitMs": 1.544,
+        "content": {
+          "start": 30.9131,
+          "commit": 32.3486,
+          "applyStart": 33.58,
+          "apply": 33.6186,
+          "render": 33.6334,
+          "swap": 34.2896
+        },
+        "nativeApplies": 2
+      },
+      {
+        "route": 4,
+        "bridge": {
+          "field": 0.6944,
+          "send": 1.8128,
+          "receive": 1.8769,
+          "end": 2.9015
+        },
+        "nativeFocus": {
+          "start": 2.7426,
+          "commit": 2.9871,
+          "applyStart": 3.1244,
+          "apply": 3.3289,
+          "render": 31.7264,
+          "swap": 32.4572
+        },
+        "programReceiveToFocusSubmitMs": 1.1102,
+        "content": {
+          "start": 28.704,
+          "commit": 31.5235,
+          "applyStart": 31.5947,
+          "apply": 31.6733,
+          "render": 31.7264,
+          "swap": 32.4572
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 5,
+        "bridge": {
+          "field": 0.4136,
+          "send": 1.5362,
+          "receive": 1.6033,
+          "end": 2.7204
+        },
+        "nativeFocus": {
+          "start": 2.5409,
+          "commit": 2.8109,
+          "applyStart": 2.9149,
+          "apply": 3.1312,
+          "render": 34.3648,
+          "swap": 35.0467
+        },
+        "programReceiveToFocusSubmitMs": 1.2076,
+        "content": {
+          "start": 30.6213,
+          "commit": 32.7975,
+          "applyStart": 34.2853,
+          "apply": 34.3486,
+          "render": 34.3648,
+          "swap": 35.0467
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 6,
+        "bridge": {
+          "field": 0.4856,
+          "send": 1.2364,
+          "receive": 1.2829,
+          "end": 2.068
+        },
+        "nativeFocus": {
+          "start": 1.9299,
+          "commit": 2.1316,
+          "applyStart": 2.2007,
+          "apply": 2.3585,
+          "render": 26.2762,
+          "swap": 26.9995
+        },
+        "programReceiveToFocusSubmitMs": 0.8487,
+        "content": {
+          "start": 23.4674,
+          "commit": 25.7509,
+          "applyStart": 26.1861,
+          "apply": 26.2477,
+          "render": 26.2762,
+          "swap": 26.9995
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 7,
+        "bridge": {
+          "field": 0.4099,
+          "send": 1.1551,
+          "receive": 1.1999,
+          "end": 2.003
+        },
+        "nativeFocus": {
+          "start": 1.8883,
+          "commit": 2.0648,
+          "applyStart": 2.1256,
+          "apply": 2.2679,
+          "render": 27.2296,
+          "swap": 28.0535
+        },
+        "programReceiveToFocusSubmitMs": 0.8649,
+        "content": {
+          "start": 24.67,
+          "commit": 27.0638,
+          "applyStart": 27.1242,
+          "apply": 27.1865,
+          "render": 27.2296,
+          "swap": 28.0535
+        },
+        "nativeApplies": 3
+      },
+      {
+        "route": 8,
+        "bridge": {
+          "field": 0.4428,
+          "send": 1.1816,
+          "receive": 1.2279,
+          "end": 2.051
+        },
+        "nativeFocus": {
+          "start": 1.9389,
+          "commit": 2.1352,
+          "applyStart": 2.1959,
+          "apply": 2.3472,
+          "render": 31.0036,
+          "swap": 31.7737
+        },
+        "programReceiveToFocusSubmitMs": 0.9073,
+        "content": {
+          "start": 28.5275,
+          "commit": 30.8139,
+          "applyStart": 30.8843,
+          "apply": 30.9531,
+          "render": 31.0036,
+          "swap": 31.7737
+        },
+        "nativeApplies": 3
+      }
+    ]
+  }
+]

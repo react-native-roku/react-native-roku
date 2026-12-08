@@ -7,8 +7,8 @@ import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { packageRoot, runtimeInputs } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
-await ensureQualificationStorage({ projectRoot: packageRoot });
+import { prepareQualificationRun } from "./qualificationRun.mjs";
+prepareQualificationRun({ projectRoot: packageRoot, label: "consumer" });
 const temporary = mkdtempSync(resolve(tmpdir(), "react-native-roku-consumer-"));
 function run(args, cwd = packageRoot) {
   const result = spawnSync("pnpm", args, {
@@ -83,19 +83,30 @@ const { packageManager, ...sourceManifest } = JSON.parse(
   readFileSync(resolve(packageRoot, "package.json")),
 );
 assert.ok(packageManager);
-// pnpm omits publish-only hooks from installed archives as well as packageManager.
-delete sourceManifest.scripts.prepublishOnly;
+// pnpm omits pack and publish hooks from installed archives as well as packageManager.
+for (const hook of ["prepublishOnly", "prepack", "postpack"]) delete sourceManifest.scripts[hook];
 assert.deepEqual(
   JSON.parse(readFileSync(resolve(helpers.packageRoot, "package.json"))),
   sourceManifest,
-  "Only pnpm's packageManager and prepublishOnly normalization is allowed",
+  "Only pnpm's packageManager and pack/publish hook normalization is allowed",
 );
 
 assert.throws(() => require.resolve("react-native-roku/src/react-native/primitives.ts"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
 const native = helpers.prepareNativeComponents(resolve(consumer, "generated"));
-assert.equal(native.files.length, 10);
+// Every component in the packed native manifest ships its XML and BrightScript.
+const nativeManifest = JSON.parse(
+  readFileSync(resolve(helpers.packageRoot, "native/manifest.json")),
+);
+const directComponents = { ...nativeManifest, BitmapLabel: "RNRBitmapLabel" };
+assert.deepEqual(native.components, directComponents);
+assert.equal(native.files.length, Object.keys(directComponents).length * 2);
+const planned = helpers.prepareNativeComponents(resolve(consumer, "generated-planned"), {
+  bitmapLabels: false,
+});
+assert.deepEqual(planned.components, nativeManifest);
+assert.equal(planned.files.length, Object.keys(nativeManifest).length * 2);
 await build({
   entryPoints: [resolve(consumer, "src/qualify.ts")],
   bundle: true,

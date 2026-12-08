@@ -1,0 +1,188 @@
+{
+  "pairs": [
+    {
+      "order": ["profile-control", "profile-direction"],
+      "profiles": [
+        {
+          "profileSha256": "f6b58eb13df2b916b292b188344e0cc93bfcab1d55f33cba537e1e40208c16f4",
+          "samples": 7406,
+          "intervalApplied": true,
+          "firstDownBeforeFocus": {
+            "ms": 30.3093,
+            "samples": 24,
+            "leafSamples": [
+              ["", 9],
+              ["remote", 5],
+              ["dispatch", 5],
+              ["invokeCallback", 3],
+              ["onKeyEvent", 2]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 9,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 21,
+              "[GC Young Gen]": 0
+            }
+          },
+          "laterDownBeforeFocusMedianMs": 0.8150999999999999,
+          "laterDownAfterApplyMedianMs": 27.909399999999998,
+          "laterDownAfterApplySamples": 148,
+          "laterDownAfterApplyStacks": {
+            "FlatListCell": 7,
+            "FlatListWindow": 13,
+            "Pressable": 14,
+            "Image2": 0,
+            "prepareFields": 30,
+            "renderRootSync": 92,
+            "dispatchDirection": 0,
+            "directionalFocusTarget": 0,
+            "onKeyEvent": 0,
+            "[GC Young Gen]": 21
+          }
+        },
+        {
+          "profileSha256": "1faa62eab789a92516ee411de3be65b2df4f095497a46afa17ad98aa24ec8b6e",
+          "samples": 7416,
+          "intervalApplied": true,
+          "firstDownBeforeFocus": {
+            "ms": 22.3744,
+            "samples": 16,
+            "leafSamples": [
+              ["", 5],
+              ["remote", 4],
+              ["onKeyEvent", 3],
+              ["invokeCallback", 2],
+              ["[Native] arrayPrototypeIncludes", 1],
+              ["[root]", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 13,
+              "[GC Young Gen]": 0
+            }
+          },
+          "laterDownBeforeFocusMedianMs": 0.70905,
+          "laterDownAfterApplyMedianMs": 25.8522,
+          "laterDownAfterApplySamples": 130,
+          "laterDownAfterApplyStacks": {
+            "FlatListCell": 4,
+            "FlatListWindow": 9,
+            "Pressable": 16,
+            "Image2": 0,
+            "prepareFields": 22,
+            "renderRootSync": 81,
+            "dispatchDirection": 0,
+            "directionalFocusTarget": 0,
+            "onKeyEvent": 0,
+            "[GC Young Gen]": 15
+          }
+        }
+      ]
+    },
+    {
+      "order": ["reverse-profile-direction", "reverse-profile-control"],
+      "profiles": [
+        {
+          "profileSha256": "831fc151ffd2c6b066cdc229e150a15a52f98974b48eb83a9250564f3ef66e0b",
+          "samples": 7376,
+          "intervalApplied": true,
+          "firstDownBeforeFocus": {
+            "ms": 18.836,
+            "samples": 17,
+            "leafSamples": [
+              ["", 7],
+              ["remote", 4],
+              ["invokeCallback", 3],
+              ["onKeyEvent", 3]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 0,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 14,
+              "[GC Young Gen]": 0
+            }
+          },
+          "laterDownBeforeFocusMedianMs": 0.7188000000000001,
+          "laterDownAfterApplyMedianMs": 25.6312,
+          "laterDownAfterApplySamples": 131,
+          "laterDownAfterApplyStacks": {
+            "FlatListCell": 6,
+            "FlatListWindow": 9,
+            "Pressable": 12,
+            "Image2": 0,
+            "prepareFields": 23,
+            "renderRootSync": 75,
+            "dispatchDirection": 0,
+            "directionalFocusTarget": 0,
+            "onKeyEvent": 0,
+            "[GC Young Gen]": 15
+          }
+        },
+        {
+          "profileSha256": "ce9a1ca370f0c8567bce6c83bcb2ffb1a0276155210374c2faafa52cc4b067fd",
+          "samples": 7273,
+          "intervalApplied": true,
+          "firstDownBeforeFocus": {
+            "ms": 21.5942,
+            "samples": 19,
+            "leafSamples": [
+              ["", 9],
+              ["remote", 3],
+              ["invokeCallback", 2],
+              ["onKeyEvent", 2],
+              ["dispatch", 2],
+              ["current3", 1]
+            ],
+            "selectedStackSamples": {
+              "FlatListCell": 0,
+              "FlatListWindow": 0,
+              "Pressable": 0,
+              "Image2": 0,
+              "prepareFields": 0,
+              "renderRootSync": 0,
+              "dispatchDirection": 9,
+              "directionalFocusTarget": 0,
+              "onKeyEvent": 16,
+              "[GC Young Gen]": 0
+            }
+          },
+          "laterDownBeforeFocusMedianMs": 0.9225,
+          "laterDownAfterApplyMedianMs": 26.40505,
+          "laterDownAfterApplySamples": 137,
+          "laterDownAfterApplyStacks": {
+            "FlatListCell": 4,
+            "FlatListWindow": 14,
+            "Pressable": 9,
+            "Image2": 0,
+            "prepareFields": 22,
+            "renderRootSync": 89,
+            "dispatchDirection": 0,
+            "directionalFocusTarget": 0,
+            "onKeyEvent": 0,
+            "[GC Young Gen]": 12
+          }
+        }
+      ]
+    }
+  ],
+  "sampleCountsMayOverlap": true
+}

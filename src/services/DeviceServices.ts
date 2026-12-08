@@ -1,6 +1,28 @@
+/**
+ * Synchronous access for libraries whose API is synchronous (react-native-mmkv).
+ * The registry port is synchronous; only its durable flush is not. Plain
+ * sections only: a credential needs the asynchronous device encryption.
+ */
+export interface DeviceStorageSync {
+  keys(section: string): string[];
+  read(section: string, key: string): string | null;
+  /**
+   * Applies the change now and throws now if the registry refuses it. The
+   * promise settles when the native registry confirms the data is persistent,
+   * and rejects when it could not be made persistent.
+   */
+  write(section: string, key: string, value: string | null): Promise<void>;
+}
 export interface DeviceStorage {
   read(section: string, key: string): Promise<string | null>;
   write(section: string, key: string, value: string | null): Promise<void>;
+  /** Present when the host's registry can be read and written synchronously. */
+  readonly sync?: DeviceStorageSync;
+  /** Encrypted, named documents. An update reads and replaces one document as a single operation. */
+  readonly credentials?: {
+    read(namespace: string): Promise<string | null>;
+    update(namespace: string, change: (current: string | null) => string | null): Promise<void>;
+  };
 }
 export interface TextEntryRequest {
   readonly title: string;
@@ -38,6 +60,11 @@ export interface TextEntryPort {
   open(request: TextEntryRequest): TextEntrySession;
 }
 export interface DeviceServices {
+  readonly testChannelStore?: {
+    request(packet: { op: "catalog" | "purchase" | "restore"; sku?: string }): Promise<unknown>;
+  };
+  readonly files?: import("./deviceFiles").DeviceFiles;
+  readonly fontImages?: import("./fontImages").FontImages;
   readonly textEntry?: TextEntryPort;
   /** Raw platform facts; shared playback code owns capability policy. */
   readonly nativeCapabilities?: {

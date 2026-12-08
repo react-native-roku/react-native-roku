@@ -1,0 +1,5 @@
+{
+  "name": "SelectHold",
+  "entry": "App.jsx",
+  "focusEngine": true
+}

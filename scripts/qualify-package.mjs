@@ -16,7 +16,11 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { packageRoot } from "../build/index.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import {
+  assertQualificationSpace,
+  prepareQualificationRun,
+  removeLaneDependencies,
+} from "./qualificationRun.mjs";
 
 export const qualificationLanes = [
   ["qualify-consumer.mjs", "consumer-proof.json"],
@@ -43,8 +47,7 @@ function verifyConformanceInputs(files, sourceRoot) {
   for (const name of [
     ...qualificationLanes.map(([name]) => name),
     "browserHarness.mjs",
-    "qualificationStorage.mjs",
-    "qualification_storage.py",
+    "qualificationRun.mjs",
   ]) {
     const captures = files.filter((file) => file.path.endsWith("/" + name));
     if (
@@ -212,25 +215,14 @@ function retainDefaultConsumer(output, name) {
 }
 
 function retireLaneCaches(root, proof, archive, output) {
-  const result = spawnSync(
-    "python3",
-    [
-      resolve(packageRoot, "scripts/qualification_storage.py"),
-      "prune-caches",
-      "--root=" + root,
-      "--proof=" + proof,
-      "--archive-sha256=" + digest(archive),
-    ],
-    { cwd: packageRoot, encoding: "utf8", env: process.env },
-  );
-  if (result.status !== 0)
-    throw Error(
-      "Completed lane cache retirement refused: " +
-        (result.stderr || result.error || result.stdout),
-    );
   const path = resolve(output, "cache-retirement.json");
   const records = existsSync(path) ? json(path) : [];
-  records.push(JSON.parse(result.stdout));
+  records.push({
+    root,
+    proof,
+    archiveSha256: digest(archive),
+    removed: removeLaneDependencies(root),
+  });
   writeFileSync(path, JSON.stringify(records, null, 2) + "\n");
 }
 
@@ -247,8 +239,7 @@ export function prepareQualificationInputs({ archive, output, sourceRoot = packa
   const helpers = [];
   for (const name of [
     "qualify-package.mjs",
-    "qualificationStorage.mjs",
-    "qualification_storage.py",
+    "qualificationRun.mjs",
     "checked-commands.mjs",
     ...qualificationLanes.map(([name]) => name),
     "browserHarness.mjs",
@@ -382,6 +373,8 @@ export function qualifyPackage(argv = process.argv.slice(2)) {
       lanes: qualificationLanes.map(([script, proof]) => ({ script: "scripts/" + script, proof })),
     };
   for (const [script, proofName] of qualificationLanes) {
+    // Earlier lanes' evidence stays on disk, so check the room for each lane.
+    assertQualificationSpace({ projectRoot: packageRoot, before: script });
     const result = spawnSync(process.execPath, [resolve(packageRoot, "scripts", script)], {
       cwd: packageRoot,
       encoding: "utf8",
@@ -420,6 +413,6 @@ export function qualifyPackage(argv = process.argv.slice(2)) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!process.argv.includes("--verify-only"))
-    await ensureQualificationStorage({ projectRoot: packageRoot });
+    prepareQualificationRun({ projectRoot: packageRoot, label: "package" });
   console.log(JSON.stringify(qualifyPackage()));
 }

@@ -1,0 +1,6 @@
+{
+  "name": "WeatherTv",
+  "displayName": "WeatherTVApp",
+  "entry": "src/App.tsx",
+  "labFocus": "native"
+}

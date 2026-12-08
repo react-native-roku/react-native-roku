@@ -1,0 +1,24 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "demo-menu": {
+      "start": {
+        "pattern": "^Poster\\s+Basic setup"
+      },
+      "steps": [
+        {
+          "key": "Down",
+          "expect": {
+            "pattern": "^Portrait\\s+Focus border"
+          }
+        },
+        {
+          "key": "Up",
+          "expect": {
+            "pattern": "^Poster\\s+Basic setup"
+          }
+        }
+      ]
+    }
+  }
+}

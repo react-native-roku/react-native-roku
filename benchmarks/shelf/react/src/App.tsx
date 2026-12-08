@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { ElementRef } from "react";
 import Catalog from "./CatalogScreen";
-import { activation, catalog, marks } from "./shelfMode";
+import CatalogIdeal from "./CatalogIdealScreen";
+import CatalogPresented from "./CatalogPresentedScreen";
+import CatalogScale from "./CatalogScaleScreen";
+import {
+  activation,
+  catalog,
+  catalogIdeal,
+  catalogPresented,
+  catalogScale,
+  marks,
+} from "./shelfMode";
 import { mark } from "./shelfTrace";
 import {
   cardColor,
@@ -70,7 +80,7 @@ function Shelf({ titleWorkload = "changing" }: { titleWorkload?: TitleWorkload }
           key={tile.id}
           ref={tile.index === 0 ? first : undefined}
           nativeID={tile.id}
-          unstable_tvFocusPresentation={{
+          tvFocusPresentation={{
             focusedColor: focusColor,
             restingColor: cardColor,
             label: { nativeID: "selection", text: titleFor(tile.index) },
@@ -111,4 +121,12 @@ function Shelf({ titleWorkload = "changing" }: { titleWorkload?: TitleWorkload }
   );
 }
 
-export default catalog ? Catalog : Shelf;
+export default catalog
+  ? catalogIdeal
+    ? CatalogIdeal
+    : catalogPresented
+      ? CatalogPresented
+      : catalogScale
+        ? CatalogScale
+        : Catalog
+  : Shelf;

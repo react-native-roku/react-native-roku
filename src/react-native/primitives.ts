@@ -1,6 +1,10 @@
+import { warnOnce } from "./devWarning";
 import {
+  createContext,
   createElement,
+  Fragment,
   forwardRef,
+  useContext,
   useId,
   useImperativeHandle,
   useInsertionEffect,
@@ -9,27 +13,37 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Dispatch,
   type ForwardedRef,
   type ForwardRefExoticComponent,
   type ReactNode,
   type ReactElement,
   type RefAttributes,
+  type SetStateAction,
   Children,
   isValidElement,
 } from "react";
 import { jsx, jsxs } from "react/jsx-runtime";
 import {
+  authoredStyles,
   generatedSceneFields,
   plainBackgroundLayout,
   type SceneElementProps,
-} from "../renderer/SceneRoot";
+} from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { hasOnlyBuiltinObjectPrototypeFields } from "../layout/layoutReuse";
+import { hasOnlyBuiltinObjectPrototypeFields, sameCapturedValue } from "../layout/layoutReuse";
+import { degraded } from "../host/degrade";
+import { warnRasterFallback } from "../graphics/acquireRaster";
+import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
+import { imageProbeTimeoutMs } from "./imageProbe";
+import { sceneAffine } from "../layout/affine";
+import { styleTransformFields } from "../layout/transform";
+import { usableEllipsizeMode } from "../layout/textLayout";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { RoundedBorder } from "../graphics/RoundedBorder";
+import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
   useNativeHost,
-  type FocusPresentation,
+  type TVFocusPresentation,
   type NativeHostContextValue,
 } from "./nativeHostContext";
 import {
@@ -39,23 +53,28 @@ import {
   type NativeViewHandle,
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
-import { hasRoundedCorners, uniformBorder, type NativeGraphics } from "../graphics/surfaces";
-import {
-  scalarPressableKeyOrder,
-  usesScalarPressableStyle,
-  type CompiledPressableKeys,
-} from "./compilerPressable";
+import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphics/surfaces";
+import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
+import type { NativeInput } from "./NativeInput";
+import type { FocusScrollSource, NativeViewLayout } from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
+import {
+  registerAutomaticPresentation,
+  type AutomaticPresentationSource,
+} from "./automaticFocusPresentation";
 
 // SceneGraph host names are strings outside React's DOM JSX namespace.
 type CreateSceneElement = (
   type: string,
   props: SceneElementProps & { children?: ReactNode },
+  key?: string,
 ) => ReturnType<typeof jsx>;
 const sceneElement = jsx as CreateSceneElement;
 const sceneElementWithChildren = jsxs as CreateSceneElement;
 declare const __DEV__: boolean;
+declare const __RNR_NATIVE_TEXT__: boolean;
+declare const __RNR_EXACT_TEXT_FACES__: false | readonly string[];
 const reuseBackgroundElements = typeof __DEV__ !== "undefined" && !__DEV__;
 const backgroundElements = new Map<string | number, ReactElement>();
 const defaultAccessibility = normalizeAccessibility({});
@@ -92,6 +111,18 @@ function plainBackgroundFields(color: unknown) {
   return fields;
 }
 
+const borderFieldsByColor = new Map<string, Readonly<{ color: string }>>();
+
+// Generated scalar fields let a border color change reuse the committed
+// native walk instead of planning every field again.
+function borderFields(color: string) {
+  const previous = borderFieldsByColor.get(color);
+  if (previous) return previous;
+  const fields = generatedSceneFields({ color });
+  if (borderFieldsByColor.size < 64) borderFieldsByColor.set(color, fields);
+  return fields;
+}
+
 export interface NativeElementProps extends NativeFocusHandlers, AccessibilityProps {
   readonly children?: ReactNode;
   readonly style?: NativeStyle;
@@ -112,15 +143,33 @@ export interface NativeElementProps extends NativeFocusHandlers, AccessibilityPr
   readonly nextFocusDown?: number | null;
   readonly nextFocusLeft?: number | null;
 }
-interface NativeTextProps extends NativeElementProps {
+export interface NativeTextProps extends NativeElementProps {
   readonly numberOfLines?: number;
   readonly allowFontScaling?: boolean;
   readonly ellipsizeMode?: "tail" | "head" | "middle" | "clip";
-  readonly onPress?: () => void;
+  /** Pressable text: a top-level Text with onPress or onLongPress becomes a
+   * focus target and activates on Select, like Pressable. */
+  readonly disabled?: boolean;
+  readonly delayLongPress?: number;
+  readonly onPress?: (event: PressableEvent) => void;
+  readonly onPressIn?: (event: PressableEvent) => void;
+  readonly onPressOut?: (event: PressableEvent) => void;
+  readonly onLongPress?: (event: PressableEvent) => void;
 }
 
 export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>) {
   return useNativeElement(useNativeHost(), props, ref, props.style);
+}
+
+function createNativeIdentity(host: NativeHostContextValue, id: string) {
+  const handle = createNativeViewHandle(id, host);
+  return {
+    id,
+    handle,
+    fields: generatedSceneFields({ id }),
+    bind: () => bindNativeViewHandle(handle),
+    read: () => handle,
+  };
 }
 
 function useNativeIdentity(
@@ -130,30 +179,30 @@ function useNativeIdentity(
 ) {
   const reactId = useId();
   const id = nativeID ?? reactId;
-  const { handle, fields, bind, read } = useMemo(() => {
-    const handle = createNativeViewHandle(id, host);
-    return {
-      handle,
-      fields: generatedSceneFields({ id }),
-      bind: () => bindNativeViewHandle(handle),
-      read: () => handle,
-    };
-  }, [host, id]);
-  useLayoutEffect(bind, [bind]);
-  useImperativeHandle(ref, read, [read]);
-  return { id, handle, fields };
+  const identity = useMemo(() => createNativeIdentity(host, id), [host, id]);
+  useLayoutEffect(identity.bind, [identity]);
+  useImperativeHandle(ref, identity.read, [identity]);
+  return identity;
 }
 
 function primitiveStyle(
   props: Pick<NativeElementProps, "className">,
   nativeStyle: NativeStyle,
 ): LayoutStyle {
+  // React Native itself ignores className. NativeWind turns it into style
+  // before it gets here, so seeing it means the interop plugin is not running.
   if (props.className)
-    throw new RokuHostError(
+    degraded(
       "C05_NATIVEWIND",
-      `Class ${props.className} reached a primitive without style interop`,
+      `className "${props.className}" reached a primitive without style interop and is ignored; check that the NativeWind plugin is configured.`,
     );
-  return flattenStyle(nativeStyle) ?? {};
+  const style = flattenStyle(nativeStyle);
+  RNR_DIRECT: if (
+    style &&
+    (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)
+  )
+    authoredStyles.add(style);
+  return style ?? {};
 }
 
 function nativeLayout(
@@ -164,7 +213,9 @@ function nativeLayout(
   disabled: boolean | undefined,
   plainText?: boolean,
   stableFocus?: NativeFocusBinding,
-) {
+): NativeViewLayout {
+  // Style values are untyped; a pointerEvents style is read as authored.
+  const stylePointerEvents = style.pointerEvents as string | undefined;
   if (plainText)
     return {
       id,
@@ -174,7 +225,7 @@ function nativeLayout(
       accessibility: defaultAccessibility,
       importantForAccessibility: "auto",
       accessibilityElementsHidden: false,
-      pointerEvents: style.pointerEvents ?? "auto",
+      pointerEvents: stylePointerEvents ?? "auto",
     };
   return {
     id,
@@ -198,7 +249,7 @@ function nativeLayout(
     importantForAccessibility: props.importantForAccessibility ?? "auto",
     accessibilityElementsHidden: props["aria-hidden"] ?? props.accessibilityElementsHidden ?? false,
     accessible: props.accessible,
-    pointerEvents: props.pointerEvents ?? style.pointerEvents ?? "auto",
+    pointerEvents: props.pointerEvents ?? stylePointerEvents ?? "auto",
     testID: props.testID,
     focusTargets:
       props.nextFocusUp !== undefined ||
@@ -235,21 +286,59 @@ function useNativeElement(
   };
 }
 
+// Paint resources depend on corner geometry, independently of the owning
+// View's layout, opacity and focus transform.
+function roundedPaintStyle(style: LayoutStyle): LayoutStyle {
+  if (
+    style.borderTopLeftRadius == null &&
+    style.borderTopRightRadius == null &&
+    style.borderBottomLeftRadius == null &&
+    style.borderBottomRightRadius == null
+  )
+    return { borderRadius: style.borderRadius };
+  return {
+    borderRadius: style.borderRadius,
+    borderTopLeftRadius: style.borderTopLeftRadius,
+    borderTopRightRadius: style.borderTopRightRadius,
+    borderBottomRightRadius: style.borderBottomRightRadius,
+    borderBottomLeftRadius: style.borderBottomLeftRadius,
+  };
+}
+
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 export function background(style: LayoutStyle, graphics?: NativeGraphics): ReactNode[] {
   const result: ReactNode[] = [];
-  if (hasRoundedCorners(style)) {
-    if (!graphics?.effects)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Rounded surfaces require an OS 16 OpenGL Effect capability",
-      );
-    let border = 0,
-      asymmetric = false;
-    try {
-      border = uniformBorder(style);
-    } catch (error) {
-      if (!(error instanceof RokuHostError) || error.code !== "C03_ROUNDED_BORDER") throw error;
-      asymmetric = true;
+  const rounded = hasRoundedCorners(style);
+  if (rounded && !graphics?.effects)
+    degraded(
+      "C03_ROUNDED_SURFACE",
+      "Rounded corners need the OS 16 OpenGL Effect capability, which this device lacks; the surface is drawn with square corners.",
+    );
+  if (rounded && graphics?.effects) {
+    const { width: border, asymmetric } = roundedBorder(style);
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      return [
+        createElement("rectangle", {
+          key: "direct-rounded-surface",
+          fields: {
+            color: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+          },
+          layout: {
+            decoration: "surface",
+            border,
+            radiusStyle: roundedPaintStyle(style),
+            compactPaint: {
+              kind: "border",
+              color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+            },
+          },
+        } satisfies SceneElementProps & { key: string }),
+        ...(asymmetric ? [createElement(RoundedBorder, { key: "asymmetric-border", style })] : []),
+      ];
     }
     return [
       createElement(
@@ -271,16 +360,26 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
     ];
   }
   if (style.backgroundColor != null) result.push(plainBackground(style.backgroundColor));
+  // Adjacent sides of different colours meet along the corner's diagonal (the
+  // CSS triangle among them), which separate edge rectangles cannot draw.
+  if (needsMiteredBorder(style)) {
+    for (const [, widthField] of borderEdges) {
+      const border = style[widthField] ?? style.borderWidth ?? 0;
+      if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
+        throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+    }
+    result.push(createElement(MiteredBorder, { key: "mitered-border", style }));
+    return result;
+  }
   for (const [edge, widthField, colorField] of borderEdges) {
     const border = style[widthField] ?? style.borderWidth ?? 0;
     if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
       throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
     if (border > 0) {
-      const color = rokuColor(style[colorField] ?? style.borderColor ?? "black");
       result.push(
         createElement("rectangle", {
           key: `border-${edge}`,
-          fields: { color },
+          fields: borderFields(rokuColor(style[colorField] ?? style.borderColor ?? "black")),
           layout: { decoration: edge, thickness: border },
         } satisfies SceneElementProps & { key: string }),
       );
@@ -294,20 +393,56 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
 type ViewProps = NativeElementProps & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
   NativeViewHandle,
-  ViewProps & { readonly scrollTranslation?: readonly [number, number] }
+  ViewProps & {
+    readonly scrollTranslation?: readonly [number, number];
+    readonly focusScroll?: FocusScrollSource;
+  }
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  const overflow = element.style.overflow;
+  const clips = overflow === "hidden" || overflow === "scroll";
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    props.children == null &&
+    !props.scrollTranslation &&
+    !props.focusScroll &&
+    !clips &&
+    host.graphics?.effects &&
+    hasRoundedCorners(element.style)
+  ) {
+    const style = element.style;
+    const { width: border, asymmetric } = roundedBorder(style);
+    if (!asymmetric)
+      return createElement("group", {
+        fields: element.fields,
+        layout: {
+          ...element.layout,
+          border,
+          compactPaint: {
+            kind: "surface",
+            color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+            fill: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+          },
+        },
+      } satisfies SceneElementProps);
+  }
   return createElement(
     "group",
     {
       fields: element.fields,
-      layout: props.scrollTranslation
-        ? { ...element.layout, scrollTranslation: props.scrollTranslation }
-        : element.layout,
+      layout:
+        props.scrollTranslation || props.focusScroll
+          ? {
+              ...element.layout,
+              ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
+              ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
+            }
+          : element.layout,
     },
     ...background(element.style, host.graphics),
-    element.style.overflow === "hidden" && hasRoundedCorners(element.style)
+    clips && hasRoundedCorners(element.style)
       ? createElement(SurfaceClip, { style: element.style }, props.children)
       : props.children,
   );
@@ -315,6 +450,8 @@ export const ScrollViewLayer = forwardRef<
 export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>> =
   ScrollViewLayer;
 View.displayName = "RokuView";
+
+type ComposedDimensions = { width: number; height: number; issued?: () => void };
 
 export function SurfaceClip({
   style,
@@ -324,16 +461,106 @@ export function SurfaceClip({
   readonly children?: ReactNode;
 }) {
   const host = useNativeHost(),
-    [ready, setReady] = useState(0),
+    [ready, setReady] = useState<number | "unclipped">(0),
     dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
-  const composedDimensions = useRef({ width: false, height: false });
+  const composedDimensions = useRef<ComposedDimensions>({ width: 0, height: 0 });
+  const maskSize = useRef<{ width: number; height: number } | undefined>(undefined);
+  const revealed = useRef(false);
+  const maskFailed = ready === "unclipped";
+  const complete = maskFailed || ready === 15;
+  const [attempt, setAttempt] = useState<{ phase: "first" | "clear" | "retry" }>({
+    phase: "first",
+  });
+  const load = attempt.phase;
+  const displayMask = composed && host.uiResolution !== undefined;
+  // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
+  // Clearing and recommitting the address retries that decode without remounting children.
+  useEffect(() => {
+    if (complete || (!composed && !masks)) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void host.whenCommitted().then(
+      () => {
+        if (!active) return;
+        if (load === "clear") {
+          dimensions.current.clear();
+          composedDimensions.current = { width: 0, height: 0 };
+          RNR_DIRECT: if (
+            composed &&
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
+          )
+            maskSize.current = undefined;
+          setReady(0);
+          setAttempt({ phase: "retry" });
+          return;
+        }
+        RNR_DIRECT: if (
+          composed &&
+          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+          __RNR_EXPERIMENT_DIRECT_COMMIT__
+        ) {
+          // Committing the wrapper does not mean the native decoder has a
+          // file. The short display deadline starts when the bitmap is issued.
+          const expire = () => {
+            const drawn = composedDimensions.current;
+            if (drawn.width > 0 && drawn.height > 0) return;
+            if (load === "first") setAttempt({ phase: "clear" });
+            else {
+              warnRasterFallback("mask");
+              setReady("unclipped");
+            }
+          };
+          composedDimensions.current.issued = () => {
+            clearTimeout(timer);
+            timer = setTimeout(expire, displayMask ? 1500 : imageProbeTimeoutMs);
+          };
+          if (maskSize.current) composedDimensions.current.issued();
+          else timer = setTimeout(expire, imageProbeTimeoutMs);
+          return;
+        }
+        timer = setTimeout(
+          () => {
+            // Native acknowledgement can precede the React commit that retires this timer.
+            const drawn = composedDimensions.current;
+            if (composed && drawn.width > 0 && drawn.height > 0) return;
+            if (load === "first" && !displayMask) setAttempt({ phase: "clear" });
+            else {
+              warnRasterFallback("mask");
+              setReady("unclipped");
+            }
+          },
+          displayMask ? 1500 : imageProbeTimeoutMs,
+        );
+      },
+      () => {},
+    ); // The renderer reports a failed commit to the application.
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      RNR_DIRECT: if (
+        composed &&
+        typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+        __RNR_EXPERIMENT_DIRECT_COMMIT__
+      )
+        composedDimensions.current.issued = undefined;
+    };
+  }, [host, composed, masks, complete, attempt, displayMask]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (!(Number(value) > 0)) return;
-      composedDimensions.current[axis] = true;
-      if (composedDimensions.current.width && composedDimensions.current.height) setReady(15);
+      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      // A retired bitmap can finish decoding after its replacement was submitted.
+      // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
+      const decoded = Number(value);
+      if (maskSize.current && decoded !== maskSize.current[axis]) return;
+      composedDimensions.current[axis] = decoded;
+      const dimensions = composedDimensions.current;
+      if (dimensions.width > 0 && dimensions.height > 0) {
+        revealed.current = true;
+        setReady((previous) => (previous === "unclipped" ? previous : 15));
+      }
     };
     return createElement(
       "maskGroup",
@@ -342,7 +569,22 @@ export function SurfaceClip({
           decoration: "background",
           paintWrapper: true,
           radiusStyle: style,
-          composedMask: true,
+          composedMask: !maskFailed && load !== "clear",
+          onMaskBitmap: (width, height) => {
+            const previous = maskSize.current;
+            if (previous?.width === width && previous.height === height) return;
+            maskSize.current = { width, height };
+            RNR_DIRECT: composedDimensions.current.issued?.();
+            if (previous) {
+              // Firmware can notify only the axis that changed. A previously
+              // revealed control stays usable while the new bitmap is pending.
+              if (previous.width !== width) composedDimensions.current.width = 0;
+              if (previous.height !== height) composedDimensions.current.height = 0;
+              setReady(0);
+              setAttempt({ phase: "first" });
+            }
+          },
+          onRasterFailure: () => setReady("unclipped"),
         },
         events: {
           maskBitmapWidth: (value) => observe("width", value),
@@ -351,23 +593,64 @@ export function SurfaceClip({
       } satisfies SceneElementProps,
       createElement(
         "group",
-        { layout: { decoration: "background", paintWrapper: true, maskReadiness: ready === 15 } },
+        {
+          layout: {
+            decoration: "background",
+            paintWrapper: true,
+            maskReadiness: revealed.current || maskFailed || ready === 15,
+          },
+        },
         children,
       ),
     );
   }
-  if (!masks)
-    throw new RokuHostError(
+  if (!masks) {
+    degraded(
       "C03_ROUNDED_CLIP",
-      "Rounded child clipping requires the OpenGL corner-mask assets",
+      "Rounded child clipping needs the OpenGL corner-mask assets, which this build lacks; children are not clipped to the rounded corners.",
     );
+    return createElement(Fragment, null, children);
+  }
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__
+  ) {
+    return createElement(
+      "maskGroup",
+      {
+        key: "direct-corners",
+        layout: {
+          decoration: "background",
+          paintWrapper: true,
+          radiusStyle: roundedPaintStyle(style),
+          compactPaint: {
+            kind: "corners",
+            corners: masks,
+            ready: complete,
+            enabled: !maskFailed && load !== "clear",
+            observe(corner, axis, value) {
+              if (complete || load === "clear" || !(Number(value) > 0)) return;
+              const seen = dimensions.current;
+              let entry = seen.get(corner);
+              if (!entry) seen.set(corner, (entry = { width: false, height: false }));
+              entry[axis] = true;
+              if (seen.size < 4) return;
+              for (const item of seen.values()) if (!item.width || !item.height) return;
+              setReady(15);
+            },
+          },
+        },
+      } satisfies SceneElementProps & { key: string },
+      children,
+    );
+  }
   let content: ReactNode = createElement(
     "group",
     {
       layout: {
         decoration: "background",
         paintWrapper: true,
-        maskReadiness: ready === 15,
+        maskReadiness: complete,
       },
     },
     children,
@@ -375,19 +658,20 @@ export function SurfaceClip({
   for (let corner = 3; corner >= 0; corner--) {
     const current = corner;
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (!(Number(value) > 0)) return;
+      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
       const entry = dimensions.current.get(current) ?? {
         width: false,
         height: false,
       };
       entry[axis] = true;
       dimensions.current.set(current, entry);
-      if (entry.width && entry.height) setReady((previous) => previous | (1 << current));
+      if (entry.width && entry.height)
+        setReady((previous) => (previous === "unclipped" ? previous : previous | (1 << current)));
     };
     content = createElement(
       "maskGroup",
       {
-        fields: { maskUri: masks[corner] },
+        fields: load === "clear" || maskFailed ? {} : { maskUri: masks[corner] },
         layout: {
           decoration: "background",
           paintWrapper: true,
@@ -411,18 +695,182 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     Object.hasOwn(props, "style") &&
     Object.hasOwn(props, "children") &&
     (typeof props.children === "string" || typeof props.children === "number");
-  const element = useNativeElement(useNativeHost(), props, ref, props.style, undefined, plain);
-  if (props.onPress)
-    throw new RokuHostError("C07_TEXT_PRESS", "Pressable text needs an input adapter");
-  if (props.ellipsizeMode && props.ellipsizeMode !== "tail")
-    throw new RokuHostError(
-      "C04_TEXT_ELLIPSIS",
-      `Ellipsis mode ${props.ellipsizeMode} needs conformance`,
-    );
-  const raster =
+  const host = useNativeHost();
+  const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
+  const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
     element.style.textShadowRadius != null;
+  // Tracking and shadows are drawn as a bitmap. A root without a raster
+  // provider draws the line whole in the native font instead.
+  if (
+    wantsRaster &&
+    typeof __RNR_NATIVE_TEXT__ !== "undefined" &&
+    __RNR_NATIVE_TEXT__ &&
+    (typeof props.children === "string" || typeof props.children === "number") &&
+    (element.style.fontFamily == null ||
+      (typeof element.style.fontFamily === "string" &&
+        host.textFonts?.hasFont?.(element.style.fontFamily))) &&
+    (element.style.textDecorationLine == null || element.style.textDecorationLine === "none")
+  )
+    return createElement(NativeFidelityText, { props, element });
+  if (wantsRaster && host.raster) return createElement(RasterText, { props, element });
+  if (wantsRaster)
+    degraded(
+      "C04_TEXT_RASTER",
+      "Letter spacing and text shadows need a text raster provider, which this root lacks; the text is drawn without them.",
+    );
+  return textNode(props, element);
+});
+Text.displayName = "RokuText";
+
+/** Only the outer single-style Text may approximate its typography. Inline runs keep
+ * their authored style so their paragraph renderer can measure and paint them. */
+function NativeFidelityText({
+  props,
+  element,
+}: {
+  props: NativeTextProps;
+  element: ReturnType<typeof useNativeElement>;
+}) {
+  const nested = useContext(TextAncestor);
+  const host = useNativeHost();
+  if (nested)
+    return host.raster ? createElement(RasterText, { props, element }) : textNode(props, element);
+  const style = element.style;
+  const exactFaces = typeof __RNR_EXACT_TEXT_FACES__ !== "undefined" && __RNR_EXACT_TEXT_FACES__;
+  const variant = style.fontVariant;
+  const wantsVariant = variant != null && (!Array.isArray(variant) || variant.length > 0);
+  if (host.raster && (exactFaces || style.fontStyle === "italic" || wantsVariant)) {
+    const face = host.textFonts?.fontFamily?.(style);
+    // FontResources reports an unsupported or unpackaged variant once. Preserve
+    // its established renderer when the requested feature has no physical file.
+    if (wantsVariant && !face?.endsWith("::tabular-nums"))
+      return createElement(RasterText, { props, element });
+    if (face && exactFaces && exactFaces.includes(face)) {
+      warnOnce(
+        "native-text:exact-face",
+        "C04_NATIVE_TEXT_FACE",
+        "Native text fidelity keeps configured exact faces on the bitmap renderer.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+    if (
+      style.fontStyle === "italic" &&
+      (!face || !host.textFonts?.isItalicFace?.(face) || host.textFonts.usesSystemFont?.())
+    ) {
+      warnOnce(
+        "native-text:italic",
+        "C04_NATIVE_TEXT_ITALIC",
+        "Native text fidelity could not confirm a packaged italic face. This text keeps its existing bitmap rendering.",
+      );
+      return createElement(RasterText, { props, element });
+    }
+  }
+  if (Number(style.letterSpacing ?? 0) !== 0)
+    warnOnce(
+      "native-text:tracking",
+      "C04_LETTER_SPACING",
+      "Native text fidelity uses the font's natural letter spacing.",
+    );
+  const color = rokuColor(style.textShadowColor ?? "transparent");
+  const offset = style.textShadowOffset as { width?: number; height?: number } | undefined;
+  const x = Number(offset?.width ?? 0),
+    y = Number(offset?.height ?? 0);
+  const visibleColor = !color.endsWith("00");
+  if (visibleColor && Number(style.textShadowRadius) > 0)
+    warnOnce(
+      "native-text:blur",
+      "C04_TEXT_SHADOW",
+      "Native text fidelity omits shadow blur. An offset shadow has a hard edge.",
+    );
+  const shadow = visibleColor && Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+  // Keep the measured and painted text identical, including at a wrap or ellipsis boundary.
+  const layout = { ...element.layout, style: { ...style, letterSpacing: 0 } };
+  if (!shadow) return textNode(props, { ...element, layout });
+  // Both Labels share the parent coordinate space. Transform the offset as a
+  // vector: the pivot and translation do not change the distance between them.
+  const transform = styleTransformFields(style, { x: 0, y: 0, width: 0, height: 0 });
+  if (!transform) return textNode(props, { ...element, layout }, { shadow: [color, x, y] });
+  const [a, b, c, d] = sceneAffine(transform);
+  return textNode(props, { ...element, layout }, { shadow: [color, a * x + c * y, b * x + d * y] });
+}
+
+/** Only compare inline runs after a refused draw. Parent renders commonly create fresh JSX. */
+function sameRasterChildren(before: ReactNode, after: ReactNode): boolean {
+  if (Object.is(before, after)) return true;
+  if (Array.isArray(before) && Array.isArray(after))
+    return (
+      before.length === after.length &&
+      before.every((child, index) => sameRasterChildren(child, after[index]))
+    );
+  if (!isValidElement<NativeTextProps>(before) || !isValidElement<NativeTextProps>(after))
+    return false;
+  if (
+    before.type !== after.type ||
+    before.key !== after.key ||
+    (before.type !== Text && before.type !== Fragment)
+  )
+    return false;
+  return (
+    sameCapturedValue(before.props.style, after.props.style) &&
+    sameRasterChildren(before.props.children, after.props.children)
+  );
+}
+
+function RasterText({
+  props,
+  element,
+}: {
+  props: NativeTextProps;
+  element: ReturnType<typeof useNativeElement>;
+}) {
+  const [failure, setFailure] = useState<{
+    children: ReactNode;
+    style: LayoutStyle;
+    retry: boolean;
+  }>();
+  const current =
+    failure &&
+    sameCapturedValue(element.style, failure.style) &&
+    sameRasterChildren(failure.children, props.children)
+      ? failure
+      : undefined;
+  const set = (retry: boolean) =>
+    setFailure({ children: props.children, style: element.style, retry });
+  const host = useNativeHost();
+  const decode = useRasterLoadStatus(
+    () => {
+      if (current?.retry) warnRasterFallback("text");
+      set(!current?.retry);
+    },
+    current,
+    host.whenCommitted,
+  );
+  return textNode(props, element, {
+    onRasterFailure: () => set(false),
+    plainFallback: current?.retry === false,
+    decode,
+    posterKey: current?.retry === true ? "raster-retry" : undefined,
+  });
+}
+
+interface TextPaintOptions {
+  readonly onRasterFailure?: () => void;
+  readonly plainFallback?: boolean;
+  readonly decode?: ReturnType<typeof useRasterLoadStatus>;
+  readonly posterKey?: string;
+  readonly shadow?: readonly [string, number, number];
+}
+
+function textNode(
+  props: NativeTextProps,
+  element: ReturnType<typeof useNativeElement>,
+  { onRasterFailure, plainFallback, decode, posterKey, shadow }: TextPaintOptions = {},
+) {
+  const mode = usableEllipsizeMode(props.ellipsizeMode);
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
   const children = props.children;
   const scalarText =
@@ -437,43 +885,204 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     });
   }
   const directText = raster ? undefined : scalarText;
-  return sceneElement(
-    inline && !raster
+  const type =
+    inline && !raster && !plainFallback
       ? props.numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
         ? "poster"
-        : "label",
-    {
+        : "label";
+  const layout = Object.assign(onRasterFailure ? { ...element.layout } : element.layout, {
+    textRaster: raster,
+    inlineRaster: inline && raster,
+    ...(raster ? { onRasterFailure, onRasterSource: decode?.source } : {}),
+    ...(plainFallback
+      ? {
+          plainInlineText: inline,
+          style: {
+            ...element.style,
+            letterSpacing: 0,
+            textShadowColor: undefined,
+            textShadowRadius: undefined,
+          },
+        }
+      : {}),
+    numberOfLines: props.numberOfLines ?? 0,
+    scalarText: directText,
+    ...(ellipsizeMode ? { ellipsizeMode } : {}),
+  });
+  // Layout reuse compares numberOfLines and style, not the ellipsis mode.
+  // A mode change mounts a new native label that is laid out from scratch.
+  const ellipsisKey = shadow ? `shadow-${mode}` : ellipsizeMode && `ellipsis-${ellipsizeMode}`;
+  // Nested Text has no native node of its own, so it cannot take focus. The
+  // context lets a nested pressable Text report that clearly.
+  const content =
+    directText !== undefined
+      ? undefined
+      : inline
+        ? createElement(TextAncestor.Provider, { value: true }, children)
+        : children;
+  // As in React Native, onPress or onLongPress makes Text pressable.
+  if (props.onPress || props.onLongPress)
+    return createElement(PressableTextNode, {
+      key: ellipsisKey,
+      shadow,
+      posterKey,
+      decode: raster ? decode?.events : undefined,
+      type,
+      id: element.id,
       fields: element.fields,
-      layout: Object.assign(element.layout, {
-        textRaster: raster,
-        inlineRaster: inline && raster,
-        numberOfLines: props.numberOfLines ?? 0,
-        scalarText: directText,
-      }),
-      children: directText === undefined ? children : undefined,
+      nativeTag: element.nativeTag,
+      text: props,
+      layout,
+      children: content,
+    });
+  return sceneElement(
+    type,
+    {
+      fields: shadow ? { rnrTextShadow: shadow, ...element.fields } : element.fields,
+      ...(raster && { events: decode?.events }),
+      layout,
+      children: content,
     },
+    posterKey ?? ellipsisKey,
   );
-});
-Text.displayName = "RokuText";
+}
 
-interface PressableState {
+export const TextAncestor = createContext(false);
+
+/** The native node of a top-level Text with onPress or onLongPress. Like React
+ * Native, adding or removing both handlers replaces the native text node. */
+interface PressableTextProps {
+  readonly shadow?: readonly [string, number, number];
+  readonly decode?: SceneElementProps["events"];
+  readonly posterKey?: string;
+  readonly type: string;
+  readonly id: string;
+  readonly fields: SceneElementProps["fields"];
+  readonly nativeTag: number | null;
+  readonly text: NativeTextProps;
+  readonly layout: SceneElementProps["layout"];
+  readonly children?: ReactNode;
+}
+function PressableTextNode(props: PressableTextProps) {
+  // Nested Text has no native node of its own and cannot take focus, so its
+  // handler is left to the outer Text and this draws as plain text.
+  if (useContext(TextAncestor)) {
+    degraded(
+      "C07_TEXT_PRESS",
+      "onPress on nested Text cannot take focus on Roku and is ignored. Put the handler on the outer Text or use a Pressable.",
+    );
+    return sceneElement(
+      props.type,
+      {
+        fields: props.fields,
+        events: props.decode,
+        layout: props.layout,
+        children: props.children,
+      },
+      props.posterKey,
+    );
+  }
+  return createElement(PressableTextLeaf, props);
+}
+function PressableTextLeaf({
+  shadow,
+  type,
+  id,
+  nativeTag,
+  text,
+  layout,
+  children,
+  decode,
+  posterKey,
+}: PressableTextProps) {
+  const host = useNativeHost(),
+    input = host.input;
+  if (!input)
+    throw new RokuHostError(
+      "C07_INPUT_HOST",
+      "Text with onPress needs a native root created with an input port",
+    );
+  const latest = useLatestProps<PressHandlers>(text);
+  usePressTarget(host, input, id, nativeTag, latest);
+  const focusable = !text.disabled && text.focusable !== false;
+  const native = useMemo(
+    () => ({
+      fields: generatedSceneFields({ id, focusable }),
+      events: Object.freeze({
+        focusedChild: (value: unknown) => {
+          const placed = nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id);
+          input.observeFocus(placed, value === placed);
+        },
+      }),
+    }),
+    [id, focusable, input, host, nativeTag],
+  );
+  // React Native gives enabled pressable text the link role unless one is set.
+  const semantics =
+    text.role == null && text.accessibilityRole == null && !text.disabled
+      ? {
+          ...layout,
+          accessibility: normalizeAccessibility(
+            { ...text, accessibilityRole: "link" },
+            text.disabled,
+          ),
+        }
+      : layout;
+  return sceneElement(
+    type,
+    {
+      fields: shadow ? { rnrTextShadow: shadow, ...native.fields } : native.fields,
+      events: decode ? Object.freeze({ ...native.events, ...decode }) : native.events,
+      layout: semantics,
+      children,
+    },
+    posterKey,
+  );
+}
+
+/** The Pressable's presentation prop, accepting the deprecated spelling. */
+function presentationProp(props: PressableProps): TVFocusPresentation | undefined {
+  const deprecated = props.unstable_tvFocusPresentation;
+  if (deprecated !== undefined && typeof __DEV__ !== "undefined" && __DEV__)
+    warnOnce(
+      "pressable.deprecatedFocusPresentation",
+      "RNR_TV_FOCUS_PRESENTATION",
+      "unstable_tvFocusPresentation is deprecated; pass the same value as tvFocusPresentation.",
+    );
+  return props.tvFocusPresentation ?? deprecated;
+}
+
+/** Explicit colors replace the ones read from the style function. */
+const hasExplicitColors = (presentation: TVFocusPresentation | undefined) =>
+  presentation?.focusedColor !== undefined && presentation.restingColor !== undefined;
+
+export interface PressableState {
   readonly pressed: boolean;
   readonly focused: boolean;
   readonly hovered: boolean;
 }
-interface PressableEvent {
+export interface PressableEvent {
   readonly nativeEvent: {
     readonly target: number | undefined;
     readonly timestamp: number;
   };
 }
 export interface NativePressableProps extends Omit<NativeElementProps, "style" | "children"> {
-  /** Experimental early presentation for already-mounted native focus moves.
-   * The ordinary React focus callback still owns the final render. */
-  readonly unstable_tvFocusPresentation?: FocusPresentation;
+  /**
+   * What a directional focus move shows in its first native update, before
+   * React renders it. The highlight needs no prop: it is read from the style
+   * function when the focused and resting styles differ only in
+   * `backgroundColor`. Pass `label` to move a title with focus. The ordinary
+   * `onFocus` render still owns the final screen.
+   *
+   * @see https://github.com/react-native-roku/react-native-roku/blob/main/docs/tv-focus-performance.md
+   */
+  readonly tvFocusPresentation?: TVFocusPresentation;
+  /** @deprecated Use `tvFocusPresentation`, which takes the same value. */
+  readonly unstable_tvFocusPresentation?: TVFocusPresentation;
   readonly style?: NativeStyle | ((state: PressableState) => NativeStyle);
   readonly children?: ReactNode | ((state: PressableState) => ReactNode);
   readonly disabled?: boolean;
@@ -486,45 +1095,272 @@ export interface NativePressableProps extends Omit<NativeElementProps, "style" |
 }
 
 type PressableProps = NativePressableProps & RefAttributes<NativeViewHandle>;
-type PressableLayoutCache = {
-  readonly handle: NativeViewHandle;
-  readonly nativeTag: number | null;
-  readonly style: LayoutStyle;
-  readonly content: ReactNode;
-  readonly metadata: {
-    readonly keys: CompiledPressableKeys;
-    readonly values: readonly unknown[];
-  };
-  readonly output: ReactElement;
-};
-type PressableBinding = {
-  props: PressableProps;
-  focusEvents?: () => NativeFocusHandlers;
-  output?: PressableLayoutCache;
-};
-// Branded JSX uses ordinary data props. Inherited layout or input fields
-// require the public primitive's full prop-reading path.
-function comparePressableInputs(
-  props: PressableProps,
-  baseline?: PressableLayoutCache["metadata"],
-): PressableLayoutCache["metadata"] | undefined {
-  const keys = scalarPressableKeyOrder(props);
-  if (
-    !keys ||
-    Object.getPrototypeOf(props) !== Object.prototype ||
-    !hasOnlyBuiltinObjectPrototypeFields()
-  )
-    return undefined;
-  if (baseline?.keys === keys) {
-    for (let i = 0; i < keys.length; i++) {
-      if (!Object.is(props[keys[i]], baseline.values[i])) return undefined;
+type PressHandlers = Pick<
+  NativePressableProps,
+  | "disabled"
+  | "focusable"
+  | "delayLongPress"
+  | "onPress"
+  | "onPressIn"
+  | "onPressOut"
+  | "onLongPress"
+>;
+type LatestProps<T> = { props: T; readonly read: () => T };
+
+/** Holds the latest committed props for input callbacks. Only an effect writes
+ * it and only callbacks read it, so rendering stays pure and an unfinished
+ * render cannot publish its handlers. `read` is a stable getter. */
+function useLatestProps<T>(props: T): LatestProps<T> {
+  const [latest] = useState(() => {
+    const holder: LatestProps<T> = { props, read: () => holder.props };
+    return holder;
+  });
+  useInsertionEffect(() => {
+    latest.props = props;
+  }, [latest, props]);
+  return latest;
+}
+
+/** Registers the native remote target shared by Pressable and pressable Text,
+ * and returns the function that removes it. */
+function registerPressTarget(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  id: string,
+  nativeTag: number | null,
+  latest: { readonly props: PressHandlers },
+  setState?: Dispatch<SetStateAction<PressableState>>,
+): () => void {
+  const event = (): PressableEvent => ({
+    nativeEvent: {
+      target: nativeTag ?? undefined,
+      timestamp: Date.now(),
+    },
+  });
+  const placedId = () => (nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id));
+  const notify = (handler: ((event: PressableEvent) => void) | undefined) => {
+    if (!handler) return;
+    const warn = () =>
+      warnOnce(
+        "press-handler",
+        "C07_PRESS_CALLBACK",
+        "A press callback failed. Roku still completes the remote gesture.",
+      );
+    try {
+      void Promise.resolve(handler(event())).catch(warn);
+    } catch {
+      warn();
     }
-    return baseline;
-  }
-  if (baseline) return undefined;
-  const values: unknown[] = [];
-  for (const name of keys) {
-    const value = props[name];
+  };
+  return input.register(id, {
+    tag: nativeTag ?? undefined,
+    enabled: () => {
+      const placement = host.placement(placedId());
+      return (
+        host.active &&
+        !!placement &&
+        placement.visible !== false &&
+        placement.modalBlocked !== true &&
+        !latest.props.disabled &&
+        latest.props.focusable !== false
+      );
+    },
+    focus(focused) {
+      setState?.((value) => (value.focused === focused ? value : { ...value, focused }));
+      const placed = placedId();
+      if (focused) host.announceFocus(placed);
+      host.dispatchFocus(placed, focused);
+    },
+    pressed(pressed) {
+      setState?.((value) => (value.pressed === pressed ? value : { ...value, pressed }));
+      notify(pressed ? latest.props.onPressIn : latest.props.onPressOut);
+    },
+    activate: () => notify(latest.props.onPress),
+    get longPress() {
+      return latest.props.onLongPress ? () => notify(latest.props.onLongPress) : undefined;
+    },
+    get longPressDelay() {
+      return latest.props.delayLongPress;
+    },
+  });
+}
+
+function usePressTarget(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  id: string,
+  nativeTag: number | null,
+  latest: { readonly props: PressHandlers },
+  setState?: Dispatch<SetStateAction<PressableState>>,
+) {
+  useLayoutEffect(
+    () => registerPressTarget(host, input, id, nativeTag, latest, setState),
+    // The handle, and with it the tag, only changes with the host or id.
+    [input, id, host, latest],
+  );
+}
+
+// Everything a Pressable keeps for one native identity, created together so a
+// render needs a single hook for it. It is replaced only when the host or ID
+// changes, and the effects that use it depend on it.
+type PressableInstance = ReturnType<typeof createNativeIdentity> & {
+  readonly latest: LatestProps<PressableProps>;
+  readonly input: NativeInput;
+  /** Layout effect that registers the remote target, built once. */
+  readonly register: () => () => void;
+  /** Passive effect that asks for the preferred focus, built once. */
+  readonly preferFocus: () => (() => void) | undefined;
+  nativeProps?: PressableNativeProps;
+  unfocusableNativeProps?: PressableNativeProps;
+  /** What a directional move may ask of the style function; see
+   * automaticFocusPresentation.ts. Updated by the insertion effect. */
+  readonly automatic: AutomaticPresentationSource;
+  output?: { readonly dependencies: unknown[]; readonly element: ReactElement };
+};
+interface PressableNativeProps {
+  readonly fields: ReturnType<typeof generatedSceneFields>;
+  readonly events: Readonly<{ focusedChild: (value: unknown) => void }>;
+}
+
+// Pressables without a nativeID get a counter-based identity, which spares
+// every render a `useId` call. The colons keep it apart from authored IDs.
+let anonymousPressables = 0;
+const INITIAL_PRESSABLE_STATE: PressableState = {
+  pressed: false,
+  focused: false,
+  hovered: false,
+};
+
+function createPressableInstance(
+  host: NativeHostContextValue,
+  input: NativeInput,
+  nativeID: string | undefined,
+  props: PressableProps,
+  setState: Dispatch<SetStateAction<PressableState>>,
+): PressableInstance {
+  const id = nativeID ?? `:rp${++anonymousPressables}:`;
+  const latest: LatestProps<PressableProps> = { props, read: () => latest.props };
+  const identity = createNativeIdentity(host, id);
+  // The handle, and with it the tag, only changes with the host or id.
+  const nativeTag = findNodeHandle(identity.handle);
+  const automatic = registerAutomaticPresentation(identity.handle);
+  return {
+    ...identity,
+    automatic,
+    latest,
+    input,
+    register: () => registerPressTarget(host, input, id, nativeTag, latest, setState),
+    preferFocus: () => {
+      const { hasTVPreferredFocus, disabled, focusable } = latest.props;
+      if (!hasTVPreferredFocus || disabled || focusable === false) return;
+      let canceled = false;
+      // The host holds the request until this control is placed, which commits
+      // still preparing their bitmaps would delay.
+      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled, "preferred");
+      return () => {
+        canceled = true;
+      };
+    },
+  };
+}
+
+/** The fields and events for one focusability, built once per instance. */
+function pressableNativeProps(instance: PressableInstance, focusable: boolean) {
+  const cached = focusable ? instance.nativeProps : instance.unfocusableNativeProps;
+  if (cached) return cached;
+  const { id, input } = instance;
+  const created: PressableNativeProps = {
+    fields: generatedSceneFields({ id, focusable }),
+    events: Object.freeze({
+      focusedChild: (value: unknown) => {
+        const placed = instance.handle.nativeID;
+        input.observeFocus(placed, value === placed);
+      },
+    }),
+  };
+  if (focusable) instance.nativeProps = created;
+  else instance.unfocusableNativeProps = created;
+  return created;
+}
+
+// Compiled call sites (build/nativeTextMemo.mjs) pass only scalar props and a
+// marked style, so their native element can be reused while those values stay
+// the same. React then skips the unchanged native subtree, which keeps a focus
+// move from updating every card in a shelf.
+const COMPILED_KEY_LIMIT = 12;
+const COMPILED_DEPENDENCIES = 8 + COMPILED_KEY_LIMIT;
+
+// Checking Object.prototype builds a list of its names, which every compiled
+// Pressable would repeat in a render pass. A clean result is kept until the
+// pass ends (a microtask), so an edit to Object.prototype is seen by the next
+// pass instead of by the next card in the same one.
+let prototypeVerified = false;
+function prototypeHasOnlyBuiltins(): boolean {
+  if (prototypeVerified) return true;
+  if (!hasOnlyBuiltinObjectPrototypeFields()) return false;
+  prototypeVerified = true;
+  void Promise.resolve().then(() => {
+    prototypeVerified = false;
+  });
+  return true;
+}
+
+function compiledPressableKeys(props: PressableProps, paint: LayoutStyle) {
+  if (!usesScalarPressableStyle(paint) || typeof props.children === "function") return undefined;
+  const keys = scalarPressableKeyOrder(props);
+  return keys &&
+    keys.length <= COMPILED_KEY_LIMIT &&
+    Object.getPrototypeOf(props) === Object.prototype &&
+    prototypeHasOnlyBuiltins()
+    ? keys
+    : undefined;
+}
+
+/** True when every input the element reads still matches the cached list. */
+function sameCompiledDependencies(
+  dependencies: readonly unknown[],
+  keys: NonNullable<ReturnType<typeof compiledPressableKeys>>,
+  props: PressableProps,
+  paint: LayoutStyle,
+  handle: NativeViewHandle,
+  nativeTag: number | null,
+  nativeProps: object,
+): boolean {
+  if (
+    dependencies[0] !== handle ||
+    dependencies[1] !== nativeTag ||
+    dependencies[2] !== paint ||
+    dependencies[3] !== props.children ||
+    dependencies[4] !== nativeProps ||
+    dependencies[5] !== keys ||
+    dependencies[6] !== props.onLayout ||
+    dependencies[7] !== presentationProp(props)
+  )
+    return false;
+  for (let i = 0; i < keys.length; i++)
+    if (!Object.is(dependencies[8 + i], props[keys[i]])) return false;
+  return true;
+}
+
+function compiledPressableDependencies(
+  keys: NonNullable<ReturnType<typeof compiledPressableKeys>>,
+  props: PressableProps,
+  paint: LayoutStyle,
+  handle: NativeViewHandle,
+  nativeTag: number | null,
+  nativeProps: object,
+): unknown[] | undefined {
+  const dependencies: unknown[] = new Array(COMPILED_DEPENDENCIES);
+  dependencies[0] = handle;
+  dependencies[1] = nativeTag;
+  dependencies[2] = paint;
+  dependencies[3] = props.children;
+  dependencies[4] = nativeProps;
+  dependencies[5] = keys;
+  dependencies[6] = props.onLayout;
+  dependencies[7] = presentationProp(props);
+  for (let i = 0; i < keys.length; i++) {
+    const value = props[keys[i]];
     if (
       value != null &&
       typeof value !== "string" &&
@@ -532,118 +1368,32 @@ function comparePressableInputs(
       typeof value !== "number"
     )
       return undefined;
-    values.push(value);
+    dependencies[8 + i] = value;
   }
-  return { keys, values };
+  return dependencies;
 }
 
-export function Pressable(props: PressableProps) {
-  const host = useNativeHost(),
-    input = host.input;
-  if (!input)
-    throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const current = useRef<PressableBinding | null>(null);
-  const binding = (current.current ??= { props });
-  useInsertionEffect(() => {
-    binding.props = props;
-  }, [binding, props]);
-  const [state, setState] = useState<PressableState>({
-    pressed: false,
-    focused: false,
-    hovered: false,
-  });
-  const style = typeof props.style === "function" ? props.style(state) : props.style;
-  const identity = useNativeIdentity(host, props.nativeID, props.ref ?? null);
-  const paint = primitiveStyle(props, style);
-  const nativeTag = findNodeHandle(identity.handle);
-  const { id } = identity;
-  const focusable = !props.disabled && props.focusable !== false;
-  const nativeProps = useMemo(
-    () => ({
-      fields: generatedSceneFields({ id, focusable }),
-      events: Object.freeze({
-        focusedChild: (value: unknown) => input.observeFocus(id, value === id),
-      }),
-    }),
-    [id, focusable, input],
-  );
-  const event = () => ({
-    nativeEvent: {
-      target: nativeTag ?? undefined,
-      timestamp: Date.now(),
-    },
-  });
-  useLayoutEffect(
-    () =>
-      input.register(id, {
-        tag: nativeTag ?? undefined,
-        enabled: () => {
-          const placement = host.placement(id);
-          return (
-            host.active &&
-            !!placement &&
-            placement.visible !== false &&
-            placement.modalBlocked !== true &&
-            !binding.props.disabled &&
-            binding.props.focusable !== false
-          );
-        },
-        focus(focused) {
-          setState((value) => (value.focused === focused ? value : { ...value, focused }));
-          if (focused) host.announceFocus(id);
-          host.dispatchFocus(id, focused);
-        },
-        pressed(pressed) {
-          setState((value) => (value.pressed === pressed ? value : { ...value, pressed }));
-          (pressed ? binding.props.onPressIn : binding.props.onPressOut)?.(event());
-        },
-        activate: () => binding.props.onPress?.(event()),
-        get longPress() {
-          return binding.props.onLongPress ? () => binding.props.onLongPress?.(event()) : undefined;
-        },
-        get longPressDelay() {
-          return binding.props.delayLongPress;
-        },
-      }),
-    [input, id, host],
-  );
-  useEffect(() => {
-    if (!props.hasTVPreferredFocus || props.disabled || props.focusable === false) return;
-    let canceled = false;
-    void host.whenCommitted().then(
-      () => {
-        if (!canceled) host.requestFocus(id);
-      },
-      () => undefined,
-    );
-    return () => {
-      canceled = true;
-    };
-  }, [host, id, props.hasTVPreferredFocus, props.disabled, props.focusable]);
-  const previous = binding.output;
-  if (
-    previous?.handle === identity.handle &&
-    previous.nativeTag === nativeTag &&
-    previous.style === paint &&
-    comparePressableInputs(props, previous.metadata) &&
-    previous.content === props.children
-  )
-    return previous.output;
-
-  const metadata = usesScalarPressableStyle(paint) ? comparePressableInputs(props) : undefined;
-  const cacheable = metadata && typeof props.children !== "function" ? metadata : undefined;
+function pressableElement(
+  host: NativeHostContextValue,
+  instance: PressableInstance,
+  props: PressableProps,
+  paint: LayoutStyle,
+  nativeTag: number | null,
+  state: PressableState,
+  stableFocus: boolean,
+): ReactElement {
   const base = nativeLayout(
-    identity,
+    instance,
     nativeTag,
     props,
     paint,
     props.disabled,
     false,
-    cacheable ? (binding.focusEvents ??= () => binding.props) : undefined,
+    // Reused output must still reach the latest committed focus handlers.
+    stableFocus ? instance.latest.read : undefined,
   );
-  const layout = props.unstable_tvFocusPresentation
-    ? { ...base, focusPresentation: props.unstable_tvFocusPresentation }
-    : base;
+  const presentation = presentationProp(props);
+  const layout = presentation ? { ...base, focusPresentation: presentation } : base;
   const rounded = hasRoundedCorners(paint);
   const simplePaint =
     !rounded &&
@@ -662,24 +1412,93 @@ export function Pressable(props: PressableProps) {
     paint.overflow === "hidden" && rounded
       ? createElement(SurfaceClip, { style: paint }, content)
       : content;
-  const { fields, events } = nativeProps;
-  let output;
-  if (!decorations?.length) {
-    output = sceneElement("group", { fields, layout, events, backgroundFields, children: child });
-  } else {
-    decorations.push(child);
-    output = sceneElementWithChildren("group", { fields, layout, events, children: decorations });
-  }
-  binding.output = cacheable
-    ? {
-        handle: identity.handle,
+  const { fields, events } = pressableNativeProps(
+    instance,
+    !props.disabled && props.focusable !== false,
+  );
+  if (!decorations?.length)
+    return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
+  decorations.push(child);
+  return sceneElementWithChildren("group", { fields, layout, events, children: decorations });
+}
+
+export function Pressable(props: PressableProps) {
+  const host = useNativeHost(),
+    input = host.input;
+  if (!input)
+    throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
+  const [state, setState] = useState(INITIAL_PRESSABLE_STATE);
+  const style = typeof props.style === "function" ? props.style(state) : props.style;
+  const instance = useMemo(
+    () => createPressableInstance(host, input, props.nativeID, props, setState),
+    // The instance follows the host and ID; later props reach it through `latest`.
+    [host, props.nativeID],
+  );
+  const { latest, handle } = instance;
+  // Only an effect publishes props, so an unfinished render cannot expose its
+  // handlers. It runs on every commit because the props are new each time.
+  useInsertionEffect(() => {
+    latest.props = props;
+    const { automatic } = instance;
+    automatic.style =
+      typeof props.style === "function" &&
+      !hasExplicitColors(presentationProp(props)) &&
+      !props.disabled &&
+      props.focusable !== false
+        ? props.style
+        : undefined;
+    automatic.state = state;
+    automatic.paint = paint;
+  });
+  useLayoutEffect(instance.bind, [instance]);
+  useImperativeHandle(props.ref ?? null, instance.read, [instance]);
+  const paint = primitiveStyle(props, style);
+  const nativeTag = findNodeHandle(handle);
+  const focusable = !props.disabled && props.focusable !== false;
+  const nativeProps = pressableNativeProps(instance, focusable);
+  useLayoutEffect(instance.register, [instance]);
+  useEffect(instance.preferFocus, [
+    instance,
+    props.hasTVPreferredFocus,
+    props.disabled,
+    props.focusable,
+  ]);
+  const keys = compiledPressableKeys(props, paint);
+  if (keys) {
+    const cached = instance.output;
+    if (
+      cached &&
+      sameCompiledDependencies(
+        cached.dependencies,
+        keys,
+        props,
+        paint,
+        handle,
         nativeTag,
-        style: paint,
-        content,
-        metadata: cacheable,
-        output,
-      }
-    : undefined;
-  return output;
+        nativeProps,
+      )
+    )
+      return cached.element;
+    const dependencies = compiledPressableDependencies(
+      keys,
+      props,
+      paint,
+      handle,
+      nativeTag,
+      nativeProps,
+    );
+    const element = pressableElement(
+      host,
+      instance,
+      props,
+      paint,
+      nativeTag,
+      state,
+      !!dependencies,
+    );
+    if (dependencies) instance.output = { dependencies, element };
+    return element;
+  }
+  return pressableElement(host, instance, props, paint, nativeTag, state, false);
 }
 Pressable.displayName = "RokuPressable";

@@ -1,0 +1,943 @@
+{
+  "ordinaryLaunchBudgets": {
+    "sampleUnit": "launch",
+    "scope": "descriptive across independent ordinary catalog cohorts",
+    "frameworks": {
+      "retained": {
+        "launches": 12,
+        "medianOfLaunchMeasurementsMs": {
+          "firstKeyToProgramReceiptMs": 2.1047000000000002,
+          "firstProgramReceiptToFocusStartMs": 27.88055,
+          "laterProgramReceiptToFocusStartMedianMs": 0.924375,
+          "laterFocusApplyToSubmitMedianMs": 27.678417,
+          "laterEligibleRenderToSwapMedianMs": 0.73122225
+        },
+        "launchRangeMs": {
+          "firstKeyToProgramReceiptMs": [1.4299, 2.2526],
+          "firstProgramReceiptToFocusStartMs": [22.6273, 33.6414],
+          "laterProgramReceiptToFocusStartMedianMs": [0.68675, 1.06845],
+          "laterFocusApplyToSubmitMedianMs": [23.802667, 31.8386665],
+          "laterEligibleRenderToSwapMedianMs": [0.712518, 0.7469445]
+        },
+        "individualLaunches": [
+          {
+            "launch": "retained-direction-holdout-b1-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 2.1629,
+            "firstProgramReceiptToFocusStartMs": 30.2795,
+            "laterProgramReceiptToFocusStartMedianMs": 0.71105,
+            "laterFocusApplyToSubmitMedianMs": 23.802667,
+            "laterEligibleRenderToSwapMedianMs": 0.712518
+          },
+          {
+            "launch": "retained-direction-holdout-b2-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 2.25,
+            "firstProgramReceiptToFocusStartMs": 28.5848,
+            "laterProgramReceiptToFocusStartMedianMs": 0.71895,
+            "laterFocusApplyToSubmitMedianMs": 24.961648,
+            "laterEligibleRenderToSwapMedianMs": 0.7434445000000001
+          },
+          {
+            "launch": "retained-direction-holdout-b3-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 1.4549,
+            "firstProgramReceiptToFocusStartMs": 22.6273,
+            "laterProgramReceiptToFocusStartMedianMs": 1.0200500000000001,
+            "laterFocusApplyToSubmitMedianMs": 29.986518500000003,
+            "laterEligibleRenderToSwapMedianMs": 0.717204
+          },
+          {
+            "launch": "retained-direction-holdout-b4-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 1.4523,
+            "firstProgramReceiptToFocusStartMs": 26.4833,
+            "laterProgramReceiptToFocusStartMedianMs": 0.93445,
+            "laterFocusApplyToSubmitMedianMs": 27.887019000000002,
+            "laterEligibleRenderToSwapMedianMs": 0.732926
+          },
+          {
+            "launch": "retained-solid-holdout-b1-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 2.1734,
+            "firstProgramReceiptToFocusStartMs": 33.6414,
+            "laterProgramReceiptToFocusStartMedianMs": 0.86545,
+            "laterFocusApplyToSubmitMedianMs": 25.769,
+            "laterEligibleRenderToSwapMedianMs": 0.7276855
+          },
+          {
+            "launch": "retained-solid-holdout-b2-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 2.1034,
+            "firstProgramReceiptToFocusStartMs": 31.6106,
+            "laterProgramReceiptToFocusStartMedianMs": 1.0134,
+            "laterFocusApplyToSubmitMedianMs": 31.8386665,
+            "laterEligibleRenderToSwapMedianMs": 0.7405555
+          },
+          {
+            "launch": "retained-solid-holdout-b3-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 1.4626,
+            "firstProgramReceiptToFocusStartMs": 24.5081,
+            "laterProgramReceiptToFocusStartMedianMs": 0.8844000000000001,
+            "laterFocusApplyToSubmitMedianMs": 27.469814999999997,
+            "laterEligibleRenderToSwapMedianMs": 0.729259
+          },
+          {
+            "launch": "retained-solid-holdout-b4-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 2.2526,
+            "firstProgramReceiptToFocusStartMs": 33.5882,
+            "laterProgramReceiptToFocusStartMedianMs": 0.96335,
+            "laterFocusApplyToSubmitMedianMs": 28.574907,
+            "laterEligibleRenderToSwapMedianMs": 0.7469445
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b1-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 2.1537,
+            "firstProgramReceiptToFocusStartMs": 27.2865,
+            "laterProgramReceiptToFocusStartMedianMs": 1.0398,
+            "laterFocusApplyToSubmitMedianMs": 29.2261295,
+            "laterEligibleRenderToSwapMedianMs": 0.7295185
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b2-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 2.0949,
+            "firstProgramReceiptToFocusStartMs": 28.4746,
+            "laterProgramReceiptToFocusStartMedianMs": 0.68675,
+            "laterFocusApplyToSubmitMedianMs": 23.988537,
+            "laterEligibleRenderToSwapMedianMs": 0.734389
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b3-a1-1-retained",
+            "firstKeyToProgramReceiptMs": 1.4299,
+            "firstProgramReceiptToFocusStartMs": 24.4711,
+            "laterProgramReceiptToFocusStartMedianMs": 1.06845,
+            "laterFocusApplyToSubmitMedianMs": 30.172722,
+            "laterEligibleRenderToSwapMedianMs": 0.745703
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b4-a1-2-retained",
+            "firstKeyToProgramReceiptMs": 2.106,
+            "firstProgramReceiptToFocusStartMs": 25.7098,
+            "laterProgramReceiptToFocusStartMedianMs": 0.9143,
+            "laterFocusApplyToSubmitMedianMs": 26.3190185,
+            "laterEligibleRenderToSwapMedianMs": 0.7255555
+          }
+        ]
+      },
+      "directional trial": {
+        "launches": 12,
+        "medianOfLaunchMeasurementsMs": {
+          "firstKeyToProgramReceiptMs": 1.7344499999999998,
+          "firstProgramReceiptToFocusStartMs": 22.1789,
+          "laterProgramReceiptToFocusStartMedianMs": 0.890525,
+          "laterFocusApplyToSubmitMedianMs": 28.40127775,
+          "laterEligibleRenderToSwapMedianMs": 0.72965725
+        },
+        "launchRangeMs": {
+          "firstKeyToProgramReceiptMs": [1.3557, 2.1907],
+          "firstProgramReceiptToFocusStartMs": [17.773, 28.0661],
+          "laterProgramReceiptToFocusStartMedianMs": [0.7525999999999999, 1.0715],
+          "laterFocusApplyToSubmitMedianMs": [25.015352, 30.462463],
+          "laterEligibleRenderToSwapMedianMs": [0.6815925, 0.7482035]
+        },
+        "individualLaunches": [
+          {
+            "launch": "retained-direction-holdout-b1-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 1.4141,
+            "firstProgramReceiptToFocusStartMs": 17.773,
+            "laterProgramReceiptToFocusStartMedianMs": 0.88995,
+            "laterFocusApplyToSubmitMedianMs": 27.455833499999997,
+            "laterEligibleRenderToSwapMedianMs": 0.734815
+          },
+          {
+            "launch": "retained-direction-holdout-b2-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 1.4124,
+            "firstProgramReceiptToFocusStartMs": 18.7098,
+            "laterProgramReceiptToFocusStartMedianMs": 0.8911,
+            "laterFocusApplyToSubmitMedianMs": 28.309852,
+            "laterEligibleRenderToSwapMedianMs": 0.7464999999999999
+          },
+          {
+            "launch": "retained-direction-holdout-b3-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 2.1907,
+            "firstProgramReceiptToFocusStartMs": 26.8658,
+            "laterProgramReceiptToFocusStartMedianMs": 0.9015,
+            "laterFocusApplyToSubmitMedianMs": 28.5968515,
+            "laterEligibleRenderToSwapMedianMs": 0.7310924999999999
+          },
+          {
+            "launch": "retained-direction-holdout-b4-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 1.3963,
+            "firstProgramReceiptToFocusStartMs": 17.8301,
+            "laterProgramReceiptToFocusStartMedianMs": 0.8227,
+            "laterFocusApplyToSubmitMedianMs": 27.393721999999997,
+            "laterEligibleRenderToSwapMedianMs": 0.7178705
+          },
+          {
+            "launch": "direction-solid-holdout-b1-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 2.1551,
+            "firstProgramReceiptToFocusStartMs": 28.0661,
+            "laterProgramReceiptToFocusStartMedianMs": 0.9248000000000001,
+            "laterFocusApplyToSubmitMedianMs": 28.492703499999998,
+            "laterEligibleRenderToSwapMedianMs": 0.725185
+          },
+          {
+            "launch": "direction-solid-holdout-b2-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 1.367,
+            "firstProgramReceiptToFocusStartMs": 19.5472,
+            "laterProgramReceiptToFocusStartMedianMs": 0.8446,
+            "laterFocusApplyToSubmitMedianMs": 29.647889,
+            "laterEligibleRenderToSwapMedianMs": 0.7482035
+          },
+          {
+            "launch": "direction-solid-holdout-b3-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 2.1584,
+            "firstProgramReceiptToFocusStartMs": 24.0767,
+            "laterProgramReceiptToFocusStartMedianMs": 1.0715,
+            "laterFocusApplyToSubmitMedianMs": 30.462463,
+            "laterEligibleRenderToSwapMedianMs": 0.6815925
+          },
+          {
+            "launch": "direction-solid-holdout-b4-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 1.3557,
+            "firstProgramReceiptToFocusStartMs": 26.3466,
+            "laterProgramReceiptToFocusStartMedianMs": 0.8666,
+            "laterFocusApplyToSubmitMedianMs": 26.5892035,
+            "laterEligibleRenderToSwapMedianMs": 0.728222
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b1-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 1.4182,
+            "firstProgramReceiptToFocusStartMs": 18.4988,
+            "laterProgramReceiptToFocusStartMedianMs": 0.9577,
+            "laterFocusApplyToSubmitMedianMs": 29.485370000000003,
+            "laterEligibleRenderToSwapMedianMs": 0.712611
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b2-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 2.1133,
+            "firstProgramReceiptToFocusStartMs": 25.556,
+            "laterProgramReceiptToFocusStartMedianMs": 0.9722,
+            "laterFocusApplyToSubmitMedianMs": 28.830574499999997,
+            "laterEligibleRenderToSwapMedianMs": 0.7392775
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b3-a1-2-candidate",
+            "firstKeyToProgramReceiptMs": 2.0507,
+            "firstProgramReceiptToFocusStartMs": 24.8683,
+            "laterProgramReceiptToFocusStartMedianMs": 0.76825,
+            "laterFocusApplyToSubmitMedianMs": 25.015352,
+            "laterEligibleRenderToSwapMedianMs": 0.705111
+          },
+          {
+            "launch": "confirmation-retained-direction-holdout-b4-a1-1-candidate",
+            "firstKeyToProgramReceiptMs": 2.1267,
+            "firstProgramReceiptToFocusStartMs": 20.2811,
+            "laterProgramReceiptToFocusStartMedianMs": 0.7525999999999999,
+            "laterFocusApplyToSubmitMedianMs": 25.290926,
+            "laterEligibleRenderToSwapMedianMs": 0.731889
+          }
+        ]
+      },
+      "full-title Solid": {
+        "launches": 8,
+        "medianOfLaunchMeasurementsMs": {
+          "firstKeyToProgramReceiptMs": 2.1747,
+          "firstProgramReceiptToFocusStartMs": 5.3424499999999995,
+          "laterProgramReceiptToFocusStartMedianMs": 0.444925,
+          "laterFocusApplyToSubmitMedianMs": 4.80558375,
+          "laterEligibleRenderToSwapMedianMs": 1.29090725
+        },
+        "launchRangeMs": {
+          "firstKeyToProgramReceiptMs": [1.475, 2.3275],
+          "firstProgramReceiptToFocusStartMs": [4.06, 6.1361],
+          "laterProgramReceiptToFocusStartMedianMs": [0.42395, 0.46785],
+          "laterFocusApplyToSubmitMedianMs": [3.8312595000000003, 5.6533705],
+          "laterEligibleRenderToSwapMedianMs": [0.951093, 1.8542595]
+        },
+        "individualLaunches": [
+          {
+            "launch": "direction-solid-holdout-b1-a1-2-solid",
+            "firstKeyToProgramReceiptMs": 2.2235,
+            "firstProgramReceiptToFocusStartMs": 6.1361,
+            "laterProgramReceiptToFocusStartMedianMs": 0.43479999999999996,
+            "laterFocusApplyToSubmitMedianMs": 5.6533705,
+            "laterEligibleRenderToSwapMedianMs": 1.3543889999999998
+          },
+          {
+            "launch": "direction-solid-holdout-b2-a1-1-solid",
+            "firstKeyToProgramReceiptMs": 2.2311,
+            "firstProgramReceiptToFocusStartMs": 5.3517,
+            "laterProgramReceiptToFocusStartMedianMs": 0.42395,
+            "laterFocusApplyToSubmitMedianMs": 3.8312595000000003,
+            "laterEligibleRenderToSwapMedianMs": 1.201
+          },
+          {
+            "launch": "direction-solid-holdout-b3-a1-2-solid",
+            "firstKeyToProgramReceiptMs": 2.1259,
+            "firstProgramReceiptToFocusStartMs": 5.5097,
+            "laterProgramReceiptToFocusStartMedianMs": 0.42969999999999997,
+            "laterFocusApplyToSubmitMedianMs": 5.3257595,
+            "laterEligibleRenderToSwapMedianMs": 1.4968705
+          },
+          {
+            "launch": "direction-solid-holdout-b4-a1-1-solid",
+            "firstKeyToProgramReceiptMs": 1.475,
+            "firstProgramReceiptToFocusStartMs": 4.06,
+            "laterProgramReceiptToFocusStartMedianMs": 0.44930000000000003,
+            "laterFocusApplyToSubmitMedianMs": 4.7383335,
+            "laterEligibleRenderToSwapMedianMs": 1.3237405
+          },
+          {
+            "launch": "retained-solid-holdout-b1-a1-2-solid",
+            "firstKeyToProgramReceiptMs": 2.1119,
+            "firstProgramReceiptToFocusStartMs": 4.997,
+            "laterProgramReceiptToFocusStartMedianMs": 0.46785,
+            "laterFocusApplyToSubmitMedianMs": 4.5379075,
+            "laterEligibleRenderToSwapMedianMs": 0.951093
+          },
+          {
+            "launch": "retained-solid-holdout-b2-a1-1-solid",
+            "firstKeyToProgramReceiptMs": 2.1186,
+            "firstProgramReceiptToFocusStartMs": 5.3034,
+            "laterProgramReceiptToFocusStartMedianMs": 0.45025000000000004,
+            "laterFocusApplyToSubmitMedianMs": 4.1930925000000006,
+            "laterEligibleRenderToSwapMedianMs": 1.120463
+          },
+          {
+            "launch": "retained-solid-holdout-b3-a1-2-solid",
+            "firstKeyToProgramReceiptMs": 2.2339,
+            "firstProgramReceiptToFocusStartMs": 5.3332,
+            "laterProgramReceiptToFocusStartMedianMs": 0.45175,
+            "laterFocusApplyToSubmitMedianMs": 4.872834,
+            "laterEligibleRenderToSwapMedianMs": 1.258074
+          },
+          {
+            "launch": "retained-solid-holdout-b4-a1-1-solid",
+            "firstKeyToProgramReceiptMs": 2.3275,
+            "firstProgramReceiptToFocusStartMs": 5.4803,
+            "laterProgramReceiptToFocusStartMedianMs": 0.44055,
+            "laterFocusApplyToSubmitMedianMs": 5.366833,
+            "laterEligibleRenderToSwapMedianMs": 1.8542595
+          }
+        ]
+      }
+    }
+  },
+  "sampledRenderOwners": {
+    "retained": [
+      {
+        "launch": "hill-profile-holdout-control",
+        "profileSha256": "f6b58eb13df2b916b292b188344e0cc93bfcab1d55f33cba537e1e40208c16f4",
+        "laterMoves": [
+          {
+            "destination": "route-3",
+            "renderStackCount": 16,
+            "owners": {
+              "(outside renderWithHooks)": 5,
+              "FlatListWindow": 2,
+              "(anonymous)": 5,
+              "FlatListCell": 1,
+              "Pressable": 3
+            }
+          },
+          {
+            "destination": "route-4",
+            "renderStackCount": 14,
+            "owners": {
+              "FlatListWindow": 3,
+              "(outside renderWithHooks)": 6,
+              "FlatListCell": 1,
+              "Pressable": 2,
+              "(anonymous)": 2
+            }
+          },
+          {
+            "destination": "route-5",
+            "renderStackCount": 20,
+            "owners": {
+              "FlatListWindow": 3,
+              "(anonymous)": 12,
+              "FlatListCell": 3,
+              "(outside renderWithHooks)": 1,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-6",
+            "renderStackCount": 12,
+            "owners": {
+              "FlatListInner": 1,
+              "FlatListWindow": 1,
+              "(outside renderWithHooks)": 3,
+              "(anonymous)": 5,
+              "FlatListCell": 1,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-7",
+            "renderStackCount": 15,
+            "owners": {
+              "FlatListWindow": 2,
+              "(anonymous)": 6,
+              "FlatListCell": 1,
+              "Pressable": 3,
+              "(outside renderWithHooks)": 3
+            }
+          },
+          {
+            "destination": "route-8",
+            "renderStackCount": 15,
+            "owners": {
+              "FlatListWindow": 2,
+              "(anonymous)": 8,
+              "(outside renderWithHooks)": 1,
+              "Pressable": 4
+            }
+          }
+        ],
+        "sampledComponentOwners": [
+          ["(anonymous)", 38],
+          ["(outside renderWithHooks)", 19],
+          ["Pressable", 14],
+          ["FlatListWindow", 13],
+          ["FlatListCell", 7],
+          ["FlatListInner", 1]
+        ],
+        "anonymousLocations": [
+          {
+            "line": 44980,
+            "column": 33,
+            "samples": 11,
+            "generatedWrapper": "ScrollViewLayer"
+          },
+          {
+            "line": 45294,
+            "column": 33,
+            "samples": 9,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 44981,
+            "column": 46,
+            "samples": 4,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45294,
+            "column": 83,
+            "samples": 4,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45318,
+            "column": 47,
+            "samples": 3,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45318,
+            "column": 196,
+            "samples": 2,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 44981,
+            "column": 116,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 44980,
+            "column": 67,
+            "samples": 1,
+            "generatedWrapper": "ScrollViewLayer"
+          },
+          {
+            "line": 44981,
+            "column": 215,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45305,
+            "column": 41,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45613,
+            "column": 47,
+            "samples": 1,
+            "generatedWrapper": "ScrollView"
+          }
+        ],
+        "units": "sample counts",
+        "fixtureZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "compiledProgramSha256": "da19a9de9b9f04e8c5d3760e2aeb497eaece3489d9cc9690bde647253c37fb22",
+        "anonymousResolvedWrappers": [
+          ["ImageComponent", 14],
+          ["ScrollViewLayer", 12],
+          ["unresolved", 11],
+          ["ScrollView", 1]
+        ]
+      },
+      {
+        "launch": "hill-reverse-profile-control",
+        "profileSha256": "ce9a1ca370f0c8567bce6c83bcb2ffb1a0276155210374c2faafa52cc4b067fd",
+        "laterMoves": [
+          {
+            "destination": "route-3",
+            "renderStackCount": 16,
+            "owners": {
+              "Holdout": 1,
+              "FlatListWindow": 4,
+              "(anonymous)": 5,
+              "(outside renderWithHooks)": 5,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-4",
+            "renderStackCount": 12,
+            "owners": {
+              "(outside renderWithHooks)": 4,
+              "FlatListWindow": 2,
+              "(anonymous)": 5,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-5",
+            "renderStackCount": 17,
+            "owners": {
+              "FlatListInner": 1,
+              "FlatListWindow": 2,
+              "(anonymous)": 7,
+              "Holdout": 2,
+              "(outside renderWithHooks)": 4,
+              "FlatListCell": 1
+            }
+          },
+          {
+            "destination": "route-6",
+            "renderStackCount": 18,
+            "owners": {
+              "(outside renderWithHooks)": 3,
+              "Holdout": 2,
+              "FlatListInner": 1,
+              "FlatListWindow": 2,
+              "(anonymous)": 5,
+              "(hook wrapper)": 1,
+              "Pressable": 4
+            }
+          },
+          {
+            "destination": "route-7",
+            "renderStackCount": 14,
+            "owners": {
+              "FlatListWindow": 2,
+              "FlatListCell": 2,
+              "(anonymous)": 4,
+              "(outside renderWithHooks)": 5,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-8",
+            "renderStackCount": 12,
+            "owners": {
+              "FlatListWindow": 2,
+              "(outside renderWithHooks)": 5,
+              "(anonymous)": 2,
+              "Pressable": 2,
+              "FlatListCell": 1
+            }
+          }
+        ],
+        "sampledComponentOwners": [
+          ["(anonymous)", 28],
+          ["(outside renderWithHooks)", 26],
+          ["FlatListWindow", 14],
+          ["Pressable", 9],
+          ["Holdout", 5],
+          ["FlatListCell", 4],
+          ["FlatListInner", 2],
+          ["(hook wrapper)", 1]
+        ],
+        "anonymousLocations": [
+          {
+            "line": 44980,
+            "column": 33,
+            "samples": 8,
+            "generatedWrapper": "ScrollViewLayer"
+          },
+          {
+            "line": 45294,
+            "column": 33,
+            "samples": 5,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45314,
+            "column": 50,
+            "samples": 3,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 44981,
+            "column": 46,
+            "samples": 3,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45535,
+            "column": 63,
+            "samples": 2,
+            "generatedWrapper": "ScrollView"
+          },
+          {
+            "line": 45613,
+            "column": 47,
+            "samples": 1,
+            "generatedWrapper": "ScrollView"
+          },
+          {
+            "line": 45294,
+            "column": 83,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45318,
+            "column": 122,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45318,
+            "column": 196,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45594,
+            "column": 42,
+            "samples": 1,
+            "generatedWrapper": "ScrollView"
+          },
+          {
+            "line": 44981,
+            "column": 215,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45313,
+            "column": 51,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          }
+        ],
+        "units": "sample counts",
+        "fixtureZipSha256": "a96d059b5e2e3fac26c0f9a8b07e6fe6afec7ea9817484208f0299aff63ffe24",
+        "compiledProgramSha256": "da19a9de9b9f04e8c5d3760e2aeb497eaece3489d9cc9690bde647253c37fb22",
+        "anonymousResolvedWrappers": [
+          ["ImageComponent", 10],
+          ["ScrollViewLayer", 8],
+          ["unresolved", 6],
+          ["ScrollView", 4]
+        ]
+      }
+    ],
+    "direction": [
+      {
+        "launch": "hill-profile-holdout-direction",
+        "profileSha256": "1faa62eab789a92516ee411de3be65b2df4f095497a46afa17ad98aa24ec8b6e",
+        "laterMoves": [
+          {
+            "destination": "route-3",
+            "renderStackCount": 14,
+            "owners": {
+              "Holdout": 1,
+              "FlatListWindow": 1,
+              "(outside renderWithHooks)": 7,
+              "Pressable": 2,
+              "FlatListCell": 1,
+              "(anonymous)": 2
+            }
+          },
+          {
+            "destination": "route-4",
+            "renderStackCount": 14,
+            "owners": {
+              "Holdout": 1,
+              "FlatListWindow": 1,
+              "(outside renderWithHooks)": 4,
+              "(anonymous)": 6,
+              "Pressable": 2
+            }
+          },
+          {
+            "destination": "route-5",
+            "renderStackCount": 11,
+            "owners": {
+              "FlatListWindow": 1,
+              "(anonymous)": 4,
+              "(outside renderWithHooks)": 2,
+              "Pressable": 4
+            }
+          },
+          {
+            "destination": "route-6",
+            "renderStackCount": 12,
+            "owners": {
+              "FlatListWindow": 1,
+              "(anonymous)": 5,
+              "FlatListCell": 2,
+              "(outside renderWithHooks)": 3,
+              "Pressable": 1
+            }
+          },
+          {
+            "destination": "route-7",
+            "renderStackCount": 14,
+            "owners": {
+              "FlatListWindow": 3,
+              "(anonymous)": 3,
+              "(outside renderWithHooks)": 5,
+              "Pressable": 3
+            }
+          },
+          {
+            "destination": "route-8",
+            "renderStackCount": 16,
+            "owners": {
+              "FlatListWindow": 2,
+              "(anonymous)": 4,
+              "(outside renderWithHooks)": 5,
+              "Pressable": 4,
+              "FlatListCell": 1
+            }
+          }
+        ],
+        "sampledComponentOwners": [
+          ["(outside renderWithHooks)", 26],
+          ["(anonymous)", 24],
+          ["Pressable", 16],
+          ["FlatListWindow", 9],
+          ["FlatListCell", 4],
+          ["Holdout", 2]
+        ],
+        "anonymousLocations": [
+          {
+            "line": 45294,
+            "column": 33,
+            "samples": 7,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 44980,
+            "column": 33,
+            "samples": 5,
+            "generatedWrapper": "ScrollViewLayer"
+          },
+          {
+            "line": 44981,
+            "column": 46,
+            "samples": 3,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 44981,
+            "column": 215,
+            "samples": 2,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45318,
+            "column": 122,
+            "samples": 2,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45305,
+            "column": 41,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45586,
+            "column": 42,
+            "samples": 1,
+            "generatedWrapper": "ScrollView"
+          },
+          {
+            "line": 44981,
+            "column": 303,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45613,
+            "column": 47,
+            "samples": 1,
+            "generatedWrapper": "ScrollView"
+          },
+          {
+            "line": 45307,
+            "column": 42,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          }
+        ],
+        "units": "sample counts",
+        "fixtureZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+        "compiledProgramSha256": "6cda07f3b0d8203b96be53debdd41c5d81bfe24689b374ec8546b8b94a3c72fa",
+        "anonymousResolvedWrappers": [
+          ["ImageComponent", 9],
+          ["unresolved", 8],
+          ["ScrollViewLayer", 5],
+          ["ScrollView", 2]
+        ]
+      },
+      {
+        "launch": "hill-reverse-profile-direction",
+        "profileSha256": "831fc151ffd2c6b066cdc229e150a15a52f98974b48eb83a9250564f3ef66e0b",
+        "laterMoves": [
+          {
+            "destination": "route-3",
+            "renderStackCount": 10,
+            "owners": {
+              "FlatListWindow": 2,
+              "(outside renderWithHooks)": 1,
+              "Pressable": 4,
+              "(anonymous)": 2,
+              "FlatListCell": 1
+            }
+          },
+          {
+            "destination": "route-4",
+            "renderStackCount": 10,
+            "owners": {
+              "FlatListWindow": 1,
+              "(outside renderWithHooks)": 4,
+              "FlatListCell": 2,
+              "Pressable": 1,
+              "(hook wrapper)": 2
+            }
+          },
+          {
+            "destination": "route-5",
+            "renderStackCount": 14,
+            "owners": {
+              "Holdout": 2,
+              "(anonymous)": 5,
+              "(outside renderWithHooks)": 3,
+              "Pressable": 3,
+              "FlatListWindow": 1
+            }
+          },
+          {
+            "destination": "route-6",
+            "renderStackCount": 11,
+            "owners": {
+              "FlatListWindow": 1,
+              "(outside renderWithHooks)": 4,
+              "(hook wrapper)": 2,
+              "(anonymous)": 2,
+              "Pressable": 1,
+              "FlatListCell": 1
+            }
+          },
+          {
+            "destination": "route-7",
+            "renderStackCount": 15,
+            "owners": {
+              "FlatListWindow": 2,
+              "(outside renderWithHooks)": 6,
+              "(anonymous)": 4,
+              "Pressable": 2,
+              "Holdout": 1
+            }
+          },
+          {
+            "destination": "route-8",
+            "renderStackCount": 15,
+            "owners": {
+              "FlatListWindow": 2,
+              "(anonymous)": 5,
+              "finishRenderingHooks": 1,
+              "(outside renderWithHooks)": 4,
+              "FlatListCell": 2,
+              "Pressable": 1
+            }
+          }
+        ],
+        "sampledComponentOwners": [
+          ["(outside renderWithHooks)", 22],
+          ["(anonymous)", 18],
+          ["Pressable", 12],
+          ["FlatListWindow", 9],
+          ["FlatListCell", 6],
+          ["(hook wrapper)", 4],
+          ["Holdout", 3],
+          ["finishRenderingHooks", 1]
+        ],
+        "anonymousLocations": [
+          {
+            "line": 45294,
+            "column": 33,
+            "samples": 5,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45293,
+            "column": 53,
+            "samples": 3,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 44981,
+            "column": 46,
+            "samples": 3,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45318,
+            "column": 255,
+            "samples": 2,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 44980,
+            "column": 33,
+            "samples": 2,
+            "generatedWrapper": "ScrollViewLayer"
+          },
+          {
+            "line": 45627,
+            "column": 73,
+            "samples": 1,
+            "generatedWrapper": "unresolved"
+          },
+          {
+            "line": 45315,
+            "column": 25,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          },
+          {
+            "line": 45295,
+            "column": 41,
+            "samples": 1,
+            "generatedWrapper": "ImageComponent"
+          }
+        ],
+        "units": "sample counts",
+        "fixtureZipSha256": "ea872ab301e20747358c96354080671f60b81c0ef6bbd2fda36a00476aaaaeea",
+        "compiledProgramSha256": "6cda07f3b0d8203b96be53debdd41c5d81bfe24689b374ec8546b8b94a3c72fa",
+        "anonymousResolvedWrappers": [
+          ["ImageComponent", 10],
+          ["unresolved", 6],
+          ["ScrollViewLayer", 2]
+        ]
+      }
+    ]
+  }
+}

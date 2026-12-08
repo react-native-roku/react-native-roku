@@ -1,0 +1,158 @@
+# Upgrading to the 0.86 line
+
+For apps moving from 0.2.x, 0.3 alpha or the former 1.0 candidates, choose the
+runtime line for the app's React Native minor. The 0.86 line covers React
+Native 0.86.2 and react-native-tvos 0.86.2-0. Use the supplied archive for a
+local qualification. The candidate tag, once published, is `next`; the
+line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
+[changelog](../CHANGELOG.md) describe the contract between upgrades.
+
+## Steps
+
+1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
+   back (see [getting started](getting-started.md#register-an-existing-react-application)).
+2. Install the new build: `pnpm add react-native-roku@rn-0.86`, or the archive you
+   were given. React is a peer dependency in the range `~19.2.0`, and esbuild
+   (optional if you only use Metro) in `^0.28.1`. Node 24.18.1 and pnpm 11.23.0
+   are required.
+3. Run `pnpm run doctor`, `pnpm typecheck`, the preview and a production build.
+4. Build a new channel. Several fixes below only reach a device in a rebuilt
+   channel, because the Scene, `Main.brs` and native helpers are generated.
+5. Sideload it and walk your main journeys on a device. Host tests do not cover
+   firmware behaviour.
+
+## Behaviour changes
+
+### Text
+
+- **Truncation follows React Native.** With `numberOfLines`, the last visible
+  line is cut to fit before the ellipsis, even inside a word ("three fo…", not
+  "three …"). Titles that used to end at a word boundary can now end mid-word.
+  Update screenshots and tests that expect the old text. Plain and nested text
+  wrap the same way, and line breaks keep accented letters, emoji sequences and
+  flags whole.
+- **`ellipsizeMode`** accepts `head`, `middle` and `clip` for single-line text.
+- **System font names draw in your default font.** `fontFamily: "System"`,
+  `"system-ui"`, `"sans-serif"` and Android's `"sans-serif-medium"` (and other
+  suffixed names) used to fail with `C04_FONT_ASSET`; they now use
+  `fonts.defaultFamily`, unless you declare a family by that name.
+- **`Text` can take `onPress`.** A top-level `Text` with `onPress` or
+  `onLongPress` is focusable and activates on Select, so it joins your focus
+  order. `onPress` on a nested `Text` fails with a clear message.
+
+### Lists
+
+- **Duplicate FlatList keys warn.** Repeated keys log a `C05_LIST_KEY` warning
+  instead of throwing. Fix the keys; the warning is not a supported state.
+- **FlatList cells are memoized.** A scroll commit no longer re-renders every
+  mounted cell. A cell renders again when its item, index, `renderItem` or
+  `extraData` changes, so pass anything else it reads through `extraData`, as in
+  React Native.
+- **The window can lag during fast scrolling.** While rows scroll one after
+  another the overscan may be up to half short or long, so a run of moves shares
+  one commit. After 400 ms without scrolling the list fills the same window as
+  before, matching `windowSize` at rest. The rows on screen and their neighbours
+  are always mounted.
+
+### Focus
+
+- **`tvFocusPresentation` replaces `unstable_tvFocusPresentation`.** The new
+  name is stable and takes the same value. The old name still works, logs one
+  warning in a development build and stays for at least one more minor release.
+  Rename it. `focusedColor` and `restingColor` are optional, given together, and
+  replace the colors read from the style function. A label given without colors
+  now keeps the automatic highlight; before, passing the prop turned it off.
+  `TouchableOpacity` and `TouchableHighlight` do not take the prop. See
+  [fast focus moves](tv-focus-performance.md).
+- **The highlight is automatic.** For a `Pressable` whose `style` is a function
+  and whose focused and resting results differ only in `backgroundColor`, the
+  focus move shows the highlight in its first screen update. The package calls
+  your style function with `{ focused: true, pressed: false }` and
+  `{ focused: false, pressed: false }`, so keep it pure: no side effects and no
+  reads of state that changes between calls.
+- **React renders `onFocus` and `onBlur` updates afterwards.** Your handlers
+  still run at once when the device reports focus, but the state they set is
+  rendered from a microtask queued after the handlers have run, not at the end of
+  the same call. Handlers see the same state as before. Code that enters the
+  root (a key, `render`, `flush`, `refreshNative`, `whenCommitted`, `unmount`)
+  renders what is waiting first, so tests that call those need no change. A test
+  that reads the tree straight after a focus observation, without calling any
+  of them, may need `flush` or `whenCommitted` first. An error thrown by that render is rethrown
+  from a timer and stays uncaught.
+- **Focus is never left nowhere.** As on tvOS and Android TV, a screen with no
+  `hasTVPreferredFocus` starts with its top-left control focused, and when the
+  focused control is unmounted, hidden or disabled, focus moves to the most
+  recent control that was covered since it had focus and can take it again
+  (the opener, after a screen or modal closes), or the top-left one. Before, nothing was focused and the remote did nothing.
+  Your own `hasTVPreferredFocus` and `requestTVFocus()` still decide first. A
+  screen that should have no focus must have no focusable control.
+- **Rapid keys are no longer dropped.** On 0.3.0-alpha.0, a focus move whose
+  render took longer than 250 ms could lose the keys pressed after it, and a
+  key could also be lost while a newly mounted screen was busy (for example
+  right after closing a player). Nothing to change; if you worked around it
+  with delays between keys, remove them.
+
+### Libraries
+
+- **Common libraries now resolve to adapters.** In the Roku build, imports of
+  React Navigation's helpers (`react-native-screens`,
+  `react-native-gesture-handler`), `react-native-video`, `expo-video`, `expo`,
+  `@react-native-community/netinfo`, `react-native-device-info`,
+  `react-native-localize`, `react-native-config`,
+  `react-native-linear-gradient`, `react-native-fast-image` and the Expo
+  device modules use this package's adapters; the registry lists every export.
+  If you wrote your own `.roku.tsx` replacements for them, you can delete those.
+  A subpath of one of these packages (`react-native-screens/native-stack`)
+  now stops the build with a message instead of loading native code.
+- **Builds warn about native-only libraries.** A bundled package with Android or
+  iOS code and no adapter gets a warning naming the file that imports it. The
+  build output is otherwise unchanged.
+
+### Scrolling and layout
+
+- **A scroll that is not animated reaches the native tree at once.**
+  `scrollTo`, `scrollToEnd` and `FlatList.scrollToOffset`, `scrollToIndex` and
+  `scrollToEnd` without `animated` write the new offset in the same native
+  batch as the call. `onScroll` arrives at the same time with the same values.
+- **Layout uses one persistent Yoga tree.** It sends Yoga only real changes and
+  matches a fresh tree in the wrapped-gap, baseline-alignment and resized-text
+  cases that differed in 0.3.0-alpha.0, so a layout that depended on those
+  differences now gives the result a fresh tree gives.
+- **Layout runs on Yoga 2.0.1.** Wrapped `gap`, `rowGap` and `columnGap` work
+  in every direction, alignment and wrap mode; before, only a wrapping row with
+  `alignContent: "flex-start"` was accepted and other combinations raised
+  `C03_WRAP_GAP`. A line aligned by baseline is as tall as its items' ascent
+  plus descent, as before. Other edge cases follow Yoga 2.0.1. The internal
+  `react-native-roku/build/yoga` export is removed.
+
+### The channel
+
+- **Instant resume is off by default.** Generated channels no longer set
+  `sdk_instant_resume=1`: Home closes the app and the next launch starts it
+  again. Set `"instantResume": true` in `roku.config.json` to keep the old
+  behaviour (a suspended channel keeps its JavaScript state); on Roku OS 16, Home
+  pressed while the app is still loading then leaves the resumed app hung.
+- **Native tasks stop when the channel closes.** The generated `Main.brs` tells
+  the Scene the channel is closing (waiting at most 250 ms), and the text raster,
+  device facts and audio components stop their tasks on that signal. Rebuild to
+  get this. On the Ultra, closing a channel was ended by the system, so do not
+  depend on JavaScript cleanup running at close; see
+  [known platform behaviour](compatibility.md#known-platform-behaviour).
+
+## Tests and tooling
+
+- `RecordingSceneGraph` rejects node types, field names and NaN or Infinity
+  values that the pinned Roku SDK and this package do not define. Pass
+  `{ strict: false }` for tests that use synthetic nodes.
+- `pnpm test:device-smoke` (a script in a clone of the
+  [package repository](https://github.com/react-native-roku/react-native-roku), not in your app) waits for `RNR_HOST_READY` from the current launch
+  before pressing keys. Channels built with this package log it after React's
+  first commit.
+- `roku.config.json` accepts `"version": "MAJOR.MINOR.BUILD"` for the channel
+  manifest; without it the app's `package.json` version is used.
+
+## If something looks wrong
+
+Compare the behaviour with the list above first. For a Roku result, include the
+model, firmware and archive SHA-256 in your report, as described in
+[getting started](getting-started.md#report-an-issue).

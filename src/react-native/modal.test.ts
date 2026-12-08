@@ -1,5 +1,6 @@
 import { createContext, createElement, useContext } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeInput } from "./NativeInput";
@@ -252,4 +253,44 @@ it("portals a modal outside clipped layout, preserves React context and retires 
   }
   expect(scene.nodes.size).toBe(1);
   expect(scene.listenerCount).toBe(0);
+});
+
+const warnings = developmentWarnings();
+
+it("contains failed Modal observers while keeping Back and the lifecycle live", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const root = createNativeRoot(scene, { text, input, viewport: { width: 800, height: 600 } });
+  const onShow = vi.fn(async () => {
+    throw Error("Modal show callback rejected");
+  });
+  const onDismiss = vi.fn(() => {
+    throw Error("Modal dismissal callback threw");
+  });
+  const onRequestClose = vi.fn(() => {
+    throw Error("Modal close callback threw");
+  });
+  const render = (visible: boolean) =>
+    root.render(
+      createElement(
+        Modal,
+        { visible, onShow, onDismiss, onRequestClose },
+        createElement(Text, {}, "Test modal"),
+      ),
+    );
+  try {
+    render(true);
+    await root.whenCommitted();
+    expect(onShow).toHaveBeenCalledOnce();
+    expect(input.dispatch({ key: "back", phase: "down" })).toBe(true);
+    expect(onRequestClose).toHaveBeenCalledOnce();
+    render(false);
+    await root.whenCommitted();
+    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(input.observerCount).toBe(0);
+    expect(warnings.count("C07_MODAL_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
 });

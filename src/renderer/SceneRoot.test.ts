@@ -9,8 +9,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { describe, expect, it } from "vitest";
-import { createSceneRoot, type SceneHandle } from "./SceneRoot";
+import { describe, expect, it, vi } from "vitest";
+import { createPreparedSceneRoot, createSceneRoot, type SceneHandle } from "./SceneRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 describe("P01 React to SceneGraph host contracts (host evidence)", () => {
@@ -194,4 +194,97 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     await Promise.resolve();
     expect(port.nodes.size).toBe(1);
   });
+
+  describe("deferred handlers", () => {
+    it("still applies queued React work after a raw host handler throws", () => {
+      const scene = new RecordingSceneGraph();
+      const root = createPreparedSceneRoot(scene);
+      const after = vi.fn();
+      let update: (value: number) => void = () => undefined;
+      function Screen() {
+        const [value, setValue] = useState(0);
+        update = setValue;
+        return createElement("label", { fields: { text: String(value) } });
+      }
+      try {
+        root.render(createElement(Screen));
+        expect(() =>
+          root.runDeferred(() => {
+            update(7);
+            throw new Error("host observation failed");
+          }, after),
+        ).toThrow("host observation failed");
+        expect(scene.root.children[0].fields.text).toBe("0");
+        root.settleDeferred();
+        expect(scene.root.children[0].fields.text).toBe("7");
+        expect(after).toHaveBeenCalledTimes(1);
+      } finally {
+        root.unmount();
+      }
+    });
+
+    it("runs every after callback when one throws, then rethrows the first error", () => {
+      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const order: string[] = [];
+      root.runDeferred(
+        () => order.push("work 1"),
+        () => {
+          order.push("after 1");
+          throw new Error("first");
+        },
+      );
+      root.runDeferred(
+        () => order.push("work 2"),
+        () => {
+          order.push("after 2");
+          throw new Error("second");
+        },
+      );
+      root.runDeferred(
+        () => order.push("work 3"),
+        () => order.push("after 3"),
+      );
+      expect(() => root.settleDeferred()).toThrow("first");
+      expect(order).toEqual(["work 1", "work 2", "work 3", "after 1", "after 2", "after 3"]);
+      // Nothing is left waiting, so a second settle neither repeats nor throws.
+      root.settleDeferred();
+      expect(order).toHaveLength(6);
+    });
+
+    it("still runs the after callbacks when the render itself throws", () => {
+      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const after = vi.fn();
+      let fail: (value: boolean) => void = () => undefined;
+      function Screen() {
+        const [failing, setFailing] = useState(false);
+        fail = setFailing;
+        if (failing) throw new Error("render failed");
+        return createElement("group");
+      }
+      root.render(createElement(Screen));
+      root.runDeferred(() => fail(true), after);
+      expect(() => root.settleDeferred()).toThrow("render failed");
+      expect(after).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+it("preserves the message from native preparation's SDK rejection object", async () => {
+  const port = new RecordingSceneGraph();
+  const report = vi.fn((_error: Error, _kind: string): true => true);
+  const root = createSceneRoot(port, report, {
+    prepareFields(tree) {
+      return tree.length
+        ? Promise.reject({ message: "TypeError", stack: "Font is not yet loaded" })
+        : new Map();
+    },
+  });
+  try {
+    root.render(createElement("label", { fields: { text: "Home" } }));
+    await expect(root.whenCommitted()).rejects.toThrow("Font is not yet loaded");
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "uncaught");
+    expect(report.mock.calls[0][0]).toMatchObject({ message: "Font is not yet loaded" });
+  } finally {
+    root.unmount();
+  }
 });

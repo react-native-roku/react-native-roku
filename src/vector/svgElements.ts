@@ -1,4 +1,5 @@
 import { Children, isValidElement, Fragment, type ReactNode } from "react";
+import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { NativeElementProps } from "../react-native/primitives";
 
@@ -35,12 +36,24 @@ export const Defs = shape("defs"),
   Image = shape("image");
 export function shapes(children: ReactNode): Shape[] {
   return Children.toArray(children).flatMap((child) => {
-    if (!isValidElement<ShapeProps>(child))
-      throw new RokuHostError("C09_SVG_CHILD", "Svg requires vector shape children");
+    if (!isValidElement<ShapeProps>(child)) {
+      degraded(
+        "C09_SVG_CHILD",
+        "Svg draws only vector shapes; a child that is not one is left out.",
+        "C09_SVG_CHILD:text",
+      );
+      return [];
+    }
     if (child.type === Fragment) return shapes(child.props.children);
     const tag = (child.type as { svgTag?: string }).svgTag;
-    if (!tag)
-      throw new RokuHostError("C09_SVG_CHILD", "Custom SVG child components need a vector adapter");
+    if (!tag) {
+      degraded(
+        "C09_SVG_CHILD",
+        "A custom component inside Svg needs a vector adapter, which Roku lacks; it is left out.",
+        "C09_SVG_CHILD:custom",
+      );
+      return [];
+    }
     return [[tag, child.props] as const];
   });
 }

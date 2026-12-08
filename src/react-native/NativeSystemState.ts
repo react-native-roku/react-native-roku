@@ -1,25 +1,76 @@
+import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type AppStateStatus = "active" | "inactive" | "background";
 export type ColorSchemeName = "light" | "dark" | null;
+/** The device's network link as Roku reports it: no addresses or network names. */
+export interface NetworkFacts {
+  readonly connected: boolean;
+  /** Roku's `GetConnectionType()`: `WiFiConnection`, `WiredConnection` or empty. */
+  readonly connectionType?: string;
+  /** Roku's last internet check, when the firmware reports one. */
+  readonly internet?: boolean;
+}
 export interface SystemSnapshot {
   readonly appState: AppStateStatus | null;
+  readonly appFocused?: boolean;
   readonly colorScheme: ColorSchemeName;
   readonly reduceMotion?: boolean;
   readonly screenReader?: boolean;
   readonly timeZone?: string;
+  readonly network?: NetworkFacts;
+  /** The URL that opened the channel, when the launcher supplied one. */
+  readonly initialURL?: string;
+  /** The last incoming URL, or null after the app clears it. */
+  readonly linkingURL?: string | null;
 }
 export type SystemEvent = {
   readonly type:
-    "appState" | "appearance" | "reduceMotion" | "screenReader" | "memoryWarning" | "timeZone";
+    | "appState"
+    | "appFocus"
+    | "appearance"
+    | "reduceMotion"
+    | "screenReader"
+    | "memoryWarning"
+    | "timeZone"
+    | "network"
+    | "url";
   readonly value: unknown;
 };
+
+const warnSystemObserver = () =>
+  warnOnce(
+    "native-system-observer",
+    "C01_SYSTEM_OBSERVER",
+    "A native system observer failed. Other observers still receive updated device facts.",
+  );
+
+const warnAnnouncement = () =>
+  warnOnce(
+    "native-accessibility-speech",
+    "C25_ANNOUNCE",
+    "Roku could not submit an accessibility announcement. Other announcements can continue.",
+  );
+
+function snapshotUpdate(update: Partial<SystemSnapshot>): Partial<SystemSnapshot> {
+  const copy = { ...update };
+  if (Object.hasOwn(copy, "network") && copy.network) {
+    const { connected, connectionType, internet } = copy.network;
+    copy.network = Object.freeze({
+      connected,
+      ...(typeof connectionType === "string" ? { connectionType } : {}),
+      ...(typeof internet === "boolean" ? { internet } : {}),
+    });
+  }
+  return copy;
+}
 
 /** Facts are published by a lifecycle/accessibility adapter, never inferred from renderer identity. */
 export class NativeSystemState {
   private snapshot: SystemSnapshot;
   private override: ColorSchemeName = null;
   private readonly listeners = new Set<(event: SystemEvent) => void>();
+  private pendingEvents?: SystemEvent[];
   constructor(
     initial: Partial<SystemSnapshot> = {},
     private readonly announce?: (message: string, options?: { queue?: boolean }) => void,
@@ -27,7 +78,7 @@ export class NativeSystemState {
     this.snapshot = Object.freeze({
       appState: null,
       colorScheme: null,
-      ...initial,
+      ...snapshotUpdate(initial),
     });
   }
   getSnapshot(): SystemSnapshot {
@@ -46,17 +97,30 @@ export class NativeSystemState {
   publish(next: Partial<SystemSnapshot>): void {
     const previousColor = this.getColorScheme();
     const previous = this.snapshot;
-    this.snapshot = Object.freeze({ ...previous, ...next });
-    if (previous.appState !== this.snapshot.appState)
-      this.emit({ type: "appState", value: this.snapshot.appState });
-    if (previousColor !== this.getColorScheme())
-      this.emit({ type: "appearance", value: this.getColorScheme() });
-    if (previous.reduceMotion !== this.snapshot.reduceMotion)
-      this.emit({ type: "reduceMotion", value: this.snapshot.reduceMotion });
-    if (previous.screenReader !== this.snapshot.screenReader)
-      this.emit({ type: "screenReader", value: this.snapshot.screenReader });
-    if (previous.timeZone !== this.snapshot.timeZone)
-      this.emit({ type: "timeZone", value: this.snapshot.timeZone });
+    const current = (this.snapshot = Object.freeze({ ...previous, ...snapshotUpdate(next) }));
+    const events: SystemEvent[] = [];
+    // Two launches with the same URL are still two incoming events.
+    if (next.linkingURL !== undefined) events.push({ type: "url", value: next.linkingURL });
+    if (previous.appState !== current.appState)
+      events.push({ type: "appState", value: current.appState });
+    if (typeof current.appFocused === "boolean" && previous.appFocused !== current.appFocused)
+      events.push({ type: "appFocus", value: current.appFocused });
+    const color = this.getColorScheme();
+    if (previousColor !== color) events.push({ type: "appearance", value: color });
+    if (previous.reduceMotion !== current.reduceMotion)
+      events.push({ type: "reduceMotion", value: current.reduceMotion });
+    if (previous.screenReader !== current.screenReader)
+      events.push({ type: "screenReader", value: current.screenReader });
+    if (previous.timeZone !== current.timeZone)
+      events.push({ type: "timeZone", value: current.timeZone });
+    const network = current.network;
+    if (
+      previous.network?.connected !== network?.connected ||
+      previous.network?.connectionType !== network?.connectionType ||
+      previous.network?.internet !== network?.internet
+    )
+      events.push({ type: "network", value: network });
+    this.emit(...events);
   }
   setColorScheme(scheme: ColorSchemeName | "unspecified"): void {
     const before = this.getColorScheme();
@@ -71,12 +135,21 @@ export class NativeSystemState {
     return this.known(this.snapshot.screenReader, "screen reader");
   }
   announceForAccessibility(message: string, options?: { queue?: boolean }): void {
-    if (!this.announce)
-      throw new RokuHostError(
+    // React Native speaks nothing when no screen reader is listening.
+    if (!this.announce) {
+      degraded(
         "C25_ANNOUNCE",
-        "The host has no accessibility announcement capability",
+        "The host has no accessibility announcement capability; the announcement is not spoken.",
       );
-    this.announce(message, options);
+      return;
+    }
+    try {
+      const result: unknown = this.announce(message, options);
+      if (result != null && (typeof result === "object" || typeof result === "function"))
+        void Promise.resolve(result).catch(warnAnnouncement);
+    } catch {
+      warnAnnouncement();
+    }
   }
   publishMemoryWarning(): void {
     this.emit({ type: "memoryWarning", value: undefined });
@@ -89,7 +162,29 @@ export class NativeSystemState {
       );
     return value;
   }
-  private emit(event: SystemEvent) {
-    for (const listener of [...this.listeners]) listener(event);
+  private emit(...events: SystemEvent[]): void {
+    if (events.length === 0) return;
+    if (this.pendingEvents) {
+      this.pendingEvents.push(...events);
+      return;
+    }
+    this.pendingEvents = events;
+    try {
+      // Reentrant updates append after the remaining events from this snapshot.
+      for (const event of events) this.deliver(event);
+    } finally {
+      this.pendingEvents = undefined;
+    }
+  }
+  private deliver(event: SystemEvent): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        const result: unknown = listener(event);
+        if (result != null && (typeof result === "object" || typeof result === "function"))
+          void Promise.resolve(result).catch(warnSystemObserver);
+      } catch {
+        warnSystemObserver();
+      }
+    }
   }
 }

@@ -48,20 +48,46 @@ it("keeps raster leases through commit, retires superseded preparation, and pres
   });
   await Promise.resolve();
   expect(oldRelease).toHaveBeenCalledTimes(1);
-  expect(scene.nodes.size).toBe(1);
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
+  const caption = scene.root.children[0];
+  if (direct) {
+    expect(caption.fields.text).toBe("new");
+    expect(caption.fields.visible).not.toBe(false);
+  } else {
+    expect(scene.nodes.size).toBe(1);
+  }
   pending[1]({
-    image: { uri: "fixture:/new.png", width: 106, height: 26, inset: 3 },
+    image: { uri: "fixture:/new.png", width: 60, height: 26, inset: 3, offsetX: 23 },
     release: liveRelease,
   });
   await root.whenCommitted();
-  expect(scene.root.children[0].fields).toMatchObject({
-    uri: "fixture:/new.png",
-    width: 106,
-    height: 26,
-    translation: [5, -3],
-    scaleRotateCenter: [53, 13],
-    scale: [2, 2],
-  });
+  if (direct) {
+    await vi.waitFor(() =>
+      expect(caption.fields.rnrBitmap).toEqual({
+        uri: "fixture:/new.png",
+        width: 60,
+        height: 26,
+        x: 20,
+        y: -3,
+      }),
+    );
+    expect(scene.root.children[0]).toBe(caption);
+    expect(caption.fields).toMatchObject({
+      width: 100,
+      height: 20,
+      translation: [8, 0],
+      scale: [2, 2],
+    });
+  } else {
+    expect(scene.root.children[0].fields).toMatchObject({
+      uri: "fixture:/new.png",
+      width: 60,
+      height: 26,
+      translation: [28, -3],
+      scaleRotateCenter: [30, 13],
+      scale: [2, 2],
+    });
+  }
   expect(liveRelease).not.toHaveBeenCalled();
   root.unmount();
   expect(liveRelease).toHaveBeenCalledTimes(1);
@@ -69,7 +95,7 @@ it("keeps raster leases through commit, retires superseded preparation, and pres
   expect(scene.nodes.size).toBe(1);
 });
 
-it("reports missing raster capability through the root error channel", async () => {
+it("draws tracked text as plain text when the root has no raster provider", async () => {
   const error = vi.fn(),
     scene = new RecordingSceneGraph(),
     root = createNativeRoot(scene, {
@@ -81,9 +107,10 @@ it("reports missing raster capability through the root error channel", async () 
       },
     });
   root.render(createElement(Text, { style: { fontSize: 20, letterSpacing: 1 } }, "tracked"));
-  await expect(root.whenCommitted()).rejects.toThrow("C04_TEXT_RASTER");
-  expect(error).toHaveBeenCalledTimes(1);
-  expect(() => root.unmount()).toThrow("C04_TEXT_RASTER");
+  await expect(root.whenCommitted()).resolves.toBeUndefined();
+  expect(error).not.toHaveBeenCalled();
+  expect([...scene.nodes.values()].some((node) => node.type === "label")).toBe(true);
+  root.unmount();
   expect(scene.nodes.size).toBe(1);
 });
 

@@ -2,9 +2,11 @@ import { createElement, createRef, type ReactNode } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
-import { Pressable, View } from "./primitives";
+import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { Pressable, Text, View } from "./primitives";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { ScrollView } from "./scrollView";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const tile = (id: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
@@ -18,14 +20,22 @@ function fixture() {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
   const root = createNativeRoot(scene, { input, text, viewport: { width: 640, height: 360 } });
+  let host: NativeHostContextValue;
+  function Probe() {
+    host = useNativeHost();
+    return null;
+  }
   return {
     scene,
     input,
     async render(children: ReactNode) {
-      root.render(createElement(View, { style: { width: 640, height: 360 } }, children));
+      root.render(
+        createElement(View, { style: { width: 640, height: 360 } }, createElement(Probe), children),
+      );
       await root.whenCommitted();
       scene.operations.length = 0;
     },
+    placement: (id: string) => host.placement(id),
     observe(id: string) {
       input.observeFocus(id, true);
     },
@@ -41,6 +51,34 @@ function fixture() {
     },
   };
 }
+
+it("publishes and updates ScrollView's nextFocusUp link on its outer viewport", async () => {
+  const f = fixture();
+  const destination = createRef<NativeViewHandle>();
+  const render = (tag?: number | null) =>
+    f.render([
+      tile("destination", 20, 10, { ref: destination }),
+      createElement(ScrollView, {
+        key: "scroll",
+        nativeID: "scroll",
+        style: { width: 200, height: 100 },
+        ...(tag === undefined ? {} : { nextFocusUp: tag }),
+      }),
+    ]);
+  try {
+    await render();
+    const tag = findNodeHandle(destination.current);
+    expect(typeof tag).toBe("number");
+    await render(tag);
+    expect(f.placement("scroll")?.focusTargets?.up).toBe(tag);
+    await render(null);
+    expect(f.placement("scroll")?.focusTargets?.up).toBeNull();
+    await render();
+    expect(f.placement("scroll")?.focusTargets).toBeUndefined();
+  } finally {
+    f.close();
+  }
+});
 
 it.each(["up", "right", "down", "left"] as const)(
   "requests the committed spatial %s neighbor without fabricating focus",
@@ -181,7 +219,7 @@ it("leaves a terminal direction unhandled and never treats a release as navigati
   }
 });
 
-it("lets a shared input observer own a direction and refuses navigation from a retired source", async () => {
+it("lets a shared input observer own a direction and moves focus off a disabled source", async () => {
   const f = fixture();
   try {
     await f.render([tile("origin", 20, 100), tile("right", 100, 100)]);
@@ -191,8 +229,10 @@ it("lets a shared input observer own a direction and refuses navigation from a r
     expect(f.requests()).toEqual([]);
     release();
     await f.render([tile("origin", 20, 100, { disabled: true }), tile("right", 100, 100)]);
-    expect(f.input.dispatch({ key: "right", phase: "down" })).toBe(false);
-    expect(f.requests()).toEqual([]);
+    // As on tvOS and Android TV, a key with no usable focused control gives
+    // focus to one instead of being lost.
+    expect(f.input.dispatch({ key: "right", phase: "down" })).toBe(true);
+    expect(f.requests()).toEqual(["right"]);
   } finally {
     f.close();
   }
@@ -241,14 +281,185 @@ it("activates the observed destination once after a queued reversal and Select",
       f.input.dispatch({ key, phase: "up" });
     }
     expect(f.requests()).toEqual(["second"]);
+    // Each observation arrives in its own task, as it does on a device, so the
+    // queued key that follows it replays after its render.
+    const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
     for (const label of ["second", "third", "fourth"]) {
       f.observe(label);
+      await nextTask();
       expect(activations).toEqual([]);
     }
     f.observe("third");
+    await nextTask();
     expect(f.requests()).toEqual(["second", "third", "fourth", "third"]);
     expect(activations).toEqual(["third"]);
   } finally {
     f.close();
+  }
+});
+
+it("moves one control per press while a commit waits for text rasters", async () => {
+  // A real screen often has letter-spaced or shadowed text, so a commit can
+  // wait for rasters for a second or more. Directions pressed meanwhile must
+  // each move on from where the previous one lands, not collapse into one move.
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const pending: (() => void)[] = [];
+  const root = createNativeRoot(scene, {
+    input,
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    viewport: { width: 640, height: 360 },
+    textRaster: {
+      acquire: (request) =>
+        new Promise((resolve) =>
+          pending.push(() =>
+            resolve({
+              image: { uri: "fixture:/" + request.layout.text, width: 100, height: 20, inset: 0 },
+              release() {},
+            }),
+          ),
+        ),
+      dispose() {},
+    },
+  });
+  const labels = ["first", "second", "third", "fourth"];
+  const screen = (title: string) =>
+    createElement(
+      View,
+      { style: { width: 640, height: 360 } },
+      createElement(
+        Text,
+        {
+          key: "title",
+          style: {
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: 100,
+            height: 20,
+            letterSpacing: 1,
+          },
+        },
+        title,
+      ),
+      ...labels.map((label, index) => tile(label, 20 + index * 100, 100)),
+    );
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const settle = async () => {
+    for (let turn = 0; turn < 10; turn++) {
+      await nextTask();
+      while (pending.length) pending.shift()!();
+    }
+    await root.whenCommitted();
+  };
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus")
+      .map((op) => scene.nodes.get(op.node)!.fields.id);
+  try {
+    root.render(screen("Home"));
+    await settle();
+    scene.operations.length = 0;
+    input.observeFocus("first", true);
+    // A new title needs a raster, so this commit waits for it.
+    root.render(screen("First"));
+    await nextTask();
+    expect(pending.length).toBeGreaterThan(0);
+    for (let press = 0; press < 3; press++) {
+      expect(input.dispatch({ key: "right", phase: "down" })).toBe(true);
+      input.dispatch({ key: "right", phase: "up" });
+    }
+    // The target is already committed. A background title raster cannot hold the remote.
+    // Physical focus is still reported only by the native focus observer.
+    expect(requests()).toEqual(["second"]);
+    expect(input.focusedID).toBe("first");
+    await settle();
+    expect(requests()).toEqual(["second"]);
+    for (const label of ["second", "third"]) {
+      input.observeFocus(label, true);
+      await settle();
+    }
+    expect(requests()).toEqual(["second", "third", "fourth"]);
+    input.observeFocus("fourth", true);
+    expect(input.focusedID).toBe("fourth");
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
+
+it("keeps the visible tab bar navigable while an incoming preferred card waits for a raster", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  let releaseRaster: (() => void) | undefined;
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 1920, height: 1080 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+    textRaster: {
+      acquire: () =>
+        new Promise((resolve) => {
+          releaseRaster = () =>
+            resolve({
+              image: { uri: "fixture:/library-title", width: 120, height: 20, inset: 0 },
+              release() {},
+            });
+        }),
+      dispose() {},
+    },
+  });
+  const screen = (loadingCard: boolean) =>
+    createElement(
+      View,
+      { style: { width: 1920, height: 1080 } },
+      tile("home", 0, 992),
+      tile("live-tv", 480, 992),
+      loadingCard &&
+        createElement(
+          Pressable,
+          {
+            key: "library",
+            nativeID: "library",
+            hasTVPreferredFocus: true,
+            style: { position: "absolute", left: 0, top: 100, width: 120, height: 40 },
+          },
+          createElement(Text, { style: { width: 120, height: 20, letterSpacing: 1 } }, "Library"),
+        ),
+    );
+  const requests = () =>
+    scene.operations
+      .filter((op) => op.field === "gainFocus")
+      .map((op) => scene.nodes.get(op.node)?.fields.id);
+  try {
+    root.render(screen(false));
+    await root.whenCommitted();
+    input.observeFocus("home", true);
+    scene.operations.length = 0;
+    input.dispatch({ key: "right", phase: "down" });
+    input.dispatch({ key: "right", phase: "up" });
+    expect(requests()).toEqual(["live-tv"]);
+    input.observeFocus("live-tv", true);
+    root.render(screen(true));
+    for (let i = 0; !releaseRaster && i < 20; i++) await new Promise((done) => setTimeout(done, 1));
+    expect(releaseRaster).toBeDefined();
+    const direct = process.env.RNR_TEST_ENGINE === "direct";
+    if (direct) {
+      expect(requests()).toEqual(["live-tv", "library"]);
+      expect([...scene.nodes.values()].some((node) => node.fields.text === "Library")).toBe(true);
+      expect(input.focusedID).toBe("live-tv");
+    }
+    const expected = direct ? ["live-tv", "library", "home"] : ["live-tv", "home"];
+    input.dispatch({ key: "left", phase: "down" });
+    input.dispatch({ key: "left", phase: "up" });
+    expect(requests()).toEqual(expected);
+    input.observeFocus("home", true);
+    releaseRaster?.();
+    await root.whenCommitted();
+    // The older, speculative programmatic request cannot reclaim the user's destination.
+    expect(requests()).toEqual(expected);
+  } finally {
+    releaseRaster?.();
+    root.unmount();
+    input.dispose();
   }
 });

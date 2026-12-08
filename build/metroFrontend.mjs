@@ -1,3 +1,4 @@
+import { writeEnvConfigModule } from "./envConfig.mjs";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -9,8 +10,29 @@ import { writeMetroModules } from "./metroModules.mjs";
 import { withRoku } from "./metro.cjs";
 import { createMetroMetadata } from "./metroMetadata.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
+import { environmentPerformanceOptions, performanceDefines } from "./performanceOptions.mjs";
+import { projectMetroCache } from "./metroCacheStore.mjs";
 
 const platformRequire = createRequire(import.meta.url);
+
+/**
+ * Metro transform options for a Roku build. Hermes on Roku runs the channel from
+ * source, so each module costs time when it first runs; with inline requires
+ * (React Native's default) a module runs when its import is first used rather
+ * than before the first render. A large TV app evaluated 1,612 modules before
+ * its first render without them and 208 with them, and started about 5 s sooner.
+ * An app that leaves `inlineRequires` unset gets it; `observe` receives the value
+ * the build used, so an explicit `false` (Expo's default) can be reported.
+ */
+export function rokuTransformOptions(getTransformOptions, observe = () => {}) {
+  return async (...args) => {
+    const options = (await getTransformOptions?.(...args)) ?? {};
+    const transform = { ...options.transform };
+    if (transform.inlineRequires === undefined) transform.inlineRequires = true;
+    observe(transform.inlineRequires);
+    return { ...options, transform };
+  };
+}
 
 /** Finite optional frontend; applications retain their Metro/Babel configuration
  * and export ordinary mount functions. SDK/Solid compilation remains separate. */
@@ -19,6 +41,9 @@ export async function buildRokuMetroModules({
   entry,
   outfile,
   profile = "production",
+  engine = environmentPerformanceOptions().engine,
+  perfTrace = process.env.RNR_PERF_TRACE === "1",
+  experiments = environmentPerformanceOptions().experiments,
   configPath,
   configuration,
   workDirectory,
@@ -26,6 +51,7 @@ export async function buildRokuMetroModules({
   maxModuleBytes = 2 * 1024 * 1024,
   imageAssets,
   refresh,
+  routerNavigation,
 }) {
   root = resolve(root);
   if (typeof entry !== "string" || typeof outfile !== "string")
@@ -33,6 +59,7 @@ export async function buildRokuMetroModules({
   outfile = resolve(root, outfile);
   workDirectory = resolve(root, workDirectory ?? resolve(dirname(outfile), ".metro"));
   const compilation = rokuBuildProfile(profile);
+  const defines = performanceDefines({ engine, experiments, perfTrace });
   if (
     refresh &&
     (!compilation.development || typeof refresh.session?.createModuleIdFactory !== "function")
@@ -63,6 +90,11 @@ export async function buildRokuMetroModules({
         { cwd: root, ...(configPath ? { config: resolve(root, configPath) } : {}) },
         getDefaultConfig(root),
       );
+  // Transformed modules are kept in a bounded cache inside the project, so builds find them
+  // again whatever the temporary directory is. A configuration that names its own stores,
+  // or a Metro configuration file, keeps what it chose.
+  const metroCache =
+    configuration && !configuration.cacheStores ? projectMetroCache(root) : undefined;
   const generatedDirectory = resolve(workDirectory, "dependencies");
   const images = imageAssets ? createRokuImageAssets({ ...imageAssets, root, reset: true }) : null;
   const imageConfiguration = images?.metroConfiguration();
@@ -86,6 +118,7 @@ export async function buildRokuMetroModules({
   let bundle,
     metadata,
     raw,
+    inlineRequires,
     imagePreparationPasses = 0;
   for (let attempt = 0; attempt < (images ? 3 : 1); attempt++) {
     const phase = images ? resolve(workDirectory, `image-pass-${attempt}`) : workDirectory;
@@ -99,8 +132,11 @@ export async function buildRokuMetroModules({
       transformer,
       `const {withRokuBabelTransformer}=require(${JSON.stringify(platformRequire.resolve("react-native-roku/metro"))});module.exports=withRokuBabelTransformer(require(${JSON.stringify(upstream)}),${JSON.stringify({ root, generatedDirectory, imageAssets: images ? false : undefined, preparedSourcesPath, fastRefresh: !!refresh, plugins: [require.resolve("@babel/plugin-transform-class-static-block")] })});\n`,
     );
+    // Written before Metro crawls the project, so its file map has it.
+    writeEnvConfigModule(root);
     const effective = withRoku(
       mergeConfig(config, {
+        ...(metroCache ? { cacheStores: metroCache.stores } : {}),
         watchFolders: [
           ...new Set([
             ...(config.watchFolders ?? []),
@@ -119,6 +155,10 @@ export async function buildRokuMetroModules({
         },
         transformer: {
           babelTransformerPath: transformer,
+          getTransformOptions: rokuTransformOptions(
+            config.transformer.getTransformOptions,
+            (value) => (inlineRequires = value),
+          ),
           ...(imageConfiguration
             ? {
                 assetRegistryPath: imageConfiguration.assetRegistryPath,
@@ -130,7 +170,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root },
+      { root, routerNavigation, defines, outputDirectory: dirname(outfile) },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(
@@ -174,6 +214,7 @@ export async function buildRokuMetroModules({
     }
     if (attempt === 2) throw Error("The Metro image dependency graph did not settle");
   }
+  metroCache?.prune();
   let refreshMap;
   if (refresh) {
     const path = resolve(workDirectory, "refresh-source-map.json");
@@ -193,6 +234,7 @@ export async function buildRokuMetroModules({
     profile: compilation.name,
     metadata,
     maxModuleBytes,
+    perfTrace,
     ...(refresh
       ? { refresh: { sessionId: refresh.session.id, generation: refresh.generation }, refreshMap }
       : {}),
@@ -209,6 +251,7 @@ export async function buildRokuMetroModules({
     bundler: "metro",
     bundle: raw,
     bundleSha256: createHash("sha256").update(bundle.code).digest("hex"),
+    inlineRequires: inlineRequires !== false,
     intl,
     sourceMap: raw + ".map",
     sources: JSON.parse(bundle.map).sources,

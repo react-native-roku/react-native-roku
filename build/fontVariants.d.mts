@@ -11,6 +11,7 @@ export declare function prepareRokuFontAssets(options: {
   families?: FontFamilyGroups;
   variants?: readonly "tabular-nums"[];
   outputDirectory: string;
+  emitMetrics?: boolean;
 }): {
   assets: Record<string, string>;
   families: FontFamilyGroups;

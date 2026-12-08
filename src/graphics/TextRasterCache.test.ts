@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
-import type { TextRasterRequest } from "./textRaster.types";
+import type { TextRasterRequest, TextRasterSpec } from "./textRaster.types";
 const request = (color = "white"): TextRasterRequest => ({
   width: 10,
   height: 10,
@@ -62,13 +63,58 @@ it("keeps native font positions and alignment, admits whole non-Latin runs, and 
       layout: { ...original.layout, lines: ["مرحبا"] },
     }).commands[0].text,
   ).toBe("مرحبا");
-  expect(() =>
+  // Tracking that would reverse a glyph's advance draws the line whole instead.
+  expect(
     textRasterSpec({
       ...original,
-      style: { fontSize: 10, letterSpacing: 1 },
-      layout: { ...original.layout, lines: ["مرحبا"] },
-    }),
-  ).toThrow("shaping");
+      style: { fontSize: 10, letterSpacing: -100 },
+      layout: { ...original.layout, lines: ["ab"] },
+    }).commands.map((command) => command.text),
+  ).toEqual(["ab"]);
+});
+
+it.each([
+  ["an emoji", "Behind the 🎬 scenes"],
+  ["CJK", "映画の予告編"],
+  ["Arabic", "مرحبا بالعالم"],
+  ["a family emoji sequence", "👨‍👩‍👧 Home"],
+])("draws a letter-spaced line with %s whole, at its measured width", (_name, line) => {
+  const original = request();
+  const metrics = { lineHeight: 10, width: (text: string) => Array.from(text).length * 5 };
+  for (const textAlign of ["left", "center", "right"] as const) {
+    const spec = textRasterSpec({
+      ...original,
+      width: 200,
+      metrics,
+      style: { fontSize: 10, letterSpacing: 2, textAlign },
+      layout: { ...original.layout, text: line, lines: [line] },
+    });
+    // One command with the whole line, not a command for each character.
+    expect(spec.commands).toHaveLength(1);
+    expect(spec.commands[0].text).toBe(line);
+    // The tracked layout measured the line with its spacing; the command keeps that width.
+    const measured = metrics.width(line) + (Array.from(line).length - 1) * 2;
+    expect(spec.commands[0].width).toBe(measured * spec.scale);
+  }
+  // A line that can be tracked is still drawn glyph by glyph.
+  expect(
+    textRasterSpec({
+      ...original,
+      metrics,
+      style: { fontSize: 10, letterSpacing: 2 },
+      layout: { ...original.layout, text: "ab", lines: ["ab"] },
+    }).commands,
+  ).toHaveLength(2);
+});
+
+it("tracks the lines of a paragraph that can be tracked and draws the others whole", () => {
+  const original = request();
+  const spec = textRasterSpec({
+    ...original,
+    style: { fontSize: 10, letterSpacing: 1 },
+    layout: { ...original.layout, text: "ab 🎬", lines: ["ab", "🎬"] },
+  });
+  expect(spec.commands.map((command) => command.text)).toEqual(["a", "b", "🎬"]);
 });
 
 it("preserves fractional logical font sizes with an integral native bitmap font", () => {
@@ -80,6 +126,9 @@ it("preserves fractional logical font sizes with an integral native bitmap font"
   expect(Number.isInteger(spec.fontSize)).toBe(true);
   expect(spec.fontSize / spec.scale).toBeCloseTo(31.3);
   expect(Number.isInteger(spec.width) && Number.isInteger(spec.height)).toBe(true);
+  // Native code checks the face at the Label's size and measured line height,
+  // not at the scaled bitmap size, because fonts round metrics per size.
+  expect(spec).toMatchObject({ layoutSize: 31, layoutLineHeight: 10 });
 });
 
 it("shares portable bitmap leases in the bounded native raster owner", async () => {
@@ -104,4 +153,213 @@ it("shares portable bitmap leases in the bounded native raster owner", async () 
   expect(transport.delete).toHaveBeenCalledExactlyOnceWith(first.image.uri);
   provider.dispose();
   await expect(provider.acquirePixels(bitmap)).rejects.toThrow(/retired/);
+});
+
+it("draws text natively, shadow included, and keeps the mask path for a transport without draw", async () => {
+  const drawn: string[] = [];
+  const transport: TextRasterTransport = {
+    mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
+    draw: vi.fn(async (runs: readonly TextRasterSpec[], name: string) => {
+      drawn.push(...runs.map((run) => run.color));
+      return `fixture:/${name}`;
+    }),
+    write: vi.fn(async (name) => `fixture:/${name}`),
+    delete: vi.fn(async () => {}),
+    dispose: vi.fn(),
+  };
+  const provider = new TextRasterCache(transport);
+  const plain = await provider.acquire(request("red"));
+  // No pixels come back to JavaScript and no PNG is encoded here.
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(drawn).toEqual([textRasterSpec(request("red")).color]);
+  expect(plain.image).toMatchObject({ uri: expect.stringMatching(/^fixture:\/text-\d+\.png$/) });
+  const shadowed = await provider.acquire({
+    ...request("red"),
+    style: { fontSize: 10, color: "red", textShadowColor: "black", textShadowRadius: 2 },
+  });
+  // The shadow is drawn natively too; the spec carries it to the transport.
+  expect(transport.draw).toHaveBeenCalledTimes(2);
+  const [[shadowSpec]] = vi.mocked(transport.draw!).mock.calls[1];
+  expect(shadowSpec.shadowRadius).toBeGreaterThan(0);
+  expect(Number(shadowSpec.shadowColor) & 255).toBe(255);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
+  plain.release();
+  shadowed.release();
+  // The canvas preview has no draw: it paints masks and encodes PNGs here.
+  const { draw: _draw, ...legacy } = transport;
+  const fallback = new TextRasterCache(legacy as TextRasterTransport);
+  await fallback.acquire({
+    ...request("green"),
+    style: { fontSize: 10, color: "green", textShadowColor: "black", textShadowRadius: 2 },
+  });
+  expect(transport.mask).toHaveBeenCalledTimes(1);
+  expect(transport.write).toHaveBeenCalledTimes(1);
+});
+
+it("draws unshadowed mixed-style runs natively as one image", async () => {
+  const transport: TextRasterTransport = {
+    mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
+    draw: vi.fn(async (_runs, name) => `fixture:/${name}`),
+    write: vi.fn(async (name) => `fixture:/${name}`),
+    delete: vi.fn(async () => {}),
+    dispose: vi.fn(),
+  };
+  const metrics = { lineHeight: 10, width: (value: string) => value.length * 10 };
+  const runs = [
+    { text: "MY ", style: { fontSize: 10, color: "red", letterSpacing: 1 }, metrics },
+    { text: "LIST", style: { fontSize: 10, color: "blue", letterSpacing: 1 }, metrics },
+  ];
+  const provider = new TextRasterCache(transport);
+  const lease = await provider.acquireInline({ width: 100, height: 10, runs });
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  const [specs] = vi.mocked(transport.draw!).mock.calls[0];
+  expect(specs).toHaveLength(2);
+  expect(transport.mask).not.toHaveBeenCalled();
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(lease.image.uri).toMatch(/^fixture:\/text-\d+\.png$/);
+  lease.release();
+});
+
+it("sends an untracked line whole with its measured width, so the native raster can keep it inside", () => {
+  // Hinted advances do not scale exactly: a line drawn at the bitmap's larger
+  // font size can be wider than its measured width. Splitting it into words at
+  // measured positions closed up the spaces; the native raster instead draws
+  // the run smaller when a line would overflow its width.
+  const widths: Record<string, number> = { a: 10, b: 12, " ": 4 };
+  const metrics = {
+    lineHeight: 10,
+    width: (value: string) =>
+      Array.from(value).reduce((sum, char) => sum + (widths[char] ?? 10), 0),
+  };
+  for (const line of ["ab ba  a", "שלום עולם"]) {
+    const spec = textRasterSpec({
+      width: 100,
+      height: 10,
+      style: { fontSize: 10, color: "white" },
+      layout: { text: line, lines: [line], width: 100, height: 10 },
+      metrics,
+    });
+    expect(spec.commands).toEqual([
+      {
+        text: line,
+        x: spec.inset * spec.scale,
+        y: spec.inset * spec.scale,
+        width: metrics.width(line) * spec.scale,
+      },
+    ]);
+  }
+});
+
+it("fits successive sets of wide focused labels inside the eight MiB limit", async () => {
+  const transport: TextRasterTransport = {
+    mask: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(),
+    dispose: vi.fn(),
+    draw: vi.fn(async (_runs, name) => "fixture:/" + name),
+  };
+  const cache = new TextRasterCache(transport);
+  const base = request();
+  const leases = [];
+  // Two simultaneously retained focus states with twenty full-width rail labels.
+  for (let n = 0; n < 40; n++) {
+    const text = "Rail " + n;
+    const style = { fontSize: 18, letterSpacing: 1, textAlign: "right" as const };
+    leases.push(
+      await cache.acquire({
+        ...base,
+        style,
+        width: 1280,
+        height: 45,
+        layout: { text, lines: [text], width: text.length * 10 + text.length - 1, height: 20 },
+      }),
+    );
+  }
+  expect(cache.diagnostics().bytes).toBeLessThan(8 * 1024 * 1024);
+  expect(leases[0].image.width).toBeLessThan(130);
+  expect(leases[0].image.offsetX! + leases[0].image.width - 2 * leases[0].image.inset).toBe(1280);
+  for (const lease of leases) lease.release();
+  cache.dispose();
+});
+
+it.each(["left", "center", "right"] as const)(
+  "keeps mixed-font bitmap ink at its original %s alignment",
+  async (align) => {
+    const base = request();
+    const calls: TextRasterSpec[][] = [];
+    const transport: TextRasterTransport = {
+      mask: vi.fn(),
+      write: vi.fn(),
+      delete: vi.fn(),
+      dispose: vi.fn(),
+      draw: async (runs, name) => {
+        calls.push([...runs]);
+        return "fixture:/" + name;
+      },
+    };
+    const cache = new TextRasterCache(transport);
+    const runs = [
+      { text: "abc", style: { ...base.style, textAlign: align }, metrics: base.metrics },
+      { text: "de", style: { ...base.style, color: "red" }, metrics: base.metrics },
+    ];
+    const lease = await cache.acquireInline({ width: 800, height: 20, runs });
+    const specs = calls[0];
+    expect(specs[0].width).toBe(specs[1].width);
+    expect(lease.image.width).toBeLessThan(100);
+    const origin = (spec: TextRasterSpec) =>
+      spec.commands[0].x / spec.scale - spec.inset + (lease.image.offsetX ?? 0);
+    const left = align === "left" ? 0 : align === "center" ? 375 : 750;
+    expect(specs.map(origin)).toEqual([left, left + 30]);
+    lease.release();
+    cache.dispose();
+  },
+);
+
+const textureWarnings = developmentWarnings();
+
+it("downscales generated text and portable bitmaps inside 720p with one warning", async () => {
+  const measured = (text: string) => text.length * 32;
+  const draw = vi.fn(
+    async (_spec: readonly import("./textRaster.types").TextRasterSpec[], name: string) =>
+      "fixture:/" + name,
+  );
+  const write = vi.fn(async (name: string, _bytes: Uint8Array) => "fixture:/" + name);
+  const cache = new TextRasterCache(
+    { draw, mask: vi.fn(), write, delete: vi.fn(async () => {}), dispose: vi.fn() },
+    undefined,
+    { width: 1280, height: 720 },
+  );
+  try {
+    const text = "A wide catalogue heading".repeat(4);
+    const request = {
+      width: 1600,
+      height: 94,
+      style: { fontSize: 32 },
+      metrics: { lineHeight: 36, width: measured },
+      layout: { width: 1600, height: 94, text, lines: [text] },
+    };
+    const title = await cache.acquire(request);
+    const spec = draw.mock.calls[0][0][0];
+    expect(spec.width).toBeLessThanOrEqual(1280);
+    expect(spec.height).toBeLessThanOrEqual(720);
+    expect(title.image.width).toBeGreaterThan(1600);
+    const image = await cache.acquirePixels({
+      key: "poster-sized",
+      width: 1600,
+      height: 800,
+      pixels: () => new Uint8Array(1600 * 800 * 4),
+    });
+    const bytes = write.mock.calls[0][1];
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1280, 640]);
+    expect(image.image).toMatchObject({ width: 1280, height: 640 });
+    expect(textureWarnings.count("C03_TEXTURE_BOUNDS")).toBe(1);
+    title.release();
+    image.release();
+  } finally {
+    cache.dispose();
+  }
 });

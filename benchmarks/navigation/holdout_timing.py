@@ -27,12 +27,15 @@ def complete_state(snapshot, destination):
     return True
 
 
-def measure_holdout(path, marked=False, attribution=None):
+def measure_holdout(path, marked=False, attribution=None, *, phases=False,
+                    diagnostic_delay=None):
     check(not (marked and attribution), "choose directly marked or separately attributed evidence")
     attributed = read_json(attribution)["samples"] if attribution else None
     trace_clean(path / "trace-stats.csv")
     replay = read_json(path / "replay/summary.json")
     check(replay["pass"] and replay["timed"], "missing passing paced holdout replay")
+    check(replay.get("diagnosticDownDelayMs") == diagnostic_delay,
+          "nonstandard holdout pacing requires explicit diagnostic admission")
     steps = replay["steps"]
     check(all(step["pass"] for step in steps), "failed native holdout state")
     requested = [s["key"].lower() for s in steps if s["key"]]
@@ -83,17 +86,33 @@ def measure_holdout(path, marked=False, attribution=None):
         latest = end(tails[-1])
         needed = end(tails[required_apply - 1]) if required_apply else latest
         first = next((s for r, s in pairs if zero <= r <= s < limit), None)
-        post = next((s for r, s in pairs if needed <= r <= s < limit), None)
-        check(first is not None and post is not None, "missing completed holdout render")
-        results.append({"route": steps[i + 1]["id"],
+        eligible_frame = next(((r, s) for r, s in pairs if needed <= r <= s < limit), None)
+        check(first is not None and eligible_frame is not None, "missing completed holdout render")
+        render_start, post = eligible_frame
+        result = {"route": steps[i + 1]["id"],
                         "scrolling": steps[i + 1]["card"]["y"] <= steps[i]["card"]["y"],
                         "keyToFirstSwapMs": (first - zero) / 1e6,
                         "requiredApplyOrdinal": required_apply,
                         "keyToRequiredApplyMs": (needed - zero) / 1e6 if required_apply else None,
                         "keyToLastApplyMs": (latest - zero) / 1e6,
                         "keyToPostApplySwapMs": (post - zero) / 1e6,
-                        "nativeApplies": len(tails)})
+                        "nativeApplies": len(tails)}
+        if phases:
+            first_apply = end(tails[0])
+            result["keyToFirstApplyMs"] = (first_apply - zero) / 1e6
+            if required_apply:
+                result["requiredApplyToRenderStartMs"] = (render_start - needed) / 1e6
+                result["eligibleRenderToSwapCompleteMs"] = (post - render_start) / 1e6
+            if required_apply and required_apply > 1:
+                required_apply_id = tails[required_apply - 1]["flow_from"]
+                submission_id = next(r["flow_from"] for r in applies if r["id"] == required_apply_id)
+                submission = next(r for r in submits if r["id"] == submission_id)
+                submitted = start(submission)
+                result["firstApplyToRequiredSubmitMs"] = (submitted - first_apply) / 1e6
+                result["requiredSubmitToApplyEndMs"] = (needed - submitted) / 1e6
+        results.append(result)
     return {"sha256": replay["sha256"], "samples": results,
+            **({"diagnosticDownDelayMs": diagnostic_delay} if diagnostic_delay else {}),
             "basis": ("native visible row state and SDK flow" if marked else
                       "SDK flow with separate marked attribution" if attributed else
                       "SDK sequence and independent settled replay; native field attribution pending"),

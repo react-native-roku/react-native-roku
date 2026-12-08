@@ -16,9 +16,9 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { packageRoot } from "../build/index.mjs";
 import { openTestBrowser, until, pause } from "./browserHarness.mjs";
-import { ensureQualificationStorage } from "./qualificationStorage.mjs";
+import { prepareQualificationRun } from "./qualificationRun.mjs";
 
-await ensureQualificationStorage({ projectRoot: packageRoot });
+prepareQualificationRun({ projectRoot: packageRoot, label: "fast-refresh" });
 
 const evidence = resolve(process.env.ROKU_QUALIFY_EVIDENCE_DIR ?? resolve(packageRoot, ".local"));
 mkdirSync(evidence, { recursive: true });

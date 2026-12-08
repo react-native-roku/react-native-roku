@@ -1,11 +1,36 @@
+import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useEffect, useId, useState, useRef, type ReactNode } from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
 import { Animated, Easing } from "../animation/legacyAnimated";
-import { RokuHostError } from "../scene/sceneGraph.types";
-import type { AccessibilityProps } from "./accessibility";
+import type { NativeElementProps, NativePressableProps } from "./primitives";
+import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
-interface ModalProps extends AccessibilityProps {
+
+function notifyModal(callback: (() => void) | undefined): void {
+  if (!callback) return;
+  const warn = () =>
+    warnOnce(
+      "modal-lifecycle-callback",
+      "C07_MODAL_CALLBACK",
+      "A Modal callback failed. Modal presentation and Back handling continue.",
+    );
+  try {
+    void Promise.resolve(callback()).catch(warn);
+  } catch {
+    warn();
+  }
+}
+
+interface ModalProps extends NativeElementProps {
+  readonly backdropColor?: string | number;
+  /** RN 0.86 drives presentation with animationType. */
+  readonly animated?: boolean;
+  /** Modal content owns focus and activation. */
+  readonly hasTVPreferredFocus?: boolean;
+  readonly onPressIn?: NativePressableProps["onPressIn"];
+  readonly onPressOut?: NativePressableProps["onPressOut"];
+  readonly removeClippedSubviews?: boolean;
   readonly children?: ReactNode;
   readonly visible?: boolean;
   readonly transparent?: boolean;
@@ -19,20 +44,39 @@ export function Modal({
   children,
   visible = true,
   transparent = false,
-  animationType = "none",
+  animationType: requestedAnimation = "none",
   onShow,
   onRequestClose,
   onDismiss,
+  backdropColor,
+  style,
+  onFocusCapture,
   ...accessibility
 }: ModalProps) {
+  // React Native shows a modal with an unknown animationType without animation.
+  const animationType = ["none", "fade", "slide"].includes(requestedAnimation)
+    ? requestedAnimation
+    : "none";
+  if (animationType !== requestedAnimation)
+    degraded(
+      "C03_MODAL_ANIMATION",
+      `Modal animationType ${String(requestedAnimation)} is not none, fade or slide; the modal appears without animation.`,
+    );
   const host = useNativeHost(),
     id = useId(),
     [order, setOrder] = useState(() => ++sequence),
     [present, setPresent] = useState(visible),
     [progress] = useState(() => new Animated.Value(animationType === "none" ? 1 : 0));
-  const callbacks = useRef({ onShow, onRequestClose, onDismiss });
+  const callbacks = useRef({ onShow, onRequestClose, onDismiss, onFocusCapture });
   const presentation = useRef(0);
-  callbacks.current = { onShow, onRequestClose, onDismiss };
+  // The last control focused inside this modal, to tell whether focus is still
+  // inside when it closes.
+  const focusedInside = useRef<string | null>(null);
+  const [trackFocus] = useState(() => (event: NativeFocusEvent) => {
+    focusedInside.current = event.target.nativeID;
+    return callbacks.current.onFocusCapture?.(event);
+  });
+  callbacks.current = { onShow, onRequestClose, onDismiss, onFocusCapture };
   // A newly presented sibling belongs above already presented siblings.
   // Adjust this component's state before reconciling its portal children so
   // nested modals receive their later order. A closing reversal keeps the
@@ -41,16 +85,15 @@ export function Modal({
     setPresent(true);
     setOrder(++sequence);
   }
-  if (!["none", "fade", "slide"].includes(animationType))
-    throw new RokuHostError(
-      "C03_MODAL_ANIMATION",
-      "The modal animation must be none, fade or slide",
-    );
   const mounted = visible || (animationType !== "none" && present);
   const modalID = `roku-modal-${id}`;
   useEffect(() => {
     if (!mounted) return;
     presentation.current++;
+    // Like a dialog on Android TV and tvOS, closing returns focus to the
+    // control that had it when the modal opened.
+    const returnTo = host.input?.focusedID ?? null;
+    focusedInside.current = null;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       // Effect registration order can differ from paint order. The presented
       // portal keeps Back when a dialog inside it isolates accessibility or
@@ -63,7 +106,7 @@ export function Modal({
         (placement.modalBlocked && !placement.containsActiveModalScope)
       )
         return false;
-      callbacks.current.onRequestClose?.();
+      notifyModal(callbacks.current.onRequestClose);
       return true;
     });
     return () => {
@@ -71,7 +114,21 @@ export function Modal({
       const generation = ++presentation.current;
       void host.whenCommitted().then(
         () => {
-          if (presentation.current === generation) callbacks.current.onDismiss?.();
+          if (presentation.current !== generation) return;
+          notifyModal(callbacks.current.onDismiss);
+          const input = host.input,
+            focused = input?.focusedID ?? null;
+          // Leave focus that onDismiss or the app already moved, or that is
+          // still on a control outside the modal.
+          if (
+            !host.active ||
+            !input ||
+            !returnTo ||
+            input.focusRequestPending ||
+            (focused !== null && focused !== focusedInside.current && host.placement(focused))
+          )
+            return;
+          host.placement(returnTo)?.view?.requestTVFocus();
         },
         () => {},
       );
@@ -86,7 +143,7 @@ export function Modal({
         if (!active) return;
         const complete = () => {
           if (!active) return;
-          if (visible) callbacks.current.onShow?.();
+          if (visible) notifyModal(callbacks.current.onShow);
           else setPresent(false);
         };
         if (animationType === "none") {
@@ -116,29 +173,41 @@ export function Modal({
           {
             ...accessibility,
             nativeID: modalID,
+            onFocusCapture: trackFocus,
             accessibilityViewIsModal: true,
             "aria-modal": true,
-            style: {
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: host.viewport.width,
-              height: host.viewport.height,
-              zIndex: 100000 + order,
-              backgroundColor: transparent ? "transparent" : "white",
-              opacity: animationType === "fade" ? progress : 1,
-              transform:
-                animationType === "slide"
-                  ? [
-                      {
-                        translateY: Animated.multiply(
-                          Animated.subtract(1, progress),
-                          host.viewport.height,
-                        ),
-                      },
-                    ]
-                  : [],
-            },
+            style: [
+              {
+                position: "absolute",
+                left: 0,
+                top: 0,
+                width: host.viewport.width,
+                height: host.viewport.height,
+                backgroundColor: "white",
+              },
+              style,
+              {
+                zIndex: 100000 + order,
+                ...(transparent
+                  ? { backgroundColor: "transparent" }
+                  : backdropColor != null
+                    ? { backgroundColor: backdropColor }
+                    : {}),
+                ...(animationType === "fade" ? { opacity: progress } : {}),
+                ...(animationType === "slide"
+                  ? {
+                      transform: [
+                        {
+                          translateY: Animated.multiply(
+                            Animated.subtract(1, progress),
+                            host.viewport.height,
+                          ),
+                        },
+                      ],
+                    }
+                  : {}),
+              },
+            ],
           },
           children,
         ),

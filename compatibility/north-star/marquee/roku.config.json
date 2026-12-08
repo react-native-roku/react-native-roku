@@ -1,0 +1,6 @@
+{
+  "name": "Marquee",
+  "displayName": "Marquee",
+  "entry": "src/App.tsx",
+  "labFocus": "native"
+}

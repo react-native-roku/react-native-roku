@@ -213,6 +213,7 @@ it.each(["setup", "content", "render"] as const)(
     expect(() =>
       mountApplication(f.context, {
         webRuntime: "host",
+        errorScreen: false,
         setup: stage === "setup" ? fail : () => cleanup,
         createContent:
           stage === "content"
@@ -362,23 +363,51 @@ it("fences late text preparation while a successor root commits", async () => {
   const system = new NativeSystemState(),
     first = fixture(system),
     second = fixture(system);
+  const direct = process.env.RNR_TEST_ENGINE === "direct";
   let ready!: () => void;
+  const releaseBitmap = vi.fn();
+  const prepare = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        ready = done;
+      }),
+  );
   const older = mountApplication(
     {
       ...first.context,
-      text: {
-        ...first.context.text,
-        prepare: () =>
-          new Promise<void>((done) => {
-            ready = done;
-          }),
-      },
+      text: { ...first.context.text, prepare },
+      textRaster: direct
+        ? {
+            acquire: () =>
+              new Promise((done) => {
+                ready = () =>
+                  done({
+                    image: { uri: "fixture:/late", width: 320, height: 24, inset: 0 },
+                    release: releaseBitmap,
+                  });
+              }),
+            dispose: first.disposeRaster,
+          }
+        : first.context.textRaster,
     },
     {
       webRuntime: "host",
-      createContent: () => ({ element: createElement(Text, {}, "Old pending text") }),
+      createContent: () => ({
+        element: createElement(
+          Text,
+          direct ? { style: { width: 320, height: 24, letterSpacing: 1 } } : {},
+          "Old pending text",
+        ),
+      }),
     },
   );
+  if (direct) {
+    await older.whenCommitted();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(
+      [...first.scene.nodes.values()].some((node) => node.fields.text === "Old pending text"),
+    ).toBe(true);
+  }
   const pending = older.whenCommitted().catch(() => undefined);
   await older.dispose();
   const newer = mountApplication(second.context, {
@@ -388,6 +417,10 @@ it("fences late text preparation while a successor root commits", async () => {
   ready();
   await pending;
   await newer.whenCommitted();
+  if (direct) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(releaseBitmap).toHaveBeenCalledOnce();
+  }
   expect(first.scene.nodes.size).toBe(1);
   expect(
     [...second.scene.nodes.values()].some((node) => node.fields.text === "New committed text"),
@@ -451,4 +484,106 @@ it("retires setup subscriptions before old asynchronous content can overlap a ne
     await pending;
     await newer.dispose();
   }
+});
+
+it("installs a transport built from host ports and retires it after the content", async () => {
+  const f = fixture(),
+    order: string[] = [],
+    connect = vi.fn();
+  const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "owned" }));
+  const hostFetch = globalThis.fetch;
+  let seen: unknown;
+  const app = mountApplication(
+    { ...f.context, connectSecureTextSocket: connect },
+    {
+      createWebTransport(context) {
+        seen = context.connectSecureTextSocket;
+        return {
+          transport,
+          async dispose() {
+            order.push("transport");
+          },
+        };
+      },
+      createContent() {
+        return {
+          element: createElement(Text, {}, "Ready"),
+          dispose() {
+            order.push("content");
+          },
+        };
+      },
+    },
+  );
+  expect(seen).toBe(connect);
+  await app.whenCommitted();
+  const response = await fetch("https://example.test/");
+  expect(await response.text()).toBe("owned");
+  expect(transport).toHaveBeenCalledOnce();
+  await app.dispose();
+  expect(order).toEqual(["content", "transport"]);
+  expect(globalThis.fetch).toBe(hostFetch);
+});
+
+it("keeps the host transport when the factory declines and retires an owned one if startup fails", async () => {
+  const f = fixture(),
+    dispose = vi.fn();
+  const declined = mountApplication(f.context, {
+    createWebTransport: () => undefined,
+    createContent: () => ({ element: createElement(Text, {}, "Ready") }),
+  });
+  await declined.dispose();
+  expect(() =>
+    mountApplication(fixture().context, {
+      createWebTransport: () => ({
+        transport: async () => ({ status: 200, headers: {}, body: "" }),
+        dispose,
+      }),
+      createContent() {
+        throw Error("content failed");
+      },
+    }),
+  ).toThrow("content failed");
+  await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+});
+
+it("reports a failing transport retirement without skipping web release", async () => {
+  const f = fixture();
+  const app = mountApplication(f.context, {
+    createWebTransport: () => ({
+      transport: async () => ({ status: 200, headers: {}, body: "" }),
+      dispose() {
+        throw Error("socket close refused");
+      },
+    }),
+    createContent: () => ({ element: createElement(Text, {}, "Ready") }),
+  });
+  await app.whenCommitted();
+  await expect(app.dispose()).rejects.toThrow("socket close refused");
+});
+
+it("selects the focused control and reports read-only input bookkeeping", async () => {
+  const f = fixture(),
+    pressed = vi.fn();
+  const app = mountApplication(f.context, {
+    webRuntime: "host",
+    createContent: () => ({
+      element: createElement(
+        Pressable,
+        { nativeID: "go", onPress: pressed },
+        createElement(Text, {}, "Go"),
+      ),
+    }),
+  });
+  await app.whenCommitted();
+  expect(app.inputSnapshot()).toMatchObject({ focusedID: null, focusedEnabled: false });
+  const node = [...f.scene.nodes.values()].find((value) => value.fields.id === "go")!;
+  f.scene.emit(node, "focusedChild", "go");
+  expect(app.inputSnapshot()).toMatchObject({ focusedID: "go", focusedEnabled: true });
+  expect(app.inputSnapshot().targets).toBeGreaterThan(0);
+  app.select();
+  expect(pressed).toHaveBeenCalledOnce();
+  await app.dispose();
+  app.select();
+  expect(pressed).toHaveBeenCalledOnce();
 });

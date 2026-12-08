@@ -1,0 +1,27 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "queued-select-taps": {
+      "description": "Send three Select taps while the focus router receives releases during a busy JS turn.",
+      "start": "tap-0",
+      "startTimeoutMs": 20000,
+      "steps": [
+        {
+          "key": "Select",
+          "expect": "tap-1",
+          "label": "tap-1"
+        },
+        {
+          "key": "Select",
+          "expect": "tap-2",
+          "label": "tap-2"
+        },
+        {
+          "key": "Select",
+          "expect": "tap-3",
+          "label": "tap-3"
+        }
+      ]
+    }
+  }
+}

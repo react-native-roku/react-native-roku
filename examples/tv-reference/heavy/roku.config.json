@@ -1,0 +1,28 @@
+{
+  "name": "TvReferenceHeavy",
+  "displayName": "RNR TV Reference · Heavy Profile",
+  "entry": "Entry.tsx",
+  "background": "#0b0d12",
+  "focusEngine": true,
+  "fonts": {
+    "defaultFamily": "Inter",
+    "assets": {
+      "InterRegular": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+      "InterMedium": "@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+      "InterItalic": "@expo-google-fonts/inter/400Regular_Italic/Inter_400Regular_Italic.ttf",
+      "InterBold": "@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+    },
+    "families": {
+      "Inter": {
+        "normal": {
+          "400": "InterRegular",
+          "500": "InterMedium",
+          "700": "InterBold"
+        },
+        "italic": {
+          "400": "InterItalic"
+        }
+      }
+    }
+  }
+}

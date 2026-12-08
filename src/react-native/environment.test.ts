@@ -1,9 +1,13 @@
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import {
+  AccessibilityInfo,
+  Appearance,
+  AppState,
   BackHandler,
   Dimensions,
   PixelRatio,
@@ -12,6 +16,7 @@ import {
   useTVEventHandler,
   useWindowDimensions,
 } from "./environment";
+import { NativeSystemState } from "./NativeSystemState";
 import { Text } from "./primitives";
 
 const text = {
@@ -21,6 +26,85 @@ const text = {
     width: (value: string) => value.length * 8,
   }),
 };
+const warnings = developmentWarnings();
+
+it("keeps system API defaults and promise shapes before and after a root", async () => {
+  expect(AppState.isAvailable).toBe(false);
+  expect(AppState.currentState).toBeNull();
+  Appearance.setColorScheme("dark");
+  expect(Appearance.getColorScheme()).toBeNull();
+  expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+  AccessibilityInfo.announceForAccessibility("before mount");
+  AccessibilityInfo.announceForAccessibility("still before mount");
+  expect(warnings.count("C25_ANNOUNCE")).toBe(1);
+  const screenReader = AccessibilityInfo.isScreenReaderEnabled();
+  expect(screenReader).toBeInstanceOf(Promise);
+  await Promise.allSettled([screenReader]);
+  const system = new NativeSystemState({ colorScheme: "light", appState: "active" });
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    text,
+    system,
+    viewport: { width: 800, height: 600 },
+  });
+  try {
+    expect(AppState.currentState).toBe("active");
+    expect(Appearance.getColorScheme()).toBe("light");
+    Appearance.setColorScheme("dark");
+    expect(Appearance.getColorScheme()).toBe("dark");
+  } finally {
+    root.unmount();
+  }
+  expect(AppState.currentState).toBeNull();
+  expect(Appearance.getColorScheme()).toBeNull();
+  expect(warnings.count("C01_ENVIRONMENT")).toBe(1);
+});
+
+it("keeps the root and peer environment listeners live when callbacks fail", async () => {
+  const viewport = { width: 901, height: 601 };
+  const system = new NativeSystemState({ appState: "active", colorScheme: "light" });
+  const caught = {
+    size: vi.fn(),
+    state: vi.fn(),
+    color: vi.fn(),
+    reader: vi.fn(),
+  };
+  const fail = () => {
+    throw new Error("environment observer threw");
+  };
+  const reject = async () => {
+    throw new Error("environment observer rejected");
+  };
+  const subscriptions = [
+    Dimensions.addEventListener("change", fail),
+    Dimensions.addEventListener("change", reject),
+    Dimensions.addEventListener("change", caught.size),
+    AppState.addEventListener("change", fail),
+    AppState.addEventListener("change", caught.state),
+    Appearance.addChangeListener(reject),
+    Appearance.addChangeListener(caught.color),
+    AccessibilityInfo.addEventListener("screenReaderChanged", reject),
+    AccessibilityInfo.addEventListener("screenReaderChanged", caught.reader),
+  ];
+  let root: ReturnType<typeof createNativeRoot> | undefined;
+  try {
+    root = createNativeRoot(new RecordingSceneGraph(), { viewport, system, text });
+    system.publish({ appState: "inactive", colorScheme: "dark", screenReader: true });
+    await Promise.resolve();
+    expect(caught.size).toHaveBeenCalledExactlyOnceWith({
+      window: { ...viewport, fontScale: 1, scale: 1 },
+      screen: { ...viewport, fontScale: 1, scale: 1 },
+    });
+    expect(caught.state).toHaveBeenCalledExactlyOnceWith("inactive");
+    expect(caught.color).toHaveBeenCalledExactlyOnceWith({ colorScheme: "dark" });
+    expect(caught.reader).toHaveBeenCalledExactlyOnceWith(true);
+    expect(warnings.count("C01_ENVIRONMENT_LISTENER")).toBe(1);
+  } finally {
+    for (const subscription of subscriptions) subscription.remove();
+    root?.unmount();
+  }
+  expect(system.listenerCount).toBe(0);
+});
+
 describe("native environment facts and subscriptions", () => {
   it("publishes logical viewport facts and retires the environment with its root", () => {
     const scene = new RecordingSceneGraph(),
@@ -52,7 +136,8 @@ describe("native environment facts and subscriptions", () => {
     expect(exits).toBe(1);
     root.unmount();
     input.dispose();
-    expect(() => Dimensions.get("window")).toThrow(/mounted Roku root/);
+    // After the root is gone, Dimensions still answers with the size it last had.
+    expect(Dimensions.get("window").width).toBeGreaterThan(0);
   });
   it("subscribes shared hooks and module listeners to the actual input port and cleans up", () => {
     const scene = new RecordingSceneGraph(),
@@ -82,7 +167,7 @@ describe("native environment facts and subscriptions", () => {
     expect(input.observerCount).toBe(0);
     input.dispose();
   });
-  it("requires a real exit/version capability and does not leak a failed root binding", () => {
+  it("requires a real exit capability, reads an unknown version as 0, and does not leak a failed root binding", () => {
     const input = new NativeInput();
     input.dispose();
     expect(() =>
@@ -92,13 +177,16 @@ describe("native environment facts and subscriptions", () => {
         text,
       }),
     ).toThrow(/disposed/);
-    expect(() => Dimensions.get("window")).toThrow(/mounted Roku root/);
+    // After the root is gone, Dimensions still answers with the size it last had.
+    expect(Dimensions.get("window").width).toBeGreaterThan(0);
     const root = createNativeRoot(new RecordingSceneGraph(), {
       viewport: { width: 800, height: 600 },
       text,
     });
-    expect(() => Platform.Version).toThrow(/not been supplied/);
-    expect(() => BackHandler.exitApp()).toThrow(/exit capability/);
+    // An unknown firmware version reads as 0 rather than throwing.
+    expect(Platform.Version).toBe(0);
+    // Without an exit capability exitApp does nothing, as it does on iOS.
+    expect(() => BackHandler.exitApp()).not.toThrow();
     root.unmount();
   });
 });

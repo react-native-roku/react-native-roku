@@ -1,17 +1,33 @@
+const { prepareLibraryGenerators } = require("./libraryGenerators.cjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
-const { resolve } = require("node:path");
-const { runtimeInputs, resolveRuntime } = require("./index.mjs");
-const { prepareHermesYoga } = require("./yoga.mjs");
+const { resolve, sep } = require("node:path");
+const { packageRoot, resolveRuntime } = require("./index.mjs");
+const { transformerInputs } = require("./transformerInputs.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
 const {
   prepareNativewindInterop,
   prepareNativewindPreferences,
   prepareNativewindInputState,
 } = require("./nativewind.mjs");
+const { firebaseNativeModuleWeb, prepareFirebaseNativeModules } = require("./firebase.mjs");
+const { expoAvPlaybackFile, prepareExpoAvPlayback } = require("./expoAvPlayback.mjs");
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
+
+const directReconciler = resolve(packageRoot, "src/direct/reconciler.ts");
+
+function prepareDirectFastRefresh(source) {
+  const create = "const reconciler = Reconciler(config);";
+  const settle =
+    "function whenCommitted(nativeOnly = false): Promise<void> {\n    try {\n      settleDeferred();";
+  if (source.split(create).length !== 2 || source.split(settle).length !== 2)
+    throw Error("The direct reconciler's Fast Refresh setup no longer matches its source");
+  return source
+    .replace(create, create + "\nreconciler.injectIntoDevTools();")
+    .replace(settle, settle + "\n      if (renderFailure) flush();");
+}
 
 /** Compose with the application's Babel transformer; never replace its Babel policy. */
 exports.withRokuBabelTransformer = function withRokuBabelTransformer(
@@ -57,12 +73,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       }
       if (/@formatjs[/\\]intl-collator[/\\](?:index|polyfill(?:-force)?)\.js$/.test(path))
         src = prepareIntlDataModules(path, generatedDirectory, { source: src }).contents;
-      else if (
-        /yoga-layout-prebuilt[/\\]yoga-layout[/\\]build[/\\]Release[/\\]nbind\.js$/.test(path)
-      )
-        // Metro hashes args.src. Rereading this file could cache newer bytes under
-        // the hash of an older snapshot during an editor save.
-        src = prepareHermesYoga(path, { source: src }).contents;
       else if (/react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]api\.js$/.test(path))
         src = prepareNativewindInterop(src, resolveRuntime("interop/nativewind"));
       else if (
@@ -71,12 +81,20 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         )
       )
         src = prepareNativewindInputState(src);
+      else if (expoAvPlaybackFile.test(path)) src = prepareExpoAvPlayback(src, path);
+      else if (firebaseNativeModuleWeb.test(path)) src = prepareFirebaseNativeModules(src);
       else if (
         /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]appearance-observables\.js$/.test(
           path,
         )
       )
         src = prepareNativewindPreferences(src);
+      if (path.includes(sep + "node_modules" + sep))
+        src = prepareLibraryGenerators(path, src) ?? src;
+      // React Refresh uses the DevTools hook and can commit outside the root's
+      // synchronous entry points. Keep registration and error delivery in development.
+      if (fastRefresh && args.options.dev && path === directReconciler)
+        src = prepareDirectFastRefresh(src);
       const transform = (src) =>
         upstream.transform.call(
           upstream,
@@ -100,7 +118,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     getCacheKey(...args) {
       const hash = createHash("sha256");
       hash.update(upstream.getCacheKey?.apply(upstream, args) ?? "");
-      hash.update(JSON.stringify(runtimeInputs()));
+      hash.update(JSON.stringify(transformerInputs()));
       hash.update(process.versions.node);
       if (preparedBytes) {
         if (!readFileSync(preparedSourcesPath).equals(preparedBytes))
@@ -117,18 +135,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
           fastRefresh: fastRefresh ?? false,
         }),
       );
-      // Yoga's finite signature discovery also executes these trusted build-time
-      // inputs. Their changes must invalidate a previously prepared binding.
-      for (const name of ["entry-common.js", "YGEnums.js"]) {
-        const specifier = "yoga-layout-prebuilt/yoga-layout/dist/" + name;
-        const paths = new Set([platformRequire.resolve(specifier)]);
-        try {
-          paths.add(require.resolve(specifier));
-        } catch (error) {
-          if (error.code !== "MODULE_NOT_FOUND") throw error;
-        }
-        for (const path of paths) hash.update(readFileSync(path));
-      }
       return hash.digest("hex");
     },
   };

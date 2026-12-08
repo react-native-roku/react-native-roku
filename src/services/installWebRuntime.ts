@@ -1,5 +1,8 @@
+import { PortableTextDecoder } from "./textDecoder";
 import { URL, URLSearchParams } from "react-native-url-polyfill/js/URL";
+import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
+import { PortableTextEncoder } from "./utf8";
 import {
   PortableAbortController,
   PortableAbortSignal,
@@ -27,6 +30,16 @@ const owners = new WeakMap<
   >
 >();
 
+/** A classic-script channel's top-level `var` or function (the Roku build emits one;
+ * see build/scriptScope.mjs) is a non-configurable, writable global, such as the Roku
+ * SDK's own `Request`. Replace and restore such a value by assignment. */
+function setGlobal(target: Record<string, unknown>, key: string, descriptor: PropertyDescriptor) {
+  const current = Object.getOwnPropertyDescriptor(target, key);
+  if (current && !current.configurable && current.writable && "value" in descriptor)
+    target[key] = descriptor.value;
+  else Object.defineProperty(target, key, descriptor);
+}
+
 /** Install before the product graph is initialized. Returning a lease also
  * lets host qualification restore its original globals without leaking state. */
 export function installWebRuntime(
@@ -44,7 +57,16 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  if (
+    typeof target.structuredClone !== "function" ||
+    target.structuredClone === portableStructuredClone
+  )
+    values.structuredClone = portableStructuredClone;
+  if (typeof target.TextDecoder !== "function" || target.TextDecoder === PortableTextDecoder)
+    values.TextDecoder = PortableTextDecoder;
   if (transport) values.fetch = createPortableFetch(transport);
+  if (typeof target.TextEncoder !== "function" || target.TextEncoder === PortableTextEncoder)
+    values.TextEncoder = PortableTextEncoder;
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);
@@ -69,7 +91,7 @@ export function installWebRuntime(
         leases: [],
       };
       const lease = { value };
-      Object.defineProperty(target, key, { value, writable: true, configurable: true });
+      setGlobal(target, key, { value, writable: true, configurable: true });
       entries.set(key, entry);
       entry.leases.push(lease);
       releases.add(() => {
@@ -81,12 +103,12 @@ export function installWebRuntime(
         ) {
           const previous = entry.leases[index - 1];
           if (previous)
-            Object.defineProperty(target, key, {
+            setGlobal(target, key, {
               value: previous.value,
               writable: true,
               configurable: true,
             });
-          else if (entry.previous) Object.defineProperty(target, key, entry.previous);
+          else if (entry.previous) setGlobal(target, key, entry.previous);
           else Reflect.deleteProperty(target, key);
         }
         entry.leases.splice(index, 1);

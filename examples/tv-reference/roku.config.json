@@ -1,0 +1,32 @@
+{
+  "name": "TvReference",
+  "displayName": "RNR TV Reference",
+  "entry": "src/Entry.tsx",
+  "background": "#0b0d12",
+  "inputLaunch": true,
+  "icon": {
+    "hd": "src/assets/channel/icon-hd.png",
+    "fhd": "src/assets/channel/icon-fhd.png"
+  },
+  "splash": {
+    "sd": "src/assets/channel/splash-sd.png",
+    "hd": "src/assets/channel/splash-hd.png",
+    "fhd": "src/assets/channel/splash-fhd.png"
+  },
+  "focusEngine": true,
+  "fonts": {
+    "defaultFamily": "Inter",
+    "assets": {
+      "InterRegular": "@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+      "InterMedium": "@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+      "InterItalic": "@expo-google-fonts/inter/400Regular_Italic/Inter_400Regular_Italic.ttf",
+      "InterBold": "@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf"
+    },
+    "families": {
+      "Inter": {
+        "normal": { "400": "InterRegular", "500": "InterMedium", "700": "InterBold" },
+        "italic": { "400": "InterItalic" }
+      }
+    }
+  }
+}

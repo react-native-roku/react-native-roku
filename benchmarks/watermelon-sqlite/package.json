@@ -1,0 +1,21 @@
+{
+  "name": "rnr-watermelon-sqlite-count",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "react-native-roku build --profile=production"
+  },
+  "dependencies": {
+    "@babel/runtime": "7.29.16",
+    "@expo-google-fonts/inter": "0.4.2",
+    "@nozbe/watermelondb": "0.28.0",
+    "esbuild": "0.28.1",
+    "react": "19.2.8",
+    "react-native-roku": "file:../runtime.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.1",
+    "@types/react": "19.2.18",
+    "@types/react-reconciler": "0.33.0"
+  }
+}

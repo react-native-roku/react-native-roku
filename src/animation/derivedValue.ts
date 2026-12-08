@@ -3,7 +3,6 @@ import {
   collectValues,
   isAnimation,
   makeMutable,
-  type Animatable,
   type Animation,
   type MutableValue,
 } from "./sharedValue";
@@ -14,6 +13,28 @@ function sameAnimationShape(left: Animation, right: Animation): boolean {
     case "timing": {
       const next = right as typeof left;
       return Object.is(left.to, next.to) && left.duration === next.duration;
+    }
+    case "spring": {
+      const next = right as typeof left;
+      return (
+        Object.is(left.to, next.to) &&
+        left.stiffness === next.stiffness &&
+        left.damping === next.damping &&
+        left.mass === next.mass &&
+        left.velocity === next.velocity &&
+        left.overshootClamping === next.overshootClamping &&
+        left.restDisplacementThreshold === next.restDisplacementThreshold &&
+        left.restSpeedThreshold === next.restSpeedThreshold
+      );
+    }
+    case "decay": {
+      const next = right as typeof left;
+      return (
+        left.velocity === next.velocity &&
+        left.deceleration === next.deceleration &&
+        left.clamp?.[0] === next.clamp?.[0] &&
+        left.clamp?.[1] === next.clamp?.[1]
+      );
     }
     case "delay": {
       const next = right as typeof left;
@@ -37,6 +58,35 @@ function sameAnimationShape(left: Animation, right: Animation): boolean {
   }
 }
 
+/** The same data: equal primitives, or arrays and plain objects holding the same data. A derived
+ * value that builds a fresh object each time it runs (`{ negative: [0, 1], positive: [2, 3] }`) is
+ * not a new value when nothing in it changed. Reanimated runs a derived value again only when
+ * what it reads changes, but React commits run it each render here, so a reaction that sets state
+ * from such an object would render, run it again and loop (React error 185). */
+export function sameData(left: unknown, right: unknown, depth = 4): boolean {
+  if (Object.is(left, right)) return true;
+  if (depth === 0 || typeof left !== "object" || typeof right !== "object") return false;
+  if (left === null || right === null) return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((item, index) => sameData(item, right[index], depth - 1));
+  }
+  const prototype = Object.getPrototypeOf(left);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  if (Object.getPrototypeOf(right) !== prototype) return false;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every(
+    (key) =>
+      Object.prototype.hasOwnProperty.call(right, key) &&
+      sameData(
+        (left as Record<string, unknown>)[key],
+        (right as Record<string, unknown>)[key],
+        depth - 1,
+      ),
+  );
+}
+
 /** Keep one admitted clock while callbacks/easing receive committed closures.
  * A changed target, duration or composition admits a new request instead. */
 function animationFacade(read: () => Animation): Animation {
@@ -51,6 +101,12 @@ function animationFacade(read: () => Animation): Animation {
         easing: (progress) => current().easing(progress),
         callback: (finished, value) => current().callback?.(finished, value),
       };
+    }
+    case "spring":
+    case "decay": {
+      // The physics stays as admitted; the callback is the latest committed one.
+      const current = () => read() as typeof initial;
+      return { ...initial, callback: (finished, value) => current().callback?.(finished, value) };
     }
     case "delay":
       return {
@@ -78,7 +134,7 @@ function animationFacade(read: () => Animation): Animation {
 
 /** Private JS mapper: React commits publish closures; actual shared reads own
  * subscriptions. Render-time/retired callbacks never install mapper state. */
-export function createDerivedMapper<T extends Animatable>(initial: T) {
+export function createDerivedMapper<T>(initial: T) {
   const value = makeMutable(initial);
   const subscriptions = new Map<MutableValue<unknown>, () => void>();
   let active = false,
@@ -114,7 +170,7 @@ export function createDerivedMapper<T extends Animatable>(initial: T) {
       previous = next.value;
       applied = true;
       value.value = animationFacade(() => request.current);
-    } else if (!applied || !Object.is(previous, next.value)) {
+    } else if (!applied || !sameData(previous, next.value)) {
       slot = undefined;
       previous = next.value;
       applied = true;

@@ -1,0 +1,141 @@
+{
+  "trial": "publish current Pressable props in persistent host mutation",
+  "disposition": "dropped after the packed host comparison",
+  "identitySha256": {
+    "runtime.patch": "c3a48360d9c23fa6687f76e2489dfffe878f646631159ec9276a4099cbf6507c",
+    "runtime.tgz": "7f14019ee6ec06135583deeec5553d6ebcd888456202a02e2eea26966a386f39"
+  },
+  "scopedTestsPassed": 42,
+  "instrumentation": "Timing-only packed Node shelf. The structural instrumentation rejected a stale layout anchor on exact control.",
+  "hardwareScope": "No physical comparison",
+  "hostTiming": [
+    {
+      "role": "control",
+      "path": "commit-bound-pressable/control-host-timing-1",
+      "archiveSha256": "6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57",
+      "workloadSha256": "ecb1faec99964871cf3a76b509592ecba38f967336cabcb3fabed952ff1a01ef",
+      "fixtureSha256": "3d1e2ece25213316aebe309aa9dab011aa4d3f9b6e757e733f2b3e08d9eee9d9",
+      "esbuildVersion": "0.28.1",
+      "node": "v24.18.1",
+      "timing": [
+        {
+          "titleWorkload": "static",
+          "count": 30,
+          "medianMs": 0.5155205000000009,
+          "p95Ms": 1.0762909999999977,
+          "worstMs": 1.5975830000000002
+        },
+        {
+          "titleWorkload": "changing",
+          "count": 30,
+          "medianMs": 0.32260399999999123,
+          "p95Ms": 0.7682920000000024,
+          "worstMs": 0.8160830000000061
+        },
+        {
+          "titleWorkload": "intrinsic",
+          "count": 30,
+          "medianMs": 1.3683750000000003,
+          "p95Ms": 2.176667000000009,
+          "worstMs": 2.6905410000000245
+        }
+      ]
+    },
+    {
+      "role": "trial",
+      "path": "commit-bound-pressable/trial-host-timing-2",
+      "archiveSha256": "7f14019ee6ec06135583deeec5553d6ebcd888456202a02e2eea26966a386f39",
+      "workloadSha256": "ecb1faec99964871cf3a76b509592ecba38f967336cabcb3fabed952ff1a01ef",
+      "fixtureSha256": "3d1e2ece25213316aebe309aa9dab011aa4d3f9b6e757e733f2b3e08d9eee9d9",
+      "esbuildVersion": "0.28.1",
+      "node": "v24.18.1",
+      "timing": [
+        {
+          "titleWorkload": "static",
+          "count": 30,
+          "medianMs": 0.46506250000000193,
+          "p95Ms": 1.1355000000000075,
+          "worstMs": 1.1634580000000057
+        },
+        {
+          "titleWorkload": "changing",
+          "count": 30,
+          "medianMs": 0.31585449999999327,
+          "p95Ms": 0.759042000000008,
+          "worstMs": 0.8984170000000091
+        },
+        {
+          "titleWorkload": "intrinsic",
+          "count": 30,
+          "medianMs": 1.138708500000007,
+          "p95Ms": 2.4254999999999995,
+          "worstMs": 2.6022919999999914
+        }
+      ]
+    },
+    {
+      "role": "trial",
+      "path": "commit-bound-pressable/trial-host-timing-3",
+      "archiveSha256": "7f14019ee6ec06135583deeec5553d6ebcd888456202a02e2eea26966a386f39",
+      "workloadSha256": "ecb1faec99964871cf3a76b509592ecba38f967336cabcb3fabed952ff1a01ef",
+      "fixtureSha256": "3d1e2ece25213316aebe309aa9dab011aa4d3f9b6e757e733f2b3e08d9eee9d9",
+      "esbuildVersion": "0.28.1",
+      "node": "v24.18.1",
+      "timing": [
+        {
+          "titleWorkload": "static",
+          "count": 30,
+          "medianMs": 0.5379170000000073,
+          "p95Ms": 1.0235000000000127,
+          "worstMs": 1.372499999999988
+        },
+        {
+          "titleWorkload": "changing",
+          "count": 30,
+          "medianMs": 0.32422900000000254,
+          "p95Ms": 0.7742500000000092,
+          "worstMs": 1.0122500000000088
+        },
+        {
+          "titleWorkload": "intrinsic",
+          "count": 30,
+          "medianMs": 1.1180214999999976,
+          "p95Ms": 2.8035420000000073,
+          "worstMs": 3.1758749999999907
+        }
+      ]
+    },
+    {
+      "role": "control",
+      "path": "commit-bound-pressable/control-host-timing-4",
+      "archiveSha256": "6eb59875d6d5df01097214037902170df531b998cf09a718ca4fd7fc23f7af57",
+      "workloadSha256": "ecb1faec99964871cf3a76b509592ecba38f967336cabcb3fabed952ff1a01ef",
+      "fixtureSha256": "3d1e2ece25213316aebe309aa9dab011aa4d3f9b6e757e733f2b3e08d9eee9d9",
+      "esbuildVersion": "0.28.1",
+      "node": "v24.18.1",
+      "timing": [
+        {
+          "titleWorkload": "static",
+          "count": 30,
+          "medianMs": 0.44270850000000195,
+          "p95Ms": 1.2417920000000038,
+          "worstMs": 1.2744590000000073
+        },
+        {
+          "titleWorkload": "changing",
+          "count": 30,
+          "medianMs": 0.294020500000002,
+          "p95Ms": 0.6413749999999965,
+          "worstMs": 0.8983750000000015
+        },
+        {
+          "titleWorkload": "intrinsic",
+          "count": 30,
+          "medianMs": 1.139228999999986,
+          "p95Ms": 2.4078340000000082,
+          "worstMs": 2.531917000000007
+        }
+      ]
+    }
+  ]
+}

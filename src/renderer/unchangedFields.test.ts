@@ -4,8 +4,8 @@ import { createElement as h, createRef } from "react";
 import { createSceneRoot, sceneNodeReference, type SceneHandle } from "./SceneRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
-function setup() {
-  const graph = new RecordingSceneGraph();
+function setup({ strict = true } = {}) {
+  const graph = new RecordingSceneGraph({ strict });
   const root = createSceneRoot(graph);
   const children = (id: string) => {
     const node = [...graph.nodes.values()].find((node) => node.fields.id === id);
@@ -109,7 +109,8 @@ test("checks child order, parent changes, replaced listeners and unmount even wi
 });
 
 test("compares authored array snapshots and resolves tokens, raw text and hidden visibility", () => {
-  const { graph, root } = setup();
+  // `example` is a synthetic node-reference field; real labels have none.
+  const { graph, root } = setup({ strict: false });
   const vector = [1, 2];
   const anchor = createRef<SceneHandle>();
   const label = (text: string, linked: boolean, visible = true) =>

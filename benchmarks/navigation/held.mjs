@@ -25,7 +25,11 @@ export async function holdRight(edge, durationMs, delay = wait, injectedRepeats 
 }
 
 async function run(zip, receipt, output) {
-  assert.equal(process.env.ROKU_SHELF_WORKLOAD, "catalog");
+  assert.ok(
+    ["catalog", "catalog-ideal", "catalog-presented", "catalog-scale"].includes(
+      process.env.ROKU_SHELF_WORKLOAD ?? "",
+    ),
+  );
   const host = process.env.ROKU_BENCHMARK_HOST;
   const durationMs = Number(process.env.ROKU_HOLD_MS ?? 550);
   const injectedRepeats = Number(process.env.ROKU_HOLD_INJECT_REPEATS ?? 0);

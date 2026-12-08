@@ -1,0 +1,10 @@
+{
+  "name": "HoppixTv",
+  "displayName": "Hoppix TV",
+  "entry": "App.tsx",
+  "background": "#101014",
+  "platformFileOrder": {
+    "app": ["roku", "tv", "native", "android", "default"]
+  },
+  "labFocus": "spatial-navigation"
+}

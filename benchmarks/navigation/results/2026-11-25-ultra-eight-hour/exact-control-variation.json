@@ -1,0 +1,426 @@
+{
+  "frozenControlSlots": {
+    "shelf": {
+      "launches": [
+        {
+          "path": "baseline-shelf-aa-02",
+          "startUTC": "2026-11-26T04:47:39Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 29.995204,
+            "p95": 39.049111,
+            "worst": 39.309556
+          }
+        },
+        {
+          "path": "baseline-shelf-aa-03",
+          "startUTC": "2026-11-26T04:48:26Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 30.681573999999998,
+            "p95": 37.571519,
+            "worst": 38.269149
+          }
+        },
+        {
+          "path": "baseline-shelf-01-react",
+          "startUTC": "2026-11-26T04:50:20Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 28.6505375,
+            "p95": 37.602,
+            "worst": 37.973445
+          }
+        },
+        {
+          "path": "baseline-shelf-04-react",
+          "startUTC": "2026-11-26T04:52:31Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 30.876463,
+            "p95": 38.38163,
+            "worst": 39.214333
+          }
+        },
+        {
+          "path": "mounted-shelf-01-control",
+          "startUTC": "2026-11-26T04:56:38Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 28.821722,
+            "p95": 37.946371,
+            "worst": 40.073074
+          }
+        },
+        {
+          "path": "mounted-shelf-04-control",
+          "startUTC": "2026-11-26T04:59:12Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 30.735944500000002,
+            "p95": 37.41374,
+            "worst": 39.196111
+          }
+        },
+        {
+          "path": "word-bound-shelf-01-control",
+          "startUTC": "2026-11-26T05:30:46Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 30.278499500000002,
+            "p95": 40.042889,
+            "worst": 42.617185
+          }
+        },
+        {
+          "path": "word-bound-shelf-04-control",
+          "startUTC": "2026-11-26T05:33:42Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 29.433518,
+            "p95": 37.89637,
+            "worst": 42.768222
+          }
+        },
+        {
+          "path": "preferred-shelf-01-control",
+          "startUTC": "2026-11-26T05:49:53Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 30.572370499999998,
+            "p95": 37.204704,
+            "worst": 41.851445
+          }
+        },
+        {
+          "path": "preferred-shelf-04-control",
+          "startUTC": "2026-11-26T05:52:46Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 28.5909625,
+            "p95": 38.120815,
+            "worst": 40.331481
+          }
+        },
+        {
+          "path": "geometry-shelf-01-control",
+          "startUTC": "2026-11-26T05:56:21Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 28.907722,
+            "p95": 38.963333,
+            "worst": 40.424185
+          }
+        },
+        {
+          "path": "geometry-shelf-04-control",
+          "startUTC": "2026-11-26T05:59:14Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 29.567296499999998,
+            "p95": 38.868037,
+            "worst": 43.082037
+          }
+        },
+        {
+          "path": "shared-identity-shelf-01-control",
+          "startUTC": "2026-11-26T06:24:45Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 29.5426295,
+            "p95": 39.513481,
+            "worst": 43.496444
+          }
+        },
+        {
+          "path": "shared-identity-shelf-04-control",
+          "startUTC": "2026-11-26T06:27:42Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 30,
+            "median": 29.4130185,
+            "p95": 34.421481,
+            "worst": 35.628481
+          }
+        }
+      ],
+      "launchMedianMsSummary": {
+        "n": 14,
+        "median": 29.554963,
+        "p95": 30.876463,
+        "worst": 30.876463
+      },
+      "launchP95MsSummary": {
+        "n": 14,
+        "median": 38.033592999999996,
+        "p95": 40.042889,
+        "worst": 40.042889
+      },
+      "pairwiseMedianAbsoluteMatchedMs": {
+        "n": 91,
+        "median": 3.386241,
+        "p95": 4.8298144999999995,
+        "worst": 5.684037499999999
+      },
+      "holdoutVariationByMoveGroupMs": {}
+    },
+    "holdout": {
+      "launches": [
+        {
+          "path": "baseline-holdout-01-react",
+          "startUTC": "2026-11-26T04:53:31Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 30.466741,
+            "p95": 52.313371,
+            "worst": 52.313371
+          }
+        },
+        {
+          "path": "baseline-holdout-04-react",
+          "startUTC": "2026-11-26T04:55:30Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.457185,
+            "p95": 56.406296,
+            "worst": 56.406296
+          }
+        },
+        {
+          "path": "mounted-holdout-01-control",
+          "startUTC": "2026-11-26T05:02:01Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.226667,
+            "p95": 58.563777,
+            "worst": 58.563777
+          }
+        },
+        {
+          "path": "mounted-holdout-04-control",
+          "startUTC": "2026-11-26T05:04:23Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 36.842556,
+            "p95": 54.178592,
+            "worst": 54.178592
+          }
+        },
+        {
+          "path": "word-bound-holdout-01-control",
+          "startUTC": "2026-11-26T05:44:45Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 29.35074,
+            "p95": 55.812592,
+            "worst": 55.812592
+          }
+        },
+        {
+          "path": "word-bound-holdout-04-control",
+          "startUTC": "2026-11-26T05:47:25Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 29.393926,
+            "p95": 55.45663,
+            "worst": 55.45663
+          }
+        },
+        {
+          "path": "key-delivery-holdout-01-control",
+          "startUTC": "2026-11-26T06:12:47Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.066741,
+            "p95": 54.434666,
+            "worst": 54.434666
+          }
+        },
+        {
+          "path": "key-delivery-holdout-04-control",
+          "startUTC": "2026-11-26T06:15:24Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.847963,
+            "p95": 56.874778,
+            "worst": 56.874778
+          }
+        },
+        {
+          "path": "directional-search-holdout-01-control",
+          "startUTC": "2026-11-26T06:17:06Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 31.498556,
+            "p95": 58.756963,
+            "worst": 58.756963
+          }
+        },
+        {
+          "path": "directional-search-holdout-04-control",
+          "startUTC": "2026-11-26T06:19:47Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 28.065963,
+            "p95": 48.971148,
+            "worst": 48.971148
+          }
+        },
+        {
+          "path": "fixed-horizontal-row-holdout-01-control",
+          "startUTC": "2026-11-26T06:43:52Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.208333,
+            "p95": 56.00237,
+            "worst": 56.00237
+          }
+        },
+        {
+          "path": "fixed-horizontal-row-holdout-04-control",
+          "startUTC": "2026-11-26T06:46:34Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.227186,
+            "p95": 53.328703,
+            "worst": 53.328703
+          }
+        },
+        {
+          "path": "yoga-node-style-holdout-01-control",
+          "startUTC": "2026-11-26T06:47:27Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 31.858778,
+            "p95": 54.479592,
+            "worst": 54.479592
+          }
+        },
+        {
+          "path": "yoga-node-style-holdout-04-control",
+          "startUTC": "2026-11-26T06:50:08Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 32.897926,
+            "p95": 46.831592,
+            "worst": 46.831592
+          }
+        },
+        {
+          "path": "yoga-release-holdout-01-control",
+          "startUTC": "2026-11-26T06:50:52Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 31.148074,
+            "p95": 57.625852,
+            "worst": 57.625852
+          }
+        },
+        {
+          "path": "yoga-release-holdout-04-control",
+          "startUTC": "2026-11-26T06:53:28Z",
+          "device": "4850X",
+          "firmware": "16.0.4",
+          "summaryMs": {
+            "n": 7,
+            "median": 31.696518,
+            "p95": 54.182815,
+            "worst": 54.182815
+          }
+        }
+      ],
+      "launchMedianMsSummary": {
+        "n": 16,
+        "median": 31.9627595,
+        "p95": 36.842556,
+        "worst": 36.842556
+      },
+      "launchP95MsSummary": {
+        "n": 16,
+        "median": 54.96811099999999,
+        "p95": 58.756963,
+        "worst": 58.756963
+      },
+      "pairwiseMedianAbsoluteMatchedMs": {
+        "n": 120,
+        "median": 2.295907500000002,
+        "p95": 7.486258000000003,
+        "worst": 8.593778
+      },
+      "holdoutVariationByMoveGroupMs": {
+        "firstDown": {
+          "n": 120,
+          "median": 2.6828150000000015,
+          "p95": 9.574703999999997,
+          "worst": 11.925370999999998
+        },
+        "laterDowns": {
+          "n": 120,
+          "median": 2.181888999999999,
+          "p95": 7.570796500000002,
+          "worst": 8.811425999999999
+        }
+      }
+    }
+  },
+  "notYetRestored": [],
+  "purpose": "Secondary repeatability analysis of exact control lanes. Use the original counterbalanced pairs for candidate decisions.",
+  "firstVisibleHighlight": "UNMEASURED"
+}

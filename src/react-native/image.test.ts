@@ -1,8 +1,57 @@
 import { createElement, startTransition, Suspense, useState } from "react";
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, registerPackagedImage } from "./image";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+const warnings = developmentWarnings();
+
+it("delivers display and completion despite rejecting or throwing Image observers", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const calls: string[] = [];
+  const render = (uri: string) =>
+    root.render(
+      createElement(Image, {
+        source: { uri },
+        style: { width: 30, height: 20 },
+        onLoadStart: async () => {
+          calls.push("start");
+          throw new Error("load start rejected");
+        },
+        onLoad: () => {
+          calls.push("load");
+          throw new Error("load observer threw");
+        },
+        onDisplay: () => calls.push("display"),
+        onError: async () => {
+          calls.push("error");
+          throw new Error("error observer rejected");
+        },
+        onLoadEnd: () => calls.push("end"),
+      }),
+    );
+  const poster = () => [...scene.nodes.values()].find((node) => node.type === "poster")!;
+  try {
+    render("pkg:/first.png");
+    const first = poster();
+    scene.emit(first, "loadStatus", "loading");
+    scene.emit(first, "loadStatus", "ready");
+    scene.emit(first, "bitmapWidth", 50);
+    scene.emit(first, "bitmapHeight", 40);
+    render("pkg:/second.png");
+    scene.emit(poster(), "loadStatus", "failed");
+    await Promise.resolve();
+    expect(calls).toEqual(["start", "load", "display", "end", "error", "end"]);
+    expect(warnings.count("C08_IMAGE_CALLBACK")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
 
 describe("native Poster image lifecycle", () => {
   it("preserves an authored data URI while resolving its native packaged raster", () => {
@@ -76,8 +125,12 @@ describe("native Poster image lifecycle", () => {
       {
         source: {
           url: "https://example.invalid/one.jpg",
+          uri: "https://example.invalid/one.jpg",
           width: 1920,
           height: 1080,
+        },
+        nativeEvent: {
+          source: { uri: "https://example.invalid/one.jpg", width: 1920, height: 1080 },
         },
       },
       "display",
@@ -97,10 +150,12 @@ describe("native Poster image lifecycle", () => {
     expect(scene.nodes.size).toBe(1);
     expect(scene.listenerCount).toBe(0);
   });
-  it("does not report cache operations as successful without a native cache capability", async () => {
-    expect(await Image.prefetch("https://example.invalid/image.png")).toBe(false);
+  it("does not claim a cache operation without a native cache capability", async () => {
     expect(await Image.clearMemoryCache()).toBe(false);
     expect(await Image.clearDiskCache()).toBe(false);
+    expect(await Image.queryCache(["https://example.invalid/image.png"])).toEqual({});
+    // With no mounted screen there is nothing to load the image, so nothing succeeds.
+    expect(await Image.prefetch("https://example.invalid/image.png")).toBe(false);
   });
 
   it("delivers the latest callbacks for a retained Poster and ends delivery on source replacement", () => {

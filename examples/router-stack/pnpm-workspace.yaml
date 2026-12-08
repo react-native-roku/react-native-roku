@@ -1,0 +1,16 @@
+nodeLinker: hoisted
+autoInstallPeers: false
+allowBuilds:
+  "@roku-sdk/tooling": true
+  esbuild: true
+  "@parcel/watcher": false
+overrides:
+  "@types/node": 24.19.1
+  caniuse-lite: 1.0.30001814
+  electron-to-chromium: 1.5.444
+  glob@13: 13.0.6
+# react-native-url-polyfill lists react-native as a peer dependency. This package
+# replaces the react-native import at build time, so nothing needs to install it.
+peerDependencyRules:
+  ignoreMissing:
+    - react-native

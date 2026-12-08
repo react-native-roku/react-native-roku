@@ -1,3 +1,6 @@
+import { readFontTables, characterMap } from "./openType.mjs";
+import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
+import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,109 +18,6 @@ const requireValue = (value, message) => {
   if (!value) fail(message);
 };
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-function tableReader(bytes) {
-  const range = (offset, length) => {
-    requireValue(
-      Number.isSafeInteger(offset) &&
-        Number.isSafeInteger(length) &&
-        offset >= 0 &&
-        length >= 0 &&
-        offset + length <= bytes.length,
-      "Font table is truncated",
-    );
-    return bytes.subarray(offset, offset + length);
-  };
-  return {
-    bytes,
-    range,
-    u16: (offset) => range(offset, 2).readUInt16BE(),
-    i16: (offset) => range(offset, 2).readInt16BE(),
-    u32: (offset) => range(offset, 4).readUInt32BE(),
-  };
-}
-function readFont(input) {
-  requireValue(
-    input instanceof Uint8Array && input.length >= 12 && input.length <= 32 * 1024 * 1024,
-    "Use a bounded static TrueType font",
-  );
-  const font = tableReader(Buffer.from(input));
-  requireValue(font.u32(0) === 0x00010000, "Only standalone TrueType outlines are admitted");
-  const tables = new Map();
-  const count = font.u16(4);
-  requireValue(count > 0 && count <= 256, "Invalid font table count");
-  for (let i = 0; i < count; i++) {
-    const offset = 12 + i * 16,
-      tag = font.range(offset, 4).toString("ascii");
-    requireValue(!tables.has(tag), "Duplicate font table");
-    tables.set(tag, tableReader(font.range(font.u32(offset + 8), font.u32(offset + 12))));
-  }
-  for (const tag of ["cmap", "GSUB", "head", "hhea", "hmtx", "maxp", "name", "glyf", "loca"])
-    requireValue(tables.has(tag), `Missing ${tag} table`);
-  requireValue(!tables.has("fvar"), "Variable fonts are not admitted");
-  return tables;
-}
-function characterMap(cmap) {
-  const candidates = [];
-  for (let i = 0; i < cmap.u16(2); i++) {
-    const entry = 4 + 8 * i,
-      platform = cmap.u16(entry),
-      encoding = cmap.u16(entry + 2),
-      offset = cmap.u32(entry + 4);
-    if (platform !== 0 && !(platform === 3 && [1, 10].includes(encoding))) continue;
-    const format = cmap.u16(offset);
-    requireValue(
-      format !== 14,
-      "Variation selector mappings require a reviewed derivation profile",
-    );
-    if ([4, 12].includes(format)) candidates.push({ offset, format });
-  }
-  candidates.sort((a, b) => b.format - a.format);
-  requireValue(candidates.length, "A Unicode format 4 or 12 character map is required");
-  const { offset: base, format } = candidates[0],
-    result = new Map();
-  const put = (cp, glyph) => {
-    requireValue(cp <= 0x10ffff && glyph >= 0 && glyph <= 0xffff, "Invalid Unicode/glyph mapping");
-    if (glyph) result.set(cp, glyph);
-  };
-  if (format === 12) {
-    const count = cmap.u32(base + 12);
-    requireValue(count <= 0x110000, "Character map exceeds the Unicode budget");
-    let previous = -1;
-    for (let i = 0; i < count; i++) {
-      const p = base + 16 + 12 * i,
-        first = cmap.u32(p),
-        last = cmap.u32(p + 4),
-        glyph = cmap.u32(p + 8);
-      requireValue(
-        first > previous && last >= first && last <= 0x10ffff,
-        "Unordered character map ranges",
-      );
-      for (let cp = first; cp <= last; cp++) put(cp, glyph + cp - first);
-      previous = last;
-    }
-  } else {
-    const count = cmap.u16(base + 6) / 2;
-    requireValue(Number.isInteger(count) && count > 0, "Invalid character map segments");
-    const ends = base + 14,
-      starts = ends + 2 * count + 2,
-      deltas = starts + 2 * count,
-      offsets = deltas + 2 * count;
-    let previous = -1;
-    for (let i = 0; i < count; i++) {
-      const first = cmap.u16(starts + i * 2),
-        last = cmap.u16(ends + i * 2),
-        delta = cmap.i16(deltas + i * 2),
-        offset = cmap.u16(offsets + i * 2);
-      requireValue(first > previous && last >= first, "Unordered character map segments");
-      for (let cp = first; cp <= last && cp < 0xffff; cp++) {
-        const glyph = offset ? cmap.u16(offsets + i * 2 + offset + 2 * (cp - first)) : cp;
-        put(cp, offset && !glyph ? 0 : (glyph + delta) & 0xffff);
-      }
-      previous = last;
-    }
-  }
-  return result;
-}
 function coverage(table, base) {
   const format = table.u16(base),
     count = table.u16(base + 2),
@@ -256,12 +156,17 @@ function encodeCmap(mapping) {
   return Buffer.concat([header, narrow, wide]);
 }
 function renamed(table, family) {
-  requireValue(table.u16(0) === 0, "Only format 0 font names are admitted");
-  const count = table.u16(2),
+  const format = table.u16(0),
+    count = table.u16(2),
     storage = table.u16(4),
     records = [],
     strings = [];
-  requireValue(6 + 12 * count <= 65535, "Font names exceed header offset budget");
+  requireValue(format === 0 || format === 1, "Unsupported font name table format");
+  const tagsOffset = 6 + 12 * count;
+  const langTags = format === 1 ? table.u16(tagsOffset) : 0;
+  const tagRecords =
+    format === 1 ? Buffer.from(table.range(tagsOffset, 2 + 4 * langTags)) : Buffer.alloc(0);
+  requireValue(tagsOffset + tagRecords.length <= 65535, "Font names exceed header offset budget");
   let total = 0;
   for (let i = 0; i < count; i++) {
     const p = 6 + 12 * i,
@@ -281,10 +186,20 @@ function renamed(table, family) {
     records.push(record);
     strings.push(bytes);
   }
+  for (let i = 0; i < langTags; i++) {
+    const p = 2 + 4 * i;
+    const length = tagRecords.readUInt16BE(p);
+    const bytes = table.range(storage + tagRecords.readUInt16BE(p + 2), length);
+    requireValue(total + length <= 65535, "Font name table exceeds offset budget");
+    tagRecords.writeUInt16BE(total, p + 2);
+    total += length;
+    strings.push(bytes);
+  }
   const header = Buffer.alloc(6);
+  header.writeUInt16BE(format, 0);
   header.writeUInt16BE(count, 2);
-  header.writeUInt16BE(6 + 12 * count, 4);
-  return Buffer.concat([header, ...records, ...strings]);
+  header.writeUInt16BE(tagsOffset + tagRecords.length, 4);
+  return Buffer.concat([header, ...records, tagRecords, ...strings]);
 }
 function checksum(bytes) {
   let result = 0;
@@ -295,14 +210,14 @@ function checksum(bytes) {
   }
   return result;
 }
-function encodeFont(tables) {
+function encodeFont(tables, flavor = 0x00010000) {
   const ordered = [...tables]
     .filter(([tag]) => tag !== "DSIG")
     .sort(([a], [b]) => a.localeCompare(b));
   const count = ordered.length,
     directory = Buffer.alloc(12 + 16 * count),
     power = 2 ** Math.floor(Math.log2(count));
-  directory.writeUInt32BE(0x00010000);
+  directory.writeUInt32BE(flavor);
   directory.writeUInt16BE(count, 4);
   directory.writeUInt16BE(power * 16, 6);
   directory.writeUInt16BE(Math.log2(power), 8);
@@ -334,8 +249,12 @@ function encodeFont(tables) {
 /** Bake the font's real tnum glyph substitution into a renamed static asset.
  * Never changes outlines, advances or license records. No shaping approximation. */
 export function deriveTabularFont(input) {
-  const tables = readFont(input),
-    original = characterMap(tables.get("cmap")),
+  const tables = readFontTables(input);
+  requireValue(input[0] === 0 && input[1] === 1, "Only standalone TrueType outlines are admitted");
+  for (const tag of ["cmap", "GSUB", "head", "hhea", "hmtx", "maxp", "name", "glyf", "loca"])
+    requireValue(tables.has(tag), `Missing ${tag} table`);
+  requireValue(!tables.has("fvar"), "Variable fonts are not admitted");
+  const original = characterMap(tables.get("cmap"), true),
     lookups = tabularLookups(tables.get("GSUB"));
   const glyphCount = tables.get("maxp").u16(4),
     mapping = new Map(original);
@@ -368,9 +287,69 @@ export function deriveTabularFont(input) {
   };
 }
 
+function nativeFamilyNames(table) {
+  const families = new Set();
+  const storage = table.u16(4);
+  for (let i = 0; i < table.u16(2); i++) {
+    const p = 6 + i * 12;
+    if (![1, 16, 21].includes(table.u16(p + 6))) continue;
+    const platform = table.u16(p);
+    const bytes = table.range(storage + table.u16(p + 10), table.u16(p + 8));
+    const family =
+      (platform === 0 || platform === 3) && bytes.length % 2 === 0
+        ? Buffer.from(bytes).swap16().toString("utf16le")
+        : platform === 1
+          ? new TextDecoder("macintosh").decode(bytes)
+          : "";
+    const key = family.trim().toLowerCase();
+    if (key) families.add(key);
+  }
+  return families;
+}
+
+function separateItalicFamilies(faces, families) {
+  const italic = new Set(
+    Object.values(families).flatMap((group) => Object.values(group.italic ?? {})),
+  );
+  if (!italic.size) return;
+  const names = new Map();
+  const italicFaces = [];
+  for (const face of faces) {
+    if (face.features.length || face.bytes.length < 12) continue;
+    const flavor = face.bytes.readUInt32BE(0);
+    if (flavor !== 0x00010000 && flavor !== 0x4f54544f) continue;
+    const tables = readFontTables(face.bytes);
+    if (!tables.has("name") || !tables.has("head")) continue;
+    const nativeNames = nativeFamilyNames(tables.get("name"));
+    if (italic.has(face.family)) italicFaces.push({ face, tables, flavor, nativeNames });
+    for (const name of nativeNames) {
+      if (!names.has(name)) names.set(name, new Set());
+      names.get(name).add(face.sourceSha256);
+    }
+  }
+  for (const { face, tables, flavor, nativeNames } of italicFaces) {
+    if (![...nativeNames].some((name) => names.get(name).size > 1)) continue;
+    // The native raster registry can reuse the first font under a shared
+    // family name even when separate asset URIs are registered. Give the
+    // selected italic face its own name and preserve its outlines and metrics.
+    const family = `RNRFace-${face.sourceSha256.slice(0, 16)}`;
+    tables.set("name", renamed(tables.get("name"), family));
+    face.bytes = encodeFont(tables, flavor);
+    face.fontFamily = family;
+  }
+}
+
 /** Prepare ordinary and explicitly requested variant faces in one owned build
- * directory. All sources/derivatives are validated before any font is written. */
-export function prepareRokuFontAssets({ assets, families, variants = [], outputDirectory }) {
+ * directory. The Roku SDK refuses two font files with one name from different folders, so
+ * a second set (the icon fonts) uses its own `filePrefix`. All sources/derivatives are validated before any font is written. */
+export function prepareRokuFontAssets({
+  assets,
+  families,
+  variants = [],
+  outputDirectory,
+  filePrefix = "font",
+  emitMetrics = environmentPerformanceOptions().engine === "direct",
+}) {
   variants ??= [];
   requireValue(
     typeof outputDirectory === "string" && outputDirectory.length > 0,
@@ -388,7 +367,7 @@ export function prepareRokuFontAssets({ assets, families, variants = [], outputD
     sources.add(source);
     faces.push({
       family,
-      file: `font-${index}.ttf`,
+      file: `${filePrefix}-${index}.ttf`,
       bytes,
       sourceSha256: hash(bytes),
       features: [],
@@ -398,13 +377,14 @@ export function prepareRokuFontAssets({ assets, families, variants = [], outputD
       const { family: fontFamily, ...derived } = deriveTabularFont(bytes);
       faces.push({
         family: fontVariantFamily(family, variants),
-        file: `font-${index}-tabular-nums.ttf`,
+        file: `${filePrefix}-${index}-tabular-nums.ttf`,
         ...derived,
         features: ["tnum"],
         fontFamily,
       });
     }
   }
+  separateItalicFamilies(faces, preparedFamilies);
   for (const face of faces)
     requireValue(
       !sources.has(resolve(outputDirectory, face.file)),
@@ -416,8 +396,14 @@ export function prepareRokuFontAssets({ assets, families, variants = [], outputD
     writeFileSync(path, bytes);
     return { ...face, path, sha256: hash(bytes) };
   });
+  const paths = Object.fromEntries(prepared.map((face) => [face.family, face.path]));
+  if (emitMetrics)
+    writeFileSync(
+      resolve(outputDirectory, "packaged-advances.js"),
+      "export default " + JSON.stringify(packagedFontMetrics(paths)) + ";\n",
+    );
   return {
-    assets: Object.fromEntries(prepared.map((face) => [face.family, face.path])),
+    assets: paths,
     families: preparedFamilies,
     faces: prepared,
   };

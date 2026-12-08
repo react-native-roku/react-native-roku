@@ -8,18 +8,36 @@ import "@formatjs/intl-numberformat/locale-data/en.js";
 import "@formatjs/intl-datetimeformat/polyfill.js";
 import { shouldPolyfill as shouldPolyfillCollator } from "@formatjs/intl-collator/should-polyfill.js";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { addTimeZoneDataLazily } from "./intlTimeZoneData";
 
-// Upstream locale/collation modules decode data before checking native support.
-// Keep those modules lazy so a native host preserves its constructors without
-// allocating fallback tables. A missing runtime receives the same full data.
+// Upstream locale modules decode data before checking native support. Load
+// those tables only when the selected formatter needs them.
 const dateTimeFormat = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
   readonly __addLocaleData?: unknown;
 };
 if (typeof dateTimeFormat.__addLocaleData === "function") {
   require("@formatjs/intl-datetimeformat/locale-data/en.js");
-  require("@formatjs/intl-datetimeformat/add-golden-tz.js");
+  addTimeZoneDataLazily(() => require("@formatjs/intl-datetimeformat/add-golden-tz.js"));
 }
-if (shouldPolyfillCollator()) require("@formatjs/intl-collator/polyfill.js");
+if (shouldPolyfillCollator()) {
+  // Keep the complete pinned collation data off the boot path until a caller
+  // actually reads the constructor. Preserve a native or caller-provided value.
+  const intl = Intl;
+  let fallback: (typeof import("@formatjs/intl-collator"))["Collator"] | undefined;
+  const setCollator = (value: unknown) => {
+    Object.defineProperty(intl, "Collator", { configurable: true, writable: true, value });
+  };
+  Object.defineProperty(intl, "Collator", {
+    configurable: true,
+    get() {
+      fallback ??= (require("@formatjs/intl-collator") as typeof import("@formatjs/intl-collator"))
+        .Collator;
+      if (Object.getOwnPropertyDescriptor(intl, "Collator")?.configurable) setCollator(fallback);
+      return fallback;
+    },
+    set: setCollator,
+  });
+}
 
 // Roku names that are not IANA identifiers; standard aliases pass through the
 // formatter's own validation. Never infer a zone from a model or current offset.
@@ -37,6 +55,7 @@ export function configureIntlTimeZone(timeZone?: string): {
 } {
   const formatter = Intl.DateTimeFormat as typeof Intl.DateTimeFormat & {
     __setDefaultTimeZone?: (zone: string) => void;
+    getDefaultTimeZone?: () => string;
   };
   if (typeof formatter.__setDefaultTimeZone !== "function")
     return { source: "native", timeZone: new formatter().resolvedOptions().timeZone };
@@ -46,9 +65,31 @@ export function configureIntlTimeZone(timeZone?: string): {
       "Intl requires an observed device time zone before application startup",
     );
   const zone = timeZones[timeZone.trim()] ?? timeZone.trim();
-  // Validate before changing the process default so a rejected observation cannot
-  // corrupt existing formatting. The constructor also canonicalizes aliases.
-  const canonical = new formatter("en", { timeZone: zone }).resolvedOptions().timeZone;
-  formatter.__setDefaultTimeZone(canonical);
+  // FormatJS validates and canonicalizes the zone (aliases included) before it
+  // changes the process default, so a rejected observation cannot corrupt
+  // existing formatting. Constructing a formatter here would also parse every
+  // English date pattern (2.5 s on a Roku Ultra) before the application starts.
+  formatter.__setDefaultTimeZone(zone);
+  const canonical =
+    typeof formatter.getDefaultTimeZone === "function"
+      ? formatter.getDefaultTimeZone()
+      : new formatter().resolvedOptions().timeZone;
   return { source: "polyfill", timeZone: canonical };
+}
+
+/** Configure the Intl zone from a system's observed time zone and follow its changes.
+ * Returns a callback that stops following; call it when the application is disposed. */
+export function bindIntlTimeZone(system?: {
+  getSnapshot(): { readonly timeZone?: string | null };
+  subscribe(listener: (event: { readonly type: string }) => void): () => void;
+}): () => void {
+  const apply = () => {
+    configureIntlTimeZone(system?.getSnapshot().timeZone ?? undefined);
+  };
+  apply();
+  return (
+    system?.subscribe((event) => {
+      if (event.type === "timeZone") apply();
+    }) ?? (() => {})
+  );
 }

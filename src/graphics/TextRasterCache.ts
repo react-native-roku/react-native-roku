@@ -1,3 +1,5 @@
+declare const __RNR_PERF_TRACE__: boolean;
+import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type {
   TextRasterProvider,
@@ -10,9 +12,16 @@ import type {
 import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
 import { paintTextMask } from "./rasterPixels";
-import { rgbaPng } from "./png";
+import { rgbaPng, whiteAlphaMaskPng } from "./png";
+import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
 export interface TextRasterTransport {
+  /** Alpha coverage or straight RGBA pixels with the authored opacity still unapplied. */
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
+  /** Draws runs that share one bitmap size (a text, or the styled runs of one
+   * line) in their colours, over their shadows, and writes the PNG natively,
+   * returning its URI. Optional: without it, text is drawn from masks and
+   * painted and encoded here. */
+  draw?(runs: readonly TextRasterSpec[], name: string): Promise<string>;
   write(name: string, bytes: Uint8Array): Promise<string>;
   delete(uri: string): Promise<void>;
   dispose(): void;
@@ -35,19 +44,27 @@ export class TextRasterCache implements TextRasterProvider {
   constructor(
     private readonly transport: TextRasterTransport,
     private readonly maximumBytes = 8 * 1024 * 1024,
+    private readonly bounds?: TextureBounds,
   ) {}
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
-    const spec = textRasterSpec(request),
+    const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
-    return this.acquireImage(key, spec.width * spec.height * 4, (name) => this.render(spec, name));
+    return this.acquireImage(
+      key,
+      spec.width * spec.height * 4,
+      (name) => this.render(spec, name),
+      request,
+    );
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
-    const specs = inlineRasterSpecs(request),
+    const specs = inlineRasterSpecs(request, true, this.bounds),
       spec = specs[0];
     return this.acquireImage(
       `inline:${JSON.stringify(specs)}`,
       spec.width * spec.height * 4,
       async (name) => {
+        // Mixed text never has a shadow (inlineRasterSpecs refuses one).
+        if (this.transport.draw) return this.drawn(spec, await this.transport.draw(specs, name));
         const pixels = new Uint8Array(spec.width * spec.height * 4);
         for (const run of specs) {
           const mask = await this.transport.mask(run);
@@ -73,8 +90,10 @@ export class TextRasterCache implements TextRasterProvider {
           width: spec.width / spec.scale,
           height: spec.height / spec.scale,
           inset: spec.inset,
+          ...(spec.offsetX && { offsetX: spec.offsetX }),
         };
       },
+      request,
     );
   }
   async acquirePixels(request: {
@@ -82,6 +101,8 @@ export class TextRasterCache implements TextRasterProvider {
     width: number;
     height: number;
     pixels: Uint8Array | (() => Uint8Array);
+    /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
+    roundedMaskScanlines?: () => Uint8Array;
   }): Promise<TextRasterLease> {
     const { key, width, height, pixels } = request;
     if (
@@ -94,28 +115,47 @@ export class TextRasterCache implements TextRasterProvider {
       (typeof pixels !== "function" && pixels.length !== width * height * 4)
     )
       throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap dimensions or byte count");
+    const scale = Math.min(1, textureScale(width, height, this.bounds));
+    const targetWidth = Math.max(1, Math.floor(width * scale));
+    const targetHeight = Math.max(1, Math.floor(height * scale));
+    if (scale < 1 && this.bounds) warnTextureReduction(this.bounds);
     return this.acquireImage(
       `bitmap:${width}:${height}:${key}`,
-      width * height * 4,
+      targetWidth * targetHeight * 4,
       async (name) => {
-        const values = typeof pixels === "function" ? pixels() : pixels;
+        const scanlines = scale === 1 && request.roundedMaskScanlines;
+        let png: Uint8Array;
+        if (scanlines) {
+          png = whiteAlphaMaskPng(width, height, scanlines());
+        } else {
+          const values = typeof pixels === "function" ? pixels() : pixels;
+          if (values.length !== width * height * 4)
+            throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap byte count");
+          png = rgbaPng(
+            targetWidth,
+            targetHeight,
+            scale === 1
+              ? values
+              : downsamplePixels(values, width, height, targetWidth, targetHeight),
+          );
+        }
         if (this.disposed)
           throw new RokuHostError("C04_RASTER_DISPOSED", "Bitmap resources retired during drawing");
-        if (values.length !== width * height * 4)
-          throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap byte count");
         return {
-          uri: await this.transport.write(name, rgbaPng(width, height, values)),
-          width,
-          height,
+          uri: await this.transport.write(name, png),
+          width: targetWidth,
+          height: targetHeight,
           inset: 0,
         };
       },
+      request,
     );
   }
   private async acquireImage(
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
+    request: object,
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
@@ -134,11 +174,25 @@ export class TextRasterCache implements TextRasterProvider {
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
       const owned = entry;
+      let started!: number;
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+        started = Date.now();
+        console.log(
+          `RNR_T raster-reserved id=${name} owner=${rasterRequestOwner(request)} ${started}`,
+        );
+      }
       void pending.then(
         (image) => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
+            const ended = Date.now();
+            console.log("RNR_COST raster " + started + " " + ended);
+            console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
+          }
           owned.image = image;
         },
         () => {
+          RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+            console.log(`RNR_T raster-ended id=${name} status=failed ${Date.now()}`);
           if (this.entries.get(key) === owned) {
             this.entries.delete(key);
             this.bytes -= size;
@@ -195,6 +249,10 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private async render(spec: TextRasterSpec, name: string): Promise<TextRasterImage> {
+    // Text is drawn, shadowed and encoded natively where the transport can:
+    // copying pixels here, blurring and painting them and encoding a PNG in
+    // JavaScript took up to 24 s per text on a Roku.
+    if (this.transport.draw) return this.drawn(spec, await this.transport.draw([spec], name));
     const mask = await this.transport.mask(spec);
     if (this.disposed)
       throw new RokuHostError(
@@ -217,6 +275,21 @@ export class TextRasterCache implements TextRasterProvider {
       width: spec.width / spec.scale,
       height: spec.height / spec.scale,
       inset: spec.inset,
+      ...(spec.offsetX && { offsetX: spec.offsetX }),
+    };
+  }
+  private drawn(spec: TextRasterSpec, uri: string): TextRasterImage {
+    if (this.disposed)
+      throw new RokuHostError(
+        "C04_RASTER_DISPOSED",
+        "Text raster resources retired during drawing",
+      );
+    return {
+      uri,
+      width: spec.width / spec.scale,
+      height: spec.height / spec.scale,
+      inset: spec.inset,
+      ...(spec.offsetX && { offsetX: spec.offsetX }),
     };
   }
   private trim(additional: number): string[] {
@@ -256,4 +329,27 @@ export class TextRasterCache implements TextRasterProvider {
       this.disposing = false;
     }
   }
+}
+
+/** RGBA graphics keep their logical SceneGraph frame when the texture is smaller. */
+function downsamplePixels(
+  source: Uint8Array,
+  width: number,
+  height: number,
+  targetWidth: number,
+  targetHeight: number,
+) {
+  const pixels = new Uint8Array(targetWidth * targetHeight * 4);
+  for (let y = 0; y < targetHeight; y++) {
+    const row = Math.floor(((y + 0.5) * height) / targetHeight) * width;
+    for (let x = 0; x < targetWidth; x++) {
+      const src = (row + Math.floor(((x + 0.5) * width) / targetWidth)) * 4;
+      const dst = (y * targetWidth + x) * 4;
+      pixels[dst] = source[src];
+      pixels[dst + 1] = source[src + 1];
+      pixels[dst + 2] = source[src + 2];
+      pixels[dst + 3] = source[src + 3];
+    }
+  }
+  return pixels;
 }

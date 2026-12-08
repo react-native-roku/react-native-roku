@@ -1,0 +1,67 @@
+{
+  "schema": "react-native-roku-module-device-record/v1",
+  "version": "1.0.0-rc.4",
+  "sourceCommit": "e0894c2b634d2007e2ec719be1c4a03482be324d",
+  "artifactSha256": "95ec6337e4ceac465d98b1ee45622360ce707467ca5810c7c3f5ecc9ee680a16",
+  "releaseEvidenceSha256": "0912ad979fe21a87812d70469707c9f27c9750e6305dbedc553c37ba3f53a152",
+  "device": {
+    "model": "4850X",
+    "firmware": "16.0.4"
+  },
+  "journeys": [
+    {
+      "id": "adapter-tour",
+      "screen": "adapters",
+      "result": "summary.json",
+      "resultSha256": "1b9e311934621941262716c9e44c3a76e0d1cc617cdc3adf3dfcdfb96f685ae8",
+      "zipSha256": "bf611b01f2f9d787a6375bc1b51e7b576503d0470d03a5b022d2b7905d5b9a73",
+      "checks": {
+        "async-storage": "PASS round trip",
+        "netinfo": "FAIL connected null",
+        "device-info": "PASS Ultra",
+        "localize": "PASS en-US US/Eastern",
+        "expo-crypto": "PASS uuid",
+        "expo-secure-store": "PASS round trip",
+        "expo-device": "PASS Ultra",
+        "expo-application": "PASS React Native Roku Hello",
+        "expo-localization": "PASS en",
+        "expo-constants": "PASS 0.1.0",
+        "safe-area": "PASS 0,0,0,0",
+        "fast-image": "PASS loaded",
+        "reanimated": "PASS 593 ms",
+        "worklets": "PASS scheduleOnRN",
+        "expo": "PASS useEvent",
+        "expo-image": "PASS loaded",
+        "d11-fast-image": "PASS loaded",
+        "svg": "PASS circle drawn",
+        "linear-gradient": "PASS top to bottom",
+        "expo-linear-gradient": "PASS top to bottom"
+      }
+    }
+  ],
+  "modules": {
+    "@react-native-async-storage/async-storage": ["adapter-tour:async-storage"],
+    "react-native-device-info": ["adapter-tour:device-info"],
+    "react-native-localize": ["adapter-tour:localize"],
+    "expo-crypto": ["adapter-tour:expo-crypto"],
+    "expo-secure-store": ["adapter-tour:expo-secure-store"],
+    "expo-device": ["adapter-tour:expo-device"],
+    "expo-application": ["adapter-tour:expo-application"],
+    "expo-localization": ["adapter-tour:expo-localization"],
+    "expo-constants": ["adapter-tour:expo-constants"],
+    "react-native-safe-area-context": ["adapter-tour:safe-area"],
+    "react-native-fast-image": ["adapter-tour:fast-image"],
+    "react-native-reanimated": ["adapter-tour:reanimated"],
+    "react-native-worklets": ["adapter-tour:worklets"],
+    "expo": ["adapter-tour:expo"],
+    "expo-image": ["adapter-tour:expo-image"],
+    "@d11/react-native-fast-image": ["adapter-tour:d11-fast-image"],
+    "react-native-svg": ["adapter-tour:svg"],
+    "react-native-linear-gradient": ["adapter-tour:linear-gradient"],
+    "expo-linear-gradient": ["adapter-tour:expo-linear-gradient"]
+  },
+  "failed": {
+    "@react-native-community/netinfo": ["adapter-tour:netinfo FAIL connected null"]
+  },
+  "recordedAt": "2026-11-30T03:48:08.376Z"
+}

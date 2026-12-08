@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pinRuntimeArchive } from "./runtimeLock.mjs";
 
 const [archivePath, outputPath, mode = "build"] = process.argv.slice(2);
 assert.ok(
@@ -20,11 +21,33 @@ writeFileSync(join(output, "runtime.tgz"), bytes, { flag: "wx" });
 const root = import.meta.dirname;
 const font = "400Regular/Inter_400Regular.ttf";
 const fontSha256 = "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50";
-const catalog = process.env.ROKU_SHELF_WORKLOAD === "catalog";
+// "catalog-ideal" is the same screen with its re-renders removed by the app.
+const catalogIdeal = process.env.ROKU_SHELF_WORKLOAD === "catalog-ideal";
+// "catalog-presented" is the same screen with early focus presentation opted in.
+const catalogPresented = process.env.ROKU_SHELF_WORKLOAD === "catalog-presented";
+// "catalog-scale" is the plain catalog whose cards also grow when focused.
+const catalogScale = process.env.ROKU_SHELF_WORKLOAD === "catalog-scale";
+const catalog =
+  catalogIdeal || catalogPresented || catalogScale || process.env.ROKU_SHELF_WORKLOAD === "catalog";
 const marks = process.env.ROKU_SHELF_MARKS === "1";
 const activation = process.env.ROKU_SHELF_ACTIVATION === "1";
+// The React Compiler is on by default. ROKU_SHELF_COMPILER=0 builds the same
+// source with "reactCompiler": false for an on/off comparison.
+const compiler = process.env.ROKU_SHELF_COMPILER !== "0";
 const fullTitles = mode === "solid-full";
 assert.ok(!fullTitles || catalog, "The full-title reference requires the catalog workload");
+assert.ok(
+  !catalogIdeal || mode === "react" || mode === "host",
+  "The catalog-ideal workload is a React Native screen: use the react or host mode",
+);
+assert.ok(
+  !catalogPresented || mode === "react" || mode === "host",
+  "The catalog-presented workload is a React Native screen: use the react or host mode",
+);
+assert.ok(
+  !catalogScale || mode === "react" || mode === "host",
+  "The catalog-scale workload is a React Native screen: use the react or host mode",
+);
 const projects =
   mode === "build" ? ["react", "solid"] : fullTitles ? ["react", "solid-full"] : ["react"];
 const buildProjects = fullTitles ? ["solid-full"] : projects;
@@ -36,7 +59,7 @@ for (const name of projects) {
   copyFileSync(join(root, "diagnostic/marker.ts"), join(cwd, "src/shelfTrace.ts"));
   writeFileSync(
     join(cwd, "src/shelfMode.ts"),
-    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\n`,
+    `export const marks = ${marks};\nexport const activation = ${activation};\nexport const catalog = ${catalog};\nexport const catalogIdeal = ${catalogIdeal};\nexport const catalogPresented = ${catalogPresented};\nexport const catalogScale = ${catalogScale};\n`,
   );
   if (name === "solid-full") {
     writeFileSync(
@@ -64,17 +87,13 @@ for (const name of projects) {
     );
   }
   if (name === "react") {
+    const configPath = join(cwd, "roku.config.json");
+    const projectConfig = JSON.parse(readFileSync(configPath, "utf8"));
+    projectConfig.reactCompiler = compiler;
+    writeFileSync(configPath, JSON.stringify(projectConfig, null, 2) + "\n");
     const lockPath = join(cwd, "pnpm-lock.yaml");
-    const lock = readFileSync(lockPath, "utf8");
-    const entry = /integrity: sha512-[^,\r\n]+, tarball: file:\.\.\/runtime\.tgz/g;
-    assert.equal([...lock.matchAll(entry)].length, 1, "Expected one renderer tarball in the lock");
-    writeFileSync(
-      lockPath,
-      lock.replace(
-        entry,
-        `integrity: sha512-${hash(bytes, "sha512", "base64")}, tarball: file:../runtime.tgz`,
-      ),
-    );
+    // Pin the renderer entry to this archive's integrity and version.
+    writeFileSync(lockPath, pinRuntimeArchive(readFileSync(lockPath, "utf8"), archive));
   } else {
     const fontPath = join(output, "react/node_modules/@expo-google-fonts/inter", font);
     assert.equal(hash(readFileSync(fontPath)), fontSha256);
@@ -91,7 +110,11 @@ writeFileSync(
       sdk: "2.19.1",
       marks,
       activation,
+      reactCompiler: compiler,
       catalog,
+      ...(catalogIdeal && { catalogIdeal }),
+      ...(catalogPresented && { catalogPresented }),
+      ...(catalogScale && { catalogScale }),
       ...(fullTitles && { solidReference: "full-title-v2" }),
       fixtureSha256: hash(readFileSync(join(root, "shared/shelf.ts"))),
     },

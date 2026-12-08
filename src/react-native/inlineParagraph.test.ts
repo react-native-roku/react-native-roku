@@ -13,9 +13,24 @@ const text = {
   fontAsset: (style: Record<string, unknown>) => `fixture:/${String(style.fontFamily)}.ttf`,
 };
 
+// The synthetic provider and the direct engine's packaged face describe the same advances.
+const face = {
+  units: 1000,
+  ascent: 800,
+  descent: -200,
+  gap: 0,
+  missing: 500,
+  ascii: String.fromCharCode(500).repeat(128),
+  ranges: [],
+};
+
 it("wraps across style boundaries with exact fonts, colors and authored line heights", async () => {
   const scene = new RecordingSceneGraph();
-  const root = createNativeRoot(scene, { viewport: { width: 300, height: 300 }, text });
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 300 },
+    text,
+    packagedFontMetrics: { normal: face, bold: face },
+  });
   const paragraph = (width: number) =>
     createElement(
       Text,
@@ -41,13 +56,52 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
     expect(group.children).toHaveLength(2);
     const [first, second] = group.children;
     expect(first.type).toBe("multiStyleLabel");
-    expect(first.fields).toMatchObject({ translation: [0, 0], width: 50, height: 30, wrap: false });
+    // One spare pixel per run: Roku lays runs out at the screen's scale.
+    expect(first.fields).toMatchObject({
+      translation: [0, 0],
+      width: 50 + 2,
+      height: 30,
+      wrap: false,
+    });
     expect(first.fields.text).toBe("<s0>aa</s0><s1>bb</s1>");
-    expect(first.fields.drawingStyles).toMatchObject({
+    // `default` is the line's tallest style; without one Roku takes the
+    // line's ascent from its system font and draws below the box.
+    expect(first.fields.drawingStyles).toEqual({
       s0: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
       s1: { fontUri: "fixture:/bold.ttf", fontSize: 24, color: "0xFF0000FF" },
+      default: { fontUri: "fixture:/bold.ttf", fontSize: 24, color: "0xFF0000FF" },
     });
-    expect(second.fields).toMatchObject({ translation: [0, 30], text: "<s0>cc</s0>", height: 20 });
+    expect(second.fields).toMatchObject({
+      translation: [0, 30],
+      text: "<s0>cc</s0>",
+      height: 20,
+      width: 50 + 1,
+    });
+    // A line declares only its own styles, so a taller style elsewhere in the
+    // paragraph cannot lower it.
+    expect(second.fields.drawingStyles).toEqual({
+      s0: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
+      default: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
+    });
+    root.render(
+      createElement(
+        Text,
+        {
+          nativeID: "paragraph",
+          style: { width: 50, fontFamily: "normal", fontSize: 20, lineHeight: 20, color: "blue" },
+        },
+        "aa",
+        createElement(
+          Text,
+          { style: { fontFamily: "bold", fontSize: 24, lineHeight: 30, color: "red" } },
+          "bb",
+        ),
+        " cc",
+      ),
+    );
+    await root.whenCommitted();
+    expect(group.children[0]).toBe(first);
+    expect(first.fields.drawingStyles).toMatchObject({ s0: { color: "0x0000FFFF" } });
     root.render(paragraph(150));
     await root.whenCommitted();
     expect(scene.root.children[0]).toBe(group);
@@ -115,6 +169,39 @@ it("retains styled ellipsis, explicit blank lines and cleans derived lines with 
     root.render(createElement(Text, null, createElement(Text, null)));
     await root.whenCommitted();
     expect(scene.root.children[0].children).toHaveLength(0);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("keeps centered and right-aligned mixed lines in place despite the spare width", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 300, height: 300 }, text });
+  const lineFor = async (textAlign: "left" | "center" | "right") => {
+    root.render(
+      createElement(
+        Text,
+        { style: { width: 100, fontFamily: "normal", fontSize: 20, textAlign } },
+        "aa",
+        createElement(Text, { style: { fontFamily: "bold", fontSize: 24 } }, "bb"),
+      ),
+    );
+    await root.whenCommitted();
+    const { translation, width, horizAlign } = scene.root.children[0].children[0].fields;
+    return { translation, width, horizAlign };
+  };
+  try {
+    expect(await lineFor("left")).toEqual({ translation: [0, 0], width: 102, horizAlign: "left" });
+    expect(await lineFor("center")).toEqual({
+      translation: [-1, 0],
+      width: 102,
+      horizAlign: "center",
+    });
+    expect(await lineFor("right")).toEqual({
+      translation: [-2, 0],
+      width: 102,
+      horizAlign: "right",
+    });
   } finally {
     root.unmount();
   }

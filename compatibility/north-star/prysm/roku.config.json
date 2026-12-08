@@ -1,0 +1,8 @@
+{
+  "name": "main",
+  "displayName": "Prysm",
+  "entry": "client/index.js",
+  "entryMode": "registry",
+  "storageNamespace": "prysm",
+  "labFocus": "native"
+}

@@ -135,13 +135,14 @@ it("preserves an eligible deferred focus request when a later disabled ref asks 
     render("Pending");
     valid.current!.focus();
     disabled.current!.focus();
-    expect(scene.operations.filter((op) => op.field === "gainFocus")).toEqual([]);
+    const node = [...scene.nodes.values()].find((node) => node.fields.id === "valid")!;
+    const requests = () =>
+      scene.operations.filter((op) => op.field === "gainFocus").map((op) => op.node);
+    // The direct engine can send the eligible request as soon as the label is on screen.
+    expect(requests()).toEqual(process.env.RNR_TEST_ENGINE === "direct" ? [node.id] : []);
     release();
     await settle(root);
-    const node = [...scene.nodes.values()].find((node) => node.fields.id === "valid")!;
-    expect(scene.operations.filter((op) => op.field === "gainFocus").map((op) => op.node)).toEqual([
-      node.id,
-    ]);
+    expect(requests()).toEqual([node.id]);
     expect(input.focusedID).toBe(null);
   } finally {
     release();
@@ -285,6 +286,7 @@ it.each(["ref", "accessibility-tag"])(
       text: { ...text, prepare: async () => {} },
       viewport: { width: 800, height: 600 },
     });
+    const focusAtLayout = vi.fn();
     function Probe({ open }: { open: boolean }) {
       useLayoutEffect(() => {
         if (!open) {
@@ -295,7 +297,18 @@ it.each(["ref", "accessibility-tag"])(
       return createElement(
         View,
         {},
-        createElement(Pressable, { ref, nativeID: "background" }),
+        createElement(Pressable, {
+          ref,
+          nativeID: "background",
+          style: { width: open ? 100 : 120, height: 40 },
+          onLayout: () => {
+            if (!open)
+              focusAtLayout(
+                [...scene.nodes.values()].find((node) => node.fields.id === "background")?.fields
+                  .gainFocus === true,
+              );
+          },
+        }),
         createElement(Text, {}, "Asynchronous font commit"),
         open
           ? createElement(
@@ -320,6 +333,7 @@ it.each(["ref", "accessibility-tag"])(
       expect(
         [...scene.nodes.values()].find((node) => node.fields.id === "background")?.fields.gainFocus,
       ).toBe(true);
+      expect(focusAtLayout).toHaveBeenCalledExactlyOnceWith(true);
       expect(input.focusedID).toBe(null);
     } finally {
       root.unmount();
@@ -386,3 +400,80 @@ it.each(["self", "ancestor"] as const)(
     expect(scene.listenerCount).toBe(0);
   },
 );
+
+it("can render a replacement from onPressOut when a commit hides the held target", async () => {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 800, height: 600 } });
+  const cancel = vi.fn(() => root.render(createElement(Pressable, { nativeID: "replacement" })));
+  const render = (hidden: boolean) =>
+    root.render(
+      createElement(Pressable, {
+        nativeID: "held",
+        style: { display: hidden ? "none" : "flex" },
+        onPressOut: cancel,
+      }),
+    );
+  try {
+    render(false);
+    await settle(root);
+    input.observeFocus("held", true);
+    input.dispatch({ key: "select", phase: "down" });
+    render(true);
+    await settle(root);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(input.isTargetEnabled("replacement")).toBe(true);
+    expect(input.isTargetEnabled("held")).toBe(false);
+    expect(
+      [...scene.nodes.values()].filter((node) => node.fields.id === "replacement"),
+    ).toHaveLength(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
+
+it("releases a covered screen's removed accessibility modal when its detail route takes focus", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const detail = createRef<NativeViewHandle>();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 400, height: 200 } });
+  const render = (opened: boolean) =>
+    root.render(
+      createElement(
+        View,
+        {},
+        createElement(
+          View,
+          { nativeID: "home", style: opened ? { display: "none" } : {} },
+          opened
+            ? null
+            : createElement(
+                View,
+                {},
+                createElement(
+                  View,
+                  { accessibilityViewIsModal: true },
+                  createElement(Pressable, { nativeID: "menu-action" }),
+                ),
+              ),
+        ),
+        opened ? createElement(Pressable, { nativeID: "detail-action", ref: detail }) : null,
+      ),
+    );
+  try {
+    render(false);
+    await root.whenCommitted();
+    expect(input.isTargetEnabled("menu-action")).toBe(true);
+    render(true);
+    await root.whenCommitted();
+    const action = [...scene.nodes.values()].find((node) => node.fields.id === "detail-action")!;
+    expect(action.fields.focusable).toBe(true);
+    expect(input.isTargetEnabled("detail-action")).toBe(true);
+    detail.current!.focus();
+    await root.whenCommitted();
+    expect(action.fields.gainFocus).toBe(true);
+  } finally {
+    root.unmount();
+  }
+});

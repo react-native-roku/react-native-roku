@@ -1,11 +1,26 @@
 import { createElement, createRef, useState, useId } from "react";
 import { describe, expect, it, vi } from "vitest";
-import * as layout from "../layout/flexLayout";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { flexLayoutStatistics } from "../layout/flexLayout";
 import { createNativeRoot } from "./createNativeRoot";
 import { ScrollView, type ScrollViewHandle } from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+/** Counts Yoga calculations that had pending layout changes. */
+function solveCounter() {
+  let start = flexLayoutStatistics.solves;
+  return {
+    get calls() {
+      return flexLayoutStatistics.solves - start;
+    },
+    clear() {
+      start = flexLayoutStatistics.solves;
+    },
+  };
+}
+
 const text = {
   prepare() {},
   metrics: () => ({
@@ -19,6 +34,152 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
     root.flush();
   }
 };
+const warnings = developmentWarnings();
+
+it.each([false, true])(
+  "measures wrapped scroll content in an auto-sized parent (horizontal: %s)",
+  async (horizontal) => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 600, height: 400 } });
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { flex: 1, flexDirection: horizontal ? "row" : "column" } },
+          createElement(
+            View,
+            null,
+            createElement(
+              ScrollView,
+              { horizontal, nativeID: "auto-viewport" },
+              createElement(View, { style: horizontal ? { width: 100 } : { height: 100 } }),
+              createElement(
+                View,
+                {
+                  style: horizontal
+                    ? { flex: 1, flexDirection: "column", flexWrap: "wrap", height: 400 }
+                    : { flex: 1, flexDirection: "row", flexWrap: "wrap", width: 400 },
+                },
+                Array.from({ length: 4 }, (_, index) =>
+                  createElement(View, {
+                    key: index,
+                    style: horizontal ? { width: 60, height: 200 } : { width: 200, height: 60 },
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(root);
+      const viewport = [...scene.nodes.values()].find((node) => node.fields.id === "auto-viewport");
+      expect(viewport?.fields.clippingRect).toEqual(
+        horizontal ? [0, 0, 220, 400] : [0, 0, 600, 220],
+      );
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+it("keeps nested virtualized lists clipped to their viewport on both axes", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { text, viewport: { width: 600, height: 400 } });
+  const items = Array.from({ length: 1_000 }, (_, index) => index);
+  try {
+    root.render(
+      createElement(FlatList<number>, {
+        data: items,
+        nativeID: "rows",
+        style: { width: 200, height: 160, flexGrow: 0, flexShrink: 0 },
+        getItemLayout: (_data, index) => ({ length: 80, offset: index * 80, index }),
+        initialNumToRender: 2,
+        windowSize: 3,
+        renderItem: ({ item: row }) =>
+          createElement(FlatList<number>, {
+            data: items,
+            horizontal: true,
+            nativeID: `row-${row}`,
+            style: { width: 200, height: 80, flexGrow: 0, flexShrink: 0 },
+            getItemLayout: (_data, index) => ({ length: 40, offset: index * 40, index }),
+            initialNumToRender: 5,
+            windowSize: 3,
+            renderItem: ({ item: card }) =>
+              createElement(View, {
+                nativeID: `card-${row}-${card}`,
+                style: { width: 40, height: 80 },
+              }),
+          }),
+      }),
+    );
+    await settle(root);
+    const elements = [...scene.nodes.values()];
+    const clip = (id: string) =>
+      elements.find((node) => node.fields.id === id)?.fields.clippingRect;
+    const ids = elements.map((node) => String(node.fields.id));
+    expect(clip("rows")).toEqual([0, 0, 200, 160]);
+    expect(clip("row-0")).toEqual([0, 0, 200, 80]);
+    expect(ids).toContain("card-1-4");
+    expect(ids.filter((id) => id.startsWith("row-")).length).toBeLessThan(10);
+    expect(ids.filter((id) => id.startsWith("card-0-")).length).toBeLessThan(20);
+  } finally {
+    root.unmount();
+  }
+});
+
+it.each(["scroll", "list"] as const)(
+  "keeps a %s scroll and geometry live through callback faults",
+  async (kind) => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 800, height: 300 } });
+    const scroll = createRef<ScrollViewHandle>();
+    const list = createRef<FlatListHandle>();
+    const offsets: number[] = [];
+    const sizes: number[] = [];
+    const callbacks = {
+      style: { width: 200, height: 100, flexGrow: 0, flexShrink: 0 },
+      onContentSizeChange: (_width: number, height: number) => {
+        sizes.push(height);
+        throw new Error("content size callback threw");
+      },
+      onScroll: ({ nativeEvent }: { nativeEvent: { contentOffset: { y: number } } }) => {
+        const offset = nativeEvent.contentOffset.y;
+        offsets.push(offset);
+        if (offset === 100) throw new Error("scroll observer threw");
+        if (offset === 200) return Promise.reject(new Error("scroll observer rejected"));
+      },
+    };
+    try {
+      root.render(
+        kind === "scroll"
+          ? createElement(
+              ScrollView,
+              { ...callbacks, ref: scroll },
+              createElement(View, { style: { width: 200, height: 400 } }),
+            )
+          : createElement(FlatList<number>, {
+              ...callbacks,
+              ref: list,
+              data: [0, 1, 2, 3],
+              renderItem: () => createElement(View, { style: { height: 100 } }),
+              getItemLayout: (_data, index) => ({ length: 100, offset: 100 * index, index }),
+            }),
+      );
+      await settle(root);
+      for (const offset of [100, 200, 300]) {
+        if (kind === "scroll") scroll.current!.scrollTo({ y: offset, animated: false });
+        else list.current!.scrollToOffset({ offset, animated: false });
+        await settle(root);
+      }
+      expect(sizes).toContain(400);
+      expect(offsets.slice(-3)).toEqual([100, 200, 300]);
+      expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
 describe("native scrolling and keyed windows", () => {
   it("reuses stable geometry and lays out content that shrinks during a scroll update", async () => {
     const scene = new RecordingSceneGraph();
@@ -27,7 +188,7 @@ describe("native scrolling and keyed windows", () => {
     const child = createRef<import("./nativeViewHandle").NativeViewHandle>();
     const sizes = vi.fn();
     const events = vi.fn();
-    const solve = vi.spyOn(layout, "calculateFlexLayout");
+    const solve = solveCounter();
     function Fixture() {
       const [height, setHeight] = useState(400);
       resize = setHeight;
@@ -65,10 +226,10 @@ describe("native scrolling and keyed windows", () => {
           },
         });
       };
-      solve.mockClear();
+      solve.clear();
       scroll.current!.scrollTo({ y: 250, animated: false });
       await settle(root);
-      expect(solve).not.toHaveBeenCalled();
+      expect(solve.calls).toBe(0);
       assertPosition(250, 400);
 
       root.runSync(() => {
@@ -76,14 +237,13 @@ describe("native scrolling and keyed windows", () => {
         resize(180);
       });
       await settle(root);
-      expect(solve).toHaveBeenCalledTimes(1);
+      expect(solve.calls).toBe(1);
       expect(sizes.mock.calls).toEqual([
         [200, 400],
         [200, 180],
       ]);
       assertPosition(80, 180);
     } finally {
-      solve.mockRestore();
       root.unmount();
     }
   });
@@ -233,7 +393,7 @@ describe("native scrolling and keyed windows", () => {
       expect(scene.listenerCount).toBe(0);
     },
   );
-  it("delivers child layouts after a synchronous parent resize supersedes the first callback batch", async () => {
+  it("batches parent and child layouts, then delivers the child layout changed by the parent resize", async () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
         text,
@@ -261,7 +421,9 @@ describe("native scrolling and keyed windows", () => {
     }
     root.render(createElement(Resizing));
     await settle(root);
-    expect(delivered).toEqual([300]);
+    // One publication delivers both callbacks in one React batch. The parent's
+    // resize commits afterwards and the child then receives its new width.
+    expect(delivered).toEqual([200, 300]);
     root.unmount();
   });
   it("queues scroll requests until measurements exist, clamps to real content, and measures translated children", async () => {

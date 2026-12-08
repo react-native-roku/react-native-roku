@@ -1,3 +1,28 @@
+' Local text rasters are decoded synchronously in the existing host control.
+' Each presentation has its own pair of refs, even when many share a batch.
+sub onBitmapLabelPresentation(event as object)
+    image = event.getData()
+    if type(image) <> "roAssociativeArray" then return
+    poster = image.poster
+    label = image.label
+    if poster = invalid or label = invalid then return
+    m.top.bitmapLabelPresentation = {}
+    uri = image.uri
+    if uri = ""
+        poster.visible = false
+        poster.uri = ""
+        label.visible = true
+        return
+    end if
+    poster.width = image.width
+    poster.height = image.height
+    poster.translation = [image.x, image.y]
+    poster.uri = uri
+    ready = poster.loadStatus = "ready"
+    poster.visible = ready
+    label.visible = not ready
+end sub
+
 sub onFocusSample(event as object)
     target = m.top.focusSampleTarget
     previous = m.top.focusSamplePrevious
@@ -28,9 +53,17 @@ sub onTextEntryRequest(event as object)
     payload = event.getData()
     if payload = "" then return
     m.top.textEntryRequest = ""
-    request = ParseJson(payload)
-    if type(request) <> "roAssociativeArray" then return
-    if request.version <> 2 then return
+    ' JS limits the text to 4096 UTF-16 units and the title to 256. Even when
+    ' every unit is escaped, a valid JSON wire packet is smaller than 32 KiB.
+    request = invalid
+    if Len(payload) <= 32768 then request = ParseJson(payload)
+    if not validTextEntryPacket(request)
+        if m.warnedTextEntryPacket <> true
+            m.warnedTextEntryPacket = true
+            print "react-native-roku: ignored a malformed native text entry request"
+        end if
+        return
+    end if
     if request.revision = invalid then request.revision = 0
     if request.update = true
         if m.textEntryDialog <> invalid
@@ -81,9 +114,55 @@ sub onTextEntryRequest(event as object)
     openTextEntryDialog(request)
 end sub
 
+function validTextEntryPacket(request as dynamic) as boolean
+    if type(request) <> "roAssociativeArray" then return false
+    if not isTextEntryInteger(request.version) or request.version <> 2 then return false
+    if not isTextEntryInteger(request.id) or request.id < 1 then return false
+    if request.revision <> invalid
+        if not isTextEntryInteger(request.revision) or request.revision < 0 then return false
+    end if
+    if request.close <> invalid and GetInterface(request.close, "ifBoolean") = invalid then return false
+    if request.update <> invalid and GetInterface(request.update, "ifBoolean") = invalid then return false
+    if request.close = true then return request.update <> true
+    if GetInterface(request.text, "ifString") = invalid or Len(request.text) > 4096 then return false
+    if request.update = true then return true
+    if GetInterface(request.title, "ifString") = invalid or Len(request.title) > 256 then return false
+    if GetInterface(request.domain, "ifString") = invalid then return false
+    domain = request.domain
+    if domain <> "generic" and domain <> "numeric" and domain <> "email" and domain <> "password" then return false
+    if GetInterface(request.secure, "ifBoolean") = invalid then return false
+    if not isTextEntryInteger(request.maxLength) or request.maxLength < 1 or request.maxLength > 4096 then return false
+    if request.observeChanges <> invalid and GetInterface(request.observeChanges, "ifBoolean") = invalid then return false
+    if request.observeSelection <> invalid and GetInterface(request.observeSelection, "ifBoolean") = invalid then return false
+    return true
+end function
+
+function isTextEntryInteger(value as dynamic) as boolean
+    return GetInterface(value, "ifInt") <> invalid or GetInterface(value, "ifLongInt") <> invalid
+end function
+
 sub openTextEntryDialog(request as object)
     scene = m.top.getScene()
     if scene = invalid
+        publishTextEntryReply(request.id, invalid, false, 0)
+        return
+    end if
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    editor = invalid
+    if dialog <> invalid then editor = dialog.textEditBox
+    if editor = invalid
+        publishTextEntryReply(request.id, invalid, false, 0)
+        return
+    end if
+    dialog.id = "rnr-text-entry-" + FormatJson(request.id)
+    dialog.title = request.title
+    dialog.keyboardDomain = request.domain
+    dialog.buttons = ["OK", "Cancel"]
+    editor.secureMode = request.secure
+    editor.maxTextLength = request.maxLength
+    dialog.text = request.text
+    if not observeTextEntryLifecycle(dialog)
+        releaseTextEntryFields(dialog, ["buttonSelected", "wasClosed"])
         publishTextEntryReply(request.id, invalid, false, 0)
         return
     end if
@@ -96,24 +175,48 @@ sub openTextEntryDialog(request as object)
     m.textEntryObserveSelection = (request.observeSelection = true)
     m.textEntryText = request.text
     if request.revision <> invalid then m.textEntryRevision = request.revision
-    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-    dialog.id = "rnr-text-entry-" + FormatJson(request.id)
-    dialog.title = request.title
-    dialog.keyboardDomain = request.domain
-    dialog.buttons = ["OK", "Cancel"]
-    dialog.textEditBox.secureMode = request.secure
-    dialog.textEditBox.maxTextLength = request.maxLength
-    dialog.text = request.text
-    dialog.observeFieldScoped("buttonSelected", "onTextEntryButton")
-    dialog.observeFieldScoped("wasClosed", "onTextEntryClosed")
-    if m.textEntryObserveChanges then dialog.observeFieldScoped("text", "onTextEntryText")
+    if m.textEntryObserveChanges
+        m.textEntryObserveChanges = observeTextEntryField(dialog, "text", "onTextEntryText")
+        if not m.textEntryObserveChanges then warnTextEntryObservation()
+    end if
     if m.textEntryObserveSelection
-        dialog.textEditBox.observeFieldScoped("cursorPosition", "onTextEntryCaret")
-        dialog.textEditBox.observeFieldScoped("text", "onTextEntryCaret")
+        cursorObserved = observeTextEntryField(editor, "cursorPosition", "onTextEntryCaret")
+        textObserved = observeTextEntryField(editor, "text", "onTextEntryCaret")
+        m.textEntryObserveSelection = cursorObserved or textObserved
+        if not cursorObserved or not textObserved then warnTextEntryObservation()
     end if
     m.textEntryDialog = dialog
     scene.dialog = dialog
     publishTextEntryCaret()
+end sub
+
+function observeTextEntryLifecycle(dialog as object) as boolean
+    if not observeTextEntryField(dialog, "buttonSelected", "onTextEntryButton") then return false
+    return observeTextEntryField(dialog, "wasClosed", "onTextEntryClosed")
+end function
+
+function observeTextEntryField(node as object, field as string, callback as string) as boolean
+    try
+        return node.observeFieldScoped(field, callback)
+    catch failure
+        return false
+    end try
+end function
+
+sub warnTextEntryObservation()
+    if m.warnedTextEntryObservation = true then return
+    m.warnedTextEntryObservation = true
+    print "react-native-roku: some native text entry observations are unavailable"
+end sub
+
+sub releaseTextEntryFields(node as object, fields as object)
+    for each field in fields
+        try
+            node.unobserveFieldScoped(field)
+        catch failure
+            ' Other fields still need to be detached.
+        end try
+    end for
 end sub
 
 sub onTextEntryText(event as object)
@@ -136,9 +239,11 @@ function textEntryPrefix() as dynamic
     if m.textEntryDialog = invalid or m.textEntryClosing = true then return invalid
     if m.textEntryObserveSelection = false then return invalid
     editor = m.textEntryDialog.textEditBox
+    if editor = invalid then return invalid
     text = m.textEntryDialog.text
     if editor.text <> text then return invalid
     cursor = editor.cursorPosition
+    if not isTextEntryInteger(cursor) then return invalid
     if cursor < 0 or cursor > text.Len() then return invalid
     ' Use the native string prefix so JS can compute UTF-16 offsets without
     ' assuming that SceneGraph and JavaScript count characters the same way.
@@ -155,9 +260,12 @@ end sub
 sub onTextEntryCaret(event as object)
     if m.textEntryDialog = invalid or m.textEntryClosing = true then return
     editor = m.textEntryDialog.textEditBox
+    if editor = invalid then return
     ' Internal edit boxes need not have an ID. Compare actual native nodes so
     ' a queued event from a retired dialog cannot attach to its successor.
-    if not editor.isSameNode(event.getRoSGNode()) then return
+    owner = event.getRoSGNode()
+    if owner = invalid then return
+    if not editor.isSameNode(owner) then return
     if LCase(event.getField()) = "cursorposition"
         if event.getData() <> editor.cursorPosition then return
     else
@@ -197,12 +305,18 @@ sub onTextEntryClosed(event as object)
     m.textEntryResult = invalid
     m.textEntryText = ""
     m.textEntryClosing = false
-    dialog.unobserveFieldScoped("buttonSelected")
-    dialog.unobserveFieldScoped("wasClosed")
-    dialog.unobserveFieldScoped("text")
-    dialog.textEditBox.unobserveFieldScoped("cursorPosition")
-    dialog.textEditBox.unobserveFieldScoped("text")
-    dialog.text = ""
+    releaseTextEntryFields(dialog, ["buttonSelected", "wasClosed", "text"])
+    try
+        editor = dialog.textEditBox
+        if editor <> invalid then releaseTextEntryFields(editor, ["cursorPosition", "text"])
+    catch failure
+        ' The editor can retire before the close observation is delivered.
+    end try
+    try
+        dialog.text = ""
+    catch failure
+        ' A retired dialog can already have discarded its text field.
+    end try
     ' Only this actual wasClosed observation may assert closed=true.
     publishTextEntryReply(id, value, true, revision)
     nextRequest = m.textEntryNext

@@ -1,0 +1,6 @@
+{
+  "name": "OpenTarteelTv",
+  "displayName": "Open Tarteel TV",
+  "entry": "App.tsx",
+  "labFocus": "native"
+}

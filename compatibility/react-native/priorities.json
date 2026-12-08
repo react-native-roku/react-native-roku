@@ -1,0 +1,151 @@
+{
+  "schema": "react-native-roku-rn-priorities/v1",
+  "about": "Judgement calls behind compatibility/react-native/<minor>/REPORT.md. Not a status: the ledger (status.json) is the record. tvLikelyUsed ranks what TV apps most likely import; notApplicable names APIs that have no meaning on Roku and why.",
+  "tvLikelyUsed": [
+    {
+      "tier": 1,
+      "names": ["View", "Text", "Image", "ImageBackground", "ScrollView", "FlatList", "Pressable"],
+      "why": "Every screen. Most of their props are still unclassified, so the ledger cannot say which props an app may rely on."
+    },
+    {
+      "tier": 1,
+      "names": [
+        "TextInput",
+        "Modal",
+        "StyleSheet",
+        "Animated",
+        "Platform",
+        "Dimensions",
+        "useWindowDimensions"
+      ],
+      "why": "Search, settings, dialogs, animation and layout facts."
+    },
+    {
+      "tier": 1,
+      "names": [
+        "TVFocusGuideView",
+        "useTVEventHandler",
+        "TVEventHandler",
+        "TVEventControl",
+        "BackHandler"
+      ],
+      "why": "The TV-specific API of react-native-tvos and the Back key; apps ported from tvOS/Android TV use these directly."
+    },
+    {
+      "tier": 2,
+      "names": [
+        "SectionList",
+        "VirtualizedList",
+        "ActivityIndicator",
+        "Alert",
+        "Linking",
+        "AppState",
+        "Keyboard",
+        "PixelRatio",
+        "I18nManager",
+        "Appearance",
+        "useColorScheme"
+      ],
+      "why": "Common in catalog and settings screens; already partial, their members and props need review."
+    },
+    {
+      "tier": 2,
+      "names": [
+        "RefreshControl",
+        "LayoutAnimation",
+        "unstable_batchedUpdates",
+        "useAnimatedValueXY",
+        "useAnimatedColor",
+        "TVTextScrollView"
+      ],
+      "why": "Libraries call unstable_batchedUpdates and LayoutAnimation, lists accept a RefreshControl, and TVTextScrollView is the tvOS fork's long-text scroller. They were missing from the adapter; the ledger says how each is handled now."
+    },
+    {
+      "tier": 3,
+      "names": [
+        "VirtualizedSectionList",
+        "EventEmitter",
+        "NativeAppEventEmitter",
+        "codegenNativeComponent",
+        "codegenNativeCommands",
+        "registerCallableModule",
+        "NativeComponentRegistry"
+      ],
+      "why": "Mostly reached through third-party native-module libraries rather than app code."
+    }
+  ],
+  "notApplicable": [
+    {
+      "name": "PermissionsAndroid",
+      "reason": "request() must report a result; there are no runtime permissions on Roku, so a silent success would be wrong."
+    },
+    {
+      "name": "ToastAndroid",
+      "reason": "A message the user is meant to see would be lost silently. Apps use Alert or their own overlay."
+    },
+    {
+      "name": "ActionSheetIOS",
+      "reason": "Waits for a user choice and calls back; a no-op would never call back."
+    },
+    {
+      "name": "DrawerLayoutAndroid",
+      "reason": "Android drawer with imperative open/close; TV navigation uses focus, not edge swipes."
+    },
+    {
+      "name": "ProgressBarAndroid",
+      "reason": "Android-only; ActivityIndicator covers indeterminate progress."
+    },
+    {
+      "name": "TouchableNativeFeedback",
+      "reason": "Android ripple; Pressable and TouchableOpacity cover TV focus."
+    },
+    {
+      "name": "InputAccessoryView",
+      "reason": "iOS keyboard accessory; Roku shows its own full-screen keyboard dialog."
+    },
+    {
+      "name": "PushNotificationIOS",
+      "reason": "iOS only."
+    },
+    {
+      "name": "Settings",
+      "reason": "iOS NSUserDefaults wrapper; AsyncStorage is the adapter for persistent settings."
+    },
+    {
+      "name": "Clipboard",
+      "reason": "Deprecated in 0.88 and there is no clipboard on Roku."
+    },
+    {
+      "name": "DynamicColorIOS",
+      "reason": "Same contract as PlatformColor, which already fails with this code."
+    },
+    {
+      "name": "NativeDialogManagerAndroid",
+      "reason": "Android native module spec."
+    },
+    {
+      "name": "Networking",
+      "reason": "Internal; apps use fetch and XMLHttpRequest, which the web runtime provides."
+    },
+    {
+      "name": "Touchable",
+      "reason": "Removed from React Native's public types in 0.88 (its runtime export becomes a throwing stub)."
+    },
+    {
+      "name": "DevMenu",
+      "reason": "Developer tooling; calling it has no effect on a shipped channel and nothing depends on the result."
+    },
+    {
+      "name": "DevSettings",
+      "reason": "Developer tooling; reload and menu helpers have no Roku meaning, and apps guard them with __DEV__."
+    },
+    {
+      "name": "Systrace",
+      "reason": "Profiling hooks; ignoring them changes nothing the app observes."
+    },
+    {
+      "name": "LayoutAnimation",
+      "reason": "configureNext only requests animated layout; applying the layout immediately is a correct, if plainer, result. Worth a real implementation later (listed under TV priorities)."
+    }
+  ]
+}

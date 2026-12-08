@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { coldLaunch } from "../cold.mjs";
+import {
+  assertRestingChannel,
+  batchInstalled,
+  batchStatePath,
+  installed,
+  journeyArgs,
+  recordsTrace,
+  lease,
+  readBatchState,
+  recordBatchInstall,
+  recoverLease,
+} from "../lab.mjs";
 import { catalogTitle, title } from "../../shelf/shared/shelf.ts";
 import { holdRight } from "../held.mjs";
 import { state } from "../holdout/replay.mjs";
@@ -86,7 +102,11 @@ test("cold launch verifies inactivity after lost acknowledgement and observes th
         actions.push("left foreground");
         return '<active-app><app id="home">Home</app></active-app>';
       }
-      const text = process.env.ROKU_SHELF_WORKLOAD === "catalog" ? catalogTitle(card) : title(card);
+      const text = ["catalog", "catalog-ideal", "catalog-presented", "catalog-scale"].includes(
+        process.env.ROKU_SHELF_WORKLOAD ?? "",
+      )
+        ? catalogTitle(card)
+        : title(card);
       return (
         '<topscreen><plugin id="dev"/><label name="selection" text="' +
         text +
@@ -143,11 +163,6 @@ test("public catalog cold launch waits for the enabled card after the first Righ
   );
 });
 
-import { installed, lease } from "../lab.mjs";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-
 test("installer receipt binds both checksum and byte count", () => {
   const want = { md5: "a".repeat(32), bytes: Buffer.alloc(1234) };
   const receipt = "Currently Installed Application: " + want.md5 + " zip file (1,234 bytes)";
@@ -166,6 +181,30 @@ test("independent lab clients contend for the same physical device", () => {
     lease(temp, "device1234")();
   } finally {
     rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("a retained lease is exclusive and retires only after verified restoration", () => {
+  const directory = mkdtempSync(join(tmpdir(), "roku-retained-lease-"));
+  const serial = "demo-ultra-01";
+  const file = join(directory, createHash("sha256").update(serial).digest("hex") + ".lock");
+  const runId = randomUUID();
+  const retain = (pid) =>
+    writeFileSync(file, JSON.stringify({ runId, pid, started: new Date().toISOString() }));
+  try {
+    retain(process.pid);
+    assert.throws(() => recoverLease(directory, serial, runId), /owner is still running/);
+    retain(0x7fffffff);
+    assert.throws(() => recoverLease(directory, serial, randomUUID()), /different device lease/);
+    const close = recoverLease(directory, serial, runId);
+    assert.throws(() => recoverLease(directory, serial, runId), { code: "EEXIST" });
+    close(false);
+    assert.equal(existsSync(file), true);
+    recoverLease(directory, serial, runId)(true);
+    assert.equal(existsSync(file), false);
+    assert.equal(existsSync(file + ".recovering"), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -208,4 +247,65 @@ test("settings persists the opposite value through exit and restores the origina
   for (const initial of ["Compact", "Comfortable"]) await replay(initial, true, true);
   await assert.rejects(replay("Comfortable", false, true), /change-after-cold-launch/);
   await assert.rejects(replay("Compact", true, false), /change-focused/);
+});
+
+test("a batch accepts only the fixtures it installed over the same rollback", () => {
+  const temp = mkdtempSync(join(tmpdir(), "roku-batch-"));
+  try {
+    const path = batchStatePath(temp, "DEVICE1234");
+    assert.equal(readBatchState(path), undefined);
+    const rollback = { sha256: "r".repeat(64) };
+    const fixture = {
+      sha256: "f".repeat(64),
+      md5: "a".repeat(32),
+      bytes: Buffer.alloc(1234),
+      title: "Fixture",
+    };
+    const page = "Currently Installed Application: " + fixture.md5 + " zip file (1,234 bytes)";
+    assert.equal(batchInstalled(readBatchState(path), page, rollback), undefined);
+    recordBatchInstall(path, rollback, fixture);
+    recordBatchInstall(path, rollback, fixture);
+    const state = readBatchState(path);
+    assert.equal(state.installed.length, 1);
+    assert.equal(batchInstalled(state, page, rollback)?.title, "Fixture");
+    // Another rollback starts a new batch, and an unrecorded ZIP is never accepted.
+    assert.equal(batchInstalled(state, page, { sha256: "s".repeat(64) }), undefined);
+    assert.equal(batchInstalled(state, page.replace("1,234", "4,321"), rollback), undefined);
+    recordBatchInstall(path, { sha256: "s".repeat(64) }, fixture);
+    assert.equal(readBatchState(path).rollbackSha256, "s".repeat(64));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("a lab never rests on an instant-resume channel", () => {
+  assert.throws(
+    () => assertRestingChannel({ title: "Another channel", instantResume: true }),
+    /uses instant resume/,
+  );
+  assertRestingChannel({ title: "react-native-roku lab idle", instantResume: false });
+});
+
+test("the runner's own options never reach suite.py", () => {
+  assert.deepEqual(
+    journeyArgs([
+      "--batch",
+      "--rk",
+      "/bin/rk",
+      "--processor",
+      "/bin/tp",
+      "--reboot-before",
+      "--recover-run=x",
+      "--rounds",
+      "600",
+    ]),
+    ["--rk", "/bin/rk", "--processor", "/bin/tp", "--rounds", "600"],
+  );
+});
+
+test("tracing is enabled only for journeys that read the trace", () => {
+  for (const scenario of ["warm", "holdout-timing", "deep-long"])
+    assert.equal(recordsTrace(scenario), true);
+  for (const scenario of ["images", "settings", "settings-storage", "clipping", "catalog", "cold"])
+    assert.equal(recordsTrace(scenario), false);
 });

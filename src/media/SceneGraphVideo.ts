@@ -1,16 +1,44 @@
-import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { notifyMediaObserver } from "./mediaObserver";
+import { warnOnce } from "../host/degrade";
+import {
+  createElement,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { NativeStyle } from "../react-native/styleSheet";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { createVideoSession, type VideoObservation } from "./videoSession";
+import { createDownloadedVideoRanges, type DownloadedVideoRanges } from "./downloadedVideoRanges";
+import { resolveSceneMediaControl, type SceneMediaControl } from "./sceneMediaControl";
 
 export interface SceneVideoSource {
   readonly uri: string;
   readonly format: "hls" | "dash" | "mp4" | "mkv" | "ism";
   readonly headers?: Readonly<Record<string, string>>;
   readonly startPosition?: number;
+  /** Roku trick-play thumbnail indexes by display resolution. */
+  readonly bif?: Readonly<Partial<Record<"sd" | "hd" | "fhd", string>>>;
+}
+/**
+ * The error `SceneGraphVideo` throws for these request headers: a name outside
+ * HTTP's token characters, or a value with a line break. Library adapters
+ * report it as a playback error instead of failing the render.
+ */
+export function videoHeaderError(
+  headers: Readonly<Record<string, string>> | undefined,
+): RokuHostError | undefined {
+  for (const [key, value] of Object.entries(headers ?? {}))
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(String(value)))
+      return new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
+  return undefined;
 }
 export interface SceneGraphVideoRef {
   seek(time: number): void;
@@ -19,6 +47,7 @@ export interface SceneGraphVideoRef {
   stop(): void;
   setMuted(muted: boolean): void;
   getCurrentPosition(): Promise<number>;
+  getDownloadedTimeRanges(): DownloadedVideoRanges | undefined;
 }
 export interface SceneGraphVideoProps {
   readonly source: SceneVideoSource;
@@ -28,24 +57,98 @@ export interface SceneGraphVideoProps {
   readonly repeat?: boolean;
   readonly progressUpdateInterval?: number;
   readonly audioTrack?: string;
+  readonly subtitleTrack?: string;
+  readonly suppressCaptions?: boolean;
+  /** Let the native Video own focus and show its controls in full-screen playback. */
+  readonly nativeControls?: boolean;
   readonly onObservation?: (event: VideoObservation) => void;
+  readonly onBufferingProgress?: (percentage: number) => void;
   readonly onAudioTracks?: (tracks: unknown) => void;
   readonly onCurrentAudioTrack?: (id: unknown) => void;
+  readonly onSubtitleTracks?: (tracks: unknown) => void;
+  readonly onCurrentSubtitleTrack?: (id: unknown) => void;
   readonly onError?: (error: Error) => void;
 }
 
+const HEVC_SYNC_FRAME_CATCHUP_MS = 2_500;
+const bifFields = { sd: "sdBifUrl", hd: "hdBifUrl", fhd: "fhdBifUrl" } as const;
+
 const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoProps>(
   (props, ref) => {
+    const nativeControls = props.nativeControls === true;
     const host = useNativeHost(),
-      element = useElement({ style: props.style }, null);
+      element = useElement({ style: props.style, focusable: nativeControls }, null);
+    const {
+      id,
+      nativeTag,
+      layout: { view },
+    } = element;
+    useLayoutEffect(() => {
+      if (!nativeControls || !view) return;
+      const input = host.input;
+      const previous = input?.focusedID ?? input?.lastFocusedID;
+      let active = true;
+      const remove = input?.register(id, {
+        ...(nativeTag == null ? {} : { tag: nativeTag }),
+        enabled: () => {
+          const placement = host.placement(view.nativeID);
+          return (
+            active &&
+            placement !== undefined &&
+            placement.visible !== false &&
+            placement.modalBlocked !== true &&
+            placement.focusable !== false
+          );
+        },
+        focus() {},
+        pressed() {},
+        activate() {},
+      });
+      // The focused Video handles trick play, Options and instant replay before
+      // unhandled keys bubble up to React Native's focus and Back handlers.
+      host.requestFocus(id, view, () => active, "preferred");
+      return () => {
+        active = false;
+        const restore =
+          previous && previous !== view.nativeID && input?.focusedID === view.nativeID;
+        remove?.();
+        if (restore) host.requestFocus(previous, undefined, () => !input?.focusedID, "preferred");
+      };
+    }, [host, id, nativeTag, nativeControls, view]);
     const latest = useRef(props);
     latest.current = props;
-    const session = useMemo(
-      () => createVideoSession((event) => latest.current.onObservation?.(event)),
-      [],
-    );
+    const observe = useRef<(event: VideoObservation) => void>(undefined);
+    const session = useMemo(() => createVideoSession((event) => observe.current?.(event)), []);
+    const downloaded = useMemo(createDownloadedVideoRanges, []);
     const alive = useRef(false);
     const generation = useRef(0);
+    // Roku's accurate seek can stall MP4 HEVC streams; they use the default
+    // (sync frame) seek once the decoder reports the format. The mode is a
+    // declared field, so a seek command never overrides it.
+    const [hevc, setHevc] = useState(false);
+    const reportedHevc = useRef(false);
+    const seekMode = props.source.format === "mp4" && hevc ? "default" : "accurate";
+    const syncSeek = useRef(false);
+    useLayoutEffect(() => {
+      syncSeek.current = seekMode === "default";
+    });
+    const pauseAfterSeek = useRef<"playing" | "presented" | undefined>(undefined);
+    const pauseDeadline = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const lastControl = useRef<SceneMediaControl | undefined>(undefined);
+    const reportCommandError = (cause: unknown) => {
+      if (latest.current.onError) {
+        notifyMediaObserver(
+          latest.current.onError,
+          cause instanceof Error ? cause : new Error(String(cause)),
+        );
+      } else {
+        warnOnce(
+          "video-control",
+          "C30_VIDEO_CONTROL",
+          "Roku could not apply a video control. Playback may continue in its previous state.",
+        );
+      }
+    };
     const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
       const owner = generation.current;
       // Retirement must reach the native transaction before the OS freezes JS.
@@ -61,30 +164,88 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             host.videoCommand(element.id, fields);
         })
         .catch((error) => {
-          if (alive.current)
-            latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+          if (alive.current && owner === generation.current) reportCommandError(error);
         });
+    };
+    const clearPauseDeadline = () => {
+      clearTimeout(pauseDeadline.current);
+      pauseDeadline.current = undefined;
+    };
+    const submitControl = (control: SceneMediaControl) => {
+      const previous = lastControl.current;
+      clearPauseDeadline();
+      pauseAfterSeek.current = undefined;
+      lastControl.current = control;
+      try {
+        command({ control });
+      } catch (error) {
+        lastControl.current = previous;
+        throw error;
+      }
+    };
+    const restorePauseAfterSeek = () => {
+      try {
+        submitControl("pause");
+      } catch (error) {
+        // The seek resumed playback, so the previous pause is no longer authoritative.
+        lastControl.current = undefined;
+        reportCommandError(error);
+      }
+    };
+    const setPaused = (paused: boolean, preload = false) => {
+      const control = resolveSceneMediaControl({
+        paused,
+        preload,
+        previous: lastControl.current,
+        state: session.snapshot.state,
+      });
+      if (control) submitControl(control);
+    };
+    observe.current = (event) => {
+      // Roku's sync seek may restart playback at an earlier HEVC frame. Allow
+      // a bounded advance to the requested frame before restoring Pause.
+      if (pauseAfterSeek.current && event.kind === "seek") pauseAfterSeek.current = "playing";
+      if (pauseAfterSeek.current && event.snapshot.state === "playing") {
+        if (
+          pauseAfterSeek.current === "playing" &&
+          (event.kind === "state" || event.kind === "seek")
+        )
+          restorePauseAfterSeek();
+        else if (
+          pauseAfterSeek.current === "presented" &&
+          event.kind === "state" &&
+          pauseDeadline.current === undefined
+        )
+          pauseDeadline.current = setTimeout(restorePauseAfterSeek, HEVC_SYNC_FRAME_CATCHUP_MS);
+      }
+      notifyMediaObserver(latest.current.onObservation, event);
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
         session.seek(time);
+        clearPauseDeadline();
+        pauseAfterSeek.current =
+          lastControl.current === "pause" || lastControl.current === "prebuffer"
+            ? syncSeek.current
+              ? "presented"
+              : "playing"
+            : undefined;
         command({ seek: time });
       },
       pause() {
-        command({ control: "pause" });
+        setPaused(true);
       },
       resume() {
-        command({
-          control: session.snapshot.state === "paused" ? "resume" : "play",
-        });
+        setPaused(false);
       },
       stop() {
-        command({ control: "stop" });
+        submitControl("stop");
       },
       setMuted(mute) {
         command({ mute });
       },
       getCurrentPosition: () => session.position(),
+      getDownloadedTimeRanges: () => downloaded.snapshot(),
     }));
     useEffect(() => {
       alive.current = true;
@@ -92,19 +253,15 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       return () => {
         alive.current = false;
         generation.current++;
+        lastControl.current = undefined;
+        pauseAfterSeek.current = undefined;
+        clearPauseDeadline();
         session.retire();
+        downloaded.reset();
       };
-    }, [session]);
+    }, [downloaded, session]);
     useEffect(() => {
-      command({
-        control: props.paused
-          ? session.snapshot.state === "none"
-            ? "prebuffer"
-            : "pause"
-          : session.snapshot.state === "paused"
-            ? "resume"
-            : "play",
-      });
+      setPaused(props.paused === true, true);
     }, [props.paused]);
     const source = props.source;
     if (!/^(https?|pkg):\//.test(source.uri))
@@ -114,35 +271,92 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       (!Number.isFinite(source.startPosition) || source.startPosition < 0)
     )
       throw new RokuHostError("C30_VIDEO_START", "Invalid source start position");
-    const headers = Object.entries(source.headers ?? {}).map(([key, value]) => {
-      if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(value))
-        throw new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
-      return `${key}: ${value}`;
-    });
+    const headerError = videoHeaderError(source.headers);
+    if (headerError) throw headerError;
+    const headers = Object.entries(source.headers ?? {}).map(([key, value]) => `${key}: ${value}`);
+    const thumbnails: Record<string, string> = {};
+    for (const [resolution, field] of Object.entries(bifFields)) {
+      const uri = source.bif?.[resolution as keyof typeof bifFields];
+      if (uri === undefined) continue;
+      if (typeof uri === "string" && /^(?:https?:\/\/|pkg:\/)\S+$/i.test(uri))
+        thumbnails[field] = uri;
+      else warnOnce("video-bif", "C30_VIDEO_BIF", "Ignoring an invalid trick-play thumbnail URI.");
+    }
     return createElement(
       "video",
       {
         fields: {
           ...element.fields,
-          enableUI: false,
-          enableTrickPlay: false,
+          focusable: nativeControls,
+          enableUI: nativeControls,
+          enableTrickPlay: nativeControls,
+          seekMode,
           mute: props.muted ?? false,
           loop: props.repeat ?? false,
-          suppressCaptions: true,
-          subtitleTrack: "",
+          suppressCaptions: props.suppressCaptions ?? !nativeControls,
+          subtitleTrack: props.subtitleTrack ?? "",
           notificationInterval: Math.max(0.1, (props.progressUpdateInterval ?? 250) / 1000),
           ...(props.audioTrack === undefined ? {} : { audioTrack: props.audioTrack }),
         },
         layout: element.layout,
         events: {
-          state: (value) => session.observe("state", value),
+          ...(nativeControls
+            ? {
+                focusedChild: (value: unknown) => {
+                  const placed = view?.nativeID ?? id;
+                  // Roku may focus an internal Video control with no ID.
+                  host.input?.observeFocus(placed, typeof value === "string");
+                },
+              }
+            : {}),
+          state: (value) => {
+            if (value === "stopped" || value === "finished" || value === "error")
+              downloaded.reset();
+            session.observe("state", value);
+          },
+          ...(source.format === "hls" ? { downloadedSegment: downloaded.observe } : {}),
+          ...(props.onBufferingProgress
+            ? {
+                bufferingStatus: (value: unknown) => {
+                  const percentage = (value as { percentage?: unknown } | null)?.percentage;
+                  if (
+                    session.snapshot.state === "buffering" &&
+                    typeof percentage === "number" &&
+                    Number.isInteger(percentage) &&
+                    percentage >= 0 &&
+                    percentage <= 100
+                  )
+                    notifyMediaObserver(latest.current.onBufferingProgress, percentage);
+                },
+              }
+            : {}),
           duration: (value) => session.observe("duration", value),
+          videoFormat: (value) => {
+            const next = value === "hevc";
+            if (next === reportedHevc.current) return;
+            reportedHevc.current = next;
+            // Commit the seek mode before a later seek command can use it.
+            host.runSync(() => setHevc(next));
+          },
           position: (value) => session.observe("position", value),
           positionInfo: (value) => session.observe("positionInfo", value),
           errorCode: (value) => session.observe("errorCode", value),
           errorInfo: (value) => session.observe("errorInfo", value),
-          availableAudioTracks: (value) => latest.current.onAudioTracks?.(value),
-          currentAudioTrack: (value) => latest.current.onCurrentAudioTrack?.(value),
+          availableAudioTracks: (value) => notifyMediaObserver(latest.current.onAudioTracks, value),
+          currentAudioTrack: (value) =>
+            notifyMediaObserver(latest.current.onCurrentAudioTrack, value),
+          ...(props.onSubtitleTracks
+            ? {
+                availableSubtitleTracks: (value: unknown) =>
+                  notifyMediaObserver(latest.current.onSubtitleTracks, value),
+              }
+            : {}),
+          ...(props.onCurrentSubtitleTrack
+            ? {
+                currentSubtitleTrack: (value: unknown) =>
+                  notifyMediaObserver(latest.current.onCurrentSubtitleTrack, value),
+              }
+            : {}),
         },
       } satisfies SceneElementProps,
       createElement("contentNode", {
@@ -152,6 +366,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           streamFormat: source.format,
           httpHeaders: headers,
           ...(source.startPosition === undefined ? {} : { playStart: source.startPosition }),
+          ...thumbnails,
         },
       }),
     );

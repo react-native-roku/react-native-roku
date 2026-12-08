@@ -34,7 +34,10 @@ function sameParameter(
 }
 const owns = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 
-function normalize(href: RouterHref): {
+function normalize(
+  href: RouterHref,
+  keepGroups = false,
+): {
   pathname: string;
   href: string;
   params: RouteParams;
@@ -86,7 +89,7 @@ function normalize(href: RouterHref): {
     "/" +
     pathname
       .split("/")
-      .filter((segment) => segment && !/^\([^/]+\)$/.test(segment))
+      .filter((segment) => segment && (keepGroups || !/^\([^/]+\)$/.test(segment)))
       .join("/");
   if (/\[|\]/.test(pathname))
     throw new RokuHostError("C09_HREF", `Missing route parameters for ${pathname}`);
@@ -108,6 +111,10 @@ function normalize(href: RouterHref): {
     params: Object.freeze(params),
   };
 }
+
+/** An href as its pathname (with `(group)` segments when `keepGroups` is set), its
+ * query parameters and its canonical text. Relative and malformed hrefs throw. */
+export const normalizeHref = normalize;
 
 /** Generic location mechanics. Product routes and availability remain catalog-owned. */
 export class RouterStore {

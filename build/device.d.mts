@@ -9,8 +9,10 @@ export declare function parseDeviceFacts(xml: string): {
   model: string | null;
   modelName: string | null;
   firmware: string | null;
+  firmwareBuild: string | null;
   developerEnabled: string | null;
 };
+export declare function isRokuDeviceHost(host: unknown): host is string;
 export declare function createRokuDeviceClient(options: {
   host: string;
   ecpPort?: number;
@@ -18,11 +20,15 @@ export declare function createRokuDeviceClient(options: {
   timeoutMs?: number;
 }): {
   query(name: string): Promise<string>;
+  /** A remote key (Up, Down, Left, Right, Select, Back, Home, Play, Rev, Fwd, Info, Backspace), or `Lit_` and one character to type into a keyboard dialog. */
   keypress(key: string): Promise<void>;
   launch(): Promise<void>;
   terminate(): Promise<"terminated" | "not-running">;
   appInstalled(expectedName: string): Promise<boolean>;
   screenshot(password: string): Promise<{ data: Buffer; format: string }>;
+  install(archive: Uint8Array, password: string, options?: { timeoutMs?: number }): Promise<string>;
+  installerPage(password: string): Promise<string>;
+  reboot(password: string): Promise<void>;
 };
 export declare function captureRokuDiagnostics(
   host: string,

@@ -1,14 +1,20 @@
+import { notifyMediaObserver } from "./mediaObserver";
 import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
 import { RokuHostError } from "../scene/sceneGraph.types";
+import { SceneGraphSoundEffect } from "./SceneGraphSoundEffect";
 import { createAudioSession, type AudioObservation } from "./audioSession";
+import { resolveSceneMediaControl, type SceneMediaControl } from "./sceneMediaControl";
 export type { AudioObservation, AudioSnapshot, AudioState } from "./audioSession";
+
+const RESUME_PROGRESS_WINDOW_MS = 3_000;
+const RESUME_POSITION_TOLERANCE_SECONDS = 0.25;
 
 export interface SceneAudioSource {
   readonly uri: string;
-  readonly format: "mp3" | "mp4" | "flac" | "hls" | "es.aac-adts";
+  readonly format: "mp3" | "mp4" | "flac" | "hls" | "es.aac-adts" | "wav";
   readonly headers?: Readonly<Record<string, string>>;
 }
 export interface SceneGraphAudioRef {
@@ -31,13 +37,21 @@ export interface SceneGraphAudioProps {
   readonly onError?: (error: Error) => void;
 }
 
-function validateSource(source: SceneAudioSource) {
+export function validateAudioSource(source: SceneAudioSource) {
   if (!/^(https?:\/\/|pkg:\/)[^\s]+$/.test(source.uri))
     throw new RokuHostError("C31_AUDIO_URI", "Audio requires an HTTP or packaged media URI");
-  if (!["mp3", "mp4", "flac", "hls", "es.aac-adts"].includes(source.format))
+  if (!["mp3", "mp4", "flac", "hls", "es.aac-adts", "wav"].includes(source.format))
     throw new RokuHostError(
       "C31_AUDIO_FORMAT",
       "Audio requires an explicit supported stream format",
+    );
+  if (
+    source.format === "wav" &&
+    (!source.uri.startsWith("pkg:/") || Object.keys(source.headers ?? {}).length)
+  )
+    throw new RokuHostError(
+      "C31_AUDIO_URI",
+      "WAV effects require a packaged PCM sound without request headers",
     );
   return Object.entries(source.headers ?? {}).map(([key, value]) => {
     if (
@@ -57,11 +71,16 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
     const latest = useRef(props);
     latest.current = props;
     const session = useMemo(
-      () => createAudioSession((event) => latest.current.onObservation?.(event)),
+      () => createAudioSession((event) => notifyMediaObserver(latest.current.onObservation, event)),
       [],
     );
     const alive = useRef(false),
       generation = useRef(0);
+    const lastControl = useRef<SceneMediaControl | undefined>(undefined);
+    const pausedSeekTarget = useRef<number | undefined>(undefined);
+    const resumeWatch = useRef<
+      { timer: ReturnType<typeof setTimeout>; position: number } | undefined
+    >(undefined);
     const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
       const owner = generation.current;
       if (alive.current && host.active && host.placement(element.id)?.handle.nativeRef) {
@@ -76,25 +95,92 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
         })
         .catch((error) => {
           if (alive.current && owner === generation.current)
-            latest.current.onError?.(error instanceof Error ? error : new Error(String(error)));
+            notifyMediaObserver(
+              latest.current.onError,
+              error instanceof Error ? error : new Error(String(error)),
+            );
         });
+    };
+    const clearResumeWatch = () => {
+      clearTimeout(resumeWatch.current?.timer);
+      resumeWatch.current = undefined;
+    };
+    const watchResume = (position: number) => {
+      const timer = setTimeout(() => {
+        if (resumeWatch.current?.timer !== timer || !alive.current) return;
+        resumeWatch.current = undefined;
+        const sample = session.snapshot;
+        // The firmware can acknowledge Resume while the decoder clock holds.
+        if (
+          sample.state !== "playing" ||
+          sample.position === undefined ||
+          Math.abs(sample.position - position) > RESUME_POSITION_TOLERANCE_SECONDS
+        )
+          return;
+        try {
+          command({ autoplayAfterSeek: true, seek: position });
+        } catch (error) {
+          notifyMediaObserver(
+            latest.current.onError,
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        }
+      }, RESUME_PROGRESS_WINDOW_MS);
+      resumeWatch.current = { timer, position };
+    };
+    const submitControl = (control: SceneMediaControl) => {
+      clearResumeWatch();
+      const previous = lastControl.current;
+      const { state, position } = session.snapshot;
+      lastControl.current = control;
+      try {
+        command({ autoplayAfterSeek: control === "resume" || control === "play", control });
+      } catch (error) {
+        lastControl.current = previous;
+        throw error;
+      }
+      if (control === "resume" || control === "play" || control === "stop") {
+        const target = pausedSeekTarget.current;
+        pausedSeekTarget.current = undefined;
+        if (
+          control === "resume" &&
+          state === "paused" &&
+          position !== undefined &&
+          (target === undefined || Math.abs(position - target) <= RESUME_POSITION_TOLERANCE_SECONDS)
+        )
+          watchResume(position);
+      }
+    };
+    const setPaused = (paused: boolean, preload = false) => {
+      const control = resolveSceneMediaControl({
+        paused,
+        preload,
+        previous: lastControl.current,
+        state: session.snapshot.state,
+      });
+      if (control) submitControl(control);
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
         session.seek(time);
-        command({ seek: time });
+        clearResumeWatch();
+        const paused =
+          lastControl.current === "pause" ||
+          lastControl.current === "prebuffer" ||
+          (lastControl.current === undefined && latest.current.paused === true);
+        if (paused) {
+          command({ pausedSeek: time });
+          pausedSeekTarget.current = time;
+        } else command({ seek: time });
       },
       pause() {
-        command({ autoplayAfterSeek: false, control: "pause" });
+        setPaused(true);
       },
       resume() {
-        command({
-          autoplayAfterSeek: true,
-          control: session.snapshot.state === "paused" ? "resume" : "play",
-        });
+        setPaused(false);
       },
       stop() {
-        command({ autoplayAfterSeek: false, control: "stop" });
+        submitControl("stop");
       },
       setMuted(mute) {
         command({ mute });
@@ -107,22 +193,16 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
       return () => {
         alive.current = false;
         generation.current++;
+        lastControl.current = undefined;
+        pausedSeekTarget.current = undefined;
+        clearResumeWatch();
         session.retire();
       };
     }, [session]);
     useEffect(() => {
-      command({
-        autoplayAfterSeek: !props.paused,
-        control: props.paused
-          ? session.snapshot.state === "none"
-            ? "prebuffer"
-            : "pause"
-          : session.snapshot.state === "paused"
-            ? "resume"
-            : "play",
-      });
+      setPaused(props.paused === true, true);
     }, [props.paused]);
-    const headers = validateSource(props.source);
+    const headers = validateAudioSource(props.source);
     const interval = props.progressUpdateInterval ?? 250;
     if (!Number.isFinite(interval) || interval < 0)
       throw new RokuHostError(
@@ -142,7 +222,20 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
         events: Object.fromEntries(
           ["state", "duration", "position", "audioFormat", "errorCode", "errorMsg"].map((field) => [
             field,
-            (value: unknown) => session.observe(field, value),
+            (value: unknown) => {
+              session.observe(field, value);
+              const watch = resumeWatch.current;
+              const { state, position } = session.snapshot;
+              if (
+                watch &&
+                (state === "finished" ||
+                  state === "stopped" ||
+                  state === "error" ||
+                  (position !== undefined &&
+                    Math.abs(position - watch.position) > RESUME_POSITION_TOLERANCE_SECONDS))
+              )
+                clearResumeWatch();
+            },
           ]),
         ),
       } satisfies SceneElementProps,
@@ -155,7 +248,14 @@ const MountedSceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioPro
 );
 
 /** Nonvisual resource. Source replacement retires the old decoder and its listeners. */
-export const SceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioProps>((props, ref) =>
-  createElement(MountedSceneGraphAudio, { ...props, ref, key: JSON.stringify(props.source) }),
+export const SceneGraphAudio = forwardRef<SceneGraphAudioRef, SceneGraphAudioProps>(
+  (props, ref) => {
+    const options = { ...props, ref, key: JSON.stringify(props.source) };
+    if (props.source.format === "wav") {
+      validateAudioSource(props.source);
+      return createElement(SceneGraphSoundEffect, options);
+    }
+    return createElement(MountedSceneGraphAudio, options);
+  },
 );
 SceneGraphAudio.displayName = "RokuSceneGraphAudio";

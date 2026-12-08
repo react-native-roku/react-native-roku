@@ -1,0 +1,36 @@
+{
+  "sha256": "28425bed00268a2d59fd9f10c73d686f9285c533592ffe8ecae50c1ef0f06dff",
+  "steps": ["results"],
+  "timings": {
+    "results": 18
+  },
+  "checks": {
+    "async-storage": "PASS round trip",
+    "netinfo": "PASS ethernet",
+    "device-info": "PASS Ultra",
+    "localize": "PASS en-US US/Eastern",
+    "expo-crypto": "PASS uuid",
+    "expo-secure-store": "PASS round trip",
+    "expo-device": "PASS Ultra",
+    "expo-application": "PASS React Native Roku Hello",
+    "expo-localization": "PASS en",
+    "expo-constants": "PASS 0.1.0",
+    "expo-asset": "PASS png",
+    "expo-keep-awake": "PASS not available",
+    "expo-web-browser": "PASS rejects",
+    "safe-area": "PASS 0,0,0,0",
+    "fast-image": "PASS loaded",
+    "reanimated": "PASS 854 ms",
+    "worklets": "PASS scheduleOnRN",
+    "expo": "PASS useEvent",
+    "expo-image": "PASS loaded",
+    "d11-fast-image": "PASS loaded",
+    "expo-font": "PASS useFonts",
+    "expo-splash-screen": "PASS held",
+    "flash-list": "PASS onLoad",
+    "svg": "PASS circle drawn",
+    "linear-gradient": "PASS top to bottom",
+    "expo-linear-gradient": "PASS top to bottom"
+  },
+  "passed": true
+}

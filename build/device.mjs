@@ -31,33 +31,57 @@ export function parseDeviceFacts(xml) {
     model: xmlText(xml, "model-number"),
     modelName: xmlText(xml, "model-name"),
     firmware: xmlText(xml, "software-version"),
+    firmwareBuild: xmlText(xml, "software-build"),
     developerEnabled: xmlText(xml, "developer-enabled"),
   };
 }
+/** Whether a value is an IPv4 address or hostname with no URL, credentials, path or port. */
+export const isRokuDeviceHost = (host) =>
+  typeof host === "string" &&
+  /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) &&
+  !host.includes("..");
+/** True for a request that failed because the device closed the connection. */
+function closedConnection(error) {
+  const cause = error?.cause;
+  return (
+    error?.name === "TypeError" &&
+    (cause?.code === "UND_ERR_SOCKET" ||
+      cause?.code === "ECONNRESET" ||
+      /other side closed/i.test(String(cause?.message)))
+  );
+}
+
 export function createRokuDeviceClient({
   host,
   ecpPort = 8060,
   installerPort = 80,
   timeoutMs = 5000,
 }) {
-  if (
-    typeof host !== "string" ||
-    !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) ||
-    host.includes("..")
-  )
+  if (!isRokuDeviceHost(host))
     throw Error(
       "Choose a device IPv4 address or hostname without a URL, credentials, path or port",
     );
   const origin = `http://${host}:${ecpPort}`,
     installer = `http://${host}:${installerPort}`;
   const request = async (path, { method = "GET", headers, body, base = origin } = {}) => {
-    const result = await fetch(new URL(path, base), {
-      method,
-      headers,
-      body,
-      redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    const send = () =>
+      fetch(new URL(path, base), {
+        method,
+        headers,
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    let result;
+    try {
+      result = await send();
+    } catch (error) {
+      // The Roku closes idle keep-alive connections; a query sent on one fails
+      // with "other side closed" before the device saw it. Ask once more. A
+      // POST is not repeated, since the device may have acted on it.
+      if (method !== "GET" || !closedConnection(error)) throw error;
+      result = await send();
+    }
     if (!result.ok) throw Error(`Roku ${method} ${path} returned ${result.status}`);
     return result;
   };
@@ -67,6 +91,12 @@ export function createRokuDeviceClient({
     return (await request("/query/" + name)).text();
   };
   const keypress = async (key) => {
+    // Typing into a keyboard dialog: one printable character per literal key.
+    const literal = /^Lit_(.)$/su.exec(key)?.[1];
+    if (literal !== undefined && !/\p{C}/u.test(literal)) {
+      await request("/keypress/Lit_" + encodeURIComponent(literal), { method: "POST" });
+      return;
+    }
     if (
       ![
         "Up",
@@ -80,21 +110,22 @@ export function createRokuDeviceClient({
         "Rev",
         "Fwd",
         "Info",
+        "Backspace",
       ].includes(key)
     )
       throw Error("Unsupported qualification key");
     await request("/keypress/" + key, { method: "POST" });
   };
-  async function digest(path, options, password) {
+  async function digest(path, options, password, timeout = timeoutMs) {
     const url = new URL(path, installer);
     const challenge = await fetch(url, {
       ...options,
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeout),
     });
     if (challenge.ok) return challenge;
     if (challenge.status !== 401)
-      throw Error(`Developer screenshot endpoint returned ${challenge.status}`);
+      throw Error(`Developer installer ${path} returned ${challenge.status}`);
     const header = challenge.headers.get("www-authenticate") ?? "";
     const fields = Object.fromEntries(
       [...header.matchAll(/([a-z]+)=(?:"([^"]*)"|([^, ]+))/gi)].map((match) => [
@@ -148,15 +179,52 @@ export function createRokuDeviceClient({
       ...options,
       headers: { ...options.headers, Authorization: authorization },
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!result.ok)
-      throw Error(`Developer screenshot authentication/request failed (${result.status})`);
+      throw Error(`Developer installer ${path} authentication/request failed (${result.status})`);
     return result;
   }
+  const requirePassword = (password, action) => {
+    if (!password) throw Error(`Set ROKU_DEV_PASSWORD in the environment to ${action}`);
+  };
+  /** Sideload a channel ZIP through the developer installer and return its HTML reply. */
+  async function install(archive, password, { timeoutMs: uploadTimeoutMs = 120000 } = {}) {
+    requirePassword(password, "sideload a channel");
+    const form = new FormData();
+    form.append("mysubmit", "Install");
+    form.append("archive", new Blob([archive], { type: "application/zip" }), "channel.zip");
+    form.append("passwd", "");
+    const html = await (
+      await digest("/plugin_install", { method: "POST", body: form }, password, uploadTimeoutMs)
+    ).text();
+    const failure = /Install Failure[^<]*/i.exec(html);
+    if (failure) throw Error(`Developer installer refused the channel: ${failure[0].trim()}`);
+    return html;
+  }
+  /** Read the developer installer page, which names the installed ZIP's MD5 and size. */
+  async function installerPage(password) {
+    requirePassword(password, "read the developer installer");
+    return (await digest("/plugin_install", {}, password)).text();
+  }
+  /**
+   * Ask the device to restart through the developer installer's system-update
+   * route (the route `rk device reboot` uses; Roku OS 15.0.4 or later). The
+   * device may drop the connection as it goes down, so a lost reply is not an
+   * error: callers confirm the restart by watching the device.
+   */
+  async function reboot(password) {
+    requirePassword(password, "restart the device");
+    const form = new FormData();
+    form.append("mysubmit", "Reboot");
+    try {
+      await digest("/plugin_swup", { method: "POST", body: form }, password);
+    } catch (error) {
+      if (/^Developer installer/.test(error?.message ?? "")) throw error;
+    }
+  }
   async function screenshot(password) {
-    if (!password)
-      throw Error("Set ROKU_DEV_PASSWORD in the environment to collect a developer screenshot");
+    requirePassword(password, "collect a developer screenshot");
     const form = new FormData();
     form.append("mysubmit", "Screenshot");
     form.append("archive", "");
@@ -182,6 +250,9 @@ export function createRokuDeviceClient({
     query,
     keypress,
     screenshot,
+    install,
+    installerPage,
+    reboot,
     launch: async () => {
       await request("/launch/dev", { method: "POST" });
     },

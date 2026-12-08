@@ -1,0 +1,25 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "explore": {
+      "description": "Move right from the first spatial control and left to the same control.",
+      "start": {
+        "pattern": "^(?!roku-error)."
+      },
+      "steps": [
+        {
+          "key": "Right",
+          "expect": {
+            "relative": "changed"
+          }
+        },
+        {
+          "key": "Left",
+          "expect": {
+            "relative": "start"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const bridge = vi.hoisted(() => ({
   fields: new Map<string, unknown>(),
   fail: false,
+  failReply: false,
   calls: [] as { field: string; value: unknown; previous: unknown }[],
 }));
 vi.mock("@roku-sdk/common/transaction", () => ({ transactionManager: { startTransaction() {} } }));
@@ -11,6 +13,7 @@ vi.mock("@roku-sdk/solid", () => ({
     setProperty(_node: unknown, field: string, value: unknown, previous?: unknown) {
       bridge.calls.push({ field, value, previous });
       if (bridge.fail && field === "textEntryRequest") throw Error("native transport failed");
+      if (bridge.failReply && field === "textEntryReply") throw Error("native reply clear failed");
       bridge.fields.set(field, value);
     },
   },
@@ -33,6 +36,7 @@ const caret = (id: number, text: string, prefix: string, sequence: number, revis
 afterEach(() => {
   bridge.fields.clear();
   bridge.fail = false;
+  bridge.failReply = false;
   bridge.calls.length = 0;
   vi.useRealTimers();
 });
@@ -485,6 +489,40 @@ it("retires throwing caret subscribers and isolates their observation objects", 
     expect(await session.closed).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   } finally {
+    port.dispose();
+  }
+});
+
+const warnings = developmentWarnings();
+
+it("retires a session without publishing its draft when native reply clear fails", async () => {
+  vi.useFakeTimers();
+  const port = new SdkTextEntry({} as DomNode);
+  try {
+    const session = port.open({ ...request, secure: true });
+    const onDraft = vi.fn();
+    session.subscribeText!(onDraft);
+    const reply = replyPort();
+    bridge.failReply = true;
+    expect(() => reply(draft(1, "synthetic draft", 1))).not.toThrow();
+    expect(onDraft).not.toHaveBeenCalled();
+    await expect(session.result).resolves.toBeNull();
+    await expect(session.closed).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(JSON.parse(String(bridge.fields.get("textEntryRequest")))).toEqual({
+      version: 2,
+      id: 1,
+      close: true,
+    });
+    expect(() => port.open(request)).toThrow("unavailable");
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(1);
+    bridge.failReply = false;
+    reply(packet(1, "stale", true));
+    const next = port.open(request);
+    reply(packet(2, "accepted", true));
+    await expect(next.result).resolves.toBe("accepted");
+  } finally {
+    bridge.failReply = false;
     port.dispose();
   }
 });
