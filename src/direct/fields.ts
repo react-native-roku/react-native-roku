@@ -1,3 +1,4 @@
+import { snapDisplayTextOrigin } from "../react-native/root/displayGeometry";
 import { InlineLines } from "./inlineLines";
 import { layoutInlineParagraph } from "../layout/inlineParagraph";
 import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
@@ -6,12 +7,17 @@ import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts, SharedFont } from "./fonts";
 import { warnOnce } from "../host/degrade";
 import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
-import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
+import {
+  isMaterialSymbol,
+  labelText,
+  nativeNodeFields,
+  sharesCenteredSymbolRow,
+} from "../layout/nativeNodeFields";
 import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { PaintResources } from "./compactPaint";
 import { surfaceFields } from "./surfaces";
-import { setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
+import { paintedTextParent, setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
@@ -299,6 +305,15 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       geometry.width = Math.ceil(wrapWidth * textDisplay.density);
     }
   }
+  if (
+    node.scene.displayResolution &&
+    node.type === "label" &&
+    (isMaterialSymbol(node) ||
+      (Number(geometry.lineSpacing) > 0 &&
+        geometry.numLines === 1 &&
+        sharesCenteredSymbolRow(node.labelView ?? node)))
+  )
+    snapDisplayTextOrigin(paintedTextParent(node), node.scene.displayResolution, geometry);
   if (node.richText && node.type === "inlineText")
     node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))

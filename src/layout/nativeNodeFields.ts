@@ -111,13 +111,22 @@ function drawingStyleKeys(text: TextMetricProvider) {
   };
 }
 
+function usesPackagedMonospace(
+  runs: readonly { readonly style: LayoutStyle }[],
+  text: TextMetricProvider,
+) {
+  return (
+    text.hasFont?.("monospace") === true && runs.some((run) => run.style.fontFamily === "monospace")
+  );
+}
+
 export interface MeasuredLabel {
   readonly width: number | undefined;
   readonly lineHeight: number;
   readonly layout: TextLayout;
 }
 
-function isMaterialSymbol(node: SceneTreeElement) {
+export function isMaterialSymbol(node: SceneTreeElement) {
   return (
     node.type === "label" &&
     String((node.props.layout?.style as LayoutStyle | undefined)?.fontFamily).startsWith(
@@ -126,7 +135,7 @@ function isMaterialSymbol(node: SceneTreeElement) {
   );
 }
 
-function sharesCenteredSymbolRow(node: SceneTreeElement) {
+export function sharesCenteredSymbolRow(node: SceneTreeElement) {
   const row = node.parent;
   const rowStyle = row?.props.layout?.style as LayoutStyle | undefined;
   return (
@@ -283,7 +292,8 @@ export function nativeInlineTextLines(
     keys.styleOf(run.style);
   }
   const align = String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left"));
-  return layout.lines.map((line) => {
+  return layout.lines.flatMap((line) => {
+    const standaloneRuns = line.runs.length > 1 && usesPackagedMonospace(line.runs, text);
     const label = mixedLabelFields(
       line.runs,
       runs[0]?.style ?? style,
@@ -296,7 +306,7 @@ export function nativeInlineTextLines(
     // Split extra leading above and below a single styled run. Leave mixed
     // fonts and compressed lines on their existing native baseline.
     const leading = line.runs.length === 1 ? Math.max(0, line.height - label.fontHeight) : 0;
-    return {
+    const fields = {
       translation: [0 - label.shift, line.y + leading / 2],
       width: label.width,
       height: line.paintHeight,
@@ -309,6 +319,56 @@ export function nativeInlineTextLines(
       horizAlign: align,
       vertAlign: "top",
     };
+    if (!standaloneRuns) return [fields];
+
+    // SceneGraph can use the right text but collapse the gap where a styled
+    // run begins with a space. Lay out each run at its measured origin so the
+    // whitespace remains part of the advance regardless of native trimming.
+    const density = text.displayScale ?? 1;
+    const measured = line.runs.map((run) => {
+      const metrics = text.metrics(run.style);
+      const advance = metrics.labelWidth ?? metrics.width;
+      const leading = run.text.match(/^ +/)?.[0] ?? "";
+      const trailing = run.text.match(/ +$/)?.[0] ?? "";
+      return {
+        run,
+        advance: advance(run.text),
+        leading: advance(leading),
+        trailing: advance(trailing),
+        // Reserve one full code column and a clear pixel for the ink edge.
+        codeGap:
+          run.style.fontFamily === "monospace"
+            ? (Math.ceil(advance(" ") * density) + 1) / density
+            : 0,
+        value: run.text.replace(/^ +| +$/g, ""),
+      };
+    });
+    const padding = measured.map((run, index) => {
+      const previous = measured[index - 1];
+      const gap = previous ? previous.trailing + run.leading : 0;
+      return gap > 0 ? Math.max(0, Math.max(previous.codeGap, run.codeGap) - gap) : 0;
+    });
+    const lineWidth = measured.reduce((sum, run, index) => sum + run.advance + padding[index], 0);
+    const free = Math.max(0, rect.width - lineWidth);
+    let x = align === "center" ? free / 2 : align === "right" ? free : 0;
+    const snap = (value: number) => Math.round(value * density) / density;
+    return measured.flatMap(({ run, advance, leading, value }, index) => {
+      x += padding[index];
+      const left = snap(x + leading);
+      x += advance;
+      if (!value || left >= label.width) return [];
+      const key = keys.keyOf(run.style);
+      return [
+        {
+          ...fields,
+          translation: [left, snap(line.y)],
+          width: label.width - left,
+          text: `<${key}>${escapeMarkup(value)}</${key}>`,
+          drawingStyles: { [key]: label.drawingStyles[key], default: label.drawingStyles.default },
+          horizAlign: "left",
+        },
+      ];
+    });
   });
 }
 

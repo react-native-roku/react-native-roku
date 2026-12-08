@@ -207,6 +207,7 @@ export class DirectScene {
       ? node.displayTextMetrics
       : (node.displayTextMetrics = Object.assign(displayText(this.fonts, density), {
           fontAsset: this.inlineMetrics().fontAsset,
+          hasFont: this.inlineMetrics().hasFont,
         }));
   }
 
@@ -217,7 +218,9 @@ export class DirectScene {
     return (this.runMetrics ??= {
       prepare: this.fonts.prepare,
       metrics: this.text.metrics.bind(this.text),
+      displayScale: this.display?.density ?? source.displayScale,
       fontSize: this.display?.fontSize ?? source.fontSize?.bind(source),
+      hasFont: source.hasFont?.bind(source),
       fontAsset(style) {
         try {
           const uri = source.fontAsset?.(style);

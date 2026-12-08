@@ -10,17 +10,22 @@ export function displayText(text: TextMetricProvider, density: number) {
   const deviceStyle = (style: LayoutStyle) => ({ ...style, fontSize: fontSize(style) });
   return {
     density,
+    displayScale: density,
     fontSize,
     prepare: (style) => text.prepare(deviceStyle(style)),
     font: text.font && ((style) => text.font!(deviceStyle(style))),
     nativeLabelFont: text.nativeLabelFont && ((style) => text.nativeLabelFont!(deviceStyle(style))),
     fontFamily: text.fontFamily?.bind(text),
     fontAsset: text.fontAsset?.bind(text),
+    hasFont: text.hasFont?.bind(text),
     metrics(style) {
       const metrics = text.metrics(deviceStyle(style));
       return {
         lineHeight: metrics.lineHeight / density,
         width: (value) => metrics.width(value) / density,
+        ...(metrics.labelWidth && {
+          labelWidth: (value: string) => metrics.labelWidth!(value) / density,
+        }),
       };
     },
   } satisfies TextMetricProvider & { density: number; fontSize(style: LayoutStyle): number };
