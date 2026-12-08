@@ -69,6 +69,15 @@ export function sceneTransform(value: unknown, rect: LayoutRect, origin?: unknow
         continue;
       }
     } else if (
+      (key === "translateX" || key === "translateY") &&
+      typeof operand === "string" &&
+      /^-?(?:\d+(?:\.\d+)?|\.\d+)%$/.test(operand) &&
+      Number.isFinite(Number.parseFloat(operand))
+    ) {
+      const fraction = Number.parseFloat(operand) / 100;
+      if (key === "translateX") nx = rect.width * fraction;
+      else ny = rect.height * fraction;
+    } else if (
       (key === "rotate" || key === "rotateZ") &&
       typeof operand === "string" &&
       /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:deg|rad)$/.test(operand)

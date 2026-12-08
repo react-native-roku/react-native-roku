@@ -428,6 +428,20 @@ describe("SceneGraph JS animation execution", () => {
     expect(completions).toEqual([[false, 0]]);
     expect(clock.callbacks.size).toBe(0);
   });
+  it("interpolates between percentage translation and a unitless zero", () => {
+    const clock = new Clock();
+    const translation = makeMutable<number | string>("-25%", clock);
+    translation.value = withTiming(0, { duration: 100, easing: Easing.linear });
+    clock.advance(50);
+    expect(translation.value).toBe("-12.5%");
+    clock.advance(100);
+    expect(translation.value).toBe(0);
+    translation.value = withTiming("-25%", { duration: 100, easing: Easing.linear });
+    clock.advance(150);
+    expect(translation.value).toBe("-12.5%");
+    clock.advance(200);
+    expect(translation.value).toBe("-25%");
+  });
   it("interpolates compatible dimensions and RGBA colors and preserves explicit extrapolation", () => {
     const clock = new Clock(),
       dimension = makeMutable("0%", clock),

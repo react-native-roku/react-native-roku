@@ -75,3 +75,10 @@ it("composes a translated child beneath rotated or scaled ancestors and preserve
   const translated = sceneWorld(identityAffine, { translation: [0.1, -2.25] });
   expect(affineBounds(translated, 3.5, 4)).toEqual({ x: 0.1, y: -2.25, width: 3.5, height: 4 });
 });
+
+it("resolves percentage translation against the measured size of each axis", () => {
+  const card = { x: 30, y: 40, width: 120, height: 80 };
+  expect(
+    sceneTransform([{ translateX: "12.5%" }, { translateY: "-25%" }], card).translation,
+  ).toEqual([45, 20]);
+});
