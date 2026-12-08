@@ -1,4 +1,4 @@
-import { warnOnce } from "../host/degrade";
+import { formatEnglishDate } from "./dateEnglish";
 
 const methods = {
   toLocaleDateString: "date",
@@ -48,46 +48,6 @@ function hasDateMethod(method: Method): boolean {
 
 const observers = new Set<() => string | null | undefined>();
 let restore: (() => void) | undefined;
-let english: typeof import("./intlEnglishFormat") | undefined;
-let configuredZone: string | undefined;
-
-function prepareFormatter() {
-  if (typeof globalThis.Intl?.DateTimeFormat !== "function") {
-    // FormatJS also installs Date wrappers. Keep the host's leased methods so
-    // the VM's original descriptors can still be restored when the host retires.
-    const previous = methodNames.map((name) =>
-      Object.getOwnPropertyDescriptor(Date.prototype, name),
-    );
-    try {
-      english = require("./intlEnglishFormat") as typeof import("./intlEnglishFormat");
-      english.installEnglishDateAndNumberFormats();
-    } finally {
-      methodNames.forEach((name, index) => {
-        const descriptor = previous[index];
-        if (descriptor) Object.defineProperty(Date.prototype, name, descriptor);
-        else Reflect.deleteProperty(Date.prototype, name);
-      });
-    }
-  }
-  if (english) {
-    let zone: string | null | undefined;
-    for (const observe of observers) zone = observe();
-    if (zone && zone !== configuredZone) {
-      configuredZone = zone;
-      try {
-        english.configureIntlTimeZone(zone);
-      } catch {
-        warnOnce(
-          "date-locale-zone",
-          "C23_TIME_ZONE",
-          "The Roku time zone is unavailable for locale date formatting.",
-        );
-      }
-    }
-  }
-  return Intl.DateTimeFormat;
-}
-
 /** Keep working VM methods. Fill Roku's locale Date stubs when an app uses them. */
 export function installRokuDateFormatting(observeZone: () => string | null | undefined) {
   if (!restore) {
@@ -103,8 +63,11 @@ export function installRokuDateFormatting(observeZone: () => string | null | und
         const value = Date.prototype.getTime.call(this);
         if (!Number.isFinite(value)) return "Invalid Date";
         const settings = formatOptions(methods[method], options);
-        const Formatter = prepareFormatter();
-        return new Formatter(locales, settings).format(value);
+        const Formatter = globalThis.Intl?.DateTimeFormat;
+        if (typeof Formatter === "function") return new Formatter(locales, settings).format(value);
+        let zone: string | null | undefined;
+        for (const observe of observers) zone = observe();
+        return formatEnglishDate(new Date(value), locales, settings, zone);
       };
       Object.defineProperty(Date.prototype, method, {
         value: format,
