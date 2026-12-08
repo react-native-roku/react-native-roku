@@ -1018,6 +1018,7 @@ export async function prepareRokuProject(
       ...(engine === "planned" ? [plannedEngineWarning] : []),
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
+      ...images.assetWarnings(usedImageSources),
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
