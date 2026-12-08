@@ -484,6 +484,7 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
         const rounding =
           total > width &&
           width > 0 &&
+          this.inlineFaces?.source.hasFont?.("monospace") &&
           total - width <= runs.reduce((count, run) => count + Array.from(run.text).length, 0) / 2;
         const lineWidth = rounding ? total : width;
         if (rounding) ctx.scale(width / total, 1);

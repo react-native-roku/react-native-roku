@@ -4,7 +4,7 @@ import { FontResources } from "../layout/FontResources";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { CanvasSceneGraph, createCanvasTextRaster, type CanvasFactory } from "./CanvasSceneGraph";
 
-it("paints every character when a native styled line only differs by advance rounding", () => {
+it("paints every character when a configured monospace face only differs by advance rounding", () => {
   const context = {
     save() {},
     restore() {},
@@ -42,6 +42,17 @@ it("paints every character when a native styled line only differs by advance rou
     });
     scene.set(line, "height", 24);
     scene.set(line, "width", 148);
+    scene.draw();
+    expect(context.fillText.mock.lastCall?.[0]).toMatch(/…$/);
+    const metrics = () => ({
+      lineHeight: 24,
+      width: (text: string) => context.measureText(text).width,
+    });
+    scene.bindDrawingFontEngine(
+      { prepare() {}, hasFont: (family) => family === "monospace", metrics },
+      { async ready() {}, metrics },
+      { monospace: "/font.ttf" },
+    );
     scene.draw();
     expect(context.fillText).toHaveBeenLastCalledWith(text, 0, 0);
     scene.set(line, "width", 108);
