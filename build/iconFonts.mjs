@@ -23,6 +23,8 @@ const create =
   /createIconSet[\w$.]*\)?\s*\(\s*[\w$.]+\s*,\s*(["'])([^"']+)\1\s*,\s*(?:(["'])([^"']+\.(?:ttf|otf))\3|([\w$]+))/g;
 const importOf =
   /(?:import\s+([\w$]+)\s+from|(?:const|var|let)\s+([\w$]+)\s*=\s*require\()\s*(["'])([^"']+\.(?:ttf|otf))\3/g;
+const materialSymbolFace =
+  /[/\\]node_modules[/\\]@expo-google-fonts[/\\]material-symbols[/\\][^/\\]+[/\\](MaterialSymbols_\w+)\.ttf$/;
 
 function fontAwesomeFaces(source, file, packageDirectory) {
   const set = /^FontAwesome([56])(Pro)?$/.exec(basename(file, extname(file)));
@@ -115,6 +117,11 @@ export function iconSetNamesImported(source) {
 export function iconFontAssets(bundledFiles, { only } = {}) {
   const assets = {};
   for (const file of bundledFiles) {
+    const symbol = materialSymbolFace.exec(file);
+    if (symbol && existsSync(file)) {
+      assets[symbol[1]] ??= file;
+      continue;
+    }
     if (!/\.[cm]?jsx?$/.test(file)) continue;
     const packageDirectory = iconPackageOf(file);
     if (!packageDirectory) continue;
