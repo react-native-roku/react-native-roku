@@ -11,7 +11,7 @@ const methodNames = Object.keys(methods) as Method[];
 const dateFields = ["weekday", "year", "month", "day"] as const;
 const timeFields = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"] as const;
 
-function formatOptions(kind: Kind, options?: Intl.DateTimeFormatOptions) {
+export function dateLocaleOptions(kind: Kind, options?: Intl.DateTimeFormatOptions) {
   if (options === null) throw new TypeError("Date formatting options must not be null");
   const result = Object.create(
     options === undefined ? null : Object(options),
@@ -63,7 +63,7 @@ export function installRokuDateFormatting(observeZone: () => string | null | und
       ) {
         const value = Date.prototype.getTime.call(this);
         if (!Number.isFinite(value)) return "Invalid Date";
-        const settings = formatOptions(methods[method], options);
+        const settings = dateLocaleOptions(methods[method], options);
         const Formatter = globalThis.Intl?.DateTimeFormat;
         if (typeof Formatter === "function") return new Formatter(locales, settings).format(value);
         let zone: string | null | undefined;

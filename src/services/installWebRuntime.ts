@@ -13,6 +13,7 @@ import {
   createPortableFetch,
   type WebTransport,
 } from "./webRuntime";
+import { createPortableIntl } from "./portableIntl";
 export { createPortableFetch } from "./webRuntime";
 export type { WebTransport, WebRequest, WebResponse, WebRedirectMode } from "./webRuntime";
 
@@ -45,6 +46,7 @@ function setGlobal(target: Record<string, unknown>, key: string, descriptor: Pro
 export function installWebRuntime(
   transport?: WebTransport,
   target: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
+  timeZone?: string | null,
 ): () => void {
   const releaseLanguage = installLanguageRuntime();
   const values: Record<string, unknown> = {
@@ -57,6 +59,10 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  const currentIntl = Object.getOwnPropertyDescriptor(target, "Intl")?.value;
+  const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
+  if (target.Intl == null || (leasedIntl !== undefined && currentIntl === leasedIntl))
+    values.Intl = createPortableIntl(timeZone);
   if (
     typeof target.structuredClone !== "function" ||
     target.structuredClone === portableStructuredClone

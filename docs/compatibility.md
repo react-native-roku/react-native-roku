@@ -282,6 +282,11 @@ named time-zone data, or install Intl with the locales your app needs.
 
 ## Optional Intl bootstrap
 
+A portable application on firmware without an `Intl` namespace can use the
+compact US English `Intl.DateTimeFormat` before its first render. It uses the
+same calendar formatter as the Date locale methods, supports `format` and
+`resolvedOptions`, and reports the observed device zone when available.
+
 `react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
 It includes English number and calendar data, collation data and the golden
 time-zone set. Import this profile before application formatting and

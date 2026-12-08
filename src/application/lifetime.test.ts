@@ -161,6 +161,33 @@ it("retries failed web cleanup without repeating successful releases", () => {
   }
 });
 
+it("makes a portable date formatter available before application import", async () => {
+  const zone = "America/New_York";
+  const { context } = fixture(new NativeSystemState({ appState: "active", timeZone: zone }));
+  vi.stubGlobal("Intl", undefined);
+  try {
+    const app = mountApplication(context, {
+      createContent() {
+        const date = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+        const dateWithYear = new Intl.DateTimeFormat(undefined, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+        expect(dateWithYear.format(new Date(Date.UTC(2026, 11, 8, 12)))).toBe("Dec 8, 2026");
+        expect(date.resolvedOptions().timeZone).toBe(zone);
+        expect(Intl.DateTimeFormat().resolvedOptions().locale).toBe("en-US");
+        return { element: createElement(Text, {}, "Ready") };
+      },
+    });
+    await app.dispose();
+    expect(globalThis.Intl).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("mounts lazy content after setup, dispatches observed input and publishes system state", async () => {
   const f = fixture(),
     pressed = vi.fn(),

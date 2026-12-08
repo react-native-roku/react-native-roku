@@ -170,7 +170,11 @@ export function mountApplication<Content extends RokuApplicationContent>(
     root = createNativeRoot(context.scene, { ...context, system, input, onError });
     if (options.webRuntime !== "host") {
       ownedWeb = options.createWebTransport?.(context);
-      releaseWeb = installWebRuntime(ownedWeb?.transport ?? context.webTransport);
+      releaseWeb = installWebRuntime(
+        ownedWeb?.transport ?? context.webTransport,
+        undefined,
+        system.getSnapshot().timeZone,
+      );
       if (context.services) {
         try {
           // These globals are process-scoped like the explicit random-values alias.
