@@ -176,6 +176,32 @@ test("SDK-loaded dependencies receive the channel build profile without a proces
     );
   }
 });
+test("only explicit color defaults supply an appearance to the SDK", async (t) => {
+  const root = temporaryRoot(t, "roku-appearance-default-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const { build } = await import("esbuild");
+  const { runInNewContext } = await import("node:vm");
+  for (const colorDefaults of [undefined, "dark", "light"]) {
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ name: "App", entry: "App.tsx", colorDefaults }),
+    );
+    const stage = createRokuSdkConfiguration(root).pipeline.build;
+    const compiler = stage.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:script-scope",
+    );
+    const result = await build({
+      stdin: { contents: "globalThis.appearance = __RNR_APPEARANCE_DEFAULT__;" },
+      format: "iife",
+      write: false,
+      plugins: [compiler.plugin],
+    });
+    assert.equal(
+      runInNewContext(result.outputFiles[0].text + "\nappearance"),
+      colorDefaults ?? null,
+    );
+  }
+});
 test("color defaults set the SDK scene, splash, and unset text colors as a pair", async (t) => {
   const root = temporaryRoot(t, "roku-color-defaults-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");

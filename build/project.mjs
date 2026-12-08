@@ -120,14 +120,16 @@ function runtimeBuildOptions(config) {
       },
     }),
     ...performanceOptions(config),
+    ...(config.appearanceDefault && { appearanceDefault: config.appearanceDefault }),
     ...(codes.length ? { strictFallbackCodes: [...new Set(codes)].sort() } : {}),
   };
 }
 
 function runtimeDefines(config) {
-  const { strictFallbackCodes, text } = runtimeBuildOptions(config);
+  const { strictFallbackCodes, text, appearanceDefault } = runtimeBuildOptions(config);
   return {
     ...performanceDefines(config),
+    __RNR_APPEARANCE_DEFAULT__: JSON.stringify(appearanceDefault ?? null),
     __RNR_NATIVE_TEXT__: JSON.stringify(config.text?.fidelity === "native"),
     __RNR_EXACT_TEXT_FACES__: JSON.stringify(text?.exactFaces ?? false),
     __RNR_STRICT_FALLBACK_CODES__: JSON.stringify(strictFallbackCodes ?? false),
@@ -509,6 +511,8 @@ export function readRokuConfig(root = process.cwd()) {
     fonts,
     viewport,
     colorDefaults,
+    // Legacy projects have a renderer palette before opting in to app appearance.
+    appearanceDefault: value.colorDefaults,
     background,
     channelArtwork: channelArtwork(value, path),
     version: resolveChannelVersion(root, value.version, path),
