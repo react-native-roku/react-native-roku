@@ -1084,7 +1084,11 @@ function FlatListWindow<T>(
     ...scrollable,
     ref: scroll,
     style: props.style,
-    contentContainerStyle: props.contentContainerStyle,
+    // Keep virtualized rows sized by their cells unless the list asks to stretch.
+    contentContainerStyle:
+      horizontal && !props.renderScrollComponent
+        ? { alignSelf: "flex-start", ...style }
+        : props.contentContainerStyle,
     focusable: props.focusable,
     testID: props.testID,
     nativeID: props.nativeID,
