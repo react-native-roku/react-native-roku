@@ -14,9 +14,8 @@ different.
 
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
-follow React Native minors. The 0.88 line is in qualification and targets
-React Native 0.88. Use the review archive until a 0.88 prerelease is published.
-The 0.86 line stays available as
+follow React Native minors. For React Native 0.88 apps, install
+`react-native-roku@rn-0.88`. The 0.86 line stays available as
 `react-native-roku@rn-0.86` for React Native 0.86 apps. See
 [versioning](docs/versioning.md) for the release tags.
 

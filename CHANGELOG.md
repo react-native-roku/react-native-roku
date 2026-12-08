@@ -4,6 +4,13 @@
 
 ## [0.88.0] - 2026-12-07
 
+- Format English locale dates and times on Roku firmware with Date stubs. The
+  host uses the device time zone or UTC and leaves the full English Intl
+  time-zone data opt-in.
+
+- Reduce Direct Yoga work on contained shelves, baseline rows and default
+  edges.
+
 - Resolve Expo Router links and display configured stack titles.
 
 - Avoid loading the full native module registry when an app only uses event APIs.
