@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { nativeTextMemo } from "./nativeTextMemo.mjs";
+import { prepareLibraryGenerators } from "./libraryGenerators.cjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, relative, resolve, sep, isAbsolute } from "node:path";
@@ -107,11 +108,14 @@ export function appReactCompiler(root, generated, memoText = false) {
               compiled = true;
             }
           }
-          if (compiled)
+          if (compiled) {
+            const lowered = ts ? prepareLibraryGenerators(path, result.code) : undefined;
             return {
-              contents: result.code,
-              loader: ts ? (jsx ? "tsx" : "ts") : jsx ? "jsx" : "js",
+              contents: lowered ?? result.code,
+              loader:
+                lowered !== undefined ? "jsx" : ts ? (jsx ? "tsx" : "ts") : jsx ? "jsx" : "js",
             };
+          }
         } catch {
           // Leave the file as written; esbuild reports any real syntax error.
           return undefined;

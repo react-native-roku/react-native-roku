@@ -830,10 +830,10 @@ export async function prepareRokuProject(
         plugins: [
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
           images.esbuildPlugin(),
-          rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),
+          rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
         ],
         metafile: true,
         sourcemap: true,
