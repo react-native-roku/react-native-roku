@@ -324,23 +324,36 @@ export function nativeInlineTextLines(
     // SceneGraph can use the right text but collapse the gap where a styled
     // run begins with a space. Lay out each run at its measured origin so the
     // whitespace remains part of the advance regardless of native trimming.
+    const density = text.displayScale ?? 1;
     const measured = line.runs.map((run) => {
       const metrics = text.metrics(run.style);
       const advance = metrics.labelWidth ?? metrics.width;
       const leading = run.text.match(/^ +/)?.[0] ?? "";
+      const trailing = run.text.match(/ +$/)?.[0] ?? "";
       return {
         run,
         advance: advance(run.text),
         leading: advance(leading),
+        trailing: advance(trailing),
+        // Reserve one full code column and a clear pixel for the ink edge.
+        codeGap:
+          run.style.fontFamily === "monospace"
+            ? (Math.ceil(advance(" ") * density) + 1) / density
+            : 0,
         value: run.text.replace(/^ +| +$/g, ""),
       };
     });
-    const lineWidth = measured.reduce((sum, run) => sum + run.advance, 0);
+    const padding = measured.map((run, index) => {
+      const previous = measured[index - 1];
+      const gap = previous ? previous.trailing + run.leading : 0;
+      return gap > 0 ? Math.max(0, Math.max(previous.codeGap, run.codeGap) - gap) : 0;
+    });
+    const lineWidth = measured.reduce((sum, run, index) => sum + run.advance + padding[index], 0);
     const free = Math.max(0, rect.width - lineWidth);
     let x = align === "center" ? free / 2 : align === "right" ? free : 0;
-    const density = text.displayScale ?? 1;
     const snap = (value: number) => Math.round(value * density) / density;
-    return measured.flatMap(({ run, advance, leading, value }) => {
+    return measured.flatMap(({ run, advance, leading, value }, index) => {
+      x += padding[index];
       const left = snap(x + leading);
       x += advance;
       if (!value || left >= label.width) return [];

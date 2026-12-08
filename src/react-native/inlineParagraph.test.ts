@@ -123,6 +123,10 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
 
 it("reserves physical space on both sides of an inline packaged monospace run", async () => {
   const scene = new RecordingSceneGraph();
+  const normal = {
+    ...face,
+    ascii: face.ascii.slice(0, 32) + String.fromCharCode(125) + face.ascii.slice(33),
+  };
   const root = createNativeRoot(scene, {
     viewport: { width: 400, height: 100 },
     text: {
@@ -130,10 +134,16 @@ it("reserves physical space on both sides of an inline packaged monospace run", 
       hasFont: (family) => family === "monospace",
       metrics: (style) => ({
         lineHeight: Number(style.fontSize),
-        width: (value) => (value.length * Number(style.fontSize)) / 2,
+        width: (value) =>
+          Array.from(value).reduce(
+            (width, char) =>
+              width +
+              (style.fontFamily === "normal" && char === " " ? 2 : Number(style.fontSize) / 2),
+            0,
+          ),
       }),
     },
-    packagedFontMetrics: { normal: face, monospace: face },
+    packagedFontMetrics: { normal, monospace: face },
   });
   try {
     root.render(
@@ -153,10 +163,10 @@ it("reserves physical space on both sides of an inline packaged monospace run", 
     const runs = scene.root.children[0].children.map((part) => part.fields);
     expect(runs).toMatchObject([
       { text: "<s0>uses</s0>", translation: [0, 0] },
-      { text: "<s1>react-native-reanimated</s1>", translation: [5 * 8, 0] },
+      { text: "<s1>react-native-reanimated</s1>", translation: [4 * 8 + 7, 0] },
       {
         text: "<s0>library</s0>",
-        translation: [5 * 8 + "react-native-reanimated".length * 6 + 8, 0],
+        translation: [4 * 8 + 7 + "react-native-reanimated".length * 6 + 7, 0],
       },
     ]);
     const defaults = runs.map((run) => (run.drawingStyles as Record<string, unknown>).default);
