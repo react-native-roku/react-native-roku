@@ -52,6 +52,7 @@ export async function buildRokuMetroModules({
   imageAssets,
   refresh,
   routerNavigation,
+  lightTextDefaults,
 }) {
   root = resolve(root);
   if (typeof entry !== "string" || typeof outfile !== "string")
@@ -130,7 +131,7 @@ export async function buildRokuMetroModules({
     const transformer = resolve(phase, `transformer-${identity}.cjs`);
     writeFileSync(
       transformer,
-      `const {withRokuBabelTransformer}=require(${JSON.stringify(platformRequire.resolve("react-native-roku/metro"))});module.exports=withRokuBabelTransformer(require(${JSON.stringify(upstream)}),${JSON.stringify({ root, generatedDirectory, imageAssets: images ? false : undefined, preparedSourcesPath, fastRefresh: !!refresh, plugins: [require.resolve("@babel/plugin-transform-class-static-block")] })});\n`,
+      `const {withRokuBabelTransformer}=require(${JSON.stringify(platformRequire.resolve("react-native-roku/metro"))});module.exports=withRokuBabelTransformer(require(${JSON.stringify(upstream)}),${JSON.stringify({ root, generatedDirectory, imageAssets: images ? false : undefined, preparedSourcesPath, fastRefresh: !!refresh, ...(lightTextDefaults ? { lightTextDefaults } : {}), plugins: [require.resolve("@babel/plugin-transform-class-static-block")] })});\n`,
     );
     // Written before Metro crawls the project, so its file map has it.
     writeEnvConfigModule(root);

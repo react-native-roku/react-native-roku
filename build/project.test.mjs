@@ -153,6 +153,51 @@ test("SDK-loaded dependencies receive the channel build profile without a proces
     );
   }
 });
+test("color defaults set the SDK scene, splash, and unset text colors as a pair", async (t) => {
+  const root = temporaryRoot(t, "roku-color-defaults-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const config = resolve(root, "roku.config.json");
+  const writeConfig = (colorDefaults, background) =>
+    writeFileSync(
+      config,
+      JSON.stringify({ name: "App", entry: "App.tsx", colorDefaults, background }),
+    );
+  const { build } = await import("esbuild");
+  for (const [choice, override, background, color] of [
+    [undefined, undefined, "#101014", "white"],
+    ["dark", undefined, "#101014", "white"],
+    ["light", undefined, "#ffffff", "black"],
+    ["light", "#534333", "#534333", "black"],
+  ]) {
+    writeConfig(choice, override);
+    assert.deepEqual(rokuConfigWarnings(root), []);
+    const { background: effective } = readRokuConfig(root);
+    assert.equal(effective, background);
+    const { app, pipeline } = createRokuSdkConfiguration(root);
+    assert.equal(app.manifestEntries.splash_color, "0x" + background.slice(1) + "FF");
+    const { generated, native } = await prepareRokuProject(root, { frontend: false });
+    assert.ok(
+      readFileSync(resolve(generated, "native", `${native.scene}.brs`), "utf8").includes(
+        'm.top.backgroundColor = "0x' + background.slice(1) + 'FF"',
+      ),
+    );
+    const lightText = pipeline.build.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:light-text-defaults",
+    );
+    assert.equal(Boolean(lightText), color === "black");
+    const source = await build({
+      entryPoints: [resolve(packageRoot, "src/layout/nativeNodeFields.ts")],
+      bundle: false,
+      write: false,
+      plugins: lightText ? [lightText.plugin] : [],
+    });
+    assert.match(source.outputFiles[0].text, new RegExp(`style\\.color \\?\\? "${color}"`));
+  }
+  for (const invalid of ["bright", null, 123]) {
+    writeConfig(invalid);
+    assert.throws(() => readRokuConfig(root), /"colorDefaults" must be "light" or "dark"/);
+  }
+});
 test("text fidelity defaults to exact and reaches the SDK in custom channels", async (t) => {
   const root = temporaryRoot(t, "roku-text-fidelity-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");

@@ -8,10 +8,12 @@ import { addRokuToProject, nextSteps, planRokuAddition, preparePnpmWorkspace } f
 import { packageRoot } from "./index.mjs";
 
 const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
-const { variants, ...starterFonts } = JSON.parse(
+const { fonts: starterFontConfig } = JSON.parse(
   readFileSync(resolve(packageRoot, "examples/hello-roku/roku.config.json"), "utf8"),
-).fonts;
-const withoutFonts = ({ fonts, ...config }) => {
+);
+const { variants, ...starterFonts } = starterFontConfig;
+const withoutFonts = ({ colorDefaults, fonts, ...config }) => {
+  assert.equal(colorDefaults, "light");
   assert.deepEqual(fonts, starterFonts);
   return config;
 };
@@ -53,6 +55,7 @@ test("add configures a React Native CLI app's AppRegistry entry and keeps existi
     displayName: "My TV App",
     entry: "index.js",
     entryMode: "registry",
+    colorDefaults: "light",
     fonts: starterFonts,
   });
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

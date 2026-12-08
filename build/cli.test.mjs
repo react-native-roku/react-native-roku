@@ -92,6 +92,10 @@ test("project initialization keeps existing files intact and creates an app with
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync(process.execPath, [cli, "init", target, "--package=file:/tmp/platform.tgz"]);
   const manifest = JSON.parse(readFileSync(resolve(target, "package.json")));
+  assert.equal(
+    JSON.parse(readFileSync(resolve(target, "roku.config.json"))).colorDefaults,
+    "light",
+  );
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/platform.tgz");
   assert.equal(manifest.name, "new-app");
   assert.equal(manifest.scripts.device, "react-native-roku run");
