@@ -319,7 +319,8 @@ export function makeMutable<T>(
       notifyAnimation(listener, value);
     }
   };
-  const mutable: MutableValue<T> = {
+  const mutable: MutableValue<T> & { readonly _isReanimatedSharedValue: true } = {
+    _isReanimatedSharedValue: true,
     get value(): T {
       collecting?.add(mutable as MutableValue<unknown>);
       return current;

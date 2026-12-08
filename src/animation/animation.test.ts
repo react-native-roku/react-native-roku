@@ -54,6 +54,32 @@ it("draws delayed animation targets written directly in an animated style", asyn
   }
 });
 
+it("lets a CSS animation adapter pass the current radius of a shared value to a native view", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const radius = makeMutable(12);
+  const AnimatedView = createAnimatedComponent(View);
+  let rendered: unknown;
+  function Card() {
+    const style = useAnimatedStyle(() => {
+      // CSS interop treats the marked value as atomic and reads its live value.
+      rendered = "_isReanimatedSharedValue" in radius ? radius.value : radius;
+      return { width: 100, height: 40, borderTopLeftRadius: rendered as number };
+    });
+    return createElement(AnimatedView, { style });
+  }
+  try {
+    root.render(createElement(Card));
+    await root.whenCommitted();
+    expect(rendered).toBe(12);
+  } finally {
+    root.unmount();
+  }
+});
+
 class Clock implements AnimationClock {
   time = 0;
   sequence = 0;
