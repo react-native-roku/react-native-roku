@@ -123,6 +123,48 @@ function fixesSize(style: LayoutStyle) {
   return true;
 }
 
+/** A fixed-height child of a nonwrapping column can get a definite width from
+ * stretch all the way down from the viewport. Work inside that box cannot
+ * change the available space above it. */
+function keepsStretchedSize(node: LayoutNode, root: LayoutNode) {
+  const style = node.appliedStyle;
+  if (
+    !node.rect ||
+    typeof style.height !== "number" ||
+    style.height < 0 ||
+    style.minHeight != null ||
+    style.maxHeight != null ||
+    style.flex ||
+    style.flexGrow ||
+    style.flexShrink ||
+    style.flexBasis != null
+  )
+    return false;
+  for (let child = node; child !== root;) {
+    const parent = child.parent;
+    if (!parent) return false;
+    const owner = parent.appliedStyle;
+    const own = child.appliedStyle;
+    const alignment = own.alignSelf ?? "auto";
+    if (
+      child.hidden ||
+      child.percentage ||
+      own.position === "absolute" ||
+      own.aspectRatio != null ||
+      own.minWidth != null ||
+      own.maxWidth != null ||
+      (own.width != null && own.width !== "auto") ||
+      (owner.flexDirection !== undefined && owner.flexDirection !== "column") ||
+      (owner.flexWrap !== undefined && owner.flexWrap !== "nowrap") ||
+      (alignment === "auto" ? (owner.alignItems ?? "stretch") : alignment) !== "stretch"
+    )
+      return false;
+    for (const key in own) if (key.startsWith("margin") && own[key] === "auto") return false;
+    child = parent;
+  }
+  return true;
+}
+
 const fixedCellItemFields = new Set([
   "width",
   "height",
@@ -364,14 +406,17 @@ export class DirectLayout {
   }
 
   private invalidateScope(node: LayoutNode) {
-    this.baselines?.change(node, this.root);
-    if (!this.root.rect || !hasSensitiveLayout(this.root)) return;
+    const checkCaches = this.root.rect && hasSensitiveLayout(this.root);
+    if (!checkCaches && !this.baselines) return;
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
       if (scope.hidden) return;
+      if (typeof scope.appliedStyle.height === "number" && keepsStretchedSize(scope, this.root))
+        break;
       scope = scope.parent;
     }
-    if (hasSensitiveLayout(scope)) this.changedScopes.add(scope);
+    this.baselines?.change(node, this.root, scope);
+    if (checkCaches && hasSensitiveLayout(scope)) this.changedScopes.add(scope);
   }
 
   private invalidateCaches(node: LayoutNode, inheritedOwnerChange = false) {

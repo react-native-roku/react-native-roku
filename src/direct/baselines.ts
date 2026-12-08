@@ -105,13 +105,11 @@ export class BaselineScopes {
     this.pending.delete(node);
     this.scopes.delete(node);
   }
-  change(node: LayoutNode, root: LayoutNode) {
+  change(node: LayoutNode, root: LayoutNode, scope: LayoutNode) {
     if (!indexed(root)) return;
-    let scope = node;
     for (let at: LayoutNode | undefined = node; at; at = at.parent) {
       if (at.hidden) return;
       if (at.baseline?.line) this.pending.add(at);
-      if (scope === at && !at.fixedSize && at.parent) scope = at.parent;
     }
     if (indexed(scope)) this.scopes.add(scope);
   }

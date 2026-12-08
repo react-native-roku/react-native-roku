@@ -565,6 +565,28 @@ it("converges a baseline line only in the changed formatting scope", () => {
   expect(work[0]).toEqual(work[1]);
 });
 
+it("retains unrelated text measurements when a stretched fixed-height shelf adds a footer", () => {
+  const { engine, create, insert, root, verify } = fixture();
+  try {
+    const heading = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+    insert(heading, create({ marginLeft: 3 }, "Kept catalog heading"));
+    const shelf = insert(root, create({ height: 110, overflow: "hidden" }));
+    const content = insert(shelf, create({ flexDirection: "row" }));
+    for (let i = 0; i < 8; i++) insert(content, create({ width: 64, height: 96 }));
+    verify("shelf before its footer");
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    const footer = insert(content, create({ flexShrink: 0, flexGrow: 1 }));
+    insert(footer, create({ flex: 1 }));
+    verify("footer added inside the shelf");
+    expect(engine.calculations - solves).toBe(1);
+    expect(engine.measures - measures).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("remeasures a percentage minimum across an auto ancestor when a fixed row's available width changes", () => {
   const { engine, root, create, insert, style, verify } = fixture();
   try {
