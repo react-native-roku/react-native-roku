@@ -368,7 +368,10 @@ export class DirectLayout {
         if (!constraint) node.measuredConstraint = { width, height: result.height };
         else if (constraint.width !== width || constraint.height !== result.height)
           constraint.width = undefined;
-        return result;
+        // A collapsed box has no vertical space for intrinsic text.
+        return hm === Yoga.MEASURE_MODE_AT_MOST && h === 0
+          ? { width: result.width, height: 0 }
+          : result;
       });
     this.markTextDirty(node);
   }
