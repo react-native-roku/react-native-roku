@@ -11,9 +11,10 @@ const starter = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/package.template.json", import.meta.url), "utf8"),
 );
 // The starter's Inter faces, so bold and italic text draw with real faces.
-const { variants: _variants, ...starterFonts } = JSON.parse(
+const { colorDefaults, fonts: starterFontConfig } = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/roku.config.json", import.meta.url), "utf8"),
-).fonts;
+);
+const { variants: _variants, ...starterFonts } = starterFontConfig;
 const entryCandidates = [
   "index.js",
   "index.tsx",
@@ -246,6 +247,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
       : {}),
     entry: routed ? routerEntry : relativePath(root, entry),
     ...(entryMode === "registry" ? { entryMode } : {}),
+    colorDefaults,
     fonts: starterFonts,
   };
   const packageSpecifier = options.packageSpecifier ?? starter.dependencies["react-native-roku"];

@@ -69,9 +69,11 @@ export default function App() {
 {
   "name": "HelloRoku",
   "entry": "src/App.tsx",
-  "background": "#101014"
+  "colorDefaults": "light"
 }
 ```
+
+Set `"colorDefaults": "dark"` if your app relies on white unset text or a dark default scene.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
 dependency. To override it, configure `fonts.defaultFamily` and a `fonts.assets`

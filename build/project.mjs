@@ -41,6 +41,7 @@ import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { channelArtwork, stageChannelArtwork } from "./channelArtwork.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
+import { lightTextDefaultsPlugin } from "./textColorDefaults.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
 import { iconFontAssets, iconSetNamesImported } from "./iconFonts.mjs";
@@ -126,6 +127,10 @@ function runtimeDefines(config) {
   };
 }
 
+function defaultTextColor(config) {
+  return config.colorDefaults === "light" ? "black" : "white";
+}
+
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 /** A short, quoted rendering of a configured value for error messages. */
 const show = (value) => {
@@ -153,6 +158,7 @@ export const rokuConfigKeys = Object.freeze([
   "inputLaunch",
   "storageNamespace",
   "mountOptions",
+  "colorDefaults",
   "background",
   "icon",
   "splash",
@@ -466,7 +472,12 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "viewport" width and height must be finite positive numbers; got ${show(value.viewport)}.`,
     );
-  const background = value.background ?? "#101014";
+  const colorDefaults = value.colorDefaults === undefined ? "dark" : value.colorDefaults;
+  if (colorDefaults !== "light" && colorDefaults !== "dark")
+    throw new RokuUserError(
+      `${path}: "colorDefaults" must be "light" or "dark"; got ${show(colorDefaults)}.`,
+    );
+  const background = value.background ?? (colorDefaults === "light" ? "#ffffff" : "#101014");
   if (!/^#[a-fA-F0-9]{6}$/.test(background))
     throw new RokuUserError(
       `${path}: "background" must be a six-digit hex color such as "#101014"; got ${show(background)}.`,
@@ -489,6 +500,7 @@ export function readRokuConfig(root = process.cwd()) {
     routes: routed ? routesDirectory : undefined,
     fonts,
     viewport,
+    colorDefaults,
     background,
     channelArtwork: channelArtwork(value, path),
     version: resolveChannelVersion(root, value.version, path),
@@ -669,6 +681,8 @@ export async function prepareRokuProject(
   const config = readRokuConfig(root),
     generated = resolve(outputDirectory, "src/generated");
   const buildOptions = runtimeBuildOptions(config);
+  const sdkOptions =
+    config.colorDefaults === "light" ? { ...buildOptions, colorDefaults: "light" } : buildOptions;
   const { engine, ...buildProfile } = buildOptions;
   if (!compilation.development)
     refuseProductionTestStore(root, resolve(root, "pkg"), resolve(outputDirectory, "pkg"));
@@ -787,6 +801,7 @@ export async function prepareRokuProject(
         imageAssets: imageOptions,
         refresh,
         routerNavigation,
+        lightTextDefaults: config.colorDefaults === "light",
       });
       imageMetafile = result.metafile;
       refreshGraph = result.refreshGraph;
@@ -812,6 +827,7 @@ export async function prepareRokuProject(
           : undefined,
         define: { ...compilation.defines, ...runtimeDefines(config) },
         plugins: [
+          ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
           images.esbuildPlugin(),
           rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
           ...(config.reactCompiler
@@ -891,7 +907,7 @@ export async function prepareRokuProject(
       'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
-      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(buildOptions)}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
+      `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(sdkOptions)}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
       "",
     ].join("\n"),
   );
@@ -1167,10 +1183,11 @@ export async function buildRokuPreview(
     target: "es2022",
     sourcemap: true,
     define: { ...rokuBuildProfile(profile).defines, ...runtimeDefines(readRokuConfig(root)) },
+    ...(config.colorDefaults === "light" ? { plugins: [lightTextDefaultsPlugin] } : {}),
   });
   write(
     resolve(outputDirectory, "index.html"),
-    `<!doctype html><html><meta charset="utf-8"><title>Roku development preview</title><body style="margin:0;background:#101014;color:white;font:16px system-ui"><p id="status">Loading…</p><canvas tabindex="0" width="${config.viewport.width}" height="${config.viewport.height}" style="width:100%;height:auto"></canvas><script type="module" src="/preview.js"></script></body></html>`,
+    `<!doctype html><html><meta charset="utf-8"><title>Roku development preview</title><body style="margin:0;background:${config.background};color:${defaultTextColor(config)};font:16px system-ui"><p id="status">Loading…</p><canvas tabindex="0" width="${config.viewport.width}" height="${config.viewport.height}" style="width:100%;height:auto"></canvas><script type="module" src="/preview.js"></script></body></html>`,
   );
   return outputDirectory;
 }
@@ -1331,6 +1348,9 @@ export function rokuSdkPipeline(preBuild, performance = environmentPerformanceOp
       }),
       position: "first",
     },
+    ...(performance.colorDefaults === "light"
+      ? [{ plugin: lightTextDefaultsPlugin, position: "first" }]
+      : []),
     { plugin: sdkToolchain.sharedSdkPackages(), position: "first" },
     { plugin: { ...compilation.plugin }, position: { before: "solid" } },
   ];

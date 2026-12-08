@@ -2,7 +2,7 @@
   "name": "HelloRoku",
   "displayName": "React Native Roku Hello",
   "entry": "src/App.tsx",
-  "background": "#101014",
+  "colorDefaults": "light",
   "fonts": {
     "defaultFamily": "Inter",
     "assets": {
