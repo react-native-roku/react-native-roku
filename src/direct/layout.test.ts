@@ -868,3 +868,30 @@ it("keeps in-flow text cached when a retained absolute overlay moves or changes 
     f.engine.dispose();
   }
 });
+
+it("respects the text height available inside an intrinsically sized flex column", () => {
+  const { engine, create, insert, root } = fixture();
+  try {
+    const column = insert(
+      root,
+      create({ maxWidth: 512, alignSelf: "center", alignItems: "center", gap: 12 }),
+    );
+    const hero = insert(
+      column,
+      create({ flex: 1, alignItems: "center", justifyContent: "center", gap: 4 }),
+    );
+    insert(hero, create({ width: 50, height: 50 }));
+    const caption = insert(hero, create({ alignItems: "center", marginTop: 8 }));
+    const title = insert(caption, create({}, "A headline"));
+    insert(column, create({}, "Get started"));
+    insert(column, create({ width: 250, height: 90 }));
+    engine.calculate();
+    const planned = calculateFlexLayout(root, viewport, (input, width) =>
+      measure(input.text!, width),
+    );
+    expect(hero.node.rect?.height).toBe(0);
+    expect([title.node.rect?.height, planned.get(title)?.height]).toEqual([0, 0]);
+  } finally {
+    engine.dispose();
+  }
+});

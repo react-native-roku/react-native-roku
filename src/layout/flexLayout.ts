@@ -757,7 +757,9 @@ export class FlexLayoutTree {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
-        return result;
+        return heightMode === Yoga.MEASURE_MODE_AT_MOST && height === 0
+          ? { width: result.width, height: 0 }
+          : result;
       });
       record.measuring = true;
       record.measured = false;
