@@ -2,6 +2,7 @@ import { PortableTextDecoder } from "./textDecoder";
 import { URL, URLSearchParams } from "./vendor/portableURL.mjs";
 import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
+import { UnavailableWebSocket } from "./unavailableWebSocket";
 import { PortableTextEncoder } from "./utf8";
 import {
   PortableAbortController,
@@ -67,6 +68,8 @@ export function installWebRuntime(
   if (transport) values.fetch = createPortableFetch(transport);
   if (typeof target.TextEncoder !== "function" || target.TextEncoder === PortableTextEncoder)
     values.TextEncoder = PortableTextEncoder;
+  if (typeof target.WebSocket !== "function" || target.WebSocket === UnavailableWebSocket)
+    values.WebSocket = UnavailableWebSocket;
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);

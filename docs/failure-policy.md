@@ -378,6 +378,7 @@ continue to return the original dimensions.
 | `C22_FETCH_METHOD`   | KEEP     | An HTTP method outside the firmware contract.                                                                                    |
 | `C22_FETCH_REDIRECT` | KEEP     | Security: the transport cannot enforce the requested redirect policy.                                                            |
 | `C22_SECURE_SOCKET`  | KEEP     | Security: a secure socket failure.                                                                                               |
+| `C22_WEBSOCKET`      | DEGRADE  | With no WebSocket transport, an attempted connection reports an asynchronous error and abnormal close.                           |
 | `C23_TIME_ZONE`      | KEEP     | `Intl` needs the observed device time zone; a guess would format wrong times.                                                    |
 
 ### Accessibility
