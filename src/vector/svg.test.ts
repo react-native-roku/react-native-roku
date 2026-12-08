@@ -5,7 +5,17 @@ import { View } from "../react-native/primitives";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { Defs, G, Path, Rect, rectilinearPath, Svg } from "./svg";
+import {
+  Defs,
+  FeColorMatrix,
+  FeGaussianBlur,
+  Filter,
+  G,
+  Path,
+  Rect,
+  rectilinearPath,
+  Svg,
+} from "./svg";
 import { svgShapeKey } from "./svgKey.mjs";
 
 const planned = process.env.RNR_TEST_ENGINE !== "direct";
@@ -16,6 +26,50 @@ const text = {
 };
 const warnings = developmentWarnings();
 describe("vector adapters", () => {
+  it("draws artwork without SVG filters and warns once", () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 80, height: 60 } });
+    const artwork = (filtered: boolean) =>
+      createElement(
+        Svg,
+        { width: 20, height: 20, viewBox: "0 0 10 10" },
+        filtered &&
+          createElement(
+            Defs,
+            null,
+            createElement(
+              Filter,
+              { id: "blur" },
+              createElement(FeGaussianBlur, { stdDeviation: 2 }),
+              createElement(FeColorMatrix, { values: "0" }),
+            ),
+          ),
+        createElement(Rect, {
+          width: 6,
+          height: 6,
+          fill: "red",
+          ...(filtered ? { filter: "url(#blur)" } : {}),
+        }),
+      );
+    const paint = () =>
+      [...scene.nodes.values()]
+        .filter((node) => node.type === "rectangle")
+        .map((node) => ({ ...node.fields }));
+    root.render(artwork(false));
+    const plain = paint();
+    expect(plain).toHaveLength(1);
+    root.render(artwork(true));
+    expect(paint()).toEqual(plain);
+    root.render(artwork(true));
+    expect(warnings.warn.mock.calls).toEqual([
+      [
+        "C09_SVG_FILTER",
+        "SVG filters are unsupported on Roku; artwork is drawn without the filter.",
+      ],
+    ]);
+    root.unmount();
+  });
+
   it("renders a QR-shaped matrix as exact native rectangles", () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
