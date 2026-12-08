@@ -147,7 +147,7 @@ const template = JSON.parse(
 assert.equal(template.dependencies[manifest.name], manifest.version);
 assert.equal(
   template.dependencies.react,
-  manifest.devDependencies.react,
+  manifest.dependencies.react,
   "Template React must match the tested platform cohort",
 );
 assert.equal(
@@ -155,8 +155,10 @@ assert.equal(
   manifest.devDependencies.esbuild,
   "Template esbuild must match the tested platform cohort",
 );
-for (const name of ["react", "esbuild"])
-  assert.ok(acceptsVersion(manifest.peerDependencies[name], manifest.devDependencies[name]), name);
+assert.ok(
+  acceptsVersion(manifest.peerDependencies.esbuild, manifest.devDependencies.esbuild),
+  "esbuild",
+);
 assert.equal(
   manifest.peerDependenciesMeta?.esbuild?.optional,
   true,
