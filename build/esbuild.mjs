@@ -10,6 +10,7 @@ import {
   appFallbackPlatforms,
   bareImportBases,
   createFallbackReporter,
+  resolveBrowserApiSibling,
   resolveFallbackSource,
 } from "./platformFallback.mjs";
 import { createRequire } from "node:module";
@@ -466,14 +467,20 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
         if (args.importer) {
           const selected = resolveRokuRelative(args.importer, args.path, fileOrder);
           if (selected) {
+            const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
             // Preserve package sideEffects metadata when selecting a source
             // variant. Returning only a path retains every re-exported icon.
-            const resolved = await builder.resolve(selected, {
+            const resolved = await builder.resolve(native ?? selected, {
               kind: args.kind,
               resolveDir: args.resolveDir,
               pluginData: builtinResolution,
             });
-            return { ...resolved, pluginData: args.pluginData };
+            const text = native && fallbackReporter.report(native, args.path, args.importer, true);
+            return {
+              ...resolved,
+              pluginData: args.pluginData,
+              ...(text ? { warnings: [...resolved.warnings, { text }] } : {}),
+            };
           }
           // Roku is an Android-flavoured TV: a module with no Roku, native or
           // plain file uses its .android (then .ios) file.

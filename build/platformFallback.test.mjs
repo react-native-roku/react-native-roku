@@ -377,6 +377,52 @@ test(
   ),
 );
 
+test(
+  "each bundler resolves a dependency's browser-only React Native leaf to a native sibling",
+  withRoot(
+    {
+      "node_modules/browser-control/package.json": '{"name":"browser-control","main":"index.js"}',
+      "node_modules/browser-control/index.js": 'export {default as Control} from "./Control";',
+      "node_modules/browser-control/Control.js":
+        'import { unstable_createElement as makeElement } from "react-native"; export default () => makeElement("input", {});',
+      "node_modules/browser-control/Control.android.js": 'export default "native-control";',
+      "node_modules/browser-control/Control.ios.js": 'export default "ios-control";',
+    },
+    async (root) => {
+      const { createRequire } = await import("node:module");
+      const { withRoku } = createRequire(import.meta.url)("./metro.cjs");
+      const originModulePath = resolve(root, "node_modules/browser-control/index.js");
+      for (const [fallback, expected] of [
+        [undefined, "android"],
+        [["ios"], "ios"],
+        [false, null],
+      ]) {
+        writeFileSync(
+          resolve(root, "roku.config.json"),
+          JSON.stringify({ platformFallback: fallback }),
+        );
+        const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+        const selected = metro({ originModulePath }, "./Control", "roku");
+        assert.ok(selected.filePath.endsWith(expected ? `/Control.${expected}.js` : "/Control.js"));
+        const bundled = bundle(
+          root,
+          'import {Control} from "browser-control"; console.log(Control);',
+        );
+        if (expected) {
+          const { text, warnings } = await bundled;
+          assert.match(text, expected === "ios" ? /ios-control/ : /native-control/);
+          assert.equal(
+            warnings.filter((line) => line.includes("browser-only React Native API")).length,
+            1,
+          );
+        } else {
+          await assert.rejects(bundled, /No matching export.*unstable_createElement/);
+        }
+      }
+    },
+  ),
+);
+
 test("platformFileOrder rejects malformed scopes, unknown or duplicate variants, and loss of Roku precedence", async () => {
   const { readPlatformFileOrder } = await import("./resolution.mjs");
   for (const bad of [
