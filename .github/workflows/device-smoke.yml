@@ -73,7 +73,7 @@ jobs:
           if [[ -n "$ROKU_ROLLBACK_ZIP" ]]; then args+=(--rollback="$ROKU_ROLLBACK_ZIP"); fi
           node scripts/device-smoke.mjs "${args[@]}"
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: device-smoke
           path: ${{ runner.temp }}/device-smoke/result/
