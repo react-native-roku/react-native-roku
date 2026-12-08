@@ -1,9 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { nativeTextMemo } from "./nativeTextMemo.mjs";
-import { prepareLibraryGenerators } from "./libraryGenerators.cjs";
+import { prepareLibraryGenerators, typeScriptSource } from "./libraryGenerators.cjs";
+import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, relative, resolve, sep, isAbsolute } from "node:path";
+import { expandRequireContexts } from "./requireContext.mjs";
 
 export async function usesReactJsxRuntime(configuration) {
   const { jsx, jsxImportSource, tsconfig, tsconfigRaw, absWorkingDir } = configuration;
@@ -42,6 +44,8 @@ const packageRequire = createRequire(import.meta.url);
 export function appReactCompiler(root, generated, memoText = false) {
   const babel = packageRequire("@babel/core");
   const compiler = packageRequire("babel-plugin-react-compiler");
+  const appRoot = realpathSync(root);
+  const generatedRoot = resolve(appRoot, relative(root, generated));
   const inside = (base, file) => {
     const path = relative(base, file);
     return !isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep);
@@ -57,17 +61,20 @@ export function appReactCompiler(root, generated, memoText = false) {
       }
       builder.onLoad({ filter: /\.[cm]?[jt]sx?$/, namespace: "file" }, async ({ path }) => {
         if (
-          !inside(root, path) ||
-          inside(generated, path) ||
-          relative(root, path).split(sep).includes("node_modules")
+          !inside(appRoot, path) ||
+          inside(generatedRoot, path) ||
+          relative(appRoot, path).split(sep).includes("node_modules")
         )
           return;
+        const original = await readFile(path, "utf8");
+        const expanded = expandRequireContexts(appRoot, path, original);
+        let output = expanded;
         try {
           const extension = extname(path);
           const ts = /[.]([cm]?ts|tsx)$/.test(extension);
           const jsx = extension === ".jsx" || extension === ".tsx";
           let compiled = false;
-          const source = await readFile(path, "utf8");
+          const source = expanded?.contents ?? original;
           const parseOptions = {
             filename: path,
             configFile: false,
@@ -108,18 +115,18 @@ export function appReactCompiler(root, generated, memoText = false) {
               compiled = true;
             }
           }
-          if (compiled) {
-            const lowered = ts ? prepareLibraryGenerators(path, result.code) : undefined;
-            return {
-              contents: lowered ?? result.code,
-              loader:
-                lowered !== undefined ? "jsx" : ts ? (jsx ? "tsx" : "ts") : jsx ? "jsx" : "js",
+          if (compiled)
+            output = {
+              contents: result.code,
+              loader: ts ? (jsx ? "tsx" : "ts") : jsx ? "jsx" : "js",
+              watchDirs: expanded?.watchDirs,
             };
-          }
         } catch {
-          // Leave the file as written; esbuild reports any real syntax error.
-          return undefined;
+          // Leave reporting any real syntax error to esbuild.
         }
+        if (!output || !typeScriptSource.test(path)) return output;
+        const lowered = prepareLibraryGenerators(path, output.contents);
+        return lowered === undefined ? output : { ...output, contents: lowered, loader: "jsx" };
       });
     },
   };

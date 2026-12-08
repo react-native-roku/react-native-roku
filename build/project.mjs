@@ -844,7 +844,12 @@ export async function prepareRokuProject(
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),
-          rokuPlugin({ root, generatedDirectory: generated, routerNavigation }),
+          rokuPlugin({
+            root,
+            generatedDirectory: generated,
+            routerNavigation,
+            expandAppContexts: !config.reactCompiler,
+          }),
         ],
         metafile: true,
         sourcemap: true,

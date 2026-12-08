@@ -13,9 +13,9 @@ import {
   resolveFallbackSource,
 } from "./platformFallback.mjs";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { basename, dirname, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import {
   adaptedPackageOf,
   adaptedSubpathMessage,
@@ -65,13 +65,19 @@ import {
 import { interopModuleSource, isNodeEsmFile, needsDefaultInterop } from "./defaultInterop.mjs";
 import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
 import { openBuildCache } from "./buildCache.mjs";
+import { expandRequireContexts } from "./requireContext.mjs";
 
 const compilerRuntime = fileURLToPath(
   new URL("../src/react-native/compilerRuntime.ts", import.meta.url),
 );
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
-export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
+export function rokuPlugin({
+  root = process.cwd(),
+  generatedDirectory,
+  routerNavigation,
+  expandAppContexts = true,
+} = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const resolveReact = reactResolver(root);
@@ -136,11 +142,26 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           return lowered === undefined ? mixed : { loader: "jsx", contents: lowered };
         },
       );
-      // esbuild resolves symlinked workspace sources to their real path, where
-      // there is no node_modules segment to identify them as library code.
-      builder.onLoad({ filter: typeScriptSource, namespace: "file" }, ({ path }) => {
-        const lowered = prepareLibraryGenerators(path, readFileSync(path, "utf8"));
-        if (lowered !== undefined) return { loader: "jsx", contents: lowered };
+      const contextRoot = expandAppContexts ? realpathSync(root) : undefined;
+      builder.onLoad({ filter: /\.[cm]?[jt]sx?$/, namespace: "file" }, ({ path }) => {
+        const ts = typeScriptSource.test(path);
+        const local = contextRoot && relative(contextRoot, path);
+        const expand =
+          contextRoot &&
+          local &&
+          !isAbsolute(local) &&
+          !local.startsWith(".." + sep) &&
+          !local.split(sep).includes("node_modules");
+        if (!ts && !expand) return undefined;
+        const source = readFileSync(path, "utf8");
+        const expanded = expand ? expandRequireContexts(contextRoot, path, source) : undefined;
+        // A workspace file may live outside the app and has no node_modules segment.
+        const lowered = ts
+          ? prepareLibraryGenerators(path, expanded?.contents ?? source)
+          : undefined;
+        return lowered === undefined
+          ? expanded
+          : { loader: "jsx", contents: lowered, watchDirs: expanded?.watchDirs };
       });
       // Font files: the module is a small description, and the build packages the fonts
       // that icon libraries load (build/iconFonts.mjs).
