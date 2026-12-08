@@ -13,6 +13,7 @@ const {
 const { basename, dirname, extname, isAbsolute, relative, resolve, sep } = require("node:path");
 const { toolchainRequire } = require("./toolchain.cjs");
 const { resolveBabelAssetAlias } = require("./babelAssetAliases.cjs");
+const { builtinResolution } = require("./esbuildResolution.cjs");
 
 const rasterExtension = /\.(png|jpe?g|webp)$/i;
 const densitySuffix = /@(\d+(?:\.\d+)?)x$/;
@@ -326,9 +327,8 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (args.importer.startsWith(embedded) && args.path === "react-native-roku/image")
             return { path: createRequire(resolve(root, "package.json")).resolve(args.path) };
         });
-        const ordinaryResolution = {};
         builder.onResolve({ filter: rasterExtension }, async (args) => {
-          if (!args.importer || args.pluginData === ordinaryResolution) return undefined;
+          if (!args.importer) return undefined;
           if (args.path.startsWith(".") || isAbsolute(args.path)) {
             const file = resolve(args.resolveDir, args.path);
             if (existsSync(file)) return undefined;
@@ -337,12 +337,13 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
               ? { path: realpathSync(variant), watchDirs: [dirname(file)] }
               : undefined;
           }
+          if (args.pluginData === builtinResolution) return undefined;
           const standard = await builder.resolve(args.path, {
             importer: args.importer,
             namespace: args.namespace,
             resolveDir: args.resolveDir,
             kind: args.kind,
-            pluginData: ordinaryResolution,
+            pluginData: builtinResolution,
           });
           if (!standard.errors.length) return undefined;
           const alias = resolveBabelAssetAlias(root, args.importer, args.path);

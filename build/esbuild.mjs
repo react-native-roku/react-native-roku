@@ -64,6 +64,7 @@ import {
 import { interopModuleSource, isNodeEsmFile, needsDefaultInterop } from "./defaultInterop.mjs";
 import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
 import { openBuildCache } from "./buildCache.mjs";
+import { builtinResolution } from "./esbuildResolution.cjs";
 
 const compilerRuntime = fileURLToPath(
   new URL("../src/react-native/compilerRuntime.ts", import.meta.url),
@@ -83,7 +84,6 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
   return {
     name: "react-native-roku",
     setup(builder) {
-      const builtinResolution = {};
       let warnedNavigation = false;
       builder.onStart(() => {
         fallbackReporter.reset();

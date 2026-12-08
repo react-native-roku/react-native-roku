@@ -595,3 +595,45 @@ test("esbuild packages a Babel-aliased raster without a 1x file at logical size"
   const { default: exact } = await import(pathToFileURL(output) + "?exact");
   assert.deepEqual(exact, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 1, height: 1 });
 });
+
+test("esbuild resolves a package raster when the image and platform plugins are both active", async (t) => {
+  const app = mkdtempSync(resolve(tmpdir(), "roku-package-raster-"));
+  t.after(() => rmSync(app, { force: true, recursive: true }));
+  const bytes = await image(3, 5, "red");
+  const imagePackage = resolve(app, "node_modules/published-art");
+  mkdirSync(imagePackage, { recursive: true });
+  writeFileSync(resolve(app, "package.json"), '{"name":"app"}');
+  writeFileSync(resolve(imagePackage, "package.json"), '{"name":"published-art"}');
+  writeFileSync(resolve(imagePackage, "icon.png"), bytes);
+  writeFileSync(
+    resolve(app, "app.js"),
+    'import icon from "published-art/icon.png"; export default icon;',
+  );
+  const generatedDirectory = resolve(app, ".roku");
+  const images = createRokuImageAssets({ root: app, generatedDirectory });
+  const output = resolve(app, "out.mjs");
+  let attempts = 0;
+  await build({
+    absWorkingDir: app,
+    entryPoints: ["app.js"],
+    bundle: true,
+    format: "esm",
+    outfile: output,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "bound-raster-resolution",
+        setup(builder) {
+          builder.onResolve({ filter: /^published-art\/icon\.png$/ }, () => {
+            assert.ok(++attempts <= 6, "Image and platform resolution must terminate");
+          });
+        },
+      },
+      images.esbuildPlugin(),
+      rokuPlugin({ root: app, generatedDirectory }),
+    ],
+  });
+  assert.ok(attempts <= 6, `Package raster resolved ${attempts} times`);
+  const { default: icon } = await import(pathToFileURL(output));
+  assert.deepEqual(icon, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 3, height: 5 });
+});
