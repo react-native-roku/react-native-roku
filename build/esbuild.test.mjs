@@ -179,3 +179,57 @@ test("a default import of a Babel-compiled CommonJS library follows Metro, whate
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a packaged Expo Symbol renders on the first pass without running its effect", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-symbol-first-paint-"));
+  const file = resolve(root, "node_modules/expo-symbols/build/SymbolView.js");
+  try {
+    mkdirSync(resolve(file, ".."), { recursive: true });
+    writeFileSync(resolve(root, "package.json"), "{}");
+    writeFileSync(
+      file,
+      `
+      import { loadAsync } from 'expo-font';
+      import { useState, useEffect } from 'react';
+      export function SymbolView(font) {
+        const [loaded, setLoaded] = useState(false);
+        useEffect(() => {
+          loadAsync({[font.name]: { uri: font.font }}).then(() => setLoaded(true));
+        }, []);
+        return loaded ? "chevron" : "";
+      }
+    `,
+    );
+    const result = await build({
+      entryPoints: [file],
+      bundle: true,
+      format: "esm",
+      write: false,
+      plugins: [
+        {
+          name: "first-render",
+          setup(builder) {
+            builder.onResolve({ filter: /^(react|expo-font)$/ }, ({ path }) => ({
+              path,
+              namespace: "first-render",
+            }));
+            builder.onLoad({ filter: /.*/, namespace: "first-render" }, ({ path }) => ({
+              contents:
+                path === "react"
+                  ? 'export const useState = initial => [typeof initial === "function" ? initial() : initial]; export const useEffect = () => {};'
+                  : 'export const isLoaded = family => family === "Packaged"; export const loadAsync = () => { throw Error("effect ran"); };',
+            }));
+          },
+        },
+        rokuPlugin({ root }),
+      ],
+    });
+    const { SymbolView } = await import(
+      "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64")
+    );
+    assert.equal(SymbolView({ name: "Packaged" }), "chevron");
+    assert.equal(SymbolView({ name: "Missing" }), "");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

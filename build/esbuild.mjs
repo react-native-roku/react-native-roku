@@ -1,3 +1,4 @@
+import { expoSymbolViewFile, prepareExpoSymbolView } from "./expoSymbolFonts.mjs";
 import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs";
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { reactResolver } from "./rendererReact.mjs";
@@ -118,6 +119,10 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
       builder.onLoad({ filter: expoAvPlaybackFile }, ({ path }) => ({
         loader: "jsx",
         contents: prepareExpoAvPlayback(readFileSync(path, "utf8"), path),
+      }));
+      builder.onLoad({ filter: expoSymbolViewFile }, ({ path }) => ({
+        loader: "jsx",
+        contents: prepareExpoSymbolView(readFileSync(path, "utf8")),
       }));
       // A library file with ES module syntax beside `module.exports = ...` runs as it does
       // under Metro's Babel (build/mixedModules.mjs).
