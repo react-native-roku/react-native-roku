@@ -57,6 +57,52 @@ export default function App() { return useFonts(faces)[0] ? "Loaded" : null; }`,
   assert.deepEqual(readFileSync(packaged), readFileSync(face));
 });
 
+test("the esbuild frontend registers NativeWind CSS with the native JSX runtime", async (t) => {
+  const root = temporaryRoot(t, "roku-nativewind-css-");
+  writeFileSync(
+    resolve(root, "package.json"),
+    JSON.stringify({ name: "nativewind-fixture", dependencies: { nativewind: "4.2.0" } }),
+  );
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"Styles","entry":"App.tsx"}');
+  writeFileSync(
+    resolve(root, "metro.config.js"),
+    'const { withNativeWind } = require("nativewind/metro"); module.exports = withNativeWind({}, { input: "./global.css" });',
+  );
+  writeFileSync(
+    resolve(root, "tailwind.config.js"),
+    'module.exports = { content: ["./App.tsx"], presets: [require("nativewind/preset")] };',
+  );
+  writeFileSync(resolve(root, "global.css"), "@tailwind utilities;");
+  writeFileSync(
+    resolve(root, "App.tsx"),
+    'import "./global.css"; import {Text, View} from "react-native"; export default () => <View className="h-[72px] bg-red-500"><Text>Styled</Text></View>;',
+  );
+  ensureAppLinks(root);
+  // The CSS converter reads the app's installed React Native version. Copy
+  // these two dependencies so Node sees the fixture's package next to them.
+  for (const name of ["nativewind", "react-native-css-interop"]) {
+    const destination = resolve(root, "node_modules", name);
+    rmSync(destination, { force: true });
+    cpSync(realpathSync(resolve(packageRoot, "node_modules", name)), destination, {
+      recursive: true,
+    });
+  }
+  const reactNative = resolve(root, "node_modules/react-native");
+  if (!existsSync(reactNative)) {
+    mkdirSync(reactNative);
+    writeFileSync(
+      resolve(reactNative, "package.json"),
+      '{"name":"react-native","version":"0.85.0"}',
+    );
+  }
+  const { generated } = await prepareRokuProject(root);
+  const metadata = JSON.parse(readFileSync(resolve(generated, "frontend.metafile.json"), "utf8"));
+  assert.ok(Object.keys(metadata.inputs).some((file) => /nativewind[/\\]jsx-runtime/.test(file)));
+  assert.equal(existsSync(resolve(generated, "application.css")), false);
+  const script = readFileSync(resolve(generated, "application.mjs"), "utf8");
+  assert.match(script, /registerCompiled\(\{[^;]*"h-\[72px\]"/);
+});
+
 test("a project can select planned and a build environment can override it", async (t) => {
   const root = temporaryRoot(t, "roku-engine-");
   const config = resolve(root, "roku.config.json");
