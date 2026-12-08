@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { flexLayoutStatistics } from "../layout/flexLayout";
 import { createNativeRoot } from "./createNativeRoot";
-import { ScrollView, type ScrollViewHandle } from "./scrollView";
+import type { NativeViewHandle } from "./nativeViewHandle";
+import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -35,6 +36,132 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
   }
 };
 const warnings = developmentWarnings();
+
+const contentLayoutCases: {
+  name: string;
+  props: Pick<ScrollViewProps, "horizontal" | "style" | "contentContainerStyle">;
+  parentHeight?: number;
+  viewport: number[];
+  content: number[];
+  firstChild: number[];
+}[] = [
+  {
+    name: "horizontal viewport with a fixed height",
+    props: { horizontal: true, style: { width: 160, height: 52, flexGrow: 0 } },
+    viewport: [0, 0, 160, 52],
+    content: [200, 52],
+    firstChild: [0, 0, 100, 52],
+  },
+  {
+    name: "horizontal viewport with an automatic width and a flex height",
+    props: { horizontal: true, style: { flex: 1 } },
+    parentHeight: 52,
+    viewport: [0, 0, 160, 52],
+    content: [200, 52],
+    firstChild: [0, 0, 100, 52],
+  },
+  {
+    name: "horizontal viewport that takes its height from content",
+    props: { horizontal: true, style: { width: 160 } },
+    viewport: [0, 0, 160, 20],
+    content: [200, 20],
+    firstChild: [0, 0, 100, 20],
+  },
+  {
+    name: "horizontal viewport with an explicit content height",
+    props: {
+      horizontal: true,
+      style: { width: 160, height: 52, flexGrow: 0 },
+      contentContainerStyle: { height: 34 },
+    },
+    viewport: [0, 0, 160, 52],
+    content: [200, 34],
+    firstChild: [0, 0, 100, 34],
+  },
+  {
+    name: "horizontal content that centers its children",
+    props: {
+      horizontal: true,
+      style: { width: 160, height: 52, flexGrow: 0 },
+      contentContainerStyle: { alignItems: "center" },
+    },
+    viewport: [0, 0, 160, 52],
+    content: [200, 52],
+    firstChild: [0, 26, 100, 0],
+  },
+  {
+    name: "horizontal content that opts out of stretching",
+    props: {
+      horizontal: true,
+      style: { width: 160, height: 52, flexGrow: 0 },
+      contentContainerStyle: { alignSelf: "center" },
+    },
+    viewport: [0, 0, 160, 52],
+    content: [200, 20],
+    firstChild: [0, 16, 100, 20],
+  },
+  {
+    name: "horizontal viewport and content with padding",
+    props: {
+      horizontal: true,
+      style: { width: 160, height: 52, flexGrow: 0, paddingHorizontal: 8, paddingVertical: 6 },
+      contentContainerStyle: { paddingHorizontal: 4, paddingVertical: 3 },
+    },
+    viewport: [0, 0, 160, 52],
+    content: [208, 40],
+    firstChild: [12, 9, 100, 34],
+  },
+  {
+    name: "vertical content that fills the padded viewport width",
+    props: { style: { width: 52, height: 160, flexGrow: 0, paddingHorizontal: 6 } },
+    viewport: [0, 0, 52, 160],
+    content: [40, 200],
+    firstChild: [6, 0, 40, 100],
+  },
+];
+
+it.each(contentLayoutCases)("lays out a $name like React Native", async (fixture) => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { text, viewport: { width: 600, height: 400 } });
+  const scroll = createRef<ScrollViewHandle>();
+  const child = createRef<NativeViewHandle>();
+  const contentSize = vi.fn();
+  try {
+    root.render(
+      createElement(
+        View,
+        { style: { width: 160, height: fixture.parentHeight } },
+        createElement(
+          ScrollView,
+          {
+            ...fixture.props,
+            ref: scroll,
+            nativeID: "stretch-viewport",
+            onContentSizeChange: contentSize,
+          },
+          createElement(View, {
+            ref: child,
+            style: fixture.props.horizontal ? { width: 100 } : { height: 100 },
+          }),
+          createElement(View, {
+            style: fixture.props.horizontal ? { width: 100, height: 20 } : { height: 100 },
+          }),
+        ),
+      ),
+    );
+    await settle(root);
+    const viewport = [...scene.nodes.values()].find(
+      (node) => node.fields.id === "stretch-viewport",
+    );
+    const firstChild = vi.fn();
+    child.current!.measureLayout(scroll.current!, firstChild);
+    expect(viewport?.fields.clippingRect).toEqual(fixture.viewport);
+    expect(contentSize).toHaveBeenLastCalledWith(...fixture.content);
+    expect(firstChild).toHaveBeenCalledWith(...fixture.firstChild);
+  } finally {
+    root.unmount();
+  }
+});
 
 it.each([false, true])(
   "measures wrapped scroll content in an auto-sized parent (horizontal: %s)",
