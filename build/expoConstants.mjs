@@ -1,0 +1,56 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { resolveRuntime } from "./index.mjs";
+
+export const expoConfigFiles = ["app.json", "app.config.js", "app.config.ts"];
+const specifier = "expo-constants";
+
+function installedLoader(root) {
+  const fromApp = createRequire(resolve(root, "package.json"));
+  for (const owner of [null, "expo", specifier]) {
+    try {
+      const require = owner ? createRequire(fromApp.resolve(owner + "/package.json")) : fromApp;
+      return require.resolve("@expo/config");
+    } catch (error) {
+      if (error.code !== "MODULE_NOT_FOUND" && error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED")
+        throw error;
+    }
+  }
+}
+
+export function expoConstantsSource(root) {
+  const loader = installedLoader(root);
+  const appJson = resolve(root, "app.json");
+  // Expo CLI evaluates the dynamic config and strips internal manifest fields.
+  // Without Expo tooling, the static Expo section still holds public metadata.
+  const config = loader
+    ? createRequire(import.meta.url)(loader).getConfig(root, {
+        isPublicConfig: true,
+        skipSDKVersionRequirement: true,
+      }).exp
+    : existsSync(appJson)
+      ? JSON.parse(readFileSync(appJson, "utf8")).expo
+      : undefined;
+  if (!config) return undefined;
+  const adapter = JSON.stringify(resolveRuntime(specifier));
+  const metadata = JSON.stringify(JSON.stringify(config));
+  return `import base from ${adapter};
+export * from ${adapter};
+const expoConfig = Object.freeze(JSON.parse(${metadata}));
+export default Object.freeze({
+  ...base,
+  nativeAppVersion: expoConfig.version ?? base.nativeAppVersion,
+  expoConfig,
+});
+`;
+}
+
+export function writeExpoConstantsModule(root) {
+  const source = expoConstantsSource(root);
+  if (!source) return undefined;
+  const path = resolve(root, ".roku", "env", "expo-constants.js");
+  mkdirSync(dirname(path), { recursive: true });
+  if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
+  return path;
+}

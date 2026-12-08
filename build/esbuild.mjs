@@ -3,6 +3,7 @@ import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs"
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
+import { expoConfigFiles, expoConstantsSource } from "./expoConstants.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
 import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
 import {
@@ -222,6 +223,15 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         watchFiles: [envConfigPath(root)],
         resolveDir: root,
       }));
+      builder.onLoad({ filter: /.*/, namespace: "roku-expo-constants" }, () => ({
+        loader: "js",
+        contents:
+          expoConstantsSource(root) ??
+          `export { default } from ${JSON.stringify(resolveRuntime("expo-constants"))};
+export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
+        watchFiles: ["package.json", ...expoConfigFiles].map((file) => resolve(root, file)),
+        resolveDir: root,
+      }));
       // Babel's default-import rule for a CommonJS library, as Metro applies it (build/defaultInterop.mjs).
       builder.onLoad({ filter: /.*/, namespace: "roku-default-interop" }, (args) => ({
         loader: "js",
@@ -287,6 +297,8 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
           if (actual.errors.length || !actual.path) return actual;
           return { path: spatialLabEntry(root, actual.path) };
         }
+        if (args.path === "expo-constants")
+          return { path: args.path, namespace: "roku-expo-constants" };
         const adapter = resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.
