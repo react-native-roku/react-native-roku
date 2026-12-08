@@ -302,6 +302,7 @@ export interface LinkProps {
   readonly replace?: boolean;
   readonly dismissTo?: boolean;
   readonly asChild?: boolean;
+  readonly relativeToDirectory?: boolean;
   readonly children?: ReactNode;
   readonly style?: NativeStyle;
   readonly onPress?: (event?: unknown) => void;
@@ -325,17 +326,21 @@ export function Link(props: LinkProps) {
     onPress,
     prefetch: _prefetch,
     withAnchor: _withAnchor,
-    relativeToDirectory: _relative,
+    relativeToDirectory,
     ...rest
   } = props;
   const store = useStore();
   const open = (event?: unknown) => {
     onPress?.(event);
     if (event && (event as { defaultPrevented?: boolean }).defaultPrevented) return;
-    if (replace) store.replace(href);
-    else if (dismissTo) store.dismissTo(href);
-    else if (push) store.push(href);
-    else store.navigate(href);
+    const target =
+      relativeToDirectory && store instanceof NavigationStore
+        ? store.resolveRelativeHref(href, true)
+        : href;
+    if (replace) store.replace(target);
+    else if (dismissTo) store.dismissTo(target);
+    else if (push) store.push(target);
+    else store.navigate(target);
   };
   if (asChild) {
     const child = Array.isArray(children) ? children[0] : children;

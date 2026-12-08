@@ -1823,14 +1823,20 @@ What works:
 - Deep links: `ExpoRoot location="/detail/7"` opens a nested route, with the
   layout's `unstable_settings.initialRouteName` (or `anchor`) screen below it,
   as Expo Router does. A path that no route matches opens `+not-found`.
+- Relative paths in `Link`, `router.push` and `router.replace` start from the
+  current route, including its groups and path parameters. `Link` supports
+  `relativeToDirectory`. A bare `..` or `../` goes Back in history. A
+  hand-built `RouterStore` still takes absolute paths.
+- The Stack draws a title by default. Set `headerShown: false` to hide it.
+  `title`, `headerTitle`, `headerStyle` and `headerTintColor` configure it.
+  A custom `header` draws what it returns above the screen.
 
 What does not, or differs:
 
-- No header is drawn. `headerShown`, `title` and the other header options are
-  accepted; a `header` function in `screenOptions` or `options` draws what it
-  returns above the screen. A requested animation, touch gesture or full-screen fallback for a native presentation warns once per option in development. Transitions, gestures, `animation`, native tabs,
-  prefetching, typed routes, API routes, relative hrefs, `Drawer` and custom
-  navigators are not available.
+- A requested animation, touch gesture or full-screen fallback for a native
+  presentation warns once per option in development. Transitions, gestures,
+  `animation`, native tabs, prefetching, typed routes, API routes, `Drawer`
+  and custom navigators are not available.
 - `presentation: "transparentModal"` and `"containedTransparentModal"` keep
   the screen below shown; other presentations draw like a push.
 - In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,

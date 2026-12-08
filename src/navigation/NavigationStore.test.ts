@@ -76,6 +76,20 @@ it("replace swaps the focused route and keeps the ones below", () => {
   expect(here(store)).toBe("/");
 });
 
+it("resolves a parent path through individual catch-all segments", () => {
+  const store = new NavigationStore(
+    ["./(catalog)/docs/[...parts].tsx", "./(catalog)/docs/A/summary.tsx"],
+    "/(catalog)/docs/A/B%2FC/revision",
+  );
+  expect(store.getSnapshot().params).toEqual({ parts: ["A", "B/C", "revision"] });
+  store.replace("../summary");
+  expect(store.getSnapshot()).toMatchObject({
+    pathname: "/docs/A/summary",
+    segments: ["(catalog)", "docs", "A", "summary"],
+  });
+  expect(store.canGoBack()).toBe(false);
+});
+
 it("a group's tabs keep their state and switch without growing the stack", () => {
   const store = make("/feed");
   expect(path(store)).toEqual(["(tabs)", "feed"]);
