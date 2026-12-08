@@ -1,14 +1,15 @@
 # Versioning
 
-Versions follow the React Native minor. The first published versions of the
-0.86 and 0.88 lines are `0.86.0` and `0.88.1`. The release tools read the minor from the
-compatibility registry and require device evidence before stable promotion.
+Versions follow the React Native minor. The first stable releases of the 0.86
+and 0.88 lines are `0.86.0` and `0.88.1`. The 0.86 line had earlier
+prereleases on npm. The release tools read the minor from the compatibility
+registry and require device evidence before stable promotion.
 
 ## Owner decisions
 
 1. **Scheme.** RN-matched versions, `0.<RN minor>.<patch>`, one release line per
    React Native minor.
-2. **First published versions.** `0.86.0` for `rn-0.86` and `0.88.1` for
+2. **First stable versions.** `0.86.0` for `rn-0.86` and `0.88.1` for
    `rn-0.88`. The `v0.88.0` tag records the tested source.
 3. **Old candidates.** The `1.0.0-rc.*` versions were deprecated after 0.86.0
    was published.

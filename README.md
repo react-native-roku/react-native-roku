@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. 14 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku

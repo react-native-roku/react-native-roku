@@ -916,6 +916,8 @@ Match your app's React Native minor first. An Expo SDK 58 app with React Native
 0.88 and React 19.3 uses `react-native-roku@rn-0.88`. The Expo SDK 57
 `with-tv` template uses React Native 0.86 and React 19.2.3, so use
 `react-native-roku@rn-0.86` for that template.
+On 0.86, set an explicit text `color` in that template so text is visible on
+its light background.
 
 The 0.88 Roku package declares a React `~19.3.0` peer. If you intentionally
 test it with another React 19 minor and npm stops with `ERESOLVE` on this peer
