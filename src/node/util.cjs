@@ -1,4 +1,5 @@
 "use strict";
+const deepEqual = require("./equal.cjs");
 /**
  * Node's `util` for libraries that reach it: the parts that do not need Node.
  * `inspect` is a plain-text approximation, not Node's exact output.
@@ -81,7 +82,8 @@ module.exports = {
   callbackify,
   deprecate: (fn) => fn,
   debuglog: () => Object.assign(() => {}, { enabled: false }),
-  isDeepStrictEqual: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  isDeepStrictEqual: (a, b, options) =>
+    deepEqual(a, b, true, options === true || options?.skipPrototype === true),
   isArray: Array.isArray,
   isBoolean: (value) => typeof value === "boolean",
   isFunction: (value) => typeof value === "function",

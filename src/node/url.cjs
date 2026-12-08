@@ -1,5 +1,6 @@
 "use strict";
 /** Node's `url` for libraries that reach it, over the URL classes the app already has. */
+const path = require("./path.cjs");
 const parse = (value) => {
   const url = new URL(value, "http://placeholder.invalid");
   const relative = !/^[a-z][a-z0-9+.-]*:/i.test(value);
@@ -35,5 +36,10 @@ module.exports = {
           (value.search ?? (value.query ? "?" + value.query : "")) +
           (value.hash ?? ""),
   fileURLToPath: (value) => decodeURIComponent(new URL(String(value)).pathname),
-  pathToFileURL: (value) => new URL("file://" + encodeURI(value)),
+  pathToFileURL(value) {
+    let absolute = path.resolve(value);
+    if (value.endsWith("/") && !absolute.endsWith("/")) absolute += "/";
+    const encoded = encodeURI(absolute).replaceAll("#", "%23").replaceAll("?", "%3F");
+    return new URL("file://" + encoded);
+  },
 };

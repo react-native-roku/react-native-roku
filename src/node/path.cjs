@@ -33,7 +33,7 @@ const path = {
   dirname(value) {
     const trimmed = value.replace(/\/+$/, "");
     const index = trimmed.lastIndexOf("/");
-    if (index < 0) return ".";
+    if (index < 0) return value.startsWith("/") ? "/" : ".";
     return index === 0 ? "/" : trimmed.slice(0, index);
   },
   basename(value, suffix) {
@@ -65,9 +65,12 @@ const path = {
       name: ext ? base.slice(0, -ext.length) : base,
     };
   },
-  format: (parts) =>
-    (parts.dir ? parts.dir + "/" : (parts.root ?? "")) +
-    (parts.base ?? (parts.name ?? "") + (parts.ext ?? "")),
+  format(parts) {
+    const root = parts.root ?? "";
+    const directory = parts.dir || root;
+    const base = parts.base ?? (parts.name ?? "") + (parts.ext ?? "");
+    return directory && directory !== root ? directory + "/" + base : directory + base;
+  },
 };
 path.posix = path;
 module.exports = path;
