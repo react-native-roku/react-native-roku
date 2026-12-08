@@ -39,7 +39,7 @@ test("the reference app uses only the public API, no network and no application 
     assert.ok(
       specifier.startsWith(".") ||
         specifier === "react" ||
-        /^react-native(?:-roku\/(?:image|react-native))?$/.test(specifier),
+        /^react-native(?:-roku\/(?:app-registry|image|react-native))?$/.test(specifier),
       `${specifier} is not a relative import, react, react-native or a public react-native-roku export`,
     );
   assert.doesNotMatch(text, /\bfetch\(|XMLHttpRequest|WebSocket|https?:\/\//, "no network use");

@@ -215,7 +215,7 @@ export { nativeLibraryAdvice } from "./nativeComponentFallback";
 export function requireNativeComponent(name: string) {
   return unknownNativeComponent(name);
 }
-export const TurboModuleRegistry = Object.freeze({
+export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   // Preserve a null probe for unknown modules. Published VectorIcons uses
   // get(), rather than getEnforcing(), for its packaged glyph images.
   get(name: string) {

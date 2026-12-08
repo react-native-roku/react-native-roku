@@ -72,7 +72,7 @@ function sceneDisplayScale(
  * anchor/Scene names, application composition and packaged asset configuration. */
 export function createRokuHost(options: RokuHostOptions): JSX.Element {
   startupMark("host-create");
-  beginLaunch();
+  const closeLaunch = beginLaunch(options.launchCompleteBeacon !== false);
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
@@ -231,6 +231,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const dispose = () =>
     (disposal ??= (async () => {
       disposed = true;
+      closeLaunch();
       RNR_DIRECT: renderPulse?.close();
       const failures: unknown[] = [];
       const attempt = (work: () => void) => {
@@ -403,32 +404,46 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         text.markInteractive();
         startupMark("committed");
         if (disposed) return;
-        // Roku measures launch time to this beacon; the first committed screen is
-        // on display, unless the app held its splash screen until it is ready.
+        // The first screen ends launch unless the app shows a startup dialog or holds its splash.
         if (options.launchCompleteBeacon !== false) {
           let atCommit = true;
-          launchCommitted(() => {
-            try {
-              getSignalBeacon().signal("AppLaunchComplete");
-              if (atCommit || disposed) return;
-              // Released later: make sure a render pass follows the signal.
-              RNR_DIRECT: if (renderPulse) {
-                renderPulse.now();
-                return;
+          launchCommitted(
+            () => {
+              try {
+                getSignalBeacon().signal("AppLaunchComplete");
+                if (atCommit || disposed) return;
+                // Released later: make sure a render pass follows the signal.
+                RNR_DIRECT: if (renderPulse) {
+                  renderPulse.now();
+                  return;
+                }
+                scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
+                setTimeout(() => {
+                  if (disposed) return;
+                  try {
+                    scene.batch(() =>
+                      tmTransaction.setProperty(launchFrame, "color", "0x00000000"),
+                    );
+                  } catch (error) {
+                    report(error, "startup");
+                  }
+                }, 100);
+              } catch (error) {
+                report(error, "startup");
               }
-              scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
-              setTimeout(() => {
-                if (disposed) return;
+            },
+            {
+              signal(name) {
                 try {
-                  scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000000"));
+                  getSignalBeacon().signal(name);
                 } catch (error) {
                   report(error, "startup");
                 }
-              }, 100);
-            } catch (error) {
-              report(error, "startup");
-            }
-          });
+              },
+              whenCommitted: () => application!.whenCommitted(),
+              onError: (error) => report(error, "startup"),
+            },
+          );
           atCommit = false;
         }
         await options.onReady?.({

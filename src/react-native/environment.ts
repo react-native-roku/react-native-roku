@@ -102,7 +102,7 @@ export function nativeDeviceServices(): DeviceServices {
   return services;
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
-export const NativeModules = withNativeModuleStubs({
+export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
   AmplitudeReactNative: amplitudeNative,
   AmplitudeReactNativeConnectivity: amplitudeConnectivity,
   AnalyticsReactNative: analyticsReactNative,
