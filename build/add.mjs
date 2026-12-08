@@ -15,6 +15,18 @@ const { colorDefaults, fonts: starterFontConfig } = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/roku.config.json", import.meta.url), "utf8"),
 );
 const { variants: _variants, ...starterFonts } = starterFontConfig;
+const routedStarterFonts = {
+  ...starterFonts,
+  assets: {
+    ...starterFonts.assets,
+    MonospaceRegular: "./node_modules/react-native-roku/build/fonts/SourceCodePro-Regular.ttf",
+    MonospaceBold: "./node_modules/react-native-roku/build/fonts/SourceCodePro-Bold.ttf",
+  },
+  families: {
+    ...starterFonts.families,
+    monospace: { normal: { 400: "MonospaceRegular", 700: "MonospaceBold" } },
+  },
+};
 const entryCandidates = [
   "index.js",
   "index.tsx",
@@ -248,7 +260,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
     entry: routed ? routerEntry : relativePath(root, entry),
     ...(entryMode === "registry" ? { entryMode } : {}),
     colorDefaults,
-    fonts: starterFonts,
+    fonts: routed ? routedStarterFonts : starterFonts,
   };
   const packageSpecifier = options.packageSpecifier ?? starter.dependencies["react-native-roku"];
   const has = (dependency) =>

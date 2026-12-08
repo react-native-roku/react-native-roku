@@ -117,6 +117,37 @@ export interface MeasuredLabel {
   readonly layout: TextLayout;
 }
 
+function isMaterialSymbol(node: SceneTreeElement) {
+  return (
+    node.type === "label" &&
+    String((node.props.layout?.style as LayoutStyle | undefined)?.fontFamily).startsWith(
+      "MaterialSymbols_",
+    )
+  );
+}
+
+function sharesCenteredSymbolRow(node: SceneTreeElement) {
+  const row = node.parent;
+  const rowStyle = row?.props.layout?.style as LayoutStyle | undefined;
+  return (
+    row &&
+    rowStyle?.flexDirection === "row" &&
+    rowStyle.alignItems === "center" &&
+    rowStyle.justifyContent === "center" &&
+    !isMaterialSymbol(node) &&
+    row.children.some(
+      (child) =>
+        child.kind === "element" &&
+        child.handle !== node.handle &&
+        !child.hidden &&
+        (isMaterialSymbol(child) ||
+          child.children.some(
+            (symbol) => symbol.kind === "element" && !symbol.hidden && isMaterialSymbol(symbol),
+          )),
+    )
+  );
+}
+
 export function nativeNodeFields(
   node: SceneTreeElement,
   style: LayoutStyle,
@@ -189,6 +220,8 @@ export function nativeNodeFields(
       // Yoga owns the authored line box. Keep glyphs visible when Roku's
       // native font line box extends beyond that height.
       fields.displayPartialLines = true;
+      if (value.lines.length === 1 && fields.lineSpacing > 0 && sharesCenteredSymbolRow(node))
+        fields.translation = [rect.x, rect.y + fields.lineSpacing / 2];
     }
     const font = text.nativeLabelFont?.(style) ?? text.font?.(style);
     if (font) fields.font = font;
