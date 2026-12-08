@@ -121,6 +121,37 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
   expect(scene.listenerCount).toBe(0);
 });
 
+it("keeps spaces at both boundaries of a packaged monospace run in native markup", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 400, height: 100 },
+    text: { ...text, hasFont: (family) => family === "monospace" },
+    packagedFontMetrics: { normal: face, monospace: face },
+  });
+  try {
+    root.render(
+      createElement(
+        Text,
+        { style: { fontFamily: "normal", fontSize: 16 } },
+        "uses ",
+        createElement(
+          Text,
+          { style: { fontFamily: "monospace", fontSize: 12 } },
+          "react-native-reanimated",
+        ),
+        " library",
+      ),
+    );
+    await root.whenCommitted();
+    const line = scene.root.children[0].children[0];
+    expect(line.fields.text).toBe(
+      "<s0>uses\u00a0</s0><s1>react-native-reanimated</s1><s0>\u00a0library</s0>",
+    );
+  } finally {
+    root.unmount();
+  }
+});
+
 it("splits extra line height around one nested styled run without moving its layout box", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {

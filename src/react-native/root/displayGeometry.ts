@@ -1,4 +1,4 @@
-import type { Affine } from "../../layout/affine";
+import { sceneWorld, type Affine } from "../../layout/affine";
 import type { LayoutRect } from "../../layout/flexLayout";
 import type { SceneValue } from "../../scene/sceneGraph.types";
 import type { UiResolution } from "../../scene/uiResolution";
@@ -60,4 +60,31 @@ export function snapDisplayFrame(
     if (width <= 0 || height <= 0) fields.visible = false;
   }
   return { ...rect, width, height };
+}
+
+/** Snap the ink origin of a label, including a quarter-turned glyph. Keep
+ * its layout box and authored pivot, and leave other rotations alone. */
+export function snapDisplayTextOrigin(
+  parent: Affine,
+  resolution: UiResolution,
+  fields: Record<string, SceneValue>,
+) {
+  const [a, b, c, d, x, y] = sceneWorld(parent, fields);
+  const nearZero = (value: number) => Math.abs(value) < 1e-6;
+  if (!(nearZero(b) && nearZero(c)) && !(nearZero(a) && nearZero(d))) return;
+  const [pa, pb, pc, pd] = parent;
+  const determinant = pa * pd - pb * pc;
+  if (nearZero(determinant)) return;
+  const [sx, sy] = resolution.pixelScale;
+  const [ox, oy] = resolution.offset;
+  const px = x * sx + ox;
+  const py = y * sy + oy;
+  const dx = (Math.round(px) - px) / sx;
+  const dy = (Math.round(py) - py) / sy;
+  if (nearZero(dx) && nearZero(dy)) return;
+  const [left, top] = (fields.translation as number[] | undefined) ?? [0, 0];
+  fields.translation = [
+    left + (pd * dx - pc * dy) / determinant,
+    top + (pa * dy - pb * dx) / determinant,
+  ];
 }

@@ -117,6 +117,18 @@ function transformAt(node: Element, rect: LayoutRect) {
   });
 }
 
+/** The native parent includes each painted rectangle, pivot, and scroll offset. */
+export function paintedTextParent(node: Element): Affine {
+  const ancestors: Element[] = [];
+  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) ancestors.push(ancestor);
+  let world = identityAffine;
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const ancestor = ancestors[i];
+    if (ancestor.rect) world = sceneWorld(world, transformAt(ancestor, ancestor.rect));
+  }
+  return world;
+}
+
 /** Snap the authored edges, then offset the Label from its painted parent. */
 export function snapScaledLabelClip(node: Element, fields: Record<string, SceneValue>) {
   const resolution = node.scene.displayResolution!;

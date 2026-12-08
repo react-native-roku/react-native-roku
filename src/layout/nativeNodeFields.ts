@@ -52,6 +52,7 @@ function mixedLabelFields(
   lineHeightOf: (style: LayoutStyle) => number,
   width: number,
   align: string,
+  preserveSpaces: boolean,
 ) {
   const drawingStyles: Record<string, SceneValue> = {};
   let tallest = fallback,
@@ -68,9 +69,17 @@ function mixedLabelFields(
   const spare = Math.max(1, runs.length);
   return {
     text: runs
-      .map((run) => {
+      .map((run, index) => {
         const key = keyOf(run.style);
-        return `<${key}>${escapeMarkup(run.text)}</${key}>`;
+        let value = run.text;
+        // Roku can collapse ordinary spaces at a drawing-style boundary.
+        // Preserve the existing space after layout has chosen the line breaks.
+        if (preserveSpaces) {
+          const nbsp = (spaces: string) => "\u00a0".repeat(spaces.length);
+          if (index > 0) value = value.replace(/^ +/, nbsp);
+          if (index < runs.length - 1) value = value.replace(/ +$/, nbsp);
+        }
+        return `<${key}>${escapeMarkup(value)}</${key}>`;
       })
       .join(""),
     drawingStyles,
@@ -111,13 +120,22 @@ function drawingStyleKeys(text: TextMetricProvider) {
   };
 }
 
+export function usesPackagedMonospace(
+  runs: readonly { readonly style: LayoutStyle }[],
+  text: TextMetricProvider,
+) {
+  return (
+    text.hasFont?.("monospace") === true && runs.some((run) => run.style.fontFamily === "monospace")
+  );
+}
+
 export interface MeasuredLabel {
   readonly width: number | undefined;
   readonly lineHeight: number;
   readonly layout: TextLayout;
 }
 
-function isMaterialSymbol(node: SceneTreeElement) {
+export function isMaterialSymbol(node: SceneTreeElement) {
   return (
     node.type === "label" &&
     String((node.props.layout?.style as LayoutStyle | undefined)?.fontFamily).startsWith(
@@ -126,7 +144,7 @@ function isMaterialSymbol(node: SceneTreeElement) {
   );
 }
 
-function sharesCenteredSymbolRow(node: SceneTreeElement) {
+export function sharesCenteredSymbolRow(node: SceneTreeElement) {
   const row = node.parent;
   const rowStyle = row?.props.layout?.style as LayoutStyle | undefined;
   return (
@@ -238,6 +256,7 @@ export function nativeNodeFields(
       keys.lineHeightOf,
       rect.width,
       align,
+      usesPackagedMonospace(runs, text),
     );
     fields.text = label.text;
     fields.drawingStyles = label.drawingStyles;
@@ -283,6 +302,7 @@ export function nativeInlineTextLines(
     keys.styleOf(run.style);
   }
   const align = String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left"));
+  const preserveSpaces = usesPackagedMonospace(runs, text);
   return layout.lines.map((line) => {
     const label = mixedLabelFields(
       line.runs,
@@ -292,6 +312,7 @@ export function nativeInlineTextLines(
       keys.lineHeightOf,
       rect.width,
       align,
+      preserveSpaces,
     );
     // Split extra leading above and below a single styled run. Leave mixed
     // fonts and compressed lines on their existing native baseline.

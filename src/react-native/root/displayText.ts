@@ -16,6 +16,7 @@ export function displayText(text: TextMetricProvider, density: number) {
     nativeLabelFont: text.nativeLabelFont && ((style) => text.nativeLabelFont!(deviceStyle(style))),
     fontFamily: text.fontFamily?.bind(text),
     fontAsset: text.fontAsset?.bind(text),
+    hasFont: text.hasFont?.bind(text),
     metrics(style) {
       const metrics = text.metrics(deviceStyle(style));
       return {
