@@ -568,12 +568,11 @@ export function LayoutAnimationConfig(props: { children?: ReactNode }): ReactNod
 export const ReanimatedLogLevel = Object.freeze({ warn: 1, error: 2 } as const);
 export function configureReanimatedLogger(_config?: unknown): void {}
 export function enableLayoutAnimations(_enabled?: boolean, _isWeb?: boolean): void {}
-export function isConfigured(): boolean {
-  return false;
-}
 export function isReanimated3(): boolean {
   return true;
 }
+/** Reanimated 3 keeps the old probe as an alias for the implementation version. */
+export { isReanimated3 as isConfigured };
 export const reanimatedVersion = "4.5.3";
 export function isSharedValue(value: unknown): value is SharedValue<unknown> {
   return (

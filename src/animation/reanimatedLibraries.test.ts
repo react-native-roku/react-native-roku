@@ -24,6 +24,8 @@ import {
   createAnimatedComponent,
   interpolate,
   interpolateColor,
+  isConfigured,
+  isReanimated3,
   makeMutable,
   runOnUI,
   scrollTo,
@@ -78,6 +80,11 @@ class Clock implements AnimationClock {
 }
 const warnings = developmentWarnings();
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) };
+
+it("reports the modern Reanimated implementation through the legacy configuration probe", () => {
+  expect(isConfigured()).toBe(true);
+  expect(isConfigured()).toBe(isReanimated3());
+});
 
 describe("withSpring", () => {
   it("settles on the target, reports once and keeps the configured physics", () => {
