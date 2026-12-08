@@ -124,9 +124,9 @@ numbers: the
   have none.
 - **Version-dependent edits.** `pnpm release:stable 1.0.0-rc.1` set the
   version and the `qualified` phase and dated the changelog; a candidate keeps
-  the `next` dist-tag and the `react-native-roku@next` install commands.
+  the `next` dist-tag and retains its install examples.
   `pnpm release:stable 1.0.0` later promotes the candidate: it switches the
-  dist-tag to `latest` and the install commands to the plain package name.
+  dist-tag to `latest` and updates any install examples that used `next`.
 - **Registry.** `compatibility/registry.json` keeps `device: "pending"` for
   every module, and `pnpm check:compatibility` requires it: that field is a
   per-module qualification, which the journeys and soaks are not. Nothing in

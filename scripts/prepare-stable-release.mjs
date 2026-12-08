@@ -32,7 +32,7 @@ RN line defaults to its rn-0.<minor> tag. Pass --latest when the owner
 designates this line as recommended. A prerelease uses next. Run this from a clean checkout. It does
 not write device evidence, commit or tag.`;
 
-/** Docs whose install commands name the `next` tag until a stable version exists. */
+/** Docs with install examples that may still use the prerelease tag. */
 const installDocs = ["README.md", "docs/getting-started.md", "docs/upgrading.md"];
 
 const fail = (message) => {
@@ -219,6 +219,7 @@ export function prepareStableRelease(
   for (const name of prerelease ? [] : installDocs) {
     const text = read(name);
     const count = text.split("react-native-roku@next").length - 1;
+    if (!count && rnLine && text.includes(`react-native-roku@rn-${rnLine}`)) continue;
     if (!count) fail(`${name} has no react-native-roku@next command to replace.`);
     commands[name] = count;
     edits.set(

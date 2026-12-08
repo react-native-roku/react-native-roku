@@ -191,6 +191,7 @@ test("applyReadme fills both blocks and is idempotent", () => {
 
 test("the matrix has a section per export and library with limits, alternatives and evidence", () => {
   const matrix = renderMatrix(data);
+  assert.match(matrix, /npx react-native-roku@rn-0\.99 audit/);
   const section = (heading) =>
     matrix.slice(matrix.indexOf(heading), matrix.indexOf("\n### ", matrix.indexOf(heading) + 3));
   const view = section("### `View`");

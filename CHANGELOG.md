@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.88.0-rc.1] - 2026-12-07
+
 - Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
 
 - Show empty list content while FlatList data or SectionList sections are loading.
@@ -25,7 +27,13 @@
 - Draw the welcome screen’s lightbulb using a monochrome outline in the
   packaged Inter faces.
 
-## [0.88.0-rc.1] - 2026-12-07
+- Keep the test purchase store out of production channels and keep automatic device discovery on the local network.
+- Package valid standalone TrueType and OpenType fonts from workspace folders.
+- Accept Expo's iOS keychain accessibility values in SecureStore. Authentication
+  options allow deleting values and reading missing entries. Reading or writing
+  a stored value with authentication required still returns an error.
+- Match Node's path, URL and assertion behavior more closely in app bundles.
+- Install React Native 0.88 builds with `react-native-roku@rn-0.88`.
 
 - Review the React Native 0.88.1 and react-native-tvos 0.88.1-0 API surface and
   ship a separate compatibility ledger for the 0.88 line.

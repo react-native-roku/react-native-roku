@@ -272,9 +272,10 @@ A stable version, or any version from 1.0, needs the device evidence of step 3; 
 prerelease of a line does not. To release:
 
 0. For the first stable version, run `pnpm release:stable <version>` from a clean
-   checkout. It sets the version, `publishConfig.tag` (`latest`) and the
-   `qualified` phase, dates the changelog and replaces the
-   `react-native-roku@next` install commands in the docs. For a candidate
+   checkout. It sets the version, `publishConfig.tag` and the `qualified`
+   phase and dates the changelog. A stable React Native line uses its line tag
+   by default. Pass `--latest` to stage the release with `latest`. Install
+   examples that already use the line tag remain valid. For a candidate
    (`pnpm release:stable 0.86.0-rc.1`) it sets the version and the `qualified`
    phase and dates the changelog, but keeps the `next` dist-tag and the install
    commands; a later candidate (`0.86.0-rc.2`) or the release itself (`0.86.0`)

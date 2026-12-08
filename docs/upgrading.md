@@ -25,7 +25,7 @@ line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
 1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
    back (see [getting started](getting-started.md#register-an-existing-react-application)).
 2. Install the candidate archive you were given. For a published 0.88 prerelease,
-   use `pnpm add react-native-roku@next`.
+   use `pnpm add react-native-roku@rn-0.88`.
    Use `rn-0.86` for React Native 0.86. The React peer is `~19.3.0` on 0.88
    and `~19.2.0` on 0.86. The optional esbuild peer is `^0.28.1`. Use
    Node 24.18.1 and pnpm 11.23.0.

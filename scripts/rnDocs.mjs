@@ -10,6 +10,7 @@
 // here is a claim of its own: a number is a count and a status is copied.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { releaseLine } from "../build/release.mjs";
 import { countLedger, STATUSES } from "./rnLedger.mjs";
 import { compare, readSurface } from "./rnSurface.mjs";
 
@@ -33,11 +34,12 @@ const WIDTH = 20;
 /** Everything the documents are built from, read from `root`. */
 export function loadDocsData(root, { minor } = {}) {
   const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
-  const { name, publishConfig } = read("package.json");
+  const { name, version: packageVersion, publishConfig } = read("package.json");
   const registry = read("compatibility/registry.json");
   const core = registry.modules["react-native"];
   const version = core.reactNativeVersion ?? core.version;
   const line = minor ?? /^(\d+\.\d+)\./.exec(version)[1];
+  const installTag = releaseLine(packageVersion) === line ? `rn-${line}` : publishConfig.tag;
   const records = new Map();
   for (const module of Object.values(registry.modules))
     if (module.device?.record && !records.has(module.device.record))
@@ -55,7 +57,7 @@ export function loadDocsData(root, { minor } = {}) {
     records,
     apps: APPS,
     minor: line,
-    packageSpec: publishConfig.tag === "latest" ? name : `${name}@${publishConfig.tag}`,
+    packageSpec: installTag === "latest" ? name : `${name}@${installTag}`,
   };
 }
 
@@ -295,7 +297,7 @@ export function renderMatrix(data) {
     "",
     "A library's status is read from the mix of its APIs: **works** when every API is supported, **works, with limits** when they are supported, partial or no-op, **partly unavailable** when some APIs are unsupported.",
     "",
-    "A prop or member that is not listed is not classified. `npx react-native-roku audit` reports which of these an app uses.",
+    `A prop or member that is not listed is not classified. \`npx ${data.packageSpec} audit\` reports which of these an app uses.`,
     "",
     `- ${link("React Native exports", "#react-native-exports")}: ${counts.exports.total} (${STATUSES.filter(
       (status) => counts.exports[status],

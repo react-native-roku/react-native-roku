@@ -381,6 +381,30 @@ test("prepares a candidate under next and keeps the install commands", () =>
     ]);
   }));
 
+test("promotes a candidate whose install docs already select its React Native line", () =>
+  withRepository(
+    (root) => {
+      prepareStableRelease(root, `${lineVersion}-rc.1`, { today });
+      git(root, "add", "-A");
+      git(root, "commit", "-qm", "Prepare the candidate");
+      const result = prepareStableRelease(root, lineVersion, { today });
+      assert.equal(result.distTag, lineTag);
+      assert.deepEqual(result.installCommands, {});
+      for (const [path, content] of Object.entries(installDocs))
+        assert.equal(
+          read(root, path),
+          content.replace("react-native-roku@next", `react-native-roku@${lineTag}`),
+        );
+    },
+    (root) => {
+      for (const [path, content] of Object.entries(installDocs))
+        writeFileSync(
+          resolve(root, path),
+          content.replace("react-native-roku@next", `react-native-roku@${lineTag}`),
+        );
+    },
+  ));
+
 test("promotes a prepared candidate to its release", () =>
   withRepository((root) => {
     prepareStableRelease(root, "1.0.0-rc.1", { today });
