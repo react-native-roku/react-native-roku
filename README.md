@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. 14 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -19,11 +19,12 @@ follow React Native minors. For React Native 0.88 apps, install
 `react-native-roku@rn-0.86` for React Native 0.86 apps. See
 [versioning](docs/versioning.md) for the release tags.
 
-Roku builds use the app’s React when it is in the supported range. With an
-older React, the build warns and uses the renderer’s pinned React 19.3.0 for the
-app, its libraries, JSX runtimes and the reconciler. Set `"rendererReact": false`
-in `roku.config.json` to retain the app’s version or `true` to select the pinned
-version explicitly.
+The 0.88 package declares a React `~19.3.0` peer. With an older React 19
+version, npm rejects a default install. After installing with
+`--legacy-peer-deps`, the Roku build warns and uses its pinned React 19.3.0 for
+the app, its libraries, JSX runtimes and the reconciler. The doctor can flag
+the app’s older Scheduler. Set `"rendererReact": true` in `roku.config.json`
+to select the pinned React explicitly or `false` to retain the app’s version.
 
 Roku firmware fetch may follow redirects without reporting them. In that case
 `response.url` is the requested URL and `response.redirected` is false. On the
@@ -37,7 +38,7 @@ Generated from [`compatibility/registry.json`](compatibility/registry.json) and 
 
 - **React Native** 0.88.1, with the TV additions of react-native-tvos 0.88.1-0.
 - **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). The other libraries have host tests only.
-- **Test apps:** 13 of 14 open-source apps pass on a Roku Ultra with Roku OS 16.
+- **Test apps:** 14 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
 
 **Core React Native APIs: 102 exports**
 
@@ -134,11 +135,11 @@ Every API with its limits, what to use instead where it throws, its tests and it
 
 ## Add Roku to your React Native app
 
-react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
-start with React Native 0.88. Support for 0.88 is planned for the next
-react-native-roku release line.
+Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
+React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
+Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
 
-You need Node 24 or later (Roku's build tools require it) and a Roku in
+You need Node 24.18.1 or later and a Roku in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
@@ -151,12 +152,15 @@ ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
 
 The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
 for the install and scripts. Yarn projects need the `node-modules` linker.
+When testing the 0.88 package in an app that uses another React 19 minor, npm
+requires `npm install --legacy-peer-deps`. See
+[installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version).
 
 `add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
 `esbuild`, and sets up the Roku scripts and build output ignores. It leaves
 installation to you. `npm run roku:build` writes the channel ZIP without a
-device. `roku:run` builds, sideloads and launches the channel, and `roku:dev`
-opens a browser preview that reloads as you edit.
+device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
+and open the URL it prints for a browser preview that reloads as you edit.
 
 What to expect when you port an app:
 
@@ -166,9 +170,10 @@ What to expect when you port an app:
   ports most easily.
 - **Fonts.** Roku has no system fonts, so list your font files in
   `roku.config.json`.
-- **Text color.** Text without a `color` is white on Roku and black in React Native.
-  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
-  `color` on the text.
+- **Text color.** New Roku setups draw black text on a light background. An
+  existing `roku.config.json` without `colorDefaults` keeps white unset text. Set
+  `"colorDefaults": "light"` to adopt the new default. An explicit text `color`
+  takes precedence.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
 - **Startup.** The Roku parses all of an app's JavaScript at launch, and
@@ -185,13 +190,17 @@ What to expect when you port an app:
 entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
 
-The direct commit engine is the default. To use the planned engine for a build,
+The default Direct engine applies committed React changes to SceneGraph. The
+Planned engine creates a separate operation list before applying it. To use
+Planned for a build,
 set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
 The environment setting takes precedence. The planned engine is deprecated
-and remains available as a rollback in 0.86.1. Existing
+and remains available as a rollback in 0.88. The next release removes it. Existing
 `RNR_EXPERIMENTS=direct-commit` settings can be removed.
 
 ## Start a new Roku app
+
+Install pnpm 11.23.0 before setting up the starter.
 
 ```sh
 npx --yes react-native-roku@rn-0.88 init my-roku-app
@@ -201,15 +210,16 @@ pnpm run doctor
 pnpm dev
 ```
 
-The starter has a counter and a virtualized catalog you can navigate with a
-remote. Edit `src/App.tsx` in the browser preview; `pnpm build` creates
-`dist/roku-app.zip`, and `pnpm run device` (with `ROKU_HOST` and
+The starter shows a counter and font samples. Edit `src/App.tsx` and watch the
+browser preview. To try the virtualized catalog with a remote, set `entry` in
+`roku.config.json` to `src/Catalog.tsx`. `pnpm build` creates
+`dist/roku-app.zip`. `pnpm run device` (with `ROKU_HOST` and
 `ROKU_DEV_PASSWORD` set) builds, sideloads and launches it. See the
 [device setup and sideload guide](docs/getting-started.md).
 
 ## Libraries
 
-JavaScript-only libraries work unchanged. A library with native code calls Java
+Many JavaScript-only libraries work unchanged. A library with native code calls Java
 or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
 of that, so it works only through an adapter: a Roku version of its JavaScript
 API built on Roku's own nodes, which the build substitutes so your imports stay
@@ -231,16 +241,20 @@ camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
 ## What has been tested
 
 The [compatibility matrix](docs/compatibility.md) lists supported React Native
-APIs and platform differences. The open-source test apps run on a Roku Ultra. The stock
-React Native and Expo starters also ran on a Roku Streaming Stick. Most other device testing so far is on a Roku
-Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
+APIs and platform differences. All 14 open-source test apps and the three
+starters ran on both a Roku Ultra and a Roku Streaming Stick. The team installed
+the 14 apps with npm's `--legacy-peer-deps` flag. The Expo SDK 58 starter uses
+React Native 0.88.1 and exercised Expo Router, as did TomoTV. In a separate host sweep of five other public
+TV apps, all five installed, two built, and one started. Other device testing on
+a Roku Ultra 4850X with Roku OS 16 covers focus and navigation, images, settings storage,
 text, and Back and exit, including an hour-long, 14,400-input navigation soak
 with flat memory, HLS and MP4 video, a React Navigation stack, and typing
 through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
 FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
-gradient drawing; 26 modules have a device record for 1.0.0-rc.5. Audio playback, Expo Router and
-most of Reanimated have only host tests. Roku Express models,
+gradient drawing. Twenty-six modules have a device record from 1.0.0-rc.5,
+an earlier version of this package. Audio
+playback and most of Reanimated have only host tests. Roku Express models,
 hours of video playback and spoken screen-reader output are not yet tested.
 [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
 did not.
@@ -286,7 +300,7 @@ commands below exist only in that checkout; they are not in your app or in the
 installed package. To build an app, use the commands in
 [getting started](docs/getting-started.md).
 
-In a clone of the repository, use Node 24 (tested with 24.18.1) and pnpm 11.23.0:
+In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
 
 ```sh
 pnpm setup:repo

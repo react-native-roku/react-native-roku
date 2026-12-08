@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-## [0.88.0] - 2026-12-08
+## [0.88.1] - 2026-12-08
+
+The first published 0.88 release corrects the documentation and adds npm
+keywords. It ships the application code from the unpublished `v0.88.0` tag.
 
 - Start new Roku projects with black text on white, including when adding Roku
   to an existing app. Existing Roku projects keep their colors until they set
@@ -18,6 +21,8 @@
   edges.
 
 - Resolve Expo Router links and display configured stack titles.
+
+- The tested Expo SDK 58 starter uses React Native 0.88.1 and Expo Router.
 
 - Avoid loading the full native module registry when an app only uses event APIs.
 
@@ -101,8 +106,8 @@
 
 - react-native-roku 0.86 requires React Native 0.86. New React Native and Expo
   apps start with React Native 0.88, which the next release line will support.
-- Text without a `color` is white on Roku and black in React Native. It is invisible
-  on white backgrounds such as Expo's `with-tv` starter. Set a `color` on the text.
+- Text without a `color` is white on Roku in 0.86. Set an explicit text color
+  on a light background.
 
 ## [0.86.0-rc.6] - 2026-12-06
 
@@ -218,8 +223,8 @@
 Versions now follow React Native minors: `0.86.x` supports React Native 0.86
 (and react-native-tvos 0.86), and each React Native minor gets its own release
 line. The patch number is react-native-roku's own counter within the line.
-`0.86.0-rc.1` publishes under the npm dist-tags `next` and `rn-0.86`; an
-application that wants to stay on React Native 0.86 depends on `~0.86.0`. This
+`0.86.0-rc.1` was prepared for the npm dist-tags `next` and `rn-0.86` and was
+never published. An application that stays on React Native 0.86 depends on `~0.86.0`. This
 version replaces `1.0.0-rc.5`, the last published candidate: no `1.0.0-rc.6` to
 `1.0.0-rc.9` was ever published, and the `1.0.0-rc.*` versions will be
 deprecated once this one is published. See [versioning](docs/versioning.md).

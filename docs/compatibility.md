@@ -75,22 +75,25 @@ React Native exports, with a status for every export, prop and member, is kept
 per React Native minor in `compatibility/react-native/` of the
 [repository](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md);
 the generated [compatibility matrix](compatibility-matrix.md) lists each export and library with its limits; the package ships the status ledger of its own line,
-`compatibility/react-native/0.86/status.json`. Every export of React Native
-0.86 has a status (`supported`, `partial`, `no-op`, `unsupported`); `pnpm check`
+`compatibility/react-native/0.88/status.json`. Every reviewed export of React
+Native 0.88 has a status (`supported`, `partial`, `no-op`, `unsupported`). `pnpm check`
 fails if one does not. Props and members are still being classified: an item
 with no status is not reviewed, which is different from unsupported.
 
 ## Device evidence
 
-Device testing covers focus and navigation, images, settings storage, text
-display, typing through the keyboard dialog and the Back and exit behavior, on one device: a Roku Ultra 4850X, firmware
-16.0.4, Roku OS 16.0.4, 1080p UI, SDK 2.19.1. It does not cover media
-playback, SVG, the router and the other surfaces named below. The journeys that
-ran are listed here and per API in
+The 0.88 app and starter journeys ran on a Roku Ultra and a Roku Streaming
+Stick. All 14 open-source test apps and the three starters passed, including
+Expo Router journeys in the Expo SDK 58 starter with React Native 0.88.1 and in
+TomoTV. The app journeys cover
+the screens and inputs exercised by their tests. The separate library records
+below cover individual APIs on a Roku Ultra 4850X with Roku OS 16.0.4 and SDK
+2.19.1. Journeys are listed here and per API in
 [`compatibility/registry.json`](../compatibility/registry.json) under
 `deviceJourneys`.
 
-Twenty-six modules have a module device record for 1.0.0-rc.5
+Twenty-six modules have a module device record from 1.0.0-rc.5, an earlier
+version of this package
 ([`compatibility/device-records/1.0.0-rc.5.json`](../compatibility/device-records/1.0.0-rc.5.json)):
 the adapter tour, built from the released rc.5 archive, passed all 26 of its
 checks on the Ultra. They are AsyncStorage, NetInfo, react-native-device-info,
@@ -131,8 +134,7 @@ repository, linked below.
 These journeys exercise `View`, `Text`, `Pressable`, `Image`, `Modal`,
 `TextInput`, `FlatList`, `ScrollView` and `BackHandler` from
 `react-native-roku/react-native`, and the `AsyncStorage` default export. They
-use only the props and methods their fixtures use. Everything else is covered by
-host tests only. The [existing-apps campaign](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-dx/README.md)
+cover the props and methods their fixtures use. The [existing-apps campaign](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-dx/README.md)
 also ran an unmodified react-native-tvos screen on the Ultra, with
 `react-native-video` (HLS and MP4), a React Navigation native stack, NetInfo,
 `react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
@@ -144,9 +146,9 @@ a `TextInput` through the keyboard dialog; both run on every qualification pass.
 The tour also checks an SVG circle's and two gradients' pixels in a screenshot.
 A Reanimated timing animation in the tour reports its finish through
 react-native-worklets. The following have never run on a device: audio
-playback, Reanimated's other animations and gestures, the router and Expo Router (navigation history; the catalog's Back
-restoration above does not use them), React Navigation's JavaScript stack and
-tabs, spoken accessibility output and lower-tier hardware. An hour-long navigation soak (600 rounds,
+playback, Reanimated's other animations and gestures, React Navigation's
+JavaScript stack and tabs, and spoken accessibility output. Roku Express models
+remain untested. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were
 reclaimed throughout, and the channel's resident memory stayed near 252 MiB
 ([commit path](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md#hour-long-soak-of-the-final-build));
@@ -421,7 +423,7 @@ TV behavior that Roku does not have.
 - `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
-  `isTesting`, `reactNativeVersion` (0.86.2) and `osVersion` when known.
+  `isTesting`, `reactNativeVersion` (0.88.1) and `osVersion` when known.
   `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
   Android, and `undefined` for an unparseable string. Roku has no platform colors.
@@ -450,7 +452,7 @@ TV behavior that Roku does not have.
 
 ## The rest of React Native's exports
 
-Every export of React Native 0.86 resolves in `react-native-roku/react-native`,
+Every reviewed export of React Native 0.88 resolves in `react-native-roku/react-native`,
 so code that imports an Android or iOS API behind a `Platform.OS` check loads
 on a Roku. Three kinds:
 
@@ -459,7 +461,7 @@ on a Roku. Three kinds:
   `unstable_DEFAULT_INITIAL_NUM_TO_RENDER` (7) and `VirtualViewMode` are React
   Native's values. `EventEmitter` and `NativeAppEventEmitter` (the same object
   as `DeviceEventEmitter`) deliver within JavaScript. `ReactNativeVersion`
-  reports 0.86.2, `RootTagContext` is a context whose value is 0, `DeviceInfo.getConstants()`
+  reports 0.88.1, `RootTagContext` is a context whose value is 0, `DeviceInfo.getConstants()`
   reports the window and the screen, and `VirtualizedSectionList` is `SectionList`.
   `useAnimatedValueXY` and `useAnimatedColor` return one `Animated.ValueXY` or
   `Animated.Color` per component. `Animated.Color` has `setValue`, listeners,

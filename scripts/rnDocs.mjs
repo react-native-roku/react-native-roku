@@ -23,9 +23,9 @@ const REPOSITORY = "https://github.com/react-native-roku/react-native-roku/blob/
 const MODELS = { "4850X": "Roku Ultra" };
 /** The pinned open-source apps on real devices. Update it with each release's app run. */
 const APPS = {
-  passed: 13,
+  passed: 14,
   total: 14,
-  devices: "a Roku Ultra",
+  devices: "a Roku Ultra and a Roku Streaming Stick",
   os: "16",
 };
 const WIDTH = 20;
