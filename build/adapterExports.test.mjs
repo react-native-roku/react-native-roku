@@ -7,7 +7,7 @@ import { packageRoot } from "./index.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 
 const upstream = JSON.parse(
-  readFileSync(new URL("../compatibility/upstream-exports.json", import.meta.url)),
+  readFileSync(new URL("../compatibility/upstream-exports.test.json", import.meta.url)),
 );
 
 test("every pinned upstream value can be imported from its Roku adapter", () => {
