@@ -6,9 +6,40 @@ import {
   type LayoutStyle,
 } from "../layout/flexLayout";
 import { DirectLayout, type LayoutNode } from "./layout";
-import Yoga, { setMeasureFunc } from "../layout/yoga";
+import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
 const viewport = { width: 640, height: 360 };
+
+it("skips default Yoga edge lookups only while each edge group is unset", () => {
+  const layout = new DirectLayout(viewport);
+  const node = layout.create();
+  const handle = (node.yoga as typeof node.yoga & { L: { N: number } }).L.N;
+  const slot = yogaMemory.HEAP32[handle >> 2] >>> 5;
+  const flags = () => yogaMemory.rnrDefaultEdges?.[slot];
+  layout.insert(layout.root, node, 0);
+  try {
+    expect(flags()).toBe(7);
+    layout.updateStyle(node, { width: 100, height: 60, marginLeft: 10 });
+    expect(flags()).toBe(6);
+    layout.calculate();
+    expect(node.rect?.x).toBe(10);
+    layout.updateStyle(node, { width: 100, height: 60, paddingLeft: 4, borderLeftWidth: 2 });
+    expect(flags()).toBe(1);
+    layout.calculate();
+    expect(node.rect?.x).toBe(0);
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(4);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(2);
+    layout.updateStyle(node, { width: 100, height: 60 });
+    expect(flags()).toBe(7);
+    layout.calculate();
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(0);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(0);
+  } finally {
+    layout.dispose();
+  }
+  expect(flags()).toBe(0);
+});
+
 const measure = (text: string, width?: number) => {
   const length = text.length * 7;
   const line = Math.max(1, width ?? length);
@@ -497,6 +528,44 @@ it("includes both ascent and descent in an auto-height baseline row", () => {
   }
 });
 
+it("keeps a single baseline label measured while an adjacent shelf changes", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const row = insert(
+      root,
+      create({ flexDirection: "row", alignItems: "baseline", marginLeft: 8 }),
+    );
+    insert(row, create({}, "Library heading"));
+    insert(row, create({ alignSelf: "center", width: 8, height: 8 }));
+    const shelf = insert(root, create({ width: 120, height: 64 }));
+    verify("layout with one baseline participant");
+    const initialBaselineSolves = engine.baselineSolves;
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    style(shelf, { width: 130, height: 64 });
+    verify("adjacent shelf changes");
+    const warm = {
+      solves: engine.calculations - solves,
+      baselineSolves: engine.baselineSolves,
+      measurements: engine.measures - measures,
+    };
+
+    const second = insert(row, create({ width: 30, height: 25 }));
+    insert(second, create({}, "B"));
+    verify("second baseline participant needs convergence");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    remove(row, second);
+    engine.destroy(second.node);
+    verify("single baseline participant restored");
+    expect(engine.baselineSolves).toBe(0);
+    expect(initialBaselineSolves).toBe(0);
+    expect(warm).toEqual({ solves: 1, baselineSolves: 0, measurements: 0 });
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("converges a baseline line only in the changed formatting scope", () => {
   const work = [];
   for (const size of [500, 5000]) {
@@ -525,6 +594,28 @@ it("converges a baseline line only in the changed formatting scope", () => {
     }
   }
   expect(work[0]).toEqual(work[1]);
+});
+
+it("retains unrelated text measurements when a stretched fixed-height shelf adds a footer", () => {
+  const { engine, create, insert, root, verify } = fixture();
+  try {
+    const heading = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+    insert(heading, create({ marginLeft: 3 }, "Kept catalog heading"));
+    const shelf = insert(root, create({ height: 110, overflow: "hidden" }));
+    const content = insert(shelf, create({ flexDirection: "row" }));
+    for (let i = 0; i < 8; i++) insert(content, create({ width: 64, height: 96 }));
+    verify("shelf before its footer");
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    const footer = insert(content, create({ flexShrink: 0, flexGrow: 1 }));
+    insert(footer, create({ flex: 1 }));
+    verify("footer added inside the shelf");
+    expect(engine.calculations - solves).toBe(1);
+    expect(engine.measures - measures).toBe(0);
+  } finally {
+    engine.dispose();
+  }
 });
 
 it("remeasures a percentage minimum across an auto ancestor when a fixed row's available width changes", () => {

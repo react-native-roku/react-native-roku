@@ -1,6 +1,6 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
 import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
-import Yoga, { setMeasureFunc, yogaMemory, type YogaNode } from "../layout/yoga";
+import Yoga, { setMeasureFunc, yogaMemory, yogaNodeAddress, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
@@ -123,6 +123,48 @@ function fixesSize(style: LayoutStyle) {
   return true;
 }
 
+/** A fixed-height child of a nonwrapping column can get a definite width from
+ * stretch all the way down from the viewport. Work inside that box cannot
+ * change the available space above it. */
+function keepsStretchedSize(node: LayoutNode, root: LayoutNode) {
+  const style = node.appliedStyle;
+  if (
+    !node.rect ||
+    typeof style.height !== "number" ||
+    style.height < 0 ||
+    style.minHeight != null ||
+    style.maxHeight != null ||
+    style.flex ||
+    style.flexGrow ||
+    style.flexShrink ||
+    style.flexBasis != null
+  )
+    return false;
+  for (let child = node; child !== root;) {
+    const parent = child.parent;
+    if (!parent) return false;
+    const owner = parent.appliedStyle;
+    const own = child.appliedStyle;
+    const alignment = own.alignSelf ?? "auto";
+    if (
+      child.hidden ||
+      child.percentage ||
+      own.position === "absolute" ||
+      own.aspectRatio != null ||
+      own.minWidth != null ||
+      own.maxWidth != null ||
+      (own.width != null && own.width !== "auto") ||
+      (owner.flexDirection !== undefined && owner.flexDirection !== "column") ||
+      (owner.flexWrap !== undefined && owner.flexWrap !== "nowrap") ||
+      (alignment === "auto" ? (owner.alignItems ?? "stretch") : alignment) !== "stretch"
+    )
+      return false;
+    for (const key in own) if (key.startsWith("margin") && own[key] === "auto") return false;
+    child = parent;
+  }
+  return true;
+}
+
 const fixedCellItemFields = new Set([
   "width",
   "height",
@@ -131,6 +173,23 @@ const fixedCellItemFields = new Set([
   "marginRight",
   "marginBottom",
 ]);
+
+const defaultEdges = yogaMemory.rnrDefaultEdges;
+const defaultMargin = 1;
+const defaultPadding = 2;
+const defaultBorder = 4;
+const allEdgesDefault = defaultMargin | defaultPadding | defaultBorder;
+
+function defaultEdgeGroups(applied: Record<string, unknown>) {
+  let groups = allEdgesDefault;
+  for (const key in applied) {
+    if (applied[key] == null) continue;
+    if (key.startsWith("margin")) groups &= ~defaultMargin;
+    else if (key.startsWith("padding")) groups &= ~defaultPadding;
+    else if (key.startsWith("border")) groups &= ~defaultBorder;
+  }
+  return groups;
+}
 
 /** The host owns node lifetime. Insert/remove affect Yoga immediately, readback
  * publishes parent-relative rectangles once after all mutations in the turn. */
@@ -164,6 +223,9 @@ export class DirectLayout {
   create(): LayoutNode {
     const node = new LayoutNode(Yoga.Node.createWithConfig(this.config));
     node.yoga.setPositionType(Yoga.POSITION_TYPE_RELATIVE);
+    // A Yoga node occupies more than 32 bytes. Addresses above the initial
+    // arena fall outside the optional table and use the ordinary lookup.
+    if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = allEdgesDefault;
     return node;
   }
   setViewport(viewport: { width: number; height: number }) {
@@ -189,11 +251,20 @@ export class DirectLayout {
       yogaStyle = resolveYogaSpacingAliases(style);
       break;
     }
-    const changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
+    let changed: number;
+    try {
+      changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
+    } catch (error) {
+      // A writer can reject a style after another one applied an edge.
+      if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
+      throw error;
+    }
     if (node.style[horizontalCellMarker] || style[horizontalCellMarker])
       (this.pendingCellSizes ??= new Set()).add(node);
     node.style = style;
     if (changed) {
+      if (defaultEdges)
+        defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = defaultEdgeGroups(node.appliedStyle);
       if (node.parent?.style[horizontalCellMarker])
         (this.pendingCellSizes ??= new Set()).add(node.parent);
       if (this.baselines || style.alignItems === "baseline" || style.alignSelf === "baseline")
@@ -364,14 +435,17 @@ export class DirectLayout {
   }
 
   private invalidateScope(node: LayoutNode) {
-    this.baselines?.change(node, this.root);
-    if (!this.root.rect || !hasSensitiveLayout(this.root)) return;
+    const checkCaches = this.root.rect && hasSensitiveLayout(this.root);
+    if (!checkCaches && !this.baselines) return;
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
       if (scope.hidden) return;
+      if (typeof scope.appliedStyle.height === "number" && keepsStretchedSize(scope, this.root))
+        break;
       scope = scope.parent;
     }
-    if (hasSensitiveLayout(scope)) this.changedScopes.add(scope);
+    this.baselines?.change(node, this.root, scope);
+    if (checkCaches && hasSensitiveLayout(scope)) this.changedScopes.add(scope);
   }
 
   private invalidateCaches(node: LayoutNode, inheritedOwnerChange = false) {
@@ -444,9 +518,7 @@ export class DirectLayout {
         const outerWidth = width + marginLeft + marginRight;
         const outerHeight = height + marginTop + marginBottom;
         if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
-          // The vendored Node* wrapper holds the Yoga node pointer in its first word.
-          const wrapper = (cell.yoga as YogaNode & { L: { N: number } }).L.N;
-          const pointer = yogaMemory.HEAP32[wrapper >> 2];
+          const pointer = yogaNodeAddress(cell.yoga);
           cell.knownCellPointer = pointer;
           knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
         }
@@ -605,6 +677,7 @@ export class DirectLayout {
     this.textChecks?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;
+    if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
     Yoga.Node.destroy(node.yoga);
   }
   dispose() {
