@@ -6,9 +6,40 @@ import {
   type LayoutStyle,
 } from "../layout/flexLayout";
 import { DirectLayout, type LayoutNode } from "./layout";
-import Yoga, { setMeasureFunc } from "../layout/yoga";
+import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
 const viewport = { width: 640, height: 360 };
+
+it("skips default Yoga edge lookups only while each edge group is unset", () => {
+  const layout = new DirectLayout(viewport);
+  const node = layout.create();
+  const handle = (node.yoga as typeof node.yoga & { L: { N: number } }).L.N;
+  const slot = yogaMemory.HEAP32[handle >> 2] >>> 5;
+  const flags = () => yogaMemory.rnrDefaultEdges?.[slot];
+  layout.insert(layout.root, node, 0);
+  try {
+    expect(flags()).toBe(7);
+    layout.updateStyle(node, { width: 100, height: 60, marginLeft: 10 });
+    expect(flags()).toBe(6);
+    layout.calculate();
+    expect(node.rect?.x).toBe(10);
+    layout.updateStyle(node, { width: 100, height: 60, paddingLeft: 4, borderLeftWidth: 2 });
+    expect(flags()).toBe(1);
+    layout.calculate();
+    expect(node.rect?.x).toBe(0);
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(4);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(2);
+    layout.updateStyle(node, { width: 100, height: 60 });
+    expect(flags()).toBe(7);
+    layout.calculate();
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(0);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(0);
+  } finally {
+    layout.dispose();
+  }
+  expect(flags()).toBe(0);
+});
+
 const measure = (text: string, width?: number) => {
   const length = text.length * 7;
   const line = Math.max(1, width ?? length);
