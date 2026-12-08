@@ -250,3 +250,5 @@ export const NativeTabs = Object.assign(NativeTabsComponent, {
   Trigger: NativeTabTrigger,
   BottomAccessory,
 });
+
+export * from "../compatibility/expoRouterNativeTabs";

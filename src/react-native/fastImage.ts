@@ -90,3 +90,5 @@ const FastImage = Object.assign(FastImageComponent, {
   clearDiskCache,
 });
 export default FastImage;
+
+export * from "../compatibility/fastImage";

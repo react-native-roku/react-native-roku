@@ -21,3 +21,5 @@ export default Object.freeze({
   }),
   appOwnership: null,
 });
+
+export * from "../compatibility/expoConstants";

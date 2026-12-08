@@ -36,3 +36,7 @@ export const SvgCss = (props: DocumentProps): ReactElement => blank("SvgCss", pr
 export const SvgCssUri = (props: DocumentProps): ReactElement => blank("SvgCssUri", props);
 export const LocalSvg = (props: DocumentProps): ReactElement => blank("LocalSvg", props);
 export const WithLocalSvg = (props: DocumentProps): ReactElement => blank("WithLocalSvg", props);
+
+export { SvgCss as SvgWithCss };
+export { SvgCssUri as SvgWithCssUri };
+export * from "../compatibility/svgCss";

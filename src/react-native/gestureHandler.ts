@@ -188,3 +188,5 @@ export const DrawerLayout = forwardRef<{ openDrawer(): void; closeDrawer(): void
     return createElement(Fragment, null, children as ReactNode);
   },
 );
+
+export * from "../compatibility/gestureHandler";

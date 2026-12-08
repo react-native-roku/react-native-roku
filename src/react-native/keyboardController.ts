@@ -46,3 +46,5 @@ export const KeyboardAwareScrollView = forwardRef<ScrollViewHandle, KeyboardAwar
   ) => createElement(ScrollViewComponent, { ...scrollProps, ...(ref ? { ref } : {}) }),
 );
 KeyboardAwareScrollView.displayName = "RokuKeyboardAwareScrollView";
+
+export * from "../compatibility/keyboardController";

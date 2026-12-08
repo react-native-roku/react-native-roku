@@ -1,4 +1,5 @@
 import { createElement, forwardRef } from "react";
+import { Shape as UnsupportedShape } from "../compatibility/svg";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "../react-native/nativeHostContext";
@@ -57,7 +58,6 @@ export {
   FeTurbulence,
   Filter,
   shapes,
-  type Shape,
   type ShapeProps,
   type SvgProps,
 } from "./svgElements";
@@ -320,3 +320,13 @@ export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
 });
 Svg.displayName = "RokuSvg";
 export default Svg;
+
+export { LocalSvg } from "./svgCss";
+export { SvgUri as SvgFromUri } from "./svgCss";
+export { SvgXml as SvgFromXml } from "./svgCss";
+export { SvgCss as SvgWithCss } from "./svgCss";
+export { SvgCssUri as SvgWithCssUri } from "./svgCss";
+export { WithLocalSvg } from "./svgCss";
+export * from "../compatibility/svg";
+export const Shape = UnsupportedShape;
+export type Shape = import("./svgElements").Shape;

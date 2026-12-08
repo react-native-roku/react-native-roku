@@ -476,3 +476,5 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
   );
 });
 VideoView.displayName = "VideoView";
+
+export * from "../compatibility/expoVideo";

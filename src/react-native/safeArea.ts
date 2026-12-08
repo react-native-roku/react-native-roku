@@ -132,3 +132,8 @@ export const SafeAreaListener = forwardRef<
   return createElement(View, { ...rest, ref }, children);
 });
 SafeAreaListener.displayName = "RokuSafeAreaListener";
+
+export const SafeAreaConsumer = SafeAreaInsetsContext.Consumer;
+export { SafeAreaInsetsContext as SafeAreaContext };
+export { useSafeAreaInsets as useSafeArea };
+export * from "../compatibility/safeArea";
