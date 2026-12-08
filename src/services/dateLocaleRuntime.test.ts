@@ -18,13 +18,16 @@ beforeAll(async () => {
   program = bundle.outputFiles[0].text;
 });
 
-function installFallback(zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+function installFallback(
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  stubResult = "dateFormat not implemented",
+) {
   const warn = vi.fn();
-  const context = createContext({ console: { warn }, methods, zone });
+  const context = createContext({ console: { warn }, methods, zone, stubResult });
   runInContext(
     `
     globalThis.Intl = undefined;
-    const stub = () => "dateFormat not implemented";
+    const stub = () => stubResult;
     for (const method of methods) Date.prototype[method] = stub;
     ${program}
     const first = DateRuntime.installRokuDateFormatting(() => zone);
@@ -58,6 +61,17 @@ it("keeps the host Date lease through overlapping hosts without installing Intl"
   expect(runInContext("methods.every((method) => Date.prototype[method] === stub)", context)).toBe(
     true,
   );
+});
+
+it("replaces the NUL-terminated Date stub observed on Roku", () => {
+  const { format } = installFallback("UTC", "dateFormat not implemented\0");
+  const stamp = Date.UTC(2026, 0, 15, 2, 4, 5);
+  const settings = { timeZone: "UTC" };
+  for (const method of methods) {
+    expect(format(method, stamp, "en-US", settings)).toBe(
+      formatInNode(method, stamp, "en-US", settings),
+    );
+  }
 });
 
 it("matches Node's en-US component options across dates, widths and hour cycles", () => {

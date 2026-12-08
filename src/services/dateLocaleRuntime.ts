@@ -40,7 +40,8 @@ function formatOptions(kind: Kind, options?: Intl.DateTimeFormatOptions) {
 function hasDateMethod(method: Method): boolean {
   try {
     const value = new Date(0)[method]("en-US");
-    return typeof value === "string" && value !== "dateFormat not implemented";
+    // Roku firmware can include a trailing NUL in the Unicode stub's result.
+    return typeof value === "string" && !/^dateFormat not implemented\0*$/.test(value);
   } catch {
     return false;
   }
