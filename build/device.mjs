@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createConnection } from "node:net";
+import { createConnection, isIPv4 } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import { isRokuDiagnosticError } from "./identity.mjs";
 export { parseRokuHostDiagnostics } from "./identity.mjs";
@@ -40,6 +40,18 @@ export const isRokuDeviceHost = (host) =>
   typeof host === "string" &&
   /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) &&
   !host.includes("..");
+/** Device addresses that a project or discovery can select without explicit user input. */
+export function isLocalRokuDeviceAddress(host) {
+  if (!isIPv4(host)) return false;
+  const [a, b] = host.split(".").map(Number);
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  );
+}
 /** True for a request that failed because the device closed the connection. */
 function closedConnection(error) {
   const cause = error?.cause;

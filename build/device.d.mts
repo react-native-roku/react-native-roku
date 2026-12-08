@@ -13,6 +13,7 @@ export declare function parseDeviceFacts(xml: string): {
   developerEnabled: string | null;
 };
 export declare function isRokuDeviceHost(host: unknown): host is string;
+export declare function isLocalRokuDeviceAddress(host: string): boolean;
 export declare function createRokuDeviceClient(options: {
   host: string;
   ecpPort?: number;
