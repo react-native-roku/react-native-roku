@@ -194,8 +194,31 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     ? new SdkRequestNode(scene, names.TestChannelStore, true)
     : undefined;
   const files = names.FileTask ? new SdkFileTask(scene, names.FileTask) : undefined;
+  let collectionTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastCollection = -Infinity;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {
-    if (level && level.toLowerCase() !== "normal") system.publishMemoryWarning();
+    if (!level || level.toLowerCase() === "normal" || disposed) return;
+    system.publishMemoryWarning();
+    if (disposed || collectionTimer !== undefined || Date.now() - lastCollection < 30_000) return;
+    const expires = Date.now() + 5_000;
+    // Give observers and the SDK's queued transaction a turn to release references.
+    const collect = () => {
+      collectionTimer = undefined;
+      if (disposed) return;
+      if (keys.isPressed || scene.videoStarting) {
+        if (Date.now() < expires) collectionTimer = setTimeout(collect, 100);
+        return;
+      }
+      const runtime = globalThis as typeof globalThis & { gc?: () => void };
+      try {
+        if (typeof runtime.gc !== "function") return;
+        lastCollection = Date.now();
+        runtime.gc();
+      } catch {
+        // The firmware's optional collection hook is best effort.
+      }
+    };
+    collectionTimer = setTimeout(collect, 0);
   });
   for (const [params, state, complete] of [
     [() => lifecycle.suspendParams(), "background", () => lifecycle.completeSuspend()],
@@ -231,6 +254,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const dispose = () =>
     (disposal ??= (async () => {
       disposed = true;
+      if (collectionTimer !== undefined) clearTimeout(collectionTimer);
       closeLaunch();
       RNR_DIRECT: renderPulse?.close();
       const failures: unknown[] = [];

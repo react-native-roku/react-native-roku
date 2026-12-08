@@ -8,6 +8,7 @@ declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   memoryMonitor: vi.fn(),
+  memoryWarning: undefined as ((level: string) => void) | undefined,
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
   invalidatePreparedFonts: vi.fn(),
@@ -103,6 +104,9 @@ vi.mock("./SdkDeviceServices", () => ({
 }));
 vi.mock("./SdkDeviceFacts", () => ({
   SdkDeviceFacts: class {
+    constructor(_node: unknown, _onSystem: unknown, onMemory: (level: string) => void) {
+      sdk.memoryWarning = onMemory;
+    }
     probe() {
       sdk.factsProbed();
       return sdk.factsGate ?? Promise.resolve({ timeZone: "US/Eastern" });
@@ -155,6 +159,7 @@ afterEach(async () => {
   sdk.launch = {};
   sdk.inputParams = null;
   sdk.deviceInfoError = undefined;
+  sdk.memoryWarning = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
@@ -931,4 +936,99 @@ it("reports a rejecting memory observer without retiring the ready host", async 
     expect.objectContaining({ availableKb: 2048, usagePercent: 42 }),
   );
   expect(state.dispose).not.toHaveBeenCalled();
+});
+
+it("collects after memory warning listeners and limits requests to one per 30 seconds", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const calls: string[] = [];
+  state.mount.mock.calls[0][0].system.subscribe((event) => {
+    if (event.type === "memoryWarning") calls.push("listener");
+  });
+  vi.stubGlobal("gc", () => calls.push("collect"));
+  const warning = sdk.memoryWarning!;
+  vi.useFakeTimers();
+  try {
+    warning("normal");
+    warning("warning");
+    warning("critical");
+    expect(calls).toEqual(["listener", "listener"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toEqual(["listener", "listener", "collect"]);
+    await vi.advanceTimersByTimeAsync(29_998);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.slice(3)).toEqual(["listener"]);
+    await vi.advanceTimersByTimeAsync(1);
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.slice(4)).toEqual(["listener", "collect"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps publishing warnings if the collection hook is missing or throws", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const listener = vi.fn();
+  state.mount.mock.calls[0][0].system.subscribe(listener);
+  vi.stubGlobal("gc", undefined);
+  const warning = sdk.memoryWarning!;
+  vi.useFakeTimers();
+  try {
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(1);
+    const gc = vi.fn(() => {
+      throw Error("collection unavailable");
+    });
+    vi.stubGlobal("gc", gc);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gc).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(state.error).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("waits for a held key and video startup before collecting and cancels work on disposal", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const scene = state.mount.mock.calls[0][0].scene;
+  const video = scene.create("video");
+  scene.subscribe(video, "state", () => {});
+  const onVideoState = sdk.setProperty.mock.calls.find(([, name]) => name === "onState")![2];
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  const warning = sdk.memoryWarning!;
+  const gc = vi.fn();
+  vi.stubGlobal("gc", gc);
+  vi.useFakeTimers();
+  try {
+    scene.set(video, "control", "play");
+    key({ key: "OK", press: true });
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(100);
+    onVideoState("buffering");
+    key({ key: "OK", press: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).not.toHaveBeenCalled();
+    onVideoState("playing");
+    key({ key: "right", press: true });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).not.toHaveBeenCalled();
+    key({ key: "right", press: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(30_000);
+    warning("warning");
+    sdk.cleanups[0]();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
