@@ -4,6 +4,7 @@ import { flexLayoutStatistics } from "../layout/flexLayout";
 import { View } from "../react-native/primitives";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
+import { resolveUiResolution } from "../scene/uiResolution";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   Defs,
@@ -335,51 +336,63 @@ describe("vector adapters", () => {
     expect(() => rectilinearPath("M0 0h4v2h-2v2h-2z")).toThrow(/rectangular/);
     expect(() => rectilinearPath("M0 0h4v2")).toThrow(/closed/);
   });
-  it("routes a numeric curved SVG through the bounded bitmap adapter", async () => {
-    const scene = new RecordingSceneGraph(),
-      release = vi.fn();
-    const acquirePixels = vi.fn(async (request) => {
-      expect(request.pixels().some((value: number) => value > 0)).toBe(true);
-      return {
-        image: {
-          uri: "fixture:/curved.png",
-          width: request.width,
-          height: request.height,
-          inset: 0,
+  it.each([
+    { surface: { width: 1920, height: 1080 }, pixels: 24 },
+    { surface: { width: 1280, height: 720 }, pixels: 16 },
+  ])(
+    "draws a large curved viewBox at its measured physical size $pixels",
+    async ({ surface, pixels }) => {
+      const scene = new RecordingSceneGraph(),
+        release = vi.fn();
+      const acquirePixels = vi.fn(async (request) => {
+        expect(request.width).toBe(pixels);
+        expect(request.height).toBe(pixels);
+        const rgba = request.pixels();
+        expect(rgba.byteLength).toBe(pixels * pixels * 4);
+        const center = (Math.floor(pixels / 2) * pixels + Math.floor(pixels / 2)) * 4;
+        expect([...rgba.subarray(center, center + 4)]).toEqual([255, 0, 0, 255]);
+        return {
+          image: {
+            uri: "fixture:/curved.png",
+            width: request.width,
+            height: request.height,
+            inset: 0,
+          },
+          release,
+        };
+      });
+      const root = createNativeRoot(scene, {
+        text,
+        viewport: { width: 800, height: 600 },
+        uiResolution: resolveUiResolution(surface, surface)!.resolution,
+        textRaster: {
+          acquire: async () => {
+            throw Error("Unexpected text raster");
+          },
+          acquirePixels,
+          dispose() {},
         },
-        release,
-      };
-    });
-    const root = createNativeRoot(scene, {
-      text,
-      viewport: { width: 800, height: 600 },
-      textRaster: {
-        acquire: async () => {
-          throw Error("Unexpected text raster");
-        },
-        acquirePixels,
-        dispose() {},
-      },
-    });
-    try {
-      root.render(
-        createElement(
-          Svg,
-          { width: 24, height: 24, viewBox: "0 0 24 24", fill: "red" },
-          createElement(Path, { d: "M0 0Q24 0 24 24L0 24Z" }),
-        ),
-      );
-      await root.whenCommitted();
-      await vi.waitFor(() =>
-        expect(
-          [...scene.nodes.values()].some((node) => node.fields.uri === "fixture:/curved.png"),
-        ).toBe(true),
-      );
-      expect(acquirePixels).toHaveBeenCalledTimes(1);
-    } finally {
-      root.unmount();
-    }
-    expect(release).toHaveBeenCalledTimes(1);
-    expect(scene.nodes.size).toBe(1);
-  });
+      });
+      try {
+        root.render(
+          createElement(
+            Svg,
+            { width: 24, height: 24, viewBox: "0 0 1024 1024", fill: "red" },
+            createElement(Path, { d: "M0 0Q1024 0 1024 1024L0 1024Z" }),
+          ),
+        );
+        await root.whenCommitted();
+        await vi.waitFor(() =>
+          expect(
+            [...scene.nodes.values()].some((node) => node.fields.uri === "fixture:/curved.png"),
+          ).toBe(true),
+        );
+        expect(acquirePixels).toHaveBeenCalledTimes(1);
+      } finally {
+        root.unmount();
+      }
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(scene.nodes.size).toBe(1);
+    },
+  );
 });
