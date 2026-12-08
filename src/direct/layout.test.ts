@@ -831,3 +831,40 @@ it("keeps an exact-width sibling cached when the first edited label wraps", () =
     engine.dispose();
   }
 });
+
+it("keeps in-flow text cached when a retained absolute overlay moves or changes children", () => {
+  const f = fixture();
+  const frame = f.insert(f.root, f.create({ width: "75%", height: "80%" }));
+  const stable = f.insert(frame, f.create({ minWidth: "40%", marginLeft: 6 }, "stable"));
+  const overlayStyle: LayoutStyle = { position: "absolute", left: 8, top: 12, width: "50%" };
+  const overlay = f.insert(frame, f.create(overlayStyle));
+  const initial = f.insert(overlay, f.create({}, "one line"));
+  try {
+    f.verify("initial frame");
+    const stableRect = stable.node.rect;
+    const stableMeasure = vi.spyOn(stable.node, "measure");
+    const stableInvalidation = vi.spyOn(stable.node.yoga, "markDirty");
+    f.style(overlay, { ...overlayStyle, left: 16 });
+    f.verify("updated absolute offset");
+    expect(stable.node.rect).toBe(stableRect);
+    expect(stableMeasure).not.toHaveBeenCalled();
+    expect(stableInvalidation).not.toHaveBeenCalled();
+
+    f.remove(overlay, initial);
+    f.insert(overlay, f.create({}, "a much wider replacement label wraps in the overlay"));
+    f.verify("replacement inside the absolute box");
+    expect(stable.node.rect).toBe(stableRect);
+    expect(stableMeasure).not.toHaveBeenCalled();
+    expect(stableInvalidation).not.toHaveBeenCalled();
+
+    f.style(frame, { width: "65%", height: "80%" });
+    f.verify("the containing block changes constraints");
+    expect(stable.node.rect).not.toEqual(stableRect);
+    expect(stableMeasure).toHaveBeenCalled();
+    f.style(overlay, { ...overlayStyle, position: "relative" });
+    f.verify("the overlay joins normal flow");
+  } finally {
+    f.engine.destroy(initial.node);
+    f.engine.dispose();
+  }
+});

@@ -132,9 +132,11 @@ export function deriveYoga(source) {
   );
   // ((C(a),v(2))&2147483647)>>>0 > 2139095040 is a float32 NaN test of a.
   const measureEntry = "function Yb(a,b,c,d,e,f,g,h,i,j,k,l,m,n){";
+  const boundEntry = "function Wa(a,b,c,d){";
   const moduleMemory = "var ia=k.INITIAL_MEMORY||16777216";
   if (
     source.split(measureEntry).length !== 2 ||
+    source.split(boundEntry).length !== 2 ||
     source.split(moduleMemory).length !== 2 ||
     !source.includes("N[a+516>>2]") ||
     !source.includes("N[a+520>>2]")
@@ -155,7 +157,15 @@ export function deriveYoga(source) {
       `RNR_DIRECT:var $rnrKnownYogaSizes=k.rnrKnownSizes=new Map();${moduleMemory};` +
         `RNR_DIRECT:var $rnrDefaultEdges=k.rnrDefaultEdges=new Uint8Array(ia>>>5)`,
     )
-    .replace(measureEntry, measureEntry + knownCellMeasure);
+    .replace(measureEntry, measureEntry + knownCellMeasure)
+    // Unset min and max compact values leave the offered size unchanged.
+    // The reversed directions use the same dimension slot as their axes.
+    .replace(
+      boundEntry,
+      `${boundEntry}
+      const $rnrBoundAxis=a+((b>>>0)<=1?4:0);
+      if(J[$rnrBoundAxis+208>>2]===0x7fc00000&&J[$rnrBoundAxis+216>>2]===0x7fc00000)return c;`,
+    );
   const code = withKnownMeasure.replace(
     /\(\(C\(([A-Za-z_$][\w$]*)\),v\(2\)\)&2147483647\)>>>0(<=|>)2139095040/g,
     (_, name, operator) => {
