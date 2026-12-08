@@ -44,7 +44,7 @@ import { scriptScopePlugin } from "./scriptScope.mjs";
 import { lightTextDefaultsPlugin } from "./textColorDefaults.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
-import { iconFontAssets, iconSetNamesImported } from "./iconFonts.mjs";
+import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
 import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
@@ -59,7 +59,11 @@ import { isRokuDeviceHost } from "./device.mjs";
 import { prepareRokuFontAssets } from "./fontVariants.mjs";
 import { isStandaloneOpenType, readFontTables } from "./openType.mjs";
 import { fontVariantFamily } from "../src/layout/fontVariants.mjs";
-import { fontFaceFamily, prepareFontFamilies } from "../src/layout/fontFaces.mjs";
+import {
+  bundledFontFamily,
+  fontFaceFamily,
+  prepareFontFamilies,
+} from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
 import { buildSurfaceAssets } from "./surfaces.mjs";
 import sdkToolchain from "./toolchain.cjs";
@@ -699,13 +703,14 @@ export async function prepareRokuProject(
     testChannelStore: compilation.development,
   });
   const externalFonts = new Map();
+  const configuredFonts = Object.fromEntries(
+    Object.entries(config.fonts.assets).map(([family, specifier]) => [
+      family,
+      resolveProjectFont(root, specifier, externalFonts),
+    ]),
+  );
   let preparedFonts = prepareRokuFontAssets({
-    assets: Object.fromEntries(
-      Object.entries(config.fonts.assets).map(([family, specifier]) => [
-        family,
-        resolveProjectFont(root, specifier, externalFonts),
-      ]),
-    ),
+    assets: configuredFonts,
     readSource: (source) => externalFonts.get(source) ?? readFileSync(source),
     // Give the bundled Inter faces the welcome screen's missing character.
     lightbulbFaces: Object.entries(config.fonts.assets)
@@ -718,16 +723,20 @@ export async function prepareRokuProject(
   });
   const writeFontAssets = () => {
     const assets = Object.entries(preparedFonts.assets);
+    const names = new Map();
     const fontImports = [];
-    for (const [index, [, path]] of assets.entries()) {
+    for (const [, path] of assets) {
+      if (names.has(path)) continue;
+      const name = `font${fontImports.length}`;
+      names.set(path, name);
       fontImports.push(
-        `import font${index} from ${JSON.stringify("./" + relative(generated, path).split("\\").join("/"))};`,
+        `import ${name} from ${JSON.stringify("./" + relative(generated, path).split("\\").join("/"))};`,
       );
     }
     write(
       resolve(generated, "fontAssets.ts"),
       fontImports.join("\n") +
-        `\nexport const fontAssets={${assets.map(([family], index) => `${JSON.stringify(family)}:font${index}`).join(",")}};\n`,
+        `\nexport const fontAssets={${assets.map(([family, path]) => `${JSON.stringify(family)}:${names.get(path)}`).join(",")}};\n`,
     );
   };
   writeFontAssets();
@@ -854,9 +863,41 @@ export async function prepareRokuProject(
   // Icon fonts (@expo/vector-icons, react-native-vector-icons) the bundle reached are
   // packaged beside the fonts roku.config.json names, which win by name.
   const iconFonts = iconFontsToPackage(imageMetafile, usedImageSources, root, config);
-  if (Object.keys(iconFonts).length) {
-    const icons = prepareRokuFontAssets({
-      assets: iconFonts,
+  const automaticFonts = { ...iconFonts };
+  const byFile = new Map(
+    Object.entries({ ...configuredFonts, ...iconFonts }).map(([family, path]) => [
+      realpathSync(path),
+      family,
+    ]),
+  );
+  const aliases = new Map();
+  for (const uri of usedImageSources) {
+    if (!/\.(?:ttf|otf)$/i.test(uri)) continue;
+    const path = resolve(root, uri);
+    if (!existsSync(path)) continue;
+    const file = realpathSync(path);
+    const name = bundledFontFamily(relative(root, path).split(sep).join("/"));
+    const previous = byFile.get(file);
+    if (previous) {
+      aliases.set(name, previous);
+      continue;
+    }
+    // Metro registers all of an icon package's sets. Keep its existing
+    // selection of the sets the app imports.
+    if (config.bundler === "metro" && iconPackageOf(path)) continue;
+    const bytes = readExternalProjectFont(file);
+    if (!bytes) {
+      frontendWarnings.push(`Font asset ${JSON.stringify(uri)} is not a valid standalone font.`);
+      continue;
+    }
+    externalFonts.set(file, bytes);
+    automaticFonts[name] = file;
+    byFile.set(file, name);
+  }
+  if (Object.keys(automaticFonts).length) {
+    const extraFonts = prepareRokuFontAssets({
+      assets: automaticFonts,
+      readSource: (source) => externalFonts.get(source) ?? readFileSync(source),
       variants: [],
       families: {},
       outputDirectory: resolve(generated, "fonts-icons"),
@@ -865,9 +906,13 @@ export async function prepareRokuProject(
     });
     preparedFonts = {
       ...preparedFonts,
-      assets: { ...preparedFonts.assets, ...icons.assets },
-      faces: [...preparedFonts.faces, ...icons.faces],
+      assets: { ...preparedFonts.assets, ...extraFonts.assets },
+      faces: [...preparedFonts.faces, ...extraFonts.faces],
     };
+  }
+  if (Object.keys(automaticFonts).length || aliases.size) {
+    for (const [name, original] of aliases)
+      preparedFonts.assets[name] = preparedFonts.assets[original];
     writeFontAssets();
   }
   const resources = images.writeSdkModule(resolve(generated, "imageAssets.ts"), usedImageSources, {
@@ -965,7 +1010,7 @@ export async function prepareRokuProject(
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
-      ...fontRequestWarnings(imageMetafile, root, config.fonts),
+      ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),
   };
