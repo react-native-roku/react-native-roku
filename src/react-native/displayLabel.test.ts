@@ -34,6 +34,52 @@ const interLine = {
   ranges: [],
 };
 
+it("centers the text paint alongside a Material Symbol in a centered row", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 400, height: 100 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 16, width: (text) => text.length * 6 }),
+    },
+  });
+  const row = (id: string, fontFamily: string | undefined) =>
+    createElement(
+      View,
+      { style: { flexDirection: "row", justifyContent: "center", alignItems: "center" } },
+      createElement(Text, { nativeID: id, style: { lineHeight: 30 } }, "Documentation"),
+      createElement(
+        View,
+        { style: { width: 12, height: 12 } },
+        fontFamily && createElement(Text, { style: { fontFamily } }, "\ue157"),
+      ),
+    );
+  try {
+    const fields = (id: string) =>
+      [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
+    const render = async (loaded: boolean) => {
+      root.render(
+        createElement(
+          View,
+          null,
+          row("with-symbol", loaded ? "MaterialSymbols_400Regular" : undefined),
+          row("plain", "OtherFont"),
+        ),
+      );
+      await root.whenCommitted();
+    };
+    await render(false);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 0]);
+    await render(true);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 7]);
+    expect(fields("plain").translation).toEqual([expect.any(Number), 0]);
+    await render(false);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 0]);
+  } finally {
+    root.unmount();
+  }
+});
+
 it.each([
   { caption: "Play", size: 28, nativeLineHeight: 36 },
   { caption: "Mira Kest", size: 26, nativeLineHeight: 34 },
