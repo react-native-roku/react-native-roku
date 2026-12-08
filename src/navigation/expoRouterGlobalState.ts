@@ -62,3 +62,5 @@ export function getRouteInfoFromState(state: NavigationState) {
 export const internalNavigationEvents = new EventEmitter<
   Record<string, (event: unknown) => void>
 >();
+
+export * from "../compatibility/expoRouterGlobalState";

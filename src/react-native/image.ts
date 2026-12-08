@@ -527,3 +527,5 @@ export const ImageBackground = forwardRef<
   ),
 );
 ImageBackground.displayName = "RokuImageBackground";
+
+export * from "../compatibility/image";

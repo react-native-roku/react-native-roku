@@ -851,3 +851,5 @@ export default Object.freeze({
   ScrollView: createAnimatedComponent(ScrollView),
   FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
 });
+
+export * from "../compatibility/reanimated";

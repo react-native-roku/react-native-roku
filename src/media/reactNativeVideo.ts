@@ -874,3 +874,5 @@ export const Video = forwardRef<VideoRef, ReactVideoProps>((props, ref) => {
 Video.displayName = "Video";
 
 export default Video;
+
+export * from "../compatibility/reactNativeVideo";
