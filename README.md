@@ -135,11 +135,10 @@ Every API with its limits, what to use instead where it throws, its tests and it
 
 ## Add Roku to your React Native app
 
-react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
-start with React Native 0.88. Support for 0.88 is planned for the next
-react-native-roku release line.
+Use `react-native-roku@rn-0.86` for React Native 0.86 apps. Use
+`react-native-roku@rn-0.88` for React Native 0.88 apps.
 
-You need Node 24 or later (Roku's build tools require it) and a Roku running
+You need Node 24.18.1 or later and a Roku running
 Roku OS 16.0 or later in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
