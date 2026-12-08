@@ -170,5 +170,6 @@ test(
       "focusEngine puts the focus router in the channel",
     );
     assert.match(listing, /\.png/, "the artwork is packaged");
+    assert.doesNotMatch(listing, /(?:^csfake\/|RNRTestChannelStore\.)/m);
   },
 );
