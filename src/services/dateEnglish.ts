@@ -42,6 +42,7 @@ function englishLocale(locales: Intl.LocalesArgument) {
   if (locales === null) throw new TypeError("Date locales must not be null");
   const list = typeof locales === "string" ? [locales] : Object(locales);
   let english = locales === undefined || !list.length;
+  let regionalEnglish = false;
   let cycle: (typeof hourCycles)[number] | undefined;
   for (let index = 0; index < list.length; index++) {
     if (!(index in list)) continue;
@@ -54,11 +55,13 @@ function englishLocale(locales: Intl.LocalesArgument) {
     if (!languageTag.test(tag)) throw new RangeError("Invalid date locale: " + tag);
     if (!english && /^en(?:-|$)/.test(tag)) {
       english = true;
+      const region = /^en(?:-[a-z]{4})?-([a-z]{2}|\d{3})(?:-|$)/.exec(tag)?.[1];
+      regionalEnglish = region !== undefined && region !== "us";
       const match = /-u-(?:[a-z0-9]{2,8}-)*hc-(h11|h12|h23|h24)(?:-|$)/.exec(tag);
       cycle = match?.[1] as typeof cycle;
     }
   }
-  return { english, cycle };
+  return { english, regionalEnglish, cycle };
 }
 
 function digits(value: number, two = false): string {
@@ -177,7 +180,7 @@ export function formatEnglishDate(
   options: Intl.DateTimeFormatOptions,
   localZone: string | null | undefined,
 ): string {
-  const { english, cycle: localeCycle } = englishLocale(locales);
+  const { english, regionalEnglish, cycle: localeCycle } = englishLocale(locales);
   const weekday = option(options.weekday, textWidths);
   const year = option(options.year, numberWidths);
   const month = option(options.month, monthWidths);
@@ -227,7 +230,7 @@ export function formatEnglishDate(
   const requestedZone: unknown = options.timeZone;
   if (typeof requestedZone === "symbol") throw new TypeError("Expected a time zone string");
   const zone = requestedZone === undefined ? undefined : String(requestedZone).toLowerCase();
-  const utc = zone === "utc";
+  const utc = zone === "utc" || zone === "gmt" || zone === "etc/utc" || zone === "etc/gmt";
   const otherZone = zone !== undefined && !utc && zone !== localZone?.toLowerCase();
   if (
     otherZone &&
@@ -236,6 +239,7 @@ export function formatEnglishDate(
     throw new RangeError("Invalid time zone: " + zone);
   if (
     !english ||
+    regionalEnglish ||
     otherZone ||
     era ||
     dayPeriod ||
@@ -245,7 +249,7 @@ export function formatEnglishDate(
     warnOnce(
       "date-locale",
       "C23_TIME_ZONE",
-      'Roku has limited English Date formatting. Requests for other languages or zones use English and the device time zone. Import "react-native-roku/intl/en" for English Intl with time-zone data.',
+      'Roku Date formatting uses US English; unsupported languages and zones use the device time zone. Import "react-native-roku/intl/en" for English Intl with time-zone data.',
     );
   }
 
