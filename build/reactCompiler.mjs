@@ -3,6 +3,7 @@ import { nativeTextMemo } from "./nativeTextMemo.mjs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, relative, resolve, sep, isAbsolute } from "node:path";
+import { expandRequireContexts } from "./requireContext.mjs";
 
 export async function usesReactJsxRuntime(configuration) {
   const { jsx, jsxImportSource, tsconfig, tsconfigRaw, absWorkingDir } = configuration;
@@ -61,12 +62,14 @@ export function appReactCompiler(root, generated, memoText = false) {
           relative(root, path).split(sep).includes("node_modules")
         )
           return;
+        const original = await readFile(path, "utf8");
+        const expanded = expandRequireContexts(root, path, original);
         try {
           const extension = extname(path);
           const ts = /[.]([cm]?ts|tsx)$/.test(extension);
           const jsx = extension === ".jsx" || extension === ".tsx";
           let compiled = false;
-          const source = await readFile(path, "utf8");
+          const source = expanded?.contents ?? original;
           const parseOptions = {
             filename: path,
             configFile: false,
@@ -111,11 +114,12 @@ export function appReactCompiler(root, generated, memoText = false) {
             return {
               contents: result.code,
               loader: ts ? (jsx ? "tsx" : "ts") : jsx ? "jsx" : "js",
+              watchDirs: expanded?.watchDirs,
             };
         } catch {
-          // Leave the file as written; esbuild reports any real syntax error.
-          return undefined;
+          // Leave reporting any real syntax error to esbuild.
         }
+        return expanded;
       });
     },
   };

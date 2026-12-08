@@ -12,9 +12,9 @@ import {
   resolveFallbackSource,
 } from "./platformFallback.mjs";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { basename, dirname, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import {
   adaptedPackageOf,
   adaptedSubpathMessage,
@@ -64,13 +64,19 @@ import {
 import { interopModuleSource, isNodeEsmFile, needsDefaultInterop } from "./defaultInterop.mjs";
 import { hasFlowPragma, stripFlowCached } from "./flowStrip.mjs";
 import { openBuildCache } from "./buildCache.mjs";
+import { expandRequireContexts } from "./requireContext.mjs";
 
 const compilerRuntime = fileURLToPath(
   new URL("../src/react-native/compilerRuntime.ts", import.meta.url),
 );
 
 /** Frontend-only platform resolution. Keep SDK anchor code in its own SDK stage. */
-export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNavigation } = {}) {
+export function rokuPlugin({
+  root = process.cwd(),
+  generatedDirectory,
+  routerNavigation,
+  expandAppContexts = true,
+} = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   const resolveReact = reactResolver(root);
@@ -229,6 +235,19 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         resolveDir: dirname(args.pluginData.target),
         pluginData: builtinResolution,
       }));
+      if (expandAppContexts) {
+        const sourceRoot = realpathSync(root);
+        builder.onLoad({ filter: /\.[cm]?[jt]sx?$/, namespace: "file" }, ({ path }) => {
+          const local = relative(sourceRoot, path);
+          if (
+            isAbsolute(local) ||
+            local.startsWith(".." + sep) ||
+            local.split(sep).includes("node_modules")
+          )
+            return undefined;
+          return expandRequireContexts(sourceRoot, path, readFileSync(path, "utf8"));
+        });
+      }
       builder.onResolve({ filter: /.*/ }, async (args) => {
         const result = await resolveRoku(args);
         const bareImport =
