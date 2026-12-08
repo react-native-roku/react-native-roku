@@ -6,6 +6,7 @@ import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostProps
 import { authoredStyles, generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
 import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
+import { isCenteredRow, isMaterialSymbol } from "../layout/nativeNodeFields";
 import { displayText, type DisplayText } from "../react-native/root/displayText";
 import type { TextMetricProvider } from "../layout/textLayout";
 import {
@@ -426,6 +427,20 @@ export class DirectScene {
     while (!at.attached && at.parent) at = at.parent;
     if (at.labelView) this.mark(at, TEXT | FIELDS);
   }
+  private repaintSymbolLabels(parent: Element, symbol: Element) {
+    // SymbolView can fill a fixed-size box after the adjacent label commits.
+    for (const row of [parent, parent.parent]) {
+      if (!row || !isCenteredRow(row)) continue;
+      for (const label of row.children)
+        if (
+          label.kind === "element" &&
+          label.type === "label" &&
+          label !== symbol &&
+          typeof label.style.lineHeight === "number"
+        )
+          this.mark(label, FIELDS);
+    }
+  }
   insert(parent: Element, child: Child, before?: Child) {
     if (child === before) return;
     const oldScreen =
@@ -439,6 +454,8 @@ export class DirectScene {
     if (at < 0) parent.children.push(child);
     else parent.children.splice(at, 0, child);
     child.parent = parent;
+    if (child.kind === "element" && child.type === "label" && isMaterialSymbol(child))
+      this.repaintSymbolLabels(parent, child);
     if (movedScroll && child.kind === "element") reparentScrolls(child);
     if (child.kind === "element" && child.attached) {
       (this.crossing ??= new Set()).add(child);
@@ -471,6 +488,8 @@ export class DirectScene {
     if (index < 0) return;
     parent.children.splice(index, 1);
     child.parent = undefined;
+    if (child.kind === "element" && child.type === "label" && isMaterialSymbol(child))
+      this.repaintSymbolLabels(parent, child);
     if (child.kind === "element" && child.attached) this.removed.push(child);
     if (parent.labelView || !parent.attached) this.ownerOfText(parent);
     else

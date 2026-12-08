@@ -479,23 +479,31 @@ export class CanvasSceneGraph extends RecordingSceneGraph {
         ctx.beginPath();
         ctx.rect(0, 0, width, height);
         ctx.clip();
+        // The renderer breaks these lines with Roku's integer glyph advances.
+        // Let a line that fits there use the same box when Canvas keeps fractions.
+        const rounding =
+          total > width &&
+          width > 0 &&
+          total - width <= runs.reduce((count, run) => count + Array.from(run.text).length, 0) / 2;
+        const lineWidth = rounding ? total : width;
+        if (rounding) ctx.scale(width / total, 1);
         let x =
             fields.horizAlign === "center"
-              ? (width - Math.min(width, total)) / 2
+              ? (lineWidth - Math.min(lineWidth, total)) / 2
               : fields.horizAlign === "right"
-                ? width - Math.min(width, total)
+                ? lineWidth - Math.min(lineWidth, total)
                 : 0,
           truncated = false;
         for (const run of runs) {
           selectFont(run.style);
           let value = run.text;
-          if (total > width) {
+          if (total > lineWidth) {
             const points = Array.from(value),
               ellipsis = ctx.measureText("…").width;
             let count = 0;
             while (
               count < points.length &&
-              x + ctx.measureText(points.slice(0, count + 1).join("")).width + ellipsis <= width
+              x + ctx.measureText(points.slice(0, count + 1).join("")).width + ellipsis <= lineWidth
             )
               count++;
             if (count < points.length) {

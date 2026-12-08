@@ -117,7 +117,7 @@ export interface MeasuredLabel {
   readonly layout: TextLayout;
 }
 
-function isMaterialSymbol(node: SceneTreeElement) {
+export function isMaterialSymbol(node: SceneTreeElement) {
   return (
     node.type === "label" &&
     String((node.props.layout?.style as LayoutStyle | undefined)?.fontFamily).startsWith(
@@ -126,14 +126,20 @@ function isMaterialSymbol(node: SceneTreeElement) {
   );
 }
 
-function sharesCenteredSymbolRow(node: SceneTreeElement) {
-  const row = node.parent;
-  const rowStyle = row?.props.layout?.style as LayoutStyle | undefined;
+export function isCenteredRow(row: SceneTreeElement) {
+  const rowStyle = row.props.layout?.style as LayoutStyle | undefined;
   return (
-    row &&
     rowStyle?.flexDirection === "row" &&
     rowStyle.alignItems === "center" &&
-    rowStyle.justifyContent === "center" &&
+    rowStyle.justifyContent === "center"
+  );
+}
+
+function sharesCenteredSymbolRow(node: SceneTreeElement) {
+  const row = node.parent;
+  return (
+    row &&
+    isCenteredRow(row) &&
     !isMaterialSymbol(node) &&
     row.children.some(
       (child) =>

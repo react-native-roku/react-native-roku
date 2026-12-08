@@ -4,6 +4,54 @@ import { FontResources } from "../layout/FontResources";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { CanvasSceneGraph, createCanvasTextRaster, type CanvasFactory } from "./CanvasSceneGraph";
 
+it("paints every character when a native styled line only differs by advance rounding", () => {
+  const context = {
+    save() {},
+    restore() {},
+    setTransform() {},
+    transform() {},
+    clearRect() {},
+    beginPath() {},
+    rect() {},
+    clip() {},
+    scale() {},
+    fillText: vi.fn(),
+    measureText: (text: string) => ({ width: text.length * 7.2 }),
+  };
+  const scene = new CanvasSceneGraph(
+    { getContext: () => context } as unknown as HTMLCanvasElement,
+    {
+      image() {
+        throw Error("No image requested");
+      },
+      canvas() {
+        throw Error("No bitmap requested");
+      },
+      uri: (uri) => uri,
+      requestFrame: () => 1,
+      cancelFrame() {},
+    },
+  );
+  try {
+    const line = scene.create("multiStyleLabel");
+    scene.insert(scene.root, line);
+    const text = "npm run reset-project";
+    scene.set(line, "text", `<s0>${text}</s0>`);
+    scene.set(line, "drawingStyles", {
+      s0: { fontUri: "/font.ttf", fontSize: 12, color: "0xFFFFFFFF" },
+    });
+    scene.set(line, "height", 24);
+    scene.set(line, "width", 148);
+    scene.draw();
+    expect(context.fillText).toHaveBeenLastCalledWith(text, 0, 0);
+    scene.set(line, "width", 108);
+    scene.draw();
+    expect(context.fillText.mock.lastCall?.[0]).toMatch(/…$/);
+  } finally {
+    scene.dispose();
+  }
+});
+
 it("registers direct Labels and first-paint raster text with a custom Canvas font engine", async () => {
   const context = {
     font: "",

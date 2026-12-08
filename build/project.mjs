@@ -1035,6 +1035,17 @@ export async function buildRokuProject(
     resolve(result.directory, "build-profile.json"),
     resolve(bundle, "build-profile.json"),
   );
+  if (
+    Object.values(result.config.fonts.assets).some((file) =>
+      /^\.\/node_modules\/react-native-roku\/build\/fonts\/SourceCodePro-(Regular|Bold)\.ttf$/.test(
+        file,
+      ),
+    )
+  )
+    copyFileSync(
+      resolve(packageRoot, "build/fonts/SourceCodePro-OFL.txt"),
+      resolve(bundle, "SourceCodePro-OFL.txt"),
+    );
   mkdirSync(dirname(zip), { recursive: true });
   rmSync(zip, { force: true });
   // Keep the SDK's diagnostics in the local bundle for stack traces and inspection.
