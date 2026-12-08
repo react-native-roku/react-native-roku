@@ -5,12 +5,39 @@ const {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } = require("node:fs");
-const { dirname, relative, resolve, sep } = require("node:path");
+const { basename, dirname, extname, isAbsolute, relative, resolve, sep } = require("node:path");
 const { toolchainRequire } = require("./toolchain.cjs");
+const { resolveBabelAssetAlias } = require("./babelAssetAliases.cjs");
+
+const rasterExtension = /\.(png|jpe?g|webp)$/i;
+const densitySuffix = /@(\d+(?:\.\d+)?)x$/;
+function rasterDensity(file) {
+  return Number(densitySuffix.exec(basename(file, extname(file)))?.[1]) || 1;
+}
+function pickDensity(variants, scale) {
+  const ordered = variants.sort((first, second) => first.scale - second.scale);
+  return ordered.find((variant) => variant.scale >= scale) ?? ordered.at(-1);
+}
+function rasterVariant(file, scale) {
+  if (existsSync(file)) return file;
+  const directory = dirname(file);
+  const extension = extname(file);
+  const stem = basename(file, extension);
+  if (densitySuffix.test(stem) || !existsSync(directory)) return undefined;
+  const variants = readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (!entry.isFile() || !entry.name.startsWith(stem + "@") || extname(entry.name) !== extension)
+      return [];
+    const suffix = basename(entry.name, extension).slice(stem.length);
+    const density = Number(densitySuffix.exec(suffix)?.[1]);
+    return density > 0 ? [{ path: resolve(directory, entry.name), scale: density }] : [];
+  });
+  return pickDensity(variants, scale)?.path;
+}
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const slash = (path) => path.split(sep).join("/");
@@ -289,6 +316,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     return includeSounds ? assets : imagesOnly(assets);
   }
   function esbuildPlugin() {
+    const sourceRoot = realpathSync(root);
     return {
       name: "react-native-roku-images",
       setup(builder) {
@@ -298,22 +326,56 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (args.importer.startsWith(embedded) && args.path === "react-native-roku/image")
             return { path: createRequire(resolve(root, "package.json")).resolve(args.path) };
         });
+        const ordinaryResolution = {};
+        builder.onResolve({ filter: rasterExtension }, async (args) => {
+          if (!args.importer || args.pluginData === ordinaryResolution) return undefined;
+          if (args.path.startsWith(".") || isAbsolute(args.path)) {
+            const file = resolve(args.resolveDir, args.path);
+            if (existsSync(file)) return undefined;
+            const variant = rasterVariant(file, scale);
+            return variant
+              ? { path: realpathSync(variant), watchDirs: [dirname(file)] }
+              : undefined;
+          }
+          const standard = await builder.resolve(args.path, {
+            importer: args.importer,
+            namespace: args.namespace,
+            resolveDir: args.resolveDir,
+            kind: args.kind,
+            pluginData: ordinaryResolution,
+          });
+          if (!standard.errors.length) return undefined;
+          const alias = resolveBabelAssetAlias(root, args.importer, args.path);
+          const variant = alias && rasterVariant(alias.path, scale);
+          if (variant)
+            return {
+              path: variant,
+              watchFiles: alias.watchFiles,
+              watchDirs: [dirname(alias.path)],
+            };
+        });
         builder.onLoad({ filter: /\.(?:wav|mp3|mp4)$/i }, ({ path }) => ({
           loader: "json",
           contents: JSON.stringify(
             packageMedia(path, path.split(".").at(-1).toLowerCase(), root, generatedDirectory),
           ),
         }));
-        builder.onLoad({ filter: /\.(png|jpe?g|webp)$/i }, async ({ path }) => ({
-          loader: "json",
-          contents: JSON.stringify(
-            await packageImage(
-              readFileSync(path),
-              slash(relative(root, path)),
-              path.split(".").at(-1),
-            ),
-          ),
-        }));
+        builder.onLoad({ filter: rasterExtension }, async ({ path }) => {
+          const source = await packageImage(
+            readFileSync(path),
+            slash(relative(sourceRoot, path)),
+            path.split(".").at(-1),
+          );
+          const density = rasterDensity(path);
+          return {
+            loader: "json",
+            contents: JSON.stringify({
+              ...source,
+              width: source.width / density,
+              height: source.height / density,
+            }),
+          };
+        });
         builder.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
           const original = readFileSync(path, "utf8");
           if (!original.includes("data:image/")) return undefined;
@@ -370,20 +432,22 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
     new Set(data.scales).size !== data.scales.length
   )
     throw Error("Review the Metro raster descriptor");
-  const ordered = data.scales.map((value, i) => ({ value, i })).sort((a, b) => a.value - b.value);
-  const selected = ordered.find((value) => value.value >= normalized.scale) ?? ordered.at(-1);
+  const selected = pickDensity(
+    data.scales.map((scale, index) => ({ scale, path: data.files[index] })),
+    normalized.scale,
+  );
   const compiler = exports.createRokuImageAssets(normalized);
   const source = await compiler.packageImage(
-    readFileSync(data.files[selected.i]),
+    readFileSync(selected.path),
     slash(relative(normalized.root, data.files[0])),
     data.type,
   );
-  const width = data.width ?? source.width / selected.value;
-  const height = data.height ?? source.height / selected.value;
+  const width = data.width ?? source.width / selected.scale;
+  const height = data.height ?? source.height / selected.scale;
   if (
     !(Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) ||
-    Math.abs(width - source.width / selected.value) > 1e-6 ||
-    Math.abs(height - source.height / selected.value) > 1e-6
+    Math.abs(width - source.width / selected.scale) > 1e-6 ||
+    Math.abs(height - source.height / selected.scale) > 1e-6
   )
     throw Error(`Inconsistent Metro raster dimensions: ${data.name ?? data.files[0]}`);
   // Metro can identify an asset group by any resolved density file. Associate

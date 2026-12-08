@@ -527,3 +527,71 @@ test("MP3 imports in both frontend paths retain the original bytes in the SDK pa
   assert.equal(compiler.writeAudioAssets(packageDirectory, new Set()).size, 0);
   assert.throws(() => readFileSync(staged), { code: "ENOENT" });
 });
+
+test("esbuild packages a Babel-aliased raster without a 1x file at logical size", async (t) => {
+  const app = mkdtempSync(resolve(tmpdir(), "roku-raster-alias-"));
+  t.after(() => rmSync(app, { force: true, recursive: true }));
+  const files = [
+    "node_modules/babel-plugin-module-resolver/index.js",
+    "package.json",
+    "babel.config.cjs",
+    "src/app.js",
+    "resources/art/logo@2x.png",
+    "resources/art/logo@3x.png",
+  ];
+  const low = await image(8, 12, "red"),
+    high = await image(12, 18, "blue");
+  const contents = [
+    `module.exports = () => ({
+      visitor: {
+        ImportDeclaration(path, state) {
+          const [alias, target] = Object.entries(state.opts.alias)[0];
+          const source = path.node.source;
+          if (source.value.startsWith(alias + "/")) {
+            const { relative, dirname, resolve } = require("node:path");
+            source.value = relative(dirname(state.filename), resolve(state.cwd, source.value.replace(alias, target)));
+          }
+        }
+      }
+    });`,
+    '{"name":"raster-alias"}',
+    'module.exports = { plugins: [["module-resolver", { alias: { art: "./resources/art" } }]] };',
+    'import logo from "art/logo.png"; export default logo;',
+    low,
+    high,
+  ];
+  for (const [index, file] of files.entries()) {
+    const path = resolve(app, file);
+    mkdirSync(resolve(path, ".."), { recursive: true });
+    writeFileSync(path, contents[index]);
+  }
+  const bytes = await image(1, 1, "black");
+  const generatedDirectory = resolve(app, ".roku");
+  const images = createRokuImageAssets({ root: app, generatedDirectory });
+  const output = resolve(app, "out.mjs");
+  const bundle = () =>
+    build({
+      absWorkingDir: app,
+      entryPoints: ["src/app.js"],
+      bundle: true,
+      format: "esm",
+      outfile: output,
+      metafile: true,
+      logLevel: "silent",
+      plugins: [images.esbuildPlugin()],
+    });
+  const result = await bundle();
+  const { default: logo } = await import(pathToFileURL(output));
+  assert.deepEqual(logo, { uri: `pkg:/images/asset-${sha(low)}.png`, width: 4, height: 6 });
+  const inputs = new Set(Object.keys(result.metafile.inputs));
+  assert.equal(
+    images.inventory(inputs).size,
+    1,
+    JSON.stringify({ inputs: [...inputs], actual: [...images.inventory()] }),
+  );
+
+  writeFileSync(resolve(app, "resources/art/logo.png"), bytes);
+  await bundle();
+  const { default: exact } = await import(pathToFileURL(output) + "?exact");
+  assert.deepEqual(exact, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 1, height: 1 });
+});
