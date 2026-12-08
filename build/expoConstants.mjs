@@ -22,11 +22,13 @@ function installedLoader(root) {
 export function expoConstantsSource(root) {
   const loader = installedLoader(root);
   const appJson = resolve(root, "app.json");
-  // Expo CLI evaluates the dynamic config and strips internal manifest fields.
+  // Evaluate dynamic Expo config and strip internal fields. Native prebuild
+  // plugins require iOS or Android build inputs that a Roku bundle does not use.
   // Without Expo tooling, the static Expo section still holds public metadata.
   const config = loader
     ? createRequire(import.meta.url)(loader).getConfig(root, {
         isPublicConfig: true,
+        skipPlugins: true,
         skipSDKVersionRequirement: true,
       }).exp
     : existsSync(appJson)

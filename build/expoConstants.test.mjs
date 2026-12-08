@@ -32,6 +32,7 @@ test("Expo Constants loads the same public app config in both Roku bundlers", as
     "node_modules/expo/node_modules/@expo/config/index.cjs",
     `exports.getConfig = (root, options) => {
       if (!options.isPublicConfig) throw Error("Expected the public config");
+      if (!options.skipPlugins) throw Error("Native prebuild plugin is unavailable");
       return { exp: require(root + "/app.config.ts").default };
     };`,
   );
