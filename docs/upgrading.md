@@ -4,8 +4,9 @@
 
 Use the supplied candidate archive to qualify a React Native 0.88 app. The
 reviewed sources are React Native 0.88.1 and react-native-tvos 0.88.1-0. The
-renderer uses React 19.3 and its package peer range is `~19.3.0`. Published 0.88
-builds use `rn-0.88` and prereleases also use `next`.
+renderer uses React 19.3. If your app uses another React minor, `doctor`
+and `build` warn that the Roku bundle will use the renderer's React. Published
+0.88 builds use `rn-0.88` and prereleases also use `next`.
 
 Roku's remote delivers focus and Select observations. A custom host can supply
 the pointer and touch observations supported by `TVFocusGuideView`. Use a
@@ -26,9 +27,8 @@ line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
    back (see [getting started](getting-started.md#register-an-existing-react-application)).
 2. Install the candidate archive you were given. For a published 0.88 prerelease,
    use `pnpm add react-native-roku@rn-0.88`.
-   Use `rn-0.86` for React Native 0.86. The React peer is `~19.3.0` on 0.88
-   and `~19.2.0` on 0.86. The optional esbuild peer is `^0.28.1`. Use
-   Node 24.18.1 and pnpm 11.23.0.
+   Use `rn-0.86` for React Native 0.86. The optional esbuild peer is
+   `^0.28.1`. Use Node 24.18.1 and pnpm 11.23.0.
 3. Run `pnpm run doctor`, `pnpm typecheck`, the preview and a production build.
 4. Build a new channel. Several fixes below only reach a device in a rebuilt
    channel, because the Scene, `Main.brs` and native helpers are generated.

@@ -90,7 +90,7 @@
       "appDir": ".",
       "install": {
         "tool": "npm",
-        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
       },
       "stack": "Expo Router with a tvOS search component, gradients and icon fonts.",
       "why": "Tests a folder of native search demos and accessible names assembled from nested text."
@@ -105,7 +105,7 @@
       "appDir": ".",
       "install": {
         "tool": "npm",
-        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]
+        "args": ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]
       },
       "stack": "React Native TV with React Navigation and a fixed movie catalog.",
       "why": "Its initial movie card and detail screen have deterministic labels even when posters are offline."

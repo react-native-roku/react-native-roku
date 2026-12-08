@@ -82,21 +82,21 @@ importers:
       '@roku-sdk/tooling':
         specifier: 2.19.1
         version: 2.19.1(@roku-sdk/runtime@2.19.1)(jiti@1.21.7)(solid-js@1.9.18)(supports-color@8.1.1)
+      '@typescript/typescript6':
+        specifier: 6.0.2
+        version: 6.0.2
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
       react-reconciler:
         specifier: 0.34.0
         version: 0.34.0(react@19.3.0)
-      rnr-renderer-react:
-        specifier: npm:react@19.3.0
-        version: react@19.3.0
       scheduler:
         specifier: 0.28.0
         version: 0.28.0
-      typescript:
-        specifier: npm:@typescript/typescript6@6.0.2
-        version: '@typescript/typescript6@6.0.2'
     devDependencies:
       '@formatjs/intl-datetimeformat':
         specifier: 8.0.2
@@ -143,9 +143,6 @@ importers:
       prettier:
         specifier: 3.9.10
         version: 3.9.10
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
       react-native-css-interop:
         specifier: 0.2.6
         version: 0.2.6(react@19.3.0)(supports-color@8.1.1)(tailwindcss@3.4.19(tsx@4.23.15))

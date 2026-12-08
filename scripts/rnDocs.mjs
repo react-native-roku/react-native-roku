@@ -97,11 +97,9 @@ function libraries(data) {
   return Object.entries(data.registry.modules)
     .filter(([name]) => name !== "react-native")
     .map(([name, module]) => {
-      const counts = { supported: 0, partial: 0, unsupported: 0, unclassified: 0 };
+      const counts = { supported: 0, partial: 0, "no-op": 0, unsupported: 0, unclassified: 0 };
       for (const api of Object.values(module.exports))
-        counts[
-          ["supported", "partial", "unsupported"].includes(api.status) ? api.status : "unclassified"
-        ]++;
+        counts[Object.hasOwn(counts, api.status) ? api.status : "unclassified"]++;
       const status = overallStatus(counts);
       const record = module.device?.record;
       return { name, module, counts, status, record, release: module.device?.release };
@@ -346,12 +344,7 @@ export function renderMatrix(data) {
   for (const lib of libs) {
     const { module } = lib;
     lines.push(`### \`${lib.name}\` ${module.version}`, "");
-    lines.push(
-      `- Status: **${lib.status}** (${["supported", "partial", "unsupported"]
-        .filter((status) => lib.counts[status])
-        .map((status) => `${lib.counts[status]} ${status}`)
-        .join(", ")})`,
-    );
+    lines.push(`- Status: **${lib.status}** (${apiCounts(lib.counts)})`);
     lines.push(
       lib.record
         ? `- On a Roku: verified${roku ? ` on a ${roku.name}, Roku OS ${roku.firmware}` : ""}, release ${lib.release}, ${link("device record", "../" + lib.record)}`
@@ -367,13 +360,15 @@ export function renderMatrix(data) {
       );
     const apis = Object.entries(module.exports).sort(([a], [b]) => compare(a, b));
     const named = (status) => apis.filter(([, api]) => api.status === status);
-    for (const status of ["supported", "partial"]) {
+    for (const [status, label] of [
+      ["supported", "Supported"],
+      ["partial", "Partial"],
+      ["no-op", "No-op"],
+    ]) {
       const found = named(status);
       const plain = found.filter(([, api]) => !api.limitations);
       if (found.length)
-        lines.push(
-          `- ${status === "supported" ? "Supported" : "Partial"} APIs (${found.length}): ${list(found.map(([name]) => name))}`,
-        );
+        lines.push(`- ${label} APIs (${found.length}): ${list(found.map(([name]) => name))}`);
       for (const [name, api] of found.filter(
         ([, api]) => api.limitations && plain.length !== found.length,
       ))

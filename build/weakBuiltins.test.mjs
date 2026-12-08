@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 const optionalBuiltins = /^(?:WeakRef|FinalizationRegistry)$/;
 const { SyntaxKind } = ts;

@@ -455,7 +455,7 @@
     },
     "expo-web-browser-subset": {
       "tests": ["src/services/expoKeepAwake.test.ts"],
-      "scope": "openBrowserAsync and openAuthSessionAsync reject with C21_WEB_BROWSER; preparation helpers resolve empty; maybeCompleteAuthSession fails as on Android and iOS."
+      "scope": "openBrowserAsync warns in development and resolves as cancelled; openAuthSessionAsync rejects with C21_WEB_BROWSER; preparation helpers resolve empty; maybeCompleteAuthSession fails as on Android and iOS."
     },
     "shopify-flash-list-subset": {
       "tests": ["src/react-native/shopifyFlashList.test.ts"],
@@ -9305,7 +9305,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "unsupported"
+          "status": "no-op",
+          "limitations": "Roku has no web browser. Resolves as cancelled with one development warning. Show the URL or a QR code to open it on a phone."
         },
         "warmUpAsync": {
           "members": [],
@@ -19088,7 +19089,7 @@
       }
     },
     "adapter-tour": {
-      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, expo-keep-awake's useKeepAwake and isAvailableAsync (false), expo-web-browser's openBrowserAsync rejecting, expo-asset resolving the packaged cover image, a horizontal FlashList's onLoad and first tiles, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
+      "summary": "One screen calls library adapters as an app would and shows each result: an AsyncStorage and a SecureStore round trip, NetInfo.fetch connected, device info and expo-device brand and model, react-native-localize and expo-localization locales, expo-crypto UUIDs and random bytes, expo-application's name, expo-constants' app version, safe-area insets, onLoad from FastImage, @d11/react-native-fast-image and expo-image, a Reanimated withTiming whose finish callback reports through react-native-worklets' scheduleOnRN while an animated box widens to 200 px, expo's EventEmitter with useEvent,, expo-font's useFonts for the packaged Inter family and face, expo-keep-awake's useKeepAwake and isAvailableAsync (false), expo-web-browser's openBrowserAsync resolving as cancelled, expo-asset resolving the packaged cover image, a horizontal FlashList's onLoad and first tiles, and expo-splash-screen's preventAutoHideAsync holding the launch beacon until every check has reported. A screenshot checks the SVG circle's pixels and that both gradients run from their first colour to their last.",
       "screen": "adapters",
       "checks": {
         "async-storage": "@react-native-async-storage/async-storage",
