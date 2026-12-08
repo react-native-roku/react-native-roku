@@ -218,6 +218,7 @@ export class DirectScene {
     return (this.runMetrics ??= {
       prepare: this.fonts.prepare,
       metrics: this.text.metrics.bind(this.text),
+      displayScale: this.display?.density ?? source.displayScale,
       fontSize: this.display?.fontSize ?? source.fontSize?.bind(source),
       hasFont: source.hasFont?.bind(source),
       fontAsset(style) {

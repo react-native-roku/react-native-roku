@@ -52,7 +52,6 @@ function mixedLabelFields(
   lineHeightOf: (style: LayoutStyle) => number,
   width: number,
   align: string,
-  preserveSpaces: boolean,
 ) {
   const drawingStyles: Record<string, SceneValue> = {};
   let tallest = fallback,
@@ -69,17 +68,9 @@ function mixedLabelFields(
   const spare = Math.max(1, runs.length);
   return {
     text: runs
-      .map((run, index) => {
+      .map((run) => {
         const key = keyOf(run.style);
-        let value = run.text;
-        // Roku can collapse ordinary spaces at a drawing-style boundary.
-        // Preserve the existing space after layout has chosen the line breaks.
-        if (preserveSpaces) {
-          const nbsp = (spaces: string) => "\u00a0".repeat(spaces.length);
-          if (index > 0) value = value.replace(/^ +/, nbsp);
-          if (index < runs.length - 1) value = value.replace(/ +$/, nbsp);
-        }
-        return `<${key}>${escapeMarkup(value)}</${key}>`;
+        return `<${key}>${escapeMarkup(run.text)}</${key}>`;
       })
       .join(""),
     drawingStyles,
@@ -120,7 +111,7 @@ function drawingStyleKeys(text: TextMetricProvider) {
   };
 }
 
-export function usesPackagedMonospace(
+function usesPackagedMonospace(
   runs: readonly { readonly style: LayoutStyle }[],
   text: TextMetricProvider,
 ) {
@@ -256,7 +247,6 @@ export function nativeNodeFields(
       keys.lineHeightOf,
       rect.width,
       align,
-      usesPackagedMonospace(runs, text),
     );
     fields.text = label.text;
     fields.drawingStyles = label.drawingStyles;
@@ -302,8 +292,8 @@ export function nativeInlineTextLines(
     keys.styleOf(run.style);
   }
   const align = String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left"));
-  const preserveSpaces = usesPackagedMonospace(runs, text);
-  return layout.lines.map((line) => {
+  return layout.lines.flatMap((line) => {
+    const standaloneRuns = line.runs.length > 1 && usesPackagedMonospace(line.runs, text);
     const label = mixedLabelFields(
       line.runs,
       runs[0]?.style ?? style,
@@ -312,12 +302,11 @@ export function nativeInlineTextLines(
       keys.lineHeightOf,
       rect.width,
       align,
-      preserveSpaces,
     );
     // Split extra leading above and below a single styled run. Leave mixed
     // fonts and compressed lines on their existing native baseline.
     const leading = line.runs.length === 1 ? Math.max(0, line.height - label.fontHeight) : 0;
-    return {
+    const fields = {
       translation: [0 - label.shift, line.y + leading / 2],
       width: label.width,
       height: line.paintHeight,
@@ -330,6 +319,43 @@ export function nativeInlineTextLines(
       horizAlign: align,
       vertAlign: "top",
     };
+    if (!standaloneRuns) return [fields];
+
+    // SceneGraph can use the right text but collapse the gap where a styled
+    // run begins with a space. Lay out each run at its measured origin so the
+    // whitespace remains part of the advance regardless of native trimming.
+    const measured = line.runs.map((run) => {
+      const metrics = text.metrics(run.style);
+      const advance = metrics.labelWidth ?? metrics.width;
+      const leading = run.text.match(/^ +/)?.[0] ?? "";
+      return {
+        run,
+        advance: advance(run.text),
+        leading: advance(leading),
+        value: run.text.replace(/^ +| +$/g, ""),
+      };
+    });
+    const lineWidth = measured.reduce((sum, run) => sum + run.advance, 0);
+    const free = Math.max(0, rect.width - lineWidth);
+    let x = align === "center" ? free / 2 : align === "right" ? free : 0;
+    const density = text.displayScale ?? 1;
+    const snap = (value: number) => Math.round(value * density) / density;
+    return measured.flatMap(({ run, advance, leading, value }) => {
+      const left = snap(x + leading);
+      x += advance;
+      if (!value || left >= label.width) return [];
+      const key = keys.keyOf(run.style);
+      return [
+        {
+          ...fields,
+          translation: [left, snap(line.y)],
+          width: label.width - left,
+          text: `<${key}>${escapeMarkup(value)}</${key}>`,
+          drawingStyles: { [key]: label.drawingStyles[key], default: label.drawingStyles.default },
+          horizAlign: "left",
+        },
+      ];
+    });
   });
 }
 

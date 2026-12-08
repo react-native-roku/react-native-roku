@@ -10,6 +10,7 @@ export function displayText(text: TextMetricProvider, density: number) {
   const deviceStyle = (style: LayoutStyle) => ({ ...style, fontSize: fontSize(style) });
   return {
     density,
+    displayScale: density,
     fontSize,
     prepare: (style) => text.prepare(deviceStyle(style)),
     font: text.font && ((style) => text.font!(deviceStyle(style))),
@@ -22,6 +23,9 @@ export function displayText(text: TextMetricProvider, density: number) {
       return {
         lineHeight: metrics.lineHeight / density,
         width: (value) => metrics.width(value) / density,
+        ...(metrics.labelWidth && {
+          labelWidth: (value: string) => metrics.labelWidth!(value) / density,
+        }),
       };
     },
   } satisfies TextMetricProvider & { density: number; fontSize(style: LayoutStyle): number };
