@@ -128,20 +128,47 @@ describe("durable Roku device storage", () => {
         randomBytes: (size) => new Uint8Array(size).fill(7),
       },
     });
-    await storage.setItem("connection", "server");
-    await secure.setItemAsync("credential", "token", {
-      keychainAccessible: secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    });
-    expect(await storage.getItem("connection")).toBe("server");
-    expect(await secure.getItemAsync("credential")).toBe("token");
-    expect(randomUUID()).toBe("fixture-uuid");
-    expect(getRandomBytes(3)).toEqual(new Uint8Array([7, 7, 7]));
-    await expect(
-      secure.setItemAsync("credential", "token", {
-        requireAuthentication: true,
-      }),
-    ).rejects.toThrow(/device capability/);
-    root.unmount();
+    try {
+      await storage.setItem("connection", "server");
+      await secure.setItemAsync("credential", "token", {
+        keychainAccessible: secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+      expect(await storage.getItem("connection")).toBe("server");
+      expect(await secure.getItemAsync("credential")).toBe("token");
+      for (const keychainAccessible of [
+        secure.WHEN_UNLOCKED,
+        secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        secure.AFTER_FIRST_UNLOCK,
+        secure.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+        secure.ALWAYS,
+        secure.ALWAYS_THIS_DEVICE_ONLY,
+        secure.WHEN_PASSCODE_SET_THIS_DEVICE_ONLY,
+        undefined,
+      ]) {
+        const options = { keychainAccessible };
+        await secure.setItemAsync("ios-setting", "stored", options);
+        expect(await secure.getItemAsync("ios-setting", options)).toBe("stored");
+        await secure.deleteItemAsync("ios-setting", options);
+        expect(await secure.getItemAsync("ios-setting")).toBeNull();
+      }
+      await expect(
+        secure.getItemAsync("credential", { requireAuthentication: true }),
+      ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
+      await expect(
+        secure.deleteItemAsync("credential", { requireAuthentication: true }),
+      ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
+      await expect(
+        secure.setItemAsync("credential", "changed", {
+          keychainAccessible: secure.WHEN_UNLOCKED,
+          requireAuthentication: true,
+        }),
+      ).rejects.toMatchObject({ code: "C21_SECRET_POLICY" });
+      expect(await secure.getItemAsync("credential")).toBe("token");
+      expect(randomUUID()).toBe("fixture-uuid");
+      expect(getRandomBytes(3)).toEqual(new Uint8Array([7, 7, 7]));
+    } finally {
+      root.unmount();
+    }
     expect(() => randomUUID()).toThrow(/mounted Roku root/);
     expect(() => getRandomBytes(-1)).toThrow(/C21_RANDOM_LENGTH/);
   });

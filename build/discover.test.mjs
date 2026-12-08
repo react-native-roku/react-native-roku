@@ -90,3 +90,10 @@ test("a local discovery result uses the sender address", () => {
     "192.168.1.125",
   );
 });
+
+test("device names are printed on a single terminal line", () => {
+  const device = { host: "192.168.1.125", name: "Living room\rRoku", developer: false };
+  const output = describeDevices([device]);
+  assert.match(output, /Living room Roku/);
+  assert.doesNotMatch(output, /\r/);
+});

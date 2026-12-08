@@ -6,6 +6,12 @@ export { parseRokuHostDiagnostics } from "./identity.mjs";
 const xmlText = (xml, name) =>
   new RegExp(`<${name}(?:\\s[^>]*)?>([^<]*)</${name}>`, "i").exec(xml)?.[1]?.trim() ?? null;
 const attribute = (text, name) => new RegExp(`\\b${name}="([^"]*)"`, "i").exec(text)?.[1] ?? null;
+/** Remove control characters before printing a device label or console line. */
+export function terminalText(value) {
+  return String(value)
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+}
 export function parseActiveApp(xml) {
   const element = /<app\b[^>]*>([^<]*)<\/app>/.exec(xml);
   return element

@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   mkdirSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -1568,4 +1569,15 @@ test("production rejects a project with reserved test-store resources", async (t
     prepareRokuProject(root, { profile: "production", frontend: false }),
     /csfake/,
   );
+});
+
+test("configured font files must resolve within the app unless imported from a package", (t) => {
+  const directory = temporaryRoot(t, "roku-font-contained-");
+  const root = resolve(directory, "app");
+  const fixture = resolve(directory, "sample.ttf");
+  mkdirSync(root);
+  writeFileSync(fixture, "synthetic font input");
+  symlinkSync(fixture, resolve(root, "linked.ttf"));
+  for (const specifier of ["../sample.ttf", fixture, "./linked.ttf"])
+    assert.throws(() => resolveProjectFont(root, specifier), /inside the application/);
 });

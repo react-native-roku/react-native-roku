@@ -1,3 +1,4 @@
+export declare function terminalText(value: string): string;
 export declare function parseActiveApp(xml: string): { id: string | null; name: string | null };
 export declare function parseMediaPlayer(xml: string): {
   state: string | null;
