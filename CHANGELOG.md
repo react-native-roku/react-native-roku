@@ -4,10 +4,8 @@
 
 ## [0.86.1]
 
-- Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
-
-- Show empty list content while FlatList data or SectionList sections are loading.
-
+- Add AsyncStorage `getAllKeys`, `clear`, `mergeItem` and `multiMerge`.
+  `clear` removes only AsyncStorage values.
 - Keep the next FlatList row ready in the same update as a remote focus move.
   Reuse measured text during layout when its width stays the same.
 - Give visible text priority when a screen opens. Prepare cached masks before
@@ -15,16 +13,21 @@
   native Poster loads.
 - Reduce renderer work when a directional key is released, and start with a
   smaller Yoga memory arena.
-- In 50 Streaming Stick cold launches on development snapshot `e52d1566`,
-  median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
-  (4,966–5,132 ms) on `0.86.0-rc.6`. Neither run recorded a hang.
 - Let Yoga try a second free memory region when an allocation does not fit.
   On the Streaming Stick, picker memory growth fell from +6.51 MiB per 100
   returns on `0.86.0-rc.6` to +0.60 MiB per 100 returns with the fix. The
   fixed build completed 300 returns with zero C04 errors.
 
+### Device measurements
+
+- The frozen runtime candidate `e5a40191` reached ready in all 50 Streaming
+  Stick cold launches. Median time to ready was 4,781 ms (4,712–4,976 ms).
+  The `0.86.0-rc.6` baseline also had zero hangs in 50 launches and took
+  5,031 ms (4,966–5,132 ms) at the median.
+
 ## [0.86.0] - 2026-12-07
 
+- Show empty list content while FlatList data or SectionList sections are loading.
 - The direct commit engine is now the default for Roku builds. It passed all 59
   renderer parity checks.
 - The planned engine is deprecated. Set `RNR_ENGINE=planned` or set
