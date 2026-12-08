@@ -50,6 +50,7 @@ import {
   installedVersionManifest,
   installedVideoEntry,
   preferredEntryFile,
+  queryContextFromApp,
   rokuConditions,
   rokuMainFields,
 } from "./packageResolution.mjs";
@@ -299,6 +300,14 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: resolveReact(args.path) };
+        if (queryContextFromApp(args.path, args.resolveDir, root)) {
+          const result = await builder.resolve(args.path, {
+            kind: args.kind,
+            resolveDir: root,
+            pluginData: builtinResolution,
+          });
+          if (!result.errors.length) return { ...result, pluginData: args.pluginData };
+        }
         const appNavigation = navigationFromApp(args.path, args.resolveDir, root);
         const navigationOrigin = appNavigation ? resolve(root, "package.json") : args.importer;
         const leaf =
