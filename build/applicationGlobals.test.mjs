@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
-import { transform } from "esbuild";
+import { build, transform } from "esbuild";
+import { previewGlobalsPlugin } from "./previewGlobals.mjs";
 import {
   absentApplicationGlobals,
   applicationGlobalDefines,
@@ -85,4 +89,39 @@ test("the host renderer hides globals absent on one supported firmware", () => {
   const host = { Date, WebSocket: class HostSocket {}, extra: {} };
   hideApplicationGlobals(host, absent);
   assert.deepEqual(host, { Date });
+});
+
+test("Metro runtime and application shards use the same scoped preview globals", async (t) => {
+  const generated = realpathSync(mkdtempSync(join(tmpdir(), "roku-preview-globals-")));
+  t.after(() => rmSync(generated, { recursive: true, force: true }));
+  const metro = join(generated, "metro-modules/candidate");
+  mkdirSync(metro, { recursive: true });
+  const entry = join(generated, "application.mjs");
+  writeFileSync(entry, 'export { globalsAtEntry } from "./metro-modules/candidate/module-0.mjs";');
+  writeFileSync(join(metro, "runtime.mjs"), "export const workerGlobal = globalThis;");
+  writeFileSync(
+    join(metro, "module-0.mjs"),
+    `
+    import { workerGlobal } from "./runtime.mjs";
+    export const globalsAtEntry = [typeof document, typeof globalThis.window, typeof workerGlobal.document];
+  `,
+  );
+  const result = await build({
+    stdin: {
+      contents:
+        'export { globalsAtEntry } from "./application.mjs"; export const browser = typeof document;',
+      resolveDir: generated,
+    },
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "preview",
+    plugins: [previewGlobalsPlugin(generated, ["document", "window"], ["document", "window"])],
+  });
+  const values = runInNewContext(`${result.outputFiles[0].text};preview`, {
+    document: {},
+    window: {},
+  });
+  assert.deepEqual(Array.from(values.globalsAtEntry), ["undefined", "undefined", "undefined"]);
+  assert.equal(values.browser, "object");
 });

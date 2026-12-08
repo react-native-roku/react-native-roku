@@ -9,7 +9,9 @@ export const previewGlobalsProperty = "__RNR_ROKU_PREVIEW_GLOBALS__";
 
 export function previewGlobalsPlugin(generated, absent, names) {
   const entry = resolve(generated, "application.mjs");
-  const chunks = resolve(generated, "chunks") + sep;
+  const moduleDirectories = ["chunks", "metro-modules"].map(
+    (name) => resolve(generated, name) + sep,
+  );
   const scope = resolve(generated, "preview-roku-globals.mjs");
   return {
     name: "roku-preview-globals",
@@ -23,7 +25,8 @@ export function previewGlobalsPlugin(generated, absent, names) {
       });
       builder.onResolve({ filter: /^roku:preview-globals$/ }, () => ({ path: scope }));
       builder.onLoad({ filter: /\.m?js$/ }, async ({ path }) => {
-        if (path !== entry && !path.startsWith(chunks)) return;
+        if (path !== entry && !moduleDirectories.some((directory) => path.startsWith(directory)))
+          return;
         let source = await readFile(path, "utf8");
         const map = /\/\/# sourceMappingURL=([\w.-]+\.map)\s*$/.exec(source);
         if (map) {
