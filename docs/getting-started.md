@@ -5,15 +5,15 @@ and Bun projects work too). The 0.88 cohort uses React 19.3.0,
 reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
-Use the 0.88 review archive for React Native 0.88 and `react-native-roku@rn-0.86`
-for React Native 0.86. The registry commands below use `next` once a 0.88 prerelease is published.
+Use `react-native-roku@rn-0.88` for React Native 0.88 and
+`react-native-roku@rn-0.86` for React Native 0.86.
 
 ## Create and run
 
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@next init my-roku-app
+npx --yes react-native-roku@rn-0.88 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -28,7 +28,7 @@ directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 
 ```sh
-npm pack react-native-roku@next
+npm pack react-native-roku@rn-0.88
 ```
 
 Set `archive` to the absolute path of that file:
@@ -794,11 +794,11 @@ the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components, with the status each has on a Roku:
 
 ```sh
-npx --yes react-native-roku@next audit                       # in the app's directory
-npx --yes react-native-roku@next audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@next audit --json                # for scripts
-npx --yes react-native-roku@next audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@next audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@rn-0.88 audit                       # in the app's directory
+npx --yes react-native-roku@rn-0.88 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@rn-0.88 audit --json                # for scripts
+npx --yes react-native-roku@rn-0.88 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@rn-0.88 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 The report is grouped by status. **Unsupported** items say what to use
@@ -816,7 +816,7 @@ The full list, with limits, tests and device evidence, is the
 In the root of a React Native or react-native-tvos app, run:
 
 ```sh
-npx --yes react-native-roku@next add
+npx --yes react-native-roku@rn-0.88 add
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,

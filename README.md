@@ -130,7 +130,7 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 405 o
 | `react-native-worklets`                                   | 0.11.3  | works, with limits | 39 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-youtube-iframe`                             | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->
 
 ## Add Roku to your React Native app
@@ -144,7 +144,7 @@ You need Node 24 or later (Roku's build tools require it) and a Roku in
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@next add
+npx --yes react-native-roku@rn-0.88 add
 npm install
 npm run roku:doctor
 ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
@@ -195,7 +195,7 @@ and remains available as a rollback in 0.86.1. Existing
 ## Start a new Roku app
 
 ```sh
-npx --yes react-native-roku@next init my-roku-app
+npx --yes react-native-roku@rn-0.88 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor

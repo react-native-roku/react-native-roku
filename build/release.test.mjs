@@ -232,7 +232,10 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.deepEqual(releaseDistTags("1.0.0-rc.5", policy), ["next"]);
   // npm refuses a dist-tag that is a version range, so the tag is never the bare line.
   assert.match(releaseDistTags("0.88.1", { ...policy, distTag: "latest" })[1], /^rn-/);
-  assert.equal(manifest.publishConfig.tag, "next");
+  assert.deepEqual(
+    releaseDistTags(manifest.version, policy),
+    manifest.version.includes("-") ? ["next", "rn-0.88"] : ["rn-0.88"],
+  );
   assert.equal(manifest.publishConfig.tag, releaseDistTags(manifest.version, policy)[0]);
 });
 

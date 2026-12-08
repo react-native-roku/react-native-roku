@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.88.0] - 2026-12-07
+
+- Resolve Expo Router links and display configured stack titles.
+
+- Avoid loading the full native module registry when an app only uses event APIs.
+
+- Report startup dialog open and close events for Roku's launch measurement.
+
 - Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
 
 - Show empty list content while FlatList data or SectionList sections are loading.
