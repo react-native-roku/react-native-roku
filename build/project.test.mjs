@@ -240,7 +240,7 @@ test("text fidelity defaults to exact and reaches the SDK in custom channels", a
   }
 });
 
-test("the SDK host leaves React and its CommonJS wrappers in the application bundle", async () => {
+test("the SDK host leaves React and opt-in Intl out of its bundle", async () => {
   const { build } = await import("esbuild");
   const result = await build({
     absWorkingDir: packageRoot,
@@ -254,6 +254,12 @@ test("the SDK host leaves React and its CommonJS wrappers in the application bun
     /(?:^|\/)node_modules\/(?:react|react-reconciler)\//.test(input),
   );
   assert.deepEqual(reactModules, []);
+  const intlModules = Object.keys(result.metafile.inputs).filter((input) =>
+    /(?:^|\/)@formatjs\/|\/services\/(?:intlEnglish(?:Format)?\.ts|intlTimeZoneData\.ts|vendor\/intlEnglish\/)/.test(
+      input,
+    ),
+  );
+  assert.deepEqual(intlModules, [], "English Intl and its zone data must remain opt-in");
 });
 test("channel policy compiles selected fallback codes into its production SDK program", async (t) => {
   const root = temporaryRoot(t, "roku-fallback-policy-");
