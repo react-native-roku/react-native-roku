@@ -5,7 +5,11 @@ const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
 const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs");
-const { appPlatformFileOrder, resolveRokuRelative } = require("./resolution.mjs");
+const {
+  appPlatformFileOrder,
+  resolveRokuAppAlias,
+  resolveRokuRelative,
+} = require("./resolution.mjs");
 const { nativewindLeaf } = require("./nativewind.mjs");
 const {
   navigationFromApp,
@@ -180,13 +184,17 @@ exports.withRoku = function withRoku(
             if (preferred) return { type: "sourceFile", filePath: preferred };
           }
         }
-        if (platform !== "roku" || !fallbackPlatforms.length)
-          return resolveFor(context, name, platform);
+        if (platform !== "roku") return resolveFor(context, name, platform);
         // Roku is an Android-flavoured TV: a module with no .roku, .native or
         // plain file uses its .android (then .ios) file. Metro has already
         // preferred anything Roku or native, so this only runs for what failed.
         try {
-          return resolveFor(context, name, platform);
+          const resolved = resolveFor(context, name, platform);
+          if (resolved.type !== "sourceFile") return resolved;
+          const selected = resolveRokuAppAlias(resolved.filePath, fileOrder);
+          return selected && selected !== resolved.filePath
+            ? { ...resolved, filePath: selected }
+            : resolved;
         } catch (failure) {
           for (const fallback of fallbackPlatforms) {
             let resolution;

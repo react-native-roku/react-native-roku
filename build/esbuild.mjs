@@ -5,7 +5,7 @@ import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
 import { expoConfigFiles, expoConstantsSource } from "./expoConstants.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
-import { appPlatformFileOrder, resolveRokuRelative } from "./resolution.mjs";
+import { appPlatformFileOrder, resolveRokuAppAlias, resolveRokuRelative } from "./resolution.mjs";
 import {
   appFallbackPlatforms,
   bareImportBases,
@@ -481,16 +481,25 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
             const bases = args.path.startsWith(".")
               ? [resolve(args.resolveDir, args.path)]
               : bareImportBases(args.path, args.resolveDir);
-            if (bases.length) {
+            if (bases.length || bare) {
               const first = await builder.resolve(args.path, {
                 kind: args.kind,
                 importer: args.importer,
                 resolveDir: args.resolveDir,
                 pluginData: builtinResolution,
               });
-              // Neutral esbuild resolves a bare import without applying the target
-              // package's object map to its own entry file (for example qrcode).
               if (bare && !first.errors.length && !first.external && first.path) {
+                const selected = resolveRokuAppAlias(first.path, fileOrder);
+                if (selected && selected !== first.path) {
+                  const resolved = await builder.resolve(selected, {
+                    kind: args.kind,
+                    resolveDir: args.resolveDir,
+                    pluginData: builtinResolution,
+                  });
+                  return { ...resolved, pluginData: args.pluginData };
+                }
+                // Neutral esbuild resolves a bare import without applying the target
+                // package's object map to its own entry file (for example qrcode).
                 const directory = dirname(first.path);
                 const mapped = browserRemap(`./${basename(first.path)}`, directory);
                 if (mapped?.disabled) return { path: first.path, namespace: "roku-disabled" };

@@ -391,3 +391,27 @@ test("platformFileOrder rejects malformed scopes, unknown or duplicate variants,
   ])
     assert.throws(() => readPlatformFileOrder(bad), /platformFileOrder/);
 });
+
+test(
+  "Roku takes a native sibling when an application import resolves to a DOM component",
+  withRoot(
+    {
+      "tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }),
+      "src/Splash.tsx":
+        'export default function Splash() { return <div className="web-splash" />; }',
+      "src/Splash.native.tsx": 'export default function Splash() { return "native-splash"; }',
+      "src/Portable.js": 'export default "portable-original";',
+      "src/Portable.native.js": 'export default "portable-native";',
+    },
+    async (root) => {
+      const { text } = await bundle(
+        root,
+        'import alias from "@/Splash"; import relative from "./src/Splash"; import portable from "@/Portable"; console.log(alias, relative, portable);',
+      );
+      assert.match(text, /native-splash/);
+      assert.doesNotMatch(text, /web-splash/);
+      assert.match(text, /portable-original/);
+      assert.doesNotMatch(text, /portable-native/);
+    },
+  ),
+);
