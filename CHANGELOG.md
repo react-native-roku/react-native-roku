@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-## [0.88.0] - 2026-12-07
+## [0.88.0] - 2026-12-08
+
+- Start new Roku projects with black text on white, including when adding Roku
+  to an existing app. Existing Roku projects keep their colors until they set
+  `colorDefaults`.
+
+- Request one garbage collection after a Roku memory warning.
 
 - Format English locale dates and times on Roku firmware with Date stubs. The
   host uses the device time zone or UTC and leaves the full English Intl
