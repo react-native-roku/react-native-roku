@@ -68,6 +68,7 @@ import {
   prepareFontFamilies,
 } from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
+import { nativewindProjectPlugin } from "./nativewind.mjs";
 import { buildSurfaceAssets } from "./surfaces.mjs";
 import sdkToolchain from "./toolchain.cjs";
 import { createHash } from "node:crypto";
@@ -821,6 +822,7 @@ export async function prepareRokuProject(
       if (!result.inlineRequires) frontendWarnings.push(inlineRequiresWarning);
       write(resolve(generated, "frontend.metro.json"), JSON.stringify(result, null, 2));
     } else {
+      const nativewind = nativewindProjectPlugin(root);
       const result = await buildRokuReactModules({
         absWorkingDir: root,
         entryPoints: [entryPath],
@@ -843,6 +845,7 @@ export async function prepareRokuProject(
         plugins: [
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
           images.esbuildPlugin(),
+          ...(nativewind ? [nativewind] : []),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),

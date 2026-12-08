@@ -1313,9 +1313,12 @@ asynchronous disposal and original-error cleanup controls. Run
 outside the checkout. It uses only public package imports and its own fixture
 identities.
 
-NativeWind className compilation still needs the app's Tailwind/CSS and Babel
-configuration; aliasing alone does not compile CSS. Expo, navigation, SVG,
-animation and storage integrations implement documented subsets. See the
+For an app with NativeWind 4 and a Tailwind config, the default esbuild
+frontend uses NativeWind's JSX runtime for application files. It compiles
+imported CSS with Tailwind directives using the installed app toolchain and
+registers the resulting native styles. The Metro frontend uses the app's
+existing configuration. Expo, navigation, SVG, animation and storage
+integrations implement documented subsets. See the
 [compatibility contract](compatibility.md).
 
 ## Static images

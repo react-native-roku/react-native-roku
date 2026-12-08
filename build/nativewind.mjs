@@ -1,4 +1,93 @@
-import { dirname, extname, resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+
+/** NativeWind 4 normally runs these two transforms in its Metro configuration. */
+export function nativewindProjectPlugin(root) {
+  const config = ["js", "cjs", "mjs", "ts"]
+    .map((ext) => resolve(root, `tailwind.config.${ext}`))
+    .find(existsSync);
+  if (!config) return undefined;
+  const manifest = resolve(root, "package.json");
+  if (!existsSync(manifest)) return undefined;
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(manifest, "utf8"));
+  if (!dependencies?.nativewind && !devDependencies?.nativewind) return undefined;
+  const require = createRequire(manifest);
+  let native;
+  let cli;
+  try {
+    native = require.resolve("nativewind/package.json");
+    if (!require(native).version.startsWith("4.")) return undefined;
+    cli = require.resolve("tailwindcss/lib/cli.js");
+  } catch (error) {
+    if (error?.code !== "MODULE_NOT_FOUND") throw error;
+    return undefined;
+  }
+  const nativewindRequire = createRequire(realpathSync(native));
+  const appRoot = realpathSync(root);
+  function inApplication(path) {
+    const file = relative(appRoot, path);
+    return (
+      !isAbsolute(file) &&
+      file !== ".." &&
+      !file.startsWith(".." + sep) &&
+      !file.split(sep).includes("node_modules")
+    );
+  }
+  return {
+    name: "react-native-roku:nativewind-project",
+    setup(builder) {
+      builder.onResolve({ filter: /^react\/jsx-(?:dev-)?runtime$/ }, ({ importer, path }) => {
+        if (!importer || !inApplication(importer)) return undefined;
+        return { path: require.resolve(path.replace(/^react\//, "nativewind/")) };
+      });
+      builder.onLoad({ filter: /[.]css$/ }, async ({ path }) => {
+        if (
+          !inApplication(path) ||
+          !/@tailwind\s+(?:utilities|components|base)\s*;/.test(readFileSync(path, "utf8"))
+        )
+          return undefined;
+        try {
+          const { cssToReactNativeRuntime } = nativewindRequire(
+            "react-native-css-interop/css-to-rn",
+          );
+          const { stdout } = await run(
+            process.execPath,
+            [cli, "--input", path, "--config", config],
+            {
+              cwd: appRoot,
+              env: { ...process.env, NATIVEWIND_OS: "roku" },
+              maxBuffer: 16 * 1024 * 1024,
+              timeout: 30_000,
+            },
+          );
+          const css = cssToReactNativeRuntime(Buffer.from(stdout), {
+            inlineRem: 14,
+            ignorePropertyWarningRegex: ["^--tw-"],
+            grouping: ["^group(/.*)?"],
+          });
+          return {
+            loader: "js",
+            contents: `import {StyleSheet} from "nativewind";StyleSheet.registerCompiled(${JSON.stringify(css)});`,
+            watchFiles: [path, config],
+          };
+        } catch (error) {
+          return {
+            loader: "empty",
+            warnings: [
+              { text: `NativeWind could not compile ${relative(appRoot, path)}: ${error.message}` },
+            ],
+            watchFiles: [path, config],
+          };
+        }
+      });
+    },
+  };
+}
 
 /** The pinned 0.2.6 standalone observable hooks subscribe during render but
  * omit unmount cleanup. Keep this correction target-scoped and reject drift. */
