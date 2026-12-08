@@ -20,6 +20,7 @@ const {
   writeEnvConfigModule,
 } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
+const { writeExpoConstantsModule } = require("./expoConstants.mjs");
 const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 const {
@@ -47,6 +48,9 @@ exports.withRoku = function withRoku(
   const dotenvNames = appDotenvImports(root);
   // Metro's initial file map must contain generated modules before resolution starts.
   const dotenvModule = dotenvNames.length ? writeDotenvImportsModule(root, dotenvNames) : undefined;
+  const expoConstants = ownModules.has("expo-constants")
+    ? undefined
+    : writeExpoConstantsModule(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
   const spatialLab = hasSpatialLab(root);
@@ -94,6 +98,8 @@ exports.withRoku = function withRoku(
               ? { type: "sourceFile", filePath: spatialLabEntry(root, actual.filePath) }
               : actual;
           }
+          if (name === "expo-constants" && expoConstants)
+            return { type: "sourceFile", filePath: expoConstants };
           const adapter = resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (

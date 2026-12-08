@@ -30,6 +30,7 @@ import {
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { validateDotenvImports } from "./envConfig.mjs";
+import { expoConfigFiles } from "./expoConstants.mjs";
 import {
   explainNativeBuildFailure,
   findNativeLibraries,
@@ -251,6 +252,7 @@ const developmentConfigFiles = [
   "pnpm-workspace.yaml",
   "tsconfig.json",
   "tsconfig.react.json",
+  ...expoConfigFiles,
   "transformer.js",
   "transformer.cjs",
   ...["metro", "babel"].flatMap((name) =>
