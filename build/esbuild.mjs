@@ -302,13 +302,13 @@ export function rokuPlugin({ root = process.cwd(), generatedDirectory, routerNav
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: resolveReact(args.path) };
-        if (
-          queryContextFromApp(args.path, args.resolveDir, root, () =>
-            appChoosesQueryContext(args.path, args.importer),
-          )
-        ) {
+        const queryRequest =
+          args.path === "@tanstack/react-query" && args.importer
+            ? appChoosesQueryContext(args.path, args.importer)
+            : undefined;
+        if (queryRequest || queryContextFromApp(args.path, args.resolveDir, root)) {
           const result = await builder.resolve(args.path, {
-            kind: args.kind,
+            kind: queryRequest ?? args.kind,
             resolveDir: root,
             pluginData: builtinResolution,
           });

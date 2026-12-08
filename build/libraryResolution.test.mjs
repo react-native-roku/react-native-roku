@@ -156,6 +156,52 @@ test("Metro resolves the app and workspace QueryClientProvider from the same mat
   );
 });
 
+test("esbuild honors Metro's require condition for a declared Query singleton", async () => {
+  const name = "@tanstack/react-query";
+  const appQuery = pkg(
+    name,
+    { version: "4.43.0", exports: { ".": { import: "./index.mjs", default: "./index.cjs" } } },
+    {
+      "index.mjs": 'export const client = "app-esm";',
+      "index.cjs": 'exports.client = "app-commonjs";',
+    },
+  );
+  const workspaceQuery = pkg(
+    name,
+    { version: "5.90.21", exports: "./index.mjs" },
+    {
+      "index.mjs":
+        'export const client = "workspace"; export const keepPreviousData = (value) => value;',
+    },
+  );
+  const result = await run({
+    ...appQuery,
+    ...Object.fromEntries(
+      Object.entries(workspaceQuery).map(([path, source]) => ["workspace/" + path, source]),
+    ),
+    "metro.config.cjs": `module.exports = { resolver: {
+      unstable_conditionNames: ["require", "react-native"],
+      resolveRequest(context, specifier, platform) {
+        return context.resolveRequest(
+          { ...context, originModulePath: require("node:path").join(__dirname, "index.js") },
+          specifier,
+          platform,
+        );
+      },
+    }};`,
+    "entry.js": `import { client } from "${name}";
+      import { read } from "./workspace/hooks.js";
+      export const result = [client, ...read()];`,
+    "workspace/hooks.js": `import { client, keepPreviousData } from "${name}";
+      export const read = () => [client, typeof keepPreviousData];`,
+  });
+  assert.deepEqual(Array.from(result.exports.result), [
+    "app-commonjs",
+    "app-commonjs",
+    "undefined",
+  ]);
+});
+
 test("package exports are read in React Native order: react-native, browser, then the rest", () => {
   const exports = {
     ".": {

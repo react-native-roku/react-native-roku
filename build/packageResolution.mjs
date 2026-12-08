@@ -137,16 +137,14 @@ export function findPackage(name, directory) {
 /** A workspace may have separate copies of TanStack Query for each React peer,
  * although Roku uses the same React renderer throughout a bundle. Its hooks
  * and provider must use the same copy of a given Query version. */
-export function queryContextFromApp(specifier, directory, root, appChoosesQueryContext) {
+export function queryContextFromApp(specifier, directory, root) {
   if (specifier !== "@tanstack/react-query" || !directory) return false;
   const app = findPackage(specifier, root);
   const dependency = findPackage(specifier, directory);
   if (!app || !dependency || dependency.directory === app.directory) return false;
   const sameQuery = app.manifest.version && dependency.manifest.version === app.manifest.version;
   return (
-    (sameQuery &&
-      Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react")) ||
-    appChoosesQueryContext?.() === true
+    sameQuery && Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react")
   );
 }
 
@@ -177,10 +175,12 @@ export function metroQueryContextChoice(root, require) {
             return delegated;
         },
       };
-      return resolver?.resolveRequest?.(context, specifier, "roku") === delegated;
+      if (resolver?.resolveRequest?.(context, specifier, "roku") !== delegated) return undefined;
+      const conditions = resolver.unstable_conditionNames ?? ["require"];
+      return conditions.includes("import") ? "import-statement" : "require-call";
     } catch {
       // A Metro resolver that requires Metro-specific context stays on Metro.
-      return false;
+      return undefined;
     }
   };
 }
