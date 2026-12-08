@@ -5,6 +5,9 @@ import ts from "typescript";
 import { refreshSourceMaps } from "./refreshSourceMap.mjs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { transformSync } from "esbuild";
+import { applicationGlobalDefines } from "./applicationGlobals.mjs";
+import { previewGlobalsProperty } from "./previewGlobals.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const inside = (parent, path) => {
@@ -221,7 +224,7 @@ export function createRokuMetroRefreshSession({
       if (!purity.has(key)) purity.set(key, isRefreshSafeSource(path, source));
       return purity.get(key);
     },
-    stage({ generation, graph, identity, outputDirectory }) {
+    stage({ generation, graph, identity, outputDirectory, globalNames }) {
       active();
       if (
         !Number.isSafeInteger(generation) ||
@@ -266,7 +269,9 @@ export function createRokuMetroRefreshSession({
         const updateId = sha(
           JSON.stringify([id, base.generation, generation, changed.map((module) => module.sha256)]),
         );
-        const prefix = `export function apply(){const __rnrRefresh=globalThis.__RNR_ROKU_REFRESH__;const {${graph.bindings.join(",")}}=__rnrRefresh.beginPatch(${JSON.stringify({ sessionId: id, fromGeneration: base.generation, generation, updateId })});\n`;
+        const binding = "__rnrPreviewGlobals";
+        const scope = `globalThis.${previewGlobalsProperty}`;
+        const prefix = `export function apply(){${globalNames ? `const ${binding}=${scope};` : ""}const __rnrRefresh=globalThis.__RNR_ROKU_REFRESH__;const {${graph.bindings.join(",")}}=__rnrRefresh.beginPatch(${JSON.stringify({ sessionId: id, fromGeneration: base.generation, generation, updateId })});\n`;
         const suffix = "\n}\n";
         const chunks = [];
         const sourceMap = refreshSourceMaps(graph);
@@ -294,8 +299,20 @@ export function createRokuMetroRefreshSession({
           ? []
           : chunks.map(({ contents, parts }, index) => {
               const name = `update-${updateId}-${index}.mjs`;
-              if (sourceMap) {
-                writeFileSync(resolve(target, name + ".map"), sourceMap(name, parts));
+              let map = sourceMap?.(name, parts);
+              if (globalNames) {
+                if (map)
+                  contents += `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(map).toString("base64")}\n`;
+                const scoped = transformSync(contents, {
+                  sourcefile: name,
+                  sourcemap: map ? "external" : false,
+                  define: { ...applicationGlobalDefines(globalNames, binding), [scope]: scope },
+                });
+                contents = scoped.code;
+                map = scoped.map;
+              }
+              if (map) {
+                writeFileSync(resolve(target, name + ".map"), map);
                 contents += `\n//# sourceMappingURL=${name}.map\n`;
               }
               if (Buffer.byteLength(contents) > graph.maxModuleBytes)

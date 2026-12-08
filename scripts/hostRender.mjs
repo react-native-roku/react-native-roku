@@ -4,6 +4,7 @@ import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRenderLauncher } from "./renderProcess.mjs";
 import { parseRenderOutput, sanitize } from "./libraryScan.mjs";
+import { absentApplicationGlobals } from "../build/applicationGlobals.mjs";
 
 const defaultRenderLauncher = createRenderLauncher();
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -15,15 +16,19 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
   const classic = northStar?.config.deviceTiming && northStar.config.focusEngine !== true;
   const delayedRasters = northStar?.config.deviceTiming?.rasterLatencyMs > 0;
   const candidateRequire = createRequire(resolve(consumer, "package.json"));
+  const globalProfile = JSON.parse(
+    readFileSync(new URL("../build/rokuGlobals.json", import.meta.url)),
+  );
   mkdirSync(dirname(harnessFile), { recursive: true });
   await build({
+    inject: [
+      resolve(scriptDir, "../build/applicationGlobals.mjs"),
+      ...(northStar ? [resolve(scriptDir, "hostJourney.mjs")] : []),
+      ...(classic ? [resolve(scriptDir, "recordingKeyHandler.mjs")] : []),
+      ...(delayedRasters ? [resolve(scriptDir, "recordingTextRaster.mjs")] : []),
+    ],
     ...(northStar
       ? {
-          inject: [
-            resolve(scriptDir, "hostJourney.mjs"),
-            ...(classic ? [resolve(scriptDir, "recordingKeyHandler.mjs")] : []),
-            ...(delayedRasters ? [resolve(scriptDir, "recordingTextRaster.mjs")] : []),
-          ],
           alias: {
             ...(classic && {
               "north-star-candidate-sdk-host": candidateRequire.resolve(
@@ -71,6 +76,7 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
     define: {
       global: "globalThis",
       __DEV__: "false",
+      __ROKU_HOST_ABSENT_GLOBALS__: JSON.stringify(absentApplicationGlobals(globalProfile, "node")),
       ...(northStar
         ? {
             __NORTH_STAR_CONFIG__: JSON.stringify(northStar.config),

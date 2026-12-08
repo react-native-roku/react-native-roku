@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { buildRenderHarness } from "./hostRender.mjs";
 import {
   classes,
   classify,
@@ -124,6 +124,9 @@ test("scan consumers never resolve packages from the checkout enclosing the work
     "renderProcess.mjs",
   ])
     copyFileSync(new URL(script, import.meta.url), join(checkout, "scripts", script));
+  mkdirSync(join(checkout, "build"));
+  for (const file of ["applicationGlobals.mjs", "rokuGlobals.json"])
+    copyFileSync(new URL(`../build/${file}`, import.meta.url), join(checkout, "build", file));
   symlinkSync(
     fileURLToPath(new URL("../node_modules/typescript", import.meta.url)),
     join(root, "node_modules/typescript"),
@@ -1055,22 +1058,12 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
   const directory = realpathSync(mkdtempSync(join(tmpdir(), "library-scan-render-")));
   try {
     const harness = join(directory, "harness.mjs");
-    await build({
-      stdin: {
-        contents: readFileSync(join(root, "scripts/library-scan-harness.mjs"), "utf8"),
-        resolveDir: root,
-        sourcefile: "library-scan-harness.mjs",
-      },
-      outfile: harness,
-      bundle: true,
-      format: "esm",
-      platform: "node",
-      logLevel: "silent",
-      define: { global: "globalThis", __DEV__: "false" },
-    });
+    await buildRenderHarness(root, harness);
     const draw = `const n = context.scene.create("label"); context.scene.set(n, "text", "hello"); context.scene.insert(context.scene.root, n);`;
     const applications = {
-      ok: `export function mountApplication(context) { ${draw}
+      ok: `if (typeof WebSocket !== "undefined" || "WebSocket" in globalThis)
+          throw new Error("The Node renderer exposed the browser WebSocket");
+        export function mountApplication(context) { ${draw}
         console.warn("C03_NATIVE_COMPONENT", "A native view"); console.warn("C03_NATIVE_COMPONENT", "A native view");
         console.warn("RNR_NATIVE_MODULE_UNAVAILABLE", "A module"); console.warn("library says hi");
         return { whenCommitted: async () => {}, dispose: async () => {} }; }`,
