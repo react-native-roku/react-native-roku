@@ -1308,11 +1308,24 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `react-native-svg` 15.15.5
 
-- Status: **works, with limits** (28 partial)
+- Status: **partly unavailable** (28 partial, 26 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
-- Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.
+- Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification. Filter definitions draw nothing, and artwork with a filter draws without the effect.
 - Tests: [svg.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svg.test.ts), [svgPath.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svgPath.test.ts)
 - Partial APIs (28): `Circle`, `ClipPath`, `Defs`, `Ellipse`, `G`, `Image`, `Line`, `LinearGradient`, `Mask`, `Path`, `Pattern`, `Polygon`, `Polyline`, `RadialGradient`, `Rect`, `Stop`, `Svg`, `SvgCss`, `SvgCssUri`, `SvgUri`, `SvgXml`, `Symbol`, `TSpan`, `Text`, `Use`, `default`, `rectilinearPath`, `shapes`
+- Unsupported APIs (26): `FeBlend`, `FeColorMatrix`, `FeComponentTransfer`, `FeComposite`, `FeConvolveMatrix`, `FeDiffuseLighting`, `FeDisplacementMap`, `FeDistantLight`, `FeDropShadow`, `FeFlood`, `FeFuncA`, `FeFuncB`, `FeFuncG`, `FeFuncR`, `FeGaussianBlur`, `FeImage`, `FeMerge`, `FeMergeNode`, `FeMorphology`, `FeOffset`, `FePointLight`, `FeSpecularLighting`, `FeSpotLight`, `FeTile`, `FeTurbulence`, `Filter`. Using one throws an error that says what to use on Roku.
+  - `FeBlend`: Artwork draws without the filter effect.
+  - `FeColorMatrix`: Artwork draws without the filter effect.
+  - `FeComponentTransfer`: Artwork draws without the filter effect.
+  - `FeComposite`: Artwork draws without the filter effect.
+  - `FeConvolveMatrix`: Artwork draws without the filter effect.
+  - `FeDiffuseLighting`: Artwork draws without the filter effect.
+  - `FeDisplacementMap`: Artwork draws without the filter effect.
+  - `FeDistantLight`: Artwork draws without the filter effect.
+  - `FeDropShadow`: Artwork draws without the filter effect.
+  - `FeFlood`: Artwork draws without the filter effect.
+  - `FeFuncA`: Artwork draws without the filter effect.
+  - `FeFuncB`: Artwork draws without the filter effect.
 
 ### `react-native-svg/css` 15.16.2
 

@@ -3626,7 +3626,7 @@
       "adapter": "react-native-roku/svg",
       "source": "src/vector/svg.ts",
       "version": "15.15.5",
-      "limitations": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification.",
+      "limitations": "Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification. Filter definitions draw nothing, and artwork with a filter draws without the effect.",
       "contracts": ["react-native-svg-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -3664,6 +3664,188 @@
           "props": ["children"],
           "openProps": true,
           "status": "partial"
+        },
+        "FeBlend": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeColorMatrix": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeComponentTransfer": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeComposite": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeConvolveMatrix": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeDiffuseLighting": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeDisplacementMap": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeDistantLight": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeDropShadow": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeFlood": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeFuncA": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeFuncB": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeFuncG": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeFuncR": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeGaussianBlur": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeImage": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeMerge": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeMergeNode": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeMorphology": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeOffset": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FePointLight": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeSpecularLighting": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeSpotLight": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeTile": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "FeTurbulence": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
+        },
+        "Filter": {
+          "members": [],
+          "props": ["children"],
+          "openProps": true,
+          "status": "unsupported",
+          "limitations": "Artwork draws without the filter effect."
         },
         "G": {
           "members": ["svgTag"],
@@ -3788,6 +3970,7 @@
             "className",
             "color",
             "fill",
+            "filter",
             "focusable",
             "height",
             "importantForAccessibility",
@@ -8409,24 +8592,24 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"],
-          "limitations": "Ignores the iOS keychainAccessible option. Removes the item even when requireAuthentication is set."
+          "limitations": "Ignores the iOS keychainAccessible option. Removes the item even when requireAuthentication is set.",
+          "deviceJourneys": ["adapter-tour"]
         },
         "getItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"],
-          "limitations": "Ignores the iOS keychainAccessible option. With requireAuthentication, returns null for a missing item and rejects an existing item with C21_SECRET_POLICY."
+          "limitations": "Ignores the iOS keychainAccessible option. With requireAuthentication, returns null for a missing item and rejects an existing item with C21_SECRET_POLICY.",
+          "deviceJourneys": ["adapter-tour"]
         },
         "setItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"],
-          "limitations": "Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY."
+          "limitations": "Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY.",
+          "deviceJourneys": ["adapter-tour"]
         },
         "WHEN_PASSCODE_SET_THIS_DEVICE_ONLY": {
           "members": [

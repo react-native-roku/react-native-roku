@@ -8,9 +8,61 @@ import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { svgShapeKey } from "./svgKey.mjs";
 import { DynamicSvg } from "./dynamicSvg";
 
-export * from "./svgElements";
+// Keep the internal filter diagnostic out of the adapter's public surface.
+export {
+  Path,
+  Rect,
+  Circle,
+  Ellipse,
+  Line,
+  Polyline,
+  Polygon,
+  G,
+  Defs,
+  ClipPath,
+  Mask,
+  LinearGradient,
+  RadialGradient,
+  Stop,
+  Pattern,
+  Text,
+  TSpan,
+  Use,
+  Symbol,
+  Image,
+  FeBlend,
+  FeColorMatrix,
+  FeComponentTransfer,
+  FeComposite,
+  FeConvolveMatrix,
+  FeDiffuseLighting,
+  FeDisplacementMap,
+  FeDistantLight,
+  FeDropShadow,
+  FeFlood,
+  FeFuncA,
+  FeFuncB,
+  FeFuncG,
+  FeFuncR,
+  FeGaussianBlur,
+  FeImage,
+  FeMerge,
+  FeMergeNode,
+  FeMorphology,
+  FeOffset,
+  FePointLight,
+  FeSpecularLighting,
+  FeSpotLight,
+  FeTile,
+  FeTurbulence,
+  Filter,
+  shapes,
+  type Shape,
+  type ShapeProps,
+  type SvgProps,
+} from "./svgElements";
 export { SvgCss, SvgCssUri, SvgUri, SvgXml } from "./svgCss";
-import { shapes, type ShapeProps, type SvgProps } from "./svgElements";
+import { shapes, warnSvgFilter, type ShapeProps, type SvgProps } from "./svgElements";
 
 export function rectilinearPath(
   path: string,
@@ -86,6 +138,7 @@ export function rectilinearPath(
   return result;
 }
 export const Svg = forwardRef<NativeViewHandle, SvgProps>((props, ref) => {
+  if (props.filter) warnSvgFilter();
   const host = useNativeHost(),
     children = shapes(props.children),
     viewBox = props.viewBox ?? `0 0 ${props.width ?? 24} ${props.height ?? 24}`;
