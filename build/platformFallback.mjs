@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 import { resolveSourceVariants } from "./resolution.mjs";
@@ -51,6 +52,48 @@ export function resolveFallbackSource(base, platforms, { native = false } = {}) 
   return file;
 }
 
+const require = createRequire(import.meta.url);
+const platformFile = /\.(?:roku|tv|native|web|android|ios)\.[cm]?[jt]sx?$/;
+
+/** Some dependency leaves use an explicit React Native Web API in their plain file. */
+export function resolveBrowserApiSibling(file, platforms, order) {
+  if (order?.dependencies || !file.split(sep).includes("node_modules") || platformFile.test(file))
+    return null;
+  if (!/\.[cm]?[jt]sx?$/.test(file)) return null;
+  const sibling = resolveFallbackSource(file, platforms, { native: true });
+  if (!sibling) return null;
+  const source = readFileSync(file, "utf8");
+  if (!source.includes("unstable_createElement")) return null;
+
+  const ts = require("@typescript/typescript6");
+  const parsed = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.TSX,
+  );
+  return parsed.statements.some((statement) => {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      return false;
+    if (!["react-native", "react-native-web"].includes(statement.moduleSpecifier.text))
+      return false;
+    const { isTypeOnly, namedBindings } = statement.importClause ?? {};
+    return (
+      !isTypeOnly &&
+      namedBindings &&
+      ts.isNamedImports(namedBindings) &&
+      namedBindings.elements.some(
+        (element) =>
+          !element.isTypeOnly &&
+          (element.propertyName ?? element.name).text === "unstable_createElement",
+      )
+    );
+  })
+    ? sibling
+    : null;
+}
+
 /** Where a bare import (`pkg` or `pkg/sub`) points on disk, before an extension is chosen. */
 export function bareImportBases(specifier, fromDirectory) {
   const parts = specifier.split("/"),
@@ -100,13 +143,16 @@ export function createFallbackReporter(root) {
   const reported = new Set();
   return {
     reset: () => reported.clear(),
-    report(file, specifier, importer) {
+    report(file, specifier, importer, browserApi = false) {
       const { directory, name } = owningPackage(file, root);
       if (reported.has(directory)) return undefined;
       reported.add(directory);
       const shown = (path) => relative(root, path).split(sep).join("/") || path;
+      const reason = browserApi
+        ? "uses a browser-only React Native API in its plain file"
+        : "has no Roku, native or plain file";
       return (
-        `${name ?? shown(directory)}: "${specifier}" has no Roku, native or plain file, so Roku uses ${shown(file)} ` +
+        `${name ?? shown(directory)}: "${specifier}" ${reason}, so Roku uses ${shown(file)} ` +
         `(imported from ${importer ? shown(importer) : "the entry"}). Roku treats Android as the fallback platform. ` +
         `To choose the file yourself, add a .roku file next to it, map the import in roku.config.json "modules", ` +
         `or set "platformFallback" to false (or to ["ios"]) in roku.config.json. Further fallbacks in this package are not repeated.`

@@ -25,7 +25,11 @@ const {
 } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
 const { writeExpoConstantsModule } = require("./expoConstants.mjs");
-const { appFallbackPlatforms, createFallbackReporter } = require("./platformFallback.mjs");
+const {
+  appFallbackPlatforms,
+  createFallbackReporter,
+  resolveBrowserApiSibling,
+} = require("./platformFallback.mjs");
 const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 const {
   installedVersionManifest,
@@ -152,7 +156,14 @@ exports.withRoku = function withRoku(
           }
           if (leaf) return { type: "sourceFile", filePath: leaf };
           const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
-          if (selected) return { type: "sourceFile", filePath: selected };
+          if (selected) {
+            const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
+            if (native) {
+              const text = fallbackReporter.report(native, name, context.originModulePath, true);
+              if (text) console.warn("react-native-roku: " + text);
+            }
+            return { type: "sourceFile", filePath: native ?? selected };
+          }
           if (!/^(?:\.|\/|#|[A-Za-z]:[\\/])/.test(name)) {
             // react-dom needs a DOM: a small stand-in replaces it, installed or not.
             const standIn = standInFile(name);
