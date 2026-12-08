@@ -37,6 +37,8 @@ async function run(lanes: number) {
   try {
     let props: ScreenProps = { ...defaultScreen, lanes };
     await f.render(props);
+    // Acknowledge the initial native focus before counting later commits.
+    f.scene.emit(f.node("card-0"), "focusedChild", "card-0");
     const nodes = f.scene.nodes.size;
     const costs = new Map<string, Awaited<ReturnType<typeof measure>>>();
     for (const [name, change] of changes) {
