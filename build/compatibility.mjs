@@ -72,6 +72,35 @@ export function discoverAdapterSurface(root, modules = compatibility.modules) {
   }
   return result;
 }
+/** Names with references in type positions and none in value positions. */
+function typeOnlyReferences(source) {
+  const types = new Set();
+  const values = new Set();
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isIdentifier(node)) {
+      const parent = node.parent;
+      let reference = node;
+      while (ts.isQualifiedName(reference.parent)) reference = reference.parent;
+      if (
+        ts.isPartOfTypeNode(reference) ||
+        ts.isInTypeQuery(node) ||
+        (ts.isExportSpecifier(parent) && (parent.isTypeOnly || parent.parent.parent.isTypeOnly))
+      )
+        types.add(node.text);
+      else if (
+        (!ts.isDeclarationName(node) || ts.isShorthandPropertyAssignment(parent)) &&
+        (!ts.isPropertyAccessExpression(parent) || parent.expression === node)
+      )
+        values.add(node.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(source, visit);
+  for (const name of values) types.delete(name);
+  return types;
+}
+
 const auditorSource = readFileSync(new URL(import.meta.url));
 /**
  * Inventory the actual bundled source graph. Spreads/dynamic access remain explicit review evidence.
@@ -141,6 +170,7 @@ export function auditCompatibility({
       continue;
     }
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const typeOnly = onUse && /\.[cm]?tsx?$/.test(file) ? typeOnlyReferences(source) : null;
     const bindings = new Map();
     namespaces.clear();
     const record = (specifier, names, line) => {
@@ -198,24 +228,34 @@ export function auditCompatibility({
       const specifier = node.moduleSpecifier.text,
         clause = node.importClause,
         names = [];
-      if (clause?.name) {
+      if (clause?.name && !typeOnly?.has(clause.name.text)) {
         names.push("default");
         bindings.set(clause.name.text, { specifier, name: "default" });
       }
       if (clause?.namedBindings) {
         if (ts.isNamespaceImport(clause.namedBindings)) {
-          names.push("*");
-          namespaces.set(clause.namedBindings.name.text, specifier);
+          if (!typeOnly?.has(clause.namedBindings.name.text)) {
+            names.push("*");
+            namespaces.set(clause.namedBindings.name.text, specifier);
+          }
         } else
           for (const item of clause.namedBindings.elements)
-            if (!item.isTypeOnly) {
+            if (!item.isTypeOnly && !typeOnly?.has(item.name.text)) {
               const name = item.propertyName?.text ?? item.name.text;
               names.push(name);
               bindings.set(item.name.text, { specifier, name });
             }
       }
+      const named = clause?.namedBindings;
+      if (
+        onUse &&
+        !names.length &&
+        (clause?.name || (named && (!ts.isNamedImports(named) || named.elements.length)))
+      )
+        continue;
       // `import RN from "react-native"` reads like a namespace.
-      if (clause?.name && specifier === "react-native") namespaces.set(clause.name.text, specifier);
+      if (clause?.name && names.includes("default") && specifier === "react-native")
+        namespaces.set(clause.name.text, specifier);
       const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
       // A local file that re-exports a registered module's API: its names stand for that API here.
       if (!known[specifier] && specifier.startsWith(".") && resolveLocal) {
@@ -223,7 +263,7 @@ export function auditCompatibility({
         if (exported && clause?.namedBindings && ts.isNamedImports(clause.namedBindings))
           for (const item of clause.namedBindings.elements) {
             const name = item.propertyName?.text ?? item.name.text,
-              target = !item.isTypeOnly && exported.get(name);
+              target = !item.isTypeOnly && !typeOnly?.has(item.name.text) && exported.get(name);
             if (!target) continue;
             bindings.set(item.name.text, target);
             onUse?.({
@@ -253,7 +293,8 @@ export function auditCompatibility({
                 .filter((item) => !item.isTypeOnly)
                 .map((item) => item.propertyName?.text ?? item.name.text)
             : ["*"];
-        record(node.moduleSpecifier.text, names, line);
+        if (!onUse || names.length || node.exportClause.elements.length === 0)
+          record(node.moduleSpecifier.text, names, line);
       }
       if (
         ts.isCallExpression(node) &&

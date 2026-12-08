@@ -1085,13 +1085,15 @@ General limits of the React Native adapter: React Native host subset; native foc
 
 ### `expo-web-browser` 57.0.3
 
-- Status: **partly unavailable** (4 supported, 5 partial, 2 unsupported)
+- Status: **partly unavailable** (4 supported, 5 partial, 1 no-op, 1 unsupported)
 - On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
 - A Roku has no web browser: openBrowserAsync resolves cancel with one development warning and openAuthSessionAsync rejects with C21_WEB_BROWSER; use a device code flow to sign in.
 - Tests: [expoKeepAwake.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoKeepAwake.test.ts)
 - Supported APIs (4): `WebBrowserPresentationStyle`, `WebBrowserResultType`, `dismissAuthSession`, `maybeCompleteAuthSession`
 - Partial APIs (5): `coolDownAsync`, `dismissBrowser`, `getCustomTabsSupportingBrowsersAsync`, `mayInitWithUrlAsync`, `warmUpAsync`
-- Unsupported APIs (2): `openAuthSessionAsync`, `openBrowserAsync`. Using one throws an error that says what to use on Roku.
+- No-op APIs (1): `openBrowserAsync`
+  - `openBrowserAsync`: Roku has no web browser. Resolves as cancelled with one development warning. Show the URL or a QR code to open it on a phone.
+- Unsupported APIs (1): `openAuthSessionAsync`. Using one throws an error that says what to use on Roku.
 
 ### `expo/devtools` 58.1.0
 
