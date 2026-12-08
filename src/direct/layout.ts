@@ -251,6 +251,7 @@ export class DirectLayout {
       yogaStyle = resolveYogaSpacingAliases(style);
       break;
     }
+    const wasAbsolute = node.appliedStyle.position === "absolute";
     let changed: number;
     try {
       changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
@@ -313,7 +314,10 @@ export class DirectLayout {
       }
       node.fixedSize = fixesSize(style);
       updateSensitivity(node);
-      this.invalidateScope(node.parent ?? node);
+      // An established out-of-flow box changes its own geometry without
+      // changing the space available to its in-flow siblings.
+      const staysAbsolute = wasAbsolute && node.appliedStyle.position === "absolute";
+      this.invalidateScope(staysAbsolute && node.rect ? node : (node.parent ?? node));
       if (
         node.rect &&
         node.fixedSize &&
@@ -440,6 +444,7 @@ export class DirectLayout {
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
       if (scope.hidden) return;
+      if (scope.rect && scope.appliedStyle.position === "absolute") break;
       if (typeof scope.appliedStyle.height === "number" && keepsStretchedSize(scope, this.root))
         break;
       scope = scope.parent;

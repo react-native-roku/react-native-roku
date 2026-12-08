@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { packageRoot } from "./index.mjs";
 import { deriveYoga, yogaDerived, yogaSource } from "../scripts/derive-yoga.mjs";
+import loadYoga from "../src/layout/yogaAssembly.inlined.mjs";
 
 test("the inlined Yoga build is generated from the vendored one", () => {
   const { code, stats } = deriveYoga(readFileSync(resolve(packageRoot, yogaSource), "utf8"));
@@ -56,4 +57,43 @@ test("Yoga edge lookups preserve compact values without reading the float view",
           assert.equal(updated[0](0, 1, 456), originals[0](0, 1, 456));
           assert.equal(updated[1](0, 4, 1, 456), originals[1](0, 4, 1, 456));
         }
+});
+
+test("Yoga leaves an unbounded size alone without decoding compact bounds", () => {
+  const lib = loadYoga();
+  const config = lib.Config.create();
+  const node = lib.Node.createWithConfig(config);
+  const pointer = lib.HEAP32[node.L.N >> 2];
+  const code = deriveYoga(readFileSync(resolve(packageRoot, yogaSource), "utf8")).code;
+  const start = code.indexOf("function Wa(a,b,c,d){");
+  const implementation = code.slice(start, code.indexOf("function ", start + 9));
+  const scratch = new ArrayBuffer(16);
+  let floatReads = 0;
+  const bound = runInNewContext(implementation + "\nWa", {
+    J: lib.HEAP32,
+    N: new Proxy(new Float32Array(lib.HEAP32.buffer), {
+      get(view, key) {
+        floatReads++;
+        return view[key];
+      },
+    }),
+    Q: Math.fround,
+    Z: NaN,
+    $rnrF32: new Float32Array(scratch),
+    $rnrI32: new Int32Array(scratch),
+  });
+  try {
+    for (const direction of [0, 1, 2, 3])
+      for (const size of [NaN, -0, 0, 128.5, Infinity])
+        assert.equal(bound(pointer, direction, size, 200), size);
+    assert.equal(floatReads, 0);
+    node.setMinWidth(30);
+    node.setMaxWidth(40);
+    assert.equal(bound(pointer, 2, 20, 200), 30);
+    assert.equal(bound(pointer, 3, 70, 200), 40);
+    assert.ok(floatReads > 0);
+  } finally {
+    lib.Node.destroy(node);
+    lib.Config.destroy(config);
+  }
 });
