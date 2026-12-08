@@ -144,7 +144,7 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
     if (resolve(root, path).startsWith(resolve(generatedDirectory, "embedded-images") + sep))
       return original;
     if (!original.includes("data:image/")) return original;
-    const ts = require("typescript");
+    const ts = require("@typescript/typescript6");
     const parsed = ts.createSourceFile(
       path,
       original,

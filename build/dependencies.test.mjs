@@ -40,7 +40,8 @@ test("the renderer owns its React and the esbuild peer accepts compatible patche
   assert.equal(dependencies["@types/react-reconciler"], undefined);
   assert.ok(devDependencies["@types/react-reconciler"]);
   // Build helpers parse source with TypeScript while consumers build.
-  assert.equal(dependencies.typescript, "npm:@typescript/typescript6@6.0.2");
+  assert.equal(dependencies["@typescript/typescript6"], "6.0.2");
+  assert.equal(dependencies.typescript, undefined);
 });
 
 test("cohort checks reject unanchored peers and untested development versions", () => {

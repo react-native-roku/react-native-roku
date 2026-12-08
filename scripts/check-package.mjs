@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { buildDeclarations } from "./declarations.mjs";
 import { acceptsVersion } from "../build/environment.mjs";
 import { Parser, ParseMode, Program } from "brighterscript";

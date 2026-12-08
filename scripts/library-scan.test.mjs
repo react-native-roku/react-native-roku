@@ -124,9 +124,10 @@ test("scan consumers never resolve packages from the checkout enclosing the work
     "renderProcess.mjs",
   ])
     copyFileSync(new URL(script, import.meta.url), join(checkout, "scripts", script));
+  mkdirSync(join(root, "node_modules/@typescript"), { recursive: true });
   symlinkSync(
-    fileURLToPath(new URL("../node_modules/typescript", import.meta.url)),
-    join(root, "node_modules/typescript"),
+    fileURLToPath(new URL("../node_modules/@typescript/typescript6", import.meta.url)),
+    join(root, "node_modules/@typescript/typescript6"),
     "junction",
   );
   const tar = spawnSync("tar", ["-czf", archive, "-C", root, "package"]);

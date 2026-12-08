@@ -20,8 +20,8 @@
     "@roku-sdk/tooling": "2.19.1",
     "@types/react": "19.3.3",
     "@types/node": "24.19.1",
+    "@typescript/typescript6": "6.0.2",
     "esbuild": "0.28.1",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
     "@roku-sdk/dev-tools": "2.19.1"
   },
   "engines": {

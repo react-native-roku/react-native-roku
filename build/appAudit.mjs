@@ -11,7 +11,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { auditCompatibility, compatibility } from "./compatibility.mjs";
 import { packagedReactNativeMinor, packageRoot } from "./index.mjs";
 

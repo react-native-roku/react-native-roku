@@ -475,11 +475,11 @@
     "@roku-sdk/runtime": "2.19.1",
     "@roku-sdk/solid": "2.19.1",
     "@roku-sdk/tooling": "2.19.1",
+    "@typescript/typescript6": "6.0.2",
     "babel-plugin-react-compiler": "1.0.0",
     "react": "19.3.0",
     "react-reconciler": "0.34.0",
-    "scheduler": "0.28.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2"
+    "scheduler": "0.28.0"
   },
   "peerDependencies": {
     "esbuild": "^0.28.1"

@@ -7,7 +7,7 @@ const typeScriptSource = /\.(?:[cm]?ts|tsx)$/;
 function prepareLibraryGenerators(file, source) {
   if ((!/\.[cm]?js$/.test(file) && !typeScriptSource.test(file)) || !source.includes("yield"))
     return undefined;
-  const ts = require("typescript");
+  const ts = require("@typescript/typescript6");
   const parsed = ts.createSourceFile(
     file,
     source,

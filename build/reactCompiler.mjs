@@ -16,7 +16,7 @@ export async function usesReactJsxRuntime(configuration) {
     tsconfigRaw
   )
     return false;
-  const { default: ts } = await import("typescript");
+  const { default: ts } = await import("@typescript/typescript6");
   const project = ts.getParsedCommandLineOfConfigFile(
     resolve(absWorkingDir ?? process.cwd(), tsconfig),
     {},

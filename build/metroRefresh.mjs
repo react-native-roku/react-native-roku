@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { refreshSourceMaps } from "./refreshSourceMap.mjs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

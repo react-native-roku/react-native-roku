@@ -23,7 +23,7 @@ import {
 import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 export const SURFACE_SCHEMA = "react-native-roku-rn-surface/v1";
 const GENERATOR = "scripts/rnSurface.mjs";
