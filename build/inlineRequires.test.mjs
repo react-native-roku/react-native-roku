@@ -107,3 +107,19 @@ test("esbuild still validates a named import on a deferred module", async (t) =>
   });
   await assert.rejects(load(configuration, true), /No matching export.*missing/);
 });
+
+test("deferred module names are stable when the same app moves", async (t) => {
+  const files = {
+    "entry.tsx": 'import { label } from "./target"; globalThis.read = () => label;',
+    "target.ts": 'globalThis.effects.push("target"); export const label = "first";',
+  };
+  const first = await buildRokuReactModules(project(t, files), {
+    partition: false,
+    inlineRequires: true,
+  });
+  const second = await buildRokuReactModules(project(t, files), {
+    partition: false,
+    inlineRequires: true,
+  });
+  assert.equal(first.outputFiles[0].text, second.outputFiles[0].text);
+});

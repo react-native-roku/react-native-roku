@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { dirname, extname, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { parseSync, transformFromAstSync, traverse, types as t } from "@babel/core";
 import { packageRoot } from "./index.mjs";
 
@@ -291,6 +291,7 @@ export async function inlineRequirePlugins(build, configuration) {
     }),
   });
   const root = configuration.absWorkingDir ?? process.cwd();
+  const realRoot = realpathSync(root);
   const moduleExports = new Map();
   const requests = new Map();
   const importsByFile = new Map();
@@ -316,7 +317,7 @@ export async function inlineRequirePlugins(build, configuration) {
       const aliases = moduleExports.get(link.path);
       for (const name of names) aliases.set(name, "");
       const id = createHash("sha256")
-        .update(importer + "\0" + link.original)
+        .update(relative(realRoot, importer) + "\0" + link.original)
         .digest("hex");
       const request = { id, importer, specifier: link.original, targetKey: link.path, aliases };
       imports.set(link.original, request);
@@ -373,7 +374,7 @@ export async function inlineRequirePlugins(build, configuration) {
               JSON.stringify([
                 request.targetKey,
                 target.namespace,
-                target.path,
+                isAbsolute(target.path) ? relative(realRoot, target.path) : target.path,
                 target.suffix,
                 target.external,
               ]),
