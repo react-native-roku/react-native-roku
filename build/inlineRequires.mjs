@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { parseSync, transformFromAstSync, traverse, types as t } from "@babel/core";
+import { isBabelInteropFile, isNodeEsmFile } from "./defaultInterop.mjs";
 import { packageRoot } from "./index.mjs";
 
 const namespace = "roku-inline-require";
@@ -366,7 +367,13 @@ export async function inlineRequirePlugins(build, configuration) {
             namespace: "file",
           });
           if (errors.length) return { errors, warnings };
-          const key = createHash("sha256")
+          // A real .mjs importer reads the whole CommonJS export as its default.
+          // Keep that rule when the app's resolver has not already added interop.
+          const nodeInterop =
+            target.namespace === "file" &&
+            isNodeEsmFile(request.importer) &&
+            isBabelInteropFile(target.path);
+          const digest = createHash("sha256")
             .update(
               JSON.stringify([
                 request.targetKey,
@@ -378,6 +385,7 @@ export async function inlineRequirePlugins(build, configuration) {
             )
             .digest("hex")
             .slice(0, 20);
+          const key = nodeInterop ? digest + ".mjs" : digest;
           shared.set(key, { ...request, target });
           return { path: key, namespace, warnings };
         });

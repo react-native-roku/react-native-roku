@@ -144,3 +144,25 @@ test("the optional pass uses the frontend plugin's loader for JSX in JavaScript"
   assert.equal(trial.context.display(), "panel");
   assert.equal(trial.inputs.filter((path) => path.startsWith("roku-inline-require:")).length, 2);
 });
+
+test("a deferred .mjs import keeps Node default interop for a CommonJS package proxy", async (t) => {
+  const configuration = project(t, {
+    "entry.tsx": `
+      import activate from "./proxy.mjs";
+      import middleware from "./core.cjs";
+      globalThis.display = () => [activate(), middleware()];
+    `,
+    "proxy.mjs": 'import namespace from "./core.cjs"; export default namespace.default;',
+    "core.cjs": `
+      globalThis.effects.push("middleware");
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.default = () => "middleware";
+    `,
+  });
+  const control = await load(configuration, false);
+  const trial = await load(configuration, true);
+  assert.deepEqual([...trial.context.effects], []);
+  assert.deepEqual([...control.context.display()], ["middleware", "middleware"]);
+  assert.deepEqual([...trial.context.display()], ["middleware", "middleware"]);
+  assert.deepEqual([...trial.context.effects], ["middleware"]);
+});
