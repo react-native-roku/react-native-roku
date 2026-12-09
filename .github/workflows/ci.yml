@@ -22,7 +22,7 @@ jobs:
         with:
           # check-direct-tests.mjs walks the history back to a fixed commit.
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.23.0
       - uses: actions/setup-node@v7
