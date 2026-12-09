@@ -463,18 +463,23 @@ test("the production esbuild frontend uses the inline requires setting", async (
   writeFileSync(resolve(root, "package.json"), '{"name":"roku-inline-project"}');
   writeFileSync(
     resolve(root, "App.tsx"),
-    'import { text } from "./TextOnly"; export default function App() { return text; }',
+    'import { text } from "./TextOnly"; import { version } from "./package.mjs"; export default function App() { return text + version; }',
   );
   writeFileSync(resolve(root, "TextOnly.ts"), 'export const text = "Deferred text";');
+  writeFileSync(resolve(root, "package.mjs"), 'export const version = "Deferred version";');
   ensureAppLinks(root);
   for (const inlineRequires of [false, true]) {
     writeFileSync(config, JSON.stringify({ name: "App", entry: "App.tsx", inlineRequires }));
     const { generated } = await prepareRokuProject(root, { profile: "production" });
     const graph = JSON.parse(readFileSync(resolve(generated, "frontend.metafile.json"), "utf8"));
-    assert.equal(
-      Object.keys(graph.inputs).some((path) => path.startsWith("roku-inline-require:")),
-      inlineRequires,
+    const deferred = graph.inputs["App.tsx"].imports.filter(({ path }) =>
+      path.startsWith("roku-inline-require:"),
     );
+    assert.equal(deferred.length, inlineRequires ? 2 : 0);
+    const originalImports = inlineRequires
+      ? deferred.flatMap(({ path }) => graph.inputs[path].imports)
+      : graph.inputs["App.tsx"].imports;
+    assert.ok(originalImports.some(({ path }) => path === "package.mjs"));
   }
 });
 

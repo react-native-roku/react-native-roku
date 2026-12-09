@@ -355,7 +355,6 @@ export async function inlineRequirePlugins(build, configuration) {
     return { ...result, contents: prepared.get(file) };
   };
   return [
-    ...wrapLoaders(configuration, configuration.plugins, transform),
     {
       name: namespace,
       setup(builder) {
@@ -384,6 +383,8 @@ export async function inlineRequirePlugins(build, configuration) {
           shared.set(key, { ...request, target });
           return { path: key, namespace, warnings };
         });
+        // These imports already resolved at their original call site. Resolve them
+        // before the app resolver can interpret a shim ID as a filesystem path.
         builder.onResolve({ filter: /.*/, namespace }, (args) => shared.get(args.importer).target);
         builder.onLoad({ filter: /.*/, namespace }, ({ path }) => {
           const { specifier, aliases } = shared.get(path);
@@ -402,5 +403,6 @@ export async function inlineRequirePlugins(build, configuration) {
         });
       },
     },
+    ...wrapLoaders(configuration, configuration.plugins, transform),
   ];
 }
