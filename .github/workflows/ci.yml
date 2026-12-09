@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # check-direct-tests.mjs walks the history back to a fixed commit.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 11.23.0

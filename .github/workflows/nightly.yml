@@ -23,6 +23,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # check-direct-tests.mjs walks the history back to a fixed commit.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 11.23.0
@@ -97,7 +100,9 @@ jobs:
           base="${base:-$(git rev-list --max-parents=0 HEAD | tail -n 1)}"
           echo "Comparing $(git rev-parse --short HEAD) with base $(git rev-parse --short "$base")" | tee -a "$GITHUB_STEP_SUMMARY"
           git worktree add --detach "$work/base-source" "$base"
-          (cd "$work/base-source" && pnpm pack --out "$work/base.tgz")
+          # Packing compiles the package, so each tree needs its own dependencies.
+          (cd "$work/base-source" && pnpm install --frozen-lockfile && pnpm pack --out "$work/base.tgz")
+          pnpm install --frozen-lockfile
           pnpm pack --out "$work/candidate.tgz"
       - name: Compare host timings with the base commit
         run: |
