@@ -431,6 +431,7 @@
     "compat:report": "node scripts/compat-report.mjs",
     "compat:docs": "node scripts/compat-docs.mjs",
     "check:compat-readme": "node scripts/compat-docs.mjs --check",
+    "line:watch": "node scripts/upstream-watch.mjs",
     "compatibility:refresh": "node scripts/check-compatibility.mjs --write",
     "setup:repo": "node scripts/setup.mjs",
     "release:prepare": "node scripts/release.mjs --prepare",
