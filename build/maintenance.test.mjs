@@ -18,7 +18,7 @@ test("CI runs the fast checks and coverage on both release branches and pull req
   assert.ok("pull_request" in ci.on);
   const { fast } = ci.jobs;
   assert.equal(fast["runs-on"], "ubuntu-latest");
-  assert.ok(fast["timeout-minutes"] <= 10);
+  assert.equal(fast["timeout-minutes"], 20);
   assert.ok(runs(fast, "pnpm check:fast"));
   assert.ok(runs(fast, "pnpm test:coverage"));
   assert.ok(

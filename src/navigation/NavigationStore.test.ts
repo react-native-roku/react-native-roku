@@ -54,6 +54,33 @@ it("the snapshot is the same object while nothing about the focused route change
   expect(store.getSnapshot()).toBe(snapshot);
 });
 
+it("publishes configured tab order while leaving unvisited tabs lazy and guarded tabs hidden", () => {
+  const store = make("/feed");
+  const tabOwner = store.focusedPath()[0];
+  const feed = store.focusedPath()[1];
+  store.setNavigator(tabOwner.node, {
+    type: "tabs",
+    order: ["about", "settings", "feed"],
+    blocked: ["about"],
+  });
+  const before = store.getPublicState(tabOwner.key)!;
+  expect(before.type).toBe("tab");
+  expect(before.routeNames).toEqual(["settings", "feed"]);
+  expect(before.routes.map(({ name }) => name)).toEqual(["settings", "feed"]);
+  expect(before.index).toBe(1);
+  expect(before.routes[1].key).toBe(feed.key);
+  expect(store.getRoute(before.routes[0].key)).toBeUndefined();
+  expect(store.getPublicState("unmounted")).toBeUndefined();
+
+  expect(store.getPublicState(tabOwner.key)).toBe(before);
+  store.jumpTo(tabOwner.key, "settings");
+  const after = store.getPublicState(tabOwner.key)!;
+  expect(after.index).toBe(0);
+  expect(store.getRoute(after.routes[0].key)?.node.name).toBe("settings");
+  expect(after.routes[1].key).toBe(feed.key);
+  expect(store.getSnapshot().pathname).toBe("/settings");
+});
+
 it("navigate to the current route does nothing, and dangerouslySingular returns to an earlier one", () => {
   const store = make();
   store.push("/detail/1");
