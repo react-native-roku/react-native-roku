@@ -21,6 +21,9 @@ pnpm typecheck
 pnpm dev
 ```
 
+Open the preview URL that `pnpm dev` prints once it is ready. Leave that
+terminal running while you edit the app.
+
 ### Test a specific archive
 
 To verify the exact package used in a release, download the release archive into an empty
@@ -49,8 +52,9 @@ pnpm build
 ```
 
 The generator refuses an existing destination. It does not install dependencies,
-commit, publish or deploy. Its template has a normal default-exported React
-component in `src/App.tsx`:
+commit, publish or deploy. The CLI's `--package` option selects the renderer
+dependency for `init` and `add`. The generated `src/App.tsx` shows a counter and
+font samples. A minimal replacement for that file is:
 
 ```tsx
 import { View, Text } from "react-native";
@@ -63,7 +67,8 @@ export default function App() {
 }
 ```
 
-`roku.config.json` owns the entry, application name, background and font assets:
+`roku.config.json` owns the entry, application name, background and font assets.
+This minimal example shows the entry and color defaults:
 
 ```json
 {
@@ -73,7 +78,9 @@ export default function App() {
 }
 ```
 
-Set `"colorDefaults": "dark"` if your app relies on white unset text or a dark default scene.
+`"colorDefaults": "light"` draws black unset text on a light default scene.
+`"colorDefaults": "dark"` draws white unset text on a dark default scene.
+Explicit text and background colors take precedence.
 When the device has no appearance setting, `Appearance.getColorScheme()` and
 `useColorScheme()` use the configured value. If you omit `colorDefaults`, they
 return `null` until the app or device supplies an appearance.
@@ -134,8 +141,9 @@ pnpm build
 
 This finite official SDK build writes `dist/roku-app.zip` and a generated native
 project in `.roku/`. Those paths are disposable. Do not edit generated Scene,
-Main, anchor or native helper files. No command installs a channel or accesses
-a device account. Retain the font dependency's redistribution license.
+Main, anchor or native helper files. `build` writes a ZIP without installing
+it. Use `react-native-roku run` or `pnpm run device` to sideload and launch
+the channel. Retain the font dependency's redistribution license.
 
 Finite builds default to the `production` React profile (`__DEV__` false and
 `NODE_ENV` production). The development preview defaults to `development`.
@@ -626,8 +634,9 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 
 1. Enable the Development Application Installer on the device and choose a
    password for the `rokudev` account. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
-2. Build, sideload, launch and confirm the app in one command. The Roku's
-   address comes from `--device`, then `ROKU_HOST`, then `device.host` in
+2. Find the Roku's address under Settings > Network > About. Build, sideload,
+   launch and confirm the app in one command. The address comes from
+   `--device`, then `ROKU_HOST`, then `device.host` in
    `roku.config.json`. Without any of them, `run` in a terminal looks for
    Rokus on the network and uses the one in developer mode;
    `react-native-roku devices` lists them, with their addresses, models and
@@ -657,9 +666,10 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    retrying; restart the device with `--reboot` or Settings > System > Power >
    System restart.
 
-3. After launch, press Select on the focused counter and confirm it increments
-   once. For a navigation example with images and virtualized rows, set
-   `entry` to `src/Catalog.tsx` in the generated app and run again.
+3. After launch, check your app's first screen and remote controls. In an
+   `init` app, press Select on the counter and confirm that it increments once.
+   For a navigation example with images and virtualized rows, set `entry` to
+   `src/Catalog.tsx` in the generated app and run again.
 4. To sideload by hand instead, open the installer's local URL and sign in as
    `rokudev`. Save the ZIP of any development channel you need to restore, then
    upload `dist/roku-app.zip` and choose ZIP for a checksum-comparable
@@ -806,6 +816,14 @@ npx --yes react-native-roku@rn-0.88 audit --strict              # exit 1 if it u
 npx --yes react-native-roku@rn-0.88 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
+To audit with a specific archive, set `archive` to its absolute path and run
+the CLI through npm from your app's directory. npm installs the audit tool
+and its dependencies for this command.
+
+```sh
+npx --yes --package="file:$archive" -- react-native-roku audit
+```
+
 The report is grouped by status. **Unsupported** items say what to use
 instead (`ToastAndroid`: use `Alert`). **Partial** items show only the limits
 that apply to what the app uses. **Unknown** items are not classified yet; that
@@ -895,9 +913,28 @@ file-based routes (see [Expo Router](#expo-router)). Three things change on a TV
 The adapter tour checks all of them but `expo-linking`, `expo-status-bar` and
 `expo-video` on a Roku Ultra ([results](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md)).
 
+#### Installing with Expo's React version
+
+Match your app's React Native minor first. An Expo SDK 58 app with React Native
+0.88 and React 19.3 uses `react-native-roku@rn-0.88`. The Expo SDK 57
+`with-tv` template uses React Native 0.86 and React 19.2.3, so use
+`react-native-roku@rn-0.86` for that template.
+On 0.86, set an explicit text `color` in that template so text is visible on
+its light background.
+
+Keep the React version used by the app. With another React 19 minor,
+the Roku build uses its bundled React 19.3 and reports that selection in
+`doctor`. Set `"rendererReact": true` in `roku.config.json` to select the
+bundled React explicitly.
+
+On this setup, `doctor` can flag Expo's installed Scheduler version. Run
+`npm run roku:build` to verify that the Roku channel builds with its pinned
+renderer dependencies.
+
 ### Libraries with Android or iOS code
 
-Libraries written only in JavaScript work unchanged. A library with native
+Many JavaScript-only libraries work unchanged. Try a build and verify the
+app's behavior on your target device. A library with native
 code is different: its JavaScript calls Java or Kotlin on Android and
 Objective-C or Swift on iOS, and a Roku runs none of those, only BrightScript
 and its own JavaScript engine, with no way to load third-party native code. So
@@ -1135,7 +1172,7 @@ with esbuild for the VM; SDK builds consume the separate bounded modules.
 For an independent Metro application, initialize with:
 
 ```sh
-react-native-roku init ../my-metro-app --package=file:/absolute/platform.tgz --bundler=metro
+npx --yes react-native-roku@rn-0.88 init ../my-metro-app --bundler=metro
 cd ../my-metro-app
 pnpm install
 pnpm run doctor
@@ -1144,6 +1181,8 @@ pnpm build
 pnpm dev
 ```
 
+To use a local archive for that Metro app, use the
+[archive version of `init`](#test-a-specific-archive) with `--bundler=metro`.
 The generator sets `bundler: "metro"` in `roku.config.json` and adds the optional
 cohort and Babel preset. An existing app can add that field and the same tool
 cohort to its dev dependencies. The CLI loads its Metro config, composes the

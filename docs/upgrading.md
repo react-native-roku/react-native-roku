@@ -2,7 +2,7 @@
 
 ## React Native 0.88
 
-Use the supplied candidate archive to qualify a React Native 0.88 app. The
+Install `react-native-roku@rn-0.88` for a React Native 0.88 app. The
 reviewed sources are React Native 0.88.1 and react-native-tvos 0.88.1-0. The
 renderer uses React 19.3. If your app uses another React minor, `doctor`
 and `build` warn that the Roku bundle will use the renderer's React. Published
@@ -18,17 +18,17 @@ For apps moving from 0.2.x, 0.3 alpha or the former 1.0 candidates, choose the
 runtime line for the app's React Native minor. The 0.86 line covers React
 Native 0.86.2 and react-native-tvos 0.86.2-0. Use the supplied archive for a
 local qualification. The candidate tag, once published, is `next`; the
-line-specific tag is `rn-0.86`. [API stability](api-stability.md) and the
+line-specific stable tag is `rn-0.86`. [API stability](api-stability.md) and the
 [changelog](../CHANGELOG.md) describe the contract between upgrades.
 
 ## Steps
 
 1. Save your manifest, lockfile and the last working channel ZIP, so you can roll
    back (see [getting started](getting-started.md#register-an-existing-react-application)).
-2. Install the candidate archive you were given. For a published 0.88 prerelease,
-   use `pnpm add react-native-roku@rn-0.88`.
-   Use `rn-0.86` for React Native 0.86. The optional esbuild peer is
-   `^0.28.1`. Use Node 24.18.1 and pnpm 11.23.0.
+2. Use `pnpm add react-native-roku@rn-0.88` for React Native 0.88. Use a
+   supplied archive when qualifying an unpublished candidate. Use `rn-0.86`
+   for React Native 0.86, with its React `~19.2.0` peer. The optional esbuild
+   peer is `^0.28.1`. Use Node 24.18.1 and pnpm 11.23.0.
 3. Run `pnpm run doctor`, `pnpm typecheck`, the preview and a production build.
 4. Build a new channel. Several fixes below only reach a device in a rebuilt
    channel, because the Scene, `Main.brs` and native helpers are generated.

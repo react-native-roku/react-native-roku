@@ -23,9 +23,9 @@ const REPOSITORY = "https://github.com/react-native-roku/react-native-roku/blob/
 const MODELS = { "4850X": "Roku Ultra" };
 /** The pinned open-source apps on real devices. Update it with each release's app run. */
 const APPS = {
-  passed: 13,
+  passed: 14,
   total: 14,
-  devices: "a Roku Ultra",
+  devices: "a Roku Ultra and a Roku Streaming Stick",
   os: "16",
 };
 const WIDTH = 20;
@@ -142,13 +142,23 @@ export function renderStatusLine(data) {
   const { exports } = counts;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
   const working = libs.filter((lib) => lib.status.startsWith("works")).length;
+  const partlyAvailable = libs.filter((lib) => lib.status === "partly unavailable").length;
+  const unavailable = libs.filter((lib) => lib.status === "unavailable").length;
+  const { passed, total, devices } = data.apps;
+  const apps = REPOSITORY + "compatibility/north-star/README.md";
+  const appPasses =
+    passed === total
+      ? `All ${total} of our ${link("open-source test apps", apps)}`
+      : `${passed} of our ${link(`${total} open-source test apps`, apps)}`;
   return (
-    `Runs React Native ${react} apps on Roku. ${data.apps.passed} of our ` +
-    `${link(`${data.apps.total} open-source test apps`, REPOSITORY + "compatibility/north-star/README.md")} pass on ${data.apps.devices}. ` +
+    `Runs React Native ${react} apps on Roku. ${appPasses} pass on ${devices}. ` +
     `${exports.supported + exports.partial} of ${exports.total} core React Native APIs work, most with limits; ` +
     `${exports["no-op"]} are accepted and do nothing, and ${exports.unsupported} throw a clear error` +
     `${exports.unclassified ? ` (${exports.unclassified} not reviewed yet)` : ""}. ` +
-    `${working} of ${libs.length} covered libraries work, most with limits. ${verified} of the ${libs.length} have been checked on a ` +
+    `All ${libs.length} covered libraries import and build. ${working} ${working === 1 ? "works" : "work"}, most with limits; ` +
+    `${partlyAvailable} ${partlyAvailable === 1 ? "works" : "work"} except for APIs that throw a clear error when used; ` +
+    `${unavailable} ${unavailable === 1 ? "is" : "are"} unavailable. ` +
+    `${verified} of the ${libs.length} have been checked on a ` +
     `${roku ? roku.short : "Roku"}, the others only in host tests. ${link("See what works", "#what-works-on-a-roku")}.`
   );
 }
