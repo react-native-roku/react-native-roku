@@ -522,8 +522,10 @@ export function screenFixture(
 /** Plain-data copy of a native tree: references become DFS indices and leases lose their number. */
 export function normalizedSnapshot(scene: RecordingSceneGraph, visualFonts = false): unknown {
   const children = (node: RecordedSceneNode) =>
-    visualFonts && node === scene.root
-      ? node.children.filter((child) => child.type !== "font")
+    node === scene.root
+      ? node.children.filter(
+          (child) => child.type !== "effect" && (!visualFonts || child.type !== "font"),
+        )
       : node.children;
   const order = new Map<RecordedSceneNode, number>();
   const index = (node: RecordedSceneNode) => {
@@ -540,6 +542,10 @@ export function normalizedSnapshot(scene: RecordingSceneGraph, visualFonts = fal
       const node = field as RecordedSceneNode;
       if (visualFonts && node.type === "font" && scene.nodes.get(node.id) === node)
         return { type: "font", fields: value(node.fields) };
+      // A shared resource has no visual order of its own. Compare its actual
+      // properties at each surface, independent of when other surfaces mounted.
+      if (node.type === "effect" && node.parent === scene.root && scene.nodes.get(node.id) === node)
+        return { type: "effect", fields: value(node.fields) };
       // The visible tree omits retained hidden descendants. A rectangle's
       // Effect is its own child even when another, hidden page precedes it.
       if (visualFonts && node.type === "effect" && owner && node.parent === owner) {

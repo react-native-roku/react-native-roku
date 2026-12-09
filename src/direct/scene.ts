@@ -29,6 +29,7 @@ import { startBitmap, retireBitmap, startSystemFit, issueHeldBitmap } from "./sl
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
+import type { PaintEffects } from "./compactPaint";
 import { MaskRepaint } from "./maskRepaint";
 import type { RawSceneFields } from "./rawRoot";
 import { performanceTrace } from "../scene/performanceTrace";
@@ -74,6 +75,7 @@ export class DirectScene {
   readonly layout: DirectLayout;
   readonly root: Element;
   readonly fonts;
+  paintEffects?: PaintEffects;
   private readonly labelsWithExternalMetrics?: Set<Element>;
   readonly display?: ReturnType<typeof displayText>;
   readonly displayResolution?: UiResolution;
@@ -1122,7 +1124,20 @@ export class DirectScene {
       }
     for (const node of this.retiring) {
       if (node.ownedFont) this.fonts.own(node);
+      if (this.paintEffects) node.compact?.releaseEffects(this.paintEffects);
       node.ref = null;
+    }
+    const effects = this.paintEffects;
+    if (effects) {
+      for (const effect of effects.detached) {
+        if (effect.ref) this.port.insert(this.port.root, effect.ref);
+        effects.detached.delete(effect);
+      }
+      for (const effect of effects.unused) {
+        if (effect.ref) this.port.remove(this.port.root, effect.ref);
+        effects.shared.delete(effect.key);
+        effects.unused.delete(effect);
+      }
     }
     this.fonts.releaseUnused();
     this.releaseRetiredLeases();
