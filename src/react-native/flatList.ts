@@ -35,6 +35,7 @@ import {
   type ScrollViewProps,
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
+import type { LayoutStyle } from "../layout/flexLayout";
 import { layoutOnlyCollectionCell } from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
@@ -192,8 +193,8 @@ interface CellProps<T> {
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
-let horizontalCollectionCellStyle: NativeStyle;
-let horizontalLayoutOnlyCellStyle: NativeStyle;
+let horizontalCollectionCellStyle: LayoutStyle;
+let horizontalLayoutOnlyCellStyle: LayoutStyle & { readonly [layoutOnlyCollectionCell]: true };
 RNR_DIRECT: horizontalCollectionCellStyle = {
   flexDirection: "row",
   flexShrink: 0,
