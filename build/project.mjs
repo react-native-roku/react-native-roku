@@ -1097,6 +1097,8 @@ export async function buildRokuProject(
   const blockScopingCache = openBuildCache(root, "block-scoping");
   const lowered = lowerBlockScoping(resolve(bundle, "source/compiled"), {
     compact: profile !== "development",
+    compactFirstUse:
+      profile === "production" && result.config.bundler !== "metro" && result.config.inlineRequires,
     cache: blockScopingCache,
   });
   blockScopingCache.prune();
