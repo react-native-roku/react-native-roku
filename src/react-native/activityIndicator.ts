@@ -1,6 +1,6 @@
 import { degraded } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { createElement, useLayoutEffect, type Ref } from "react";
+import { createElement, useLayoutEffect, type ReactNode, type Ref } from "react";
 import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import Animated, {
   Easing,
@@ -9,6 +9,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "../animation/reanimated";
+import type { MutableValue } from "../animation/sharedValue";
 import { styleComponent } from "./styleInterop";
 export interface ActivityIndicatorProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly ref?: Ref<NativeViewHandle>;
@@ -17,6 +18,26 @@ export interface ActivityIndicatorProps extends NativeElementProps, NativeRemote
   readonly color?: string;
   readonly size?: "small" | "large" | number;
 }
+
+function SpinnerRotation({
+  extent,
+  phase,
+  children,
+}: {
+  readonly extent: number;
+  readonly phase: MutableValue<number>;
+  readonly children?: ReactNode;
+}) {
+  // Only the rotating view subscribes to frame updates. The bars keep their
+  // React elements until the indicator's props change.
+  const rotation = useAnimatedStyle(() => ({
+    width: extent,
+    height: extent,
+    transform: [{ rotate: `${phase.value}deg` }],
+  }));
+  return createElement(Animated.View, { style: rotation }, children);
+}
+
 /** Timed JS spinner with one owned animation; no decoder or native-thread progress claim. */
 export function ActivityIndicator({
   animating = true,
@@ -42,11 +63,6 @@ export function ActivityIndicator({
     else phase.value = 0;
     return () => phase.cancel();
   }, [animating, phase]);
-  const rotation = useAnimatedStyle(() => ({
-    width: extent,
-    height: extent,
-    transform: [{ rotate: `${phase.value}deg` }],
-  }));
   return createElement(
     styleComponent(View),
     {
@@ -55,8 +71,8 @@ export function ActivityIndicator({
     },
     animating || !hidesWhenStopped
       ? createElement(
-          Animated.View,
-          { style: rotation },
+          SpinnerRotation,
+          { extent, phase },
           ...Array.from({ length: 12 }, (_, index) => {
             const angle = (index * Math.PI) / 6,
               radius = extent * 0.34;
