@@ -9,22 +9,32 @@ sub runDeviceFacts()
     port = CreateObject("roMessagePort")
     if port = invalid then return
     if not m.top.observeField("command", port) then return
-    monitor = startMemoryMonitor(port)
     m.memoryUsagePercent = 0
+    monitor = invalid
     enabledEvents = []
-    if attachDeviceEventPort(port)
-        deviceEvents = ["codec", "audioGuide", "focus", "link", "internet"]
-        if monitor = invalid then deviceEvents.push("memory")
-        for each eventName in deviceEvents
-            if configureDeviceEvent(eventName, true) then enabledEvents.push(eventName)
-        end for
-    end if
+    ' Reading the screen reader state is cheap and keeps its place ahead of the first reply.
     publishInitialScreenReader()
     command = m.top.command
     running = true
+    setupPending = true
     networkPending = true
     while running
+        ' The first request is answered before the firmware event registrations below,
+        ' which block this thread and would otherwise delay the launch by their duration.
         if command <> "" then running = handleCommand(command)
+        if running and setupPending
+            setupPending = false
+            monitor = startMemoryMonitor(port)
+            if attachDeviceEventPort(port)
+                deviceEvents = ["codec", "audioGuide", "focus", "link", "internet"]
+                if monitor = invalid then deviceEvents.push("memory")
+                for each eventName in deviceEvents
+                    if configureDeviceEvent(eventName, true) then enabledEvents.push(eventName)
+                end for
+            end if
+            ' A change made while the events were being registered has no event.
+            republishScreenReader()
+        end if
         ' Startup waits for the first reply; the network check comes after it.
         if running and networkPending and command <> ""
             networkPending = false
@@ -134,9 +144,22 @@ end function
 
 sub publishInitialScreenReader()
     try
-        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.device.isAudioGuideEnabled() } })
+        m.screenReader = m.device.isAudioGuideEnabled()
+        m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": m.screenReader } })
     catch failure
         print "react-native-roku: initial audio guide state unavailable"
+    end try
+end sub
+
+sub republishScreenReader()
+    try
+        current = m.device.isAudioGuideEnabled()
+        if current <> m.screenReader
+            m.screenReader = current
+            m.top.event = FormatJson({ type: "system", snapshot: { "screenReader": current } })
+        end if
+    catch failure
+        ' The initial value stands.
     end try
 end sub
 
