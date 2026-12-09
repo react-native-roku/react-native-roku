@@ -459,7 +459,7 @@
     "@expo-google-fonts/inter": "0.4.2",
     "@formatjs/bigdecimal": "0.2.10",
     "@formatjs/intl-collator": "0.3.1",
-    "@formatjs/intl-getcanonicallocales": "3.3.0",
+    "@formatjs/intl-getcanonicallocales": "4.0.0",
     "@formatjs/intl-locale": "5.4.2",
     "@formatjs/intl-localematcher": "0.10.1",
     "@formatjs/intl-pluralrules": "7.0.2",
