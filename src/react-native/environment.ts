@@ -17,6 +17,7 @@ import {
   NativeSystemState,
   type AppStateStatus,
   type ColorSchemeName,
+  type ColorSchemeOverride,
   type NetworkFacts,
   type SystemEvent,
 } from "./NativeSystemState";
@@ -82,11 +83,9 @@ const current = () => {
     );
   return environment;
 };
-const input = () => {
-  const port = current().input;
-  if (!port) throw new RokuHostError("C07_INPUT_HOST", "The native environment has no input port");
-  return port;
-};
+export function mountedNativeInput(): NativeInput | undefined {
+  return bindings[bindings.length - 1]?.input;
+}
 export function nativeAudioResources() {
   return bindings[bindings.length - 1]?.audioResources;
 }
@@ -103,7 +102,7 @@ export function nativeDeviceServices(): DeviceServices {
   return services;
 }
 /** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
-export const NativeModules = withNativeModuleStubs({
+export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
   AmplitudeReactNative: amplitudeNative,
   AmplitudeReactNativeConnectivity: amplitudeConnectivity,
   AnalyticsReactNative: analyticsReactNative,
@@ -206,6 +205,12 @@ export function nativeDeviceDescription(): NativeDeviceDescription {
   return described.value;
 }
 
+/** Roku Cloud Emulator reserves models 2900X through 2999X. */
+export function nativeEmulatorStatus(): boolean | undefined {
+  const model = nativeDeviceDescription().model;
+  return model ? /^29[0-9]{2}X$/i.test(model) : undefined;
+}
+
 /**
  * Whether the channel packaged a font family or face of this name; undefined
  * before a root mounts or with a text provider that cannot tell.
@@ -243,7 +248,7 @@ export function subscribeNativeSystem(listener: (event: SystemEvent) => void): (
 
 export const Appearance = Object.freeze({
   getColorScheme: () => (hasSystemRoot() ? system().getColorScheme() : null),
-  setColorScheme(scheme: ColorSchemeName | "unspecified") {
+  setColorScheme(scheme: ColorSchemeOverride) {
     if (hasSystemRoot()) system().setColorScheme(scheme);
   },
   addChangeListener(listener: (event: { colorScheme: ColorSchemeName }) => void) {
@@ -387,8 +392,8 @@ export const AccessibilityInfo = Object.freeze({
 /** The React Native release cohort whose public API this package follows. */
 const reactNativeVersion = Object.freeze({
   major: 0,
-  minor: 86,
-  patch: 2,
+  minor: 88,
+  patch: 1,
   prerelease: null as string | null,
 });
 export interface PlatformConstants {
@@ -535,14 +540,21 @@ export function useTVEventHandler(handler: (event: TVEvent) => void): void {
   const host = useNativeHost(),
     callback = useRef(handler);
   callback.current = handler;
-  useEffect(() => {
-    if (!host.input)
-      throw new RokuHostError("C07_INPUT_HOST", "TV events require a native input port");
-    return host.input.subscribe((event) => callback.current(event));
-  }, [host]);
+  useEffect(() => subscribeTVEvents(host.input, (event) => callback.current(event)), [host]);
+}
+function subscribeTVEvents(port: NativeInput | undefined, handler: (event: TVEvent) => void) {
+  if (port) return port.subscribe(handler);
+  degraded(
+    "C07_INPUT_HOST",
+    "TVEventHandler has no mounted Roku input port; the listener will not be called.",
+    "C07_INPUT_HOST:TVEventHandler",
+  );
+  return () => undefined;
 }
 export const TVEventHandler = Object.freeze({
   addListener(handler: (event: TVEvent) => void) {
-    return { remove: input().subscribe(handler) };
+    return {
+      remove: subscribeTVEvents(mountedNativeInput(), (event) => handler(event)),
+    };
   },
 });

@@ -624,7 +624,10 @@ test("renderReport totals the ledger, lists unclassified exports by kind and che
   const ledger = seedLedger({ surface, registryModule, root: packageRoot });
   const priorities = {
     tvLikelyUsed: [{ tier: 1, names: ["View"], why: "Every screen." }],
-    notApplicable: [{ name: "Alert", reason: "No dialogs." }],
+    notApplicable: [
+      { name: "Alert", reason: "No dialogs." },
+      { name: "View", reason: "Some future line.", minors: ["0.3"] },
+    ],
   };
   const report = renderReport({ surface, ledger, registryModule, priorities });
   assert.match(report, /# React Native 0\.2: gap report/);
@@ -632,6 +635,12 @@ test("renderReport totals the ledger, lists unclassified exports by kind and che
   assert.match(report, /\*\*object\*\* \(1\): `Alert`/);
   assert.match(report, /\| `View` \| component \| partial \| yes \| 1 of 2 \|/);
   assert.match(report, /\| `Alert` \| object \| unclassified \|  \| No dialogs\. \|/);
+  assert.doesNotMatch(report, /Some future line/);
+  const later = { ...surface, header: { ...surface.header, minor: "0.3" } };
+  assert.match(
+    renderReport({ surface: later, ledger, registryModule, priorities }),
+    /Some future line/,
+  );
   assert.throws(
     () =>
       renderReport({

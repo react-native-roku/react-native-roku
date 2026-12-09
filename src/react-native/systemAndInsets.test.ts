@@ -81,6 +81,36 @@ describe("host system facts and safe-area geometry", () => {
     expect(events).toHaveLength(7);
   });
 
+  it("Appearance auto follows the host again after a light or dark override", () => {
+    const system = new NativeSystemState({ colorScheme: "dark" });
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text,
+      system,
+    });
+    const observed: (string | null)[] = [];
+    const subscription = Appearance.addChangeListener(({ colorScheme }) =>
+      observed.push(colorScheme),
+    );
+    try {
+      Appearance.setColorScheme("light");
+      Appearance.setColorScheme("auto");
+      expect(Appearance.getColorScheme()).toBe("dark");
+      Appearance.setColorScheme("auto");
+      system.publish({ colorScheme: "light" });
+      Appearance.setColorScheme("dark");
+      system.publish({ colorScheme: null });
+      Appearance.setColorScheme("auto");
+      expect(Appearance.getColorScheme()).toBeNull();
+      Appearance.setColorScheme("dark");
+      Appearance.setColorScheme(null);
+      expect(observed).toEqual(["light", "dark", "light", "dark", null, "dark", null]);
+    } finally {
+      subscription.remove();
+      root.unmount();
+    }
+  });
+
   it("SafeAreaListener reports the insets and frame after it mounts, and again when they change", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });

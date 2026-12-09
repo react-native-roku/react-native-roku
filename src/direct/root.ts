@@ -126,7 +126,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       if (committed.eligibilityChanged) reconcile = reconcileInput;
       if (committed.navigationChanged) focus.placementsChanged();
       focus.retryDeferred(!scene.syncEntryDepth && committed.navigationChanged);
-    } else focus.renderSettled();
+    } else focus.renderSettled(false);
     const speech = committed.speech;
     if (callbacks.length || speech?.pending.size) {
       const generation = lifetime.publication;
@@ -249,6 +249,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       return !lifetime.retired;
     },
     input: options.input,
+    viewInput: options.viewInput,
     viewport: options.viewport,
     uiResolution: options.uiResolution,
     svgAtlas: options.svgAtlas,
@@ -260,6 +261,14 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     placement: committed.get.bind(committed),
     placementId: committed.placedTags.get.bind(committed.placedTags),
     whenCommitted: whenIssued,
+    whenCollectionUncovered(id, wake) {
+      if (!scene.coveredScreens) return;
+      const screen = scene.boundary(committed.owners.get(id));
+      if (!screen) return;
+      const wakeups = (screen.collectionWakeups ??= new Set());
+      wakeups.add(wake);
+      return () => wakeups.delete(wake);
+    },
     runSync: root.runSync,
     hasNativeFocusRouter: !!port.publishFocusTable,
     presentScroll: (layers) =>

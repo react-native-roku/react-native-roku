@@ -42,6 +42,7 @@ import { TextRasterCache } from "../graphics/TextRasterCache";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { warnOnce } from "../host/degrade";
 import { NativeSystemState, type SystemSnapshot } from "../react-native/NativeSystemState";
+import { installRokuDateFormatting } from "../services/dateLocaleRuntime";
 
 export type {
   RokuHostOptions,
@@ -72,7 +73,7 @@ function sceneDisplayScale(
  * anchor/Scene names, application composition and packaged asset configuration. */
 export function createRokuHost(options: RokuHostOptions): JSX.Element {
   startupMark("host-create");
-  beginLaunch();
+  const closeLaunch = beginLaunch(options.launchCompleteBeacon !== false);
   const names = options.components;
   if (
     names.TextRasterTask !== "RNRTextRasterTask" ||
@@ -139,6 +140,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   let application: MountedRokuApplication | undefined,
     disposed = false,
     disposal: Promise<void> | undefined;
+  let releaseDateFormatting: (() => void) | undefined;
   let text: SdkTextMetrics | undefined, textRaster: TextRasterCache | undefined;
   const report = (error: unknown, phase: RokuHostPhase) => {
     const value = error instanceof Error ? error : Error(String(error));
@@ -194,8 +196,31 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     ? new SdkRequestNode(scene, names.TestChannelStore, true)
     : undefined;
   const files = names.FileTask ? new SdkFileTask(scene, names.FileTask) : undefined;
+  let collectionTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastCollection = -Infinity;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {
-    if (level && level.toLowerCase() !== "normal") system.publishMemoryWarning();
+    if (!level || level.toLowerCase() === "normal" || disposed) return;
+    system.publishMemoryWarning();
+    if (disposed || collectionTimer !== undefined || Date.now() - lastCollection < 30_000) return;
+    const expires = Date.now() + 5_000;
+    // Give observers and the SDK's queued transaction a turn to release references.
+    const collect = () => {
+      collectionTimer = undefined;
+      if (disposed) return;
+      if (keys.isPressed || scene.videoStarting) {
+        if (Date.now() < expires) collectionTimer = setTimeout(collect, 100);
+        return;
+      }
+      const runtime = globalThis as typeof globalThis & { gc?: () => void };
+      try {
+        if (typeof runtime.gc !== "function") return;
+        lastCollection = Date.now();
+        runtime.gc();
+      } catch {
+        // The firmware's optional collection hook is best effort.
+      }
+    };
+    collectionTimer = setTimeout(collect, 0);
   });
   for (const [params, state, complete] of [
     [() => lifecycle.suspendParams(), "background", () => lifecycle.completeSuspend()],
@@ -231,6 +256,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   const dispose = () =>
     (disposal ??= (async () => {
       disposed = true;
+      if (collectionTimer !== undefined) clearTimeout(collectionTimer);
+      closeLaunch();
       RNR_DIRECT: renderPulse?.close();
       const failures: unknown[] = [];
       const attempt = (work: () => void) => {
@@ -247,6 +274,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       } catch (error) {
         failures.push(error);
       }
+      attempt(() => releaseDateFormatting?.());
       // Closing sockets can wait up to 1.5 s for the native task to answer. Start
       // it, but retire the other native tasks before waiting: when the channel is
       // exiting, the scene may be gone before a later step gets to run.
@@ -267,7 +295,20 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     })());
   onMount(() => {
     startupMark("on-mount");
-    void createSdkDeviceServices({ namespace: options.storageNamespace })
+    const servicesReady = createSdkDeviceServices({ namespace: options.storageNamespace });
+    let factsReady: Promise<unknown> | undefined;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      // The renderer needs both inputs to mount. Start the native resolution
+      // probe while the registry service is still being acquired.
+      factsReady = deviceFacts.probe({ video: [], audio: [], uiResolution: true });
+      // A failed or retired probe can arrive while services are still pending.
+      // The mount below reports the failure if the host is still active.
+      void factsReady.catch(() => undefined);
+    }
+    void servicesReady
       .then(async (services) => {
         startupMark("services");
         if (disposed) return;
@@ -287,7 +328,8 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         let displayScale: number | undefined;
         let ui: ReturnType<typeof resolveUiResolution>;
         try {
-          const facts = await deviceFacts.probe({ video: [], audio: [], uiResolution: true });
+          const facts = await (factsReady ??
+            deviceFacts.probe({ video: [], audio: [], uiResolution: true }));
           startupMark("facts");
           if (disposed) return;
           const { timeZone, clientId, uiResolution, designResolution } =
@@ -310,6 +352,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         if (!system.getSnapshot().timeZone && typeof sdkTimeZone === "string" && sdkTimeZone.trim())
           system.publish({ timeZone: sdkTimeZone });
         if (system.getSnapshot().appState === null) system.publish({ appState: "active" });
+        releaseDateFormatting = installRokuDateFormatting(() => system.getSnapshot().timeZone);
         if (displayScale === undefined)
           warnOnce(
             "text-display-resolution",
@@ -344,7 +387,13 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           options.fonts.assets,
           rasterNamespace,
         );
-        textRaster = new TextRasterCache(rasterTransport, undefined, textureBounds);
+        textRaster = new TextRasterCache(
+          rasterTransport,
+          undefined,
+          textureBounds,
+          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__,
+        );
         const fontImages = createFontImages(text, (specs, name) =>
           rasterTransport.draw(specs, name),
         );
@@ -383,32 +432,46 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         text.markInteractive();
         startupMark("committed");
         if (disposed) return;
-        // Roku measures launch time to this beacon; the first committed screen is
-        // on display, unless the app held its splash screen until it is ready.
+        // The first screen ends launch unless the app shows a startup dialog or holds its splash.
         if (options.launchCompleteBeacon !== false) {
           let atCommit = true;
-          launchCommitted(() => {
-            try {
-              getSignalBeacon().signal("AppLaunchComplete");
-              if (atCommit || disposed) return;
-              // Released later: make sure a render pass follows the signal.
-              RNR_DIRECT: if (renderPulse) {
-                renderPulse.now();
-                return;
+          launchCommitted(
+            () => {
+              try {
+                getSignalBeacon().signal("AppLaunchComplete");
+                if (atCommit || disposed) return;
+                // Released later: make sure a render pass follows the signal.
+                RNR_DIRECT: if (renderPulse) {
+                  renderPulse.now();
+                  return;
+                }
+                scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
+                setTimeout(() => {
+                  if (disposed) return;
+                  try {
+                    scene.batch(() =>
+                      tmTransaction.setProperty(launchFrame, "color", "0x00000000"),
+                    );
+                  } catch (error) {
+                    report(error, "startup");
+                  }
+                }, 100);
+              } catch (error) {
+                report(error, "startup");
               }
-              scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
-              setTimeout(() => {
-                if (disposed) return;
+            },
+            {
+              signal(name) {
                 try {
-                  scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000000"));
+                  getSignalBeacon().signal(name);
                 } catch (error) {
                   report(error, "startup");
                 }
-              }, 100);
-            } catch (error) {
-              report(error, "startup");
-            }
-          });
+              },
+              whenCommitted: () => application!.whenCommitted(),
+              onError: (error) => report(error, "startup"),
+            },
+          );
           atCommit = false;
         }
         await options.onReady?.({

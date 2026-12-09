@@ -1,5 +1,6 @@
 "use strict";
-/** Node's `assert` for libraries that reach it. Deep equality compares plain data. */
+/** Node's `assert` for libraries that reach it. */
+const deepEqual = require("./equal.cjs");
 class AssertionError extends Error {
   constructor(options) {
     super(options.message);
@@ -20,24 +21,6 @@ function fail(message, actual, expected, operator, fallback) {
     expected,
     operator,
   });
-}
-function deepEqual(a, b, strict) {
-  if (strict ? Object.is(a, b) : a == b || (a !== a && b !== b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (strict && Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
-  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
-  if (a instanceof Map && b instanceof Map)
-    return (
-      a.size === b.size &&
-      [...a].every(([key, value]) => b.has(key) && deepEqual(value, b.get(key), strict))
-    );
-  if (a instanceof Set && b instanceof Set)
-    return a.size === b.size && [...a].every((value) => b.has(value));
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => Object.hasOwn(b, key) && deepEqual(a[key], b[key], strict))
-  );
 }
 const assert = (value, message) => {
   if (!value) fail(message, value, true, "==", "The expression evaluated to a falsy value");
@@ -87,17 +70,40 @@ assert.notDeepEqual = (a, b, message) => {
       'Expected "actual" not to be loosely deep-equal to "expected"',
     );
 };
+function matchesException(error, expected) {
+  if (expected === undefined || typeof expected === "string") return true;
+  if (expected instanceof RegExp) return expected.test(String(error));
+  if (typeof expected === "function") {
+    const prototype = expected.prototype;
+    if (prototype && typeof prototype === "object" && error instanceof expected) return true;
+    if (expected === Error || Error.isPrototypeOf(expected)) return false;
+    return expected(error) === true;
+  }
+  if (expected === null || typeof expected !== "object")
+    throw new TypeError("An exception validator must be a function, regular expression or object");
+  const keys = Object.keys(expected);
+  if (expected instanceof Error) keys.push("name", "message");
+  if (!keys.length)
+    throw Object.assign(new TypeError("An exception validator must name at least one property"), {
+      code: "ERR_INVALID_ARG_VALUE",
+    });
+  if (error === null || (typeof error !== "object" && typeof error !== "function")) return false;
+  return keys.every((key) => {
+    if (!(key in error)) return false;
+    const value = expected[key];
+    return value instanceof RegExp && typeof error[key] === "string"
+      ? value.test(error[key])
+      : deepEqual(error[key], value, true);
+  });
+}
+
 assert.throws = (fn, expected, message) => {
+  if (typeof fn !== "function") throw new TypeError("An exception assertion requires a function");
   try {
     fn();
   } catch (error) {
-    if (
-      typeof expected === "function" &&
-      expected.prototype !== undefined &&
-      !(error instanceof expected)
-    )
-      throw error;
-    if (expected instanceof RegExp && !expected.test(String(error?.message ?? error))) throw error;
+    if (!matchesException(error, expected))
+      fail(message, error, expected, "throws", "The thrown exception did not match its validator");
     return;
   }
   fail(

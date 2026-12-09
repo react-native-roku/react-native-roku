@@ -10,7 +10,7 @@
 // listener only observes. It never consumes a key, so the app's own focus and Back
 // handling still run.
 import { degraded } from "../host/degrade";
-import { TVEventHandler } from "./environment";
+import { mountedNativeInput } from "./environment";
 import type { NativeRemoteKey, TVEvent } from "./NativeInput";
 
 /** The `android.view.KeyEvent` code of each key a Roku remote sends. */
@@ -57,44 +57,8 @@ function forwardNotification<Data>(listener: Listener<Data>, event: Data): unkno
 
 function listen(kind: Kind, listener: Listener<never>): void {
   stop(kind);
-  let subscription: { remove(): void };
-  /** Repeats counted since each key went down, by this listener. */
-  const repeats = new Map<NativeRemoteKey, number>();
-  try {
-    subscription = TVEventHandler.addListener((event: TVEvent) => {
-      const key = event.eventType as NativeRemoteKey;
-      if (!Object.hasOwn(keyCodes, key)) return;
-      const keyCode = keyCodes[key];
-      if (event.eventKeyAction === 1) {
-        repeats.delete(key);
-        if (kind === "up")
-          return forwardNotification(listener as Listener<KeyEventData>, {
-            keyCode,
-            action: 1,
-            pressedKey,
-          });
-      } else if (event.repeat) {
-        const count = (repeats.get(key) ?? 0) + 1;
-        repeats.set(key, count);
-        if (kind === "multiple")
-          return forwardNotification(listener as Listener<KeyMultipleEventData>, {
-            keyCode,
-            action: 0,
-            repeatcount: count,
-            characters: "",
-            pressedKey,
-          });
-      } else {
-        repeats.delete(key);
-        if (kind === "down")
-          return forwardNotification(listener as Listener<KeyEventData>, {
-            keyCode,
-            action: 0,
-            pressedKey,
-          });
-      }
-    });
-  } catch {
+  const port = mountedNativeInput();
+  if (!port) {
     degraded(
       "C32_PLATFORM_API",
       "react-native-keyevent listeners need a mounted Roku app to read the remote; no key will be delivered to this listener",
@@ -102,7 +66,42 @@ function listen(kind: Kind, listener: Listener<never>): void {
     );
     return;
   }
-  active[kind] = subscription;
+  /** Repeats counted since each key went down, by this listener. */
+  const repeats = new Map<NativeRemoteKey, number>();
+  const remove = port.subscribe((event: TVEvent) => {
+    const key = event.eventType as NativeRemoteKey;
+    if (!Object.hasOwn(keyCodes, key)) return;
+    const keyCode = keyCodes[key];
+    if (event.eventKeyAction === 1) {
+      repeats.delete(key);
+      if (kind === "up")
+        return forwardNotification(listener as Listener<KeyEventData>, {
+          keyCode,
+          action: 1,
+          pressedKey,
+        });
+    } else if (event.repeat) {
+      const count = (repeats.get(key) ?? 0) + 1;
+      repeats.set(key, count);
+      if (kind === "multiple")
+        return forwardNotification(listener as Listener<KeyMultipleEventData>, {
+          keyCode,
+          action: 0,
+          repeatcount: count,
+          characters: "",
+          pressedKey,
+        });
+    } else {
+      repeats.delete(key);
+      if (kind === "down")
+        return forwardNotification(listener as Listener<KeyEventData>, {
+          keyCode,
+          action: 0,
+          pressedKey,
+        });
+    }
+  });
+  active[kind] = { remove };
 }
 function stop(kind: Kind): void {
   active[kind]?.remove();

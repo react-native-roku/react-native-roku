@@ -1,10 +1,10 @@
 name: Checks
-# Fast checks on every push to standalone-main and every pull request. The full
+# Fast checks on pushes to main and standalone-main and on pull requests. The full
 # packed-consumer lanes, host performance trend and React Native Web parity run
 # in nightly.yml; the lab Roku smoke runs in device-smoke.yml.
 on:
   push:
-    branches: [standalone-main]
+    branches: [main, standalone-main]
   pull_request:
   workflow_dispatch:
 permissions:

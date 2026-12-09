@@ -157,6 +157,24 @@ export interface NativeTextProps extends NativeElementProps {
   readonly onLongPress?: (event: PressableEvent) => void;
 }
 
+export function resolveTextInputAlignment(
+  alignment: "left" | "right" | "center" | "start" | "end",
+  authoredStyle: NativeStyle,
+): "left" | "right" | "center" | undefined {
+  switch (alignment) {
+    case "left":
+    case "right":
+    case "center":
+      return alignment;
+    case "start":
+    case "end": {
+      const style = flattenStyle(authoredStyle);
+      const rightToLeft = (style?.writingDirection ?? style?.direction) === "rtl";
+      return rightToLeft === (alignment === "start") ? "right" : "left";
+    }
+  }
+}
+
 export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>) {
   return useNativeElement(useNativeHost(), props, ref, props.style);
 }
@@ -390,7 +408,8 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
 
 // Every View retains its native group. The upstream collapse hint never removes
 // ref/measurement identity in this renderer, including collapsable={false}.
-type ViewProps = NativeElementProps & { readonly collapsable?: boolean };
+type ViewProps = NativeElementProps &
+  NativeRemotePressHandlers & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
   NativeViewHandle,
   ViewProps & {
@@ -400,11 +419,15 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  const { input } = host;
+  const { nativeTag } = element;
+  const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
   const overflow = element.style.overflow;
   const clips = overflow === "hidden" || overflow === "scroll";
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    !observePress &&
     props.children == null &&
     !props.scrollTranslation &&
     !props.focusScroll &&
@@ -428,23 +451,44 @@ export const ScrollViewLayer = forwardRef<
         },
       } satisfies SceneElementProps);
   }
+  const nativeProps = {
+    fields: element.fields,
+    layout:
+      props.scrollTranslation || props.focusScroll
+        ? {
+            ...element.layout,
+            ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
+            ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
+          }
+        : element.layout,
+  };
+  const paint = background(element.style, host.graphics);
+  const children =
+    clips && hasRoundedCorners(element.style)
+      ? createElement(SurfaceClip, { style: element.style }, props.children)
+      : props.children;
+  if (!observePress) return createElement("group", nativeProps, ...paint, children);
+  // Preserve the existing React child list when the observer mounts or retires.
+  const content =
+    paint.length === 0 &&
+    children != null &&
+    typeof children === "object" &&
+    Symbol.iterator in children
+      ? [...children]
+      : [...paint, children];
   return createElement(
     "group",
     {
-      fields: element.fields,
-      layout:
-        props.scrollTranslation || props.focusScroll
-          ? {
-              ...element.layout,
-              ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
-              ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
-            }
-          : element.layout,
+      ...nativeProps,
+      events: {
+        focusedChild(value: unknown) {
+          const placed = host.placementId?.(nativeTag) ?? element.id;
+          input.observeFocus(placed, value === placed);
+        },
+      },
     },
-    ...background(element.style, host.graphics),
-    clips && hasRoundedCorners(element.style)
-      ? createElement(SurfaceClip, { style: element.style }, props.children)
-      : props.children,
+    ...content,
+    createElement(ViewPressTarget, { host, input, id: element.id, nativeTag, props }),
   );
 });
 export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>> =
@@ -1059,9 +1103,11 @@ function presentationProp(props: PressableProps): TVFocusPresentation | undefine
 const hasExplicitColors = (presentation: TVFocusPresentation | undefined) =>
   presentation?.focusedColor !== undefined && presentation.restingColor !== undefined;
 
-export interface PressableState {
+export interface PressableStateCallbackType {
   readonly pressed: boolean;
   readonly focused: boolean;
+}
+export interface PressableState extends PressableStateCallbackType {
   readonly hovered: boolean;
 }
 export interface PressableEvent {
@@ -1070,7 +1116,15 @@ export interface PressableEvent {
     readonly timestamp: number;
   };
 }
-export interface NativePressableProps extends Omit<NativeElementProps, "style" | "children"> {
+export interface NativeRemotePressEvent extends PressableEvent {
+  readonly target: number;
+}
+export interface NativeRemotePressHandlers {
+  readonly onPressIn?: (event: NativeRemotePressEvent) => void;
+  readonly onPressOut?: (event: NativeRemotePressEvent) => void;
+}
+export interface NativePressableProps
+  extends Omit<NativeElementProps, "style" | "children">, NativeRemotePressHandlers {
   /**
    * What a directional focus move shows in its first native update, before
    * React renders it. The highlight needs no prop: it is read from the style
@@ -1089,8 +1143,6 @@ export interface NativePressableProps extends Omit<NativeElementProps, "style" |
   readonly hasTVPreferredFocus?: boolean;
   readonly delayLongPress?: number;
   readonly onPress?: (event: PressableEvent) => void;
-  readonly onPressIn?: (event: PressableEvent) => void;
-  readonly onPressOut?: (event: PressableEvent) => void;
   readonly onLongPress?: (event: PressableEvent) => void;
 }
 
@@ -1131,15 +1183,9 @@ function registerPressTarget(
   latest: { readonly props: PressHandlers },
   setState?: Dispatch<SetStateAction<PressableState>>,
 ): () => void {
-  const event = (): PressableEvent => ({
-    nativeEvent: {
-      target: nativeTag ?? undefined,
-      timestamp: Date.now(),
-    },
-  });
   const placedId = () => (nativeTag == null ? id : (host.placementId?.(nativeTag) ?? id));
-  const notify = (handler: ((event: PressableEvent) => void) | undefined) => {
-    if (!handler) return;
+  const notify = (handler: ((event: NativeRemotePressEvent) => void) | undefined) => {
+    if (!handler || nativeTag == null) return;
     const warn = () =>
       warnOnce(
         "press-handler",
@@ -1147,7 +1193,9 @@ function registerPressTarget(
         "A press callback failed. Roku still completes the remote gesture.",
       );
     try {
-      void Promise.resolve(handler(event())).catch(warn);
+      void Promise.resolve(
+        handler({ target: nativeTag, nativeEvent: { target: nativeTag, timestamp: Date.now() } }),
+      ).catch(warn);
     } catch {
       warn();
     }
@@ -1185,6 +1233,28 @@ function registerPressTarget(
   });
 }
 
+function ViewPressTarget({
+  host,
+  input,
+  id,
+  nativeTag,
+  props,
+}: {
+  host: NativeHostContextValue;
+  input: NativeInput;
+  id: string;
+  nativeTag: number;
+  props: ViewProps;
+}) {
+  const latest = useLatestProps<PressHandlers>({
+    onPressIn: props.onPressIn,
+    onPressOut: props.onPressOut,
+    focusable: props.focusable === true,
+  });
+  usePressTarget(host, input, id, nativeTag, latest);
+  return null;
+}
+
 function usePressTarget(
   host: NativeHostContextValue,
   input: NativeInput,
@@ -1209,7 +1279,7 @@ type PressableInstance = ReturnType<typeof createNativeIdentity> & {
   /** Layout effect that registers the remote target, built once. */
   readonly register: () => () => void;
   /** Passive effect that asks for the preferred focus, built once. */
-  readonly preferFocus: () => (() => void) | undefined;
+  readonly preferFocus: () => void;
   nativeProps?: PressableNativeProps;
   unfocusableNativeProps?: PressableNativeProps;
   /** What a directional move may ask of the style function; see
@@ -1244,6 +1314,7 @@ function createPressableInstance(
   // The handle, and with it the tag, only changes with the host or id.
   const nativeTag = findNodeHandle(identity.handle);
   const automatic = registerAutomaticPresentation(identity.handle);
+  let preferredRequest: object | undefined;
   return {
     ...identity,
     automatic,
@@ -1252,14 +1323,23 @@ function createPressableInstance(
     register: () => registerPressTarget(host, input, id, nativeTag, latest, setState),
     preferFocus: () => {
       const { hasTVPreferredFocus, disabled, focusable } = latest.props;
-      if (!hasTVPreferredFocus || disabled || focusable === false) return;
-      let canceled = false;
-      // The host holds the request until this control is placed, which commits
-      // still preparing their bitmaps would delay.
-      host.requestFocus(identity.handle.nativeID, identity.handle, () => !canceled, "preferred");
-      return () => {
-        canceled = true;
-      };
+      if (!hasTVPreferredFocus) {
+        preferredRequest = undefined;
+        return;
+      }
+      if (preferredRequest || disabled || focusable === false) return;
+      const request = (preferredRequest = {});
+      // The host checks the handle and current props again if placement is pending.
+      host.requestFocus(
+        identity.handle.nativeID,
+        identity.handle,
+        () =>
+          preferredRequest === request &&
+          latest.props.hasTVPreferredFocus === true &&
+          !latest.props.disabled &&
+          latest.props.focusable !== false,
+        "preferred",
+      );
     },
   };
 }
@@ -1427,13 +1507,26 @@ export function Pressable(props: PressableProps) {
     input = host.input;
   if (!input)
     throw new RokuHostError("C07_INPUT_HOST", "Pressable requires a mounted native input port");
-  const [state, setState] = useState(INITIAL_PRESSABLE_STATE);
-  const style = typeof props.style === "function" ? props.style(state) : props.style;
+  const [presentation, setPresentation] = useState<{
+    instance: PressableInstance;
+    state: PressableState;
+  }>();
   const instance = useMemo(
-    () => createPressableInstance(host, input, props.nativeID, props, setState),
+    () => {
+      const next = createPressableInstance(host, input, props.nativeID, props, (update) => {
+        setPresentation((current) => {
+          const previous = current?.instance === next ? current.state : INITIAL_PRESSABLE_STATE;
+          const state = typeof update === "function" ? update(previous) : update;
+          return previous === state ? current : { instance: next, state };
+        });
+      });
+      return next;
+    },
     // The instance follows the host and ID; later props reach it through `latest`.
     [host, props.nativeID],
   );
+  const state = presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  const style = typeof props.style === "function" ? props.style(state) : props.style;
   const { latest, handle } = instance;
   // Only an effect publishes props, so an unfinished render cannot expose its
   // handlers. It runs on every commit because the props are new each time.

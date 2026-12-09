@@ -16,7 +16,7 @@ import {
   type ReactNode,
   type RefAttributes,
 } from "react";
-import { View, type NativeElementProps } from "./primitives";
+import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import { firstFrameMatch } from "./flatListBounds";
 import {
   itemKey,
@@ -26,17 +26,19 @@ import {
   type CollectionLayoutState,
 } from "./flatListFrames";
 import {
+  bindFocusScrollOffset,
   notifyScrollObserver,
   ScrollView,
   type ScrollEvent,
   type ScrollViewHandle,
+  type ScrollViewInstance,
   type ScrollViewProps,
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { InteractionManager } from "./interactionManager";
+import { InteractionManager, yieldAfterInteractionTask } from "./interactionManager";
 import { useEdgeReached } from "./flatListEdges";
 import {
   useCollectionViewability,
@@ -60,7 +62,7 @@ export interface FlatListRenderItemInfo<T> {
   readonly index: number;
   readonly separators: FlatListSeparators;
 }
-export interface FlatListProps<T> extends NativeElementProps {
+export interface FlatListProps<T> extends NativeElementProps, NativeRemotePressHandlers {
   /** Accepted and ignored: there is no pull to refresh on a TV. */
   readonly refreshing?: boolean | null;
   readonly onRefresh?: (() => void) | null;
@@ -143,8 +145,8 @@ export interface FlatListHandle {
     viewPosition?: number;
     viewOffset?: number;
   }): void;
-  getNativeScrollRef(): ScrollViewHandle | null;
-  getScrollRef(): ScrollViewHandle | null;
+  getNativeScrollRef(): ScrollViewInstance | null;
+  getScrollRef(): ScrollViewInstance | null;
   getScrollResponder(): ScrollViewHandle | null;
   getScrollableNode(): number | null;
   readonly state: {
@@ -188,6 +190,13 @@ interface CellProps<T> {
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
+let horizontalCollectionCellStyle: NativeStyle;
+RNR_DIRECT: horizontalCollectionCellStyle = {
+  flexDirection: "row",
+  flexShrink: 0,
+  [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+};
+
 function FlatListCellContent<T>(props: CellProps<T>) {
   const host = useNativeHost(),
     current = useRef(props),
@@ -254,7 +263,12 @@ function FlatListCellContent<T>(props: CellProps<T>) {
   return createElement(
     View,
     {
-      style: horizontal ? { flexDirection: "row", flexShrink: 0 } : undefined,
+      style: horizontal
+        ? typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
+          __RNR_EXPERIMENT_DIRECT_COMMIT__
+          ? horizontalCollectionCellStyle
+          : { flexDirection: "row", flexShrink: 0 }
+        : undefined,
       onLayout,
     },
     props.renderItem({ item: props.item, index: props.index, separators }),
@@ -283,6 +297,7 @@ function useBatchedWindow(
   keys: readonly string[],
   batch: number,
   period: number,
+  scroll: { readonly current: ScrollViewHandle | null },
 ) {
   const host = useNativeHost();
   const [retained, setRetained] = useState(target);
@@ -377,24 +392,34 @@ function useBatchedWindow(
     let deferred: ReturnType<typeof InteractionManager.runAfterInteractions> | undefined;
     let stopWaiting: (() => void) | undefined;
     const timer = setTimeout(
-      function queueBatch() {
+      function queueBatch(waitForFocus?: true) {
         deferred = InteractionManager.runAfterInteractions(() => {
           if (cancelled || !host.active) return;
           RNR_DIRECT: if (
             typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-            host.input?.selectDown
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
           ) {
             const input = host.input;
-            // The visible rows are already mounted. Let the unfinished key
-            // reach its own commit before trying to expand the offscreen window.
-            stopWaiting = input.subscribeActivity((activity) => {
-              if (activity !== "key" && input.selectDown) return;
-              stopWaiting?.();
-              stopWaiting = undefined;
-              queueBatch();
-            });
-            return;
+            const id = scroll.current?.nativeID;
+            if (id !== undefined && host.whenCollectionUncovered) {
+              stopWaiting = host.whenCollectionUncovered(id, () => queueBatch(true));
+              if (stopWaiting) return;
+            }
+            if (input && (input.selectDown || (waitForFocus && input.focusRequestPending))) {
+              // Let Select publish its own commit, and let a revealed screen
+              // restore native focus before materializing more offscreen rows.
+              stopWaiting = input.subscribeActivity((activity) => {
+                if (
+                  (waitForFocus && input.focusRequestPending) ||
+                  (activity !== "key" && input.selectDown)
+                )
+                  return;
+                stopWaiting?.();
+                stopWaiting = undefined;
+                queueBatch(waitForFocus);
+              });
+              return;
+            }
           }
           caughtUp.current = false;
           const insideFirst = Math.max(first, target.first);
@@ -409,6 +434,11 @@ function useBatchedWindow(
           host.runSync(() =>
             setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
           );
+          RNR_DIRECT: if (
+            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+            __RNR_EXPERIMENT_DIRECT_COMMIT__
+          )
+            return yieldAfterInteractionTask;
         });
       },
       lagging ? Math.max(period, QUIET_PERIOD) : period,
@@ -634,6 +664,7 @@ function FlatListWindow<T>(
     keys,
     batch,
     period,
+    scroll,
   );
   const mounted = props.data.slice(first, last);
   const before = layout.frames[first]?.offset ?? 0,
@@ -731,7 +762,16 @@ function FlatListWindow<T>(
   );
   useLayoutEffect(() => {
     live.current = true;
+    let focusScroll: ReturnType<typeof bindFocusScrollOffset>;
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+      scroll.current
+    )
+      focusScroll = bindFocusScrollOffset(scroll.current, setOffset);
     return () => {
+      RNR_DIRECT: if (focusScroll?.onFocusScroll === setOffset)
+        focusScroll.onFocusScroll = undefined;
       live.current = false;
       endGeneration.current++;
     };
@@ -918,10 +958,20 @@ function FlatListWindow<T>(
       !initialPending.current &&
       !endJump,
   );
-  const receiveScroll = (event: ScrollEvent) => {
+  const receiveScroll = (event: ScrollEvent, forceWindowUpdate = false) => {
     const value = event.nativeEvent.contentOffset[axis];
+    let needsWindowUpdate = true;
+    // A focus reveal can already have reconciled this offset in the same turn
+    // as its translation. Keep the public event and edge delivery after commit.
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+      !forceWindowUpdate &&
+      observedOffset === value
+    )
+      needsWindowUpdate = false;
     nativeOffset.current = value;
-    host.runSync(() => setOffset(value));
+    if (needsWindowUpdate) host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
     notifyScrollObserver(latest.current.onScroll, event);
   };
@@ -981,7 +1031,9 @@ function FlatListWindow<T>(
           scroll.current?.scrollToEnd(options);
         });
       },
-      unstable_onScroll: receiveScroll,
+      unstable_onScroll(event) {
+        receiveScroll(event, true);
+      },
       unstable_onScrollBeginDrag(event) {
         recordInteraction();
         notifyScrollObserver(latest.current.onScrollBeginDrag, event);
@@ -1208,7 +1260,7 @@ function FlatListInner<T>(incoming: FlatListProps<T>, forwardedRef: ForwardedRef
     for (let index = 0; index < data.length; index += columns)
       result.push(data.slice(index, index + columns));
     return result;
-  }, [data, columns]);
+  }, [data, props.extraData, columns]);
   const keyExtractor = useCallback(
     (row: readonly T[], index: number) =>
       row

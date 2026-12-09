@@ -3,7 +3,7 @@ import { createElement, useEffect, useId, useState, useRef, type ReactNode } fro
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
 import { Animated, Easing } from "../animation/legacyAnimated";
-import type { NativeElementProps, NativePressableProps } from "./primitives";
+import type { NativeElementProps, NativeRemotePressHandlers } from "./primitives";
 import type { NativeFocusEvent } from "./focusEvents";
 let sequence = 0;
 
@@ -22,14 +22,12 @@ function notifyModal(callback: (() => void) | undefined): void {
   }
 }
 
-interface ModalProps extends NativeElementProps {
+interface ModalProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly backdropColor?: string | number;
   /** RN 0.86 drives presentation with animationType. */
   readonly animated?: boolean;
   /** Modal content owns focus and activation. */
   readonly hasTVPreferredFocus?: boolean;
-  readonly onPressIn?: NativePressableProps["onPressIn"];
-  readonly onPressOut?: NativePressableProps["onPressOut"];
   readonly removeClippedSubviews?: boolean;
   readonly children?: ReactNode;
   readonly visible?: boolean;

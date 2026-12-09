@@ -8,10 +8,12 @@ import { addRokuToProject, nextSteps, planRokuAddition, preparePnpmWorkspace } f
 import { packageRoot } from "./index.mjs";
 
 const cli = resolve(packageRoot, "bin/react-native-roku.mjs");
-const { variants, ...starterFonts } = JSON.parse(
+const { fonts: starterFontConfig } = JSON.parse(
   readFileSync(resolve(packageRoot, "examples/hello-roku/roku.config.json"), "utf8"),
-).fonts;
-const withoutFonts = ({ fonts, ...config }) => {
+);
+const { variants, ...starterFonts } = starterFontConfig;
+const withoutFonts = ({ colorDefaults, fonts, ...config }) => {
+  assert.equal(colorDefaults, "light");
   assert.deepEqual(fonts, starterFonts);
   return config;
 };
@@ -53,6 +55,7 @@ test("add configures a React Native CLI app's AppRegistry entry and keeps existi
     displayName: "My TV App",
     entry: "index.js",
     entryMode: "registry",
+    colorDefaults: "light",
     fonts: starterFonts,
   });
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -124,11 +127,43 @@ test("add builds an Expo root component, or a lone App component, in component m
   assert.deepEqual(withoutFonts(plan.config), { name: "TvGuide", entry: "src/App.tsx" });
   assert.equal(plan.notes.length, 3);
   assert.match(plan.notes.join("\n"), /registerRootComponent/);
-  assert.match(plan.notes.join("\n"), /React 19\.2\.8; this app uses 19\.1\.0/);
+  assert.match(plan.notes.join("\n"), /React 19\.3\.0; this app uses 19\.1\.0/);
   assert.match(plan.notes.join("\n"), /"bundler": "metro"/);
   assert.deepEqual(withoutFonts(planRokuAddition(lone).config), {
     name: "Lone",
     entry: "src/App.jsx",
+  });
+});
+
+test("add keeps the stock Expo Router entry and allows an explicit component", (t) => {
+  const root = app({
+    "package.json": { name: "expo-template-default", main: "expo-router/entry" },
+    "app.json": { expo: { name: "HelloWorld" } },
+    "src/app/index.tsx": "export default () => null;",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { fonts, ...config } = planRokuAddition(root).config;
+  assert.deepEqual(config, {
+    name: "HelloWorld",
+    entry: "expo-router/entry",
+    colorDefaults: "light",
+  });
+  const { MonospaceRegular, MonospaceBold, ...otherFaces } = fonts.assets;
+  assert.deepEqual(otherFaces, starterFonts.assets);
+  for (const [face, file] of [
+    [MonospaceRegular, "SourceCodePro-Regular.ttf"],
+    [MonospaceBold, "SourceCodePro-Bold.ttf"],
+  ]) {
+    assert.equal(face, `./node_modules/react-native-roku/build/fonts/${file}`);
+    assert.ok(existsSync(resolve(packageRoot, "build/fonts", file)));
+  }
+  assert.deepEqual(fonts.families.monospace.normal, {
+    400: "MonospaceRegular",
+    700: "MonospaceBold",
+  });
+  assert.deepEqual(withoutFonts(planRokuAddition(root, { entry: "src/app/index.tsx" }).config), {
+    name: "HelloWorld",
+    entry: "src/app/index.tsx",
   });
 });
 

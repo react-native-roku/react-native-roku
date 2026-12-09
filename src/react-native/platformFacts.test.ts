@@ -31,7 +31,12 @@ describe("Platform facts", () => {
   it("is readable without a mounted root and reports an unknown OS version as 0", () => {
     expect(Platform.Version).toBe(0);
     expect(Platform.constants.isTesting).toBe(false);
-    expect(Platform.constants.reactNativeVersion).toMatchObject({ major: 0, minor: 86 });
+    expect(Platform.constants.reactNativeVersion).toEqual({
+      major: 0,
+      minor: 88,
+      patch: 1,
+      prerelease: null,
+    });
     expect(Platform.constants).not.toHaveProperty("osVersion");
   });
 

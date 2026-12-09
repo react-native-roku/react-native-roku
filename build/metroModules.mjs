@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { GenMapping, addMapping, setSourceContent, toEncodedMap } from "@jridgewell/gen-mapping";
-import { TraceMap, eachMapping } from "@jridgewell/trace-mapping";
+import { FlattenMap, eachMapping } from "@jridgewell/trace-mapping";
 import { rokuBuildProfile } from "./environment.mjs";
 import { Script } from "node:vm";
 
@@ -126,9 +126,10 @@ export function writeMetroModules({
   )
     refuse();
   const definitions = statements.slice(first, footerIndex);
+  // Metro can omit the dependency map from production factories with no dependencies.
   for (const node of definitions)
     if (
-      node.expression.arguments.length < 3 ||
+      node.expression.arguments.length < 2 ||
       !ts.isFunctionExpression(node.expression.arguments[0])
     )
       refuse();
@@ -174,7 +175,7 @@ export function writeMetroModules({
   const directory = resolve(dirname(outfile), "metro-modules", key);
   const output = [];
   const descriptions = new Map();
-  const trace = map ? new TraceMap(map, mapUrl) : null;
+  const trace = map ? FlattenMap(map, mapUrl) : null;
   const mappings = [];
   if (trace) eachMapping(trace, (mapping) => mappings.push(mapping));
   const emit = (path, start, end, prefix = "", suffix = "") => {
@@ -373,8 +374,21 @@ export function writeMetroModules({
         .digest("hex"),
       modules: definitions.map((node) => {
         const args = node.expression.arguments;
-        if (args.length > 4 || !ts.isArrayLiteralExpression(args[2]))
+        const dependencyMap = args[2];
+        if (
+          args.length > 4 ||
+          !dependencyMap ||
+          (dependencyMap.kind !== ts.SyntaxKind.NullKeyword &&
+            !ts.isArrayLiteralExpression(dependencyMap))
+        )
           throw Error("Review the Metro refresh serialization");
+        // Metro uses null for an empty development map and for unresolved slots.
+        // Keep the factory's positions intact and omit those slots from the inverse graph.
+        const dependencies = ts.isArrayLiteralExpression(dependencyMap)
+          ? dependencyMap.elements
+              .filter((item) => item.kind !== ts.SyntaxKind.NullKeyword)
+              .map(literal)
+          : [];
         const id = literal(args[1]);
         const raw = node.getText(source);
         const start = source.getLineAndCharacterOfPosition(node.getStart(source)),
@@ -382,7 +396,7 @@ export function writeMetroModules({
         return {
           id,
           ...metadata.moduleRefresh(id),
-          dependencies: args[2].elements.map(literal),
+          dependencies,
           code: args.length === 3 ? raw.replace(/\);\s*$/, ",undefined);") : raw,
           span: {
             startLine: start.line,
@@ -403,6 +417,7 @@ export function writeMetroModules({
     outfile: resolve(outfile),
     modules: definitions.length,
     entryModuleId: actualId,
+    sources: trace ? [...new Set(trace.sources)] : [],
     ...(refreshGraph ? { refreshGraph } : {}),
     ...(metafile ? { metafile } : {}),
     files: output.map((file) => ({

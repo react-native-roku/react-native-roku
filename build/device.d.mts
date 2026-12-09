@@ -1,3 +1,4 @@
+export declare function terminalText(value: string): string;
 export declare function parseActiveApp(xml: string): { id: string | null; name: string | null };
 export declare function parseMediaPlayer(xml: string): {
   state: string | null;
@@ -13,6 +14,7 @@ export declare function parseDeviceFacts(xml: string): {
   developerEnabled: string | null;
 };
 export declare function isRokuDeviceHost(host: unknown): host is string;
+export declare function isLocalRokuDeviceAddress(host: string): boolean;
 export declare function createRokuDeviceClient(options: {
   host: string;
   ecpPort?: number;

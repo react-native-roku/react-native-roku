@@ -1,9 +1,9 @@
 import { createElement, forwardRef, useRef, useImperativeHandle } from "react";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { View, type NativeElementProps } from "./primitives";
+import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import type { NativeStyle } from "./styleSheet";
 
-export interface KeyboardAvoidingViewProps extends NativeElementProps {
+export interface KeyboardAvoidingViewProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly behavior?: "height" | "position" | "padding";
   readonly contentContainerStyle?: NativeStyle;
   readonly keyboardVerticalOffset?: number;

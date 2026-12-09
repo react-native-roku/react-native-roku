@@ -159,7 +159,7 @@ const driver = {
 let results,
   passed = false;
 try {
-  const application = pathToFileURL(resolve(".roku/src/generated/application.mjs"));
+  const application = pathToFileURL(resolve(".roku/development/src/generated/application.mjs"));
   const { mountApplication } = await import(application.href);
   app = mountApplication({
     scene,

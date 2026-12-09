@@ -207,6 +207,7 @@ export class DirectScene {
       ? node.displayTextMetrics
       : (node.displayTextMetrics = Object.assign(displayText(this.fonts, density), {
           fontAsset: this.inlineMetrics().fontAsset,
+          hasFont: this.inlineMetrics().hasFont,
         }));
   }
 
@@ -217,7 +218,9 @@ export class DirectScene {
     return (this.runMetrics ??= {
       prepare: this.fonts.prepare,
       metrics: this.text.metrics.bind(this.text),
+      displayScale: this.display?.density ?? source.displayScale,
       fontSize: this.display?.fontSize ?? source.fontSize?.bind(source),
+      hasFont: source.hasFont?.bind(source),
       fontAsset(style) {
         try {
           const uri = source.fontAsset?.(style);
@@ -259,12 +262,12 @@ export class DirectScene {
       }
     });
   }
-  private coveredScreens = 0;
+  coveredScreens = 0;
   private coverEpoch = 0;
   private coverChanged = false;
   private crossing?: Set<Element>;
 
-  private boundary(node?: Element): Element | undefined {
+  boundary(node?: Element): Element | undefined {
     for (let at = node; at; at = at.parent ?? at.nativeParent) if (at.covered) return at;
   }
   underCover(node: Element) {
@@ -285,6 +288,11 @@ export class DirectScene {
     return true;
   }
   private resume(screen: Element) {
+    if (screen.collectionWakeups) {
+      const wakeups = screen.collectionWakeups;
+      screen.collectionWakeups = undefined;
+      for (const wake of wakeups) wake();
+    }
     const held = screen.heldNodes;
     screen.heldNodes = undefined;
     if (held)
@@ -421,6 +429,27 @@ export class DirectScene {
     while (!at.attached && at.parent) at = at.parent;
     if (at.labelView) this.mark(at, TEXT | FIELDS);
   }
+  private repaintSymbolLabels(parent: Element, symbol: Element) {
+    // SymbolView can fill a fixed-size box after the adjacent label commits.
+    for (const row of [parent, parent.parent]) {
+      const style = row?.props.layout?.style;
+      if (
+        !row ||
+        style?.flexDirection !== "row" ||
+        style.alignItems !== "center" ||
+        style.justifyContent !== "center"
+      )
+        continue;
+      for (const label of row.children)
+        if (
+          label.kind === "element" &&
+          label.type === "label" &&
+          label !== symbol &&
+          typeof label.style.lineHeight === "number"
+        )
+          this.mark(label, FIELDS);
+    }
+  }
   insert(parent: Element, child: Child, before?: Child) {
     if (child === before) return;
     const oldScreen =
@@ -434,6 +463,13 @@ export class DirectScene {
     if (at < 0) parent.children.push(child);
     else parent.children.splice(at, 0, child);
     child.parent = parent;
+    if (
+      child.kind === "element" &&
+      child.type === "label" &&
+      typeof child.props.layout?.style?.fontFamily === "string" &&
+      child.props.layout.style.fontFamily.startsWith("MaterialSymbols_")
+    )
+      this.repaintSymbolLabels(parent, child);
     if (movedScroll && child.kind === "element") reparentScrolls(child);
     if (child.kind === "element" && child.attached) {
       (this.crossing ??= new Set()).add(child);
@@ -466,6 +502,13 @@ export class DirectScene {
     if (index < 0) return;
     parent.children.splice(index, 1);
     child.parent = undefined;
+    if (
+      child.kind === "element" &&
+      child.type === "label" &&
+      typeof child.props.layout?.style?.fontFamily === "string" &&
+      child.props.layout.style.fontFamily.startsWith("MaterialSymbols_")
+    )
+      this.repaintSymbolLabels(parent, child);
     if (child.kind === "element" && child.attached) this.removed.push(child);
     if (parent.labelView || !parent.attached) this.ownerOfText(parent);
     else
@@ -479,7 +522,7 @@ export class DirectScene {
   }
   textChanged(parent?: Element) {
     if (!parent) return;
-    if (this.raw && !parent.labelView) this.mark(parent, ORDER);
+    if (!parent.labelView && (this.raw || parent.attached)) this.mark(parent, ORDER);
     else this.ownerOfText(parent);
   }
   update(node: Element, props: SceneElementProps) {
@@ -758,6 +801,7 @@ export class DirectScene {
       node.heldRemovals = undefined;
     }
     node.heldNodes = undefined;
+    node.collectionWakeups = undefined;
     if (node.overrides) {
       node.overrides = undefined;
       this.overridden?.delete(node);
@@ -858,11 +902,10 @@ export class DirectScene {
         if (node.displayTextNodes) updateDisplayTextTransform(node);
         if (node.layout) {
           const scroll = node.scrollByYoga && node.props.layout?.scrollTranslation;
+          const style = node.hidden ? { ...node.style, display: "none" as const } : node.style;
           this.layout.updateStyle(
             node.layout,
-            scroll && (scroll[0] || scroll[1])
-              ? baselineScrollStyle(node.style, scroll)
-              : node.style,
+            scroll && (scroll[0] || scroll[1]) ? baselineScrollStyle(style, scroll) : style,
           );
         }
       }
@@ -881,7 +924,7 @@ export class DirectScene {
         } else if (node.flags & TEXT && !node.layout.fixedSize) {
           // A fixed Label keeps its Yoga box when the text changes. Fields
           // measure the new text against that box in this same commit.
-          this.layout.markTextDirty(node.layout);
+          this.layout.markTextDirty(node.layout, !node.richText);
         }
       }
       if (node.flags & ORDER) this.structure(node);
@@ -992,6 +1035,7 @@ export class DirectScene {
     // Releasing a held press can run user code and synchronously render again.
     // The new commit must begin with empty work lists and the current placements.
     afterPublication?.();
+    this.options.textRaster?.resumeQueued?.();
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       performanceTrace(this.port).checkpoint("commit");
   }
@@ -1053,10 +1097,12 @@ export class DirectScene {
       if (node.maskPaint) repaint?.move(node, parent);
       node.nativeParent = parent;
     }
-    for (const parent of this.dirty)
-      parent.pendingOrder?.forEach((node, i) => {
-        node.nativeIndex = i;
-      });
+    for (const parent of this.dirty) {
+      const order = parent.pendingOrder;
+      if (order) {
+        for (let i = 0; i < order.length; i++) order[i].nativeIndex = i;
+      }
+    }
     this.beforeRemoval?.();
     while (this.stopping?.length) {
       const node = this.stopping[this.stopping.length - 1];

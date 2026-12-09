@@ -100,9 +100,10 @@ export class PortableAbortSignal {
     signal.abort(reason);
     return signal;
   }
-  static timeout(milliseconds: number) {
+  static timeout(duration: number) {
+    const milliseconds = typeof duration === "number" ? Math.trunc(duration) : NaN;
     if (!Number.isSafeInteger(milliseconds) || milliseconds < 0)
-      throw new RangeError("Abort timeout must be a nonnegative safe integer");
+      throw new RangeError("Abort timeout must be within the nonnegative safe integer range");
     const signal = new PortableAbortSignal();
     const clock = globalThis.performance;
     const now = typeof clock?.now === "function" ? clock.now.bind(clock) : Date.now;
@@ -231,18 +232,25 @@ export class PortableHeaders implements Iterable<[string, string]> {
   } // Native API requests use explicit credentials, never a browser cookie jar.
 }
 
+interface ResponseDetails {
+  readonly url: string;
+  readonly redirected: boolean;
+}
+
 export class PortableResponse {
   readonly status: number;
   readonly statusText: string;
   readonly headers: PortableHeaders;
   readonly ok: boolean;
-  readonly redirected = false;
   readonly type = "default";
   readonly body = null;
   bodyUsed = false;
-  url = "";
   private readonly data: string;
-  constructor(body: string | null = null, init: ResponseInit = {}) {
+  constructor(
+    body: string | null = null,
+    init: ResponseInit = {},
+    private readonly details?: ResponseDetails,
+  ) {
     this.status = init.status ?? 200;
     if (!Number.isInteger(this.status) || this.status < 200 || this.status > 599)
       throw new RangeError("Invalid response status");
@@ -252,6 +260,12 @@ export class PortableResponse {
     this.statusText = init.statusText ?? "";
     this.headers = new PortableHeaders(init.headers);
     this.ok = this.status >= 200 && this.status < 300;
+  }
+  get redirected(): boolean {
+    return this.details?.redirected ?? false;
+  }
+  get url(): string {
+    return this.details?.url ?? "";
   }
   async text(): Promise<string> {
     if (this.bodyUsed) throw new TypeError("Response body was already consumed");
@@ -266,13 +280,15 @@ export class PortableResponse {
   }
   clone(): PortableResponse {
     if (this.bodyUsed) throw new TypeError("Response body was already consumed");
-    const result = new PortableResponse(this.data || null, {
-      status: this.status,
-      statusText: this.statusText,
-      headers: Object.fromEntries(this.headers),
-    });
-    result.url = this.url;
-    return result;
+    return new PortableResponse(
+      this.data || null,
+      {
+        status: this.status,
+        statusText: this.statusText,
+        headers: Object.fromEntries(this.headers),
+      },
+      this.details,
+    );
   }
   static json(value: unknown, init: ResponseInit = {}) {
     const headers = new PortableHeaders(init.headers);
@@ -347,7 +363,9 @@ export interface WebResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
+  /** Final response URL, when observed by the transport. */
   readonly url?: string;
+  readonly redirected?: boolean;
 }
 export type WebRedirectMode = "follow" | "error";
 export type WebTransport = ((request: WebRequest) => Promise<WebResponse>) & {
@@ -424,18 +442,19 @@ export function createPortableFetch(transport: WebTransport) {
       if (signal?.aborted) throw abortReason(signal);
       if (
         redirect === "error" &&
-        ([301, 302, 303, 307, 308].includes(result.status) ||
+        (result.redirected === true ||
+          [301, 302, 303, 307, 308].includes(result.status) ||
           (result.url && result.url !== url.href))
       )
         throw new TypeError("A redirect is not allowed for this request");
       const response = new PortableResponse(
         [204, 205, 304].includes(result.status) ? null : result.body,
+        { status: result.status, headers: result.headers },
         {
-          status: result.status,
-          headers: result.headers,
+          url: result.url || url.href,
+          redirected: result.redirected ?? Boolean(result.url && result.url !== url.href),
         },
       );
-      response.url = result.url ?? url.href;
       return response as unknown as Response;
     } finally {
       signal?.removeEventListener("abort", cancel);

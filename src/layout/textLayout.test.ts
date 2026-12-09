@@ -232,3 +232,10 @@ describe("text layout follows React Native line breaking and truncation", () => 
     expect(truncated.record.characters).toBeLessThan(paragraph.length * 2);
   });
 });
+
+it("measures text with an explicit zero line height", () => {
+  expect(layoutText("first\nsecond", { lineHeight: 0 }, metrics, 200)).toMatchObject({
+    lines: ["first", "second"],
+    height: 0,
+  });
+});

@@ -13,6 +13,7 @@ import { expoVideoCommands, expoVideoManager } from "../media/expoAVVideo";
 import { expoAVSound } from "./expoAVSound";
 import { ExpoAudioPlayer, configureAudioMode } from "./expoAudioPlayer";
 import { degraded } from "../host/degrade";
+import { isNativeProtectionMethod } from "../host/isNativeProtectionMethod";
 import { NativeModule, SharedObject, UnavailabilityError } from "./expoModuleClasses";
 
 /**
@@ -57,6 +58,11 @@ function warnUnavailable(module: string, member: string): void {
 
 function fallbackMethod(module: string, property: string) {
   const answer = (): unknown => {
+    if (isNativeProtectionMethod(property)) {
+      const error = new UnavailabilityError(module, property);
+      if (property.endsWith("Async")) return Promise.reject(error);
+      throw error;
+    }
     warnUnavailable(module, property);
     if (/Permissions?Async$/.test(property)) return Promise.resolve(denied());
     if (/^(?:is|has|supports)[A-Z]\w*Async$/.test(property)) return Promise.resolve(false);

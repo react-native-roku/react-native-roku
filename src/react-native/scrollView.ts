@@ -11,7 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import { makeMutable, type MutableValue } from "../animation/sharedValue";
-import { ScrollViewLayer, View, type NativeElementProps } from "./primitives";
+import {
+  ScrollViewLayer,
+  View,
+  type NativeElementProps,
+  type NativeRemotePressHandlers,
+} from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusScrollGeometry";
 import type { FocusScrollSource } from "./nativeLayout";
@@ -28,7 +33,8 @@ export interface ScrollEvent {
     readonly layoutMeasurement: { width: number; height: number };
   };
 }
-export interface ScrollViewProps extends NativeElementProps, FocusScrollProps {
+export interface ScrollViewProps
+  extends NativeElementProps, NativeRemotePressHandlers, FocusScrollProps {
   readonly children?: ReactNode;
   readonly horizontal?: boolean;
   /** Accepted and ignored: there is no pull to refresh on a TV. */
@@ -86,7 +92,33 @@ export interface ScrollViewHandle extends NativeViewHandle {
   getScrollableNode(): number | null;
   flashScrollIndicators(): void;
 }
-const scrollOffsets = new WeakMap<object, { x: MutableValue<number>; y: MutableValue<number> }>();
+/** A mounted scroll view, also returned by the list ref methods. */
+export type ScrollViewInstance = ScrollViewHandle;
+const scrollOffsets = new WeakMap<
+  object,
+  {
+    x: MutableValue<number>;
+    y: MutableValue<number>;
+    onFocusScroll?: (offset: number) => void;
+    readonly readExtents: () => { viewport: number; content: number } | undefined;
+  }
+>();
+
+/** Reads the committed paging dimensions even if the scroll offset stayed fixed. */
+export function readScrollViewExtents(target: ScrollViewHandle | null) {
+  return target ? scrollOffsets.get(target)?.readExtents() : undefined;
+}
+
+/** Internal list window update for focus-driven scrolls in the current turn. */
+export function bindFocusScrollOffset(
+  target: ScrollViewHandle,
+  listener: (offset: number) => void,
+) {
+  const offsets = scrollOffsets.get(target);
+  if (!offsets) return undefined;
+  offsets.onFocusScroll = listener;
+  return offsets;
+}
 
 /** Watch the offsets the scroll owner already publishes, independent of app event callbacks. */
 export function observeScrollOffset(target: unknown, listener: (offset: number) => void) {
@@ -232,7 +264,11 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       }),
       [],
     );
-    const apply = (options: { x?: number; y?: number; animated?: boolean }, present = true) => {
+    const apply = (
+      options: { x?: number; y?: number; animated?: boolean },
+      present = true,
+      fromFocus = false,
+    ) => {
       scrolls.current++;
       // React Native scrolls to the nearest valid offset, so a negative or
       // missing number goes to the start. Offsets past the end are clamped below.
@@ -273,6 +309,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             const layers = scrollLayers.current(nextX, nextY);
             if (layers) host.presentScroll(layers);
           }
+          RNR_DIRECT: if (fromFocus && outer.current)
+            scrollOffsets
+              .get(outer.current)
+              ?.onFocusScroll?.(latest.current.horizontal ? nextX : nextY);
           x.value = nextX;
           y.value = nextY;
         }
@@ -306,7 +346,16 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           host.runSync(flash);
         },
       });
-      scrollOffsets.set(handle, { x, y });
+      scrollOffsets.set(handle, {
+        x,
+        y,
+        readExtents: () => {
+          const axis = latest.current.horizontal ? "width" : "height";
+          const frame = viewport.current;
+          const extent = content.current;
+          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
+        },
+      });
       return handle;
     }, [host]);
     useLayoutEffect(() => {
@@ -400,7 +449,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             const range = Math.max(0, extent[dimension] - frame[dimension]);
             if (Math.min(next, range) !== current) {
               if (next > range) host.forgetScroll?.(layerID);
-              apply({ [horizontal ? "x" : "y"]: next });
+              apply({ [horizontal ? "x" : "y"]: next }, true, true);
             } else if (next > range) host.restoreScroll?.(layerID);
             return;
           }
@@ -428,7 +477,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             latest.current,
           ),
         );
-        if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) });
+        if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) }, true, true);
       });
     };
     revealing.current = reveal;

@@ -1,13 +1,14 @@
 # Stable release checklist
 
-The 0.86 line targets React Native 0.86.2 and react-native-tvos 0.86.2-0.
-The first prepared candidate is `0.86.0-rc.1`. A candidate requires a clean
+The 0.88 line is reviewed against React Native 0.88.1 and react-native-tvos
+0.88.1-0. Its first local candidate is `0.88.0-rc.1`. A candidate requires a clean
 source archive, a passing full check and a reviewed qualification manifest.
 Stable promotion also requires the release's own device evidence.
 Publication requires the owner's approval.
 
 Use `pnpm release:check` to inspect the intended tags. A prerelease uses
-`next` and `rn-0.86`. A stable preparation uses `rn-0.86` by default.
+`next` and its line tag. Stable 0.88 preparation uses `rn-0.88` by default.
+The 0.86 line uses `rn-0.86`.
 The owner can select `pnpm release:stable <version> --latest` for the
 recommended stable line once its device evidence is accepted.
 

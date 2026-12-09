@@ -1,11 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createConnection } from "node:net";
+import { createConnection, isIPv4 } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import { isRokuDiagnosticError } from "./identity.mjs";
 export { parseRokuHostDiagnostics } from "./identity.mjs";
 const xmlText = (xml, name) =>
   new RegExp(`<${name}(?:\\s[^>]*)?>([^<]*)</${name}>`, "i").exec(xml)?.[1]?.trim() ?? null;
 const attribute = (text, name) => new RegExp(`\\b${name}="([^"]*)"`, "i").exec(text)?.[1] ?? null;
+/** Remove control characters before printing a device label or console line. */
+export function terminalText(value) {
+  return String(value)
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+}
 export function parseActiveApp(xml) {
   const element = /<app\b[^>]*>([^<]*)<\/app>/.exec(xml);
   return element
@@ -40,6 +46,18 @@ export const isRokuDeviceHost = (host) =>
   typeof host === "string" &&
   /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?)$/.test(host) &&
   !host.includes("..");
+/** Device addresses that a project or discovery can select without explicit user input. */
+export function isLocalRokuDeviceAddress(host) {
+  if (!isIPv4(host)) return false;
+  const [a, b] = host.split(".").map(Number);
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  );
+}
 /** True for a request that failed because the device closed the connection. */
 function closedConnection(error) {
   const cause = error?.cause;

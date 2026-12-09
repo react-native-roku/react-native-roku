@@ -1,7 +1,7 @@
 import { degraded } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { createElement, useLayoutEffect, type Ref } from "react";
-import { View, type NativeElementProps } from "./primitives";
+import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from "../animation/reanimated";
 import { styleComponent } from "./styleInterop";
-export interface ActivityIndicatorProps extends NativeElementProps {
+export interface ActivityIndicatorProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly ref?: Ref<NativeViewHandle>;
   readonly animating?: boolean;
   readonly hidesWhenStopped?: boolean;

@@ -290,3 +290,72 @@ it("keeps duplicate native IDs distinct across authored suffixes and sibling mov
     f.dispose();
   }
 });
+
+it.each(["disabled", "focusable"] as const)(
+  "does not reassert preferred focus when %s changes after focus moved",
+  async (gate) => {
+    const f = fixture(false);
+    const render = async (eligible: boolean, preferred = true) => {
+      f.root.render(
+        h(
+          View,
+          null,
+          h(Pressable, {
+            nativeID: "preferred",
+            hasTVPreferredFocus: preferred,
+            ...(gate === "disabled" ? { disabled: !eligible } : { focusable: eligible }),
+            style: { width: 100, height: 40 },
+          }),
+          h(Pressable, { nativeID: "other", style: { width: 100, height: 40 } }),
+        ),
+      );
+      await f.root.whenCommitted();
+      f.root.flush();
+    };
+    const requested = () =>
+      f.scene.operations.some(
+        (op) =>
+          op.field === "gainFocus" &&
+          op.value === true &&
+          f.scene.nodes.get(op.node)?.fields.id === "preferred",
+      );
+    try {
+      await render(true);
+      expect(requested()).toBe(true);
+      f.input.observeFocus("preferred", true);
+      f.input.observeFocus("other", true);
+      await f.root.whenCommitted();
+      f.scene.operations.length = 0;
+      await render(false);
+      await render(true);
+      expect(requested()).toBe(false);
+      await render(true, false);
+      await render(true, true);
+      expect(requested()).toBe(true);
+    } finally {
+      f.dispose();
+    }
+  },
+);
+
+it("resets focused and pressed presentation when a Pressable changes nativeID", async () => {
+  const f = fixture(false);
+  const content = ({ focused, pressed }: { focused: boolean; pressed: boolean }) =>
+    h(Text, { nativeID: "indicator" }, `${focused}/${pressed}`);
+  const render = (nativeID: string) => f.root.render(h(Pressable, { nativeID, children: content }));
+  try {
+    render("one");
+    await f.root.whenCommitted();
+    f.input.observeFocus("one", true);
+    await f.root.whenCommitted();
+    expect(f.field("indicator", "text")).toBe("true/false");
+    render("two");
+    await f.root.whenCommitted();
+    expect(f.field("indicator", "text")).toBe("false/false");
+    f.input.observeFocus("two", true);
+    await f.root.whenCommitted();
+    expect(f.field("indicator", "text")).toBe("true/false");
+  } finally {
+    f.dispose();
+  }
+});

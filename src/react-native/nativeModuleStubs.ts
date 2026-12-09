@@ -1,3 +1,5 @@
+import { isNativeProtectionMethod } from "../host/isNativeProtectionMethod";
+import { RokuHostError } from "../scene/sceneGraph.types";
 import { warnOnce } from "./devWarning";
 
 declare const __DEV__: boolean;
@@ -17,6 +19,7 @@ declare const __DEV__: boolean;
  *   (the Expo convention) or starting with `request`, `fetch`, `authenticate`
  *   or `prompt` followed by a capital letter or nothing. Every other method
  *   returns `undefined`.
+ * - Protection methods reject (asynchronous) or throw (synchronous).
  * - Names written in CAPITAL_LETTERS are constants and read as `undefined`.
  * - Symbols, `then` and the usual interop probes (`default`, `__esModule`,
  *   `toJSON`, names starting with `_`) read as `undefined`, so a stub is never
@@ -96,7 +99,16 @@ export function nativeModuleStub(name: string): object {
     const result =
       moduleResults && Object.hasOwn(moduleResults, property) ? moduleResults[property] : undefined;
     const returnsPromise = isAsyncMethodName(property);
+    const needsProtection = isNativeProtectionMethod(property);
     made = (): unknown => {
+      if (needsProtection) {
+        const error = new RokuHostError(
+          "C03_NATIVE_PROTECTION",
+          `${name}.${property}() needs native protection that is unavailable on Roku`,
+        );
+        if (returnsPromise) return Promise.reject(error);
+        throw error;
+      }
       // The literal __DEV__ test lets a production bundle drop the message.
       if (typeof __DEV__ !== "undefined" && __DEV__ && !quietListenerMethods.has(property))
         warnOnce(

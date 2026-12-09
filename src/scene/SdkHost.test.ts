@@ -1,16 +1,21 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
+import { launchDialogRef } from "../application/AppRegistry";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   memoryMonitor: vi.fn(),
+  memoryWarning: undefined as ((level: string) => void) | undefined,
   cleanups: [] as Array<() => void>,
   textDisposed: vi.fn(),
   invalidatePreparedFonts: vi.fn(),
   rasterDisposed: vi.fn(),
   randomUUID: vi.fn(() => "fixture"),
   factsDisposed: vi.fn(),
+  factsProbed: vi.fn(),
   say: vi.fn(),
   socketsClosing: vi.fn(async () => {}),
   serviceGate: undefined as Promise<void> | undefined,
@@ -99,7 +104,11 @@ vi.mock("./SdkDeviceServices", () => ({
 }));
 vi.mock("./SdkDeviceFacts", () => ({
   SdkDeviceFacts: class {
+    constructor(_node: unknown, _onSystem: unknown, onMemory: (level: string) => void) {
+      sdk.memoryWarning = onMemory;
+    }
     probe() {
+      sdk.factsProbed();
       return sdk.factsGate ?? Promise.resolve({ timeZone: "US/Eastern" });
     }
     dispose() {
@@ -150,13 +159,14 @@ afterEach(async () => {
   sdk.launch = {};
   sdk.inputParams = null;
   sdk.deviceInfoError = undefined;
+  sdk.memoryWarning = undefined;
   sdk.suspend = undefined;
   sdk.resume = undefined;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 function boot(
-  whenCommitted: Promise<void>,
+  whenCommitted: Promise<void> | (() => Promise<void>),
   behavior: {
     mountError?: Error;
     publishSystem?: MountedRokuApplication["publishSystem"];
@@ -186,7 +196,12 @@ function boot(
   const mount = vi.fn((_context: RokuHostContext): MountedRokuApplication => {
     if (behavior.mountError) throw behavior.mountError;
     behavior.onMount?.();
-    return { whenCommitted: () => whenCommitted, remote, publishSystem, dispose };
+    return {
+      whenCommitted: typeof whenCommitted === "function" ? whenCommitted : () => whenCommitted,
+      remote,
+      publishSystem,
+      dispose,
+    };
   });
   createRokuHost({
     components: {
@@ -312,6 +327,28 @@ it("keeps an input delivered during startup ahead of a late launch response", as
   expect(state.mount.mock.calls[0][0].system.getSnapshot().initialURL).toBe("shelf://item/7");
 });
 
+it("requires device facts and registry readiness before mounting", async () => {
+  let releaseServices!: () => void;
+  sdk.serviceGate = new Promise((resolve) => {
+    releaseServices = resolve;
+  });
+  let finishFacts!: (value: { timeZone: string }) => void;
+  sdk.factsGate = new Promise((resolve) => {
+    finishFacts = resolve;
+  });
+  const state = boot(Promise.resolve());
+  const direct =
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+  expect(sdk.factsProbed).toHaveBeenCalledTimes(direct ? 1 : 0);
+  expect(state.mount).not.toHaveBeenCalled();
+  releaseServices();
+  await vi.waitFor(() => expect(sdk.factsProbed).toHaveBeenCalledOnce());
+  expect(state.mount).not.toHaveBeenCalled();
+  finishFacts({ timeZone: "America/New_York" });
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(state.mount.mock.calls[0][0].system.getSnapshot().timeZone).toBe("America/New_York");
+});
+
 it.each([
   [{ width: 1920, height: 1080 }, 1],
   [{ width: 1280, height: 720 }, 2 / 3],
@@ -375,9 +412,45 @@ it("signals AppLaunchComplete once the first commit is done, unless the app opts
   sdk.mounts.length = 0;
   sdk.cleanups.length = 0;
   beacon.signal.mockClear();
-  const manual = boot(Promise.resolve(), { launchCompleteBeacon: false });
+  const manual = boot(Promise.resolve(), {
+    launchCompleteBeacon: false,
+    onMount: () => expect(launchDialogRef()).toBeUndefined(),
+  });
   await vi.waitFor(() => expect(manual.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
+});
+
+it("brackets a startup dialog by native commits and leaves later profile switches alone", async () => {
+  let commitFirst!: () => void, commitHome!: () => void;
+  const first = new Promise<void>((resolve) => {
+    commitFirst = resolve;
+  });
+  const home = new Promise<void>((resolve) => {
+    commitHome = resolve;
+  });
+  const whenCommitted = vi.fn(() => first);
+  let dismiss: (() => void) | undefined;
+  const state = boot(whenCommitted, { onMount: () => (dismiss = launchDialogRef()?.({})) });
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledOnce());
+  expect(beacon.signal).not.toHaveBeenCalled();
+  commitFirst();
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  whenCommitted.mockReturnValue(home);
+  dismiss?.();
+  dismiss?.();
+  await vi.waitFor(() => expect(whenCommitted).toHaveBeenCalledTimes(2));
+  expect(beacon.signal.mock.calls).toEqual([["AppDialogInitiate"]]);
+  commitHome();
+  await vi.waitFor(() =>
+    expect(beacon.signal.mock.calls).toEqual([
+      ["AppDialogInitiate"],
+      ["AppDialogComplete"],
+      ["AppLaunchComplete"],
+    ]),
+  );
+  expect(launchDialogRef()).toBeUndefined();
+  expect(state.error).not.toHaveBeenCalled();
 });
 
 it("keeps the SDK host running when Audio Guide cannot speak", async () => {
@@ -408,6 +481,43 @@ it("keeps the SDK host running when Audio Guide cannot speak", async () => {
     resetDegradedForTests();
   }
   expect(state.error).not.toHaveBeenCalled();
+});
+
+it("formats locale dates and times when firmware supplies unimplemented Date methods", async () => {
+  const stub = () => "dateFormat not implemented";
+  const native = Intl.DateTimeFormat;
+  const dateString = vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(stub);
+  const timeString = vi.spyOn(Date.prototype, "toLocaleTimeString").mockImplementation(stub);
+  const combined = vi.spyOn(Date.prototype, "toLocaleString").mockImplementation(stub);
+  try {
+    const state = boot(Promise.resolve());
+    await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+    const guideDate = new Date("2026-12-08T15:05:06Z");
+    expect(
+      guideDate.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }),
+    ).toBe("Dec 8");
+    expect(guideDate.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })).toBe(
+      "Tuesday",
+    );
+    expect(
+      guideDate.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }),
+    ).toMatch(/^3:05\sPM$/);
+    expect(guideDate.toLocaleString("en-US", { year: "numeric", timeZone: "UTC" })).toBe("2026");
+    expect(new Date(NaN).toLocaleDateString()).toBe("Invalid Date");
+    expect(Intl.DateTimeFormat).toBe(native);
+    sdk.cleanups[0]();
+    await vi.waitFor(() =>
+      expect(guideDate.toLocaleDateString()).toBe("dateFormat not implemented"),
+    );
+  } finally {
+    dateString.mockRestore();
+    timeString.mockRestore();
+    combined.mockRestore();
+  }
 });
 it("holds AppLaunchComplete while the app keeps its splash screen, until it hides it", async () => {
   // An Expo app calls preventAutoHideAsync while its modules load, then
@@ -863,4 +973,99 @@ it("reports a rejecting memory observer without retiring the ready host", async 
     expect.objectContaining({ availableKb: 2048, usagePercent: 42 }),
   );
   expect(state.dispose).not.toHaveBeenCalled();
+});
+
+it("collects after memory warning listeners and limits requests to one per 30 seconds", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const calls: string[] = [];
+  state.mount.mock.calls[0][0].system.subscribe((event) => {
+    if (event.type === "memoryWarning") calls.push("listener");
+  });
+  vi.stubGlobal("gc", () => calls.push("collect"));
+  const warning = sdk.memoryWarning!;
+  vi.useFakeTimers();
+  try {
+    warning("normal");
+    warning("warning");
+    warning("critical");
+    expect(calls).toEqual(["listener", "listener"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toEqual(["listener", "listener", "collect"]);
+    await vi.advanceTimersByTimeAsync(29_998);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.slice(3)).toEqual(["listener"]);
+    await vi.advanceTimersByTimeAsync(1);
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.slice(4)).toEqual(["listener", "collect"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps publishing warnings if the collection hook is missing or throws", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const listener = vi.fn();
+  state.mount.mock.calls[0][0].system.subscribe(listener);
+  vi.stubGlobal("gc", undefined);
+  const warning = sdk.memoryWarning!;
+  vi.useFakeTimers();
+  try {
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(1);
+    const gc = vi.fn(() => {
+      throw Error("collection unavailable");
+    });
+    vi.stubGlobal("gc", gc);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    warning("critical");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gc).toHaveBeenCalledOnce();
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(state.error).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("waits for a held key and video startup before collecting and cancels work on disposal", async () => {
+  const state = boot(Promise.resolve());
+  await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
+  const scene = state.mount.mock.calls[0][0].scene;
+  const video = scene.create("video");
+  scene.subscribe(video, "state", () => {});
+  const onVideoState = sdk.setProperty.mock.calls.find(([, name]) => name === "onState")![2];
+  const key = sdk.keyHandlers[0].onKeyEvent;
+  const warning = sdk.memoryWarning!;
+  const gc = vi.fn();
+  vi.stubGlobal("gc", gc);
+  vi.useFakeTimers();
+  try {
+    scene.set(video, "control", "play");
+    key({ key: "OK", press: true });
+    warning("warning");
+    await vi.advanceTimersByTimeAsync(100);
+    onVideoState("buffering");
+    key({ key: "OK", press: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).not.toHaveBeenCalled();
+    onVideoState("playing");
+    key({ key: "right", press: true });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).not.toHaveBeenCalled();
+    key({ key: "right", press: false });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(30_000);
+    warning("warning");
+    sdk.cleanups[0]();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gc).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

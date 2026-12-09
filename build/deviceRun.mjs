@@ -1,16 +1,22 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { existsSync, readFileSync } from "node:fs";
-import { createConnection } from "node:net";
+import { createConnection, isIP } from "node:net";
+import { StringDecoder } from "node:string_decoder";
+import { fileURLToPath } from "node:url";
 import { relative } from "node:path";
 import { rokuBuildProfile } from "./environment.mjs";
 import {
   createRokuDeviceClient,
+  isLocalRokuDeviceAddress,
   isRokuDeviceHost,
   parseActiveApp,
   parseDeviceFacts,
+  terminalText,
 } from "./device.mjs";
 import { RokuUserError } from "./errors.mjs";
-import { buildRokuProject, readRokuConfig, rokuConfigWarnings, rokuZipPath } from "./project.mjs";
+import { readRokuConfig, rokuConfigWarnings, rokuZipPath } from "./project.mjs";
 
 import { runUsage } from "./runUsage.mjs";
 export { runUsage };
@@ -146,21 +152,23 @@ function openConsole(host, port, { connectMs = 2000 } = {}) {
     });
   });
   socket.on("error", () => {});
+  const decoder = new StringDecoder("utf8");
+  function emit(line) {
+    const text = terminalText(line);
+    lines.push(text);
+    for (const listener of listeners) listener(text + "\n");
+  }
   socket.on("data", (chunk) => {
-    for (const listener of listeners) listener(chunk);
-    buffer += chunk.toString("utf8");
+    buffer += decoder.write(chunk);
     let index;
     while ((index = buffer.indexOf("\n")) >= 0) {
-      lines.push(
-        buffer
-          .slice(0, index)
-          .replace(/\r$/, "")
-          .replace(/\x1b\[[0-9;]*m/g, ""),
-      );
+      emit(buffer.slice(0, index));
       buffer = buffer.slice(index + 1);
     }
   });
   socket.on("close", () => {
+    buffer += decoder.end();
+    if (buffer) emit(buffer);
     closed = true;
     onClose();
   });
@@ -202,6 +210,21 @@ function openConsole(host, port, { connectMs = 2000 } = {}) {
   };
 }
 
+/** Build plugins run in a process that never receives the installer password. */
+function buildForDevice(root, { profile, env }) {
+  const cli = fileURLToPath(new URL("../bin/react-native-roku.mjs", import.meta.url));
+  const child = spawnSync(process.execPath, [cli, "build", `--profile=${profile}`], {
+    cwd: root,
+    env: { ...env, ROKU_JSON: "1" },
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  if (child.error) throw child.error;
+  if (child.status !== 0)
+    throw new RokuUserError(`Roku build exited ${child.status ?? child.signal}.`);
+  return JSON.parse(child.stdout.trim());
+}
+
 /**
  * Build, sideload, launch and confirm the app on a Roku, then optionally stream
  * its console. Prints progress (sentences when `human`, one JSON object
@@ -216,7 +239,7 @@ export async function runRokuDeviceCommand(
     stdout = process.stdout,
     stderr = process.stderr,
     signal,
-    build = buildRokuProject,
+    build = buildForDevice,
     transport = {},
     timing = {},
     discover,
@@ -229,7 +252,7 @@ export async function runRokuDeviceCommand(
   };
   for (const warning of rokuConfigWarnings(root)) stderr.write(`Warning: ${warning}\n`);
   const config = readRokuConfig(root);
-  const source = options.device
+  let source = options.device
     ? "--device"
     : env.ROKU_HOST
       ? "ROKU_HOST"
@@ -237,14 +260,14 @@ export async function runRokuDeviceCommand(
         ? "device.host in roku.config.json"
         : undefined;
   let host = options.device || env.ROKU_HOST || config.device?.host;
+  let discovered;
   // In a terminal, a single Roku in developer mode on the network needs no address.
   if (!host && human && discover) {
     const found = (await discover()).filter((device) => device.developer);
     if (found.length === 1) {
-      host = found[0].host;
-      say(
-        `Using the Roku at ${host} (${found[0].name ?? "found on this network"}); pass --device to choose another.`,
-      );
+      [discovered] = found;
+      host = discovered.host;
+      source = "network discovery";
     } else if (found.length > 1)
       throw new RokuUserError(
         `${found.length} Rokus in developer mode are on this network (${found.map((device) => device.host).join(", ")}). Pass --device <ip> to choose one.`,
@@ -257,6 +280,22 @@ export async function runRokuDeviceCommand(
   if (!isRokuDeviceHost(host))
     throw new RokuUserError(
       `${source} is "${host}", which is not a device address. Use the Roku's IPv4 address or hostname without a URL, credentials, path or port.`,
+    );
+  if (source === "device.host in roku.config.json" || discovered) {
+    const addresses = isIP(host)
+      ? [{ address: host }]
+      : await lookup(host, { family: 4, all: true }).catch(() => []);
+    const local = addresses.find(({ address }) => isLocalRokuDeviceAddress(address));
+    if (!local)
+      throw new RokuUserError(
+        `${source} must select a private or link-local Roku address or a loopback relay. Pass --device <address> or set ROKU_HOST to select an address explicitly.`,
+      );
+    // Use the checked address for the subsequent connection, without resolving it again.
+    host = local.address;
+  }
+  if (discovered)
+    say(
+      `Using the Roku at ${host} (${terminalText(discovered.name ?? "found on this network")}); pass --device to choose another.`,
     );
   const password = env.ROKU_DEV_PASSWORD;
   if (!password)
@@ -292,7 +331,10 @@ export async function runRokuDeviceCommand(
 
   let zip = zipPath;
   if (options.build) {
+    const buildEnv = { ...process.env, ...env };
+    delete buildEnv.ROKU_DEV_PASSWORD;
     const built = await build(root, {
+      env: buildEnv,
       profile: options.profile,
       sdkOutput: human ? "inherit" : "stderr",
     });

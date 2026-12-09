@@ -1,4 +1,4 @@
-import { noteLayoutAnimation } from "./layoutAnimationNote";
+import { keyframeCompletions, noteLayoutAnimation } from "./layoutAnimationNote";
 
 /**
  * Reanimated's layout animation builders: `entering={FadeIn.duration(300)}`,
@@ -118,7 +118,8 @@ export class Keyframe {
   reduceMotion(..._args: unknown[]): this {
     return this;
   }
-  withCallback(..._args: unknown[]): this {
+  withCallback(callback: (finished: boolean) => void): this {
+    if (typeof callback === "function") keyframeCompletions.set(this, callback);
     return this;
   }
   withInitialValues(..._args: unknown[]): this {

@@ -2,9 +2,86 @@
 
 ## Unreleased
 
-## [0.86.0] - 2026-12-07
+## [0.88.1] - 2026-12-08
+
+The first published 0.88 release corrects the documentation and adds npm
+keywords. It ships the application code from the unpublished `v0.88.0` tag.
+
+- Start new Roku projects with black text on white, including when adding Roku
+  to an existing app. Existing Roku projects keep their colors until they set
+  `colorDefaults`.
+
+- Request one garbage collection after a Roku memory warning.
+
+- Format English locale dates and times on Roku firmware with Date stubs. The
+  host uses the device time zone or UTC and leaves the full English Intl
+  time-zone data opt-in.
+
+- Reduce Direct Yoga work on contained shelves, baseline rows and default
+  edges.
+
+- Resolve Expo Router links and display configured stack titles.
+
+- The tested Expo SDK 58 starter uses React Native 0.88.1 and Expo Router.
+
+- Avoid loading the full native module registry when an app only uses event APIs.
+
+- Report startup dialog open and close events for Roku's launch measurement.
+
+- Add AsyncStorage key listing, clearing and JSON merging. Clearing affects only AsyncStorage values.
 
 - Show empty list content while FlatList data or SectionList sections are loading.
+
+- Encrypt MMKV values synchronously with app-supplied keys and keep legacy values readable.
+
+- Use reported Roku facts for emulator and sideload detection. Reject unknown integrity checks.
+
+- Refuse protection methods from missing native modules and Nitro objects.
+
+- Keep fetch response getters readable when firmware omits redirect details.
+
+- Preserve forward playback for delayed reverse repeats of composed animations and ignore auto logical padding.
+
+- Keep the TextInput keyboard usable with zero or oversized text limits.
+
+- Use the renderer’s React 19.3.0 when an app resolves an incompatible React
+  version, with the same warning during the build and in `doctor`. Set
+  `"rendererReact": false` to keep the app’s version.
+
+- Draw the welcome screen’s lightbulb using a monochrome outline in the
+  packaged Inter faces.
+
+## [0.88.0-rc.1] - 2026-12-07
+
+- Review the React Native 0.88.1 and react-native-tvos 0.88.1-0 API surface and
+  ship a separate compatibility ledger for the 0.88 line.
+- Follow observed system appearance and accept a fallback color in
+  `PlatformColor`. Report host focus and remote events where Roku supplies
+  the corresponding observation.
+- Use a packaged static font face for `Text` and `TextInput`. Roku ignores
+  `fontVariationSettings`.
+
+- Use the direct commit engine by default. Set `RNR_ENGINE=planned` or `"engine": "planned"` in `roku.config.json` to use the deprecated planned engine for one release. It will be removed in the next release. The legacy `direct-commit` experiment has no effect.
+
+## [0.86.1]
+
+- Keep the next FlatList row ready in the same update as a remote focus move.
+  Reuse measured text during layout when its width stays the same.
+- Give visible text priority when a screen opens. Prepare cached masks before
+  revealing a covered screen, and keep the fallback Label visible while the
+  native Poster loads.
+- Reduce renderer work when a directional key is released, and start with a
+  smaller Yoga memory arena.
+- In 50 Streaming Stick cold launches on development snapshot `e52d1566`,
+  median time to ready was 4,811 ms (4,746–5,130 ms), compared with 5,031 ms
+  (4,966–5,132 ms) on `0.86.0-rc.6`. Neither run recorded a hang.
+- Let Yoga try a second free memory region when an allocation does not fit.
+  On the Streaming Stick, picker memory growth fell from +6.51 MiB per 100
+  returns on `0.86.0-rc.6` to +0.60 MiB per 100 returns with the fix. The
+  fixed build completed 300 returns with zero C04 errors.
+
+## [0.86.0] - 2026-12-07
+
 - The direct commit engine is now the default for Roku builds. It passed all 59
   renderer parity checks.
 - The planned engine is deprecated. Set `RNR_ENGINE=planned` or set
@@ -52,6 +129,9 @@
 - Earlier candidates from `0.86.0-rc.1` through `0.86.0-rc.4` were never published.
 - `0.86.0-rc.5` was tagged but never published.
 - Let apps opt into native Labels for tracked and shadowed text with `text.fidelity` in `roku.config.json`. Native text uses packaged italic and variant faces and supports per-face bitmap preservation with `text.exactFaces`.
+
+- Ship the English number and date formatters with the Roku runtime. The first CLI
+  install skips the full FormatJS locale distributions.
 
 ## [0.86.0-rc.4] - 2026-12-03
 
@@ -143,8 +223,8 @@
 Versions now follow React Native minors: `0.86.x` supports React Native 0.86
 (and react-native-tvos 0.86), and each React Native minor gets its own release
 line. The patch number is react-native-roku's own counter within the line.
-`0.86.0-rc.1` publishes under the npm dist-tags `next` and `rn-0.86`; an
-application that wants to stay on React Native 0.86 depends on `~0.86.0`. This
+`0.86.0-rc.1` was prepared for the npm dist-tags `next` and `rn-0.86` and was
+never published. An application that stays on React Native 0.86 depends on `~0.86.0`. This
 version replaces `1.0.0-rc.5`, the last published candidate: no `1.0.0-rc.6` to
 `1.0.0-rc.9` was ever published, and the `1.0.0-rc.*` versions will be
 deprecated once this one is published. See [versioning](docs/versioning.md).

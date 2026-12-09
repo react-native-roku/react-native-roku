@@ -317,7 +317,13 @@ function computeLayout(
       (_match, space: string, character: string) => space + character.toUpperCase(),
     );
   const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : metrics.lineHeight;
-  if (!(lineHeight > 0) || !Number.isFinite(lineHeight) || maxWidth < 0 || Number.isNaN(maxWidth))
+  if (
+    lineHeight < 0 ||
+    (lineHeight === 0 && style.lineHeight !== 0) ||
+    !Number.isFinite(lineHeight) ||
+    maxWidth < 0 ||
+    Number.isNaN(maxWidth)
+  )
     throw new RokuHostError("C04_TEXT_METRICS", "Text requires valid width and line height");
   const fits: Fits = (width) => fitsMeasuredWidth(width, maxWidth);
   const finite = Number.isFinite(maxWidth);

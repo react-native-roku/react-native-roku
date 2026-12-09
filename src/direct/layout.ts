@@ -1,17 +1,27 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
-import Yoga, { setMeasureFunc, type YogaNode } from "../layout/yoga";
+import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
+import Yoga, { setMeasureFunc, yogaMemory, yogaNodeAddress, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
 
 type Measure = (width?: number, height?: number) => { width: number; height: number };
+type TextCheck = { width: number; result: ReturnType<Measure> };
 
 const empty: LayoutStyle = Object.freeze({});
+// The FlatList wrapper's internal marker is invisible to style setters.
+const horizontalCellMarker = Symbol.for("react-native-roku.horizontalCollectionCell");
+type CellStyle = LayoutStyle & { [horizontalCellMarker]?: true };
+
+// The cache only adds this field to nodes it indexes.
+export interface LayoutNode {
+  knownCellPointer?: number;
+}
 
 export class LayoutNode {
   parent?: LayoutNode;
   readonly children: LayoutNode[] = [];
-  style = empty;
+  style: CellStyle = empty;
   readonly appliedStyle: Record<string, unknown> = Object.create(null);
   rect?: LayoutRect;
   logicalRect?: LayoutRect;
@@ -26,6 +36,7 @@ export class LayoutNode {
   percentage = false;
   percentageChildren = 0;
   measure?: Measure;
+  measuredConstraint?: { width?: number; height: number };
   // Yoga 2 does not key every cached size by the owner size it used (percent
   // values, flex basis and margins on measured nodes). Index only the paths
   // to those nodes so a change can invalidate the affected formatting scope.
@@ -61,10 +72,10 @@ function hasSensitiveLayout(node: LayoutNode) {
 
 function indexSensitiveChild(parent: LayoutNode | undefined, child: LayoutNode, add: boolean) {
   while (parent) {
-    const before = hasSensitiveLayout(parent);
+    const before = parent.sensitive || !!parent.sensitiveChildren?.size;
     if (add) (parent.sensitiveChildren ??= new Set()).add(child);
     else parent.sensitiveChildren?.delete(child);
-    if (hasSensitiveLayout(parent) === before) break;
+    if ((parent.sensitive || !!parent.sensitiveChildren?.size) === before) break;
     child = parent;
     parent = parent.parent;
   }
@@ -103,13 +114,81 @@ function fixesSize(style: LayoutStyle) {
     style.flexGrow ||
     style.flexShrink ||
     style.flexBasis != null ||
-    style.aspectRatio != null
+    (style.aspectRatio != null && style.aspectRatio !== "auto")
   )
     return false;
   for (const key in style) {
     if (typeof style[key] === "string" && (style[key] as string).endsWith("%")) return false;
   }
   return true;
+}
+
+/** A fixed-height child of a nonwrapping column can get a definite width from
+ * stretch all the way down from the viewport. Work inside that box cannot
+ * change the available space above it. */
+function keepsStretchedSize(node: LayoutNode, root: LayoutNode) {
+  const style = node.appliedStyle;
+  if (
+    !node.rect ||
+    typeof style.height !== "number" ||
+    style.height < 0 ||
+    style.minHeight != null ||
+    style.maxHeight != null ||
+    style.flex ||
+    style.flexGrow ||
+    style.flexShrink ||
+    style.flexBasis != null
+  )
+    return false;
+  for (let child = node; child !== root;) {
+    const parent = child.parent;
+    if (!parent) return false;
+    const owner = parent.appliedStyle;
+    const own = child.appliedStyle;
+    const alignment = own.alignSelf ?? "auto";
+    if (
+      child.hidden ||
+      child.percentage ||
+      own.position === "absolute" ||
+      own.aspectRatio != null ||
+      own.minWidth != null ||
+      own.maxWidth != null ||
+      (own.width != null && own.width !== "auto") ||
+      (owner.flexDirection !== undefined && owner.flexDirection !== "column") ||
+      (owner.flexWrap !== undefined && owner.flexWrap !== "nowrap") ||
+      (alignment === "auto" ? (owner.alignItems ?? "stretch") : alignment) !== "stretch"
+    )
+      return false;
+    for (const key in own) if (key.startsWith("margin") && own[key] === "auto") return false;
+    child = parent;
+  }
+  return true;
+}
+
+const fixedCellItemFields = new Set([
+  "width",
+  "height",
+  "marginLeft",
+  "marginTop",
+  "marginRight",
+  "marginBottom",
+]);
+
+const defaultEdges = yogaMemory.rnrDefaultEdges;
+const defaultMargin = 1;
+const defaultPadding = 2;
+const defaultBorder = 4;
+const allEdgesDefault = defaultMargin | defaultPadding | defaultBorder;
+
+function defaultEdgeGroups(applied: Record<string, unknown>) {
+  let groups = allEdgesDefault;
+  for (const key in applied) {
+    if (applied[key] == null) continue;
+    if (key.startsWith("margin")) groups &= ~defaultMargin;
+    else if (key.startsWith("padding")) groups &= ~defaultPadding;
+    else if (key.startsWith("border")) groups &= ~defaultBorder;
+  }
+  return groups;
 }
 
 /** The host owns node lifetime. Insert/remove affect Yoga immediately, readback
@@ -119,6 +198,9 @@ export class DirectLayout {
   readonly root: LayoutNode;
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
+  private pendingCellSizes?: Set<LayoutNode>;
+  private textChecks?: Set<LayoutNode>;
+  private checkedMeasures?: Map<LayoutNode, TextCheck>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
   calculations = 0;
@@ -141,6 +223,9 @@ export class DirectLayout {
   create(): LayoutNode {
     const node = new LayoutNode(Yoga.Node.createWithConfig(this.config));
     node.yoga.setPositionType(Yoga.POSITION_TYPE_RELATIVE);
+    // A Yoga node occupies more than 32 bytes. Addresses above the initial
+    // arena fall outside the optional table and use the ordinary lookup.
+    if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = allEdgesDefault;
     return node;
   }
   setViewport(viewport: { width: number; height: number }) {
@@ -159,10 +244,29 @@ export class DirectLayout {
       mark(this.root);
     }
   }
-  updateStyle(node: LayoutNode, style: LayoutStyle) {
-    const changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
+  updateStyle(node: LayoutNode, style: CellStyle) {
+    let yogaStyle = style;
+    for (const key in style) {
+      if (!LOGICAL_SPACING_KEYS.has(key)) continue;
+      yogaStyle = resolveYogaSpacingAliases(style);
+      break;
+    }
+    let changed: number;
+    try {
+      changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
+    } catch (error) {
+      // A writer can reject a style after another one applied an edge.
+      if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
+      throw error;
+    }
+    if (node.style[horizontalCellMarker] || style[horizontalCellMarker])
+      (this.pendingCellSizes ??= new Set()).add(node);
     node.style = style;
     if (changed) {
+      if (defaultEdges)
+        defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = defaultEdgeGroups(node.appliedStyle);
+      if (node.parent?.style[horizontalCellMarker])
+        (this.pendingCellSizes ??= new Set()).add(node.parent);
       if (this.baselines || style.alignItems === "baseline" || style.alignSelf === "baseline")
         (this.baselines ??= new BaselineScopes()).styled(node);
       const geometryChanged = (changed & 1) !== 0;
@@ -226,15 +330,22 @@ export class DirectLayout {
       throw new RokuHostError("C03_TEXT_CHILDREN", "Measured text cannot also own layout children");
     const first = !node.measure;
     node.measure = measure;
+    if (node.parent?.style[horizontalCellMarker])
+      (this.pendingCellSizes ??= new Set()).add(node.parent);
     this.baselines?.measurement(node);
     updateSensitivity(node);
     if (first)
       setMeasureFunc(node.yoga, (w, wm, h, hm) => {
         this.measures++;
-        const result = node.measure!(
-          wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
-          hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
-        );
+        const checked = this.checkedMeasures?.get(node);
+        if (checked) this.checkedMeasures!.delete(node);
+        const result =
+          checked && wm === Yoga.MEASURE_MODE_EXACTLY && checked.width === w
+            ? checked.result
+            : node.measure!(
+                wm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : w,
+                hm === Yoga.MEASURE_MODE_UNDEFINED ? undefined : h,
+              );
         if (
           !Number.isFinite(result.width) ||
           !Number.isFinite(result.height) ||
@@ -245,6 +356,14 @@ export class DirectLayout {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
+        // An exact-width measurement is reusable across a text edit only
+        // when every cached measurement for this leaf had that exact width
+        // and the callback's height result remains the same.
+        const width = wm === Yoga.MEASURE_MODE_EXACTLY ? w : undefined;
+        const constraint = node.measuredConstraint;
+        if (!constraint) node.measuredConstraint = { width, height: result.height };
+        else if (constraint.width !== width || constraint.height !== result.height)
+          constraint.width = undefined;
         return result;
       });
     this.markTextDirty(node);
@@ -252,12 +371,28 @@ export class DirectLayout {
   clearMeasure(node: LayoutNode) {
     node.yoga.unsetMeasureFunc();
     node.measure = undefined;
+    if (node.parent?.style[horizontalCellMarker])
+      (this.pendingCellSizes ??= new Set()).add(node.parent);
+    node.measuredConstraint = undefined;
+    this.textChecks?.delete(node);
     this.baselines?.measurement(node);
     updateSensitivity(node);
     this.invalidateScope(node);
     mark(node);
   }
-  markTextDirty(node: LayoutNode) {
+  // Only height-independent text measurements may reuse an exact-width cache.
+  markTextDirty(node: LayoutNode, mayKeepBox = false) {
+    if (
+      mayKeepBox &&
+      !this.root.dirty &&
+      node.measuredConstraint?.width !== undefined &&
+      !this.baselines
+    ) {
+      (this.textChecks ??= new Set()).add(node);
+      return;
+    }
+    this.textChecks?.delete(node);
+    node.measuredConstraint = undefined;
     node.yoga.markDirty();
     this.invalidateScope(node);
     mark(node);
@@ -273,12 +408,14 @@ export class DirectLayout {
         parent.hiddenChildren ? visibleIndex(parent, index) : index,
       );
     parent.children.splice(index, 0, child);
+    if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     child.parent = parent;
     this.baselines?.link(parent, child, true);
     if (child.percentage) parent.percentageChildren++;
-    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, true);
+    const sensitive = hasSensitiveLayout(child);
+    if (sensitive) indexSensitiveChild(parent, child, true);
     this.invalidateScope(parent);
-    if (child.rect && hasSensitiveLayout(child)) this.changedScopes.add(child);
+    if (child.rect && sensitive) this.changedScopes.add(child);
     child.dirty = true;
     mark(parent);
   }
@@ -288,6 +425,7 @@ export class DirectLayout {
     if (child.hidden) parent.hiddenChildren--;
     else parent.yoga.removeChild(child.yoga);
     parent.children.splice(index, 1);
+    if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     this.baselines?.link(parent, child, false);
     if (child.percentage) parent.percentageChildren--;
     if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
@@ -297,14 +435,17 @@ export class DirectLayout {
   }
 
   private invalidateScope(node: LayoutNode) {
-    this.baselines?.change(node, this.root);
-    if (!this.root.rect || !hasSensitiveLayout(this.root)) return;
+    const checkCaches = this.root.rect && hasSensitiveLayout(this.root);
+    if (!checkCaches && !this.baselines) return;
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
       if (scope.hidden) return;
+      if (typeof scope.appliedStyle.height === "number" && keepsStretchedSize(scope, this.root))
+        break;
       scope = scope.parent;
     }
-    if (hasSensitiveLayout(scope)) this.changedScopes.add(scope);
+    this.baselines?.change(node, this.root, scope);
+    if (checkCaches && hasSensitiveLayout(scope)) this.changedScopes.add(scope);
   }
 
   private invalidateCaches(node: LayoutNode, inheritedOwnerChange = false) {
@@ -337,12 +478,112 @@ export class DirectLayout {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
+    const knownYogaSizes = yogaMemory.rnrKnownSizes;
+    if (knownYogaSizes && this.pendingCellSizes?.size) {
+      cell: for (const cell of this.pendingCellSizes) {
+        if (cell.knownCellPointer !== undefined) {
+          knownYogaSizes.delete(cell.knownCellPointer);
+          cell.knownCellPointer = undefined;
+        }
+        // Only the generated wrapper around one definite child in normal flow.
+        if (
+          !cell.style[horizontalCellMarker] ||
+          cell.children.length !== 1 ||
+          cell.appliedStyle.flexDirection !== "row" ||
+          cell.appliedStyle.flexShrink !== 0
+        )
+          continue;
+        for (const key in cell.appliedStyle)
+          if (key !== "flexDirection" && key !== "flexShrink") continue cell;
+        const child = cell.children[0];
+        if (!child.fixedSize || child.hidden || child.measure) continue;
+        for (const key in child.appliedStyle) {
+          const value = child.appliedStyle[key];
+          if (
+            !fixedCellItemFields.has(key) ||
+            typeof value !== "number" ||
+            !Number.isSafeInteger(value) ||
+            value < 0
+          )
+            continue cell;
+        }
+        const {
+          width,
+          height,
+          marginLeft = 0,
+          marginRight = 0,
+          marginTop = 0,
+          marginBottom = 0,
+        } = child.appliedStyle as Record<string, number>;
+        const outerWidth = width + marginLeft + marginRight;
+        const outerHeight = height + marginTop + marginBottom;
+        if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
+          const pointer = yogaNodeAddress(cell.yoga);
+          cell.knownCellPointer = pointer;
+          knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
+        }
+      }
+      this.pendingCellSizes.clear();
+    }
+    if (this.textChecks?.size) {
+      // A wrapping text edit can dirty Yoga during this loop. Use the initial
+      // geometry state when checking the other exact-width text caches.
+      const geometryDirty = this.root.dirty;
+      text: for (const node of this.textChecks) {
+        const constraint = node.measuredConstraint;
+        const box = node.logicalRect ?? node.rect;
+        if (
+          !geometryDirty &&
+          constraint?.width !== undefined &&
+          box?.width === constraint.width &&
+          node.measure &&
+          !node.hidden
+        ) {
+          let exact = typeof node.style.width === "number";
+          for (let child = node; !exact && child.parent; child = child.parent) {
+            const owner = child.parent.style;
+            const ownAlign = child.style.alignSelf;
+            const align =
+              ownAlign && ownAlign !== "auto" ? ownAlign : (owner.alignItems ?? "stretch");
+            if (
+              owner.flexDirection === "row" ||
+              owner.flexDirection === "row-reverse" ||
+              child.style.position === "absolute" ||
+              align !== "stretch"
+            )
+              break;
+            exact = typeof owner.width === "number";
+          }
+          if (exact) {
+            const measurement = node.measure(constraint.width);
+            if (
+              Number.isFinite(measurement.width) &&
+              measurement.width >= 0 &&
+              measurement.height === constraint.height
+            )
+              continue text;
+            // The height-independent probe already measured this width.
+            // Reuse it on the first matching Yoga callback of this solve.
+            (this.checkedMeasures ??= new Map()).set(node, {
+              width: constraint.width,
+              result: measurement,
+            });
+          }
+        }
+        this.markTextDirty(node);
+      }
+      this.textChecks.clear();
+    }
     if (!this.root.dirty) return this.moved;
     this.calculations++;
     for (const scope of this.changedScopes) this.invalidateCaches(scope);
     this.changedScopes.clear();
     this.baselines?.prepare(this.root);
-    this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    try {
+      this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
+    } finally {
+      this.checkedMeasures?.clear();
+    }
     if (this.baselines) {
       this.baselineSolves = this.baselines.settle(() =>
         this.root.yoga.calculateLayout(
@@ -430,8 +671,13 @@ export class DirectLayout {
     node.children.length = 0;
     node.sensitiveChildren = undefined;
     this.changedScopes.delete(node);
+    this.pendingCellSizes?.delete(node);
+    if (node.knownCellPointer !== undefined)
+      yogaMemory.rnrKnownSizes?.delete(node.knownCellPointer);
+    this.textChecks?.delete(node);
     this.baselines?.forget(node);
     node.baseline = undefined;
+    if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
     Yoga.Node.destroy(node.yoga);
   }
   dispose() {

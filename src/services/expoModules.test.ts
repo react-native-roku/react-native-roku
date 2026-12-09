@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { NativeDeviceDescription } from "../react-native/nativeRoot.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const text = {
@@ -8,7 +9,7 @@ const text = {
 };
 /** Loads the module under test the way an app loads: after its native root exists.
  * Fresh module instances, so the root and the module share one environment. */
-async function mounted<T>(load: () => Promise<T>) {
+async function mounted<T>(load: () => Promise<T>, facts: NativeDeviceDescription = {}) {
   vi.resetModules();
   const { createNativeRoot } = await import("../react-native/createNativeRoot");
   const { NativeSystemState } = await import("../react-native/NativeSystemState");
@@ -28,6 +29,7 @@ async function mounted<T>(load: () => Promise<T>) {
       appId: "dev",
       appTitle: "Mon app",
       appVersion: "2.1.7",
+      ...facts,
     }),
   });
   root.render(createElement(Text, {}, "app"));
@@ -39,6 +41,12 @@ async function mounted<T>(load: () => Promise<T>) {
 }
 
 describe("Expo device modules on Roku", () => {
+  it("reports a device when expo-device is imported before any root has mounted", async () => {
+    vi.resetModules();
+    const Device = await import("./expoDevice");
+    expect(Device.isDevice).toBe(true);
+  });
+
   it("describes the device through expo-device", async () => {
     const Device = await mounted(() => import("./expoDevice"));
     expect(Device.deviceType).toBe(Device.DeviceType.TV);
@@ -50,6 +58,26 @@ describe("Expo device modules on Roku", () => {
     expect(Device.totalMemory).toBeNull();
     expect(await Device.getDeviceTypeAsync()).toBe(Device.DeviceType.TV);
     await expect(Device.getUptimeAsync()).rejects.toThrow(/C03_EXPO_DEVICE/);
+  });
+
+  it("uses app info for a sideloaded channel and rejects unknown rooting status", async () => {
+    await mounted(async () => {
+      const device = await import("./expoDevice");
+      expect(device.isDevice).toBe(true);
+      await expect(device.isSideLoadingEnabledAsync()).resolves.toBe(true);
+      await expect(device.isRootedExperimentalAsync()).rejects.toThrow(/unknown/i);
+    });
+  });
+
+  it("does not infer device integrity from a production channel or an emulator", async () => {
+    await mounted(
+      async () => {
+        const device = await import("./expoDevice");
+        expect(device.isDevice).toBe(false);
+        await expect(device.isSideLoadingEnabledAsync()).rejects.toThrow(/unknown/i);
+      },
+      { appId: "12345", model: "2900X" },
+    );
   });
 
   it("describes the channel through expo-application", async () => {

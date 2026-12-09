@@ -182,7 +182,7 @@ export class DirectPlacements implements PlacementRegistry {
   // Reservations follow the pending host tree. Readers see only issued placements.
   private duplicates?: DuplicateIDs;
   renamed?: Map<string, string>;
-  private readonly owners = new Map<string, PlacedElement>();
+  readonly owners = new Map<string, PlacedElement>();
   readonly placedTags = new Map<number, string>();
   readonly placements: PlacementRegistry = this;
   walk: CommittedGeometry;
@@ -276,7 +276,7 @@ export class DirectPlacements implements PlacementRegistry {
       cached.placement
     )
       return cached.placement;
-    const state = this.resolve(node);
+    const state = cached?.epoch === this.epoch ? cached : this.resolve(node);
     if (!state.local || !node.ref) return;
     const p = state.layout;
     if (state.modalVersion !== this.modalVersion) {
@@ -492,8 +492,7 @@ export class DirectPlacements implements PlacementRegistry {
   publish(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
     this.renamed = undefined;
     if (!dirty.length && !retired.length) return [];
-    this.navigationChanged =
-      this.presentedGeometry || retired.some((node) => node.publishedPlacement?.id !== undefined);
+    this.navigationChanged = this.presentedGeometry;
     this.presentedGeometry = false;
     this.eligibilityChanged = this.presentedIneligible;
     this.presentedIneligible = false;
@@ -501,6 +500,7 @@ export class DirectPlacements implements PlacementRegistry {
     this.walk = this.geometry();
     for (const node of retired) {
       const state = node.publishedPlacement;
+      if (state?.id !== undefined) this.navigationChanged = true;
       if (this.speech) {
         this.speech.changed(node);
         this.speech.changed(node, true);

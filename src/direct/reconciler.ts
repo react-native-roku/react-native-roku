@@ -7,8 +7,9 @@ import {
   NoEventPriority,
 } from "react-reconciler/constants";
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
+import { reconcilerError, reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
-import { type Element, type TextChild, FIELDS } from "./node";
+import { type Element, type TextChild, FIELDS, STYLE } from "./node";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectScene } from "./scene";
 import type { NativeReconcilerRoot } from "./engine.types";
@@ -24,12 +25,18 @@ type HostConfig = Reconciler.HostConfig<
   never,
   never,
   never,
+  never,
   SceneHandle,
   Readonly<Record<string, never>>,
   never,
   ReturnType<typeof setTimeout>,
   -1,
-  null
+  null,
+  undefined,
+  never,
+  never,
+  never,
+  never
 >;
 let priority: Reconciler.EventPriority = NoEventPriority;
 const context = Object.freeze({});
@@ -85,7 +92,7 @@ function issueCommit(scene: DirectScene) {
       }
   }
 }
-const config: HostConfig & { rendererVersion: string; rendererPackageName: string } = {
+const config: HostConfig = {
   rendererVersion: version,
   rendererPackageName: "react-native-roku",
   supportsMutation: true,
@@ -136,11 +143,13 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   },
   hideInstance(n) {
     n.hidden = true;
-    n.scene.mark(n, FIELDS);
+    if (n.attached) n.scene.mark(n, FIELDS | STYLE);
+    else n.scene.textChanged(n);
   },
   unhideInstance(n) {
     n.hidden = false;
-    n.scene.mark(n, FIELDS);
+    if (n.attached) n.scene.mark(n, FIELDS | STYLE);
+    else n.scene.textChanged(n);
   },
   hideTextInstance(n) {
     n.hidden = true;
@@ -166,9 +175,8 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
     throw new RokuHostError("UNSUPPORTED_SCOPE", "React Scope requires an adapter");
   },
   getInstanceFromScope: () => null,
-  detachDeletedInstance: () => undefined,
   NotPendingTransition: null,
-  HostTransitionContext: createContext(null) as unknown as HostConfig["HostTransitionContext"],
+  HostTransitionContext: createContext(null),
   setCurrentUpdatePriority: (p) => {
     priority = p;
   },
@@ -184,11 +192,7 @@ const config: HostConfig & { rendererVersion: string; rendererPackageName: strin
   trackSchedulerEvent: () => undefined,
   resolveEventType: () => null,
   resolveEventTimeStamp: Date.now,
-  maySuspendCommit: () => false,
-  preloadInstance: () => true,
-  startSuspendingCommit: () => undefined,
-  suspendInstance: () => undefined,
-  waitForCommitToBeReady: () => null,
+  ...reconcilerHostDefaults,
 };
 const reconciler = Reconciler(config);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
@@ -198,7 +202,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     depth = 0;
   // React can commit an empty recovery tree immediately after reporting an
   // uncaught render error. That successful native batch must preserve the error.
-  let renderFailure: { error: unknown } | undefined;
+  let renderFailure: Error | undefined;
   const onError = scene.options.onError;
   const container = reconciler.createContainer(
     scene,
@@ -207,12 +211,14 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     scene.options.strictMode ?? false,
     null,
     "roku-",
-    (error) => {
-      if (onError?.(error, "uncaught") !== true) renderFailure = { error };
+    (value) => {
+      const error = reconcilerError(value);
+      if (onError?.(error, "uncaught") !== true) renderFailure = error;
     },
-    (error) => onError?.(error, "caught"),
-    (error) => onError?.(error, "recoverable"),
+    (error) => onError?.(reconcilerError(error), "caught"),
+    (error) => onError?.(reconcilerError(error), "recoverable"),
     () => undefined,
+    null,
   );
   const check = () => {
     if (!mounted) throw new RokuHostError("RETIRED_ROOT", "A retired root cannot be reused");
@@ -230,7 +236,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
       depth--;
     }
     if (renderFailure) {
-      const { error } = renderFailure;
+      const error = renderFailure;
       renderFailure = undefined;
       throw error;
     }
@@ -255,22 +261,45 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
     flush();
   }
   let deferred = false;
+  let backgroundFailure: { error: unknown } | undefined;
   let lastHandlerReturned = 0;
   // Native blur and focus from one move can arrive together. A later SDK task
   // must see the earlier handler's state even if its microtask is still queued.
   const sameEventWindowMs = 2;
   const afters: (() => void)[] = [];
-  const settleDeferred = () => {
+  const settleDeferred = (background = false) => {
     if (!deferred) return;
     deferred = false;
-    flush();
-    for (const after of afters.splice(0)) after();
+    const callbacks = afters.splice(0);
+    let failure: { error: unknown } | undefined;
+    try {
+      flush();
+    } catch (error) {
+      failure = { error };
+    }
+    for (const after of callbacks) {
+      try {
+        after();
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) {
+      // An explicit caller receives the error now. A background commit keeps
+      // it for callers waiting on JS and native work.
+      if (background) backgroundFailure ??= failure;
+      else throw failure.error;
+    }
   };
+  const settleInBackground = settleDeferred.bind(undefined, true);
   // Host effects enqueue imperative work against the issued native tree.
   // Public callers also wait for any layout publications those effects cause.
   function whenCommitted(nativeOnly = false): Promise<void> {
     try {
       settleDeferred();
+      const failure = backgroundFailure;
+      backgroundFailure = undefined;
+      if (failure) throw failure.error;
     } catch (error) {
       return Promise.reject(error);
     }
@@ -326,7 +355,7 @@ export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot
         if (after) afters.push(after);
         if (!deferred) {
           deferred = true;
-          queueMicrotask(settleDeferred);
+          queueMicrotask(settleInBackground);
         }
       }
     },

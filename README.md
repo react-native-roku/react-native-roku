@@ -2,7 +2,7 @@
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.86 apps on Roku. 13 of our [14 open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 104 core React Native APIs work, most with limits; 15 are accepted and do nothing, and 2 throw a clear error. 49 of 64 covered libraries work, most with limits. 26 of the 64 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. 50 of 65 covered libraries work, most with limits. 26 of the 65 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 Run your React Native app on Roku TVs and streaming players. react-native-roku
@@ -12,62 +12,61 @@ code keeps its `react-native` imports; `Platform.OS` is `"roku"`, and a file
 ending in `.roku.tsx` replaces its shared version where Roku needs something
 different.
 
-**Before you start: these apps cannot be published to the Roku Streaming Store
-yet.** react-native-roku is built on Roku's JavaScript SDK (RSG 2.0), which is in
-public beta, and Roku does not let an app built with that SDK into the store
-during the beta. Until Roku opens the store, an app runs only on a Roku in
-developer mode (sideloading). The Roku must run Roku OS 16.0 or later. See
-[Roku certification](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/roku-certification.md)
-for what is open.
-
 It is not all of React Native: a Roku runs no Android or iOS code, so a library
 with native code needs a Roku version (see [libraries](#libraries)). Versions
-follow React Native minors. Install `react-native-roku@rn-0.86` or depend on
-`~0.86.0` to stay on React Native 0.86. The earlier `1.0.0-rc.*` candidates
-are deprecated. See [versioning](docs/versioning.md).
+follow React Native minors. For React Native 0.88 apps, install
+`react-native-roku@rn-0.88`. The 0.86 line stays available as
+`react-native-roku@rn-0.86` for React Native 0.86 apps. See
+[versioning](docs/versioning.md) for the release tags.
 
-A TV app pinned to an earlier React release can set `"rendererReact": true` in
-`roku.config.json`. Both Roku bundlers then resolve the app, its libraries, JSX
-runtimes and the reconciler against the renderer’s pinned React 19.2.8. The
-default uses the React version installed by the app.
+The 0.88 package declares a React `~19.3.0` peer. With an older React 19
+version, npm rejects a default install. After installing with
+`--legacy-peer-deps`, the Roku build warns and uses its pinned React 19.3.0 for
+the app, its libraries, JSX runtimes and the reconciler. The doctor can flag
+the app’s older Scheduler. Set `"rendererReact": true` in `roku.config.json`
+to select the pinned React explicitly or `false` to retain the app’s version.
+
+Roku firmware fetch may follow redirects without reporting them. In that case
+`response.url` is the requested URL and `response.redirected` is false. On the
+firmware transport, `redirect: "error"` rejects before sending the request.
 
 <!-- compatibility:start -->
 
 ## What works on a Roku
 
-Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.86 status ledger (`compatibility/react-native/0.86/status.json`); `pnpm compat:docs` rewrites it.
+Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.88 status ledger (`compatibility/react-native/0.88/status.json`); `pnpm compat:docs` rewrites it.
 
-- **React Native** 0.86.2, with the TV additions of react-native-tvos 0.86.2-0.
+- **React Native** 0.88.1, with the TV additions of react-native-tvos 0.88.1-0.
 - **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.0.4, from release 1.0.0-rc.5 ([device record](compatibility/device-records/1.0.0-rc.5.json)). The other libraries have host tests only.
-- **Test apps:** 13 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
+- **Test apps:** 14 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
 
-**Core React Native APIs: 104 exports**
+**Core React Native APIs: 102 exports**
 
 ```text
 supported    █░░░░░░░░░░░░░░░░░░░    4  works, no known limits
 partial      ████████████████░░░░   83  works, with limits
-no-op        ███░░░░░░░░░░░░░░░░░   15  accepted and ignored
+no-op        ███░░░░░░░░░░░░░░░░░   13  accepted and ignored
 unsupported  █░░░░░░░░░░░░░░░░░░░    2  throws a clear error when used
 unclassified ░░░░░░░░░░░░░░░░░░░░    0
 ```
 
-**Props: 3448 of 3448 classified, 0 not yet**
+**Props: 3427 of 3428 classified, 1 not yet**
 
 ```text
-classified   ████████████████████ 3448  supported 4, partial 1653, no-op 1791, unsupported 0
-unclassified ░░░░░░░░░░░░░░░░░░░░    0  not reviewed yet; that is not the same as unsupported
+classified   ████████████████████ 3427  supported 2, partial 1631, no-op 1794, unsupported 0
+unclassified █░░░░░░░░░░░░░░░░░░░    1  not reviewed yet; that is not the same as unsupported
 ```
 
-Members (the methods and values of APIs such as `Platform` or `Animated`): 426 of 426 classified.
+Members (the methods and values of APIs such as `Platform` or `Animated`): 405 of 409 classified.
 
-**Libraries: 64** (26 verified on a Roku, 38 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+**Libraries: 65** (26 verified on a Roku, 39 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
 
 | Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
 | --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-native` (core)                                     | 0.86.2  | partly unavailable | 4 supported, 83 partial, 15 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
+| `react-native` (core)                                     | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 | `@d11/react-native-fast-image`                            | 8.13.0  | works, with limits | 1 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@nozbe/watermelondb/adapters/sqlite`                     | 0.28.0  | unavailable        | 1 unsupported                                    | pending (host tests only)                                                                                                            |
-| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 7 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 11 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-clipboard/clipboard`                       | 1.17.1  | works, with limits | 1 supported, 1 partial                           | pending (host tests only)                                                                                                            |
 | `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `@react-native-community/slider`                          | 5.2.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
@@ -91,9 +90,10 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `expo-router/build/global-state/getRouteInfoFromState`    | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/build/global-state/internalNavigationEvents` | 57.0.12 | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/head`                                        | 4.0.17  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
+| `expo-router/native-tabs`                                 | 58.0.34 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-router/react-navigation`                            | 57.0.12 | works, with limits | 29 partial                                       | pending (host tests only)                                                                                                            |
 | `expo-router/unstable-native-tabs`                        | 57.0.12 | works, with limits | 6 partial                                        | pending (host tests only)                                                                                                            |
-| `expo-secure-store`                                       | 57.0.4  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
+| `expo-secure-store`                                       | 57.0.4  | works, with limits | 10 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-splash-screen`                                      | 57.0.6  | works, with limits | 4 partial                                        | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `expo-status-bar`                                         | 57.0.1  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
 | `expo-video`                                              | 58.0.14 | partly unavailable | 7 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
@@ -130,22 +130,21 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 426 o
 | `react-native-worklets`                                   | 0.11.3  | works, with limits | 39 partial                                       | verified, [1.0.0-rc.5](compatibility/device-records/1.0.0-rc.5.json)                                                                 |
 | `react-native-youtube-iframe`                             | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.86 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->
 
 ## Add Roku to your React Native app
 
-react-native-roku 0.86 requires React Native 0.86. New React Native and Expo apps
-start with React Native 0.88. Support for 0.88 is planned for the next
-react-native-roku release line.
+Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
+React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
+Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
 
-You need Node 24 or later (Roku's build tools require it) and a Roku running
-Roku OS 16.0 or later in
+You need Node 24.18.1 or later and a Roku in
 [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@rn-0.86 add
+npx --yes react-native-roku@rn-0.88 add
 npm install
 npm run roku:doctor
 ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
@@ -153,12 +152,15 @@ ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
 
 The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
 for the install and scripts. Yarn projects need the `node-modules` linker.
+When testing the 0.88 package in an app that uses another React 19 minor, npm
+requires `npm install --legacy-peer-deps`. See
+[installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version).
 
 `add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
 `esbuild`, and sets up the Roku scripts and build output ignores. It leaves
 installation to you. `npm run roku:build` writes the channel ZIP without a
-device. `roku:run` builds, sideloads and launches the channel, and `roku:dev`
-opens a browser preview that reloads as you edit.
+device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
+and open the URL it prints for a browser preview that reloads as you edit.
 
 What to expect when you port an app:
 
@@ -168,9 +170,10 @@ What to expect when you port an app:
   ports most easily.
 - **Fonts.** Roku has no system fonts, so list your font files in
   `roku.config.json`.
-- **Text color.** Text without a `color` is white on Roku and black in React Native.
-  It is invisible on white backgrounds such as Expo's `with-tv` starter. Set a
-  `color` on the text.
+- **Text color.** New Roku setups draw black text on a light background. An
+  existing `roku.config.json` without `colorDefaults` keeps white unset text. Set
+  `"colorDefaults": "light"` to adopt the new default. An explicit text `color`
+  takes precedence.
 - **Native libraries.** The build names any library with Android or iOS code
   that has no Roku version, and the file that imports it.
 - **Startup.** The Roku parses all of an app's JavaScript at launch, and
@@ -187,31 +190,36 @@ What to expect when you port an app:
 entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
 
-The direct commit engine is the default. To use the planned engine for a build,
+The default Direct engine applies committed React changes to SceneGraph. The
+Planned engine creates a separate operation list before applying it. To use
+Planned for a build,
 set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
-The environment setting takes precedence. The planned engine is deprecated and
-will be removed in the next release. Existing `RNR_EXPERIMENTS=direct-commit`
-settings can be removed.
+The environment setting takes precedence. The planned engine is deprecated
+and remains available as a rollback in 0.88. The next release removes it. Existing
+`RNR_EXPERIMENTS=direct-commit` settings can be removed.
 
 ## Start a new Roku app
 
+Install pnpm 11.23.0 before setting up the starter.
+
 ```sh
-npx --yes react-native-roku@rn-0.86 init my-roku-app
+npx --yes react-native-roku@rn-0.88 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
 pnpm dev
 ```
 
-The starter has a counter and a virtualized catalog you can navigate with a
-remote. Edit `src/App.tsx` in the browser preview; `pnpm build` creates
-`dist/roku-app.zip`, and `pnpm run device` (with `ROKU_HOST` and
+The starter shows a counter and font samples. Edit `src/App.tsx` and watch the
+browser preview. To try the virtualized catalog with a remote, set `entry` in
+`roku.config.json` to `src/Catalog.tsx`. `pnpm build` creates
+`dist/roku-app.zip`. `pnpm run device` (with `ROKU_HOST` and
 `ROKU_DEV_PASSWORD` set) builds, sideloads and launches it. See the
 [device setup and sideload guide](docs/getting-started.md).
 
 ## Libraries
 
-JavaScript-only libraries work unchanged. A library with native code calls Java
+Many JavaScript-only libraries work unchanged. A library with native code calls Java
 or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
 of that, so it works only through an adapter: a Roku version of its JavaScript
 API built on Roku's own nodes, which the build substitutes so your imports stay
@@ -233,16 +241,20 @@ camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
 ## What has been tested
 
 The [compatibility matrix](docs/compatibility.md) lists supported React Native
-APIs and platform differences. The open-source test apps run on a Roku Ultra and
-a Roku Streaming Stick. Most other device testing so far is on a Roku
-Ultra 4850X running Roku OS 16: focus and navigation, images, settings storage,
+APIs and platform differences. All 14 open-source test apps and the three
+starters ran on both a Roku Ultra and a Roku Streaming Stick. The team installed
+the 14 apps with npm's `--legacy-peer-deps` flag. The Expo SDK 58 starter uses
+React Native 0.88.1 and exercised Expo Router, as did TomoTV. In a separate host sweep of five other public
+TV apps, all five installed, two built, and one started. Other device testing on
+a Roku Ultra 4850X with Roku OS 16 covers focus and navigation, images, settings storage,
 text, and Back and exit, including an hour-long, 14,400-input navigation soak
 with flat memory, HLS and MP4 video, a React Navigation stack, and typing
 through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
 FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
-gradient drawing; 26 modules have a device record for 1.0.0-rc.5. Audio playback, Expo Router and
-most of Reanimated have only host tests. Roku Express models,
+gradient drawing. Twenty-six modules have a device record from 1.0.0-rc.5,
+an earlier version of this package. Audio
+playback and most of Reanimated have only host tests. Roku Express models,
 hours of video playback and spoken screen-reader output are not yet tested.
 [Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
 did not.
@@ -288,7 +300,7 @@ commands below exist only in that checkout; they are not in your app or in the
 installed package. To build an app, use the commands in
 [getting started](docs/getting-started.md).
 
-In a clone of the repository, use Node 24 (tested with 24.18.1) and pnpm 11.23.0:
+In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
 
 ```sh
 pnpm setup:repo
@@ -311,14 +323,3 @@ CI, packed consumer updates, development cleanup, device capture and
 release preparation. The package is released under the [MIT License](LICENSE).
 
 Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
-
-## Trademarks
-
-react-native-roku is an independent open-source project. It is not affiliated
-with, endorsed by or sponsored by Roku, Inc., Meta Platforms, Inc. or the React
-Foundation.
-
-Roku and the other Roku names used here are trademarks and/or registered
-trademarks of Roku, Inc. in the United States and other countries. React and
-React Native are trademarks of their owners. These names are used only to say
-what this software works with.

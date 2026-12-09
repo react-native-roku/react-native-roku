@@ -107,6 +107,19 @@ describe("modules answer as React Native does on a platform without them", () =>
     expect(warnings.count("C32_PLATFORM_API")).toBe(0);
   });
 
+  it("accepts the local network permission and returns the non-Android answers without prompting", async () => {
+    const permissions = ReactNative.PermissionsAndroid;
+    const local = permissions.PERMISSIONS.ACCESS_LOCAL_NETWORK;
+    expect(local).toBe("android.permission.ACCESS_LOCAL_NETWORK");
+    const requested = Object.freeze([local, permissions.PERMISSIONS.CAMERA, local]);
+    await expect(permissions.check(local)).resolves.toBe(false);
+    await expect(permissions.request(local)).resolves.toBe(permissions.RESULTS.DENIED);
+    await expect(permissions.requestMultiple(requested)).resolves.toEqual({});
+    await expect(permissions.requestMultiple([])).resolves.toEqual({});
+    expect(requested).toEqual([local, permissions.PERMISSIONS.CAMERA, local]);
+    expect(warnings.count("C32_PLATFORM_API")).toBe(1);
+  });
+
   it("ToastAndroid, ActionSheetIOS and Settings.set do nothing", () => {
     expect(R.ToastAndroid.show("hi", R.ToastAndroid.SHORT)).toBeUndefined();
     expect(R.ToastAndroid.showWithGravity("hi", 0, R.ToastAndroid.TOP)).toBeUndefined();

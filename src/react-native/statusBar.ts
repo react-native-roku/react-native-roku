@@ -1,6 +1,6 @@
 import { degraded } from "../host/degrade";
 
-export type StatusBarStyle = "default" | "light-content" | "dark-content";
+export type StatusBarStyle = "auto" | "default" | "light-content" | "dark-content";
 export type StatusBarAnimation = "none" | "fade" | "slide";
 export interface StatusBarProps {
   readonly animated?: boolean;

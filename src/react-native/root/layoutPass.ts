@@ -30,6 +30,7 @@ import { preserveSubtree, preserveWithin, sameFonts, sameGeometryStyle } from ".
 import type { NativeOverrides } from "./nativeOverrides";
 import {
   emptyStyle,
+  layoutStyleOf,
   hasCrossReferences,
   hasLocalPlacement,
   isElement,
@@ -256,7 +257,7 @@ export class LayoutPass {
     const { context, incremental, inputs, measuredLabels } = this;
     const entries = [...inputs.entries()];
     const styleFor = incremental
-      ? (entry: SceneTreeElement) => entry.props.layout?.style ?? emptyStyle
+      ? layoutStyleOf
       : (entry: SceneTreeElement) => this.styles.get(entry) ?? emptyStyle;
     const common = {
       entries,
@@ -518,7 +519,7 @@ export class LayoutPass {
     const toggled = new Set<SceneTreeElement>();
     let reordered = false;
     for (const [element, committed] of previous.snapshots) {
-      const style = element.props.layout?.style ?? emptyStyle;
+      const style = layoutStyleOf(element);
       if (
         committed.style &&
         Object.is(element.props.layout?.numberOfLines, committed.lines) &&
@@ -569,7 +570,7 @@ export class LayoutPass {
         const base = previous.bases.get(element);
         if (labelText(element) === preparedFields.retained(element, base)?.content) continue;
       }
-      const style = element.props.layout?.style ?? emptyStyle;
+      const style = layoutStyleOf(element);
       const committed = snapshot.style!;
       if (measured && restyled.has(element) && !sameStyle(style, committed, PAINT_STYLE_KEYS)) {
         // A new text style can need a font that is not ready yet.
@@ -665,7 +666,7 @@ export class LayoutPass {
     const common = {
       entries,
       inputs,
-      styleFor: (entry: SceneTreeElement) => entry.props.layout?.style ?? emptyStyle,
+      styleFor: layoutStyleOf,
       scrollPositionedByYoga: this.scrollPositionedByYoga,
       measuredLabels,
       plannedAt: this.plannedAt,
@@ -873,6 +874,7 @@ export class LayoutPass {
     let style: LayoutStyle = entry.props.layout?.style ?? {};
     const id = entry.props.layout?.id;
     if (typeof id === "string") style = overrides.layoutStyle(id, style);
+    if (entry.hidden && style.display !== "none") style = { ...style, display: "none" };
     const baselineAlignment =
       ancestorBaseline || style.alignItems === "baseline" || style.alignSelf === "baseline";
     if (baselineAlignment && entry.props.layout?.scrollTranslation) {

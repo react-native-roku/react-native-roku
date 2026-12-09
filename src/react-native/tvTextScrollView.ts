@@ -5,10 +5,17 @@ import { useNativeHost } from "./nativeHostContext";
 import { Pressable, type NativePressableProps } from "./primitives";
 import {
   ScrollView,
-  type ScrollEvent,
+  readScrollViewExtents,
   type ScrollViewHandle,
   type ScrollViewProps,
 } from "./scrollView";
+
+interface TVTextScrollFocusEvent<Type extends "focus" | "blur"> {
+  readonly eventType: Type;
+  readonly tag: number | undefined;
+  readonly target: number | undefined;
+  readonly eventKeyAction: -1;
+}
 
 export interface TVTextScrollViewProps extends Omit<ScrollViewProps, "onFocus" | "onBlur"> {
   /** Accepted and ignored: a page scrolls with the ScrollView's own short animation. */
@@ -32,8 +39,8 @@ export interface TVTextScrollViewProps extends Omit<ScrollViewProps, "onFocus" |
   readonly onScrollAnimationEnd?: () => void;
   readonly onPressIn?: NativePressableProps["onPressIn"];
   readonly onPressOut?: NativePressableProps["onPressOut"];
-  readonly onFocus?: (event: { readonly eventType: "focus"; readonly target: unknown }) => void;
-  readonly onBlur?: (event: { readonly eventType: "blur"; readonly target: unknown }) => void;
+  readonly onFocus?: (event: TVTextScrollFocusEvent<"focus">) => void;
+  readonly onBlur?: (event: TVTextScrollFocusEvent<"blur">) => void;
 }
 
 // The outer Pressable is the remote target. Accessibility, identity and its
@@ -75,8 +82,7 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
       latest = useRef(props),
       focused = useRef(false),
       // Where the last page scroll is headed, so held keys do not wait for a render.
-      target = useRef(0),
-      extents = useRef<{ content: number; viewport: number } | null>(null);
+      target = useRef(0);
     latest.current = props;
     useImperativeHandle(
       forwardedRef,
@@ -106,13 +112,13 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
       if (!input) return;
       return input.subscribe((event: TVEvent) => {
         const settings = latest.current,
-          horizontal = settings.horizontal === true,
-          size = extents.current;
+          horizontal = settings.horizontal === true;
         if (!focused.current || settings.scrollEnabled === false || event.eventKeyAction !== 0)
           return false;
         const forward = horizontal ? "right" : "down",
           backward = horizontal ? "left" : "up";
         if (event.eventType !== forward && event.eventType !== backward) return false;
+        const size = readScrollViewExtents(scroll.current);
         if (!size) return false;
         const range = Math.max(0, size.content - size.viewport),
           page = settings.pageSize && settings.pageSize > 0 ? settings.pageSize : size.viewport / 2,
@@ -140,25 +146,32 @@ export const TVTextScrollView = forwardRef<ScrollViewHandle, TVTextScrollViewPro
       {
         ...own,
         onFocus(event: NativeFocusEvent) {
+          if (event.target !== event.currentTarget) return;
           focused.current = true;
-          return latest.current.onFocus?.({ eventType: "focus", target: event.target });
+          const tag = event.nativeEvent.target;
+          return latest.current.onFocus?.({
+            eventType: "focus",
+            tag,
+            target: tag,
+            eventKeyAction: -1,
+          });
         },
         onBlur(event: NativeFocusEvent) {
+          if (event.target !== event.currentTarget) return;
           focused.current = false;
-          return latest.current.onBlur?.({ eventType: "blur", target: event.target });
+          const tag = event.nativeEvent.target;
+          return latest.current.onBlur?.({
+            eventType: "blur",
+            tag,
+            target: tag,
+            eventKeyAction: -1,
+          });
         },
       },
       createElement(ScrollView, {
         ...(forwarded as ScrollViewProps),
         ref: scroll,
         style: { flex: 1 },
-        onScroll(event: ScrollEvent) {
-          const { contentSize, layoutMeasurement } = event.nativeEvent;
-          extents.current = latest.current.horizontal
-            ? { content: contentSize.width, viewport: layoutMeasurement.width }
-            : { content: contentSize.height, viewport: layoutMeasurement.height };
-          return (forwarded.onScroll as ((event: ScrollEvent) => void) | undefined)?.(event);
-        },
       }),
     );
   },

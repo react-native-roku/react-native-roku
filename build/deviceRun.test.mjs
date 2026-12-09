@@ -601,3 +601,57 @@ test("the installer page check needs both the MD5 and the byte count", () => {
   assert.equal(installerPageNames(`<td>${want.md5}</td><td>1,234</td>`, want), true);
   assert.equal(installerPageNames("No application installed", want), false);
 });
+
+test("run declines a configured destination outside the local network before requesting a password", async (t) => {
+  const { root } = project(t, { device: { host: "192.0.2.10" } });
+  await assert.rejects(
+    runRokuDeviceCommand([], { root, env: {} }),
+    /device.host.*private or link-local.*--device/,
+  );
+});
+
+test("run accepts a private configured destination without confirmation", async (t) => {
+  const { root } = project(t, { device: { host: "192.168.1.125" } });
+  await assert.rejects(runRokuDeviceCommand([], { root, env: {} }), /ROKU_DEV_PASSWORD/);
+});
+
+test("run prints a discovered Roku label on one terminal line", async (t) => {
+  const { root } = project(t);
+  const { out } = capture();
+  await assert.rejects(
+    runRokuDeviceCommand([], {
+      root,
+      env: {},
+      human: true,
+      stdout: out,
+      discover: async () => [{ host: "192.168.1.125", name: "Living room\rRoku", developer: true }],
+    }),
+    /ROKU_DEV_PASSWORD/,
+  );
+  assert.match(out.text, /Using the Roku at 192\.168\.1\.125 \(Living roomRoku\)/);
+  assert.doesNotMatch(out.text, /\r/);
+});
+
+test("run gives its build a credential-free environment", async (t) => {
+  const { root } = project(t);
+  const env = { ROKU_HOST: "127.0.0.1", ROKU_DEV_PASSWORD: "fixture-only", RNR_ENGINE: "direct" };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response("<device-info><developer-enabled>true</developer-enabled></device-info>"),
+  );
+  await assert.rejects(
+    runRokuDeviceCommand([], {
+      root,
+      env,
+      build: async (_root, { env: buildEnv }) => {
+        assert.equal(Object.hasOwn(buildEnv, "ROKU_DEV_PASSWORD"), false);
+        assert.equal(buildEnv.RNR_ENGINE, "direct");
+        throw new Error("Build boundary reached");
+      },
+    }),
+    /Build boundary reached/,
+  );
+  assert.equal(Object.hasOwn(env, "ROKU_DEV_PASSWORD"), true);
+});

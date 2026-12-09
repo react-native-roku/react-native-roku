@@ -1,11 +1,20 @@
 import { memo } from "react";
 import { Image, Pressable, Text, View } from "react-native";
+import { launchDialogRef } from "react-native-roku/app-registry";
 import { avatars, profiles } from "./data";
 import { registerFocusable } from "./focusRegistry";
 import { colors, size } from "./theme";
 
 const cardWidth = 300;
 const cardHeight = 360;
+const pickerStyle = {
+  width: size.width,
+  height: size.height,
+  backgroundColor: colors.background,
+  alignItems: "center",
+  paddingTop: 220,
+} as const;
+const profileRowStyle = { flexDirection: "row", marginTop: 80 } as const;
 
 const Profile = memo(function Profile({
   index,
@@ -75,20 +84,11 @@ const Profile = memo(function Profile({
 
 export function ProfilePicker({ onPick }: { readonly onPick: (index: number) => void }) {
   return (
-    <View
-      nativeID="profile-picker"
-      style={{
-        width: size.width,
-        height: size.height,
-        backgroundColor: colors.background,
-        alignItems: "center",
-        paddingTop: 220,
-      }}
-    >
+    <View ref={launchDialogRef()} nativeID="profile-picker" style={pickerStyle}>
       <Text style={{ fontSize: 40, letterSpacing: 8, color: colors.text }}>
         WHO{"’"}S WATCHING? {"👋"} {"誰が見ていますか"}
       </Text>
-      <View style={{ flexDirection: "row", marginTop: 80 }}>
+      <View style={profileRowStyle}>
         {profiles.map((_, index) => (
           <Profile key={index} index={index} onPick={onPick} />
         ))}

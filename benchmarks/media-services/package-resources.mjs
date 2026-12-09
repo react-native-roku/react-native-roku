@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const zip = resolve("dist/roku-app.zip");
+const zip = resolve("dist/roku-app-development.zip");
+const profile = JSON.parse(
+  execFileSync("unzip", ["-p", zip, "build-profile.json"], { encoding: "utf8" }),
+);
+assert.equal(profile.profile, "development");
 const resources = [
   "media/qualification.mp3",
   "csfake/rnr-test-store.json",

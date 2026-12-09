@@ -13,8 +13,10 @@ const {
 } = require("./nativewind.mjs");
 const { firebaseNativeModuleWeb, prepareFirebaseNativeModules } = require("./firebase.mjs");
 const { expoAvPlaybackFile, prepareExpoAvPlayback } = require("./expoAvPlayback.mjs");
+const { expoSymbolViewFile, prepareExpoSymbolView } = require("./expoSymbolFonts.mjs");
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
+const { useLightTextDefaults } = require("./textColorDefaults.mjs");
 
 const directReconciler = resolve(packageRoot, "src/direct/reconciler.ts");
 
@@ -39,6 +41,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     imageAssets,
     preparedSourcesPath,
     fastRefresh,
+    lightTextDefaults,
   } = {},
 ) {
   const brand = Symbol.for("react-native-roku.metro-transformer");
@@ -50,6 +53,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     imageAssets ??= inherited.imageAssets;
     preparedSourcesPath ??= inherited.preparedSourcesPath;
     fastRefresh ??= inherited.fastRefresh;
+    lightTextDefaults ??= inherited.lightTextDefaults;
   }
   if (typeof upstream?.transform !== "function")
     throw new TypeError("A Roku Babel transformer requires an upstream transform function");
@@ -65,6 +69,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       if (args.options.platform !== "roku") return upstream.transform.call(upstream, args);
       const path = resolve(args.options.projectRoot ?? root, args.filename);
       let src = prepareReactEntry(args.src, path, args.options.dev === true);
+      if (lightTextDefaults) src = useLightTextDefaults(path, src);
       const prepared = preparedSources[path];
       if (prepared) {
         if (createHash("sha256").update(args.src).digest("hex") !== prepared.sha256)
@@ -82,6 +87,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       )
         src = prepareNativewindInputState(src);
       else if (expoAvPlaybackFile.test(path)) src = prepareExpoAvPlayback(src, path);
+      else if (expoSymbolViewFile.test(path)) src = prepareExpoSymbolView(src);
       else if (firebaseNativeModuleWeb.test(path)) src = prepareFirebaseNativeModules(src);
       else if (
         /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]appearance-observables\.js$/.test(
@@ -133,6 +139,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
           imageAssets: imageAssets ?? null,
           preparedSourcesPath: preparedSourcesPath ?? null,
           fastRefresh: fastRefresh ?? false,
+          ...(lightTextDefaults ? { lightTextDefaults } : {}),
         }),
       );
       return hash.digest("hex");
@@ -146,6 +153,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       imageAssets,
       preparedSourcesPath,
       fastRefresh,
+      lightTextDefaults,
     },
   });
   return transformer;

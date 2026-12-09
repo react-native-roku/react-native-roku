@@ -19,6 +19,9 @@ const keys: Readonly<Record<string, NativeRemoteKey>> = {
 /** Firmware reports repeated presses without a separate repeat flag. */
 export class RokuKeySession {
   private readonly held = new Set<NativeRemoteKey>();
+  get isPressed(): boolean {
+    return this.held.size > 0;
+  }
   /** `route` says what the render-thread router already did with the key. */
   handle(
     key: string,

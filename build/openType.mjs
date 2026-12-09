@@ -23,16 +23,17 @@ function tableReader(bytes) {
     u32: (offset) => range(offset, 4).readUInt32BE(),
   };
 }
+export function isStandaloneOpenType(bytes) {
+  return bytes.length >= 4 && [0x00010000, 0x4f54544f].includes(bytes.readUInt32BE(0));
+}
+
 export function readFontTables(input) {
   requireValue(
     input instanceof Uint8Array && input.length >= 12 && input.length <= 32 * 1024 * 1024,
     "Use a bounded static TrueType font",
   );
   const font = tableReader(Buffer.from(input));
-  requireValue(
-    [0x00010000, 0x4f54544f].includes(font.u32(0)),
-    "Expected standalone OpenType tables",
-  );
+  requireValue(isStandaloneOpenType(font.bytes), "Expected standalone OpenType tables");
   const tables = new Map();
   const count = font.u16(4);
   requireValue(count > 0 && count <= 256, "Invalid font table count");

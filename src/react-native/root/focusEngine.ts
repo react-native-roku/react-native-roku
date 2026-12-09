@@ -52,8 +52,8 @@ export interface FocusEngineContext {
 }
 
 export interface FocusEngine {
-  /** A commit was applied: the screen may have changed, so prepare it again. */
-  commit(): void;
+  /** Prepare again after a render. Only native writes may need paint repair. */
+  commit(repairPaint?: boolean): void;
   /** Focus or input changed without a commit. */
   settled(): void;
   /** Something the table's answers depend on changed without a commit. */
@@ -102,7 +102,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   };
   const source: FocusTableSource = {
     destination(from, direction) {
-      reset();
+      if (memo.commits !== commits || memo.version !== version) reset();
       const key = `${from}\n${direction}`;
       let answer = memo.destinations.get(key);
       if (!answer)
@@ -112,7 +112,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     usable: (id) => context.source.usable(id),
     writes: context.source.writes
       ? (id, detail) => {
-          reset();
+          if (memo.commits !== commits || memo.version !== version) reset();
           const key = `${id}\n${detail}`;
           if (!memo.writes.has(key)) memo.writes.set(key, context.source.writes!(id, detail));
           return memo.writes.get(key);
@@ -136,7 +136,21 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   const stats = { publications: 0, bytes: 0, lastEntries: 0, milliseconds: 0, computations: 0 };
   statistics.set(input, stats);
 
-  const send = (message: object) => {
+  let reported: Pick<ReturnType<typeof header>, "gen" | "seq" | "ack" | "focus"> | undefined;
+  const send = (
+    message: ReturnType<typeof header> & {
+      nodes: object;
+      full?: boolean;
+      drop?: readonly string[];
+      prepared?: boolean;
+    },
+  ) => {
+    RNR_DIRECT: reported = {
+      gen: message.gen,
+      seq: message.seq,
+      ack: message.ack,
+      focus: message.focus,
+    };
     const text = JSON.stringify(message);
     stats.publications++;
     stats.bytes += text.length;
@@ -145,8 +159,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
 
   /** The forwarded presses the router was last told JavaScript had settled. */
   let acknowledged = 0;
-  const header = (quiescent: boolean) => {
-    const state = input.routeState;
+  const header = (quiescent: boolean, state = input.routeState, focus = input.focusedID ?? "") => {
     // Only a quiet input has settled the keys it was sent.
     if (quiescent) acknowledged = state.forwarded;
     return {
@@ -155,7 +168,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       rev: ++revision,
       seq: state.sequence,
       ack: acknowledged,
-      focus: input.focusedID ?? "",
+      focus,
     };
   };
   /**
@@ -165,9 +178,30 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
    * the router put the focus the device really has back on top of it. It is
    * also how the router learns that JavaScript has settled the keys it sent.
    */
-  const report = () => {
+  const report = (preservesPaint = false) => {
     if (lifetime.retired || !revision) return;
-    send({ ...header(input.routeState.quiescent && context.ready()), nodes: {} });
+    const state = input.routeState;
+    const quiescent = state.quiescent && context.ready();
+    // A native write may overwrite a newer native focus's paint, so report it
+    // even when its header repeats. With no writes to repair, reuse the last
+    // acknowledgement until input actually advances it.
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      const focus = input.focusedID ?? "";
+      if (
+        preservesPaint &&
+        reported?.gen === state.generation &&
+        reported.seq === state.sequence &&
+        reported.ack === (quiescent ? state.forwarded : acknowledged) &&
+        reported.focus === focus
+      )
+        return;
+      send({ ...header(quiescent, state, focus), nodes: {} });
+      return;
+    }
+    send({ ...header(quiescent), nodes: {} });
   };
 
   const publish = () => {
@@ -252,18 +286,18 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
         // Nothing to unlearn.
       }
     },
-    commit() {
+    commit(repairPaint = true) {
       // A commit that moved no control and enabled or disabled none (a focus
       // style, a title) leaves every answer as it was.
       const next = context.source.stamp?.();
       if (next === undefined || next !== stamp) version++;
       stamp = next;
       commits++;
-      report();
+      report(!repairPaint);
       schedule();
     },
     settled() {
-      report();
+      report(true);
       schedule();
     },
     topologyChanged() {

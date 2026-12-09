@@ -38,8 +38,8 @@ writeFileSync(
     packageManager: "pnpm@11.23.0",
     dependencies: {
       "react-native-roku": `file:${archive}`,
-      react: "19.2.8",
-      "@types/react": "19.2.18",
+      react: "19.3.0",
+      "@types/react": "19.3.3",
       typescript: "npm:@typescript/typescript6@6.0.2",
       "@typescript/native": "npm:typescript@7.0.2",
       esbuild: "0.28.1",
@@ -99,14 +99,22 @@ const native = helpers.prepareNativeComponents(resolve(consumer, "generated"));
 const nativeManifest = JSON.parse(
   readFileSync(resolve(helpers.packageRoot, "native/manifest.json")),
 );
-const directComponents = { ...nativeManifest, BitmapLabel: "RNRBitmapLabel" };
+const { TestChannelStore, ...productionComponents } = nativeManifest;
+assert.equal(TestChannelStore, "RNRTestChannelStore");
+const directComponents = { ...productionComponents, BitmapLabel: "RNRBitmapLabel" };
 assert.deepEqual(native.components, directComponents);
 assert.equal(native.files.length, Object.keys(directComponents).length * 2);
 const planned = helpers.prepareNativeComponents(resolve(consumer, "generated-planned"), {
   bitmapLabels: false,
 });
-assert.deepEqual(planned.components, nativeManifest);
-assert.equal(planned.files.length, Object.keys(nativeManifest).length * 2);
+assert.deepEqual(planned.components, productionComponents);
+assert.equal(planned.files.length, Object.keys(productionComponents).length * 2);
+const development = helpers.prepareNativeComponents(resolve(consumer, "generated-development"), {
+  bitmapLabels: false,
+  testChannelStore: true,
+});
+assert.deepEqual(development.components, nativeManifest);
+assert.equal(development.files.length, Object.keys(nativeManifest).length * 2);
 await build({
   entryPoints: [resolve(consumer, "src/qualify.ts")],
   bundle: true,

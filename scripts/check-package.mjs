@@ -193,6 +193,16 @@ const declarations = buildDeclarations(packageRoot);
     /@deprecated[^\n]*\n\s*readonly unstable_tvFocusPresentation\?: TVFocusPresentation/,
   );
   assert.match(read("react-native/index.d.ts"), /TVFocusPresentation/);
+  assert.match(
+    read("react-native/image.d.ts"),
+    /@deprecated[^\n]*\*\/\nexport declare const ImageBackground\b/,
+  );
+  const platformOnly = read("react-native/platformOnly.d.ts");
+  assert.match(platformOnly, /@deprecated[^\n]*\n \*\/\nexport declare const Clipboard\b/);
+  assert.match(
+    platformOnly,
+    /@deprecated[^\n]*\n \*\/\nexport declare function InputAccessoryView\b/,
+  );
 }
 // Declarations may only name packages that consumers install with this one,
 // which is why type-only packages such as @types/react-reconciler stay dev-only.
@@ -282,11 +292,49 @@ export function App({ title }: { title?: string }) {
   );
 }
 `,
+    "rn-088.tsx": `
+import { createRef } from "react";
+import {
+  Pressable,
+  StatusBar,
+  codegenNativeComponent,
+  type FlatListHandle,
+  type NativeViewHandle,
+  type PressableStateCallbackType,
+  type ScrollViewInstance,
+  type VirtualizedListHandle,
+} from "react-native";
+const Badge = codegenNativeComponent<{ readonly count: number }>("Badge");
+const Fallback = codegenNativeComponent("Fallback");
+export function App() {
+  const ref = createRef<NativeViewHandle>();
+  const label = ({ pressed, focused }: PressableStateCallbackType) => String(pressed || focused);
+  const entry = StatusBar.pushStackEntry({ barStyle: "auto" });
+  StatusBar.replaceStackEntry(entry, { barStyle: "auto" });
+  StatusBar.setBarStyle("auto");
+  // @ts-expect-error The generic component still requires numeric count.
+  const invalid = <Badge count="1" />;
+  return (
+    <>
+      <Badge count={1} ref={ref} />
+      <Fallback style={{ width: 1 }}>{invalid}</Fallback>
+      <StatusBar barStyle="auto" />
+      <Pressable style={(state) => ({ opacity: state.focused ? 1 : 0.5 })}>{label}</Pressable>
+    </>
+  );
+}
+export function getScroll(
+  list: FlatListHandle,
+  virtualized: VirtualizedListHandle,
+): ScrollViewInstance | null {
+  return list.getNativeScrollRef() ?? virtualized.getScrollRef();
+}
+`,
   },
   compilerOptions: {
     extends: `${manifest.name}/tsconfig`,
     compilerOptions: { ...strictFlags, resolveJsonModule: true, types: [] },
-    files: ["index.tsx"],
+    files: ["index.tsx", "rn-088.tsx"],
   },
 });
 assert.deepEqual(

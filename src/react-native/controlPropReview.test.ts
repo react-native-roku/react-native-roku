@@ -4,12 +4,21 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { NativeSystemState } from "./NativeSystemState";
+import { ActivityIndicator } from "./activityIndicator";
+import { FlatList } from "./flatList";
+import { KeyboardAvoidingView } from "./keyboardAvoidingView";
+import { Modal } from "./modal";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
+import { DrawerLayoutAndroid, ProgressBarAndroid } from "./platformOnly";
+import { RefreshControl } from "./refreshControl";
 import { SafeAreaView, SafeAreaProvider } from "./safeArea";
+import { ScrollView, type ScrollViewHandle } from "./scrollView";
+import { SectionList } from "./sectionList";
 import { Switch } from "./switch";
-import type { ScrollViewHandle } from "./scrollView";
+import { TVFocusGuideView } from "./tvFocusGuide";
 import { TVTextScrollView } from "./tvTextScrollView";
-import { View, Pressable, Text } from "./primitives";
+import { View, Pressable, Text, type NativeRemotePressEvent } from "./primitives";
+import { VirtualizedList } from "./virtualizedList";
 
 const size = { width: 160, height: 80 };
 const fixtures: Array<() => void> = [];
@@ -114,6 +123,85 @@ const ariaSemantics = {
   "aria-valuenow": 6,
   "aria-valuetext": "six",
 };
+const remotePressHosts: [string, ElementType, Record<string, unknown>?][] = [
+  ["View", View],
+  ["ScrollView", ScrollView],
+  ["FlatList", FlatList, { data: [] }],
+  ["SectionList", SectionList, { sections: [] }],
+  ["VirtualizedList", VirtualizedList, { data: [], getItem: () => null, getItemCount: () => 0 }],
+  ["SafeAreaView", SafeAreaView],
+  ["Switch", Switch],
+  ["TVFocusGuideView", TVFocusGuideView],
+  ["Modal", Modal],
+  ["KeyboardAvoidingView", KeyboardAvoidingView],
+  ["ActivityIndicator", ActivityIndicator, { animating: false }],
+  ["DrawerLayoutAndroid", DrawerLayoutAndroid],
+  ["ProgressBarAndroid", ProgressBarAndroid],
+];
+it("keeps View child identity when remote press callbacks are added or removed", async () => {
+  const f = fixture(View);
+  const children = ["first", "second"].map((nativeID) =>
+    h(Pressable, { key: nativeID, nativeID, style: { width: 40, height: 20 } }),
+  );
+  await f.render({ focusable: true }, children);
+  const tags = children.map((child) => f.p(child.props.nativeID)?.nativeTag);
+  expect(tags.every((tag) => typeof tag === "number")).toBe(true);
+  await f.render({ focusable: true, onPressIn: () => undefined }, children);
+  expect(children.map((child) => f.p(child.props.nativeID)?.nativeTag)).toEqual(tags);
+  await f.render({ focusable: true }, children);
+  expect(children.map((child) => f.p(child.props.nativeID)?.nativeTag)).toEqual(tags);
+});
+it.each(remotePressHosts)(
+  "%s reports Select edges and cancellation with the host tag",
+  async (name, component, props) => {
+    const f = fixture(component);
+    const events: [string, NativeRemotePressEvent][] = [];
+    await f.render({
+      ...props,
+      focusable: true,
+      onPressIn: (event: NativeRemotePressEvent) => events.push(["down", event]),
+      onPressOut: (event: NativeRemotePressEvent) => events.push(["up", event]),
+    });
+    const id =
+      name === "Modal"
+        ? [...f.scene.nodes.values()].find((node) =>
+            String(node.fields.id).startsWith("roku-modal-"),
+          )?.fields.id
+        : "subject";
+    expect(typeof id).toBe("string");
+    const target = f.node(String(id));
+    const tag = f.p(String(id))?.nativeTag;
+    expect(typeof tag).toBe("number");
+    f.scene.emit(target, "focusedChild", id);
+    await f.settle();
+    f.input.dispatch({ key: "select", phase: "down" });
+    f.input.dispatch({ key: "select", phase: "up" });
+    f.input.dispatch({ key: "select", phase: "down" });
+    f.input.cancelPendingInput();
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(events.map(([phase]) => phase)).toEqual(["down", "up", "down", "up"]);
+    for (const [, event] of events)
+      expect(event).toMatchObject({ target: tag, nativeEvent: { target: tag } });
+  },
+);
+
+it.each([
+  ["RefreshControl", RefreshControl, {}],
+  ["determinate ProgressBarAndroid", ProgressBarAndroid, { indeterminate: false }],
+] as const)(
+  "%s has no press surface when it does not draw a host",
+  async (_name, component, props) => {
+    const f = fixture(component);
+    const pressed = vi.fn();
+    await f.render({ ...props, focusable: true, onPressIn: pressed, onPressOut: pressed });
+    expect(f.p()).toBeUndefined();
+    f.input.observeFocus("sibling", true);
+    f.input.dispatch({ key: "select", phase: "down" });
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(pressed).not.toHaveBeenCalled();
+  },
+);
+
 for (const [name, component] of [
   ["SafeAreaView", SafeAreaView],
   ["Switch", Switch],

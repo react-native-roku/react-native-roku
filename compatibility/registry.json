@@ -26,7 +26,7 @@
       "versions": {
         "renderer": "0.2.0",
         "react": "19.2.8",
-        "reactNativeReference": "0.86.2",
+        "reactNativeReference": "0.88.1",
         "reactNativeWebReference": "0.21.2",
         "rokuSdk": "2.19.1",
         "minimumRokuOsForRoundedGraphics": "16"
@@ -363,7 +363,7 @@
       "versions": {
         "renderer": "0.2.0",
         "react": "19.2.8",
-        "reactNativeReference": "0.86.2",
+        "reactNativeReference": "0.88.1",
         "reactNativeWebReference": "0.21.2",
         "reactNativeSafeAreaContext": "5.8.1",
         "rokuSdk": "2.19.1"
@@ -474,7 +474,7 @@
         "src/animation/animatedColor.test.ts",
         "src/react-native/tvTextScrollView.test.ts"
       ],
-      "scope": "Every export of React Native 0.86 the adapter did not implement is exported so the import resolves. Android, iOS and internal APIs import without error and, when used, do what React Native does on a platform without them and warn once in development (C32_PLATFORM_API, C03 native-module, C03 native-component and C05 platform-color codes); only Networking.sendRequest, usePressability and two virtual-collection internals still throw C32_PLATFORM_API; developer and layout hooks are accepted no-ops; Animated.Color and TVTextScrollView are host-tested only. See compatibility/react-native/0.86/status.json."
+      "scope": "The 0.88 status ledger records the behavior of React Native exports on Roku. Android, iOS and internal APIs whose imports resolve may provide a fallback and warn once in development. The ledger identifies which calls throw and which do nothing. Animated.Color and TVTextScrollView remain host tested. See compatibility/react-native/0.88/status.json."
     },
     "expo-router-file-routes": {
       "tests": [
@@ -546,7 +546,7 @@
     },
     "react-native-mmkv-subset": {
       "tests": ["src/services/mmkv.test.ts", "src/services/RegistryStorage.test.ts"],
-      "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, encryptionKey accepted as plain text."
+      "scope": "Typed get/set/remove/clearAll/getAllKeys, persistence across restart, instance isolation, listeners and hooks, refused and failed writes throw, read-only instances, AES-GCM with app keys, legacy plaintext reads and synchronous rekeying."
     },
     "expo-router-subpaths-subset": {
       "tests": [
@@ -850,9 +850,9 @@
     "react-native": {
       "adapter": "react-native-roku/react-native",
       "source": "src/react-native/index.ts",
-      "version": "0.86.2-0",
-      "reactNativeVersion": "0.86.2",
-      "reactNativeTvosVersion": "0.86.2-0",
+      "version": "0.88.1-0",
+      "reactNativeVersion": "0.88.1",
+      "reactNativeTvosVersion": "0.88.1-0",
       "limitations": "React Native host subset; native focus/metrics/services require device qualification. AppRegistry registration only.",
       "contracts": [
         "core-ui-composed-fixture",
@@ -965,6 +965,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -1023,7 +1025,8 @@
           "members": ["addChangeListener", "getColorScheme", "setColorScheme"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Follows observed system appearance when the app clears its light or dark override. An unknown host appearance is null."
         },
         "AppRegistry": {
           "members": [
@@ -1057,6 +1060,13 @@
           "props": [],
           "openProps": false,
           "status": "partial"
+        },
+        "AssetRegistry": {
+          "members": ["getAssetByID", "registerAsset"],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Registers and looks up metadata supplied by the application. Roku imports produce packaged sources directly. Numeric IDs from this registry are not Image sources."
         },
         "BackHandler": {
           "members": ["addEventListener", "exitApp"],
@@ -1159,7 +1169,7 @@
         },
         "DrawerLayoutAndroid": {
           "members": [],
-          "props": ["children", "style"],
+          "props": ["children", "focusable", "nativeID", "onPressIn", "onPressOut", "style"],
           "openProps": false,
           "status": "partial",
           "limitations": "Draws its children in a View without a drawer, as React Native's iOS does, and warns once with C32_PLATFORM_API. A left drawer is a follow-up."
@@ -1296,6 +1306,8 @@
             "onLayout",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -1634,6 +1646,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -1914,7 +1928,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Draws as transparent with one C05_PLATFORM_COLOR warning; processColor gives undefined for it."
+          "limitations": "Uses a valid fallback color supplied as the last argument. Roku has no native platform color palette. Without a valid fallback, draws transparent and warns once with C05_PLATFORM_COLOR."
         },
         "PointPropType": {
           "members": ["isRequired"],
@@ -2008,7 +2022,15 @@
         },
         "ProgressBarAndroid": {
           "members": [],
-          "props": ["color", "indeterminate", "style"],
+          "props": [
+            "color",
+            "focusable",
+            "indeterminate",
+            "nativeID",
+            "onPressIn",
+            "onPressOut",
+            "style"
+          ],
           "openProps": false,
           "status": "partial",
           "limitations": "A spinner (ActivityIndicator) when indeterminate and nothing when determinate, with one C32_PLATFORM_API warning."
@@ -2044,11 +2066,11 @@
           "props": [],
           "openProps": false,
           "status": "partial",
-          "limitations": "Reports the React Native release this package follows (0.86.2), the numbers of Platform.constants.reactNativeVersion, not an installed react-native."
+          "limitations": "Reports 0.88.1 through Platform.constants.reactNativeVersion. The value is the reviewed React Native release for this line."
         },
         "RefreshControl": {
           "members": [],
-          "props": ["onRefresh", "refreshing"],
+          "props": ["onPressIn", "onPressOut", "onRefresh", "refreshing"],
           "openProps": true,
           "status": "partial",
           "limitations": "No-op. Renders nothing and never calls onRefresh: there is no pull to refresh with a remote."
@@ -2126,6 +2148,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -2189,6 +2213,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "onScroll",
             "pointerEvents",
             "ref",
@@ -2282,6 +2308,8 @@
             "onLayout",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -2531,6 +2559,7 @@
           ],
           "openProps": false,
           "status": "partial",
+          "limitations": "Roku uses packaged font faces. The renderer ignores fontVariationSettings.",
           "deviceJourneys": [
             "starter-smoke",
             "image-gallery",
@@ -2621,10 +2650,12 @@
             "showSoftInputOnFocus",
             "style",
             "testID",
+            "textAlign",
             "value"
           ],
           "openProps": false,
           "status": "partial",
+          "limitations": "Roku uses packaged font faces and controls vertical input placement in its editor. The renderer ignores fontVariationSettings and textAlignVertical.",
           "deviceJourneys": ["settings-modal", "settings-typing"]
         },
         "TextPropTypes": {
@@ -2892,7 +2923,8 @@
           "members": ["addListener"],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Reports phases and optional tags and motion data observed by the Roku input host. A missing input port returns an inert subscription."
         },
         "TVFocusGuideView": {
           "members": [],
@@ -2942,11 +2974,43 @@
             "nextFocusLeft",
             "nextFocusRight",
             "nextFocusUp",
+            "onAccessibilityAction",
             "onBlur",
             "onBlurCapture",
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onMoveShouldSetResponder",
+            "onMoveShouldSetResponderCapture",
+            "onPointerCancel",
+            "onPointerCancelCapture",
+            "onPointerDown",
+            "onPointerDownCapture",
+            "onPointerEnter",
+            "onPointerEnterCapture",
+            "onPointerLeave",
+            "onPointerLeaveCapture",
+            "onPointerMove",
+            "onPointerMoveCapture",
+            "onPointerUp",
+            "onPointerUpCapture",
+            "onPressIn",
+            "onPressOut",
+            "onResponderEnd",
+            "onResponderGrant",
+            "onResponderMove",
+            "onResponderReject",
+            "onResponderRelease",
+            "onResponderStart",
+            "onResponderTerminate",
+            "onResponderTerminationRequest",
+            "onStartShouldSetResponder",
+            "onStartShouldSetResponderCapture",
+            "onTouchCancel",
+            "onTouchEnd",
+            "onTouchEndCapture",
+            "onTouchMove",
+            "onTouchStart",
             "pointerEvents",
             "ref",
             "role",
@@ -2960,7 +3024,7 @@
           ],
           "openProps": false,
           "status": "partial",
-          "limitations": "Directional focus on Roku is computed in JavaScript: destinations, autoFocus and trapFocus* apply to spatial moves; explicit nextFocus* links are unchanged. safePadding is accepted and ignored."
+          "limitations": "Directional focus on Roku is computed in JavaScript: destinations, autoFocus and trapFocus* apply to spatial moves; explicit nextFocus* links are unchanged. safePadding is accepted and ignored. Focus and layout use committed host observations. Pointer, touch, responder and accessibility actions require a host viewInput port. The Roku remote supplies focus and Select without synthesizing pointer, touch or click events."
         },
         "TVMenuControl": {
           "members": ["disableTVMenuKey", "enableTVMenuKey"],
@@ -3197,7 +3261,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Subscribes to the renderer's observed light or dark appearance. It returns null when the host has not reported an appearance."
         },
         "usePressability": {
           "members": [],
@@ -3210,7 +3275,8 @@
           "members": [],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Reports phases and any target or motion data supplied by the input host. The remote does not synthesize touch or pan events."
         },
         "useWindowDimensions": {
           "members": [],
@@ -3297,6 +3363,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -3396,6 +3464,8 @@
             "onLayout",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -3503,6 +3573,8 @@
             "onLayout",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -6912,6 +6984,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -6947,12 +7021,35 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "clear": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "default": {
-          "members": ["getItem", "multiGet", "multiRemove", "multiSet", "removeItem", "setItem"],
+          "members": [
+            "clear",
+            "getAllKeys",
+            "getItem",
+            "mergeItem",
+            "multiGet",
+            "multiMerge",
+            "multiRemove",
+            "multiSet",
+            "removeItem",
+            "setItem"
+          ],
           "props": [],
           "openProps": false,
           "status": "partial",
           "deviceJourneys": ["settings-storage", "adapter-tour"]
+        },
+        "getAllKeys": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
         },
         "getItem": {
           "members": [],
@@ -6960,7 +7057,19 @@
           "openProps": false,
           "status": "partial"
         },
+        "mergeItem": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
         "multiGet": {
+          "members": [],
+          "props": [],
+          "openProps": false,
+          "status": "partial"
+        },
+        "multiMerge": {
           "members": [],
           "props": [],
           "openProps": false,
@@ -6996,7 +7105,7 @@
       "adapter": "react-native-roku/expo-router",
       "source": "src/navigation/expoRouter.ts",
       "version": "57.0.12",
-      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. No native header, transitions, gestures, prefetch, typed routes, API routes, web output, relative hrefs, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
+      "limitations": "File-based routes (an app folder, its layouts, [id] and (group) names, +not-found) render through Stack, Tabs and Slot on this package's own navigation state; it does not run Expo Router or React Navigation. A stack keeps covered screens mounted and hidden, tabs keep each visited tab, and Back on the remote goes back. Relative hrefs follow the focused file-based route, and Stack draws a configurable title header. No native transitions, gestures, prefetch, typed routes, API routes, web output, Drawer or custom navigators. In an Expo Router build the app's own @react-navigation/native imports of useIsFocused, useNavigation, useFocusEffect, useRoute and useNavigationState answer from this router; everything else from that package is the real library. A hand-built RouterStore with RokuRouterProvider remains a location history only. dismissTo matches the complete normalized href and replaces the current location when absent.",
       "contracts": ["expo-router-subset", "expo-router-file-routes", "expo-splash-screen-subset"],
       "device": "pending",
       "exports": {
@@ -7056,6 +7165,7 @@
             "nativeID",
             "onPress",
             "push",
+            "relativeToDirectory",
             "replace",
             "style",
             "testID"
@@ -7116,10 +7226,17 @@
         },
         "Tabs": {
           "members": ["Protected", "Screen"],
-          "props": ["backBehavior", "children", "screenListeners", "screenOptions", "tabBar"],
+          "props": [
+            "backBehavior",
+            "children",
+            "initialRouteName",
+            "screenListeners",
+            "screenOptions",
+            "tabBar"
+          ],
           "openProps": true,
           "status": "partial",
-          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs."
+          "limitations": "Each visited tab stays mounted with its state (lazy false mounts all at once). The tab bar is a row of focusable Pressables (top, bottom, left or right). Supported: title, tabBarLabel, tabBarIcon, tabBarBadge, tabBarButton, tabBarStyle, tint colors, href null, backBehavior, a custom tabBar, and tabPress/tabLongPress events from screen listeners and navigation.addListener. Back uses initialRouteName with backBehavior initialRoute. A custom bar receives stable route keys, including unvisited tabs. Not applied: tab animations, tabBarHideOnKeyboard, tabBarBackground, native tabs, Screen initialParams and getId. Tabs.Protected works the same way and hides the tabs."
         },
         "ThemeProvider": {
           "members": [],
@@ -8059,26 +8176,371 @@
         "record": "compatibility/device-records/1.0.0-rc.5.json"
       },
       "exports": {
+        "AFTER_FIRST_UNLOCK": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
+        },
+        "AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
+        },
+        "ALWAYS": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
+        },
+        "ALWAYS_THIS_DEVICE_ONLY": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
+        },
         "deleteItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": ["adapter-tour"],
+          "limitations": "Ignores the iOS keychainAccessible option. Removes the item even when requireAuthentication is set."
         },
         "getItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": ["adapter-tour"],
+          "limitations": "Ignores the iOS keychainAccessible option. With requireAuthentication, returns null for a missing item and rejects an existing item with C21_SECRET_POLICY."
         },
         "setItemAsync": {
           "members": [],
           "props": [],
           "openProps": false,
           "status": "partial",
-          "deviceJourneys": ["adapter-tour"]
+          "deviceJourneys": ["adapter-tour"],
+          "limitations": "Ignores the iOS keychainAccessible option and rejects requireAuthentication with C21_SECRET_POLICY."
+        },
+        "WHEN_PASSCODE_SET_THIS_DEVICE_ONLY": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
+        },
+        "WHEN_UNLOCKED": {
+          "members": [
+            "anchor",
+            "at",
+            "big",
+            "blink",
+            "bold",
+            "charAt",
+            "charCodeAt",
+            "codePointAt",
+            "concat",
+            "endsWith",
+            "fixed",
+            "fontcolor",
+            "fontsize",
+            "includes",
+            "indexOf",
+            "italics",
+            "lastIndexOf",
+            "length",
+            "link",
+            "localeCompare",
+            "match",
+            "matchAll",
+            "normalize",
+            "padEnd",
+            "padStart",
+            "repeat",
+            "replace",
+            "replaceAll",
+            "search",
+            "slice",
+            "small",
+            "split",
+            "startsWith",
+            "strike",
+            "sub",
+            "substr",
+            "substring",
+            "sup",
+            "toLocaleLowerCase",
+            "toLocaleUpperCase",
+            "toLowerCase",
+            "toString",
+            "toUpperCase",
+            "trim",
+            "trimEnd",
+            "trimLeft",
+            "trimRight",
+            "trimStart",
+            "valueOf"
+          ],
+          "props": [],
+          "openProps": false,
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
         },
         "WHEN_UNLOCKED_THIS_DEVICE_ONLY": {
           "members": [
@@ -8134,7 +8596,8 @@
           ],
           "props": [],
           "openProps": false,
-          "status": "partial"
+          "status": "partial",
+          "limitations": "Accepted as an iOS keychainAccessible value and ignored on Roku."
         }
       }
     },
@@ -8616,6 +9079,8 @@
             "onLoad",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -8734,6 +9199,8 @@
             "onLoad",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -9692,6 +10159,8 @@
             "onLayout",
             "onMomentumScrollBegin",
             "onMomentumScrollEnd",
+            "onPressIn",
+            "onPressOut",
             "onRefresh",
             "onScroll",
             "onScrollBeginDrag",
@@ -10001,6 +10470,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "onScroll",
             "pointerEvents",
             "ref",
@@ -10195,6 +10666,7 @@
             "showSoftInputOnFocus",
             "style",
             "testID",
+            "textAlign",
             "value"
           ],
           "openProps": false,
@@ -11440,7 +11912,7 @@
       "adapter": "react-native-roku/expo-device",
       "source": "src/services/expoDevice.ts",
       "version": "58.0.5",
-      "limitations": "Bounded adapter contract: model, Roku OS version and device type TV are real; memory, year class and CPU facts are null and uptime rejects.",
+      "limitations": "Model, Roku OS version and device type TV come from device reports. Sideload detection uses app info and rejects when unknown. Root status and uptime reject. Memory, year class and CPU facts are null.",
       "contracts": ["expo-device-modules-subset"],
       "device": {
         "release": "1.0.0-rc.5",
@@ -13552,6 +14024,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "pointerEvents",
             "ref",
             "role",
@@ -13620,6 +14094,8 @@
             "onFocus",
             "onFocusCapture",
             "onLayout",
+            "onPressIn",
+            "onPressOut",
             "onScroll",
             "pointerEvents",
             "ref",
@@ -14010,7 +14486,7 @@
       "adapter": "react-native-roku/mmkv",
       "source": "src/services/mmkv.ts",
       "version": "4.3.2",
-      "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and encryptionKey is accepted but values are plain text. Version 3's MMKV class and version 4's createMMKV both work.",
+      "limitations": "Kept in the channel's device registry (about 32 KB): a write the registry refuses throws, a flush that fails throws from the next write, and an app-supplied key encrypts values with AES-GCM; legacy values are encrypted when written. Version 3's MMKV class and version 4's createMMKV both work.",
       "contracts": ["react-native-mmkv-subset"],
       "device": "pending",
       "exports": {
@@ -14351,6 +14827,61 @@
         "useTheme": {
           "members": [],
           "props": [],
+          "openProps": false,
+          "status": "partial"
+        }
+      }
+    },
+    "expo-router/native-tabs": {
+      "adapter": "react-native-roku/expo-router-native-tabs",
+      "source": "src/navigation/expoRouterNativeTabs.ts",
+      "version": "58.0.34",
+      "limitations": "NativeTabs draws this package's Tabs: a trigger gives its route, Label text, an Icon given as src (an image source or a VectorIcon) and a Badge. Icons given only as sf, xcasset, drawable or md draw nothing, and options that change the platform's own tab bar (blurEffect, minimizeBehavior, indicatorColor and others) are ignored; each kind warns once in development. Routes with no trigger still get a tab, and BottomAccessory draws nothing.",
+      "contracts": ["expo-router-subpaths-subset"],
+      "device": "pending",
+      "exports": {
+        "Badge": {
+          "members": [],
+          "props": ["children", "hidden", "selectedBackgroundColor"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Icon": {
+          "members": [],
+          "props": ["drawable", "md", "selectedColor", "sf", "src", "xcasset"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "Label": {
+          "members": [],
+          "props": ["children", "hidden", "selectedStyle"],
+          "openProps": false,
+          "status": "partial"
+        },
+        "NativeTabs": {
+          "members": ["BottomAccessory", "Trigger"],
+          "props": [
+            "backBehavior",
+            "backgroundColor",
+            "children",
+            "iconColor",
+            "labelStyle",
+            "screenListeners",
+            "tintColor"
+          ],
+          "openProps": true,
+          "status": "partial",
+          "limitations": "Trigger selection emits tabPress and held Select emits tabLongPress. Native tabPress supplies the native-tabs event data and cannot cancel the tab change."
+        },
+        "NativeTabTrigger": {
+          "members": ["Badge", "Icon", "Label", "VectorIcon"],
+          "props": ["children", "hidden", "name"],
+          "openProps": true,
+          "status": "partial"
+        },
+        "VectorIcon": {
+          "members": [],
+          "props": ["color", "family", "name", "size"],
           "openProps": false,
           "status": "partial"
         }

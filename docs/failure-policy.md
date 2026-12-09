@@ -7,10 +7,9 @@ done exactly on a Roku, and the audit that applies it to every error code in
 
 An app can opt into a stricter answer with `strictFallbackCodes` in
 `roku.config.json`. An omitted or empty list uses the decisions below.
-For example, `{"strictFallbackCodes":["C21_MMKV_ENCRYPTION"]}` rejects an MMKV
-encryption request before the fallback can open a plaintext store. Ordinary
-unencrypted MMKV instances still work. The same option accepts `C03_VIEW_ID`,
-`C03_GAP`, `C04_RASTER_SIZE` and `C05_LIST_VIEWABILITY_PAIRS` independently.
+For example, `{"strictFallbackCodes":["C05_LIST_VIEWABILITY_PAIRS"]}` rejects
+multiple FlatList viewability pairs. The same option accepts `C03_VIEW_ID`,
+`C03_GAP` and `C04_RASTER_SIZE` independently.
 A selected condition throws a `RokuHostError` in development and production.
 
 ## Rule 1
@@ -121,16 +120,16 @@ The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts in
 
 ### Layout and transforms
 
-| Code                   | Decision | Reason or fallback                                                                                                                                                                            |
-| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                                   |
-| `C03_LAYOUT_VALUE`     | KEEP     | Layout values Yoga rejects (`auto` where it is not allowed, non-finite sizes, unimplemented values). `src/layout/flexLayout.ts` is being changed by another agent; revisit after that merges. |
-| `C03_GAP`              | DEGRADE  | Negative and percentage values for `gap`, `rowGap` and `columnGap` use 0. The bundled Yoga supports point gutters.                                                                            |
-| `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                                      |
-| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                            |
-| `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply.         |
-| `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                                       |
-| `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                                   |
+| Code                   | Decision | Reason or fallback                                                                                                                                                                    |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                           |
+| `C03_LAYOUT_VALUE`     | KEEP     | Invalid layout values fail validation. Auto logical padding warns and leaves other padding styles in effect.                                                                          |
+| `C03_GAP`              | DEGRADE  | Negative and percentage values for `gap`, `rowGap` and `columnGap` use 0. The bundled Yoga supports point gutters.                                                                    |
+| `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                              |
+| `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                    |
+| `C03_TRANSFORM`        | DEGRADE  | An operation Roku cannot draw (`rotateX`, `skew`, `matrix`, `perspective`, non-finite numbers), a malformed entry or a string transform is skipped; the other operations still apply. |
+| `C03_TRANSFORM_ORIGIN` | DEGRADE  | A depth is ignored; an unreadable coordinate or wrong coordinate count uses the center.                                                                                               |
+| `C03_TRANSFORM_SHEAR`  | DEGRADE  | A skewing result is drawn with its rotation and scale and without the skew.                                                                                                           |
 
 ### Appearance: borders, surfaces, colors, gradients
 
@@ -158,10 +157,12 @@ The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts in
 | ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C03_EXPO_APPLICATION`  | MIXED    | `getAndroidId` and `getInstallReferrerAsync` answer an empty string (DEGRADE); install and update times are unknown and still reject, because a made-up date would be acted on.                                                                                                                                                                           |
 | `C03_EXPO_DEVICE`       | KEEP     | Uptime and memory limits are unknown on Roku; a made-up number would be acted on.                                                                                                                                                                                                                                                                         |
+| `C03_DEVICE_INTEGRITY`  | KEEP     | An unavailable integrity fact fails as unknown. Roku supplies a device model and channel identity for the supported checks.                                                                                                                                                                                                                               |
 | `C03_LOCALIZE_SETTINGS` | DEGRADE  | `openAppLanguageSettings` opens nothing and resolves.                                                                                                                                                                                                                                                                                                     |
 | `C03_NATIVE_COMPONENT`  | DEGRADE  | A native component without a Roku view manager (`requireNativeComponent`, `codegenNativeComponent`, `NativeComponentRegistry`, and the private `react-native/Libraries/...` paths that alias them) draws its children in a View; commands are dropped.                                                                                                    |
 | `C03_NATIVE_MANAGER`    | DEGRADE  | `UIManager.dispatchViewManagerCommand` has no view to send to and is dropped.                                                                                                                                                                                                                                                                             |
 | `C03_NATIVE_MODULE`     | DEGRADE  | `registerCallableModule` warns and leaves the registration inactive. Missing React Native modules give a warning stub (`RNR_NATIVE_MODULE_UNAVAILABLE` and `RNR_NATIVE_MODULE_CALL`). Expo's `requireNativeModule` supplies a fallback for a missing module and warns on first use. Explicitly missing native event modules use JavaScript subscriptions. |
+| `C03_NATIVE_PROTECTION` | KEEP     | A missing native module refuses encryption, authentication and other protection methods.                                                                                                                                                                                                                                                                  |
 
 ### Text and fonts
 
@@ -262,7 +263,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C06_ANIMATION_CONFIG` | KEEP     | Invalid animation configuration is an invalid argument.                                                                                                                                 |
 | `C06_ANIMATION_CYCLE`  | KEEP     | A derived value that depends on itself never settles.                                                                                                                                   |
 | `C06_ANIMATION_LOOP`   | DEGRADE  | An animation that repeatedly finishes immediately advances one cycle per frame, with one warning.                                                                                       |
-| `C06_ANIMATION_REPEAT` | KEEP     | Invalid repeat counts, or reverse repetition of a composed animation or decay. Timing and spring can both reverse.                                                                      |
+| `C06_ANIMATION_REPEAT` | KEEP     | Invalid counts or top-level reverse repeats of composed animations and decay fail. Nested unsupported reverse repeats warn and run one forward pass. Timing and spring can reverse.     |
 | `C06_ANIMATION_VALUE`  | MIXED    | `Animated.divide` by zero gives 0 with a warning (DEGRADE); values that cannot be animated or interpolated stay invalid arguments (KEEP).                                               |
 | `C06_COMMAND`          | DEGRADE  | A native command a view lacks is not sent, as Reanimated's `dispatchCommand` does.                                                                                                      |
 | `C06_DURATION`         | KEEP     | Invalid durations are invalid arguments.                                                                                                                                                |
@@ -272,18 +273,19 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 
 ### Input and keyboard
 
-| Code                 | Decision | Reason or fallback                                                                                                                                                                       |
-| -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C07_BACK_EVENT`     | DEGRADE  | An unknown `BackHandler` event gives a subscription that never fires.                                                                                                                    |
-| `C07_EXIT`           | DEGRADE  | `BackHandler.exitApp` does nothing without an exit capability, as on iOS.                                                                                                                |
-| `C07_INPUT_DELAY`    | KEEP     | An invalid long-press delay is an invalid argument.                                                                                                                                      |
-| `C07_INPUT_DISPOSED` | KEEP     | Using a disposed input port is a lifecycle error.                                                                                                                                        |
-| `C07_INPUT_HOST`     | KEEP     | Pressable, TV events and pressable Text need an input port; a root without one is a host setup mistake.                                                                                  |
-| `C07_INPUT_ID`       | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
-| `C07_INPUT_ROOT`     | KEEP     | One input port cannot serve two roots.                                                                                                                                                   |
-| `C07_KEYBOARD_EVENT` | DEGRADE  | An unknown `Keyboard` event gives a subscription that never fires.                                                                                                                       |
-| `C07_TEXT_ENTRY`     | KEEP     | Editable input needs the keyboard port; limits protect the text-entry contract.                                                                                                          |
-| `C07_TEXT_PRESS`     | DEGRADE  | `onPress` on nested `Text` is ignored; the outer `Text` keeps its handler.                                                                                                               |
+| Code                        | Decision | Reason or fallback                                                                                                                                                                       |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C07_BACK_EVENT`            | DEGRADE  | An unknown `BackHandler` event gives a subscription that never fires.                                                                                                                    |
+| `C07_EXIT`                  | DEGRADE  | `BackHandler.exitApp` does nothing without an exit capability, as on iOS.                                                                                                                |
+| `C07_INPUT_DELAY`           | KEEP     | An invalid long-press delay is an invalid argument.                                                                                                                                      |
+| `C07_INPUT_DISPOSED`        | KEEP     | Using a disposed input port is a lifecycle error.                                                                                                                                        |
+| `C07_INPUT_HOST`            | KEEP     | Pressable, TV events and pressable Text need an input port; a root without one is a host setup mistake.                                                                                  |
+| `C07_INPUT_ID`              | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
+| `C07_INPUT_ROOT`            | KEEP     | One input port cannot serve two roots.                                                                                                                                                   |
+| `C07_KEYBOARD_EVENT`        | DEGRADE  | An unknown `Keyboard` event gives a subscription that never fires.                                                                                                                       |
+| `C07_TEXT_ENTRY`            | KEEP     | Editable input needs the keyboard port; limits protect the text-entry contract.                                                                                                          |
+| `C07_TEXT_ENTRY_MAX_LENGTH` | DEGRADE  | TextInput clamps the native keyboard limit and applies the requested logical limit within what Roku supports.                                                                            |
+| `C07_TEXT_PRESS`            | DEGRADE  | `onPress` on nested `Text` is ignored; the outer `Text` keeps its handler.                                                                                                               |
 
 ### Images
 
@@ -346,7 +348,7 @@ continue to return the original dimensions.
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C21_DEVICE_SERVICES`  | KEEP     | Persistent services missing from the host or shared wrongly between roots.                                                                                                            |
 | `C21_FONT_IMAGE`       | KEEP     | `renderToImageAsync` returns a file the app would use; there is none to give.                                                                                                         |
-| `C21_MMKV_ENCRYPTION`  | DEGRADE  | MMKV's `encryptionKey` is accepted; values stay plain text in the channel's private registry and `isEncrypted` is false.                                                              |
+| `C21_MMKV_ENCRYPTION`  | DEGRADE  | An encrypted store with an unavailable key reads as empty and warns once. The next successful write starts it again. Invalid key arguments and unavailable nonces still throw.        |
 | `C21_MMKV_PERSIST`     | KEEP     | Data loss: an MMKV write could not be made persistent; the next write throws.                                                                                                         |
 | `C21_MMKV_STORAGE`     | KEEP     | Data loss: the host has no synchronous registry, so MMKV would forget everything on restart.                                                                                          |
 | `C21_RANDOM_VALUES`    | KEEP     | Security: `crypto.getRandomValues` cannot be installed; no weaker source is used.                                                                                                     |
@@ -373,7 +375,7 @@ continue to return the original dimensions.
 | `C22_FETCH_COOKIES`  | DEGRADE  | `credentials: 'include'` sends and stores no cookies; the request goes out as `omit`.                                            |
 | `C22_FETCH_HOST`     | KEEP     | The firmware fetch is unavailable.                                                                                               |
 | `C22_FETCH_METHOD`   | KEEP     | An HTTP method outside the firmware contract.                                                                                    |
-| `C22_FETCH_REDIRECT` | KEEP     | Security: a redirect policy the transport cannot enforce; following redirects when told not to is wrong.                         |
+| `C22_FETCH_REDIRECT` | KEEP     | Security: the transport cannot enforce the requested redirect policy.                                                            |
 | `C22_SECURE_SOCKET`  | KEEP     | Security: a secure socket failure.                                                                                               |
 | `C23_TIME_ZONE`      | KEEP     | `Intl` needs the observed device time zone; a guess would format wrong times.                                                    |
 

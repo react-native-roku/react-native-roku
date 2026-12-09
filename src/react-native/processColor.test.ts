@@ -27,4 +27,12 @@ describe("processColor", () => {
     expect(PlatformColor("systemRed")).toBe("transparent");
     expect(processColor({ semantic: ["label"] } as never)).toBeUndefined();
   });
+
+  it("honors only the trailing color fallback when no native token resolves", () => {
+    expect(PlatformColor("label", "red", { fallback: "#abc" })).toBe("#abc");
+    expect(PlatformColor({ fallback: "blue" }, "label", { fallback: "green" })).toBe("green");
+    expect(PlatformColor({ fallback: "blue" })).toBe("blue");
+    expect(PlatformColor({ fallback: "blue" }, "label")).toBe("transparent");
+    expect(PlatformColor("label", { fallback: "not a color" })).toBe("transparent");
+  });
 });

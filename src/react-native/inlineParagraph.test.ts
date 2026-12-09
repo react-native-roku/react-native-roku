@@ -121,6 +121,94 @@ it("wraps across style boundaries with exact fonts, colors and authored line hei
   expect(scene.listenerCount).toBe(0);
 });
 
+it("reserves physical space on both sides of an inline packaged monospace run", async () => {
+  const scene = new RecordingSceneGraph();
+  const normal = {
+    ...face,
+    ascii: face.ascii.slice(0, 32) + String.fromCharCode(125) + face.ascii.slice(33),
+  };
+  const root = createNativeRoot(scene, {
+    viewport: { width: 400, height: 100 },
+    text: {
+      ...text,
+      hasFont: (family) => family === "monospace",
+      metrics: (style) => ({
+        lineHeight: Number(style.fontSize),
+        width: (value) =>
+          Array.from(value).reduce(
+            (width, char) =>
+              width +
+              (style.fontFamily === "normal" && char === " " ? 2 : Number(style.fontSize) / 2),
+            0,
+          ),
+      }),
+    },
+    packagedFontMetrics: { normal, monospace: face },
+  });
+  try {
+    root.render(
+      createElement(
+        Text,
+        { style: { fontFamily: "normal", fontSize: 16 } },
+        "uses ",
+        createElement(
+          Text,
+          { style: { fontFamily: "monospace", fontSize: 12 } },
+          "react-native-reanimated",
+        ),
+        " library",
+      ),
+    );
+    await root.whenCommitted();
+    const runs = scene.root.children[0].children.map((part) => part.fields);
+    expect(runs).toMatchObject([
+      { text: "<s0>uses</s0>", translation: [0, 0] },
+      { text: "<s1>react-native-reanimated</s1>", translation: [4 * 8 + 7, 0] },
+      {
+        text: "<s0>library</s0>",
+        translation: [4 * 8 + 7 + "react-native-reanimated".length * 6 + 7, 0],
+      },
+    ]);
+    const defaults = runs.map((run) => (run.drawingStyles as Record<string, unknown>).default);
+    expect(defaults).toEqual([defaults[0], defaults[0], defaults[0]]);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("splits extra line height around one nested styled run without moving its layout box", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 300 },
+    text,
+    packagedFontMetrics: { normal: face },
+  });
+  try {
+    for (const [lineHeight, offset] of [
+      [28, 4],
+      [20, 0],
+      [16, 0],
+    ]) {
+      root.render(
+        createElement(
+          Text,
+          { style: { width: 140, fontFamily: "normal", fontSize: 20, lineHeight } },
+          createElement(Text, { style: { color: "red" } }, "src/app.tsx"),
+        ),
+      );
+      await root.whenCommitted();
+      const line = scene.root.children[0].children[0];
+      expect(line.fields).toMatchObject({
+        translation: [0, offset],
+        height: Math.max(20, lineHeight),
+        text: "<s0>src/app.tsx</s0>",
+      });
+    }
+  } finally {
+    root.unmount();
+  }
+});
+
 it("retains styled ellipsis, explicit blank lines and cleans derived lines with an ancestor", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, { viewport: { width: 300, height: 300 }, text });

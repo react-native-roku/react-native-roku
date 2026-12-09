@@ -8,7 +8,8 @@ import {
 } from "react";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { createSceneRoot } from "../react-native/nativeRootEngine";
+import { createNativeRoot, createSceneRoot } from "../react-native/nativeRootEngine";
+import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SceneHandle } from "./sceneElements";
 
@@ -107,6 +108,14 @@ it("mounts, updates, hides and unmounts retained raw nodes and keyed portals", a
 
 it.each([
   [
+    "a thrown string",
+    () =>
+      h(function ThrowsString() {
+        throw "reconciler test error";
+      }),
+    "reconciler test error",
+  ],
+  [
     "unknown host type",
     () => h("unsupported-native-widget"),
     "[Roku UNSUPPORTED_NODE] Scene node unsupported-native-widget has no admitted renderer",
@@ -141,6 +150,7 @@ it.each([
       expect.objectContaining({ message }),
       "uncaught",
     );
+    expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(scene.root.children).toEqual([]);
   } finally {
     try {
@@ -208,5 +218,53 @@ it("keeps ordinary raw content usable when optional preparation is asynchronous"
     expect(warnings.count("DIRECT_RAW_ROOT")).toBe(direct ? 1 : 0);
   } finally {
     root.unmount();
+  }
+});
+
+it("reports text updated from blank to nonblank outside a label", async () => {
+  const onError = vi.fn();
+  const root = createSceneRoot(new RecordingSceneGraph(), onError);
+  try {
+    root.render(h("group", null, " "));
+    await root.whenCommitted();
+    await expect(
+      (async () => {
+        root.render(h("group", null, "stray"));
+        await root.whenCommitted();
+      })(),
+    ).rejects.toThrow(/RAW_TEXT/);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "uncaught");
+  } finally {
+    try {
+      root.unmount();
+    } catch (error) {
+      expect(error).toMatchObject({ message: expect.stringContaining("RAW_TEXT") });
+    }
+  }
+});
+
+it("reports text updated from blank to nonblank in a native View", async () => {
+  const onError = vi.fn();
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    onError,
+    viewport: { width: 100, height: 100 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 10 }) },
+  });
+  try {
+    root.render(h(View, null, " "));
+    await root.whenCommitted();
+    await expect(
+      (async () => {
+        root.render(h(View, null, "stray"));
+        await root.whenCommitted();
+      })(),
+    ).rejects.toThrow(/RAW_TEXT/);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "uncaught");
+  } finally {
+    try {
+      root.unmount();
+    } catch (error) {
+      expect(error).toMatchObject({ message: expect.stringContaining("RAW_TEXT") });
+    }
   }
 });

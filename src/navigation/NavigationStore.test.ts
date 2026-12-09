@@ -76,6 +76,20 @@ it("replace swaps the focused route and keeps the ones below", () => {
   expect(here(store)).toBe("/");
 });
 
+it("resolves a parent path through individual catch-all segments", () => {
+  const store = new NavigationStore(
+    ["./(catalog)/docs/[...parts].tsx", "./(catalog)/docs/A/summary.tsx"],
+    "/(catalog)/docs/A/B%2FC/revision",
+  );
+  expect(store.getSnapshot().params).toEqual({ parts: ["A", "B/C", "revision"] });
+  store.replace("../summary");
+  expect(store.getSnapshot()).toMatchObject({
+    pathname: "/docs/A/summary",
+    segments: ["(catalog)", "docs", "A", "summary"],
+  });
+  expect(store.canGoBack()).toBe(false);
+});
+
 it("a group's tabs keep their state and switch without growing the stack", () => {
   const store = make("/feed");
   expect(path(store)).toEqual(["(tabs)", "feed"]);
@@ -255,3 +269,19 @@ it.each(["link", "back", "eager"] as const)(
     expect(peek().index).toBe(enter === "eager" ? 1 : 0);
   },
 );
+
+it("returns to the configured initial tab when Back behavior is initialRoute", () => {
+  const store = make("/about", (layout) =>
+    layout.name === "(tabs)" ? { initialRouteName: "settings" } : {},
+  );
+  const tabs = store.root.children.find((child) => child.name === "(tabs)")!;
+  store.setNavigator(tabs, {
+    type: "tabs",
+    backBehavior: "initialRoute",
+    order: ["feed", "settings", "about"],
+  });
+  expect(store.canGoBack()).toBe(true);
+  store.back();
+  expect(here(store)).toBe("/settings");
+  expect(store.canGoBack()).toBe(false);
+});

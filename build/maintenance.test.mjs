@@ -12,9 +12,9 @@ const read = (path) => yaml.load(readFileSync(resolve(packageRoot, path), "utf8"
 const runs = (job, text) => job.steps.some((step) => step.run?.includes(text));
 const uses = (job, action) => job.steps.some((step) => step.uses?.startsWith(action + "@"));
 
-test("CI runs the fast checks and coverage on standalone-main and pull requests", () => {
+test("CI runs the fast checks and coverage on both release branches and pull requests", () => {
   const ci = read(".github/workflows/ci.yml");
-  assert.deepEqual(ci.on.push.branches, ["standalone-main"]);
+  assert.deepEqual(ci.on.push.branches, ["main", "standalone-main"]);
   assert.ok("pull_request" in ci.on);
   const { fast } = ci.jobs;
   assert.equal(fast["runs-on"], "ubuntu-latest");

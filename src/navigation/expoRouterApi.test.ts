@@ -13,6 +13,7 @@ import {
   useNavigation,
   usePathname,
   useRootNavigationState,
+  useRouter,
   useSegments,
 } from "./expoRouter";
 import { ExpoRoot, router } from "./expoRouter";
@@ -34,6 +35,78 @@ const page =
   (...children: unknown[]) =>
   () =>
     createElement(View, {}, ...(children as never[]));
+
+it("resolves relative Links and router actions within the active group and dynamic route", async () => {
+  const params: unknown[] = [];
+  const Summary = () => {
+    const localRouter = useRouter();
+    return createElement(
+      View,
+      {},
+      createElement(Link, { href: "./details?tab=notes", nativeID: "details-link" }, "Details"),
+      button("push-details", { onPress: () => localRouter.push("./details?tab=info") }),
+    );
+  };
+  const Details = () => {
+    params.push(useLocalSearchParams());
+    return createElement(
+      View,
+      {},
+      createElement(
+        Link,
+        { href: "./extra", relativeToDirectory: true, nativeID: "extra-link" },
+        "Extra",
+      ),
+    );
+  };
+  const Review = () => {
+    params.push(useLocalSearchParams());
+    return button("review");
+  };
+  const app = await open(
+    {
+      "./_layout.tsx": {
+        default: () => createElement(Stack, { screenOptions: { headerShown: false } }),
+      },
+      "./(other)/projects/[id]/details.tsx": { default: page(button("other-group")) },
+      "./(team)/projects/[id]/summary.tsx": { default: Summary },
+      "./(team)/projects/[id]/details.tsx": { default: Details },
+      "./(team)/projects/[id]/details/extra.tsx": {
+        default: page(
+          button("replace-review", {
+            onPress: () =>
+              router.replace({
+                pathname: "../review/[status]",
+                params: { status: "in review", sort: "new" },
+              }),
+          }),
+        ),
+      },
+      "./(team)/projects/[id]/review/[status].tsx": { default: Review },
+    },
+    "/(team)/projects/A%2FB/summary",
+  );
+
+  await app.press("details-link");
+  expect(app.focusable("extra-link")).toBe(true);
+  expect(app.visible("other-group")).toBe(false);
+  expect(params.at(-1)).toEqual({ id: "A/B", tab: "notes" });
+  router.push("../");
+  await app.settle();
+  expect(app.focusable("details-link")).toBe(true);
+
+  await app.press("push-details");
+  expect(app.focusable("extra-link")).toBe(true);
+  expect(params.at(-1)).toEqual({ id: "A/B", tab: "info" });
+  await app.press("extra-link");
+  expect(app.focusable("replace-review")).toBe(true);
+  await app.press("replace-review");
+  expect(app.focusable("review")).toBe(true);
+  expect(params.at(-1)).toEqual({ id: "A/B", status: "in review", sort: "new" });
+  expect(await app.back()).toBe(true);
+  expect(app.focusable("extra-link")).toBe(true);
+  expect(app.errors).toEqual([]);
+});
 
 it("Stack and Tabs say what they need when they have no file-based routes", async () => {
   const store = new RouterStore("/");
@@ -93,6 +166,73 @@ it("a screen sets its own options with Stack.Screen and navigation.setOptions, a
   await app.settle();
   expect(app.node("header")).toBeDefined();
   expect(seen.at(-1)).toBe("From Screen/Home");
+});
+
+it("a Stack title uses its options and leaves a full-height screen room below it", async () => {
+  const layouts: number[] = [];
+  let mounts = 0;
+  const Home = () => {
+    const navigation = useNavigation();
+    useEffect(() => {
+      mounts++;
+    }, []);
+    return createElement(
+      View,
+      {
+        style: { height: "100%" },
+        onLayout: (event) => {
+          const { nativeEvent } = event as { nativeEvent: { layout: { height: number } } };
+          layouts.push(nativeEvent.layout.height);
+        },
+      },
+      button("toggle-header", {
+        hasTVPreferredFocus: true,
+        onPress: () => navigation.setOptions({ headerShown: false }),
+      }),
+    );
+  };
+  const app = await open({
+    "./_layout.tsx": {
+      default: () =>
+        createElement(
+          Stack,
+          {},
+          createElement(Stack.Screen, {
+            name: "index",
+            options: {
+              title: "Lower priority title",
+              headerTitle: "Visible title",
+              headerStyle: { height: 72, backgroundColor: "#123456" },
+              headerTintColor: "#fedcba",
+            },
+          }),
+        ),
+    },
+    "./index.tsx": { default: Home },
+    "./other.tsx": { default: page(button("other-screen")) },
+  });
+  const findTitle = (title: string) =>
+    [...app.scene.nodes.values()].find((node) => node.fields.text === title);
+  expect(findTitle("Visible title")?.fields).toMatchObject({ color: "0xFEDCBAFF" });
+  expect(findTitle("Lower priority title")).toBeUndefined();
+  expect([...app.scene.nodes.values()].some((node) => node.fields.color === "0x123456FF")).toBe(
+    true,
+  );
+  expect(layouts.at(-1)).toBe(528);
+  expect(app.focusable("toggle-header")).toBe(true);
+  expect(app.focusRequests("toggle-header")).toBeGreaterThan(0);
+  expect([...app.scene.nodes.values()].filter((node) => node.fields.focusable === true)).toEqual([
+    app.node("toggle-header"),
+  ]);
+
+  await app.press("toggle-header");
+  expect(findTitle("Visible title")).toBeUndefined();
+  expect(layouts.at(-1)).toBe(600);
+  expect(mounts).toBe(1);
+  router.push("/other");
+  await app.settle();
+  expect(findTitle("other")).toBeDefined();
+  expect(app.errors).toEqual([]);
 });
 
 it("hooks report the focused route's location and the screen's own parameters", async () => {

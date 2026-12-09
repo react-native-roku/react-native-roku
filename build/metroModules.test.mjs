@@ -102,40 +102,94 @@ test("bounded Metro modules preserve circular imports, lazy shared state, profil
   }
 });
 
-test("Metro split source maps retain original source, line, column and source contents", () => {
+test("Metro production factories can omit an empty dependency map", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-empty-deps-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outfile = resolve(root, "application.mjs");
+  const code = fixture().replace(
+    "},0,[1]);",
+    `;exports.asset=()=>require(1);},0,[1,2]);
+__d(function(global,require,_a,_b,module){module.exports={uri:"pkg:/images/badge.png"};},2);`,
+  );
+  writeMetroModules({ code, outfile, exports: ["asset"], profile: "production" });
+  const application = await import(pathToFileURL(outfile));
+  assert.deepEqual(application.asset(), { uri: "pkg:/images/badge.png" });
+  assert.equal(application.asset(), application.asset());
+});
+
+test("Metro refresh accepts an empty dependency map and skips unresolved dependency slots", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-refresh-deps-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const code = fixture()
+    .replace("},0,[1]);", "},0,[1,null]);")
+    .replace("exports.peer=require(0);},1,[0]);", '},1,null,"Counter");');
+  const options = {
+    code,
+    outfile: resolve(root, "application.mjs"),
+    profile: "development",
+    exports: ["value"],
+    refresh: { sessionId: "refresh", generation: 1 },
+    metadata: {
+      scriptInputs: () => ({}),
+      moduleInput: () => null,
+      moduleRefresh: (id) => ({ source: `${id}.js`, safe: true }),
+      outputName: (path) => path,
+      metafile: () => ({}),
+    },
+  };
+  const { modules } = writeMetroModules(options).refreshGraph;
+  assert.deepEqual(
+    modules.map((module) => module.dependencies),
+    [[1], []],
+  );
+  assert.match(modules[1].code, /,1,null,"Counter"\);$/);
+  assert.throws(
+    () =>
+      writeMetroModules({ ...options, code: code.replace(',1,null,"Counter"', ',1,{},"Counter"') }),
+    /Metro refresh serialization/,
+  );
+});
+
+test("Metro splits regular and indexed source maps without losing original positions", () => {
   const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-map-"));
   try {
     const code = fixture();
     const source = "export const original = 42;";
-    const map = new GenMapping();
-    setSourceContent(map, "original.ts", source);
-    addMapping(map, {
-      generated: { line: 3, column: 0 },
-      original: { line: 1, column: 7 },
-      source: "original.ts",
-      name: "original",
-    });
-    const result = writeMetroModules({
-      code,
-      map: toEncodedMap(map),
-      outfile: resolve(root, "application.mjs"),
-      exports: ["value"],
-      entryModuleId: 0,
-      maxModuleBytes: 800,
-    });
-    const file = result.files.find(
-      (file) => file.path.includes("module-") && file.path.endsWith(".mjs"),
-    );
-    const emitted = readFileSync(file.path, "utf8"),
-      index = emitted.indexOf("__d(function");
-    const preceding = emitted.slice(0, index).split("\n");
-    const output = new TraceMap(JSON.parse(readFileSync(file.path + ".map", "utf8")));
-    const original = originalPositionFor(output, {
-      line: preceding.length,
-      column: preceding.at(-1).length,
-    });
-    assert.deepEqual(original, { source: "original.ts", line: 1, column: 7, name: "original" });
-    assert.deepEqual(output.sourcesContent, [source]);
+    for (const indexed of [false, true]) {
+      const map = new GenMapping();
+      setSourceContent(map, "original.ts", source);
+      addMapping(map, {
+        generated: { line: indexed ? 1 : 3, column: 0 },
+        original: { line: 1, column: 7 },
+        source: "original.ts",
+        name: "original",
+      });
+      const encoded = toEncodedMap(map);
+      const sourceMap = indexed
+        ? { version: 3, sections: [{ offset: { line: 2, column: 0 }, map: encoded }] }
+        : encoded;
+      const result = writeMetroModules({
+        code,
+        map: sourceMap,
+        outfile: resolve(root, "application.mjs"),
+        exports: ["value"],
+        entryModuleId: 0,
+        maxModuleBytes: 800,
+      });
+      assert.deepEqual(result.sources, ["original.ts"]);
+      const file = result.files.find(
+        (file) => file.path.includes("module-") && file.path.endsWith(".mjs"),
+      );
+      const emitted = readFileSync(file.path, "utf8");
+      const preceding = emitted.slice(0, emitted.indexOf("__d(function")).split("\n");
+      const output = new TraceMap(JSON.parse(readFileSync(file.path + ".map", "utf8")));
+      const original = originalPositionFor(output, {
+        line: preceding.length,
+        column: preceding.at(-1).length,
+      });
+      assert.deepEqual(original, { source: "original.ts", line: 1, column: 7, name: "original" });
+      assert.deepEqual(output.sourcesContent, [source]);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -156,6 +210,10 @@ test("Metro writer refuses changed serialization, illegal exports and unbounded 
       assert.throws(() => writeMetroModules({ ...options, exports: [name] }), /export/);
     assert.throws(
       () => writeMetroModules({ ...options, code: fixture().replace("__r(0);", "unexpected();") }),
+      /Metro.*serialization/,
+    );
+    assert.throws(
+      () => writeMetroModules({ ...options, code: fixture().replace("},1,[0]);", "});") }),
       /Metro.*serialization/,
     );
     assert.throws(

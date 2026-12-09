@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { fileURLToPath } from "node:url";
@@ -54,13 +54,20 @@ export const nativeComponents = Object.freeze(
 /** Copy package-owned native mechanics into the consumer's generated tree. */
 export function prepareNativeComponents(
   generatedDirectory,
-  { bitmapLabels = environmentPerformanceOptions().engine === "direct" } = {},
+  {
+    bitmapLabels = environmentPerformanceOptions().engine === "direct",
+    testChannelStore = false,
+  } = {},
 ) {
-  const components = bitmapLabels
-    ? { ...nativeComponents, BitmapLabel: "RNRBitmapLabel" }
-    : nativeComponents;
+  const { TestChannelStore, ...production } = nativeComponents;
+  const selected = testChannelStore ? nativeComponents : production;
+  const components = bitmapLabels ? { ...selected, BitmapLabel: "RNRBitmapLabel" } : selected;
   const directory = resolve(generatedDirectory, "native-components");
   mkdirSync(directory, { recursive: true });
+  if (!testChannelStore) {
+    for (const extension of ["xml", "brs"])
+      rmSync(resolve(directory, `${TestChannelStore}.${extension}`), { force: true });
+  }
   const files = [];
   for (const name of Object.values(components))
     for (const extension of ["xml", "brs"]) {

@@ -1,6 +1,7 @@
 // Finds Rokus on the local network: Roku answers SSDP searches for "roku:ecp" with its
 // ECP address, and /query/device-info says what it is and whether developer mode is on.
 import { createSocket } from "node:dgram";
+import { isLocalRokuDeviceAddress, terminalText } from "./device.mjs";
 
 const searchTarget = "roku:ecp";
 const search = [
@@ -13,8 +14,9 @@ const search = [
   "",
 ].join("\r\n");
 
-/** The Roku host an SSDP response names, or undefined for anything else. */
-export function ssdpRokuHost(response) {
+/** Use the sender of a Roku ECP reply as the discovery address. */
+export function ssdpRokuHost(response, address) {
+  if (!isLocalRokuDeviceAddress(address)) return undefined;
   const headers = Object.fromEntries(
     response
       .split(/\r?\n/)
@@ -25,7 +27,7 @@ export function ssdpRokuHost(response) {
   if (headers.st !== searchTarget && !/roku/i.test(headers.server ?? "")) return undefined;
   try {
     const url = new URL(headers.location);
-    return url.port === "8060" ? url.hostname : undefined;
+    return url.protocol === "http:" && url.port === "8060" ? address : undefined;
   } catch {
     return undefined;
   }
@@ -56,8 +58,8 @@ export async function discoverRokus({ timeoutMs = 2000, fetchImpl = fetch } = {}
       resolve();
     };
     const timer = setTimeout(finish, timeoutMs);
-    socket.on("message", (message) => {
-      const host = ssdpRokuHost(message.toString("utf8"));
+    socket.on("message", (message, peer) => {
+      const host = ssdpRokuHost(message.toString("utf8"), peer.address);
       if (host) hosts.add(host);
     });
     socket.on("error", finish);
@@ -92,9 +94,13 @@ export function describeDevices(devices) {
     return "No Roku answered on this network. Check that it is on and on the same network as this computer, or pass --device <ip> (Settings > Network > About on the Roku shows its address).";
   const lines = [`Found ${devices.length} Roku${devices.length === 1 ? "" : "s"}:`];
   for (const device of devices) {
-    const details = [device.model, device.os && `Roku OS ${device.os}`].filter(Boolean).join(", ");
+    const singleLine = (value) => terminalText(value.replace(/[\r\n\t]+/g, " "));
+    const details = [device.model, device.os && `Roku OS ${device.os}`]
+      .filter(Boolean)
+      .map(singleLine)
+      .join(", ");
     lines.push(
-      `  ${device.host.padEnd(15)}  ${device.name ?? "Roku"}${details ? ` (${details})` : ""}  ${device.developer ? "developer mode on" : "developer mode off"}`,
+      `  ${device.host.padEnd(15)}  ${singleLine(device.name ?? "Roku")}${details ? ` (${details})` : ""}  ${device.developer ? "developer mode on" : "developer mode off"}`,
     );
   }
   const ready = devices.filter((device) => device.developer);

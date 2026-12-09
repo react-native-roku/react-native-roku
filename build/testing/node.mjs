@@ -69,7 +69,8 @@ export function createNodeTextHttp({
           status: response.status,
           headers: Object.fromEntries(response.headers),
           body: await response.text(),
-          url: response.url || request.url,
+          ...(response.url ? { url: response.url } : {}),
+          redirected: response.redirected,
         };
       } catch (error) {
         errors++;

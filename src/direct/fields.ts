@@ -1,3 +1,4 @@
+import { snapDisplayTextOrigin } from "../react-native/root/displayGeometry";
 import { InlineLines } from "./inlineLines";
 import { layoutInlineParagraph } from "../layout/inlineParagraph";
 import { scaleTextPaint, type DisplayText } from "../react-native/root/displayText";
@@ -6,12 +7,17 @@ import { prepareBitmap, retireBitmap, prepareSystemFit } from "./slots";
 import type { DirectFonts, SharedFont } from "./fonts";
 import { warnOnce } from "../host/degrade";
 import { inlineTextRuns, measureInlineText } from "../layout/inlineText";
-import { labelText, nativeNodeFields } from "../layout/nativeNodeFields";
+import {
+  isMaterialSymbol,
+  labelText,
+  nativeNodeFields,
+  sharesCenteredSymbolRow,
+} from "../layout/nativeNodeFields";
 import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { PaintResources } from "./compactPaint";
 import { surfaceFields } from "./surfaces";
-import { setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
+import { paintedTextParent, setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
 
@@ -108,21 +114,29 @@ export function setStyle(node: Element) {
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) || Array.isArray(b))
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((v, i) => sameValue(v, b[i]))
-    );
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    const length = a.length;
+    for (let index = 0; index < length; index++) {
+      if (!(index in a)) continue;
+      const previous: unknown = a[index];
+      const next: unknown = b[index];
+      if (!Object.is(previous, next) && !sameValue(previous, next)) return false;
+    }
+    return true;
+  }
   if (("id" in a && "type" in a) || ("id" in b && "type" in b)) return false;
   const left = a as Record<string, unknown>,
     right = b as Record<string, unknown>;
   const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((k) => Object.hasOwn(right, k) && sameValue(left[k], right[k]))
-  );
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(right, key)) return false;
+    const previous = left[key];
+    const next = right[key];
+    if (!Object.is(previous, next) && !sameValue(previous, next)) return false;
+  }
+  return true;
 }
 
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
@@ -291,6 +305,15 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       geometry.width = Math.ceil(wrapWidth * textDisplay.density);
     }
   }
+  if (
+    node.scene.displayResolution &&
+    node.type === "label" &&
+    (isMaterialSymbol(node) ||
+      (Number(geometry.lineSpacing) > 0 &&
+        geometry.numLines === 1 &&
+        sharesCenteredSymbolRow(node.labelView ?? node)))
+  )
+    snapDisplayTextOrigin(paintedTextParent(node), node.scene.displayResolution, geometry);
   if (node.richText && node.type === "inlineText")
     node.scene.writes += (node.lines ??= new InlineLines()).prepare(node, sameValue, mixedDisplay);
   if (node.nativeType === "label" && (node.systemFit || typeof geometry.font === "string"))

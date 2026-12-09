@@ -485,6 +485,10 @@ describe("native primitive conformance (host evidence)", () => {
     });
     expect(rokuColor("rgba(255, 0, 128, 0.5)")).toBe("0xFF008080");
     expect(rokuColor("#abcd")).toBe("0xAABBCCDD");
+    expect(rokuColor("#12ab3f")).toBe("0x12AB3FFF");
+    expect(rokuColor("#12ab3f80")).toBe("0x12AB3F80");
+    expect(rokuColor("rgb(280, 16, 2)")).toBe("0xFF1002FF");
+    expect(rokuColor("rgb(0 128 255 / 0.5)")).toBe("0x0080FF80");
     // A color Roku cannot parse draws as transparent.
     expect(rokuColor("var(--unresolved-color)")).toBe("0x00000000");
   });

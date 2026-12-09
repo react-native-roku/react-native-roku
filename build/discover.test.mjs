@@ -6,21 +6,23 @@ import { join } from "node:path";
 import { describeDevices, parseDeviceInfo, ssdpRokuHost } from "./discover.mjs";
 import { runRokuDeviceCommand } from "./deviceRun.mjs";
 
-test("reads a Roku's ECP address from its SSDP answer and ignores other devices", () => {
+test("accepts Roku ECP replies from a local sender and ignores other devices", () => {
   assert.equal(
     ssdpRokuHost(
       "HTTP/1.1 200 OK\r\nCache-Control: max-age=3600\r\nST: roku:ecp\r\nLOCATION: http://192.168.1.125:8060/\r\nUSN: uuid:roku:ecp:X0000\r\n\r\n",
+      "192.168.1.125",
     ),
     "192.168.1.125",
   );
   assert.equal(
     ssdpRokuHost(
       "HTTP/1.1 200 OK\r\nST: urn:dial-multiscreen-org:service:dial:1\r\nLOCATION: http://10.0.0.9:8008/\r\n",
+      "10.0.0.9",
     ),
     undefined,
   );
   assert.equal(
-    ssdpRokuHost("HTTP/1.1 200 OK\r\nST: roku:ecp\r\nLOCATION: not a url\r\n"),
+    ssdpRokuHost("HTTP/1.1 200 OK\r\nST: roku:ecp\r\nLOCATION: not a url\r\n", "192.168.1.125"),
     undefined,
   );
 });
@@ -77,4 +79,21 @@ test("run uses the one Roku in developer mode when no address is configured", as
     /2 Rokus in developer mode .*Pass --device/,
   );
   await assert.rejects(run([]), /react-native-roku devices lists the Rokus/);
+});
+
+test("a local discovery result uses the sender address", () => {
+  assert.equal(
+    ssdpRokuHost(
+      "HTTP/1.1 200 OK\r\nST: roku:ecp\r\nLOCATION: http://roku.local:8060/\r\n",
+      "192.168.1.125",
+    ),
+    "192.168.1.125",
+  );
+});
+
+test("device names are printed on a single terminal line", () => {
+  const device = { host: "192.168.1.125", name: "Living room\rRoku", developer: false };
+  const output = describeDevices([device]);
+  assert.match(output, /Living room Roku/);
+  assert.doesNotMatch(output, /\r/);
 });

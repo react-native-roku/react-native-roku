@@ -1,10 +1,11 @@
 import { NativeInput } from "./NativeInput";
 import { createElement, createRef } from "react";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { expect, it } from "vitest";
-import { TextInput, type NativeTextInputHandle } from "./textInput";
+import { expect, it, vi } from "vitest";
+import { TextInput, type NativeTextInputHandle, type NativeTextInputProps } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { validateTextEntryRequest } from "../services/textEntryRequest";
 import { NativeSystemState } from "./NativeSystemState";
 
 it("updates an imperative read-only clock label and masks secure values", async () => {
@@ -46,6 +47,39 @@ it("updates an imperative read-only clock label and masks secure values", async 
 });
 
 const warnings = developmentWarnings();
+
+it("resolves TextInput alignment for the placeholder and entered text in either direction", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 120 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: (v: string) => v.length * 8 }) },
+  });
+  const render = async (props: NativeTextInputProps, shown: string) => {
+    root.render(createElement(TextInput, { ...props, placeholder: "Search" }));
+    await root.whenCommitted();
+    return [...scene.nodes.values()].find((node) => node.fields.text === shown)?.fields.horizAlign;
+  };
+  try {
+    expect(await render({ textAlign: "start", style: { direction: "ltr" } }, "Search")).toBe(
+      "left",
+    );
+    expect(
+      await render({ textAlign: "end", style: { direction: "ltr" }, value: "Title" }, "Title"),
+    ).toBe("right");
+    expect(
+      await render({ textAlign: "end", style: { direction: "rtl" }, value: "Title" }, "Title"),
+    ).toBe("left");
+    expect(await render({ textAlign: "start", style: { writingDirection: "rtl" } }, "Search")).toBe(
+      "right",
+    );
+    expect(await render({ textAlign: "right", style: { textAlign: "center" } }, "Search")).toBe(
+      "right",
+    );
+    expect(await render({ style: { textAlign: "center" } }, "Search")).toBe("center");
+  } finally {
+    root.unmount();
+  }
+});
 
 it("retains the native editor and accepted text through notification callback faults", async () => {
   const scene = new RecordingSceneGraph();
@@ -271,6 +305,7 @@ it("keeps one public ref, reads current text and retires keyboard requests on ba
 it("honors editing gates, input-mode precedence and observed editor completion", async () => {
   const scene = new RecordingSceneGraph();
   const ref = createRef<NativeTextInputHandle>();
+  const close = vi.fn();
   const domains: string[] = [],
     ended: string[] = [];
   let finish!: (value: string | null) => void;
@@ -288,7 +323,7 @@ it("honors editing gates, input-mode precedence and observed editor completion",
             result: new Promise<string | null>((done) => {
               finish = done;
             }),
-            close() {},
+            close,
           };
         },
       },
@@ -330,7 +365,9 @@ it("honors editing gates, input-mode precedence and observed editor completion",
     await render({ inputMode: "tel" });
     ref.current!.focus();
     expect(domains.at(-1)).toBe("numeric");
-    ref.current!.blur();
+    await render({ inputMode: "tel", readOnly: true });
+    expect(close).toHaveBeenCalledOnce();
+    expect(ref.current!.isFocused()).toBe(false);
     expect(ended).toEqual(["final", "final"]);
     finish("stale");
     await Promise.resolve();
@@ -387,7 +424,6 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
     scrollEnabled: false,
     selection: { start: 1, end: 2 },
     submitBehavior: "newline",
-    textAlign: "right",
   };
   async function run(props: Record<string, unknown>) {
     root.render(
@@ -424,6 +460,119 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
     const baseline = await run({});
     for (const [key, value] of Object.entries(mobile))
       expect(await run({ [key]: value }), key).toEqual(baseline);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
+
+it.each([
+  { maxLength: 0, nativeLimit: 1, logicalLimit: 0 },
+  { maxLength: 5000, nativeLimit: 4096, logicalLimit: 4096 },
+])(
+  "keeps the keyboard usable with maxLength $maxLength",
+  async ({ maxLength, nativeLimit, logicalLimit }) => {
+    const ref = createRef<NativeTextInputHandle>();
+    const limits: number[] = [];
+    const submitted: string[] = [];
+    let finish!: (value: string | null) => void;
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      viewport: { width: 800, height: 600 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+      },
+      services: {
+        storage: { read: async () => null, write: async () => {} },
+        randomUUID: () => "fixture",
+        randomBytes: (length) => new Uint8Array(length),
+        textEntry: {
+          open(request) {
+            validateTextEntryRequest(request);
+            limits.push(request.maxLength);
+            return {
+              result: new Promise((resolve) => {
+                finish = resolve;
+              }),
+              close() {},
+            };
+          },
+        },
+      },
+    });
+    try {
+      root.render(
+        createElement(TextInput, {
+          ref,
+          maxLength,
+          onSubmitEditing: ({ nativeEvent }) => submitted.push(nativeEvent.text),
+        }),
+      );
+      await root.whenCommitted();
+      ref.current!.focus();
+      expect(limits).toEqual([nativeLimit]);
+      expect(ref.current!.isFocused()).toBe(true);
+      finish("x".repeat(5001));
+      await Promise.resolve();
+      await root.whenCommitted();
+      expect(submitted).toEqual(["x".repeat(logicalLimit)]);
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
+it("reports keyboard focus and blur only once per edit with a remote focus target", async () => {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const ref = createRef<NativeTextInputHandle>();
+  const calls: string[] = [];
+  let finish!: (value: string | null) => void;
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 800, height: 600 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 8 }),
+    },
+    services: {
+      storage: { read: async () => null, write: async () => {} },
+      randomUUID: () => "fixture",
+      randomBytes: (size) => new Uint8Array(size),
+      textEntry: {
+        open() {
+          return {
+            result: new Promise((resolve) => {
+              finish = resolve;
+            }),
+            close() {},
+          };
+        },
+      },
+    },
+  });
+  try {
+    root.render(
+      createElement(TextInput, {
+        nativeID: "editor",
+        ref,
+        onFocus: () => calls.push("focus"),
+        onBlur: () => calls.push("blur"),
+      }),
+    );
+    await root.whenCommitted();
+    input.observeFocus("editor", true);
+    await root.whenCommitted();
+    input.dispatch({ key: "select", phase: "down" });
+    input.dispatch({ key: "select", phase: "up" });
+    expect(ref.current!.isFocused()).toBe(true);
+    input.observeFocus("editor", false);
+    await root.whenCommitted();
+    finish("accepted");
+    await Promise.resolve();
+    await root.whenCommitted();
+    expect(ref.current!.isFocused()).toBe(false);
+    expect(calls).toEqual(["focus", "blur"]);
   } finally {
     root.unmount();
     input.dispose();

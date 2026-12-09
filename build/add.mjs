@@ -5,14 +5,28 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { projectPackageManager } from "./environment.mjs";
 import { RokuUserError } from "./errors.mjs";
+import { routerEntry } from "./expoRoutes.mjs";
 
 const starter = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/package.template.json", import.meta.url), "utf8"),
 );
 // The starter's Inter faces, so bold and italic text draw with real faces.
-const { variants: _variants, ...starterFonts } = JSON.parse(
+const { colorDefaults, fonts: starterFontConfig } = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/roku.config.json", import.meta.url), "utf8"),
-).fonts;
+);
+const { variants: _variants, ...starterFonts } = starterFontConfig;
+const routedStarterFonts = {
+  ...starterFonts,
+  assets: {
+    ...starterFonts.assets,
+    MonospaceRegular: "./node_modules/react-native-roku/build/fonts/SourceCodePro-Regular.ttf",
+    MonospaceBold: "./node_modules/react-native-roku/build/fonts/SourceCodePro-Bold.ttf",
+  },
+  families: {
+    ...starterFonts.families,
+    monospace: { normal: { 400: "MonospaceRegular", 700: "MonospaceBold" } },
+  },
+};
 const entryCandidates = [
   "index.js",
   "index.tsx",
@@ -162,10 +176,17 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
   const manifest = readJson(manifestPath);
   const appJson = existsSync(resolve(root, "app.json")) ? readJson(resolve(root, "app.json")) : {};
   const notes = [];
-  let entry, entryMode, name;
-  const given = options.entry && resolve(root, options.entry);
+  const routed = (options.entry ?? manifest.main) === routerEntry;
+  let entry = routed ? routerEntry : undefined;
+  let entryMode, name;
+  const given = !routed && options.entry && resolve(root, options.entry);
   if (given && !existsSync(given)) throw new RokuUserError(`The entry ${given} does not exist.`);
-  for (const candidate of given ? [given] : entryCandidates.map((path) => resolve(root, path))) {
+  const candidates = routed
+    ? []
+    : given
+      ? [given]
+      : entryCandidates.map((path) => resolve(root, path));
+  for (const candidate of candidates) {
     if (!existsSync(candidate)) continue;
     const source = readFileSync(candidate, "utf8");
     const registration = registrationKey(root, source);
@@ -214,7 +235,8 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
       );
     name = options.name;
   }
-  name ??= typeof appJson.name === "string" && identifier.test(appJson.name) ? appJson.name : "";
+  const appName = appJson.name ?? appJson.expo?.name;
+  name ??= typeof appName === "string" && identifier.test(appName) ? appName : "";
   if (!name)
     name =
       String(manifest.name ?? "")
@@ -235,9 +257,10 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
     ...(typeof appJson.displayName === "string" && appJson.displayName !== name
       ? { displayName: appJson.displayName }
       : {}),
-    entry: relativePath(root, entry),
+    entry: routed ? routerEntry : relativePath(root, entry),
     ...(entryMode === "registry" ? { entryMode } : {}),
-    fonts: starterFonts,
+    colorDefaults,
+    fonts: routed ? routedStarterFonts : starterFonts,
   };
   const packageSpecifier = options.packageSpecifier ?? starter.dependencies["react-native-roku"];
   const has = (dependency) =>

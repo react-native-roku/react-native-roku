@@ -177,6 +177,7 @@ async function main(args) {
       return;
     }
   }
+  if (command === "build") delete process.env.ROKU_DEV_PASSWORD;
   const api = await import("../build/project.mjs");
   if (command === "doctor") {
     const result = api.doctorRokuProject();
@@ -202,15 +203,20 @@ async function main(args) {
 }
 
 function printDoctor(result) {
+  const marks = { passed: "✓", warning: "⚠", failed: "✗" };
   for (const check of result.checks) {
-    console.log(`${check.status === "passed" ? "✓" : "✗"} ${check.name}`);
+    console.log(`${marks[check.status]} ${check.name}`);
     if (check.message) for (const line of check.message.split("\n")) console.log(`    ${line}`);
   }
-  const passed = result.checks.filter((check) => check.status === "passed").length;
+  const failed = result.checks.filter((check) => check.status === "failed").length;
+  const warnings = result.checks.filter((check) => check.status === "warning").length;
+  const completed = warnings
+    ? `Doctor completed ${result.checks.length} checks with ${warnings} ${warnings === 1 ? "warning" : "warnings"}.`
+    : `Doctor passed ${result.checks.length} of ${result.checks.length} checks.`;
   console.log(
     result.status === "passed"
-      ? `Doctor passed ${passed} of ${result.checks.length} checks. It checks the host and build only; test on a Roku before you ship.`
-      : `Doctor failed ${result.checks.length - passed} of ${result.checks.length} checks; fix the items marked ✗.`,
+      ? `${completed} It checks the host and build only; test on a Roku before you ship.`
+      : `Doctor failed ${failed} of ${result.checks.length} checks; fix the items marked ✗.`,
   );
 }
 
@@ -323,6 +329,7 @@ async function add(options, usage) {
       .slice(1)
       .join("=");
   const { addRokuToProject, nextSteps } = await import("../build/add.mjs");
+  const { routerEntry } = await import("../build/expoRoutes.mjs");
   const result = addRokuToProject(process.cwd(), {
     packageSpecifier: option("package") ?? packageVersion(),
     entry: option("entry"),
@@ -330,8 +337,14 @@ async function add(options, usage) {
   });
   const added =
     Object.keys(result.dependencies).length + Object.keys(result.devDependencies).length;
+  const entryKind =
+    result.config.entry === routerEntry
+      ? "Expo Router entry"
+      : result.config.entryMode === "registry"
+        ? "AppRegistry entry"
+        : "root component";
   const lines = [
-    `Added Roku to ${result.config.name}: ${result.config.entryMode === "registry" ? "AppRegistry entry" : "root component"} ${result.config.entry}.`,
+    `Added Roku to ${result.config.name}: ${entryKind} ${result.config.entry}.`,
     "  roku.config.json  created",
     `  package.json      ${added} packages and ${Object.keys(result.scripts).length} scripts added`,
     ...(result.ignored.length

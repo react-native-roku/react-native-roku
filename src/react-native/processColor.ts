@@ -22,14 +22,21 @@ export function processColor(color?: number | string | null): number | null | un
 }
 
 /**
- * Roku has no named system colors, so this says once in development that the
- * names mean nothing here and returns "transparent", which every color prop
- * accepts. Apps normally reach it through Platform.select for another platform.
+ * Roku has no named system colors. Use an authored trailing fallback when it
+ * is a valid color, and warn and draw transparently otherwise.
  */
-export function PlatformColor(..._names: string[]): string {
+export function PlatformColor(...names: (string | { fallback: string })[]): string {
+  const options = names.at(-1);
+  const fallback = typeof options === "object" ? options?.fallback : undefined;
+  if (typeof fallback === "string" && normalizeColor(fallback) != null) return fallback;
   degraded(
     "C05_PLATFORM_COLOR",
-    `PlatformColor(${_names.map((name) => JSON.stringify(name)).join(", ")}) names a color Roku does not have; it draws as transparent. Use a color string or number.`,
+    `PlatformColor(${names
+      .filter((name) => typeof name === "string")
+      .map((name) => JSON.stringify(name))
+      .join(
+        ", ",
+      )}) found no available color; it draws as transparent. Supply a valid fallback color.`,
   );
   return "transparent";
 }

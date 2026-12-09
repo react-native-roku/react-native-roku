@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   calculateFlexLayout,
   type LayoutInput,
@@ -6,9 +6,40 @@ import {
   type LayoutStyle,
 } from "../layout/flexLayout";
 import { DirectLayout, type LayoutNode } from "./layout";
-import Yoga, { setMeasureFunc } from "../layout/yoga";
+import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
 const viewport = { width: 640, height: 360 };
+
+it("skips default Yoga edge lookups only while each edge group is unset", () => {
+  const layout = new DirectLayout(viewport);
+  const node = layout.create();
+  const handle = (node.yoga as typeof node.yoga & { L: { N: number } }).L.N;
+  const slot = yogaMemory.HEAP32[handle >> 2] >>> 5;
+  const flags = () => yogaMemory.rnrDefaultEdges?.[slot];
+  layout.insert(layout.root, node, 0);
+  try {
+    expect(flags()).toBe(7);
+    layout.updateStyle(node, { width: 100, height: 60, marginLeft: 10 });
+    expect(flags()).toBe(6);
+    layout.calculate();
+    expect(node.rect?.x).toBe(10);
+    layout.updateStyle(node, { width: 100, height: 60, paddingLeft: 4, borderLeftWidth: 2 });
+    expect(flags()).toBe(1);
+    layout.calculate();
+    expect(node.rect?.x).toBe(0);
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(4);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(2);
+    layout.updateStyle(node, { width: 100, height: 60 });
+    expect(flags()).toBe(7);
+    layout.calculate();
+    expect(node.yoga.getComputedPadding(Yoga.EDGE_LEFT)).toBe(0);
+    expect(node.yoga.getComputedBorder(Yoga.EDGE_LEFT)).toBe(0);
+  } finally {
+    layout.dispose();
+  }
+  expect(flags()).toBe(0);
+});
+
 const measure = (text: string, width?: number) => {
   const length = text.length * 7;
   const line = Math.max(1, width ?? length);
@@ -136,6 +167,45 @@ it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale)
 });
 
 describe("direct layout", () => {
+  it("preserves horizontal cell layout across size, constraint and child changes", () => {
+    const horizontalCollectionCellStyle: LayoutStyle = {
+      flexDirection: "row",
+      flexShrink: 0,
+      [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+    };
+    const { engine, create, root, insert, remove, style, verify } = fixture();
+    const row = insert(root, create({ width: 520, height: 200, flexDirection: "row" }));
+    const cell = insert(row, create(horizontalCollectionCellStyle));
+    const card = insert(cell, create({ width: 260, height: 100, marginRight: 24 }));
+    insert(card, create({ marginLeft: 3 }, "The width of a measured descendant"));
+    verify("definite card and a nonbinding limit");
+    expect(cell.node.knownCellPointer).toBeDefined();
+    const second = insert(row, create(horizontalCollectionCellStyle));
+    const otherCard = insert(second, create({ width: 60, height: 130, marginTop: 4 }));
+    verify("append a cell");
+    style(row, { ...row.style, width: 100, height: 80 });
+    verify("both limits bind");
+    style(row, { ...row.style, width: 550, height: 200 });
+    style(card, { width: 178, height: 85, marginLeft: 5, marginBottom: 20 });
+    verify("resize the card and expand the viewport");
+    style(cell, { ...horizontalCollectionCellStyle, paddingRight: 7 });
+    verify("an additional wrapper style disables the shortcut");
+    expect(cell.node.knownCellPointer).toBeUndefined();
+    style(cell, horizontalCollectionCellStyle);
+    style(card, { ...card.style, minWidth: 220 });
+    verify("additional style disables the shortcut");
+    expect(cell.node.knownCellPointer).toBeUndefined();
+    style(card, { width: 130, height: 74, marginRight: 12 });
+    style(otherCard, { ...otherCard.style, display: "none" });
+    verify("restore the simple card and hide the other one");
+    remove(second, otherCard);
+    remove(cell, card);
+    insert(second, card);
+    verify("reparent the card");
+    engine.destroy(otherCard.node);
+    engine.dispose();
+  });
+
   it("matches a fresh full layout and reports changed rectangles after each random mutation", () => {
     for (let seed = 1; seed <= 32; seed++) {
       let state = seed;
@@ -215,7 +285,7 @@ describe("direct layout", () => {
             case 5:
               if (leaf.item.text !== undefined) {
                 leaf.item.text = "a longer wrapping title ".repeat(1 + random(5));
-                engine.markTextDirty(leaf.item.node);
+                engine.markTextDirty(leaf.item.node, true);
               }
               break;
           }
@@ -458,6 +528,44 @@ it("includes both ascent and descent in an auto-height baseline row", () => {
   }
 });
 
+it("keeps a single baseline label measured while an adjacent shelf changes", () => {
+  const { engine, create, insert, remove, root, style, verify } = fixture();
+  try {
+    const row = insert(
+      root,
+      create({ flexDirection: "row", alignItems: "baseline", marginLeft: 8 }),
+    );
+    insert(row, create({}, "Library heading"));
+    insert(row, create({ alignSelf: "center", width: 8, height: 8 }));
+    const shelf = insert(root, create({ width: 120, height: 64 }));
+    verify("layout with one baseline participant");
+    const initialBaselineSolves = engine.baselineSolves;
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    style(shelf, { width: 130, height: 64 });
+    verify("adjacent shelf changes");
+    const warm = {
+      solves: engine.calculations - solves,
+      baselineSolves: engine.baselineSolves,
+      measurements: engine.measures - measures,
+    };
+
+    const second = insert(row, create({ width: 30, height: 25 }));
+    insert(second, create({}, "B"));
+    verify("second baseline participant needs convergence");
+    expect(engine.baselineSolves).toBeGreaterThan(0);
+    remove(row, second);
+    engine.destroy(second.node);
+    verify("single baseline participant restored");
+    expect(engine.baselineSolves).toBe(0);
+    expect(initialBaselineSolves).toBe(0);
+    expect(warm).toEqual({ solves: 1, baselineSolves: 0, measurements: 0 });
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("converges a baseline line only in the changed formatting scope", () => {
   const work = [];
   for (const size of [500, 5000]) {
@@ -486,6 +594,28 @@ it("converges a baseline line only in the changed formatting scope", () => {
     }
   }
   expect(work[0]).toEqual(work[1]);
+});
+
+it("retains unrelated text measurements when a stretched fixed-height shelf adds a footer", () => {
+  const { engine, create, insert, root, verify } = fixture();
+  try {
+    const heading = insert(root, create({ flexDirection: "row", alignItems: "baseline" }));
+    insert(heading, create({ marginLeft: 3 }, "Kept catalog heading"));
+    const shelf = insert(root, create({ height: 110, overflow: "hidden" }));
+    const content = insert(shelf, create({ flexDirection: "row" }));
+    for (let i = 0; i < 8; i++) insert(content, create({ width: 64, height: 96 }));
+    verify("shelf before its footer");
+
+    const measures = engine.measures;
+    const solves = engine.calculations;
+    const footer = insert(content, create({ flexShrink: 0, flexGrow: 1 }));
+    insert(footer, create({ flex: 1 }));
+    verify("footer added inside the shelf");
+    expect(engine.calculations - solves).toBe(1);
+    expect(engine.measures - measures).toBe(0);
+  } finally {
+    engine.dispose();
+  }
 });
 
 it("remeasures a percentage minimum across an auto ancestor when a fixed row's available width changes", () => {
@@ -632,5 +762,72 @@ it("keeps text at the fresh baseline when an aspect-ratio sibling shrinks or cha
     expect(row.children.map((item) => item.node.rect)).toEqual(visibleBounds);
   } finally {
     f.engine.dispose();
+  }
+});
+
+it("keeps a stretched text box when height is unchanged and refreshes Yoga at the next constraint change", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  const group = insert(root, create({ width: 120 }));
+  const text = insert(group, create({}, "short"));
+  try {
+    verify("initial stretch");
+    const solves = engine.calculations;
+    text.text = "longer title";
+    engine.markTextDirty(text.node, true);
+    verify("same height with new text");
+    expect(engine.calculations).toBe(solves);
+    expect(text.node.rect).toMatchObject({ width: 120, height: 16 });
+
+    style(group, { width: 120, alignItems: "flex-start" });
+    verify("owner changes the width mode");
+    expect(text.node.rect).toMatchObject({ width: 84, height: 16 });
+
+    style(group, { width: 120 });
+    verify("restored stretch");
+    const withMixedMeasurements = engine.calculations;
+    text.text = "another title";
+    engine.markTextDirty(text.node, true);
+    verify("refresh the at-most cache before keeping exact measurements");
+    expect(engine.calculations).toBe(withMixedMeasurements + 1);
+
+    const beforeWrap = engine.calculations;
+    text.text = "title with more than seventeen letters";
+    engine.markTextDirty(text.node, true);
+    verify("new height needs Yoga");
+    expect(engine.calculations).toBeGreaterThan(beforeWrap);
+    expect(text.node.rect!.height).toBeGreaterThan(16);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("keeps an exact-width sibling cached when the first edited label wraps", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  const column = insert(root, create({ width: 120 }));
+  const wrapping = insert(column, create({}, "short"));
+  const stable = insert(column, create({}, "another"));
+  try {
+    verify("initial exact boxes");
+    const measureWrapping = vi.spyOn(wrapping.node, "measure");
+    const invalidateStable = vi.spyOn(stable.node.yoga, "markDirty");
+    const solves = engine.calculations;
+
+    wrapping.text = "this title now crosses the exact width";
+    stable.text = "same line";
+    engine.markTextDirty(wrapping.node, true);
+    engine.markTextDirty(stable.node, true);
+    verify("wrap moves the exact sibling without changing its size");
+    expect(engine.calculations).toBe(solves + 1);
+    expect(measureWrapping).toHaveBeenCalledExactlyOnceWith(120);
+    expect(stable.node.rect).toMatchObject({ width: 120, height: 16 });
+    expect(invalidateStable).not.toHaveBeenCalled();
+
+    style(column, { width: 56 });
+    stable.text = "different line";
+    engine.markTextDirty(stable.node, true);
+    verify("a layout constraint change invalidates the cached sibling");
+    expect(invalidateStable).toHaveBeenCalled();
+  } finally {
+    engine.dispose();
   }
 });

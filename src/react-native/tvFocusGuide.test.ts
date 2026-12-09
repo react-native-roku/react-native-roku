@@ -7,6 +7,7 @@ import { Pressable, View } from "./primitives";
 import { TVFocusGuideView, type TVFocusGuideViewHandle } from "./tvFocusGuide";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { NativeViewInput } from "./viewInputEvents";
 
 const warnings = developmentWarnings();
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
@@ -25,10 +26,15 @@ const box = (x: number, y: number, width: number, height: number) => ({
   height,
 });
 
-function fixture() {
+function fixture(viewInput?: NativeViewInput) {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput();
-  const root = createNativeRoot(scene, { input, text, viewport: { width: 640, height: 360 } });
+  const root = createNativeRoot(scene, {
+    input,
+    viewInput,
+    text,
+    viewport: { width: 640, height: 360 },
+  });
   const settle = async () => {
     for (let index = 0; index < 4; index++) {
       await root.whenCommitted();
@@ -65,6 +71,297 @@ function fixture() {
     },
   };
 }
+
+function viewInputFixture() {
+  let receive: Parameters<NativeViewInput["subscribe"]>[0] | undefined;
+  const remove = vi.fn(() => {
+    receive = undefined;
+  });
+  const subscribe = vi.fn<NativeViewInput["subscribe"]>((listener) => {
+    receive = listener;
+    return remove;
+  });
+  return {
+    ...fixture({ subscribe }),
+    subscribe,
+    remove,
+    report(event: Parameters<NonNullable<typeof receive>>[0]) {
+      return receive?.(event);
+    },
+  };
+}
+
+it("reports layout and captures and bubbles focus and blur with committed guide identity", async () => {
+  const f = fixture();
+  const guide = createRef<TVFocusGuideViewHandle>();
+  const child = createRef<NativeViewHandle>();
+  const events: unknown[] = [];
+  const layout = vi.fn();
+  try {
+    await f.render(
+      createElement(
+        TVFocusGuideView,
+        {
+          ref: guide,
+          style: box(10, 20, 300, 80),
+          onLayout: layout,
+          onFocusCapture: (event) =>
+            events.push(["focus capture", event.target, event.currentTarget]),
+          onFocus: (event) => events.push(["focus bubble", event.target, event.currentTarget]),
+          onBlurCapture: (event) =>
+            events.push(["blur capture", event.target, event.currentTarget]),
+          onBlur: (event) => events.push(["blur bubble", event.target, event.currentTarget]),
+        },
+        tile("child", 20, 10, {
+          ref: child,
+          onFocus: () => events.push("focus target"),
+          onBlur: () => events.push("blur target"),
+        }),
+      ),
+    );
+    const entry = guide.current;
+    expect(layout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: entry,
+        currentTarget: entry,
+        nativeEvent: {
+          target: findNodeHandle(entry),
+          layout: { x: 10, y: 20, width: 300, height: 80 },
+        },
+        bubbles: false,
+      }),
+    );
+    await f.focus("child");
+    f.input.observeFocus("child", false);
+    expect(events).toEqual([
+      ["focus capture", child.current, entry],
+      "focus target",
+      ["focus bubble", child.current, entry],
+      ["blur capture", child.current, entry],
+      "blur target",
+      ["blur bubble", child.current, entry],
+    ]);
+  } finally {
+    f.close();
+  }
+});
+
+it("delivers pointer capture and bubbling from a host, with propagation and native identity", async () => {
+  const f = viewInputFixture();
+  const outer = createRef<TVFocusGuideViewHandle>(),
+    inner = createRef<TVFocusGuideViewHandle>();
+  const leaf = createRef<NativeViewHandle>(),
+    calls: string[] = [];
+  let stop = false;
+  const outside = vi.fn(),
+    inside = vi.fn();
+  try {
+    await f.render(
+      createElement(
+        TVFocusGuideView,
+        {
+          ref: outer,
+          onAccessibilityAction: outside,
+          onPointerDownCapture: (event) => {
+            calls.push("outer capture");
+            expect(event.target).toBe(leaf.current);
+            expect(event.currentTarget).toBe(outer.current);
+            expect(event.nativeEvent.target).toBe(findNodeHandle(leaf.current));
+            if (stop) event.stopPropagation();
+          },
+          onPointerDown: () => calls.push("outer bubble"),
+        },
+        createElement(
+          TVFocusGuideView,
+          {
+            ref: inner,
+            onAccessibilityAction: inside,
+            onPointerDownCapture: () => calls.push("inner capture"),
+            onPointerDown: (event) => {
+              calls.push("inner bubble");
+              expect(event.currentTarget).toBe(inner.current);
+              event.preventDefault();
+            },
+          },
+          tile("leaf", 21, 12, { ref: leaf }),
+        ),
+      ),
+    );
+    expect(f.subscribe).toHaveBeenCalledOnce();
+    const event = {
+      type: "pointerDown",
+      target: findNodeHandle(leaf.current)!,
+      nativeEvent: { pointerId: 1, pointerType: "mouse", clientX: 21, clientY: 12 },
+    } as const;
+    expect(f.report(event)).toBe(true);
+    expect(calls.splice(0)).toEqual([
+      "outer capture",
+      "inner capture",
+      "inner bubble",
+      "outer bubble",
+    ]);
+    stop = true;
+    expect(f.report(event)).toBe(false);
+    expect(calls).toEqual(["outer capture"]);
+    f.report({
+      type: "accessibilityAction",
+      target: findNodeHandle(inner.current)!,
+      nativeEvent: { actionName: "activate" },
+    });
+    expect(inside).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: inner.current,
+        currentTarget: inner.current,
+        nativeEvent: { actionName: "activate", target: findNodeHandle(inner.current) },
+      }),
+    );
+    expect(outside).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+  expect(f.remove).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["pointerCancel", "onPointerCancelCapture", "onPointerCancel"],
+  ["pointerEnter", "onPointerEnterCapture", "onPointerEnter"],
+  ["pointerLeave", "onPointerLeaveCapture", "onPointerLeave"],
+  ["pointerMove", "onPointerMoveCapture", "onPointerMove"],
+  ["pointerUp", "onPointerUpCapture", "onPointerUp"],
+] as const)("routes the host's %s through capture and bubbling", async (type, capture, bubble) => {
+  const f = viewInputFixture();
+  const leaf = createRef<NativeViewHandle>(),
+    calls: string[] = [];
+  try {
+    await f.render(
+      createElement(
+        TVFocusGuideView,
+        {
+          [capture]: () => calls.push("capture"),
+          [bubble]: () => calls.push("bubble"),
+        },
+        tile("leaf", 21, 12, { ref: leaf }),
+      ),
+    );
+    const point = { pointerId: 1, pointerType: "pen", clientX: 21, clientY: 12, pressure: 0.6 };
+    f.report({ type, target: findNodeHandle(leaf.current)!, nativeEvent: point });
+    expect(calls).toEqual(["capture", "bubble"]);
+  } finally {
+    f.close();
+  }
+});
+
+it("negotiates touch responder transfer and ends the last touch or cancellation exactly once", async () => {
+  const f = viewInputFixture();
+  const leaf = createRef<NativeViewHandle>(),
+    calls: string[] = [];
+  let allowTransfer = false;
+  try {
+    await f.render(
+      createElement(
+        TVFocusGuideView,
+        {
+          onMoveShouldSetResponderCapture: () => true,
+          onResponderGrant: () => calls.push("outer grant"),
+          onResponderMove: () => calls.push("outer move"),
+          onResponderEnd: () => calls.push("outer end"),
+          onResponderReject: () => calls.push("outer reject"),
+          onResponderRelease: () => calls.push("outer release"),
+          onTouchEndCapture: () => calls.push("outer touch end capture"),
+        },
+        createElement(
+          TVFocusGuideView,
+          {
+            onStartShouldSetResponder: () => true,
+            onResponderGrant: () => calls.push("inner grant"),
+            onResponderStart: () => calls.push("inner start"),
+            onResponderMove: () => calls.push("inner move"),
+            onResponderEnd: () => calls.push("inner end"),
+            onResponderTerminate: () => calls.push("inner terminate"),
+            onResponderTerminationRequest: () => allowTransfer,
+            onTouchStart: () => calls.push("inner touch start"),
+            onTouchMove: () => calls.push("inner touch move"),
+            onTouchEnd: () => calls.push("inner touch end"),
+            onTouchCancel: () => calls.push("inner touch cancel"),
+          },
+          tile("leaf", 21, 12, { ref: leaf }),
+        ),
+      ),
+    );
+    const target = findNodeHandle(leaf.current)!;
+    const point = { target, identifier: 1, pageX: 21, pageY: 12 };
+    const report = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", held = true) =>
+      f.report({
+        type,
+        target,
+        nativeEvent: { touches: held ? [point] : [], changedTouches: [point] },
+      });
+    report("touchStart");
+    report("touchMove");
+    allowTransfer = true;
+    report("touchMove");
+    report("touchEnd");
+    report("touchEnd", false);
+    report("touchStart");
+    report("touchCancel", false);
+    expect(calls).toEqual([
+      "inner touch start",
+      "inner grant",
+      "inner start",
+      "inner touch move",
+      "outer reject",
+      "inner move",
+      "inner touch move",
+      "inner terminate",
+      "outer grant",
+      "outer move",
+      "outer touch end capture",
+      "inner touch end",
+      "outer end",
+      "outer touch end capture",
+      "inner touch end",
+      "outer end",
+      "outer release",
+      "inner touch start",
+      "inner grant",
+      "inner start",
+      "inner touch cancel",
+      "inner end",
+      "inner terminate",
+    ]);
+  } finally {
+    f.close();
+  }
+});
+
+it("does not fabricate pointer, touch, responder or accessibility actions from remote keys", async () => {
+  const f = fixture();
+  const unobserved = vi.fn(),
+    focus = vi.fn();
+  try {
+    await f.render(
+      createElement(
+        TVFocusGuideView,
+        {
+          onFocus: focus,
+          onPointerDown: unobserved,
+          onTouchStart: unobserved,
+          onResponderStart: unobserved,
+          onAccessibilityAction: unobserved,
+        },
+        tile("child", 30, 20),
+      ),
+    );
+    await f.focus("child");
+    f.input.dispatch({ key: "select", phase: "down" });
+    f.input.dispatch({ key: "select", phase: "up" });
+    expect(focus).toHaveBeenCalledOnce();
+    expect(unobserved).not.toHaveBeenCalled();
+    expect(warnings.count("C07_GUIDE_INPUT")).toBe(1);
+  } finally {
+    f.close();
+  }
+});
 
 it("sends focus entering an empty guide to its destination", async () => {
   const f = fixture(),

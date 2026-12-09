@@ -1,6 +1,5 @@
 // The theme API Expo Router re-exports from React Navigation: `DefaultTheme`,
-// `DarkTheme`, `ThemeProvider` and `useTheme`. Nothing here draws; the router's
-// navigators ignore themes, and an app's own components read them.
+// `DarkTheme`, `ThemeProvider` and `useTheme`.
 import { createContext, createElement, useContext, type ReactNode } from "react";
 
 type FontStyle = { readonly fontFamily: string; readonly fontWeight: string };

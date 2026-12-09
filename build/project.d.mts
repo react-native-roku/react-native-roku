@@ -68,6 +68,8 @@ export interface RokuProjectConfig {
   inputLaunch?: boolean;
   storageNamespace?: string;
   mountOptions?: Record<string, unknown>;
+  /** Scene and unset text colors. Light uses a white scene and black text, dark uses a dark scene and white text. */
+  colorDefaults?: "light" | "dark";
   background?: string;
   /** Project-relative PNG or JPEG files for the Roku Home icons. */
   icon?: Partial<Record<"hd" | "fhd", string>>;
@@ -101,6 +103,7 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   engine: NonNullable<RokuProjectConfig["engine"]>;
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };
+  colorDefaults: NonNullable<RokuProjectConfig["colorDefaults"]>;
   background: string;
   version: string;
   displayName: string;
@@ -224,7 +227,7 @@ export declare function rokuSdkPipeline(
   preBuild?: () => Promise<void>,
   performance?: Pick<
     RokuProjectConfig,
-    "engine" | "experiments" | "perfTrace" | "strictFallbackCodes"
+    "engine" | "experiments" | "perfTrace" | "strictFallbackCodes" | "colorDefaults"
   >,
   profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;

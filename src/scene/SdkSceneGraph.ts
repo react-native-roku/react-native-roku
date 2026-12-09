@@ -89,6 +89,7 @@ export class SdkSceneGraph implements SceneGraphPort {
   /** Reverse of nativeNodes, so removal only visits the removed subtree. */
   private readonly refs = new WeakMap<DomNode, SceneNodeRef>();
   private readonly issuedRefs = new WeakSet<object>();
+  private startingVideos?: Set<SceneNodeRef>;
 
   readonly createBitmapLabel?: () => SceneNodeRef;
   private bitmapLabels?: WeakMap<DomNode, BitmapLabel>;
@@ -131,6 +132,9 @@ export class SdkSceneGraph implements SceneGraphPort {
   }
   cancelFocusSample(): void {
     this.releaseFocusSample?.();
+  }
+  get videoStarting(): boolean {
+    return (this.startingVideos?.size ?? 0) > 0;
   }
   sampleFocus(nodes: readonly SceneNodeRef[], receive: (node: SceneNodeRef) => void): void {
     const control = this.focusControl;
@@ -195,6 +199,10 @@ export class SdkSceneGraph implements SceneGraphPort {
     const converted = this.convert(nativeValue) as TmValue;
     joinSdkTransaction();
     tmTransaction.setProperty(nativeNode, property, converted);
+    if (node.type === "video" && field === "control") {
+      if (value === "play" || value === "prebuffer") (this.startingVideos ??= new Set()).add(node);
+      else if (value === "stop" || value === "pause") this.startingVideos?.delete(node);
+    }
   }
   private setBitmapLabel(owner: DomNode, bitmap: BitmapLabel, value: SceneValue) {
     const image = value && typeof value === "object" ? (value as Partial<BitmapImage>) : undefined;
@@ -261,6 +269,7 @@ export class SdkSceneGraph implements SceneGraphPort {
       if (ref) {
         this.refs.delete(node);
         this.nativeNodes.delete(ref);
+        this.startingVideos?.delete(ref);
       }
       for (const descendant of node.c ?? []) pending.push(descendant);
     }
@@ -284,10 +293,23 @@ export class SdkSceneGraph implements SceneGraphPort {
       (node.type === "audio" || node.type === "video") &&
       (field === "position" || field === "duration");
     const videoFrameClock = node.type === "video" && field === "positionInfo";
-    const observe: SceneFieldListener =
+    let observe: SceneFieldListener =
       elapsedClock || videoFrameClock
         ? (value) => listener(mediaTimeObservation(field, value))
         : listener;
+    if (node.type === "video" && field === "state") {
+      observe = (value) => {
+        if (
+          value === "playing" ||
+          value === "paused" ||
+          value === "stopped" ||
+          value === "finished" ||
+          value === "error"
+        )
+          this.startingVideos?.delete(node);
+        listener(value);
+      };
+    }
     joinSdkTransaction();
     tmTransaction.setProperty(native, property, observe as TmValue);
     return () => {

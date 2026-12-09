@@ -1,4 +1,4 @@
-import { nativeDeviceDescription } from "../react-native/environment";
+import { nativeDeviceDescription, nativeEmulatorStatus } from "../react-native/environment";
 
 /**
  * `react-native-device-info` on Roku. Facts the device and the installed
@@ -47,8 +47,10 @@ export const isTablet = (): boolean => false;
 export const isDisplayZoomed = (): boolean => false;
 export const hasNotch = (): boolean => false;
 export const hasDynamicIsland = (): boolean => false;
-export const isEmulatorSync = (): boolean => false;
-export const isEmulator = (): Promise<boolean> => resolved(false);
+export function isEmulatorSync(): boolean {
+  return nativeEmulatorStatus() === true;
+}
+export const isEmulator = async (): Promise<boolean> => isEmulatorSync();
 export const isLandscapeSync = (): boolean => true;
 export const isLandscape = (): Promise<boolean> => resolved(true);
 export const getFontScale = (): Promise<number> => resolved(1);
@@ -147,7 +149,7 @@ export const useBatteryLevel = (): number | null => null;
 export const useBatteryLevelIsLow = (): number | null => null;
 export const usePowerState = (): Record<string, never> => ({});
 export const useIsHeadphonesConnected = () => settled(false);
-export const useIsEmulator = () => settled(false);
+export const useIsEmulator = () => settled(isEmulatorSync());
 export const useFirstInstallTime = () => settled(-1);
 export const useDeviceName = () => settled(getDeviceNameSync());
 export const useManufacturer = () => settled(getManufacturerSync());

@@ -20,6 +20,11 @@ const copied = [
   "examples/hello-roku/package.template.json",
 ];
 const template = "examples/hello-roku/package.template.json";
+const registry = JSON.parse(readFileSync(resolve(packageRoot, "compatibility/registry.json")));
+const reviewedLine = registry.modules["react-native"].reactNativeVersion.split(".", 2).join(".");
+const lineVersion = `${reviewedLine}.0`;
+const lineTag = `rn-${reviewedLine}`;
+
 const installDocs = {
   "README.md": "npx --yes react-native-roku@next init my-roku-app\n",
   "docs/getting-started.md": "npm pack react-native-roku@next\n",
@@ -60,7 +65,7 @@ function unprepare(root) {
   const changelog = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
   writeFileSync(
     resolve(root, "CHANGELOG.md"),
-    changelog.replace(/^## \[(?:[1-9]\d*\.\d+|0\.86)\.\d+[^\]]*\] - \d{4}-\d{2}-\d{2}\n\n/gm, ""),
+    changelog.replace(/^## \[(?:[1-9]\d*|0)\.\d+\.\d+[^\]]*\] - \d{4}-\d{2}-\d{2}\n\n/gm, ""),
   );
 }
 
@@ -213,7 +218,11 @@ test("refuses versions that are not a release or candidate of a supported line",
     for (const version of ["0.3.0", "0.9.9", "0.9.0-rc.1", "0.87.0-rc.1"])
       assert.throws(
         () => prepareStableRelease(root, version),
-        /is for React Native 0\.\d+, but compatibility\/registry\.json reviews React Native 0\.86/,
+        {
+          message: new RegExp(
+            `is for React Native 0\\.\\d+, but compatibility/registry\\.json reviews React Native ${reviewedLine.replace(".", "\\.")}`,
+          ),
+        },
         version,
       );
     assert.equal(git(root, "status", "--porcelain"), "");
@@ -409,30 +418,32 @@ test("a later candidate may follow an earlier one; an older one may not", () =>
 
 test("prepares a candidate of the React Native line under next and names the line's tag", () =>
   withRepository((root) => {
-    const result = prepareStableRelease(root, "0.86.0-rc.1", { today });
+    const first = `${lineVersion}-rc.1`;
+    const second = `${lineVersion}-rc.2`;
+    const result = prepareStableRelease(root, first, { today });
     assert.equal(result.distTag, "next");
-    assert.deepEqual(result.additionalDistTags, ["rn-0.86"]);
-    assert.equal(json(root, "package.json").version, "0.86.0-rc.1");
+    assert.deepEqual(result.additionalDistTags, [lineTag]);
+    assert.equal(json(root, "package.json").version, first);
     assert.equal(json(root, "package.json").publishConfig.tag, "next");
-    assert.equal(json(root, template).dependencies["react-native-roku"], "0.86.0-rc.1");
-    assert.match(read(root, "CHANGELOG.md"), /## \[0\.86\.0-rc\.1\] - 2026-12-01/);
+    assert.equal(json(root, template).dependencies["react-native-roku"], first);
+    assert.ok(read(root, "CHANGELOG.md").includes(`## [${first}] - ${today}`));
     git(root, "add", "-A");
-    git(root, "commit", "-qm", "Prepare 0.86.0-rc.1");
+    git(root, "commit", "-qm", `Prepare ${first}`);
     // The next candidate and the release of the same line follow it.
-    assert.equal(prepareStableRelease(root, "0.86.0-rc.2", { today }).version, "0.86.0-rc.2");
+    assert.equal(prepareStableRelease(root, second, { today }).version, second);
   }));
 
 test("preparing a stable RN line changes the recommended tag only with --latest", () => {
   for (const latest of [false, true])
     withRepository((root) => {
-      const result = prepareStableRelease(root, "0.86.0", { today, latest });
-      const tag = latest ? "latest" : "rn-0.86";
+      const result = prepareStableRelease(root, lineVersion, { today, latest });
+      const tag = latest ? "latest" : lineTag;
       assert.equal(result.distTag, tag);
       assert.equal(json(root, "config/release.json").distTag, tag);
       assert.equal(json(root, "package.json").publishConfig.tag, tag);
       assert.ok(
         read(root, "README.md").includes(
-          latest ? "react-native-roku" : "react-native-roku@rn-0.86",
+          latest ? "react-native-roku" : `react-native-roku@${lineTag}`,
         ),
       );
     });

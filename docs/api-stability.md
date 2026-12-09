@@ -120,11 +120,10 @@ may change in a minor release, and the changelog lists every change.
 
 ## Versions and npm tags
 
-Published versions never change. A stable release (no prerelease suffix) is
-published under the npm `latest` tag, and every version of a line also gets the
-line's tag (`rn-0.86`). A prerelease such as `0.86.0-rc.1` or `0.87.0-next.0` is a
-snapshot for early testing: anything may change between two prereleases of the
-same version, and it is published under the `next` tag. Within a line, a patch
+Published versions never change. A stable release uses its line's npm tag
+(`rn-0.86` or `rn-0.88`), and `latest` points to the recommended stable
+release. A published prerelease uses `next` and its line's tag. Anything may
+change between prereleases of the same version. Within a line, a patch
 (0.86.0 to 0.86.1) breaks no stable export and lists any experimental change in
 the changelog; a new line (0.86.x to 0.88.0) may break a stable export only where
 React Native removed or changed the API, and the compatibility diff says so.
@@ -165,11 +164,12 @@ would find declaration files instead of code.
 
 ## Dependencies
 
-The React peer accepts `~19.2.0`, including the React 19.2.3 used by React Native
-0.86 templates. The renderer's pinned and tested React version is 19.2.8.
-The esbuild peer accepts `^0.28.1`. esbuild is optional for applications that only use the Metro
-integration; the CLI and `rokuPlugin` need it. `pnpm run doctor` accepts any
-version in those ranges and names the tested version when yours differs.
+The 0.88 React peer accepts `~19.3.0`. The renderer is pinned to React 19.3.0.
+When an app resolves an incompatible React version, Roku builds use the
+renderer’s React by default and report the selection in the build and in
+`doctor`. The 0.86 line accepts React `~19.2.0`.
+The esbuild peer accepts `^0.28.1`. esbuild is optional for applications that only
+use the Metro integration. The esbuild frontend and `rokuPlugin` require it.
 
 `typescript` is a regular dependency because the build helpers parse source
 with it while your application builds: they prepare Intl data for Hermes, rewrite Metro modules and audit compatibility. It is installed

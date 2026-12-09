@@ -31,6 +31,8 @@ import {
 const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
 const policy = JSON.parse(readFileSync(resolve(packageRoot, "config/release.json")));
 const tag = `v${manifest.version}`;
+const registry = JSON.parse(readFileSync(resolve(packageRoot, "compatibility/registry.json")));
+const activeLine = registry.modules["react-native"].reactNativeVersion.split(".", 2).join(".");
 
 function git(root, ...args) {
   const result = spawnSync(
@@ -221,14 +223,19 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.equal(releaseLine("1.0.0-rc.5"), null);
   assert.equal(releaseLine("0.860.1"), "0.860");
   assert.deepEqual(releaseDistTags("0.86.0-rc.1", policy), ["next", "rn-0.86"]);
-  assert.deepEqual(releaseDistTags("0.86.0", policy), ["rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.86.0", { ...policy, distTag: "rn-0.86" }), ["rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.88.0", { ...policy, distTag: "rn-0.88" }), ["rn-0.88"]);
   assert.deepEqual(releaseDistTags("0.86.0", { ...policy, distTag: "latest" }), [
     "latest",
     "rn-0.86",
   ]);
   assert.deepEqual(releaseDistTags("1.0.0-rc.5", policy), ["next"]);
   // npm refuses a dist-tag that is a version range, so the tag is never the bare line.
-  assert.match(releaseDistTags("0.88.1", policy)[1], /^rn-/);
+  assert.match(releaseDistTags("0.88.1", { ...policy, distTag: "latest" })[1], /^rn-/);
+  assert.deepEqual(
+    releaseDistTags(manifest.version, policy),
+    manifest.version.includes("-") ? ["next", "rn-0.88"] : ["rn-0.88"],
+  );
   assert.equal(manifest.publishConfig.tag, releaseDistTags(manifest.version, policy)[0]);
 });
 
@@ -308,22 +315,25 @@ test("a version below 1.0 must be for the React Native line the registry reviews
       git: { head, clean: true, changes: [], tags: ["v0.9.0-next.0"] },
     });
     assert.ok(
-      result.blockers.some((value) =>
-        /is for React Native 0\.9, but .* reviews React Native 0\.86/.test(value),
+      result.blockers.some(
+        (value) =>
+          value.includes("is for React Native 0.9") &&
+          value.includes(`reviews React Native ${activeLine}`),
       ),
     );
   } finally {
     rmSync(wrong, { recursive: true, force: true });
   }
   // A stable version of the line needs device evidence, as 1.x versions did.
-  const stable = repository("0.86.0");
+  const stableVersion = `${activeLine}.0`;
+  const stable = repository(stableVersion);
   try {
     const head = git(stable, "rev-parse", "HEAD");
     const result = inspectRelease(stable, {
-      git: { head, clean: true, changes: [], tags: ["v0.86.0"] },
+      git: { head, clean: true, changes: [], tags: [`v${stableVersion}`] },
     });
     assert.ok(result.blockers.some((value) => value.startsWith("Stable release requires")));
-    assert.equal(result.distTag, "rn-0.86");
+    assert.equal(result.distTag, `rn-${activeLine}`);
     assert.deepEqual(result.additionalDistTags, []);
   } finally {
     rmSync(stable, { recursive: true, force: true });

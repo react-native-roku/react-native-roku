@@ -1,5 +1,5 @@
 // Writes src/layout/yogaAssembly.inlined.mjs from the vendored Yoga build,
-// src/layout/yogaAssembly.mjs, with the same behavior and fewer calls.
+// src/layout/yogaAssembly.mjs, with the same layouts and fewer calls.
 //
 //   node scripts/derive-yoga.mjs          write the file
 //   node scripts/derive-yoga.mjs --check  fail when the file is out of date
@@ -10,8 +10,9 @@
 // Math.fround on every call. A fresh layout of a 323-node settings screen made
 // about 440,000 such calls. This replaces each helper call with the same typed
 // array access, a float32 NaN test through the scratch array with x != x, and
-// Math.fround of a constant or of NaN with its value. Nothing else changes; the
-// layout tests compare the two builds tree by tree.
+// Math.fround of a constant or of NaN with its value. The allocator also tries
+// a second free region before skipping a size bucket in the Direct engine.
+// The layout tests compare the two builds tree by tree.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { transformSync, types as t } from "@babel/core";
@@ -61,12 +62,101 @@ function initializer(path, name) {
   return binding?.path.isVariableDeclarator() ? binding.path.node.init : undefined;
 }
 
+function compactEdgeLookups(source) {
+  // Yoga's compact values reserve three NaN words for 0%, 0pt and auto.
+  // The canonical undefined word is common in boxes with no edge style.
+  const defined = `value!==0x7fc00000&&((value&0x7fffffff)<=0x7f800000||
+    value===0x7f80f0f0||value===0x7f8f0f0f||value===0x7faaaaaa)`;
+  const layouts = [
+    { signature: "hb(a,b,c)", addresses: ["a+(b<<2)", "a+28", "a+32"], fallback: "c" },
+    {
+      signature: "ib(a,b,c,d)",
+      addresses: ["a+(b<<2)", "a+(c<<2)", "a+24", "a+32"],
+      fallback: "d",
+    },
+  ];
+  for (const { signature, addresses, fallback } of layouts) {
+    const opening = `function ${signature}{var `;
+    const closing = "return b}";
+    if (source.split(opening).length !== 2) throw Error("The Yoga edge lookup changed shape");
+    const start = source.indexOf(opening);
+    const end = source.indexOf(closing, start) + closing.length;
+    if (end <= start || source.slice(start, end).includes("function ", opening.length))
+      throw Error("The Yoga edge lookup changed shape");
+    const reads = addresses.map(
+      (address) => `value=J[(${address})>>2];if(${defined})return value;`,
+    );
+    const replacement = `${opening}value;${reads.join("")}return ${fallback};}`;
+    source = source.slice(0, start) + replacement + source.slice(end);
+  }
+  return source;
+}
+
+function skipDefaultEdges(source) {
+  const edges = [
+    ["Qa(a,b,c)", 1],
+    ["Ta(a,b,c)", 1],
+    ["Va(a,b,c)", 2],
+    ["Ua(a,b,c)", 2],
+    ["Ra(a,b)", 4],
+    ["Sa(a,b)", 4],
+  ];
+  for (const [helper, mask] of edges) {
+    const opening = `function ${helper}{var `;
+    if (source.split(opening).length !== 2) throw Error("The Yoga edge helper changed shape");
+    source = source.replace(
+      opening,
+      `function ${helper}{RNR_DIRECT:if($rnrDefaultEdges[a>>>5]&${mask})return 0;var `,
+    );
+  }
+  return source;
+}
+
 export function deriveYoga(source) {
   const stats = { nanTests: 0, helpers: 0, constants: 0 };
   for (const name of Object.values(views))
     if (source.includes(name)) throw Error(`${name} is already used in the Yoga build`);
+  // The vendored emmalloc tries the first region b with Ib, then moves on to the
+  // next bucket. Try b's next pointer (+8) once unless it is the bucket head f.
+  // A failed Ib call leaves the free-list links intact.
+  const firstRegion = "b=J[c+5976>>2];f=c+5968|0;e:{if((b|0)!=(f|0)){e=Ib(b,h,a);if(e){break a}";
+  const rotateRegion = "e=J[b+4>>2];";
+  const stockSearch = firstRegion + rotateRegion;
+  if (source.split(stockSearch).length !== 2) throw Error("The Yoga allocator changed shape");
+  // Apply Ib's aligned payload limit before calling it on the second region.
+  const fitsRegion = "(((e+4+h|0)-1&0-h)+a>>>0)<=((J[e>>2]+e|0)-4>>>0)";
+  const retryRegion = `RNR_DIRECT:{e=J[b+8>>2];if((e|0)!=(f|0)&&${fitsRegion}){e=Ib(e,h,a);if(e){break a}}}`;
+  const retrySearch = compactEdgeLookups(source).replace(
+    stockSearch,
+    firstRegion + retryRegion + rotateRegion,
+  );
   // ((C(a),v(2))&2147483647)>>>0 > 2139095040 is a float32 NaN test of a.
-  const code = source.replace(
+  const measureEntry = "function Yb(a,b,c,d,e,f,g,h,i,j,k,l,m,n){";
+  const moduleMemory = "var ia=k.INITIAL_MEMORY||16777216";
+  if (
+    source.split(measureEntry).length !== 2 ||
+    source.split(moduleMemory).length !== 2 ||
+    !source.includes("N[a+516>>2]") ||
+    !source.includes("N[a+520>>2]")
+  )
+    throw Error("The Yoga intrinsic measurement entry changed shape");
+  const knownCellMeasure = `
+    RNR_DIRECT:if(!i&&((e|0)===2||(f|0)===2)&&(e|0)!==0&&(f|0)!==0&&$rnrKnownYogaSizes?.size){
+      const $rnrSize=$rnrKnownYogaSizes.get(a);
+      if($rnrSize&&b>=$rnrSize.width&&c>=$rnrSize.height){
+        N[a+516>>2]=(e|0)===2?$rnrSize.width:b;
+        N[a+520>>2]=(f|0)===2?$rnrSize.height:c;
+        return;
+      }
+    }`;
+  const withKnownMeasure = skipDefaultEdges(retrySearch)
+    .replace(
+      moduleMemory,
+      `RNR_DIRECT:var $rnrKnownYogaSizes=k.rnrKnownSizes=new Map();${moduleMemory};` +
+        `RNR_DIRECT:var $rnrDefaultEdges=k.rnrDefaultEdges=new Uint8Array(ia>>>5)`,
+    )
+    .replace(measureEntry, measureEntry + knownCellMeasure);
+  const code = withKnownMeasure.replace(
     /\(\(C\(([A-Za-z_$][\w$]*)\),v\(2\)\)&2147483647\)>>>0(<=|>)2139095040/g,
     (_, name, operator) => {
       stats.nanTests++;
@@ -160,8 +250,9 @@ export function deriveYoga(source) {
   if (stats.nanTests !== 4 || stats.helpers < 140 || stats.constants < 380)
     throw Error(`The Yoga build changed shape: ${JSON.stringify(stats)}`);
   const header = `// Generated by scripts/derive-yoga.mjs from yogaAssembly.mjs; do not edit.
-// The same Yoga 2.0.1 asm.js build with its float-bit helpers inlined and its
-// constant Math.fround calls folded, which Roku's interpreter runs faster.
+// Yoga 2.0.1 asm.js with float-bit helpers inlined, constant Math.fround calls
+// folded, compact edge lookups on integer words, shortcuts for default Direct
+// edges and eligible horizontal cells, and a bounded Direct allocator retry.
 // yogaAssemblyInlined.test.ts checks that it lays out trees exactly as the
 // vendored file does.
 `;

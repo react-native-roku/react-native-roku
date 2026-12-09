@@ -157,6 +157,7 @@ export function renderReport({ surface, ledger, registryModule, priorities }) {
     "| --- | --- | --- | --- | --- |",
   );
   for (const item of priorities.notApplicable) {
+    if (item.minors && !item.minors.includes(minor)) continue;
     const surfaceItem = surface.exports[item.name];
     if (!surfaceItem)
       throw Error(`priorities.json names ${item.name}, which ${minor}'s surface does not export`);

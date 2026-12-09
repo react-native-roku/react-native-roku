@@ -1,4 +1,5 @@
 import { degraded } from "../host/degrade";
+import { isNativeStatusOrCleanupMethod } from "../host/isNativeProtectionMethod";
 import { unknownNativeComponent } from "../react-native/nativeComponentFallback";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
@@ -16,15 +17,15 @@ import {
  * objects, the stand-in lets the library load and warns once in development.
  * A method on an ordinary stand-in gives `undefined`.
  *
- * Objects that do cryptography or hold secrets are different. A method called on
- * one throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
+ * Objects that do cryptography or hold secrets are different. Except for status
+ * and cleanup methods, a call throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
  * signature, key or random number, which the app would trust (docs/failure-policy.md,
  * Rule 1: throw where continuing would be a security risk). Importing the
  * library still works; only calling it fails.
  */
 const NITRO_UNAVAILABLE = "C32_NITRO_UNAVAILABLE";
 const secure =
-  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|shake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
+  /cipher|crypto|hash|hmac|sign|verify|random|pbkdf|scrypt|hkdf|argon|blake|shake|key|ecdh|ecdsa|diffie|^dh|x509|certificate|ed25519|x25519|ed448|x448|poly1305|chacha|aes|rsa|^ec|pem|prime|subtle|encrypt|decrypt|digest|^sha(?:$|[0-9])|uuid|auth|integrity|attest|pinning|credential|ml-?dsa|ml-?kem|kem|jwk|secure|keychain|password|biometric|token|secret|cert/i;
 const probes = new Set(["then", "toJSON", "constructor", "prototype", "length", "$$typeof"]);
 
 const unavailableMessage = (name: string) =>
@@ -37,7 +38,7 @@ function hybridObjectStub(name: string): object {
     let made = methods.get(property);
     if (made) return made;
     made = (): unknown => {
-      if (secure.test(name))
+      if (secure.test(name) && !isNativeStatusOrCleanupMethod(property))
         throw new RokuHostError(
           NITRO_UNAVAILABLE,
           `${name}.${property}() cannot run on Roku: the native Nitro object ${name} is not available, and a made-up result would be a security risk.`,

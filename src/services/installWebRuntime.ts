@@ -1,5 +1,5 @@
 import { PortableTextDecoder } from "./textDecoder";
-import { URL, URLSearchParams } from "react-native-url-polyfill/js/URL";
+import { URL, URLSearchParams } from "./vendor/portableURL.mjs";
 import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
 import { PortableTextEncoder } from "./utf8";

@@ -76,6 +76,7 @@ function mixedLabelFields(
     drawingStyles,
     width: width + spare,
     shift: align === "center" ? spare / 2 : align === "right" ? spare : 0,
+    fontHeight: tallestHeight,
   };
 }
 
@@ -110,10 +111,50 @@ function drawingStyleKeys(text: TextMetricProvider) {
   };
 }
 
+function usesPackagedMonospace(
+  runs: readonly { readonly style: LayoutStyle }[],
+  text: TextMetricProvider,
+) {
+  return (
+    text.hasFont?.("monospace") === true && runs.some((run) => run.style.fontFamily === "monospace")
+  );
+}
+
 export interface MeasuredLabel {
   readonly width: number | undefined;
   readonly lineHeight: number;
   readonly layout: TextLayout;
+}
+
+export function isMaterialSymbol(node: SceneTreeElement) {
+  return (
+    node.type === "label" &&
+    String((node.props.layout?.style as LayoutStyle | undefined)?.fontFamily).startsWith(
+      "MaterialSymbols_",
+    )
+  );
+}
+
+export function sharesCenteredSymbolRow(node: SceneTreeElement) {
+  const row = node.parent;
+  const rowStyle = row?.props.layout?.style as LayoutStyle | undefined;
+  return (
+    row &&
+    rowStyle?.flexDirection === "row" &&
+    rowStyle.alignItems === "center" &&
+    rowStyle.justifyContent === "center" &&
+    !isMaterialSymbol(node) &&
+    row.children.some(
+      (child) =>
+        child.kind === "element" &&
+        child.handle !== node.handle &&
+        !child.hidden &&
+        (isMaterialSymbol(child) ||
+          child.children.some(
+            (symbol) => symbol.kind === "element" && !symbol.hidden && isMaterialSymbol(symbol),
+          )),
+    )
+  );
 }
 
 export function nativeNodeFields(
@@ -188,6 +229,8 @@ export function nativeNodeFields(
       // Yoga owns the authored line box. Keep glyphs visible when Roku's
       // native font line box extends beyond that height.
       fields.displayPartialLines = true;
+      if (value.lines.length === 1 && fields.lineSpacing > 0 && sharesCenteredSymbolRow(node))
+        fields.translation = [rect.x, rect.y + fields.lineSpacing / 2];
     }
     const font = text.nativeLabelFont?.(style) ?? text.font?.(style);
     if (font) fields.font = font;
@@ -249,7 +292,8 @@ export function nativeInlineTextLines(
     keys.styleOf(run.style);
   }
   const align = String(style.textAlign === "auto" ? "left" : (style.textAlign ?? "left"));
-  return layout.lines.map((line) => {
+  return layout.lines.flatMap((line) => {
+    const standaloneRuns = line.runs.length > 1 && usesPackagedMonospace(line.runs, text);
     const label = mixedLabelFields(
       line.runs,
       runs[0]?.style ?? style,
@@ -259,8 +303,11 @@ export function nativeInlineTextLines(
       rect.width,
       align,
     );
-    return {
-      translation: [0 - label.shift, line.y],
+    // Split extra leading above and below a single styled run. Leave mixed
+    // fonts and compressed lines on their existing native baseline.
+    const leading = line.runs.length === 1 ? Math.max(0, line.height - label.fontHeight) : 0;
+    const fields = {
+      translation: [0 - label.shift, line.y + leading / 2],
       width: label.width,
       height: line.paintHeight,
       text: label.text,
@@ -272,6 +319,56 @@ export function nativeInlineTextLines(
       horizAlign: align,
       vertAlign: "top",
     };
+    if (!standaloneRuns) return [fields];
+
+    // SceneGraph can use the right text but collapse the gap where a styled
+    // run begins with a space. Lay out each run at its measured origin so the
+    // whitespace remains part of the advance regardless of native trimming.
+    const density = text.displayScale ?? 1;
+    const measured = line.runs.map((run) => {
+      const metrics = text.metrics(run.style);
+      const advance = metrics.labelWidth ?? metrics.width;
+      const leading = run.text.match(/^ +/)?.[0] ?? "";
+      const trailing = run.text.match(/ +$/)?.[0] ?? "";
+      return {
+        run,
+        advance: advance(run.text),
+        leading: advance(leading),
+        trailing: advance(trailing),
+        // Reserve one full code column and a clear pixel for the ink edge.
+        codeGap:
+          run.style.fontFamily === "monospace"
+            ? (Math.ceil(advance(" ") * density) + 1) / density
+            : 0,
+        value: run.text.replace(/^ +| +$/g, ""),
+      };
+    });
+    const padding = measured.map((run, index) => {
+      const previous = measured[index - 1];
+      const gap = previous ? previous.trailing + run.leading : 0;
+      return gap > 0 ? Math.max(0, Math.max(previous.codeGap, run.codeGap) - gap) : 0;
+    });
+    const lineWidth = measured.reduce((sum, run, index) => sum + run.advance + padding[index], 0);
+    const free = Math.max(0, rect.width - lineWidth);
+    let x = align === "center" ? free / 2 : align === "right" ? free : 0;
+    const snap = (value: number) => Math.round(value * density) / density;
+    return measured.flatMap(({ run, advance, leading, value }, index) => {
+      x += padding[index];
+      const left = snap(x + leading);
+      x += advance;
+      if (!value || left >= label.width) return [];
+      const key = keys.keyOf(run.style);
+      return [
+        {
+          ...fields,
+          translation: [left, snap(line.y)],
+          width: label.width - left,
+          text: `<${key}>${escapeMarkup(value)}</${key}>`,
+          drawingStyles: { [key]: label.drawingStyles[key], default: label.drawingStyles.default },
+          horizAlign: "left",
+        },
+      ];
+    });
   });
 }
 

@@ -34,6 +34,119 @@ const interLine = {
   ranges: [],
 };
 
+it("centers the text paint alongside a Material Symbol in a centered row", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 400, height: 100 },
+    text: {
+      prepare() {},
+      metrics: () => ({ lineHeight: 16, width: (text) => text.length * 6 }),
+    },
+  });
+  const row = (id: string, fontFamily: string | undefined) =>
+    createElement(
+      View,
+      { style: { flexDirection: "row", justifyContent: "center", alignItems: "center" } },
+      createElement(Text, { nativeID: id, style: { lineHeight: 30 } }, "Documentation"),
+      createElement(
+        View,
+        { style: { width: 12, height: 12 } },
+        fontFamily && createElement(Text, { style: { fontFamily } }, "\ue157"),
+      ),
+    );
+  try {
+    const fields = (id: string) =>
+      [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
+    const render = async (loaded: boolean) => {
+      root.render(
+        createElement(
+          View,
+          null,
+          row("with-symbol", loaded ? "MaterialSymbols_400Regular" : undefined),
+          row("plain", "OtherFont"),
+        ),
+      );
+      await root.whenCommitted();
+    };
+    await render(false);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 0]);
+    await render(true);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 7]);
+    expect(fields("plain").translation).toEqual([expect.any(Number), 0]);
+    await render(false);
+    expect(fields("with-symbol").translation).toEqual([expect.any(Number), 0]);
+  } finally {
+    root.unmount();
+  }
+});
+
+it.each([720, 1080])(
+  "lands the pill label and turned chevron on device pixels at %sp",
+  async (height) => {
+    const size = { width: (height * 16) / 9, height };
+    const uiResolution = resolveUiResolution({ width: 1920, height: 1080 }, size)!.resolution;
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, {
+      viewport: { width: 1920, height: 1080 },
+      uiResolution,
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: height === 720 ? 12 : 19, width: (text) => text.length * 6 }),
+      },
+    });
+    const world = (node: RecordedSceneNode): Affine =>
+      sceneWorld(node.parent ? world(node.parent) : identityAffine, node.fields);
+    const pixelOrigin = (id: string) => {
+      const node = [...scene.nodes.values()].find((entry) => entry.fields.id === id)!;
+      const matrix = world(node);
+      return uiResolution.pixelScale.map((scale, axis) => matrix[4 + axis] * scale);
+    };
+    try {
+      root.render(
+        createElement(
+          View,
+          { style: { marginLeft: 27, marginTop: 15, width: 219 } },
+          createElement(
+            View,
+            { style: { flexDirection: "row", justifyContent: "center", alignItems: "center" } },
+            createElement(
+              Text,
+              { nativeID: "documentation", style: { lineHeight: 30 } },
+              "Expo documentation",
+            ),
+            createElement(
+              View,
+              {
+                style: {
+                  width: 15,
+                  height: 15,
+                  transformOrigin: [6.75, 7.5],
+                  transform: [{ rotate: "90deg" }],
+                },
+              },
+              createElement(
+                Text,
+                {
+                  nativeID: "chevron",
+                  style: { fontFamily: "MaterialSymbols_400Regular", lineHeight: 15 },
+                },
+                "\ue5cc",
+              ),
+            ),
+          ),
+        ),
+      );
+      await root.whenCommitted();
+      const label = pixelOrigin("documentation");
+      expect(label[1]).toBeGreaterThan(15 * uiResolution.scale);
+      for (const pixel of [...label, ...pixelOrigin("chevron")])
+        expect(pixel).toBeCloseTo(Math.round(pixel), 5);
+    } finally {
+      root.unmount();
+    }
+  },
+);
+
 it.each([
   { caption: "Play", size: 28, nativeLineHeight: 36 },
   { caption: "Mira Kest", size: 26, nativeLineHeight: 34 },

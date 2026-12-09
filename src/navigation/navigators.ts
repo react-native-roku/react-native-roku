@@ -23,7 +23,7 @@ import { Linking } from "../react-native/linking";
 import type { NativeViewHandle } from "../react-native/nativeViewHandle";
 import { Pressable, Text, View } from "../react-native/primitives";
 import { Screen } from "../react-native/screens";
-import type { NativeStyle } from "../react-native/styleSheet";
+import { flattenStyle, type NativeStyle } from "../react-native/styleSheet";
 import {
   NavigationStore,
   lazyTabKey,
@@ -40,6 +40,7 @@ import {
   useTree,
 } from "./routerContext";
 import { isTransparentPresentation, noteTransitionOptions } from "./stackOptions";
+import { useTheme } from "./expoRouterTheme";
 import type { RouteNode } from "./routeTree";
 
 /** What Expo Router's `require.context` returns: route files by key. */
@@ -300,6 +301,56 @@ export interface StackProps {
   /** Other props of a native stack (`id`, `screenListeners`, `layout`) are accepted. */
   readonly [key: string]: unknown;
 }
+
+function StackHeader({
+  options,
+  name,
+  height,
+}: {
+  readonly options: Options;
+  readonly name: string;
+  readonly height: number;
+}) {
+  const { colors } = useTheme();
+  const { headerTitle, headerTintColor } = options;
+  const title =
+    typeof headerTitle === "string"
+      ? headerTitle
+      : typeof options.title === "string"
+        ? options.title
+        : name;
+  const color = typeof headerTintColor === "string" ? headerTintColor : colors.text;
+  return createElement(
+    View,
+    {
+      style: [
+        {
+          justifyContent: "center",
+          paddingHorizontal: 24,
+          backgroundColor: colors.card,
+          alignItems: options.headerTitleAlign === "center" ? "center" : "flex-start",
+        },
+        options.headerStyle as NativeStyle,
+        { position: "absolute", top: 0, left: 0, right: 0, height },
+      ],
+    },
+    typeof headerTitle === "function"
+      ? headerTitle({ children: title, tintColor: color })
+      : createElement(
+          Text,
+          {
+            accessibilityRole: "header",
+            numberOfLines: 1,
+            style: [
+              { fontSize: 28, fontWeight: "600", color },
+              options.headerTitleStyle as NativeStyle,
+            ],
+          },
+          title,
+        ),
+  );
+}
+
 function StackNavigator({ children, screenOptions }: StackProps) {
   const { store, ownerKey, layout } = useOwner("Stack");
   const declarations = useMemo(() => declaredScreens(children), [children]),
@@ -327,15 +378,25 @@ function StackNavigator({ children, screenOptions }: StackProps) {
     state.routes.map((route, index) => {
       const own = options[index];
       noteTransitionOptions(own);
-      const header =
-        typeof own.header === "function" && own.headerShown !== false
-          ? (own.header as (props: unknown) => ReactNode)({
-              options: own,
-              route: { key: route.key, name: route.node.name, params: route.params },
-              navigation: createNavigation(store, { key: route.key, node: route.node }),
-              back: index > 0 ? { title: undefined } : undefined,
-            })
-          : null;
+      let header: ReactNode = null;
+      let style = own.contentStyle as NativeStyle;
+      if (own.headerShown !== false) {
+        if (typeof own.header === "function")
+          header = own.header({
+            options: own,
+            route: { key: route.key, name: route.node.name, params: route.params },
+            navigation: createNavigation(store, { key: route.key, node: route.node }),
+            back: index > 0 ? { title: undefined } : undefined,
+          });
+        else {
+          const configuredHeight = flattenStyle(own.headerStyle as NativeStyle)?.height;
+          const height = typeof configuredHeight === "number" ? Math.max(0, configuredHeight) : 64;
+          const body = flattenStyle(style);
+          const padding = body?.paddingTop ?? body?.paddingVertical ?? body?.padding;
+          style = [style, { paddingTop: height + (typeof padding === "number" ? padding : 0) }];
+          header = createElement(StackHeader, { options: own, name: route.node.name, height });
+        }
+      }
       return createElement(ScreenHost, {
         key: route.key,
         route,
@@ -343,7 +404,7 @@ function StackNavigator({ children, screenOptions }: StackProps) {
         covered: index !== state.index,
         overlay,
         restoreFocus: true,
-        style: own.contentStyle as NativeStyle | undefined,
+        style,
         header,
       });
     }),
@@ -391,6 +452,7 @@ export interface TabsProps {
   readonly children?: ReactNode;
   readonly screenOptions?: OptionsInput;
   readonly backBehavior?: BackBehavior;
+  readonly initialRouteName?: string;
   readonly tabBar?: (props: TabBarProps) => ReactNode;
   /** Other props of a tab navigator (`id`, `screenListeners`, `layout`) are accepted. */
   readonly [key: string]: unknown;
@@ -418,6 +480,7 @@ function TabsNavigator({
   screenOptions,
   screenListeners,
   backBehavior,
+  initialRouteName,
   tabBar,
   nativeTabEvents,
 }: TabsProps) {
@@ -433,9 +496,9 @@ function TabsNavigator({
     return [...first, ...names.filter((name) => !first.includes(name))];
   }, [declared, layout]);
   useLayoutEffect(() => {
-    store.setNavigator(layout, { type: "tabs", backBehavior, order, blocked });
+    store.setNavigator(layout, { type: "tabs", backBehavior, initialRouteName, order, blocked });
     store.removeBlocked(ownerKey);
-  }, [store, layout, ownerKey, backBehavior, order, blocked]);
+  }, [store, layout, ownerKey, backBehavior, initialRouteName, order, blocked]);
   const state = useNavigatorState(store, ownerKey);
   const optionsVersion = useOptionsVersion(store);
   const descriptors = useMemo(() => {

@@ -8,7 +8,12 @@ import {
   type Affine,
   type NestedMaskSpace,
 } from "../../layout/affine";
-import { labelText, nativeInlineTextLines, nativeNodeFields } from "../../layout/nativeNodeFields";
+import {
+  isMaterialSymbol,
+  labelText,
+  nativeInlineTextLines,
+  nativeNodeFields,
+} from "../../layout/nativeNodeFields";
 import type { PreparedFieldCache } from "../../layout/preparedFields";
 import { surfaceRadii } from "../../graphics/surfaces";
 import { gradientFields } from "../../graphics/gradient";
@@ -48,7 +53,7 @@ import {
 import { acquireMask, acquireTextRaster, type RasterPass } from "./textRasters";
 import { KeptSubtreeMismatch } from "./keptSubtree";
 import { degraded, warnOnce } from "../../host/degrade";
-import { displayDensity, snapDisplayFrame } from "./displayGeometry";
+import { displayDensity, snapDisplayFrame, snapDisplayTextOrigin } from "./displayGeometry";
 import { fitSystemLabels, type SystemLabelPaint } from "./systemLabel";
 import { scaleTextPaint } from "./displayText";
 import { canPaintDisplayLabel, prepareDisplayLabel } from "./displayLabel";
@@ -619,6 +624,8 @@ export function planFields(
           : lines.map((line) => scaleTextPaint({ ...line }, displayFont.density)),
       );
     }
+    if (resolution && isMaterialSymbol(entry))
+      snapDisplayTextOrigin(paintedParent, resolution, native);
     if (displayFont && entry.type === "label") {
       scaleTextPaint(native, displayFont.density);
       // Yoga chose the lines before pixel snapping. Rounding a shared edge

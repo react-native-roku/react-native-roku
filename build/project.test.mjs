@@ -1,11 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
 import { packageRoot } from "./index.mjs";
 import { generatedChannel } from "./testing/generatedChannel.mjs";
+import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
   readRokuConfig,
   rokuConfigWarnings,
@@ -47,6 +59,53 @@ test("a project can select planned and a build environment can override it", asy
   configure(undefined);
   process.env.RNR_ENGINE = "typo";
   assert.throws(() => readRokuConfig(root), /RNR_ENGINE/);
+});
+
+test("an older app React produces the same warning in doctor and a build that completes", async (t) => {
+  const root = temporaryRoot(t, "roku-older-app-react-");
+  writeFileSync(resolve(root, "package.json"), '{"name":"older-app"}');
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  const config = resolve(root, "roku.config.json");
+  writeFileSync(config, '{"name":"App","entry":"App.tsx","engine":"direct"}');
+  ensureAppLinks(root);
+  const react = resolve(root, "node_modules/react");
+  const installed = realpathSync(react);
+  unlinkSync(react);
+  cpSync(installed, react, { recursive: true });
+  const manifest = resolve(react, "package.json");
+  const metadata = JSON.parse(readFileSync(manifest));
+  writeFileSync(manifest, JSON.stringify({ ...metadata, version: "19.2.3" }));
+  const automatic =
+    "This app uses React 19.2.3, so the Roku build will use the renderer's React 19.3.0.";
+  const optedOut =
+    'This app uses React 19.2.3 and the Roku renderer is built for React 19.3.0, so update React, set "rendererReact": true in roku.config.json, or use react-native-roku@rn-0.86.';
+  for (const [rendererReact, message] of [
+    [undefined, automatic],
+    [false, optedOut],
+  ]) {
+    writeFileSync(
+      config,
+      JSON.stringify({ name: "App", entry: "App.tsx", engine: "direct", rendererReact }),
+    );
+    const doctor = doctorRokuProject(root);
+    assert.deepEqual(
+      doctor.checks.find(({ name }) => name === "react"),
+      {
+        name: "react",
+        status: "warning",
+        message,
+      },
+    );
+    const result = await prepareRokuProject(root);
+    assert.deepEqual(
+      result.warnings.filter((warning) => warning.includes("React 19.2.3")),
+      [message],
+    );
+    assert.ok(existsSync(resolve(result.generated, "application.mjs")));
+  }
+  writeFileSync(config, '{"name":"App","entry":"App.tsx","rendererReact":true}');
+  const bundledReact = doctorRokuProject(root).checks.find(({ name }) => name === "react");
+  assert.deepEqual(bundledReact, { name: "react", status: "passed" });
 });
 
 test("SDK-loaded dependencies receive the channel build profile without a process global", async (t) => {
@@ -94,6 +153,51 @@ test("SDK-loaded dependencies receive the channel build profile without a proces
     );
   }
 });
+test("color defaults set the SDK scene, splash, and unset text colors as a pair", async (t) => {
+  const root = temporaryRoot(t, "roku-color-defaults-");
+  writeFileSync(resolve(root, "App.tsx"), "export default 1;");
+  const config = resolve(root, "roku.config.json");
+  const writeConfig = (colorDefaults, background) =>
+    writeFileSync(
+      config,
+      JSON.stringify({ name: "App", entry: "App.tsx", colorDefaults, background }),
+    );
+  const { build } = await import("esbuild");
+  for (const [choice, override, background, color] of [
+    [undefined, undefined, "#101014", "white"],
+    ["dark", undefined, "#101014", "white"],
+    ["light", undefined, "#ffffff", "black"],
+    ["light", "#534333", "#534333", "black"],
+  ]) {
+    writeConfig(choice, override);
+    assert.deepEqual(rokuConfigWarnings(root), []);
+    const { background: effective } = readRokuConfig(root);
+    assert.equal(effective, background);
+    const { app, pipeline } = createRokuSdkConfiguration(root);
+    assert.equal(app.manifestEntries.splash_color, "0x" + background.slice(1) + "FF");
+    const { generated, native } = await prepareRokuProject(root, { frontend: false });
+    assert.ok(
+      readFileSync(resolve(generated, "native", `${native.scene}.brs`), "utf8").includes(
+        'm.top.backgroundColor = "0x' + background.slice(1) + 'FF"',
+      ),
+    );
+    const lightText = pipeline.build.plugins.find(
+      ({ plugin }) => plugin.name === "react-native-roku:light-text-defaults",
+    );
+    assert.equal(Boolean(lightText), color === "black");
+    const source = await build({
+      entryPoints: [resolve(packageRoot, "src/layout/nativeNodeFields.ts")],
+      bundle: false,
+      write: false,
+      plugins: lightText ? [lightText.plugin] : [],
+    });
+    assert.match(source.outputFiles[0].text, new RegExp(`style\\.color \\?\\? "${color}"`));
+  }
+  for (const invalid of ["bright", null, 123]) {
+    writeConfig(invalid);
+    assert.throws(() => readRokuConfig(root), /"colorDefaults" must be "light" or "dark"/);
+  }
+});
 test("text fidelity defaults to exact and reaches the SDK in custom channels", async (t) => {
   const root = temporaryRoot(t, "roku-text-fidelity-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -136,7 +240,7 @@ test("text fidelity defaults to exact and reaches the SDK in custom channels", a
   }
 });
 
-test("the SDK host leaves React and its CommonJS wrappers in the application bundle", async () => {
+test("the SDK host leaves React and opt-in Intl out of its bundle", async () => {
   const { build } = await import("esbuild");
   const result = await build({
     absWorkingDir: packageRoot,
@@ -150,6 +254,12 @@ test("the SDK host leaves React and its CommonJS wrappers in the application bun
     /(?:^|\/)node_modules\/(?:react|react-reconciler)\//.test(input),
   );
   assert.deepEqual(reactModules, []);
+  const intlModules = Object.keys(result.metafile.inputs).filter((input) =>
+    /(?:^|\/)@formatjs\/|\/services\/(?:intlEnglish(?:Format)?\.ts|intlTimeZoneData\.ts|vendor\/intlEnglish\/)/.test(
+      input,
+    ),
+  );
+  assert.deepEqual(intlModules, [], "English Intl and its zone data must remain opt-in");
 });
 test("channel policy compiles selected fallback codes into its production SDK program", async (t) => {
   const root = temporaryRoot(t, "roku-fallback-policy-");
@@ -1480,4 +1590,74 @@ test("the native file task separates an absent file from a malformed stat snapsh
     info,
     /kind = type\(info\.size\)\s+if kind = "Integer" or kind = "roInt" or kind = "LongInteger" or kind = "roLongInteger"\s+if info\.size >= 0 then details\.size = info\.size/,
   );
+});
+
+test("production removes native test-store assets even after a development build", async (t) => {
+  const root = temporaryRoot(t, "roku-test-store-profile-");
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"App","entry":"App.tsx"}');
+  const outputDirectory = resolve(root, "scratch-channel");
+  const development = await prepareRokuProject(root, {
+    outputDirectory,
+    profile: "development",
+    frontend: false,
+  });
+  const entry = resolve(development.generated, "nativeComponents.ts");
+  const component = resolve(development.generated, "native-components/RNRTestChannelStore.xml");
+  assert.match(readFileSync(entry, "utf8"), /TestChannelStore/);
+  assert.ok(existsSync(component));
+  await prepareRokuProject(root, { outputDirectory, profile: "production", frontend: false });
+  assert.doesNotMatch(readFileSync(entry, "utf8"), /TestChannelStore/);
+  assert.equal(existsSync(component), false);
+});
+
+test("production rejects a project with reserved test-store resources", async (t) => {
+  const root = temporaryRoot(t, "roku-test-store-resources-");
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(resolve(root, "roku.config.json"), '{"name":"App","entry":"App.tsx"}');
+  mkdirSync(resolve(root, "pkg/csfake"), { recursive: true });
+  await assert.rejects(
+    prepareRokuProject(root, { profile: "production", frontend: false }),
+    /csfake/,
+  );
+});
+
+test("real fonts outside a workspace app can be packaged through relative, absolute and linked paths", async (t) => {
+  const directory = temporaryRoot(t, "roku-font-contained-");
+  const root = resolve(directory, "apps/tv");
+  const fonts = resolve(directory, "packages/ui/fonts");
+  const brand = resolve(fonts, "Brand.data");
+  const invalid = resolve(fonts, "invalid.ttf");
+  mkdirSync(root, { recursive: true });
+  mkdirSync(fonts, { recursive: true });
+  const bytes = readFileSync(
+    resolve(packageRoot, "node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
+  );
+  writeFileSync(brand, bytes);
+  writeFileSync(invalid, "synthetic font input");
+  symlinkSync(fonts, resolve(root, "linked-fonts"));
+  for (const specifier of [
+    "../../packages/ui/fonts/invalid.ttf",
+    invalid,
+    "./linked-fonts/invalid.ttf",
+  ])
+    assert.throws(() => resolveProjectFont(root, specifier), { name: "RokuUserError" });
+  for (const specifier of [
+    "../../packages/ui/fonts/Brand.data",
+    brand,
+    "./linked-fonts/Brand.data",
+  ])
+    assert.equal(resolveProjectFont(root, specifier), realpathSync(brand));
+
+  writeFileSync(resolve(root, "App.tsx"), "export default function App() { return null; }");
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({
+      name: "FontWorkspace",
+      entry: "App.tsx",
+      fonts: { defaultFamily: "Brand", assets: { Brand: "./linked-fonts/Brand.data" } },
+    }),
+  );
+  const project = await prepareRokuProject(root, { frontend: false });
+  assert.deepEqual(readFileSync(project.fonts.assets.Brand), bytes);
 });

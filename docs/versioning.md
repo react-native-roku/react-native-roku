@@ -1,17 +1,18 @@
 # Versioning
 
-Versions follow the React Native minor. The first prepared version of the
-0.86 line is `0.86.0-rc.1`. The release tools read the minor from the
-compatibility registry and require device evidence before stable promotion.
+Versions follow the React Native minor. The first stable releases of the 0.86
+and 0.88 lines are `0.86.0` and `0.88.1`. The 0.86 line had earlier
+prereleases on npm. The release tools read the minor from the compatibility
+registry and require device evidence before stable promotion.
 
 ## Owner decisions
 
 1. **Scheme.** RN-matched versions, `0.<RN minor>.<patch>`, one release line per
    React Native minor.
-2. **First version.** `0.86.0-rc.1`, prepared for the npm dist-tag `next` and
-   the dist-tag `rn-0.86`; then `0.86.0`.
-3. **Old candidates.** Once a new-scheme version is published, run
-   `npm deprecate` on the `1.0.0-rc.*` versions, pointing at it.
+2. **First stable versions.** `0.86.0` for `rn-0.86` and `0.88.1` for
+   `rn-0.88`. The `v0.88.0` tag records the tested source.
+3. **Old candidates.** The `1.0.0-rc.*` versions were deprecated after 0.86.0
+   was published.
 4. **Order of lines.** Ship the 0.86.x line first, then go straight to 0.88.x.
    There is no 0.87 line.
 5. **What the package ships.** Only the status ledger of its own line,
@@ -31,6 +32,7 @@ react-native-roku moves to React Native-matched versions, as react-native-window
 react-native-macos and react-native-tvos do. A version is `0.<RN minor>.<patch>`:
 
 - `0.86.x` supports React Native 0.86 (and, for TV items, react-native-tvos 0.86).
+- `0.88.x` supports React Native 0.88 and react-native-tvos 0.88.
   A release line is one RN minor.
 - The patch number is react-native-roku's own counter within the line. It is not
   React Native's patch number. Which RN patch the line was reviewed against is in
@@ -42,27 +44,27 @@ react-native-macos and react-native-tvos do. A version is `0.<RN minor>.<patch>`
 What each part may change, replacing "semver from 1.0" in
 [API stability](api-stability.md):
 
-| Release                            | Stable exports                                                                           | Experimental exports       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------- |
-| Patch in a line (0.86.0 to 0.86.1) | No breaking change                                                                       | Changelog lists any change |
-| New line (0.86.x to 0.87.0)        | May break, only where React Native 0.87 removed or changed the API, and the diff says so | May change                 |
+| Release                            | Stable exports                                                                  | Experimental exports       |
+| ---------------------------------- | ------------------------------------------------------------------------------- | -------------------------- |
+| Patch in a line (0.86.0 to 0.86.1) | No breaking change                                                              | Changelog lists any change |
+| New line (0.86.x to 0.88.x)        | May break where React Native removed or changed the API and the diff records it | May change                 |
 
 The deprecation steps stay (deprecate, keep for a line, then remove), counted in
 lines instead of minors.
 
 ## Branches, tags and dist-tags
 
-- One stable branch per line: `release/0.86`, `release/0.88`. `main` carries the
-  newest line under development. A fix for an older line is cherry-picked to its
-  branch and released as the next patch there.
+- A release branch names the exact package version, for example
+  `release/0.86.0` or `release/0.88.1`. Development uses its own branches. A fix
+  for an older line goes into its next patch release.
 - Tags are `v0.86.0`, `v0.86.0-rc.1`: unchanged in form.
 - npm dist-tags:
   - `latest`: the newest stable version of the line the owner designates as
     recommended (normally the newest line that has device evidence).
   - `next`: the newest prerelease of any line.
   - `rn-0.86`, `rn-0.88`: the newest version of each line, so an application can
-    install `react-native-roku@rn-0.86`. A tag named `0.86` is not allowed, because
-    npm rejects dist-tags that parse as a semver range.
+    install `react-native-roku@rn-0.86` or `react-native-roku@rn-0.88`. npm
+    requires a dist-tag that does not parse as a semver range.
   - Stable preparation selects the RN line tag. Pass `--latest` only when the owner designates it as recommended.
 
 ## Adopting a new React Native minor
@@ -72,7 +74,7 @@ lines instead of minors.
    `pnpm compat:ledger <new> --from <old>` (see [surface inventory](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md)).
 2. The diff names which classified ledger entries RN removed or changed. Decide
    each: adapt, keep as `partial` with a limitation, or mark `unsupported`.
-3. Branch `release/<new>` from `main`, bump `compatibility/registry.json`
+3. Prepare the new development line, then bump `compatibility/registry.json`
    (`react-native` module version and the contracts' `reactNativeReference`),
    `@react-native/normalize-colors`, and the coordinated toolchain cohort the RN
    minor needs. Run the full check and the device lanes.

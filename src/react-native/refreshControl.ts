@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import type { NativeRemotePressHandlers } from "./primitives";
 
-export interface RefreshControlProps {
+export interface RefreshControlProps extends NativeRemotePressHandlers {
   readonly refreshing?: boolean;
   readonly onRefresh?: (() => void) | null;
   readonly [prop: string]: unknown;

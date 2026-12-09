@@ -1,4 +1,11 @@
+import type {
+  ComponentPropsWithoutRef,
+  ForwardRefExoticComponent,
+  PropsWithoutRef,
+  RefAttributes,
+} from "react";
 import { degraded } from "../host/degrade";
+import type { NativeViewHandle } from "./nativeViewHandle";
 import { nativeLibraryAdvice, unknownNativeComponent } from "./nativeComponentFallback";
 
 /**
@@ -8,7 +15,13 @@ import { nativeLibraryAdvice, unknownNativeComponent } from "./nativeComponentFa
  * dropped and a callable module is never called. Each says once in development
  * what is missing; none throws.
  */
-export function codegenNativeComponent(name?: string, _options?: object) {
+export function codegenNativeComponent<
+  Props extends object = ComponentPropsWithoutRef<ReturnType<typeof unknownNativeComponent>>,
+>(
+  name?: string,
+  options?: object,
+): ForwardRefExoticComponent<PropsWithoutRef<Props> & RefAttributes<NativeViewHandle>>;
+export function codegenNativeComponent(name?: string, _options?: object): unknown {
   return unknownNativeComponent(name ?? "codegenNativeComponent");
 }
 /** Every command is dropped, because no native view receives it. */

@@ -75,22 +75,25 @@ React Native exports, with a status for every export, prop and member, is kept
 per React Native minor in `compatibility/react-native/` of the
 [repository](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/rn-surface.md);
 the generated [compatibility matrix](compatibility-matrix.md) lists each export and library with its limits; the package ships the status ledger of its own line,
-`compatibility/react-native/0.86/status.json`. Every export of React Native
-0.86 has a status (`supported`, `partial`, `no-op`, `unsupported`); `pnpm check`
+`compatibility/react-native/0.88/status.json`. Every reviewed export of React
+Native 0.88 has a status (`supported`, `partial`, `no-op`, `unsupported`). `pnpm check`
 fails if one does not. Props and members are still being classified: an item
 with no status is not reviewed, which is different from unsupported.
 
 ## Device evidence
 
-Device testing covers focus and navigation, images, settings storage, text
-display, typing through the keyboard dialog and the Back and exit behavior, on one device: a Roku Ultra 4850X, firmware
-16.0.4, Roku OS 16.0.4, 1080p UI, SDK 2.19.1. It does not cover media
-playback, SVG, the router and the other surfaces named below. The journeys that
-ran are listed here and per API in
+The 0.88 app and starter journeys ran on a Roku Ultra and a Roku Streaming
+Stick. All 14 open-source test apps and the three starters passed, including
+Expo Router journeys in the Expo SDK 58 starter with React Native 0.88.1 and in
+TomoTV. The app journeys cover
+the screens and inputs exercised by their tests. The separate library records
+below cover individual APIs on a Roku Ultra 4850X with Roku OS 16.0.4 and SDK
+2.19.1. Journeys are listed here and per API in
 [`compatibility/registry.json`](../compatibility/registry.json) under
 `deviceJourneys`.
 
-Twenty-six modules have a module device record for 1.0.0-rc.5
+Twenty-six modules have a module device record from 1.0.0-rc.5, an earlier
+version of this package
 ([`compatibility/device-records/1.0.0-rc.5.json`](../compatibility/device-records/1.0.0-rc.5.json)):
 the adapter tour, built from the released rc.5 archive, passed all 26 of its
 checks on the Ultra. They are AsyncStorage, NetInfo, react-native-device-info,
@@ -131,8 +134,7 @@ repository, linked below.
 These journeys exercise `View`, `Text`, `Pressable`, `Image`, `Modal`,
 `TextInput`, `FlatList`, `ScrollView` and `BackHandler` from
 `react-native-roku/react-native`, and the `AsyncStorage` default export. They
-use only the props and methods their fixtures use. Everything else is covered by
-host tests only. The [existing-apps campaign](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-dx/README.md)
+cover the props and methods their fixtures use. The [existing-apps campaign](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-28-dx/README.md)
 also ran an unmodified react-native-tvos screen on the Ultra, with
 `react-native-video` (HLS and MP4), a React Navigation native stack, NetInfo,
 `react-native-fast-image`, `react-native-linear-gradient`, `Alert`,
@@ -144,9 +146,9 @@ a `TextInput` through the keyboard dialog; both run on every qualification pass.
 The tour also checks an SVG circle's and two gradients' pixels in a screenshot.
 A Reanimated timing animation in the tour reports its finish through
 react-native-worklets. The following have never run on a device: audio
-playback, Reanimated's other animations and gestures, the router and Expo Router (navigation history; the catalog's Back
-restoration above does not use them), React Navigation's JavaScript stack and
-tabs, spoken accessibility output and lower-tier hardware. An hour-long navigation soak (600 rounds,
+playback, Reanimated's other animations and gestures, React Navigation's
+JavaScript stack and tabs, and spoken accessibility output. Roku Express models
+remain untested. An hour-long navigation soak (600 rounds,
 14,400 inputs) held React's mounted tree constant, SceneGraph nodes were
 reclaimed throughout, and the channel's resident memory stayed near 252 MiB
 ([commit path](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-27-commit-path/README.md#hour-long-soak-of-the-final-build));
@@ -250,9 +252,10 @@ the rubber band is not drawn. `useAnimatedReaction` runs once on mount with
 `useScrollOffset` and its older spelling `useScrollViewOffset` read the
 mounted `ScrollView`'s observed offset through an animated ref. The offset
 follows a replaced view and can update a supplied shared value.
-`entering`, `exiting` and `layout` props are dropped (nothing animates a layout
-change), and the layout animation builders (`FadeIn` and the rest) are not
-exported yet. Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
+Views with `entering`, `exiting` and `layout` appear, disappear and move
+immediately. Apps can pass the layout animation builders such as `FadeIn`.
+An entering `Keyframe` invokes its completion callback when the view mounts.
+Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
 `createWorkletRuntime`, `runOnRuntime`) runs on the one JavaScript runtime, a
 turn later and in order. `react-native-reanimated/package.json` and
 `react-native-worklets/package.json` resolve to the adapter's name and reviewed
@@ -267,11 +270,22 @@ the image adapter resolves their registered packaged URI. Animated images,
 adaptive density changes and other embedded formats remain unsupported. SDK
 packaging and host observations do not certify firmware pixels or decoded media.
 
+## Date locale methods
+
+On Roku firmware with stubbed Date locale methods, the host uses an available
+`Intl.DateTimeFormat` or formats English Gregorian dates and times using the
+device's local time or explicit `UTC`. The small formatter supports the weekday,
+year, month, day, hour, minute and second fields, hour cycles, and date and time
+styles. It shows the local GMT offset for zone labels and warns once in
+development when a different locale or time zone falls back to English and
+local time. Use the opt-in profile below for named time-zone data, or install
+Intl with the locales your app needs.
+
 ## Optional Intl bootstrap
 
-`react-native-roku/intl/en` installs missing Intl implementations through pinned
-FormatJS packages, with explicit English number/calendar data, collation data and
-the golden time-zone set. Import this profile before application formatting and
+`react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
+It includes English number and calendar data, collation data and the golden
+time-zone set. Import this profile before application formatting and
 call `configureIntlTimeZone(observedTimeZone)`. Working native constructors and
 their system time zone remain in place. The polyfill requires a nonempty, valid
 observed zone; an unknown zone must not silently become UTC. The SDK host obtains
@@ -357,12 +371,28 @@ warning. Remote adjustment is host-tested.
 `useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,
 `right`, `select`, `playPause`, `rewind`, `fastForward`, `back` and `options`
 (Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
-`repeat` while a key is held. A held key also reports its long press once,
+`repeat` while a key is held. `tag` and `target` identify the observed focus
+target when it has a native tag. A `body` is populated only when the host
+supplies one. A held key also reports its long press once,
 when it starts repeating, as `longSelect`, `longUp` and so on, as
 react-native-tvos does on Android TV. Back is not tvOS's `menu`. Returning
 true from an observer marks the key handled, which stops focus movement and
 the default Back. A focus request or a lost foreground cancels a gesture with
 the event `cancel`.
+
+Focusable host views report Select down and release through `onPressIn` and
+`onPressOut`. Each callback receives the native numeric `target`.
+Cancellation ends a held press with one `onPressOut`. These callbacks do not
+make a View focusable on their own. A placeholder that draws no host, such
+as `RefreshControl`, has no remote press surface.
+
+Focus guides send layout events for their own rectangle and capture and
+bubble focus and blur through the committed ancestry. A host can also supply
+`NativeRootOptions.viewInput` to deliver observed pointer, touch, and
+accessibility actions to focus guides. The port addresses a mounted view
+by its numeric tag and supplies the observed event payload. Touch responders
+use those same observations to grant, transfer, and release a gesture.
+A Roku remote uses the focus and Select events described above.
 
 `react-native-keyevent` (read by react-tv-space-navigation and the Amazon multi-TV
 sample) gets Android-style events made from the same keys: `onKeyDownListener` and
@@ -388,16 +418,18 @@ TV behavior that Roku does not have.
   `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
   reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
 - `useColorScheme()` follows `Appearance`, so it returns what the host published
-  (possibly `null`) and updates on change.
+  (possibly `null`) and updates on change. `Appearance.setColorScheme("auto")`
+  clears the override and resumes following the host.
 - `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
-  `isTesting`, `reactNativeVersion` (0.86.2) and `osVersion` when known.
+  `isTesting`, `reactNativeVersion` (0.88.1) and `osVersion` when known.
   `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
-  Android, and `undefined` for an unparseable string. Roku has no platform colors:
-  `PlatformColor` draws as transparent and `DynamicColorIOS` gives its light
-  color, each with one `C05_PLATFORM_COLOR` warning in development.
+  Android, and `undefined` for an unparseable string. Roku has no platform colors.
+  `PlatformColor` uses a valid trailing `{ fallback: "color" }` option and
+  otherwise draws as transparent with a `C05_PLATFORM_COLOR` warning in
+  development. `DynamicColorIOS` gives its light color and warns in development.
 - `Button` supports `title`, `onPress`, `color` (the button background, as on
   Android), `disabled`, `accessibilityLabel`, `testID`, `hasTVPreferredFocus`,
   `nextFocusUp/Down/Left/Right` and `touchSoundDisabled` (ignored). The title is
@@ -420,7 +452,7 @@ TV behavior that Roku does not have.
 
 ## The rest of React Native's exports
 
-Every export of React Native 0.86 resolves in `react-native-roku/react-native`,
+Every reviewed export of React Native 0.88 resolves in `react-native-roku/react-native`,
 so code that imports an Android or iOS API behind a `Platform.OS` check loads
 on a Roku. Three kinds:
 
@@ -429,7 +461,7 @@ on a Roku. Three kinds:
   `unstable_DEFAULT_INITIAL_NUM_TO_RENDER` (7) and `VirtualViewMode` are React
   Native's values. `EventEmitter` and `NativeAppEventEmitter` (the same object
   as `DeviceEventEmitter`) deliver within JavaScript. `ReactNativeVersion`
-  reports 0.86.2, `RootTagContext` is a context whose value is 0, `DeviceInfo.getConstants()`
+  reports 0.88.1, `RootTagContext` is a context whose value is 0, `DeviceInfo.getConstants()`
   reports the window and the screen, and `VirtualizedSectionList` is `SectionList`.
   `useAnimatedValueXY` and `useAnimatedColor` return one `Animated.ValueXY` or
   `Animated.Color` per component. `Animated.Color` has `setValue`, listeners,
@@ -439,7 +471,9 @@ on a Roku. Three kinds:
   `ScrollView`. While it has focus, Up and Down (Left and Right when
   `horizontal`) scroll it `pageSize` points, half the visible length by default,
   and consume the key; at the end the key moves focus on. `scrollDuration`,
-  `snapToStart` and `snapToEnd` are accepted and not used. It has run in host
+  `snapToStart` and `snapToEnd` are accepted and not used. Its focus and blur
+  callbacks report the scroller's numeric `tag` and `target` with `eventKeyAction: -1`.
+  It has run in host
   tests only.
 - **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
   next layout applies on the next commit and the end callback of
@@ -566,12 +600,13 @@ launch:
 | `getVersion`, `getBuildNumber`, `getReadableVersion`           | The channel's `major.minor.build` (from `roku.config.json`), its build             |
 | `getApplicationName`, `getBundleId`                            | The channel's title, and its ID (`dev` when sideloaded)                            |
 | `getUniqueId`, `getInstanceId`                                 | Roku's `channelClientId`: stable for this device and channel                       |
-| `getDeviceType`, `isTablet`, `isEmulator`, `hasNotch`          | `Tv`, `false`, `false`, `false`                                                    |
+| `getDeviceType`, `isTablet`, `hasNotch`                        | `Tv`, `false`, `false`                                                             |
+| `isEmulator`, `isEmulatorSync`                                 | Return true only when the reported model identifies Roku Cloud Emulator.           |
 | Battery, memory, disk, carrier, addresses, install times, ABIs | `-1`, `false`, `"unknown"` or `[]`, as the library answers where a fact is missing |
 
 The hooks (`useIsEmulator`, `useDeviceName`, `useManufacturer` and the battery
-hooks) answer at once. Without a mounted root (a test) every fact is
-`"unknown"`. The SDK's device object leaves `channelClientId` empty on Roku OS
+hooks) answer at once. Without a mounted root, identity fields such as the
+model default to `"unknown"` and emulator status defaults to false. The SDK's device object leaves `channelClientId` empty on Roku OS
 16.0.4, so the device-facts task reads it with `GetChannelClientId()` in its
 startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
@@ -776,7 +811,13 @@ Data is kept in the channel's device registry, read and written synchronously.
 The registry is small (about 32 KB for a channel), so a write it refuses throws
 from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
-An `encryptionKey` is accepted with one warning and `isEncrypted` stays `false`.
+An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
+from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
+store. The first successful write with that key replaces the unreadable store.
+Legacy plaintext reads still work and an encrypted store encrypts each value
+when it is next written.
+`encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
+`recrypt(undefined)` remove encryption.
 
 ## Keychain and encrypted storage
 
@@ -797,6 +838,10 @@ constants are read when the module loads, which in a Roku app is after the
 native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
 model name and number, `Roku OS` and its version; memory, year class and CPU
 facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
+`isDevice` defaults to true and is false when the model identifies Roku Cloud
+Emulator at import time. `isSideLoadingEnabledAsync` confirms a
+sideloaded app from its channel ID and rejects when the status is unknown.
+`isRootedExperimentalAsync` rejects because Roku reports no rooting status.
 `expo-application` reports the channel's title, ID (`dev` when sideloaded) and
 `major.minor.build` version; install times reject with
 `C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
@@ -1609,6 +1654,9 @@ Select on it opens the keyboard, and `autoFocus` gives it focus when it mounts
 (without opening the keyboard). `editable={false}` keeps it out of focus. Its
 default accessibility role is `text`. `onChange` receives
 `{ nativeEvent: { text, eventCount, target } }` with every `onChangeText`.
+The field display applies `textAlign` to the value and the placeholder.
+`start` and `end` follow an explicit `style.writingDirection` or `style.direction`
+on the input and default to left-to-right.
 
 `TextInput.focus()` uses the mounted host's optional `textEntry` port, or
 `DeviceServices.textEntry` when a separate port is not supplied. The SDK host opens Roku's
@@ -1788,14 +1836,20 @@ What works:
 - Deep links: `ExpoRoot location="/detail/7"` opens a nested route, with the
   layout's `unstable_settings.initialRouteName` (or `anchor`) screen below it,
   as Expo Router does. A path that no route matches opens `+not-found`.
+- Relative paths in `Link`, `router.push` and `router.replace` start from the
+  current route, including its groups and path parameters. `Link` supports
+  `relativeToDirectory`. A bare `..` or `../` goes Back in history. A
+  hand-built `RouterStore` still takes absolute paths.
+- The Stack draws a title by default. Set `headerShown: false` to hide it.
+  `title`, `headerTitle`, `headerStyle` and `headerTintColor` configure it.
+  A custom `header` draws what it returns above the screen.
 
 What does not, or differs:
 
-- No header is drawn. `headerShown`, `title` and the other header options are
-  accepted; a `header` function in `screenOptions` or `options` draws what it
-  returns above the screen. A requested animation, touch gesture or full-screen fallback for a native presentation warns once per option in development. Transitions, gestures, `animation`, native tabs,
-  prefetching, typed routes, API routes, relative hrefs, `Drawer` and custom
-  navigators are not available.
+- A requested animation, touch gesture or full-screen fallback for a native
+  presentation warns once per option in development. Transitions, gestures,
+  `animation`, native tabs, prefetching, typed routes, API routes, `Drawer`
+  and custom navigators are not available.
 - `presentation: "transparentModal"` and `"containedTransparentModal"` keep
   the screen below shown; other presentations draw like a push.
 - In an Expo Router build, `useIsFocused`, `useNavigation`, `useFocusEffect`,
@@ -1841,7 +1895,8 @@ jump to, and actions made from a path (`useLinkBuilder().buildAction`).
 `expo-router` itself also exports the themes, `useRoute`, `useRoutePath`,
 `useScrollToTop`, and the tab primitives `Label`, `Icon`, `Badge` and `VectorIcon`.
 
-`expo-router/unstable-native-tabs` draws `NativeTabs` through this package's `Tabs`.
+`expo-router/native-tabs` and `expo-router/unstable-native-tabs` draw `NativeTabs`
+through this package's `Tabs`.
 A `NativeTabs.Trigger` names a route; its `Label` gives the text, its `Icon` an image
 source, a `{ default, selected }` pair or a `VectorIcon` through `src`, its `Badge`
 the badge, and `hidden` removes the tab from the bar. `tintColor`, `iconColor`,
@@ -2033,8 +2088,9 @@ capability declaration. `Request` construction and cloning retain policy, and
 URL fragments are removed before dispatch. Embedded URL credentials are rejected before dispatch, and
 `credentials: "include"` goes out without cookies (one `C22_FETCH_COOKIES` warning). Host text-HTTP conformance
 can exercise this portable layer without changing those firmware restrictions.
-Final redirected URLs cannot be attested through the current firmware response
-interface. These limits must be resolved or explicitly satisfied by a verified
+When firmware supplies no redirect metadata, `Response.url` returns the
+requested URL and `Response.redirected` returns false. These fallbacks cannot
+verify the final origin. These limits must be resolved or explicitly satisfied by a verified
 transport before enabling an authenticated application that requires stricter
 fetch semantics. A host browser's full fetch port does not prove this native
 path. The SDK-host unit fixture exercises documented missing globals and late

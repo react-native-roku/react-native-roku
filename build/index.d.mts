@@ -19,11 +19,12 @@ export interface NativeComponents {
   readonly Audio: string;
   readonly AnimatedImage: string;
   readonly BitmapLabel?: string;
+  readonly TestChannelStore?: string;
 }
 export declare const nativeComponents: NativeComponents;
 export declare function prepareNativeComponents(
   generatedDirectory: string,
-  options?: { bitmapLabels?: boolean },
+  options?: { bitmapLabels?: boolean; testChannelStore?: boolean },
 ): {
   components: NativeComponents;
   files: RuntimeInput[];
