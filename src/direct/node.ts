@@ -45,7 +45,7 @@ export const nodeForHandle = new WeakMap<SceneHandle, Element>();
 // Allocate these fields only on the elements that need them.
 export interface Element {
   collectionWakeups?: Set<() => void>;
-  readonly layoutOnly?: true;
+  layoutOnly?: true;
   nativeTranslation?: readonly [number, number];
 }
 
