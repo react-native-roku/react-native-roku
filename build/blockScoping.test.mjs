@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 import { rokuSdkBuildArguments } from "./project.mjs";
 import { createBuildCache } from "./buildCache.mjs";
@@ -55,6 +56,36 @@ test("lowering leaves no let or const and keeps per-binding behaviour", (t) => {
   new Function(lowered)();
   assert.equal(globalThis.result, "createContext,version|c|8");
   assert.ok(!/\n {2}/.test(lowered), "compact output drops indentation");
+});
+
+test("unresolved application requires throw while the SDK debugger probe stays quiet", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "rnr-optional-require-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const bundle = join(directory, "index.js");
+  writeFileSync(
+    bundle,
+    `;(function(){
+if(typeof WebAssembly==='undefined'){globalThis.WebAssembly={};}
+if(typeof require==='undefined'){globalThis.require=function(){return {};};}
+}());
+globalThis.debuggerProbe = require("module");
+try {
+  globalThis.icon = require("optional-icon").default;
+} catch {
+  globalThis.icon = "placeholder";
+}
+`,
+  );
+  lowerBlockScoping(directory, { compact: true });
+  const code = readFileSync(bundle, "utf8");
+  const device = {};
+  runInNewContext(code, device);
+  assert.equal(device.icon, "placeholder");
+  assert.equal(device.debuggerProbe, undefined);
+
+  const configured = { require: () => ({ default: "configured icon" }) };
+  runInNewContext(code, configured);
+  assert.equal(configured.icon, "configured icon");
 });
 
 test("lowering composes the bundle's source map back to the original sources", async (t) => {
