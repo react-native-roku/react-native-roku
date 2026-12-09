@@ -65,7 +65,7 @@ jobs:
           mkdir -p "$TMPDIR"
           pnpm check --archive="$PWD/.local/ci-qualification/runtime.tgz" --output="$PWD/.local/ci-qualification/evidence"
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: full-check-${{ matrix.os }}
           path: |
@@ -114,7 +114,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: host-performance
           path: |
@@ -153,7 +153,7 @@ jobs:
           mkdir -p "$TMPDIR"
           node scripts/qualify-core-ui.mjs --output="$RUNNER_TEMP/parity"
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parity
           path: |
