@@ -154,6 +154,39 @@ describe("react-native-mmkv on the Roku registry", () => {
     root.unmount();
   });
 
+  it("imports typed values between paths without moving or rewriting the original store", async () => {
+    const { root, mmkv } = await mount();
+    try {
+      const from = mmkv.createMMKV({ id: "settings", path: "profile-1" });
+      const to = mmkv.createMMKV({ id: "settings", path: "profile-2", encryptionKey: "fixture" });
+      from.set("subtitles", true);
+      from.set("size", 24);
+      from.set("color", "white");
+      from.set("palette", new Uint8Array([255, 32, 0]).buffer);
+      to.set("size", 18);
+      to.set("other", "kept");
+      expect(to.importAllFrom(from)).toBe(4);
+      expect(to.isEncrypted).toBe(true);
+      expect(to.getBoolean("subtitles")).toBe(true);
+      expect(to.getNumber("size")).toBe(24);
+      expect(to.getString("color")).toBe("white");
+      expect([...new Uint8Array(to.getBuffer("palette")!)]).toEqual([255, 32, 0]);
+      expect(to.getString("other")).toBe("kept");
+      expect(to.length).toBe(5);
+      expect(to.byteSize).toBeGreaterThan(from.byteSize);
+      expect(from.getString("other")).toBeUndefined();
+      expect(from.isEncrypted).toBe(false);
+      expect(from.length).toBe(4);
+      to.decrypt();
+      expect(to.isEncrypted).toBe(false);
+      expect(to.getNumber("size")).toBe(24);
+      expect(from.getNumber("size")).toBe(24);
+      await settle();
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("notifies listeners and drives the hooks", async () => {
     const { root, mmkv } = await mount();
     const storage = new mmkv.MMKV();
