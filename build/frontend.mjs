@@ -30,7 +30,7 @@ function metafileOutputKey(metafile, root, output) {
  * consumer while retaining a single application entry and linker-owned state. */
 export async function buildRokuReactModules(
   configuration,
-  { partition = true, maxModuleBytes = 2 * 1024 * 1024 } = {},
+  { partition = true, maxModuleBytes = 2 * 1024 * 1024, inlineRequires = false } = {},
 ) {
   const { build } = await import("esbuild");
   const root = configuration.absWorkingDir ?? process.cwd();
@@ -50,6 +50,10 @@ export async function buildRokuReactModules(
     }),
     plugins: [nativeRootEnginePlugin, ...(configuration.plugins ?? [])],
   };
+  if (inlineRequires) {
+    const { inlineRequirePlugins } = await import("./inlineRequires.mjs");
+    configuration.plugins = await inlineRequirePlugins(build, configuration);
+  }
   let result = await build({ ...configuration, metafile: true });
   if (!partition) return result;
   const written = new Set();

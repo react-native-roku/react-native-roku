@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { buildRokuReactModules } from "./frontend.mjs";
+
+function project(t, files) {
+  const directory = mkdtempSync(join(tmpdir(), "roku-inline-requires-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const [name, source] of Object.entries(files)) writeFileSync(join(directory, name), source);
+  return {
+    absWorkingDir: directory,
+    entryPoints: ["entry.tsx"],
+    outfile: join(directory, "bundle.js"),
+    bundle: true,
+    write: false,
+    format: "cjs",
+    jsx: "automatic",
+    external: ["react/jsx-runtime"],
+  };
+}
+
+async function load(configuration, inlineRequires) {
+  const result = await buildRokuReactModules(configuration, { partition: false, inlineRequires });
+  const context = { effects: [], require: () => ({ jsx: (tag) => tag }) };
+  runInNewContext(result.outputFiles[0].text, context);
+  return { context, inputs: Object.keys(result.metafile.inputs) };
+}
+
+test("bound imports wait for a read while bare imports run in source order", async (t) => {
+  const configuration = project(t, {
+    "entry.tsx": `
+      import "./before";
+      import first, { read, Panel } from "./bound";
+      import * as same from "./bound";
+      import { fromOther } from "./other";
+      import "./after";
+      const {flag} = require("./dependency.cjs");
+      require("./bare.cjs");
+      globalThis.effects.push("entry");
+      globalThis.display = () => [first, read(), <Panel></Panel>, same.Panel, fromOther(), flag];
+    `,
+    "before.ts": 'globalThis.effects.push("before");',
+    "bound.ts": `
+      globalThis.effects.push("bound");
+      export default 42;
+      export const Panel = "panel";
+      export function read() { "use strict"; return this === undefined; }
+    `,
+    "after.ts": 'globalThis.effects.push("after");',
+    "other.ts": 'import {Panel} from "./bound"; export function fromOther() { return Panel; }',
+    "dependency.cjs": 'globalThis.effects.push("binding require"); exports.flag = true;',
+    "bare.cjs": 'globalThis.effects.push("bare require");',
+  });
+  const control = await load(configuration, false);
+  const trial = await load(configuration, true);
+  assert.deepEqual(
+    [...control.context.effects],
+    ["before", "bound", "after", "binding require", "bare require", "entry"],
+  );
+  assert.deepEqual([...trial.context.effects], ["before", "after", "bare require", "entry"]);
+  assert.deepEqual([...trial.context.display()], [42, true, "panel", "panel", "panel", true]);
+  assert.deepEqual([...trial.context.display()], [...control.context.display()]);
+  assert.deepEqual(
+    [...trial.context.effects],
+    ["before", "after", "bare require", "entry", "bound", "binding require"],
+  );
+  assert.equal(trial.inputs.filter((path) => path.startsWith("roku-inline-require:")).length, 2);
+});
+
+test("an inline require cycle can read an initialized export and then a live binding", async (t) => {
+  const configuration = project(t, {
+    "entry.tsx": `
+      import { inspect, advance } from "./a";
+      globalThis.display = () => inspect();
+      globalThis.step = () => advance();
+    `,
+    "a.ts": `
+      import { read, deferred } from "./b";
+      globalThis.effects.push("a");
+      export let token = "first";
+      export function inspect() { return [firstRead, deferred()]; }
+      export function advance() { token = "second"; }
+      const firstRead = read();
+    `,
+    "b.ts": `
+      import { token } from "./a";
+      globalThis.effects.push("b");
+      export function read() { return token; }
+      export function deferred() { return token; }
+    `,
+  });
+  const { context } = await load(configuration, true);
+  assert.deepEqual([...context.effects], []);
+  assert.deepEqual([...context.display()], ["first", "first"]);
+  assert.deepEqual([...context.effects], ["a", "b"]);
+  context.step();
+  assert.deepEqual([...context.display()], ["first", "second"]);
+});
+
+test("esbuild still validates a named import on a deferred module", async (t) => {
+  const configuration = project(t, {
+    "entry.tsx": 'import {missing} from "./target"; globalThis.read = () => missing;',
+    "target.ts": "export const available = true;",
+  });
+  await assert.rejects(load(configuration, true), /No matching export.*missing/);
+});

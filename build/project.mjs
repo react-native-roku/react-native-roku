@@ -155,6 +155,7 @@ export const rokuConfigKeys = Object.freeze([
   "entry",
   "entryMode",
   "bundler",
+  "inlineRequires",
   "dotenvImports",
   "reactCompiler",
   "rendererReact",
@@ -373,6 +374,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: unknown frontend bundler "bundler": ${show(value.bundler)}; choose "esbuild" or "metro".`,
     );
+  if (value.inlineRequires !== undefined && typeof value.inlineRequires !== "boolean")
+    throw new RokuUserError(`${path}: "inlineRequires" must be a boolean (true or false).`);
   if (value.rendererReact !== undefined && typeof value.rendererReact !== "boolean")
     throw new RokuUserError(`${path}: "rendererReact" must be a boolean (true or false).`);
   if (value.reactCompiler !== undefined && typeof value.reactCompiler !== "boolean")
@@ -521,6 +524,7 @@ export function readRokuConfig(root = process.cwd()) {
     displayName: value.displayName ?? name,
     entryMode: value.entryMode || "component",
     bundler: value.bundler ?? "esbuild",
+    inlineRequires: value.inlineRequires ?? false,
     // On for esbuild builds. A Metro app enables the compiler in its Babel config.
     reactCompiler: value.reactCompiler ?? (value.bundler ?? "esbuild") === "esbuild",
   };
@@ -828,7 +832,7 @@ export async function prepareRokuProject(
       write(resolve(generated, "frontend.metro.json"), JSON.stringify(result, null, 2));
     } else {
       const nativewind = nativewindProjectPlugin(root);
-      const result = await buildRokuReactModules({
+      const esbuildOptions = {
         absWorkingDir: root,
         entryPoints: [entryPath],
         outfile: resolve(generated, "application.mjs"),
@@ -864,6 +868,9 @@ export async function prepareRokuProject(
         ],
         metafile: true,
         sourcemap: true,
+      };
+      const result = await buildRokuReactModules(esbuildOptions, {
+        inlineRequires: config.inlineRequires,
       }).catch((error) => {
         throw explainNativeBuildFailure(error, root) ?? error;
       });

@@ -457,6 +457,27 @@ test("the test store rejects non-object packets and manifests before native comm
   );
 });
 
+test("the production esbuild frontend uses the inline requires setting", async (t) => {
+  const root = temporaryRoot(t, "roku-inline-project-");
+  const config = resolve(root, "roku.config.json");
+  writeFileSync(resolve(root, "package.json"), '{"name":"roku-inline-project"}');
+  writeFileSync(
+    resolve(root, "App.tsx"),
+    'import { text } from "./TextOnly"; export default function App() { return text; }',
+  );
+  writeFileSync(resolve(root, "TextOnly.ts"), 'export const text = "Deferred text";');
+  ensureAppLinks(root);
+  for (const inlineRequires of [false, true]) {
+    writeFileSync(config, JSON.stringify({ name: "App", entry: "App.tsx", inlineRequires }));
+    const { generated } = await prepareRokuProject(root, { profile: "production" });
+    const graph = JSON.parse(readFileSync(resolve(generated, "frontend.metafile.json"), "utf8"));
+    assert.equal(
+      Object.keys(graph.inputs).some((path) => path.startsWith("roku-inline-require:")),
+      inlineRequires,
+    );
+  }
+});
+
 test("config rejects absent entry/assets and generates literal native registration from data", (t) => {
   const root = temporaryRoot(t, "roku-config-");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -466,6 +487,17 @@ test("config rejects absent entry/assets and generates literal native registrati
   );
   assert.equal(readRokuConfig(root).name, "App");
   assert.equal(readRokuConfig(root).bundler, "esbuild");
+  assert.equal(readRokuConfig(root).inlineRequires, false);
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "App", entry: "App.tsx", inlineRequires: true }),
+  );
+  assert.equal(readRokuConfig(root).inlineRequires, true);
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ name: "App", entry: "App.tsx", inlineRequires: "yes" }),
+  );
+  assert.throws(() => readRokuConfig(root), /"inlineRequires" must be a boolean/);
   writeFileSync(
     resolve(root, "roku.config.json"),
     JSON.stringify({ name: "App", entry: "App.tsx", bundler: "unknown" }),

@@ -184,6 +184,7 @@ try {
     }),
   ]);
   clearTimeout(timer);
+  if (committed) report.firstCommitMs = Date.now() - started;
   // Effects, timers and the error screen run after the first commit.
   await new Promise((done) => setTimeout(done, settleMs));
   report.nodes = scene.nodes.size - 1;
