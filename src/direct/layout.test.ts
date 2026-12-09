@@ -167,6 +167,62 @@ it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale)
 });
 
 describe("direct layout", () => {
+  it("gives a flex section usable height inside a centered intrinsic parent", () => {
+    const { engine, create, root, insert } = fixture();
+    try {
+      const screen = insert(
+        root,
+        create({ flex: 1, width: 640, alignItems: "center", justifyContent: "center" }),
+      );
+      const content = insert(
+        screen,
+        create({
+          alignItems: "center",
+          justifyContent: "flex-end",
+          marginTop: 24,
+          marginBottom: 8,
+          paddingHorizontal: 16,
+          gap: 12,
+        }),
+      );
+      const hero = insert(
+        content,
+        create({
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: 12,
+          marginBottom: 12,
+          gap: 4,
+        }),
+      );
+      insert(hero, create({ width: 54, height: 54 }));
+      const titleHolder = insert(hero, create({ marginTop: 8 }));
+      const title = insert(titleHolder, create({}, "Welcome"));
+      insert(content, create({ width: 70, height: 16 }));
+      const card = insert(content, create({ width: 280, height: 96 }));
+      insert(content, create({ width: 100, height: 38 }));
+
+      engine.calculate();
+      const planned = calculateFlexLayout(root, viewport, (input, width) =>
+        measure(input.text!, width),
+      );
+      for (const [section, headline] of [
+        [hero.node.rect!, title.node.rect!],
+        [planned.get(hero)!, planned.get(title)!],
+      ]) {
+        expect(section.height).toBeGreaterThan(54);
+        expect(headline.height).toBe(16);
+      }
+      expect(card.node.rect!.y).toBeGreaterThan(hero.node.rect!.y + hero.node.rect!.height);
+      expect(planned.get(card)!.y).toBeGreaterThan(
+        planned.get(hero)!.y + planned.get(hero)!.height,
+      );
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it("preserves horizontal cell layout across size, constraint and child changes", () => {
     const horizontalCollectionCellStyle: LayoutStyle = {
       flexDirection: "row",
@@ -869,7 +925,7 @@ it("keeps in-flow text cached when a retained absolute overlay moves or changes 
   }
 });
 
-it("respects the text height available inside an intrinsically sized flex column", () => {
+it("respects the text height available in an explicitly collapsed flex section", () => {
   const { engine, create, insert, root } = fixture();
   try {
     const column = insert(
@@ -878,7 +934,7 @@ it("respects the text height available inside an intrinsically sized flex column
     );
     const hero = insert(
       column,
-      create({ flex: 1, alignItems: "center", justifyContent: "center", gap: 4 }),
+      create({ height: 0, alignItems: "center", justifyContent: "center", gap: 4 }),
     );
     insert(hero, create({ width: 50, height: 50 }));
     const caption = insert(hero, create({ alignItems: "center", marginTop: 8 }));

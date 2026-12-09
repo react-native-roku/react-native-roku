@@ -75,6 +75,7 @@ export interface YogaNode {
 }
 export interface YogaConfig {
   setPointScaleFactor(factor: number): void;
+  setUseLegacyStretchBehaviour(enabled: boolean): void;
 }
 export type YogaMeasure = (
   width: number,
@@ -98,6 +99,15 @@ startupMark("yoga-load-start");
 const lib = loadYoga({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as YogaLibrary;
 startupMark("yoga-load-end");
 export const yogaMemory: Pick<YogaLibrary, "HEAP32" | "rnrKnownSizes" | "rnrDefaultEdges"> = lib;
+
+export function createLayoutConfig(): YogaConfig {
+  const config = lib.Config.create();
+  // React Native enables StretchFlexBasis. Without it an intrinsic parent can
+  // collapse its flexible child even when the viewport has room for its content.
+  config.setUseLegacyStretchBehaviour(true);
+  config.setPointScaleFactor(0);
+  return config;
+}
 
 /** The vendored Node* wrapper stores the Yoga node address in its first word. */
 export function yogaNodeAddress(node: YogaNode) {
