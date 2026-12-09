@@ -389,7 +389,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     // placement on the Poster. The source key still owns the decode lifetime.
     return createElement("poster", {
       key: resourceKey,
-      fields: generatedSceneFields({ ...element.fields, ...posterFields }),
+      fields: generatedSceneFields(posterFields),
       layout: limitDecode ? { ...element.layout, limitImageDecode: true } : element.layout,
       events: session,
     } satisfies SceneElementProps & { key: string });
