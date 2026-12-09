@@ -2,11 +2,7 @@ declare const __RNR_PERF_TRACE__: boolean;
 import { yogaAspectRatio } from "./aspectRatio";
 import Yoga, { createLayoutConfig, setMeasureFunc, type YogaNode } from "./yoga";
 import { degraded } from "../host/degrade";
-import {
-  LOGICAL_SPACING_KEYS,
-  LOGICAL_SPACING_SUFFIXES,
-  withYogaSpacingAliases,
-} from "./logicalSpacing";
+import { LOGICAL_SPACING_KEYS, LOGICAL_SPACING_SUFFIXES, resolveYogaStyle } from "./logicalSpacing";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   captureStyle,
@@ -116,7 +112,7 @@ function enumValue<T extends Record<string, number>>(
 }
 
 function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
-  const style = withYogaSpacingAliases(authoredStyle);
+  const style = resolveYogaStyle(authoredStyle);
   for (const [name, setter, percentSetter] of DIMENSIONS) {
     const authored = style[name];
     if (authored == null) continue;

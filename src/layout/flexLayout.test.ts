@@ -11,6 +11,20 @@ const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): 
 const viewport = { width: 1000, height: 600 };
 
 describe("P02 admitted flex layout (host evidence)", () => {
+  it("warns once when ignoring nonfinite dimensions, offsets and gutters", () => {
+    const meter = node({
+      width: "NaN%",
+      height: 20,
+      alignSelf: "flex-start",
+      marginLeft: Infinity,
+    });
+    const overlay = node({ position: "absolute", height: 10, width: 10, inset: 4, left: NaN });
+    const layout = calculateFlexLayout(node({ gap: Infinity }, [meter, overlay]), viewport);
+    expect(layout.get(meter)).toEqual({ x: 0, y: 0, width: 0, height: 20 });
+    expect(layout.get(overlay)?.x).toBe(4);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  });
+
   it("stretches absolute insets and lets physical sides override shorthand regardless of property order", () => {
     for (const style of [
       { left: 9, top: 7, inset: 5 },
@@ -44,7 +58,7 @@ describe("P02 admitted flex layout (host evidence)", () => {
       width: 110,
       height: 210,
     });
-    expect(() => calculateFlexLayout(node({}, [node({ inset: NaN })]), viewport)).toThrow(
+    expect(() => calculateFlexLayout(node({}, [node({ inset: "invalid" })]), viewport)).toThrow(
       /C03_LAYOUT_VALUE/,
     );
   });
