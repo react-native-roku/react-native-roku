@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## [0.88.2] - 2026-12-08
+
+- Accept plain npm installs for apps using older React 19 minors. Warn in
+  the build and `doctor` when Roku bundles its pinned React 19.3.0.
+- Read Expo configuration without running native prebuild plugins.
+  Prefer native siblings when a plain file uses browser JSX or APIs.
+- Compile NativeWind styles for Roku and support Reanimated shared values
+  and percentage translations. Let React Navigation Drawer select its
+  Reanimated 3 implementation.
+- Accept Metro and Expo asset extensions, rasterize supported Android
+  vectors and warn once per fallback format. Honor Metro's SVG component
+  transformer and use display-sized rasters for packaged SVG artwork.
+- Match React Native's Yoga flex-basis behavior, honor zero-height text
+  constraints and stretch content in horizontal scroll views.
+- Ignore nonfinite layout style values with one development warning.
+  Continue to use optional module fallbacks when a module is unavailable.
+- Keep guarded tabs out of explicit tab jumps and eager mounting.
+- Match the Roku appearance in the browser preview and apply explicit
+  project color defaults when the device has no appearance preference.
+- Supply compact US English Intl formatters and UTC aliases on firmware
+  with limited date formatting. Keep full English time-zone data opt-in.
+- Let apps handle an unavailable Expo SQLite database during startup.
+- Let esbuild load dependencies at first use when a project sets
+  `"inlineRequires": true`. The option defaults to off.
+
 ## [0.88.1] - 2026-12-08
 
 The first published 0.88 release corrects the documentation and adds npm
