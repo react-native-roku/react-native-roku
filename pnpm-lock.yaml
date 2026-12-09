@@ -102,8 +102,8 @@ importers:
         specifier: 8.0.2
         version: 8.0.2
       '@formatjs/intl-numberformat':
-        specifier: 10.0.2
-        version: 10.0.2
+        specifier: 10.2.1
+        version: 10.2.1
       '@react-navigation/bottom-tabs':
         specifier: 7.22.0
         version: 7.22.0(@react-navigation/native@7.5.2(react@19.3.0))(react@19.3.0)
@@ -973,8 +973,14 @@ packages:
   '@formatjs/bigdecimal@0.2.10':
     resolution: {integrity: sha512-npIs6UARNOg5amJY5UOVsd6HUQQfzYjet0sa0SWIqzsnVhxLSpaIx2DjoIVrr/vqmjURjvroeW6dItjfy3Uf8A==}
 
+  '@formatjs/bigdecimal@0.2.12':
+    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
+
   '@formatjs/fast-memoize@3.1.7':
     resolution: {integrity: sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA==}
+
+  '@formatjs/fast-memoize@3.1.8':
+    resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
 
   '@formatjs/intl-collator@0.3.1':
     resolution: {integrity: sha512-RMPsESfGRCw+pcTk/XSN6seOOCUOwEMsZ7cMrntjMg1UeQWqgSfPfWfZTalr1NKzutat5GkuBV3rCrlWdrmiQg==}
@@ -991,8 +997,11 @@ packages:
   '@formatjs/intl-localematcher@0.10.1':
     resolution: {integrity: sha512-gBqglQK9rXuHsLmM8wzTMBy4Xo4d0jamirIVKuEL8F1rwbskWdpMA1kZarSkny+uvr5q/K6GSzE0Rcq1wZLl3g==}
 
-  '@formatjs/intl-numberformat@10.0.2':
-    resolution: {integrity: sha512-iLS3ly1lGZ/a/IVpcSUgC37RjQUZ2wN6zR9+Zbr2uXsxATfMLD+fBqggiXuFudLmZXpbPueCs4Mz3vDsaOVE9A==}
+  '@formatjs/intl-localematcher@0.10.4':
+    resolution: {integrity: sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==}
+
+  '@formatjs/intl-numberformat@10.2.1':
+    resolution: {integrity: sha512-DX6GtFdhBIkV+7oOIAmBzpIPlGVG6q/pPzZpFn1XTFR982fhUTrQl4ijTNQnlySjzW008p96p2KIcYgl8jYf1g==}
 
   '@formatjs/intl-pluralrules@7.0.2':
     resolution: {integrity: sha512-PJ4+ldlqXlo3csmP02u2HqyXw09TDB/fatYpDCyWryfEQeVWl2EbMzij9SBksPaW2U//+q69lXR3IMnCRQAmrw==}
@@ -5090,7 +5099,11 @@ snapshots:
 
   '@formatjs/bigdecimal@0.2.10': {}
 
+  '@formatjs/bigdecimal@0.2.12': {}
+
   '@formatjs/fast-memoize@3.1.7': {}
+
+  '@formatjs/fast-memoize@3.1.8': {}
 
   '@formatjs/intl-collator@0.3.1':
     dependencies:
@@ -5112,10 +5125,14 @@ snapshots:
     dependencies:
       '@formatjs/fast-memoize': 3.1.7
 
-  '@formatjs/intl-numberformat@10.0.2':
+  '@formatjs/intl-localematcher@0.10.4':
     dependencies:
-      '@formatjs/bigdecimal': 0.2.10
-      '@formatjs/intl-localematcher': 0.10.1
+      '@formatjs/fast-memoize': 3.1.8
+
+  '@formatjs/intl-numberformat@10.2.1':
+    dependencies:
+      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/intl-localematcher': 0.10.4
 
   '@formatjs/intl-pluralrules@7.0.2':
     dependencies:
