@@ -42,6 +42,8 @@ export default defineConfig({
   cacheDir: ".local/vite-cache",
   test: {
     env: { RNR_TEST_ENGINE: engine },
+    // Coverage makes the randomized layout tests several times slower.
+    ...(coveragePart ? { testTimeout: 30_000 } : {}),
     include: ["src/**/*.test.ts", "benchmarks/shelf/*.test.ts"],
     ...(process.env.RNR_TEST_ROUTING_DIR
       ? { runner: fileURLToPath(new URL("./scripts/direct-check-runner.mjs", import.meta.url)) }
