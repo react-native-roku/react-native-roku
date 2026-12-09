@@ -6,6 +6,32 @@ import { installedClosure } from "./toolFingerprint.mjs";
 
 const require = createRequire(import.meta.url);
 
+// The SDK debug preset creates a stub for the inspector's CommonJS probe.
+// A missing app module must still throw so optional imports can fall back.
+const sdkRequireProbe =
+  "if(typeof require==='undefined'){globalThis.require=function(){return {};};}";
+const sdkRequireFallback = `function (specifier) {
+  if (specifier !== "module") throw new Error("Module not found: " + specifier);
+}`;
+
+function fixOptionalRequires({ template }, { offset }) {
+  return {
+    visitor: {
+      Program(program) {
+        const banner = program
+          .get("body")
+          .find(({ node }) => node.start <= offset && offset < node.end);
+        banner.traverse({
+          AssignmentExpression(path) {
+            if (path.node.start === offset)
+              path.get("right").replaceWith(template.expression.ast(sdkRequireFallback));
+          },
+        });
+      },
+    },
+  };
+}
+
 /**
  * Rewrites `let` and `const` in a built device bundle as function-scoped `var`, renaming
  * bindings that would collide and giving each loop iteration its own copy of a variable
@@ -38,9 +64,20 @@ export function lowerBlockScoping(directory, { compact = false, cache } = {}) {
     const code = readFileSync(file, "utf8").replace(/\n?\/\/# sourceMappingURL=\S*\s*$/, "");
     const mapText = existsSync(mapFile) ? readFileSync(mapFile, "utf8") : undefined;
     const map = mapText === undefined ? undefined : JSON.parse(mapText);
+    const probeStart = code.startsWith(";(function(){\nif(typeof WebAssembly==='undefined')")
+      ? code.indexOf(sdkRequireProbe, 0)
+      : -1;
+    const fixRequire = probeStart >= 0 && probeStart < 1024;
+    const plugins = fixRequire
+      ? [
+          [fixOptionalRequires, { offset: probeStart + sdkRequireProbe.indexOf("globalThis") }],
+          blockScoping,
+        ]
+      : [blockScoping];
+    const options = fixRequire ? { compact, sdkRequireFallback } : { compact };
     // The result is a function of the code, its map, where Babel believes the file is, the
     // options and the installed Babel: nothing else is read.
-    const key = tools && cacheKey("block-scoping", tools, { compact }, file, code, mapText ?? null);
+    const key = tools && cacheKey("block-scoping", tools, options, file, code, mapText ?? null);
     let result = key && cache.get(key);
     result = result ? JSON.parse(result.toString("utf8")) : undefined;
     if (!result) {
@@ -50,7 +87,7 @@ export function lowerBlockScoping(directory, { compact = false, cache } = {}) {
         sourceType: "script",
         compact,
         comments: !compact,
-        plugins: [blockScoping],
+        plugins,
         sourceMaps: Boolean(map),
         inputSourceMap: map,
         filename: file,
