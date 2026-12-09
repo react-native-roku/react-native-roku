@@ -19,7 +19,8 @@ function fixture(graphics?: NativeGraphics) {
   const render = (props: Partial<ImageProps> = {}) =>
     root.render(createElement(Image, { style: { width: 80, height: 60 }, ...props }));
   /** Posters the image functions attach outside the rendered tree. */
-  const probes = () => scene.root.children.filter((node) => node.type === "poster");
+  const probes = () =>
+    scene.root.children.filter((node) => node.type === "poster" && !node.fields.translation);
   const finish = (node: RecordedSceneNode, width = 640, height = 360) => {
     scene.emit(node, "bitmapWidth", width);
     scene.emit(node, "bitmapHeight", height);
@@ -580,6 +581,7 @@ it("writes physical 720p decode bounds for ordinary Posters and background prefe
     expect(names.indexOf("loadHeight")).toBeLessThan(names.indexOf("uri"));
   }
   const request = Image.prefetch(uri);
+  expect(f.probes()).toHaveLength(1);
   const [probe] = f.probes();
   expect(probe.fields).toMatchObject({
     loadWidth: 1280,
