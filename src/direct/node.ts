@@ -42,17 +42,17 @@ export interface FieldChange {
 
 export const nodeForHandle = new WeakMap<SceneHandle, Element>();
 
-// Only covered collections that register a wakeup need this field.
+// Allocate these fields only on the elements that need them.
 export interface Element {
   collectionWakeups?: Set<() => void>;
+  readonly layoutOnly?: true;
+  nativeTranslation?: readonly [number, number];
 }
 
 export class Element implements SceneTreeElement {
   readonly kind = "element";
   readonly children: Child[] = [];
   readonly handle: SceneHandle;
-  declare readonly layoutOnly?: true;
-  declare nativeTranslation?: readonly [number, number];
   parent?: Element;
   ref: SceneNodeRef | null = null;
   nativeParent?: Element;
