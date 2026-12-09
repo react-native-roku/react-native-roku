@@ -769,7 +769,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `@d11/react-native-fast-image` 8.13.0
 
 - Status: **partly unavailable** (1 partial, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [image.api.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.api.test.ts)
 - Partial APIs (1): `default`
@@ -786,7 +786,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `@react-native-async-storage/async-storage` 2.2.0
 
 - Status: **works, with limits** (12 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (12): `clear`, `default`, `getAllKeys`, `getItem`, `mergeItem`, `multiGet`, `multiMerge`, `multiRemove`, `multiSet`, `removeItem`, `setItem`, `useAsyncStorage`
@@ -803,7 +803,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `@react-native-community/netinfo` 12.0.1
 
 - Status: **works, with limits** (3 supported, 6 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: Roku reports link, Wi-Fi or Ethernet and its own internet check; addresses, network names and signal strength are null and reachability settings are not used.
 - Tests: [netInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/netInfo.test.ts)
 - Supported APIs (3): `NetInfoCellularGeneration`, `NetInfoStateType`, `configure`
@@ -829,7 +829,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `@shopify/flash-list` 2.3.2
 
 - Status: **partly unavailable** (1 supported, 5 partial, 8 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - FlashList 2 needs React Native's new architecture; this draws it with the windowed FlatList. Recycling hints (drawDistance, getItemType, overrideItemLayout, recycle pools) are ignored, masonry draws a grid with one development warning, and the benchmark helpers and some ref methods are not provided.
 - Tests: [shopifyFlashList.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/shopifyFlashList.test.ts)
 - Supported APIs (1): `RenderTargetOptions`
@@ -849,7 +849,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo` 58.1.0
 
 - Status: **works, with limits** (28 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: registerRootComponent, useEvent, useEventListener, EventEmitter and everything expo-modules-core exports. Expo native modules do not exist on Roku: requireNativeModule gives the module's answer for a platform without the feature (see expo-modules-core), requireNativeView draws its children.
 - Tests: [expoVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/expoVideo.test.ts), [SceneGraphVideo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/media/SceneGraphVideo.test.ts), [expoModulesCore.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModulesCore.test.ts)
 - Partial APIs (28): `CodedError`, `EventEmitter`, `LegacyEventEmitter`, `NativeModule`, `NativeModulesProxy`, `PermissionStatus`, `Platform`, `SharedObject`, `SharedRef`, `UnavailabilityError`, `createPermissionHook`, `createSnapshotFriendlyRef`, `disableErrorHandling`, `getExpoGoProjectConfig`, `installOnUIRuntime`, `isRunningInExpoGo`, `registerRootComponent`, `registerWebModule`, `reloadAppAsync`, `requireNativeModule`, `requireNativeView`, `requireNativeViewManager`, `requireOptionalNativeModule`, `useEvent`, `useEventListener`, `useReleasingSharedObject`, `useReleasingSharedObjectWithLifecycle`, `uuid`
@@ -857,7 +857,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-application` 58.1.2
 
 - Status: **partly unavailable** (1 supported, 5 partial, 8 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: the channel's title, ID and manifest version are real; install times reject and the Android-only referrer and ID are empty strings.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (1): `ApplicationReleaseType`
@@ -867,7 +867,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-asset` 57.0.10
 
 - Status: **partly unavailable** (2 partial, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - A channel's assets are packaged with it: every asset is already downloaded and downloadAsync fetches nothing; numeric Metro asset IDs draw nothing in Image and make fromModule throw.
 - Tests: [expoAsset.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoAsset.test.ts)
 - Partial APIs (2): `Asset`, `useAssets`
@@ -876,7 +876,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-constants` 57.0.20
 
 - Status: **partly unavailable** (3 partial, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts)
 - Partial APIs (3): `AppOwnership`, `ExecutionEnvironment`, `default`
@@ -885,7 +885,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-crypto` 57.0.3
 
 - Status: **partly unavailable** (8 partial, 5 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [webRuntime.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/webRuntime.test.ts), [cryptoDigest.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/cryptoDigest.test.ts)
 - Partial APIs (8): `CryptoDigestAlgorithm`, `CryptoEncoding`, `digest`, `digestStringAsync`, `getRandomBytes`, `getRandomBytesAsync`, `getRandomValues`, `randomUUID`
@@ -894,7 +894,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-device` 58.0.5
 
 - Status: **partly unavailable** (1 supported, 16 partial, 9 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Model, Roku OS version and device type TV come from device reports. Sideload detection uses app info and rejects when unknown. Root status and uptime reject. Memory, year class and CPU facts are null.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (1): `DeviceType`
@@ -904,7 +904,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-font` 57.0.1
 
 - Status: **works, with limits** (4 supported, 5 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Fonts are packaged at build time. A missing family warns once and renders in the default face. Unloading keeps packaged fonts. Text PNGs require the SDK font image port and use its bounded channel bitmap cache.
 - Tests: [expoFont.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoFont.test.ts), [fontImages.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/fontImages.test.ts)
 - Supported APIs (4): `FontDisplay`, `isLoading`, `unloadAllAsync`, `unloadAsync`
@@ -913,7 +913,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-image` 57.0.2
 
 - Status: **partly unavailable** (3 partial, 3 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [image.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.test.ts), [image.lifetimes.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.lifetimes.test.ts), [CanvasSceneGraph.lifecycle.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/CanvasSceneGraph.lifecycle.test.ts)
 - Partial APIs (3): `Image`, `ImageBackground`, `registerPackagedImage`
@@ -922,7 +922,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-keep-awake` 57.0.1
 
 - Status: **works, with limits** (2 supported, 6 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - A Roku channel cannot keep the screen saver away outside video playback: calls succeed and do nothing, and isAvailableAsync resolves false.
 - Tests: [expoKeepAwake.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoKeepAwake.test.ts)
 - Supported APIs (2): `ExpoKeepAwakeTag`, `KeepAwakeEventState`
@@ -931,7 +931,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-linear-gradient` 57.0.1
 
 - Status: **works, with limits** (1 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [gradient.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/graphics/gradient.test.ts)
 - Partial APIs (1): `LinearGradient`
@@ -947,7 +947,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-localization` 58.0.5
 
 - Status: **works, with limits** (2 supported, 4 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: one locale and one Gregorian calendar from the device's locale, country and time zone, with conventions from a small table.
 - Tests: [expoModules.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoModules.test.ts)
 - Supported APIs (2): `CalendarIdentifier`, `Weekday`
@@ -1050,7 +1050,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-secure-store` 57.0.4
 
 - Status: **partly unavailable** (10 partial, 4 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Registry-backed adapter; hardware storage protection is not certified.
 - Tests: [RegistryStorage.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/RegistryStorage.test.ts)
 - Partial APIs (10): `AFTER_FIRST_UNLOCK`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, `ALWAYS`, `ALWAYS_THIS_DEVICE_ONLY`, `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`, `WHEN_UNLOCKED`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, `deleteItemAsync`, `getItemAsync`, `setItemAsync`
@@ -1069,7 +1069,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-splash-screen` 57.0.6
 
 - Status: **works, with limits** (4 partial)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: Roku shows its own splash until the first frame; holding the splash holds the AppLaunchComplete beacon, and nothing is drawn over the app.
 - Tests: [launchComplete.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/application/launchComplete.test.ts), [SdkHost.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/scene/SdkHost.test.ts)
 - Partial APIs (4): `hide`, `hideAsync`, `preventAutoHideAsync`, `setOptions`
@@ -1095,7 +1095,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `expo-web-browser` 57.0.3
 
 - Status: **partly unavailable** (4 supported, 5 partial, 1 no-op, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - A Roku has no web browser: openBrowserAsync resolves cancel with one development warning and openAuthSessionAsync rejects with C21_WEB_BROWSER; use a device code flow to sign in.
 - Tests: [expoKeepAwake.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/expoKeepAwake.test.ts)
 - Supported APIs (4): `WebBrowserPresentationStyle`, `WebBrowserResultType`, `dismissAuthSession`, `maybeCompleteAuthSession`
@@ -1132,7 +1132,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-device-info` 15.0.2
 
 - Status: **partly unavailable** (28 partial, 142 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: model, Roku OS version, the channel's ID, title and version and Roku's per-channel device ID are real; memory, disk, battery, network addresses and install times answer unknown or -1.
 - Tests: [deviceInfo.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/deviceInfo.test.ts)
 - Partial APIs (28): `DeviceInfo`, `default`, `getApplicationName`, `getBrand`, `getBuildId`, `getBuildIdSync`, `getBuildNumber`, `getBundleId`, `getDeviceId`, `getDeviceName`, `getDeviceNameSync`, `getDeviceType`, `getDeviceTypeSync`, `getInstanceId`, `getInstanceIdSync`, `getManufacturer`, `getManufacturerSync`, `getModel`, `getReadableVersion`, `getSystemName`, `getSystemVersion`, `getUniqueId`, `getUniqueIdSync`, `getVersion`, `isEmulator`, `isEmulatorSync`, `isTablet`, `syncUniqueId`
@@ -1149,7 +1149,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-fast-image` 10.11.0
 
 - Status: **partly unavailable** (1 partial, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: draws through Image's Poster; priority and cache are ignored, headers are dropped like Image's, and the caches belong to Roku.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [image.api.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/image.api.test.ts)
 - Partial APIs (1): `default`
@@ -1228,7 +1228,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-linear-gradient` 2.8.3
 
 - Status: **partly unavailable** (1 partial, 1 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: the expo-linear-gradient adapter's native gradient (2 to 8 colors, OS 16 Effect) with useAngle, angle and angleCenter.
 - Tests: [nativeLibraryAliases.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeLibraryAliases.test.ts), [gradient.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/graphics/gradient.test.ts)
 - Partial APIs (1): `default`
@@ -1237,7 +1237,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-localize` 3.8.0
 
 - Status: **partly unavailable** (14 partial, 2 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract: Roku has one locale; number, clock, unit and currency conventions come from a small table, and an unknown country gives no currency.
 - Tests: [localize.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/localize.test.ts)
 - Partial APIs (14): `default`, `findBestLanguageTag`, `getCalendar`, `getCountry`, `getCurrencies`, `getLocales`, `getNumberFormatSettings`, `getTemperatureUnit`, `getTimeZone`, `useLocalize`, `uses24HourClock`, `usesAutoDateAndTime`, `usesAutoTimeZone`, `usesMetricSystem`
@@ -1290,7 +1290,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-reanimated` 4.5.3
 
 - Status: **partly unavailable** (148 partial, 43 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - JavaScript-host animation subset; no native UI worklet thread.
 - Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [easing.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/easing.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
 - Partial APIs (148): `BaseAnimationBuilder`, `BounceIn`, `BounceInDown`, `BounceInLeft`, `BounceInRight`, `BounceInUp`, `BounceOut`, `BounceOutDown`, `BounceOutLeft`, `BounceOutRight`, `BounceOutUp`, `ComplexAnimationBuilder`, `CurvedTransition`, `Easing`, `EntryExitTransition`, `Extrapolate`, `Extrapolation`, `FadeIn`, `FadeInDown`, `FadeInLeft`, `FadeInRight`, `FadeInUp`, `FadeOut`, `FadeOutDown`, `FadeOutLeft`, `FadeOutRight`, `FadeOutUp`, `FadingTransition`, `FlipInEasyX`, `FlipInEasyY`, `FlipInXDown`, `FlipInXUp`, `FlipInYLeft`, `FlipInYRight`, `FlipOutEasyX`, `FlipOutEasyY`, `FlipOutXDown`, `FlipOutXUp`, `FlipOutYLeft`, `FlipOutYRight`, `GentleSpringConfig`, `GentleSpringConfigWithDuration`, `JumpingTransition`, `KeyboardState`, `Keyframe`, `Layout`, `LayoutAnimationConfig`, `LightSpeedInLeft`, `LightSpeedInRight`, `LightSpeedOutLeft`, `LightSpeedOutRight`, `LinearTransition`, `PinwheelIn`, `PinwheelOut`, `Reanimated3DefaultSpringConfig`, `ReanimatedLogLevel`, `ReduceMotion`, `ReducedMotionConfig`, `RollInLeft`, `RollInRight`, `RollOutLeft`, `RollOutRight`, `RotateInDownLeft`, `RotateInDownRight`, `RotateInUpLeft`, `RotateInUpRight`, `RotateOutDownLeft`, `RotateOutDownRight`, `RotateOutUpLeft`, `RotateOutUpRight`, `SequencedTransition`, `SharedTransition`, `SlideInDown`, `SlideInLeft`, `SlideInRight`, `SlideInUp`, `SlideOutDown`, `SlideOutLeft`, `SlideOutRight`, `SlideOutUp`, `SnappySpringConfig`, `StretchInX`, `StretchInY`, `StretchOutX`, `StretchOutY`, `WigglySpringConfig`, `ZoomIn`, `ZoomInDown`, `ZoomInEasyDown`, `ZoomInEasyUp`, `ZoomInLeft`, `ZoomInRight`, `ZoomInRotate`, `ZoomInUp`, `ZoomOut`, `ZoomOutDown`, `ZoomOutEasyDown`, `ZoomOutEasyUp`, `ZoomOutLeft`, `ZoomOutRight`, `ZoomOutRotate`, `ZoomOutUp`, `addWhitelistedNativeProps`, `addWhitelistedUIProps`, `cancelAnimation`, `clamp`, `configureReanimatedLogger`, `createAnimatedComponent`, `createWorkletRuntime`, `default`, `dispatchCommand`, `enableLayoutAnimations`, `executeOnUIRuntimeSync`, `interpolate`, `interpolateColor`, `isConfigured`, `isReanimated3`, `isSharedValue`, `isWorkletFunction`, `makeMutable`, `makeShareableCloneRecursive`, `measure`, `reanimatedVersion`, `runOnJS`, `runOnRuntime`, `runOnUI`, `scrollTo`, `useAnimatedGestureHandler`, `useAnimatedKeyboard`, `useAnimatedProps`, `useAnimatedReaction`, `useAnimatedRef`, `useAnimatedScrollHandler`, `useAnimatedStyle`, `useDerivedValue`, `useEvent`, `useFrameCallback`, `useHandler`, `useReducedMotion`, `useScrollOffset`, `useScrollViewOffset`, `useSharedValue`, `withDecay`, `withDelay`, `withRepeat`, `withSequence`, `withSpring`, `withTiming`
@@ -1299,7 +1299,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-safe-area-context` 5.8.1
 
 - Status: **partly unavailable** (11 partial, 2 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded adapter contract; upstream API completeness and native execution are not claimed.
 - Tests: [systemAndInsets.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/systemAndInsets.test.ts)
 - Partial APIs (11): `SafeAreaConsumer`, `SafeAreaContext`, `SafeAreaFrameContext`, `SafeAreaInsetsContext`, `SafeAreaListener`, `SafeAreaProvider`, `SafeAreaView`, `initialWindowMetrics`, `useSafeArea`, `useSafeAreaFrame`, `useSafeAreaInsets`
@@ -1342,7 +1342,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-svg` 15.15.5
 
 - Status: **partly unavailable** (28 partial, 70 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Bounded geometry and packaged raster variants; transforms, masks and device graphics require separate qualification. Filter definitions draw nothing, and artwork with a filter draws without the effect.
 - Tests: [svg.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svg.test.ts), [svgPath.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/vector/svgPath.test.ts)
 - Partial APIs (28): `Circle`, `ClipPath`, `Defs`, `Ellipse`, `G`, `Image`, `Line`, `LinearGradient`, `Mask`, `Path`, `Pattern`, `Polygon`, `Polyline`, `RadialGradient`, `Rect`, `Stop`, `Svg`, `SvgCss`, `SvgCssUri`, `SvgUri`, `SvgXml`, `Symbol`, `TSpan`, `Text`, `Use`, `default`, `rectilinearPath`, `shapes`
@@ -1390,7 +1390,7 @@ General limits of the React Native adapter: React Native host subset; native foc
 ### `react-native-worklets` 0.11.3
 
 - Status: **partly unavailable** (39 partial, 9 unsupported)
-- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.0.4, release 1.0.0-rc.5, [device record](../compatibility/device-records/1.0.0-rc.5.json)
+- On a Roku: verified on a Roku Ultra 4850X, Roku OS 16.1.4, release 0.88.1, [device record](../compatibility/device-records/0.88.1.json)
 - Functions execute on the JavaScript host; not upstream UI-thread worklets.
 - Tests: [animation.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/animation.test.ts), [reanimatedLibraries.test.ts](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/reanimatedLibraries.test.ts)
 - Partial APIs (39): `RuntimeKind`, `UIRuntimeId`, `abortWorkletRuntime`, `callMicrotasks`, `createSerializable`, `createShareable`, `createSynchronizable`, `createWorkletRuntime`, `executeOnUIRuntimeSync`, `getCurrentThreadId`, `getRuntimeKind`, `isBundleModeEnabled`, `isRNRuntime`, `isSerializableRef`, `isShareable`, `isShareableRef`, `isSynchronizable`, `isUIRuntime`, `isWorkerRuntime`, `isWorkletFunction`, `isWorkletRuntime`, `makeShareable`, `makeShareableCloneOnUIRecursive`, `makeShareableCloneRecursive`, `runOnJS`, `runOnRNSync`, `runOnRuntime`, `runOnRuntimeAsync`, `runOnRuntimeAsyncWithId`, `runOnRuntimeSync`, `runOnRuntimeSyncWithId`, `runOnUI`, `runOnUIAsync`, `runOnUISync`, `scheduleOnRN`, `scheduleOnRuntime`, `scheduleOnRuntimeWithId`, `scheduleOnUI`, `toggleSlowAnimationsOnUIRuntime`
