@@ -260,6 +260,42 @@ globalThis.result = [calledBeforeDeclaration, attemptBefore, capture(), capture(
   assert.match(compact, /roku-inline-require:cccccccccccccccccccc/);
 });
 
+test("first-use modules can cache a factory without its single-property object", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "rnr-direct-module-factory-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const bundle = join(directory, "index.js");
+  writeFileSync(
+    bundle,
+    `
+var keys = Object.getOwnPropertyNames;
+var init = (factory, value, failure) => function run() {
+  if (failure) throw failure[0];
+  try { return factory && (value = (0, factory[keys(factory)[0]])(factory = 0)), value; }
+  catch (error) { throw failure = [error], error; }
+};
+var error = {}, attempts = 0;
+var test = init({"module/cache.ts"() {
+  globalThis.reentrant = test();
+  attempts++;
+  return 42;
+}});
+var fail = init({"module/fail.ts"() { attempts++; throw error; }});
+var inspectName = init({"module/reflect.ts"() { return arguments.callee.name; }});
+var facade = init({"roku-inline-require:cccccccccccccccccccc"() { return test(); }});
+function capture() { try { fail(); } catch (cause) { return cause === error; } }
+globalThis.result = [attempts, facade(), test(), globalThis.reentrant === undefined,
+  capture(), capture(), attempts, inspectName()].join("|");
+`,
+  );
+  lowerBlockScoping(directory, { compact: true, compactFirstUse: true });
+  const output = readFileSync(bundle, "utf8");
+  const device = {};
+  runInNewContext(output, device);
+  assert.equal(device.result, "0|42|42|true|true|true|2|module/reflect.ts");
+  assert.doesNotMatch(output, /module\/(?:cache|fail)\.ts/);
+  assert.match(output, /module\/reflect\.ts/);
+});
+
 test("a cache gives the same files as lowering, and only a lowering input is a miss", async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), "rnr-block-scoping-cache-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));

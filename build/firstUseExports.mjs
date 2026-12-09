@@ -321,8 +321,7 @@ function usesDiscardedResult(reference) {
   );
 }
 
-function reuseSingleModuleInitializers(program, t, template) {
-  const methods = cachedModuleMethods(program, t, template);
+function reuseSingleModuleInitializers(methods, t) {
   for (const [binding, method] of methods) {
     if (!facadeName.test(method.node.key.value)) continue;
     const body = method.get("body.body");
@@ -355,6 +354,53 @@ function reuseSingleModuleInitializers(program, t, template) {
   }
 }
 
+function canPassFactoryDirectly(method) {
+  const name = method.node.key.value;
+  if (facadeName.test(name) || name.startsWith("<")) return false;
+  let ordinaryFunction = true;
+  const keepMethod = (path) => {
+    ordinaryFunction = false;
+    path.stop();
+  };
+  method.traverse({
+    Super: keepMethod,
+    ReferencedIdentifier(path) {
+      // A factory that reflects on its method or evaluates its lexical scope
+      // can observe the difference between an object method and a function.
+      if (path.isIdentifier({ name: "arguments" }) || path.isIdentifier({ name: "eval" }))
+        keepMethod(path);
+    },
+  });
+  return ordinaryFunction;
+}
+
+function compactModuleInitializers(program, t, template) {
+  const methods = cachedModuleMethods(program, t, template);
+  reuseSingleModuleInitializers(methods, t);
+  const factoryInitializer = program.scope.generateUidIdentifier("initRokuModule");
+  let changed = false;
+  for (const [binding, method] of methods) {
+    if (!canPassFactoryDirectly(method)) continue;
+    const call = binding.path.get("init");
+    call.get("callee").replaceWith(t.cloneNode(factoryInitializer));
+    call
+      .get("arguments.0")
+      .replaceWith(t.inherits(t.functionExpression(null, [], method.node.body), method.node));
+    changed = true;
+  }
+  if (!changed) return;
+  // Keep the original initializer's return value, reentry and cached errors.
+  // A bare call also keeps the factory method's original receiver.
+  program.unshiftContainer(
+    "body",
+    template.statement(`var INITIALIZE = (factory, value, failure) => function run() {
+      if (failure) throw failure[0];
+      try { return factory && (value = factory(factory = 0)), value; }
+      catch (error) { throw failure = [error], error; }
+    };`)({ INITIALIZE: factoryInitializer }),
+  );
+}
+
 export function compactFirstUseExports({ types: t, template }) {
   return {
     visitor: {
@@ -363,7 +409,7 @@ export function compactFirstUseExports({ types: t, template }) {
           program.scope.crawl();
           const linked = helpers(program, t, template);
           if (!linked?.exportHelpers.size || !linked.wrapHelpers.size) {
-            reuseSingleModuleInitializers(program, t, template);
+            compactModuleInitializers(program, t, template);
             return;
           }
           const edits = [];
@@ -423,7 +469,7 @@ export function compactFirstUseExports({ types: t, template }) {
             binding.path.remove();
           }
           if (edits.length) program.scope.crawl();
-          reuseSingleModuleInitializers(program, t, template);
+          compactModuleInitializers(program, t, template);
         },
       },
     },
