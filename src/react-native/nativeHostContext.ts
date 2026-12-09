@@ -137,6 +137,8 @@ export interface NativePlacement {
 export interface NativeHostContextValue {
   readonly viewInput?: import("./viewInputEvents").NativeViewInput;
   readonly active: boolean;
+  /** Start rotating a placed spinner view when the port can animate it. */
+  startSpinner?(view: NativeViewHandle, durationSeconds: number): (() => void) | undefined;
   readonly viewport: { width: number; height: number };
   readonly uiResolution?: import("../scene/uiResolution").UiResolution;
   readonly input?: NativeInput;
