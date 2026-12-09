@@ -1067,7 +1067,7 @@ test("the device-facts Task checks startup resources and contains missing networ
   );
   assert.match(
     source,
-    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+monitor = startMemoryMonitor\(port\)\s+m\.memoryUsagePercent = 0\s+enabledEvents = \[\]\s+if attachDeviceEventPort\(port\)/,
+    /port = CreateObject\("roMessagePort"\)\s+if port = invalid then return\s+if not m\.top\.observeField\("command", port\) then return\s+m\.memoryUsagePercent = 0\s+monitor = invalid\s+enabledEvents = \[\]/,
   );
   assert.match(
     source,
@@ -1156,12 +1156,37 @@ test("the generated DeviceFacts Task validates optional firmware fields independ
   );
 });
 
+test("the DeviceFacts Task answers its first request before registering firmware events", (t) => {
+  const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
+  const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];
+  const at = (text) => {
+    const index = run.indexOf(text);
+    assert.notEqual(index, -1, text);
+    return index;
+  };
+  // Registering the event ports blocks the Task thread. Launch waits on the first reply, so
+  // nothing but reading the request and the cheap screen reader state may precede it.
+  const firstReply = at("running = handleCommand(command)");
+  assert.ok(at('observeField("command", port)') < firstReply);
+  assert.ok(at("publishInitialScreenReader()") < firstReply);
+  for (const slow of [
+    "startMemoryMonitor(port)",
+    "attachDeviceEventPort(port)",
+    "configureDeviceEvent(eventName, true)",
+    "publishNetwork()",
+  ])
+    assert.ok(firstReply < at(slow), slow);
+  // A retired or failed first request must still skip the registrations and release cleanly.
+  assert.match(run, /if running and setupPending\s+setupPending = false/);
+  assert.ok(at("setupPending = false") < at("for each eventName in enabledEvents"));
+});
+
 test("the DeviceFacts Task can answer queries when optional firmware event registration fails", (t) => {
   const source = generatedChannel(t).get("components/RNRDeviceFactsTask.brs");
   const run = source.split("sub runDeviceFacts()")[1].split("end sub")[0];
   assert.match(
     run,
-    /if attachDeviceEventPort\(port\)\s+deviceEvents = \["codec", "audioGuide", "focus", "link", "internet"\]\s+if monitor = invalid then deviceEvents\.push\("memory"\)\s+for each eventName in deviceEvents\s+if configureDeviceEvent\(eventName, true\) then enabledEvents\.push\(eventName\)\s+end for\s+end if\s+publishInitialScreenReader\(\)\s+command = m\.top\.command/,
+    /publishInitialScreenReader\(\)\s+command = m\.top\.command[\s\S]+monitor = startMemoryMonitor\(port\)\s+if attachDeviceEventPort\(port\)\s+deviceEvents = \["codec", "audioGuide", "focus", "link", "internet"\]\s+if monitor = invalid then deviceEvents\.push\("memory"\)\s+for each eventName in deviceEvents\s+if configureDeviceEvent\(eventName, true\) then enabledEvents\.push\(eventName\)\s+end for\s+end if\s+(?:'[^\n]*\s+)?republishScreenReader\(\)/,
   );
   assert.match(
     run,
@@ -1189,7 +1214,7 @@ test("the DeviceFacts Task can answer queries when optional firmware event regis
     assert.match(configure, new RegExp("enable" + name + "Event[(]enabled[)]"));
   assert.match(
     source,
-    /sub publishInitialScreenReader\(\)\s+try\s+m\.top\.event = .+isAudioGuideEnabled\(\).+\s+catch failure/,
+    /sub publishInitialScreenReader\(\)\s+try\s+m\.screenReader = m\.device\.isAudioGuideEnabled\(\)\s+m\.top\.event = .+m\.screenReader.+\s+catch failure/,
   );
 });
 
