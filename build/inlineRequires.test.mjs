@@ -123,3 +123,24 @@ test("deferred module names are stable when the same app moves", async (t) => {
   });
   assert.equal(first.outputFiles[0].text, second.outputFiles[0].text);
 });
+
+test("the optional pass uses the frontend plugin's loader for JSX in JavaScript", async (t) => {
+  const configuration = project(t, {
+    "entry.tsx": 'import { Piece } from "./component.js"; globalThis.display = () => Piece();',
+    "component.js": 'import { Panel } from "./panel.js"; export const Piece = () => <Panel />;',
+    "panel.js": 'export const Panel = "panel";',
+  });
+  configuration.plugins = [
+    {
+      name: "jsx-in-javascript",
+      setup({ initialOptions }) {
+        initialOptions.loader = { ".js": "jsx" };
+      },
+    },
+  ];
+  const control = await load(configuration, false);
+  const trial = await load(configuration, true);
+  assert.equal(control.context.display(), "panel");
+  assert.equal(trial.context.display(), "panel");
+  assert.equal(trial.inputs.filter((path) => path.startsWith("roku-inline-require:")).length, 2);
+});

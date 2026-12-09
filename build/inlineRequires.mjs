@@ -235,7 +235,7 @@ function inspectSource(file, contents, loader) {
   if (imports.size || requires) return { contents, imports, loader };
 }
 
-function wrapLoaders(configuration, plugins, onFile) {
+function wrapLoaders(plugins, onFile) {
   return [
     ...plugins.map((plugin) => ({
       name: plugin.name,
@@ -246,7 +246,7 @@ function wrapLoaders(configuration, plugins, onFile) {
             builder.onLoad(options, async (args) => {
               const result = await callback(args);
               return args.namespace === "file" && result?.contents !== undefined
-                ? (onFile(args.path, result) ?? result)
+                ? (onFile(args.path, result, builder.initialOptions) ?? result)
                 : result;
             });
           },
@@ -257,7 +257,8 @@ function wrapLoaders(configuration, plugins, onFile) {
       name: "roku-inline-require-source",
       setup(builder) {
         builder.onLoad({ filter: /\.[cm]?[jt]sx?$/, namespace: "file" }, ({ path }) => {
-          const loader = sourceLoader(path, configuration);
+          // Earlier plugins can set esbuild's default loader, including JSX in .js.
+          const loader = sourceLoader(path, builder.initialOptions);
           if (!loaders.has(loader) || !editable(path)) return;
           return onFile(path, { loader, contents: readFileSync(path, "utf8") });
         });
@@ -277,16 +278,12 @@ export async function inlineRequirePlugins(build, configuration) {
     ...configuration,
     write: false,
     metafile: true,
-    plugins: wrapLoaders(configuration, configuration.plugins, (file, result) => {
+    plugins: wrapLoaders(configuration.plugins, (file, result, options) => {
       const contents =
         typeof result.contents === "string"
           ? result.contents
           : Buffer.from(result.contents).toString();
-      const inspected = inspectSource(
-        file,
-        contents,
-        result.loader ?? sourceLoader(file, configuration),
-      );
+      const inspected = inspectSource(file, contents, result.loader ?? sourceLoader(file, options));
       if (inspected) sources.set(file, inspected);
     }),
   });
@@ -404,6 +401,6 @@ export async function inlineRequirePlugins(build, configuration) {
         });
       },
     },
-    ...wrapLoaders(configuration, configuration.plugins, transform),
+    ...wrapLoaders(configuration.plugins, transform),
   ];
 }
