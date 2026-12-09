@@ -1,6 +1,12 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
 import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
-import Yoga, { setMeasureFunc, yogaMemory, yogaNodeAddress, type YogaNode } from "../layout/yoga";
+import Yoga, {
+  createLayoutConfig,
+  setMeasureFunc,
+  yogaMemory,
+  yogaNodeAddress,
+  type YogaNode,
+} from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
@@ -194,7 +200,7 @@ function defaultEdgeGroups(applied: Record<string, unknown>) {
 /** The host owns node lifetime. Insert/remove affect Yoga immediately, readback
  * publishes parent-relative rectangles once after all mutations in the turn. */
 export class DirectLayout {
-  private readonly config = Yoga.Config.create();
+  private readonly config = createLayoutConfig();
   readonly root: LayoutNode;
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
@@ -215,7 +221,6 @@ export class DirectLayout {
     // Keep Yoga's logical edges for layout events. Apply its physical grid
     // when reading the paint rectangle instead of rounding away that data.
     this.paintScale = pointScaleFactor ? Math.fround(pointScaleFactor) : 0;
-    this.config.setPointScaleFactor(0);
     this.root = this.create();
     this.setViewport(viewport);
   }
