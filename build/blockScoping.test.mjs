@@ -211,6 +211,55 @@ globalThis.result = [before, first, recursive, readLoop(), started, readFailure(
   assert.match(compact, /escapingNamespace/);
 });
 
+test("a single-module first-use facade can reuse its cached ESM initializer", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "rnr-first-use-initializer-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const bundle = join(directory, "index.js");
+  const source = `
+var keys = Object.getOwnPropertyNames;
+var init = (factory, value, failure) => function run() {
+  if (failure) throw failure[0];
+  try { return factory && (value = (0, factory[keys(factory)[0]])(factory = 0)), value; }
+  catch (error) { throw failure = [error], error; }
+};
+var environment;
+var define = init({"<define:process.env>"() { environment = { NODE_ENV: "production" }; }});
+var error = {}, attempts = 0;
+var start = init({"src/start.ts"() {
+  define();
+  attempts++;
+  facade();
+  throw error;
+}});
+var calledBeforeDeclaration;
+try { facade(); } catch (caught) { calledBeforeDeclaration = caught instanceof TypeError; }
+var facade = init({"roku-inline-require:aaaaaaaaaaaaaaaaaaaa"() { define(); start(); }});
+var read = init({"src/read.ts"() { define(); return 47; }});
+var escape = init({"roku-inline-require:bbbbbbbbbbbbbbbbbbbb"() { define(); read(); }});
+var shadow = init({"roku-inline-require:cccccccccccccccccccc"() { define(); read(); }});
+function readShadow() { var read = () => { throw error; }; shadow(); }
+function capture() { try { facade(); } catch (caught) { return caught === error; } }
+var attemptBefore = attempts;
+readShadow();
+globalThis.result = [calledBeforeDeclaration, attemptBefore, capture(), capture(), attempts, escape() === undefined,
+  environment.NODE_ENV, read()].join("|");
+`;
+  const run = (compactFirstUse) => {
+    writeFileSync(bundle, source);
+    lowerBlockScoping(directory, { compact: true, compactFirstUse });
+    const output = readFileSync(bundle, "utf8");
+    const device = {};
+    runInNewContext(output, device);
+    assert.equal(device.result, "true|0|true|true|1|true|production|47");
+    return output;
+  };
+  assert.match(run(false), /roku-inline-require:aaaaaaaaaaaaaaaaaaaa/);
+  const compact = run(true);
+  assert.doesNotMatch(compact, /roku-inline-require:aaaaaaaaaaaaaaaaaaaa/);
+  assert.match(compact, /roku-inline-require:bbbbbbbbbbbbbbbbbbbb/);
+  assert.match(compact, /roku-inline-require:cccccccccccccccccccc/);
+});
+
 test("a cache gives the same files as lowering, and only a lowering input is a miss", async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), "rnr-block-scoping-cache-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));

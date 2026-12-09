@@ -207,6 +207,154 @@ function exportRead(reference, bindings, wrappers, scope) {
     return { member, initialize: sequence.node.expressions[0], value: value.node };
 }
 
+function cachedModuleMethods(program, t, template) {
+  const scope = program.scope;
+  if (scope.hasOwnBinding("Object")) return new Map();
+  const variables = Object.values(scope.bindings).filter(
+    (binding) =>
+      binding.constant &&
+      binding.path.isVariableDeclarator() &&
+      binding.path.parentPath.parentPath.isProgram(),
+  );
+  const nameReaders = variables.filter((binding) =>
+    binding.path.get("init").matchesPattern("Object.getOwnPropertyNames"),
+  );
+  const example = template.expression(`(FACTORY, VALUE, ERROR) => function RUN() {
+    if (ERROR) throw ERROR[0];
+    try { return FACTORY && (VALUE = (0, FACTORY[KEYS(FACTORY)[0]])(FACTORY = 0)), VALUE; }
+    catch (CAUSE) { throw ERROR = [CAUSE], CAUSE; }
+  }`);
+  const initializers = new Set();
+  for (const binding of variables) {
+    const fn = binding.path.node.init;
+    if (
+      !t.isArrowFunctionExpression(fn) ||
+      fn.params.length !== 3 ||
+      !fn.params.every((param) => t.isIdentifier(param)) ||
+      !t.isFunctionExpression(fn.body) ||
+      !fn.body.id
+    )
+      continue;
+    const [FACTORY, VALUE, ERROR] = fn.params;
+    const CAUSE = fn.body.body.body[1]?.handler?.param;
+    if (!t.isIdentifier(CAUSE)) continue;
+    if (
+      nameReaders.some((reader) => {
+        const KEYS = reader.identifier;
+        return (
+          binding.path.get("init.body").scope.getBinding(KEYS.name) === reader &&
+          t.isNodesEquivalent(fn, example({ FACTORY, VALUE, ERROR, RUN: fn.body.id, KEYS, CAUSE }))
+        );
+      })
+    )
+      initializers.add(binding);
+  }
+  const modules = new Map();
+  for (const binding of variables) {
+    const call = binding.path.get("init");
+    if (
+      !call.isCallExpression() ||
+      !call.get("callee").isIdentifier() ||
+      !initializers.has(scope.getBinding(call.node.callee.name)) ||
+      call.node.arguments.length !== 1
+    )
+      continue;
+    const [object] = call.get("arguments");
+    if (!object.isObjectExpression() || object.node.properties.length !== 1) continue;
+    const [method] = object.get("properties");
+    if (
+      method.isObjectMethod() &&
+      method.get("key").isStringLiteral() &&
+      method.node.kind === "method" &&
+      !method.node.computed &&
+      !method.node.async &&
+      !method.node.generator &&
+      !method.node.params.length &&
+      !method.node.body.directives.length
+    )
+      modules.set(binding, method);
+  }
+  return modules;
+}
+
+function calledInitializer(statement) {
+  if (!statement?.isExpressionStatement()) return;
+  const call = statement.get("expression");
+  if (call.isCallExpression() && !call.node.arguments.length && call.get("callee").isIdentifier())
+    return call.scope.getBinding(call.node.callee.name);
+}
+
+function literalEnvironment(method) {
+  if (method?.node.key.value !== "<define:process.env>" || method.node.body.body.length !== 1)
+    return false;
+  const assignment = method.get("body.body.0.expression");
+  if (
+    !assignment.isAssignmentExpression({ operator: "=" }) ||
+    !assignment.get("left").isIdentifier()
+  )
+    return false;
+  const destination = assignment.scope.getBinding(assignment.node.left.name);
+  if (!destination?.path.isVariableDeclarator() || !destination.scope.path.isProgram())
+    return false;
+  const value = assignment.get("right");
+  return (
+    value.isObjectExpression() &&
+    value
+      .get("properties")
+      .every(
+        (property) =>
+          property.isObjectProperty() &&
+          !property.node.computed &&
+          property.get("value").isStringLiteral(),
+      )
+  );
+}
+
+function usesDiscardedResult(reference) {
+  const call = reference.parentPath;
+  if (!call.isCallExpression() || reference.key !== "callee" || call.node.arguments.length)
+    return false;
+  const parent = call.parentPath;
+  return (
+    parent.isExpressionStatement() ||
+    (parent.isSequenceExpression() && call.node !== parent.node.expressions.at(-1))
+  );
+}
+
+function reuseSingleModuleInitializers(program, t, template) {
+  const methods = cachedModuleMethods(program, t, template);
+  for (const [binding, method] of methods) {
+    if (!facadeName.test(method.node.key.value)) continue;
+    const body = method.get("body.body");
+    if (body.length !== 2) continue;
+    const environment = calledInitializer(body[0]);
+    const target = calledInitializer(body[1]);
+    const original = methods.get(target);
+    if (
+      !original ||
+      target.path.node.start >= binding.path.node.start ||
+      facadeName.test(original.node.key.value) ||
+      !literalEnvironment(methods.get(environment)) ||
+      calledInitializer(original.get("body.body")[0]) !== environment
+    )
+      continue;
+    const references = binding.referencePaths;
+    if (
+      !references.length ||
+      !references.every(
+        (reference) =>
+          usesDiscardedResult(reference) &&
+          reference.scope.getBinding(target.identifier.name) === target,
+      )
+    )
+      continue;
+    // Publish the alias at the original declaration so early calls still see
+    // the same uninitialized binding. The target already owns the same cache.
+    const initializer = binding.path.get("init");
+    initializer.replaceWith(t.inherits(t.cloneNode(target.identifier), initializer.node));
+  }
+}
+
 export function compactFirstUseExports({ types: t, template }) {
   return {
     visitor: {
@@ -214,7 +362,10 @@ export function compactFirstUseExports({ types: t, template }) {
         exit(program) {
           program.scope.crawl();
           const linked = helpers(program, t, template);
-          if (!linked?.exportHelpers.size || !linked.wrapHelpers.size) return;
+          if (!linked?.exportHelpers.size || !linked.wrapHelpers.size) {
+            reuseSingleModuleInitializers(program, t, template);
+            return;
+          }
           const edits = [];
           for (const statement of program.get("body")) {
             if (!statement.isExpressionStatement()) continue;
@@ -271,6 +422,8 @@ export function compactFirstUseExports({ types: t, template }) {
             statement.remove();
             binding.path.remove();
           }
+          if (edits.length) program.scope.crawl();
+          reuseSingleModuleInitializers(program, t, template);
         },
       },
     },
