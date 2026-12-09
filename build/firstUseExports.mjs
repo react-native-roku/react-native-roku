@@ -1,0 +1,278 @@
+// The first-use frontend gives its ESM re-export facades a reserved module
+// name. After linking, each read runs the facade's initializer and copies its
+// namespace to a temporary CommonJS object. A known, unescaped export can be
+// read directly. Keep the initializer so cycles and cached errors still work.
+
+const facadeName = /^roku-inline-require:[a-f0-9]{20}$/;
+
+function helpers(program, t, template) {
+  const declarations = Object.values(program.scope.bindings)
+    .filter((binding) => binding.constant && binding.path.isVariableDeclarator())
+    .map((binding) => binding.path);
+  const builtin = (name) =>
+    declarations.filter((path) => path.get("init").matchesPattern(name)).map(({ node }) => node.id);
+  const defines = builtin("Object.defineProperty");
+  const getters = builtin("Object.getOwnPropertyDescriptor");
+  const names = builtin("Object.getOwnPropertyNames");
+  const has = builtin("Object.prototype.hasOwnProperty");
+  if (
+    program.scope.hasOwnBinding("Object") ||
+    !defines.length ||
+    !getters.length ||
+    !names.length ||
+    !has.length
+  )
+    return;
+  const arrows = declarations.filter((path) => path.get("init").isArrowFunctionExpression());
+  const isAlias = (node, aliases) => aliases.some((alias) => t.isNodesEquivalent(node, alias));
+  const plainParameters = (fn, length) =>
+    fn.params.length === length && fn.params.every((parameter) => t.isIdentifier(parameter));
+  const truth = (node) =>
+    t.isBooleanLiteral(node, { value: true }) ||
+    (t.isUnaryExpression(node, { operator: "!" }) &&
+      t.isNumericLiteral(node.argument, { value: 0 }));
+
+  const exportTemplate = template.expression(
+    "(TO, FROM) => { for (var KEY in FROM) DEFINE(TO, KEY, {get:FROM[KEY], enumerable:TRUE}); }",
+  );
+  const copyTemplate = template.expression(`(TO, FROM, EXCEPT, DESC) => {
+    if (FROM && typeof FROM === "object" || typeof FROM === "function") {
+      var ADD = KEY => {
+        if (!OWN.call(TO, KEY) && KEY !== EXCEPT)
+          DEFINE(TO, KEY, {get: () => FROM[KEY],
+            enumerable: !(DESC = DESCRIBE(FROM, KEY)) || DESC.enumerable});
+      };
+      for (var ITEM of NAMES(FROM)) LOOP;
+    }
+    return TO;
+  }`);
+  const exportHelpers = new Set(),
+    copyHelpers = new Set(),
+    wrapHelpers = new Set();
+  for (const { node } of arrows) {
+    const fn = node.init;
+    if (!t.isBlockStatement(fn.body)) continue;
+    const [first] = fn.body.body;
+    if (plainParameters(fn, 2) && t.isForInStatement(first)) {
+      const KEY = first.left.declarations?.[0]?.id;
+      const call = first.body.expression;
+      const TRUE = call?.arguments?.[2]?.properties?.[1]?.value;
+      if (t.isIdentifier(KEY) && isAlias(call?.callee, defines) && truth(TRUE)) {
+        const [TO, FROM] = fn.params;
+        const expected = exportTemplate({ TO, FROM, KEY, DEFINE: call.callee, TRUE });
+        if (t.isNodesEquivalent(fn, expected)) exportHelpers.add(node.id.name);
+      }
+    }
+    if (plainParameters(fn, 4) && t.isIfStatement(first) && t.isBlockStatement(first.consequent)) {
+      const [add, loop] = first.consequent.body;
+      if (!t.isVariableDeclaration(add) || !t.isForOfStatement(loop)) continue;
+      const { id: ADD, init: append } = add.declarations[0];
+      if (
+        !t.isIdentifier(ADD) ||
+        !t.isArrowFunctionExpression(append) ||
+        !plainParameters(append, 1)
+      )
+        continue;
+      const [guard] = append.body.body ?? [];
+      const OWN = guard?.test?.left?.argument?.callee?.object;
+      const call = guard?.consequent?.expression;
+      const DEFINE = call?.callee;
+      const DESCRIBE = call?.arguments?.[2]?.properties?.[1]?.value?.left?.argument?.right?.callee;
+      const NAMES = loop.right.callee;
+      const ITEM = loop.left.declarations?.[0]?.id;
+      if (
+        ![
+          isAlias(OWN, has),
+          isAlias(DEFINE, defines),
+          isAlias(DESCRIBE, getters),
+          isAlias(NAMES, names),
+          t.isIdentifier(ITEM),
+        ].every(Boolean)
+      )
+        continue;
+      const statement = t.expressionStatement(t.callExpression(ADD, [ITEM]));
+      const LOOP = t.isBlockStatement(loop.body) ? t.blockStatement([statement]) : statement;
+      const [TO, FROM, EXCEPT, DESC] = fn.params,
+        [KEY] = append.params;
+      const expected = copyTemplate({
+        TO,
+        FROM,
+        EXCEPT,
+        DESC,
+        ADD,
+        KEY,
+        ITEM,
+        OWN,
+        DEFINE,
+        DESCRIBE,
+        NAMES,
+        LOOP,
+      });
+      if (t.isNodesEquivalent(fn, expected)) copyHelpers.add(node.id.name);
+    }
+  }
+  for (const {
+    node: { id, init },
+  } of arrows) {
+    if (
+      !plainParameters(init, 1) ||
+      !t.isCallExpression(init.body) ||
+      !copyHelpers.has(init.body.callee.name) ||
+      init.body.arguments.length !== 2
+    )
+      continue;
+    const [flag, source] = init.body.arguments;
+    if (
+      !t.isNodesEquivalent(source, init.params[0]) ||
+      !t.isCallExpression(flag) ||
+      !isAlias(flag.callee, defines) ||
+      flag.arguments.length !== 3
+    )
+      continue;
+    const [target, key, descriptor] = flag.arguments;
+    const [value] = descriptor.properties ?? [];
+    if (
+      t.isObjectExpression(target) &&
+      !target.properties.length &&
+      t.isStringLiteral(key, { value: "__esModule" }) &&
+      t.isObjectExpression(descriptor) &&
+      descriptor.properties.length === 1 &&
+      t.isObjectProperty(value) &&
+      !value.computed &&
+      t.isIdentifier(value.key, { name: "value" }) &&
+      truth(value.value)
+    )
+      wrapHelpers.add(id.name);
+  }
+  return { exportHelpers, wrapHelpers };
+}
+
+function programHelper(call, bindings, scope) {
+  const name = call.node.callee.name;
+  return bindings.has(name) && call.scope.getBinding(name)?.scope === scope;
+}
+
+function initializer(call, scope) {
+  if (!call.isCallExpression() || call.node.arguments.length) return false;
+  const binding = call.scope.getBinding(call.node.callee.name);
+  if (!binding?.constant || binding.scope !== scope || !binding.path.isVariableDeclarator())
+    return false;
+  const factory = binding.path.node.init?.arguments?.[0];
+  const [method] = factory?.properties ?? [];
+  return (
+    factory?.properties?.length === 1 &&
+    method.type === "ObjectMethod" &&
+    method.key.type === "StringLiteral" &&
+    facadeName.test(method.key.value)
+  );
+}
+
+function exportRead(reference, bindings, wrappers, scope) {
+  const wrap = reference.parentPath;
+  if (
+    !wrap.isCallExpression() ||
+    !programHelper(wrap, wrappers, scope) ||
+    wrap.node.arguments.length !== 1 ||
+    wrap.node.arguments[0] !== reference.node
+  )
+    return;
+  const sequence = wrap.parentPath;
+  if (
+    !sequence.isSequenceExpression() ||
+    sequence.node.expressions.length !== 2 ||
+    sequence.node.expressions[1] !== wrap.node ||
+    !initializer(sequence.get("expressions.0"), scope)
+  )
+    return;
+  const member = sequence.parentPath;
+  if (!member.isMemberExpression() || member.node.computed || !member.isReferenced()) return;
+  const owner = member.parentPath;
+  if (
+    ((owner.isCallExpression() || owner.isOptionalCallExpression()) &&
+      owner.node.callee === member.node) ||
+    (owner.isTaggedTemplateExpression() && owner.node.tag === member.node) ||
+    ((owner.isAssignmentExpression() || owner.isForXStatement()) &&
+      owner.node.left === member.node) ||
+    owner.isUpdateExpression() ||
+    owner.isUnaryExpression({ operator: "delete" }) ||
+    owner.isObjectPattern() ||
+    owner.isArrayPattern() ||
+    owner.isAssignmentPattern() ||
+    owner.isRestElement() ||
+    (owner.isObjectProperty() && owner.parentPath.isObjectPattern())
+  )
+    return;
+  const value = bindings.get(member.node.property.name);
+  if (value && member.scope.getBinding(value.node.name) === value.scope.getBinding(value.node.name))
+    return { member, initialize: sequence.node.expressions[0], value: value.node };
+}
+
+export function compactFirstUseExports({ types: t, template }) {
+  return {
+    visitor: {
+      Program: {
+        exit(program) {
+          program.scope.crawl();
+          const linked = helpers(program, t, template);
+          if (!linked?.exportHelpers.size || !linked.wrapHelpers.size) return;
+          const edits = [];
+          for (const statement of program.get("body")) {
+            if (!statement.isExpressionStatement()) continue;
+            const call = statement.get("expression");
+            if (
+              !call.isCallExpression() ||
+              !programHelper(call, linked.exportHelpers, program.scope)
+            )
+              continue;
+            const [namespace, fields] = call.get("arguments");
+            if (!namespace?.isIdentifier() || !fields?.isObjectExpression()) continue;
+            const binding = namespace.scope.getBinding(namespace.node.name);
+            if (
+              !binding?.constant ||
+              binding.scope !== program.scope ||
+              !binding.path.isVariableDeclarator() ||
+              !binding.path.get("init").isObjectExpression() ||
+              binding.path.node.init.properties.length
+            )
+              continue;
+            const bindings = new Map();
+            for (const field of fields.get("properties")) {
+              if (
+                !field.isObjectProperty() ||
+                field.node.computed ||
+                !t.isIdentifier(field.node.key) ||
+                !/^e[\da-z]+$/.test(field.node.key.name)
+              )
+                continue;
+              const getter = field.get("value");
+              if (
+                !getter.isArrowFunctionExpression() ||
+                getter.node.params.length ||
+                !getter.get("body").isIdentifier()
+              )
+                continue;
+              const value = getter.get("body");
+              if (value.scope.getBinding(value.node.name)?.scope === program.scope)
+                bindings.set(field.node.key.name, value);
+            }
+            if (!bindings.size || bindings.size !== fields.node.properties.length) continue;
+            const reads = binding.referencePaths
+              .filter(({ node }) => node !== namespace.node)
+              .map((path) => exportRead(path, bindings, linked.wrapHelpers, program.scope));
+            if (reads.length && reads.every(Boolean)) edits.push({ statement, binding, reads });
+          }
+          for (const { statement, binding, reads } of edits) {
+            for (const { member, initialize, value } of reads) {
+              const target = t.inherits(t.cloneNode(value), member.node.property);
+              member.replaceWith(
+                t.inherits(t.sequenceExpression([t.cloneNode(initialize), target]), member.node),
+              );
+            }
+            statement.remove();
+            binding.path.remove();
+          }
+        },
+      },
+    },
+  };
+}

@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createRequire } from "node:module";
 import { cacheKey } from "./buildCache.mjs";
-import { installedClosure } from "./toolFingerprint.mjs";
+import { compactFirstUseExports } from "./firstUseExports.mjs";
+import { installedClosure, sha256 } from "./toolFingerprint.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -49,12 +50,19 @@ function fixOptionalRequires({ template }, { offset }) {
  * With a `cache` (see buildCache.mjs), a file whose code, map, path and options were lowered
  * before by the same Babel is written from the stored result instead of lowered again.
  */
-export function lowerBlockScoping(directory, { compact = false, cache } = {}) {
+export function lowerBlockScoping(
+  directory,
+  { compact = false, compactFirstUse = false, cache } = {},
+) {
   const babel = require("@babel/core");
   const blockScoping = require.resolve("@babel/plugin-transform-block-scoping");
   const tools = cache?.enabled
     ? installedClosure(require, "@babel/core", "@babel/plugin-transform-block-scoping")
     : undefined;
+  const firstUseOptimizer =
+    tools && compactFirstUse
+      ? sha256(readFileSync(new URL("./firstUseExports.mjs", import.meta.url)))
+      : undefined;
   const files = existsSync(directory)
     ? readdirSync(directory).filter((name) => name.endsWith(".js"))
     : [];
@@ -68,13 +76,19 @@ export function lowerBlockScoping(directory, { compact = false, cache } = {}) {
       ? code.indexOf(sdkRequireProbe, 0)
       : -1;
     const fixRequire = probeStart >= 0 && probeStart < 1024;
-    const plugins = fixRequire
-      ? [
-          [fixOptionalRequires, { offset: probeStart + sdkRequireProbe.indexOf("globalThis") }],
-          blockScoping,
-        ]
-      : [blockScoping];
-    const options = fixRequire ? { compact, sdkRequireFallback } : { compact };
+    const optimize = compactFirstUse && code.includes("roku-inline-require:");
+    const plugins = [
+      ...(fixRequire
+        ? [[fixOptionalRequires, { offset: probeStart + sdkRequireProbe.indexOf("globalThis") }]]
+        : []),
+      blockScoping,
+      ...(optimize ? [compactFirstUseExports] : []),
+    ];
+    const options = {
+      compact,
+      ...(fixRequire && { sdkRequireFallback }),
+      ...(optimize && { firstUseOptimizer }),
+    };
     // The result is a function of the code, its map, where Babel believes the file is, the
     // options and the installed Babel: nothing else is read.
     const key = tools && cacheKey("block-scoping", tools, options, file, code, mapText ?? null);

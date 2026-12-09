@@ -130,6 +130,87 @@ test("development keeps readable output; production minifies before lowering", (
   assert.throws(() => rokuSdkBuildArguments("release"), /production or development/);
 });
 
+test("first-use bundling can read live exports without building their generated namespace", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "rnr-inline-exports-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const bundle = join(directory, "index.js");
+  const source = `
+var define = Object.defineProperty, names = Object.getOwnPropertyNames,
+  describe = Object.getOwnPropertyDescriptor, has = Object.prototype.hasOwnProperty;
+var initialize = (factory, result, error) => function () {
+  if (error) throw error[0];
+  try { return factory && (result = (0, factory[names(factory)[0]])(factory = 0)), result; }
+  catch (caught) { throw error = [caught], caught; }
+};
+var exportsOf = (destination, getters) => {
+  for (var name in getters) define(destination, name, {get:getters[name], enumerable:true});
+};
+var copy = (destination, source, except, descriptor) => {
+  if (source && typeof source === "object" || typeof source === "function") {
+    var add = name => {
+      if (!has.call(destination, name) && name !== except)
+        define(destination, name, {get:() => source[name],
+          enumerable:!(descriptor = describe(source, name)) || descriptor.enumerable});
+    };
+    for (var name of names(source)) add(name);
+  }
+  return destination;
+};
+var asRequire = source => copy(define({}, "__esModule", {value:true}), source);
+var current, recursive, started = 0;
+var loopNamespace = {};
+exportsOf(loopNamespace, {e0:() => current});
+var initLoop = initialize({"roku-inline-require:aaaaaaaaaaaaaaaaaaaa"() {
+  started++;
+  current = "during";
+  recursive = readLoop();
+  current = "done";
+}});
+function readLoop() { return (initLoop(), asRequire(loopNamespace)).e0; }
+var failedValue, failures = 0, failure = {};
+var failingNamespace = {};
+exportsOf(failingNamespace, {e0:() => failedValue});
+var initFailure = initialize({"roku-inline-require:bbbbbbbbbbbbbbbbbbbb"() { failures++; throw failure; }});
+function readFailure() {
+  try { return (initFailure(), asRequire(failingNamespace)).e0; }
+  catch (error) { return error === failure; }
+}
+var outside = "outside";
+var shadowedNamespace = {};
+exportsOf(shadowedNamespace, {e0:() => outside});
+var initShadowed = initialize({"roku-inline-require:cccccccccccccccccccc"() {}});
+function readShadowed() {
+  var outside = "inside";
+  return (initShadowed(), asRequire(shadowedNamespace)).e0 + ":" + outside;
+}
+var escapingNamespace = {};
+exportsOf(escapingNamespace, {e0:() => outside});
+var initEscaping = initialize({"roku-inline-require:dddddddddddddddddddd"() {}});
+function readEscaped() {
+  const namespace = (initEscaping(), asRequire(escapingNamespace));
+  return namespace.e0;
+}
+var before = started + failures, first = readLoop();
+current = "updated";
+globalThis.result = [before, first, recursive, readLoop(), started, readFailure(), readFailure(),
+  failures, readShadowed(), readEscaped()].join("|");
+`;
+  const run = (compactFirstUse) => {
+    writeFileSync(bundle, source);
+    lowerBlockScoping(directory, { compact: true, compactFirstUse });
+    const output = readFileSync(bundle, "utf8");
+    const device = {};
+    runInNewContext(output, device);
+    assert.equal(device.result, "0|done|during|updated|1|true|true|1|outside:inside|outside");
+    return output;
+  };
+  assert.match(run(false), /loopNamespace/);
+  const compact = run(true);
+  assert.doesNotMatch(compact, /loopNamespace|failingNamespace/);
+  assert.match(compact, /shadowedNamespace/);
+  assert.match(compact, /escapingNamespace/);
+});
+
 test("a cache gives the same files as lowering, and only a lowering input is a miss", async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), "rnr-block-scoping-cache-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
