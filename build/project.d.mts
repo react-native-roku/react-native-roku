@@ -22,6 +22,8 @@ export interface RokuProjectConfig {
   version?: string;
   entryMode?: "component" | "registry" | "mount";
   bundler?: "esbuild" | "metro";
+  /** Evaluate bound imports at their first read in esbuild builds. Defaults to false. */
+  inlineRequires?: boolean;
   /** Public names available to import from @env, read from the app's dotenv file. */
   dotenvImports?: string[];
   /**

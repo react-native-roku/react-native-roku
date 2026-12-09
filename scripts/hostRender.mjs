@@ -138,6 +138,7 @@ export function renderApplication(
       : {}),
     nodes: result.nodes ?? 0,
     appText: result.appText ?? false,
+    ...(result.firstCommitMs === undefined ? {} : { firstCommitMs: result.firstCommitMs }),
     ms: result.ms ?? Date.now() - started,
     ...(result.rejections ? { rejections: result.rejections } : {}),
     warningCount: result.warningCount ?? 0,

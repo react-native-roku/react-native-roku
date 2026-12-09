@@ -1290,6 +1290,14 @@ channel from source, so a large app started about 5 s sooner with them. The
 `transform.inlineRequires` unset, and warns when it sets `false` (as Expo's
 default does). A pipeline that runs Metro itself should set
 `transform.inlineRequires: true` in `getTransformOptions` for the Roku build.
+
+For the esbuild frontend, opt in with `"inlineRequires": true` in
+`roku.config.json`. The default is `false`. Bound imports and eligible assigned
+requires load the dependency when the build reads the imported value. Bare
+imports such as `import "./startup"` and static re-exports still evaluate eagerly.
+Top-level effects in bound dependencies can run later. Metro continues to use
+its own transform settings.
+
 After the SDK build, call `lowerBlockScoping` from `/build/project` on
 `dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
 JavaScript engine gives `let` and `const` function scope, so closures made in a
