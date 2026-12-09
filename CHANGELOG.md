@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Load Yoga and lay out the first screen with less compile work on Roku. The Yoga build's
+  asm functions are module-level declarations instead of closures inside one
+  function, so a first call no longer copies about 470 bindings of enclosing
+  function scopes (74,654 copies over the functions a first layout calls, now
+  none), and the embind registration of about 100 methods is replaced by
+  classes that call the asm functions behind the dozens the layout code uses.
+  Loading Yoga runs 2.6 KB of code instead of 24.9 KB. Layout results are
+  unchanged: the 600-tree comparison with the vendored build still requires the
+  same value everywhere.
+
 ## [0.88.1] - 2026-12-08
 
 The first published 0.88 release corrects the documentation and adds npm
