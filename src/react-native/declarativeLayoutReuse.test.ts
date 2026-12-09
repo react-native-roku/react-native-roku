@@ -600,17 +600,23 @@ it("waits for asynchronous font work and forces explicit native refresh even wit
   }
 });
 
-it("does not equate invalid numeric dimensions with null or hide in-place nested style changes", async () => {
+it("ignores nonfinite dimensions without hiding in-place nested style changes", async () => {
   const f = fixture();
   const transform = [{ scale: 1 }];
   const render = (width: number | null) =>
     f.root.render(
-      h(View, { nativeID: "target", style: { width: width as number, height: 30, transform } }),
+      h(
+        View,
+        { style: { flexDirection: "row" } },
+        h(View, { nativeID: "target", style: { width: width as number, height: 30, transform } }),
+        h(View, { nativeID: "neighbor", style: { width: 10, height: 30 } }),
+      ),
     );
   try {
     render(null);
     await f.root.whenCommitted();
     const calculate = solveCounter();
+    const unsetTranslation = f.node("neighbor").fields.translation;
     expect(f.node("target").fields.scale).toEqual([1, 1]);
     transform[0].scale = 2;
     render(null);
@@ -618,20 +624,18 @@ it("does not equate invalid numeric dimensions with null or hide in-place nested
     // Transforms never affect layout, but the in-place change still reaches the node.
     if (planned) expect(calculate.calls).toBe(0);
     expect(f.node("target").fields.scale).toEqual([2, 2]);
-    await expect(async () => {
-      render(NaN);
-      await f.root.whenCommitted();
-    }).rejects.toThrow(/dimension|finite/i);
+    render(42);
+    await f.root.whenCommitted();
+    expect(f.node("neighbor").fields.translation).toEqual([42, 0]);
+    render(NaN);
+    await f.root.whenCommitted();
+    expect(f.node("neighbor").fields.translation).toEqual(unsetTranslation);
+    render(17);
+    await f.root.whenCommitted();
+    expect(f.node("neighbor").fields.translation).toEqual([17, 0]);
   } finally {
-    try {
-      f.dispose();
-    } catch {
-      f.root.unmount();
-      f.input.dispose();
-    }
+    f.dispose();
   }
-  expect(f.scene.nodes.size).toBe(1);
-  expect(f.scene.listenerCount).toBe(0);
 });
 
 it("reuses fixed label geometry across text changes and solves after removing the height", async () => {

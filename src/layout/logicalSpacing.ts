@@ -1,4 +1,4 @@
-import { warnOnce } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "./flexLayout";
 
 const aliases = [
@@ -15,14 +15,43 @@ export const LOGICAL_SPACING_KEYS = new Set(
 );
 export const LOGICAL_SPACING_SUFFIXES = aliases.map(([logical]) => logical);
 
-export function withYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
-  for (const key in style)
-    if (LOGICAL_SPACING_KEYS.has(key)) return resolveYogaSpacingAliases(style);
-  return style;
+const decimalPercent = /^-?\d+(?:\.\d+)?%$/;
+
+export function resolveYogaStyle(style: LayoutStyle): LayoutStyle {
+  let finite: Record<string, unknown> | undefined;
+  let aliases = false;
+  for (const key in style) {
+    const value = style[key];
+    const invalid =
+      typeof value === "number"
+        ? !Number.isFinite(value)
+        : typeof value === "string" &&
+          (value === "NaN%" ||
+            value === "Infinity%" ||
+            value === "+Infinity%" ||
+            value === "-Infinity%" ||
+            (value.length > 309 &&
+              decimalPercent.test(value) &&
+              !Number.isFinite(Number.parseFloat(value))));
+    if (invalid) {
+      finite ??= { ...style };
+      delete finite[key];
+    } else if (!aliases && LOGICAL_SPACING_KEYS.has(key)) {
+      aliases = true;
+    }
+  }
+  if (finite)
+    degraded(
+      "C03_LAYOUT_VALUE",
+      "Nonfinite style values are ignored. The remaining layout styles still apply.",
+      "nonfinite-style",
+    );
+  const result = finite ?? style;
+  return aliases ? resolveYogaSpacingAliases(result) : result;
 }
 
 /** Match React Native's Yoga aliases, including the priority of explicit top and bottom. */
-export function resolveYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
+function resolveYogaSpacingAliases(style: LayoutStyle): LayoutStyle {
   const resolved = { ...style };
   for (const family of families) {
     for (const [logical, edge, onlyIfUnset] of aliases) {

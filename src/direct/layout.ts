@@ -1,5 +1,5 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
-import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
+import { resolveYogaStyle } from "../layout/logicalSpacing";
 import Yoga, { setMeasureFunc, yogaMemory, yogaNodeAddress, type YogaNode } from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
@@ -244,17 +244,12 @@ export class DirectLayout {
       mark(this.root);
     }
   }
-  updateStyle(node: LayoutNode, style: CellStyle) {
-    let yogaStyle = style;
-    for (const key in style) {
-      if (!LOGICAL_SPACING_KEYS.has(key)) continue;
-      yogaStyle = resolveYogaSpacingAliases(style);
-      break;
-    }
+  updateStyle(node: LayoutNode, authoredStyle: CellStyle) {
+    const style: CellStyle = resolveYogaStyle(authoredStyle);
     const wasAbsolute = node.appliedStyle.position === "absolute";
     let changed: number;
     try {
-      changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
+      changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
     } catch (error) {
       // A writer can reject a style after another one applied an edge.
       if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
