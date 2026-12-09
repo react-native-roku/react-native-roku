@@ -35,6 +35,7 @@ import {
   type ScrollViewProps,
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
+import { layoutOnlyCollectionCell } from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -180,6 +181,7 @@ interface CellProps<T> {
   readonly cellKey: string;
   readonly previousKey?: string;
   readonly horizontal: boolean;
+  readonly declaredLayout?: boolean;
   readonly separator?: FlatListProps<T>["ItemSeparatorComponent"];
   readonly renderItem: FlatListProps<T>["renderItem"];
   /** Passed only so a changed extraData re-renders memoized cells. */
@@ -191,10 +193,15 @@ interface CellProps<T> {
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
 let horizontalCollectionCellStyle: NativeStyle;
+let horizontalLayoutOnlyCellStyle: NativeStyle;
 RNR_DIRECT: horizontalCollectionCellStyle = {
   flexDirection: "row",
   flexShrink: 0,
   [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+};
+RNR_DIRECT: horizontalLayoutOnlyCellStyle = {
+  ...horizontalCollectionCellStyle,
+  [layoutOnlyCollectionCell]: true,
 };
 
 function FlatListCellContent<T>(props: CellProps<T>) {
@@ -266,7 +273,9 @@ function FlatListCellContent<T>(props: CellProps<T>) {
       style: horizontal
         ? typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
           __RNR_EXPERIMENT_DIRECT_COMMIT__
-          ? horizontalCollectionCellStyle
+          ? props.declaredLayout
+            ? horizontalLayoutOnlyCellStyle
+            : horizontalCollectionCellStyle
           : { flexDirection: "row", flexShrink: 0 }
         : undefined,
       onLayout,
@@ -1160,6 +1169,7 @@ function FlatListWindow<T>(
                 cellKey: key,
                 previousKey: keys[index - 1],
                 horizontal,
+                declaredLayout: props.getItemLayout != null,
                 updates: separatorUpdates,
                 separator: index + 1 < props.data.length ? props.ItemSeparatorComponent : undefined,
                 renderItem: props.renderItem,

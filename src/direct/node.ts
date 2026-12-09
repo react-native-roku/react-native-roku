@@ -36,6 +36,7 @@ export interface FieldChange {
   reference?: Element;
   fittedLabel?: { fallback: SharedFont; fallbackText: string; text: FieldChange };
   value: SceneValue;
+  nativeTranslation?: readonly [number, number];
   remove: boolean;
 }
 
@@ -50,6 +51,8 @@ export class Element implements SceneTreeElement {
   readonly kind = "element";
   readonly children: Child[] = [];
   readonly handle: SceneHandle;
+  declare readonly layoutOnly?: true;
+  declare nativeTranslation?: readonly [number, number];
   parent?: Element;
   ref: SceneNodeRef | null = null;
   nativeParent?: Element;
@@ -142,6 +145,7 @@ export class Element implements SceneTreeElement {
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
+    if (!scene.raw && props.layout?.layoutOnlyCell) this.layoutOnly = true;
     if (scene.raw) {
       this.richText = false;
       this.nativeType = type === "inlineText" ? "group" : type;

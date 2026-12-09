@@ -23,6 +23,8 @@ export interface FocusScrollSource {
   readonly extents: () => { readonly viewport: number; readonly content: number } | undefined;
 }
 
+export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
+
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
 export interface NativeViewLayout {
   readonly id?: string;
@@ -46,6 +48,8 @@ export interface NativeViewLayout {
   readonly scrollTranslation?: readonly [number, number];
   /** Present on a scroll content layer that can reveal a focused descendant. */
   readonly focusScroll?: FocusScrollSource;
+  /** An internal cell that measures in Yoga and has no paint of its own. */
+  readonly layoutOnlyCell?: boolean;
 }
 
 /** Text views: measured labels, inline runs and rasterized text. */

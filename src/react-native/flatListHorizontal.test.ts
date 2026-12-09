@@ -114,6 +114,26 @@ function fixture(count = 1001) {
 }
 afterEach(() => vi.useRealTimers());
 
+it("lays out a declared horizontal cell without an extra native group", async () => {
+  const f = fixture(8);
+  try {
+    await f.render({ getItemLayout: f.layout });
+    const first = f.items().find((item) => item.fields.id === "horizontal-0")!;
+    const second = f.items().find((item) => item.fields.id === "horizontal-1")!;
+    expect(f.rect("horizontal-0")).toMatchObject({ x: 0, y: 0, width: 20 });
+    expect(f.rect("horizontal-1")).toMatchObject({ x: 20, y: 0, width: 30 });
+    if (process.env.RNR_TEST_ENGINE === "direct") {
+      expect(second.parent).toBe(first.parent);
+      expect(second.fields.translation).toEqual([20, 0]);
+    } else {
+      expect(second.parent?.parent).toBe(first.parent?.parent);
+      expect(second.fields.translation).toEqual([0, 0]);
+    }
+  } finally {
+    f.dispose();
+  }
+});
+
 it("lays out variable-width horizontal items along the committed x axis", async () => {
   const f = fixture(10001);
   try {

@@ -401,8 +401,11 @@ export class DirectScene {
     if (!node.flags) this.dirty.push(node);
     const newFields = flags & FIELDS && !(node.flags & FIELDS);
     node.flags |= flags;
+    if (node.layoutOnly && node.parent && flags & ORDER) this.mark(node.parent, ORDER);
     if (newFields) {
       this.fieldNodes.push(node);
+      if (node.layoutOnly)
+        for (const child of node.children) if (child.kind === "element") this.mark(child, FIELDS);
       if (node.scaledLabelClips)
         for (const label of node.scaledLabelClips)
           if (!(label.flags & FIELDS)) this.mark(label, FIELDS);
@@ -675,6 +678,7 @@ export class DirectScene {
       }
       return;
     }
+    const nativeParent = parent.layoutOnly ? parent.parent : parent;
     const owner = parent.layout ? parent : parent.layoutOwner!;
     const newOwner = node.layoutOwner !== owner;
     if (newOwner) {
@@ -682,8 +686,8 @@ export class DirectScene {
       node.layoutOwner = owner;
     }
     if (node.attached) {
-      if (newOwner || node.nativeParent !== parent) {
-        if (node.nativeParent && node.nativeParent !== parent) {
+      if (newOwner || node.nativeParent !== nativeParent) {
+        if (node.nativeParent && node.nativeParent !== nativeParent) {
           reparentMasks(node);
           if (node.displayTextNodes) reparentDisplayText(node);
         }
@@ -752,19 +756,33 @@ export class DirectScene {
       this.layoutOrders.push(owner);
     }
   }
-  private prepareNativeOrder(parent: Element) {
-    const wanted: Element[] = [];
+  private prepareNativeOrder(parent: Element): Element[] {
+    const children: Element[] = [];
     let stacked = false;
     for (const child of parent.children) {
       if (child.kind !== "element" || !child.rect) continue;
-      wanted.push(child);
+      children.push(child);
       if (child.props.layout?.style?.zIndex) stacked = true;
     }
     if (stacked)
-      wanted.sort(
+      children.sort(
         (a, b) =>
           Number(a.props.layout?.style?.zIndex ?? 0) - Number(b.props.layout?.style?.zIndex ?? 0),
       );
+    if (parent.layoutOnly) return children;
+    let flattened: Element[] | undefined;
+    // Keep the order within each cell before expanding it into its scroll
+    // parent, so a child's zIndex still applies only within that cell.
+    for (let index = 0; index < children.length; index++) {
+      const child = children[index];
+      if (!child.layoutOnly) flattened?.push(child);
+      else {
+        child.nativeParent = parent;
+        flattened ??= children.slice(0, index);
+        for (const content of this.prepareNativeOrder(child)) flattened.push(content);
+      }
+    }
+    const wanted = flattened ?? children;
     let maxIndex = Infinity;
     for (let i = wanted.length - 1; i >= 0; i--) {
       const node = wanted[i];
@@ -773,6 +791,7 @@ export class DirectScene {
       else maxIndex = node.nativeIndex;
     }
     parent.pendingOrder = wanted;
+    return wanted;
   }
   private orderLayout(owner: Element) {
     let index = 0;
@@ -815,8 +834,11 @@ export class DirectScene {
     if (node.maskPath) unregisterMask(node);
     if (node.displayTextPath) forgetDisplayText(node);
     node.attached = false;
-    for (const child of node.children)
-      if (child.kind === "element" && child.attached) this.detach(child);
+    for (const child of node.children) {
+      if (child.kind !== "element" || !child.attached) continue;
+      if (node.layoutOnly && child.ref && child.nativeParent?.attached) this.removed.push(child);
+      this.detach(child);
+    }
     if (node.layout) {
       this.layout.destroy(node.layout);
       node.layout = undefined;
@@ -969,7 +991,7 @@ export class DirectScene {
       if (!node.layout && node.layoutOwner?.rect)
         node.rect = paintRect(node, node.layoutOwner.rect);
       if (!node.rect) continue;
-      if (!node.ref && node.parent) {
+      if (!node.ref && node.parent && !node.layoutOnly) {
         this.mark(node.parent, ORDER);
         this.creating.push(node);
         if (node.type === "maskGroup" && node.props.layout?.composedMask)
@@ -984,7 +1006,8 @@ export class DirectScene {
     // in its usual insertion order.
     if (creatingComposedMask) this.dirty.reverse();
     for (const parent of this.dirty)
-      if (parent.attached && parent.flags & ORDER) this.prepareNativeOrder(parent);
+      if (parent.attached && !parent.layoutOnly && parent.flags & ORDER)
+        this.prepareNativeOrder(parent);
     if (creatingComposedMask) this.dirty.reverse();
     this.writes += this.stopping?.length ?? 0;
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
@@ -1055,7 +1078,15 @@ export class DirectScene {
         node.compact.allocate(node, node.props.layout.compactPaint);
     }
     for (const node of this.dirty) {
-      if (!node.attached || node === this.root || !node.ref) continue;
+      if (!node.attached || node === this.root) continue;
+      if (node.layoutOnly) {
+        for (const { key, value, remove } of node.pendingFields ?? []) {
+          if (remove) delete node.applied[key];
+          else node.applied[key] = value;
+        }
+        continue;
+      }
+      if (!node.ref) continue;
       if (node.lines) node.lines.issue(node);
       if (node.props.events !== node.lastEvents) syncEvents(node);
       if (node.compact && node.props.layout?.compactPaint)
@@ -1079,7 +1110,9 @@ export class DirectScene {
             (change.key === "rnrBitmap" || change.key === "maskUri")
           ) {
             if (!issueHeldBitmap(node, node.bitmap, change.key, value)) continue;
-          } else this.port.set(node.ref, change.key, value);
+          } else this.port.set(node.ref, change.key, change.nativeTranslation ?? value);
+          if (change.nativeTranslation || (node.nativeTranslation && change.key === "translation"))
+            node.nativeTranslation = change.nativeTranslation;
           if (change.key === "font") this.fonts.own(node, node.wantedFont);
           if (change.remove) delete node.applied[change.key];
           else node.applied[change.key] = value;

@@ -57,7 +57,11 @@ import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphi
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
-import type { FocusScrollSource, NativeViewLayout } from "./nativeLayout";
+import {
+  layoutOnlyCollectionCell,
+  type FocusScrollSource,
+  type NativeViewLayout,
+} from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 import {
   registerAutomaticPresentation,
@@ -424,6 +428,16 @@ export const ScrollViewLayer = forwardRef<
   const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
   const overflow = element.style.overflow;
   const clips = overflow === "hidden" || overflow === "scroll";
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    layoutOnlyCollectionCell in element.style
+  )
+    return createElement(
+      "group",
+      { fields: element.fields, layout: { ...element.layout, layoutOnlyCell: true } },
+      props.children,
+    );
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
