@@ -7,6 +7,12 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const warnings = developmentWarnings();
 
+function imagePoster(scene: RecordingSceneGraph) {
+  const posters = [...scene.nodes.values()].filter((node) => node.type === "poster");
+  expect(posters).toHaveLength(1);
+  return posters[0];
+}
+
 it("delivers display and completion despite rejecting or throwing Image observers", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
@@ -35,7 +41,7 @@ it("delivers display and completion despite rejecting or throwing Image observer
         onLoadEnd: () => calls.push("end"),
       }),
     );
-  const poster = () => [...scene.nodes.values()].find((node) => node.type === "poster")!;
+  const poster = () => imagePoster(scene);
   try {
     render("pkg:/first.png");
     const first = poster();
@@ -73,9 +79,11 @@ describe("native Poster image lifecycle", () => {
           style: { width: 20, height: 20 },
         }),
       );
-      expect([...scene.nodes.values()].find((node) => node.type === "poster")?.fields.uri).toBe(
-        packaged,
-      );
+      const poster = imagePoster(scene);
+      expect(poster.fields).toMatchObject({ uri: packaged, width: 20, height: 20 });
+      const direct = process.env.RNR_TEST_ENGINE === "direct";
+      expect(poster.parent).toBe(direct ? scene.root : scene.root.children[0]);
+      expect(scene.nodes.size).toBe(direct ? 2 : 3);
       expect(() => registerPackagedImage(original, "file:/outside.png")).toThrow(/registration/);
     } finally {
       root.unmount();
@@ -109,7 +117,7 @@ describe("native Poster image lifecycle", () => {
         }),
       );
     render("https://example.invalid/one.jpg");
-    const first = scene.root.children[0].children[0];
+    const first = imagePoster(scene);
     expect(first.fields).toMatchObject({
       uri: "https://example.invalid/one.jpg",
       width: 300,
@@ -138,7 +146,7 @@ describe("native Poster image lifecycle", () => {
     scene.emit(first, "loadStatus", "ready");
     expect(events).toHaveLength(2);
     render("https://example.invalid/two.jpg");
-    const second = scene.root.children[0].children[0];
+    const second = imagePoster(scene);
     expect(second.id).not.toBe(first.id);
     scene.emit(first, "loadStatus", "failed");
     expect(events).toHaveLength(2);
@@ -184,16 +192,16 @@ describe("native Poster image lifecycle", () => {
     };
     try {
       render(firstSource, 1);
-      const first = scene.root.children[0].children[0];
+      const first = imagePoster(scene);
       scene.emit(first, "loadStatus", "loading");
       scene.emit(first, "bitmapWidth", 1920);
       render(firstSource, 2);
-      expect(scene.root.children[0].children[0]).toBe(first);
+      expect(imagePoster(scene)).toBe(first);
       scene.emit(first, "loadStatus", "loading");
       scene.emit(first, "loadStatus", "ready");
       scene.emit(first, "bitmapHeight", 1080);
       expect(events).toEqual(["start 1", "load 2"]);
-      const next = scene.root.children[0].children[0];
+      const next = imagePoster(scene);
       expect(next).not.toBe(first);
       scene.emit(next, "bitmapWidth", 640);
       scene.emit(next, "bitmapHeight", 480);
@@ -242,10 +250,10 @@ describe("native Poster image lifecycle", () => {
     try {
       root.render(createElement(Screen));
       await root.whenCommitted();
-      const first = scene.root.children[0].children[0];
+      const first = imagePoster(scene);
       startTransition(replace);
       await reachedBarrier;
-      expect(scene.root.children[0].children[0]).toBe(first);
+      expect(imagePoster(scene)).toBe(first);
       scene.emit(first, "bitmapWidth", 640);
       scene.emit(first, "bitmapHeight", 480);
       scene.emit(first, "loadStatus", "ready");

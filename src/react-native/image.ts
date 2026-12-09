@@ -172,6 +172,7 @@ function imageError(message: string): ImageErrorEvent {
   return { error: message, nativeEvent: { error: message } };
 }
 const fittedImageLayout = Object.freeze({ ...plainImageLayout, limitImageDecode: true });
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 const modes = {
   cover: "scaleToZoom",
   contain: "scaleToFit",
@@ -349,25 +350,60 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
   useInsertionEffect(() => {
     committed.current = { props, session };
   }, [props, session]);
+  const paint = background(element.style, host.graphics);
+  const posterFields = source
+    ? {
+        // The field planner fills in the bounds before uri starts decoding.
+        ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
+        loadDisplayMode:
+          compactUI && fit === "none" ? "limitSize" : modes[fit as keyof typeof modes],
+        loadingBitmapUri: placeholder,
+        ...(tint != null && { blendColor: rokuColor(tint) }),
+        shaderCompatible: rounded,
+        uri: source,
+      }
+    : undefined;
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    posterFields &&
+    !paint.length &&
+    !rounded &&
+    ref == null &&
+    props.nativeID == null &&
+    props.testID == null &&
+    props.accessible == null &&
+    props.accessibilityRole == null &&
+    element.layout.accessibilityLabel == null &&
+    !element.layout.onLayout &&
+    !element.layout.focusable &&
+    !element.layout.focusEvents &&
+    !element.layout.focusTargets &&
+    typeof element.style.width === "number" &&
+    typeof element.style.height === "number" &&
+    element.style.transform == null &&
+    element.style.overflow == null &&
+    element.style.opacity == null
+  ) {
+    // A square image without separate paint can carry its Yoga box and
+    // placement on the Poster. The source key still owns the decode lifetime.
+    return createElement("poster", {
+      key: resourceKey,
+      fields: generatedSceneFields({ ...element.fields, ...posterFields }),
+      layout: limitDecode ? { ...element.layout, limitImageDecode: true } : element.layout,
+      events: session,
+    } satisfies SceneElementProps & { key: string });
+  }
   return createElement(
     "group",
     { fields: element.fields, layout: element.layout },
-    ...background(element.style, host.graphics),
-    source
+    ...paint,
+    posterFields
       ? createElement(
           "poster",
           {
             key: resourceKey,
-            fields: generatedSceneFields({
-              // The field planner fills in these bounds. Keep them before uri, which starts decoding.
-              ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
-              loadDisplayMode:
-                compactUI && fit === "none" ? "limitSize" : modes[fit as keyof typeof modes],
-              loadingBitmapUri: placeholder,
-              ...(tint != null && { blendColor: rokuColor(tint) }),
-              shaderCompatible: rounded,
-              uri: source,
-            }),
+            fields: generatedSceneFields(posterFields),
             layout: rounded
               ? { decoration: "surface", border, limitImageDecode: limitDecode }
               : limitDecode
