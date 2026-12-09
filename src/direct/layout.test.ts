@@ -110,6 +110,42 @@ function fixture() {
   return { engine, create, root, insert, remove, style, verify };
 }
 
+it("resets a nonfinite layout style to the same value as an absent style", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const meter = insert(
+      root,
+      create({ width: 45, height: 24, margin: 8, alignSelf: "flex-start" }),
+    );
+    engine.calculate();
+    expect(meter.node.rect?.width).toBe(45);
+    const invalidStyle = {
+      width: "NaN%",
+      height: 24,
+      alignSelf: "flex-start",
+      margin: 8,
+      marginLeft: NaN,
+      paddingTop: Infinity,
+      borderLeftWidth: NaN,
+      flexGrow: Infinity,
+      aspectRatio: NaN,
+      gap: NaN,
+      top: "Infinity%",
+    };
+    style(meter, invalidStyle);
+    verify("nonfinite values in a retained box");
+    const ignored = meter.node.rect;
+    style(meter, { height: 24, margin: 8, alignSelf: "flex-start" });
+    verify("the same values removed");
+    expect(meter.node.rect).toEqual(ignored);
+    style(meter, { width: 73, height: 24, margin: 8, alignSelf: "flex-start" });
+    verify("finite width after recovery");
+    expect(meter.node.rect?.width).toBe(73);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale) => {
   const direct = new DirectLayout(viewport, scale);
   const group = direct.create();
