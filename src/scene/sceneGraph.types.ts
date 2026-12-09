@@ -17,6 +17,13 @@ export type SceneFieldListener = (value: unknown) => void;
 
 export interface SceneGraphPort {
   readonly root: SceneNodeRef;
+  /** Rotate a placed Group on the render thread and return its cleanup. */
+  startSpinner?(
+    node: SceneNodeRef,
+    id: string,
+    durationSeconds: number,
+    center: readonly [number, number],
+  ): () => void;
   create(type: string): SceneNodeRef;
   /** A Label with an optional decoded bitmap in the same layout and focus box. */
   createBitmapLabel?(): SceneNodeRef;

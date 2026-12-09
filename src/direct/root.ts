@@ -11,6 +11,7 @@ import {
   type ScrollAlignment,
 } from "../react-native/root/scrollPlans";
 import { bindNativeEnvironment } from "../react-native/environment";
+import { findNodeHandle } from "../react-native/nativeViewHandle";
 import { NativeHostContext, type NativeHostContextValue } from "../react-native/nativeHostContext";
 import { dispatchNativeFocus } from "../react-native/focusEvents";
 import { labFocusReporter } from "../react-native/root/labFocus";
@@ -249,6 +250,21 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       return !lifetime.retired;
     },
     input: options.input,
+    startSpinner: port.startSpinner
+      ? (view, durationSeconds) => {
+          const tag = findNodeHandle(view);
+          const id = tag == null ? undefined : committed.placedTags.get(tag);
+          if (!id) return;
+          const placement = committed.get(id);
+          if (placement?.view !== view) return;
+          const target = placement?.handle.nativeRef;
+          if (target)
+            return port.startSpinner?.(target, id, durationSeconds, [
+              placement.local.width / 2,
+              placement.local.height / 2,
+            ]);
+        }
+      : undefined,
     viewInput: options.viewInput,
     viewport: options.viewport,
     uiResolution: options.uiResolution,

@@ -21,6 +21,7 @@ import {
   type NativePlacement,
 } from "./nativeHostContext";
 import { bindNativeEnvironment } from "./environment";
+import { findNodeHandle } from "./nativeViewHandle";
 import type { NativeRootOptions } from "./nativeRoot.types";
 import { dispatchNativeFocus } from "./focusEvents";
 import { createImageProbe, registerImageProbe } from "./imageProbe";
@@ -181,6 +182,21 @@ export function createNativeRoot(
       return !lifetime.retired;
     },
     input: options.input,
+    startSpinner: port.startSpinner
+      ? (view, durationSeconds) => {
+          const tag = findNodeHandle(view);
+          const id = tag == null ? undefined : committed.placedTags.get(tag);
+          if (!id) return;
+          const placement = committed.placements.get(id);
+          if (placement?.view !== view) return;
+          const target = placement?.handle.nativeRef;
+          if (target)
+            return port.startSpinner?.(target, id, durationSeconds, [
+              placement.local.width / 2,
+              placement.local.height / 2,
+            ]);
+        }
+      : undefined,
     viewInput: options.viewInput,
     svgAtlas: options.svgAtlas,
     graphics: options.graphics,

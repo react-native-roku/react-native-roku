@@ -246,6 +246,42 @@ export class SdkSceneGraph implements SceneGraphPort {
     if (node.type !== "audio") throw new RokuHostError("C31_AUDIO_SEEK", "Expected an Audio node");
     this.set(node, this.audioComponent ? "rnrPausedSeek" : "seek", seconds);
   }
+  startSpinner(
+    node: SceneNodeRef,
+    id: string,
+    durationSeconds: number,
+    center: readonly [number, number],
+  ): () => void {
+    const parent = this.native(node);
+    let animation!: DomNode;
+    this.batch(() => {
+      animation = tmTransaction.createElement("animation");
+      const rotation = tmTransaction.createElement("floatFieldInterpolator");
+      tmTransaction.setProperty(parent, "scaleRotateCenter", [...center]);
+      tmTransaction.setProperty(animation, "duration", durationSeconds);
+      tmTransaction.setProperty(animation, "repeat", true);
+      tmTransaction.setProperty(animation, "easeFunction", "linear");
+      tmTransaction.setProperty(rotation, "key", [0, 1]);
+      tmTransaction.setProperty(rotation, "keyValue", [0, -2 * Math.PI]);
+      tmTransaction.setProperty(rotation, "fieldToInterp", `${id}.rotation`);
+      tmTransaction.insertNode(animation, rotation);
+      try {
+        tmTransaction.insertNode(parent, animation);
+        tmTransaction.setProperty(animation, "control", "start");
+      } catch (error) {
+        if (animation.parent === parent) tmTransaction.removeNode(parent, animation);
+        throw error;
+      }
+    });
+    return () => {
+      if (!this.refs.has(parent) || animation.parent !== parent) return;
+      this.batch(() => {
+        tmTransaction.setProperty(animation, "control", "stop");
+        tmTransaction.removeNode(parent, animation);
+        tmTransaction.setProperty(parent, "rotation", 0);
+      });
+    };
+  }
   insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void {
     const nativeParent = this.native(parent),
       nativeChild = this.native(child),
