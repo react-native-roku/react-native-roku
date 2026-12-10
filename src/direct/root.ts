@@ -403,8 +403,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       cleanup.add(input.bindNavigation(focus.navigate));
       cleanup.add(
         input.subscribeActivity((kind) => {
-          if (kind === "key") focus.cancelPrefetch();
-          else if (kind === "settled") focus.inputSettled();
+          if (kind === "key") {
+            scene.foregroundDefaultPending = false;
+            focus.cancelPrefetch();
+          } else if (kind === "settled") focus.inputSettled();
           else {
             focus.focusObserved();
             lab?.();

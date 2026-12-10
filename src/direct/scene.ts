@@ -1358,6 +1358,10 @@ export class DirectScene {
     if (creatingComposedMask) this.dirty.reverse();
     this.writes += this.stopping?.length ?? 0;
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
+    if (reactCommit && this.creating.length && this.foregroundDefaultPending) {
+      this.foregroundDefaultPending = false;
+      RNR_PERF: this.trace("foreground-data-committed");
+    }
     if (reactCommit && this.retiring.length && this.creating.length) {
       const oldFocus = this.options.input?.lastFocusedID;
       if (oldFocus) {

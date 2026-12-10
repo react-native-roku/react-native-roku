@@ -107,12 +107,11 @@ function lowerFactory(source, filename, { capabilities, unusedExports }) {
         "    if (0 !== pendingSyncLanes) return pendingSyncLanes;",
     )
     .replace("          0 === (lanes & 127) &&", "          0 === (lanes & 95) &&")
-    // A focus replacement gets one ordinary data render before timers for
-    // later data can join the first foreground frame.
+    // A focus replacement keeps the first new content in an ordinary render
+    // before timers for later data can join the first foreground frame.
     .replace(
       "    var shouldTimeSlice =\n        (!forceSync &&",
       "    var firstForeground = 0 !== (lanes & 32) && root$jscomp$0.containerInfo.foregroundDefaultPending;\n" +
-        "    if (firstForeground) root$jscomp$0.containerInfo.foregroundDefaultPending = false;\n" +
         "    var shouldTimeSlice =\n        (!forceSync && !firstForeground &&",
     )
     // Keep the yield check in the existing render frame. The stock work loop

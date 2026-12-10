@@ -1,6 +1,6 @@
 # Commit first foreground data before later rows
 
-On the Ultra, profile entry in the covered Home candidate grew from an 87-visit first-row batch to a 172-visit batch before focus. The Stick had a 500 ms paired profile-entry regression, enough to erase most of the first-Open gain. Give the first ordinary data render after a native focus replacement one continuous renderer turn. Leave the ordinary interruptible behavior in place for subsequent data and preserve the discrete key separation.
+On the Ultra, profile entry in the covered Home candidate grew from an 87-visit first-row batch to a 172-visit batch before focus. The Stick had a 500 ms paired profile-entry regression, enough to erase most of the first-Open gain. Give the first ordinary data render after a native focus replacement one continuous renderer turn. Keep the reservation through paint-only commits until new native content is committed or a new remote event starts. Leave the ordinary interruptible behavior in place for subsequent data and preserve the discrete key separation.
 
 Check the unchanged Reference at 1080p and 720p with a simulated per-card work cost. The first profile-focus batch must visit no more nodes than the checked control, with eight first-row cards and zero later cards at focus. Guard the pending and completed Back and Right paths and verify their settled scenes. The production reconciler test must cover a later timer arriving during the first render and retain the existing tests for input starting before and during background rendering.
 

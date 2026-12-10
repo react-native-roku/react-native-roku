@@ -196,7 +196,7 @@ export async function exercise(nextTurn, interrupt) {
   }
 }
 
-export async function foreground(nextTurn) {
+export async function foreground(nextTurn, paintBeforeData = false) {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const root = createNativeRoot(scene, {
@@ -205,7 +205,7 @@ export async function foreground(nextTurn) {
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
   });
   const events = [];
-  let firstWave, secondWave, nextWave;
+  let paintShell, firstWave, secondWave, nextWave;
   function Card({ index }) {
     if (index === 0 && !nextWave) {
       nextWave = nextTurn().then(() => {
@@ -227,13 +227,16 @@ export async function foreground(nextTurn) {
   }
   function App() {
     const [picked, setPicked] = useState(false);
+    const [paint, setPaint] = useState(false);
     const [first, setFirst] = useState(false);
     const [second, setSecond] = useState(false);
+    paintShell = setPaint;
     firstWave = setFirst;
     secondWave = setSecond;
+    useLayoutEffect(() => { if (paint) events.push("shell-paint"); }, [paint]);
     return picked
       ? createElement(View, {},
-        createElement(Pressable, { nativeID: "navigation", onPress() {} }),
+        createElement(Pressable, { nativeID: "navigation", style: { opacity: paint ? 0.75 : 1 }, onPress() {} }),
         first ? createElement(FirstRow) : null,
         second ? createElement(SecondRow) : null,
       )
@@ -247,6 +250,10 @@ export async function foreground(nextTurn) {
     input.dispatch({ key: "select", phase: "down" });
     input.dispatch({ key: "select", phase: "up" });
     await root.whenCommitted();
+    if (paintBeforeData) {
+      paintShell(true);
+      for (let turn = 0; turn < 40 && !events.includes("shell-paint"); turn++) await nextTurn();
+    }
     firstWave(true);
     for (let turn = 0; turn < 100 && !events.includes("second-row"); turn++) await nextTurn();
     return events;
@@ -277,6 +284,16 @@ async function runPressPriorityFixture(t, interrupt) {
 test("a newly presented foreground commits its first data before a later timer joins it", async (t) => {
   const { foreground } = await loadPressPriorityFixture(t);
   assert.deepEqual(await foreground(nextTurn), ["first-row", "second-wave", "second-row"]);
+});
+
+test("foreground paint can commit before the first visible data is ready", async (t) => {
+  const { foreground } = await loadPressPriorityFixture(t);
+  assert.deepEqual(await foreground(nextTurn, true), [
+    "shell-paint",
+    "first-row",
+    "second-wave",
+    "second-row",
+  ]);
 });
 
 test("an input commits its detail before pending default rows", async (t) => {
