@@ -3,6 +3,10 @@ import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 
+// The replay counts Direct layout and commit work, regardless of the default
+// renderer selected for other tests in the same Vitest invocation.
+vi.mock("../react-native/nativeRootEngine", () => vi.importActual("../direct/index"));
+
 // Counts every component function React calls. Both entry points that make
 // elements (createElement and the automatic JSX runtime) pass their component
 // types through one wrapper, so the renderer's own components (Pressable, View,
@@ -247,55 +251,52 @@ async function replay(keys: readonly string[]) {
   }
 }
 
-// The replay reads the Direct engine's own counters.
-const direct = process.env.RNR_TEST_ENGINE === "direct";
+// The replay verifies focus in either configuration. The render and layout
+// ceilings are for the production Direct configuration.
+const directCounters = process.env.RNR_TEST_ENGINE === "direct";
 
-it.skipIf(!direct)(
-  "moves along a Home row by rendering only what focus changed and laying nothing out",
-  async () => {
-    const { costs, focused } = await replay(["right", "right", "right", "left"]);
-    if (process.env.RNR_ROW_COST_REPORT)
-      writeFileSync(process.env.RNR_ROW_COST_REPORT, JSON.stringify(costs, null, 1));
-    expect(focused).toBe("card:0:2");
-    for (const [index, cost] of costs.entries()) {
-      const key = `key ${index + 1} ${JSON.stringify(cost.renders)}`;
-      // The two cards whose focus changed render, along with the screen that
-      // owns the hero and the hero itself. Memoized rows, cards and the rail do not.
-      expect(cost.renders.RokuPressable, key).toBe(2);
-      expect(cost.renders.Home, key).toBe(1);
-      expect(cost.renders.Hero, key).toBe(1);
-      for (const skipped of ["Card", "Row", "NavRail", "NavItem", "ProfilePicker", "Detail"])
-        expect(cost.renders[skipped] ?? 0, `${skipped} ${key}`).toBe(0);
-      expect(cost.componentRenders, key).toBeLessThanOrEqual(36);
-      // One commit, writing the hero, the two cards and the replaced artwork.
-      expect(cost.commits, key).toBe(1);
-      expect(cost.sceneVisits, key).toBeLessThanOrEqual(11);
-      expect(cost.nodeCreates, key).toBeLessThanOrEqual(1);
-      expect(cost.fieldWrites, key).toBeLessThanOrEqual(43);
-      expect(cost.focusTables, key).toBeLessThanOrEqual(1);
-      // Focus paint, new hero text of the same size and a swapped image change
-      // no box, so Yoga has nothing to solve and nothing is read back.
-      expect(cost.yogaCalculations, key).toBe(0);
-      expect(cost.layoutVisits, key).toBe(0);
-      expect(cost.textMeasures, key).toBe(0);
-    }
-  },
-);
+it("moves along a Home row by rendering only what focus changed and laying nothing out", async () => {
+  const { costs, focused } = await replay(["right", "right", "right", "left"]);
+  expect(focused).toBe("card:0:2");
+  if (!directCounters) return;
+  if (process.env.RNR_ROW_COST_REPORT)
+    writeFileSync(process.env.RNR_ROW_COST_REPORT, JSON.stringify(costs, null, 1));
+  for (const [index, cost] of costs.entries()) {
+    const key = `key ${index + 1} ${JSON.stringify(cost.renders)}`;
+    // The two cards whose focus changed render, along with the screen that
+    // owns the hero and the hero itself. Memoized rows, cards and the rail do not.
+    expect(cost.renders.RokuPressable, key).toBe(2);
+    expect(cost.renders.Home, key).toBe(1);
+    expect(cost.renders.Hero, key).toBe(1);
+    for (const skipped of ["Card", "Row", "NavRail", "NavItem", "ProfilePicker", "Detail"])
+      expect(cost.renders[skipped] ?? 0, `${skipped} ${key}`).toBe(0);
+    expect(cost.componentRenders, key).toBeLessThanOrEqual(36);
+    // One commit, writing the hero, the two cards and the replaced artwork.
+    expect(cost.commits, key).toBe(1);
+    expect(cost.sceneVisits, key).toBeLessThanOrEqual(11);
+    expect(cost.nodeCreates, key).toBeLessThanOrEqual(1);
+    expect(cost.fieldWrites, key).toBeLessThanOrEqual(43);
+    expect(cost.focusTables, key).toBeLessThanOrEqual(1);
+    // Focus paint, new hero text of the same size and a swapped image change
+    // no box, so Yoga has nothing to solve and nothing is read back.
+    expect(cost.yogaCalculations, key).toBe(0);
+    expect(cost.layoutVisits, key).toBe(0);
+    expect(cost.textMeasures, key).toBe(0);
+  }
+});
 
-it.skipIf(!direct)(
-  "solves only the hero title's own box when a long title wraps onto a second line",
-  async () => {
-    const { costs, focused } = await replay(["right", "right", "right", "right", "right", "left"]);
-    expect(focused).toBe("card:0:4");
-    // Card 4 has the long title that wraps. Moving onto or off it resizes the
-    // hero title inside its fixed box, and nothing else.
-    for (const [index, cost] of costs.entries()) {
-      const key = `key ${index + 1} ${JSON.stringify(cost.renders)}`;
-      expect(cost.commits, key).toBe(1);
-      expect(cost.yogaCalculations, key).toBeLessThanOrEqual(index >= 3 ? 1 : 0);
-      expect(cost.layoutVisits, key).toBeLessThanOrEqual(15);
-      expect(cost.textMeasures, key).toBeLessThanOrEqual(1);
-    }
-    expect(costs.map(({ yogaCalculations }) => yogaCalculations)).toEqual([0, 0, 0, 1, 1, 1]);
-  },
-);
+it("solves only the hero title's own box when a long title wraps onto a second line", async () => {
+  const { costs, focused } = await replay(["right", "right", "right", "right", "right", "left"]);
+  expect(focused).toBe("card:0:4");
+  if (!directCounters) return;
+  // Card 4 has the long title that wraps. Moving onto or off it resizes the
+  // hero title inside its fixed box, and nothing else.
+  for (const [index, cost] of costs.entries()) {
+    const key = `key ${index + 1} ${JSON.stringify(cost.renders)}`;
+    expect(cost.commits, key).toBe(1);
+    expect(cost.yogaCalculations, key).toBeLessThanOrEqual(index >= 3 ? 1 : 0);
+    expect(cost.layoutVisits, key).toBeLessThanOrEqual(15);
+    expect(cost.textMeasures, key).toBeLessThanOrEqual(1);
+  }
+  expect(costs.map(({ yogaCalculations }) => yogaCalculations)).toEqual([0, 0, 0, 1, 1, 1]);
+});
