@@ -1,0 +1,24 @@
+{
+  "name": "react-native-roku-async-storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Roku native module for @react-native-async-storage/async-storage, for apps built with react-native-roku.",
+  "files": [
+    "roku",
+    "!roku/*.test.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test roku/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "react-native-roku": "*"
+  },
+  "react-native-roku": {
+    "for": "@react-native-async-storage/async-storage",
+    "nativeModules": {
+      "RNCAsyncStorage": "./roku/RNCAsyncStorage.ts"
+    }
+  }
+}
