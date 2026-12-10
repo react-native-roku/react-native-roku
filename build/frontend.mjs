@@ -1,5 +1,6 @@
 import { basename, dirname, resolve } from "node:path";
 import { realpathSync, rmSync } from "node:fs";
+import { directReconcilerPlugin } from "./directReconciler.mjs";
 import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 export { buildRokuMetroModules } from "./metroFrontend.mjs";
 export { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
@@ -48,7 +49,7 @@ export async function buildRokuReactModules(
     ...(configuration.define?.__RNR_PERF_TRACE__ === "false" && {
       dropLabels: [...(configuration.dropLabels ?? []), "RNR_PERF"],
     }),
-    plugins: [nativeRootEnginePlugin, ...(configuration.plugins ?? [])],
+    plugins: [nativeRootEnginePlugin, directReconcilerPlugin, ...(configuration.plugins ?? [])],
   };
   if (inlineRequires) {
     const { inlineRequirePlugins } = await import("./inlineRequires.mjs");
