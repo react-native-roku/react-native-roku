@@ -430,13 +430,26 @@ it.each([false, true])(
       port.operations.length = 0;
       root.render(screen(false, revised));
       expect(host.fields.visible).toBe(true);
+      expect(host.children[0]).toBe(original);
+      expect(host.children[1]).toBe(firstPrepared);
+      expect(port.operations.some(({ operation }) => operation === "create")).toBe(false);
+      if (earlyReveal) {
+        expect(host.children.length).toBeLessThan(ids.length);
+        const visible = [item("original", "green"), ...revised.slice(1)];
+        root.render(screen(false, visible));
+        expect(original.fields.color).toBe("green");
+        expect(host.children.length).toBeLessThan(ids.length);
+      }
+      port.operations.length = 0;
+      await vi.advanceTimersByTimeAsync(16);
+      const nextCreates = port.operations.filter(({ operation }) => operation === "create").length;
+      expect(nextCreates).toBeLessThanOrEqual(24);
+      if (earlyReveal) expect(nextCreates).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(500);
+      if (!earlyReveal) expect(port.operations).toEqual([]);
       expect(host.children.map((node) => node.fields.id)).toEqual(ids);
       expect(host.children[0]).toBe(original);
       expect(host.children[1]).toBe(firstPrepared);
-      expect(port.operations.some(({ operation }) => operation === "create")).toBe(earlyReveal);
-      port.operations.length = 0;
-      await vi.advanceTimersByTimeAsync(500);
-      expect(port.operations).toEqual([]);
     } finally {
       root.unmount();
       vi.useRealTimers();

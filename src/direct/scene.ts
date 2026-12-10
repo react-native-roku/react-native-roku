@@ -77,6 +77,8 @@ interface CoveredWork {
   y: number;
   pending: boolean;
   ready?: boolean;
+  running?: boolean;
+  revealing?: boolean;
   layouts?: Map<Element, LayoutRect>;
 }
 
@@ -287,6 +289,7 @@ export class DirectScene {
     y: number;
     budget: number;
     attachments: number;
+    revealing?: boolean;
   };
 
   boundary(node?: Element): Element | undefined {
@@ -371,15 +374,34 @@ export class DirectScene {
   }
   private prepareCoveredWork(screen: Element, work: CoveredWork) {
     work.pending = false;
-    const layout = screen.layout;
-    // A cover that changes its own size still needs the real parent constraints
-    // at reveal. Leave its work parked with the ordinary cover semantics.
-    if (!screen.covered || !layout?.hidden || !layout.fixedSize || this.boundary(screen.parent))
-      return;
-    const style = screen.props.layout?.style;
-    if (style?.width !== layout.style.width || style?.height !== layout.style.height) return;
-    this.preparingCover = { screen, x: work.x, y: work.y, budget: 24, attachments: 24 };
+    work.running = true;
     try {
+      const layout = screen.layout;
+      // A resized or nested cover needs its parent's ordinary constraints.
+      const style = screen.props.layout?.style;
+      if (
+        !layout?.fixedSize ||
+        (!work.revealing && (!screen.covered || !layout.hidden)) ||
+        this.boundary(screen.parent) ||
+        style?.width !== layout.style.width ||
+        style?.height !== layout.style.height
+      ) {
+        if (work.revealing) {
+          this.coveredWork?.delete(screen);
+          this.resume(screen);
+          this.flush();
+        }
+        return;
+      }
+      this.preparingCover = {
+        screen,
+        x: work.x,
+        y: work.y,
+        budget: 24,
+        attachments: 24,
+        revealing: work.revealing,
+      };
+      RNR_PERF: this.trace(work.revealing ? "reveal-prepare-start" : "cover-prepare-start");
       for (const node of screen.heldRemovals ?? []) {
         if (node.children.length || node.parent || !node.attached) continue;
         screen.heldRemovals!.delete(node);
@@ -391,7 +413,7 @@ export class DirectScene {
           work.pending = true;
           break;
         }
-        const flags = node === screen ? node.heldFlags & ORDER : node.heldFlags;
+        const flags = node === screen && !work.revealing ? node.heldFlags & ORDER : node.heldFlags;
         if (!flags) continue;
         node.heldFlags &= ~flags;
         if (!node.heldFlags) {
@@ -409,9 +431,9 @@ export class DirectScene {
           if (wakeups) for (const wake of wakeups) wake();
         }
       }
-      if (screen.covered) {
+      if (screen.covered || work.revealing) {
         for (const node of screen.heldNodes ?? []) {
-          if (node !== screen || node.heldFlags & ORDER) {
+          if (work.revealing || node !== screen || node.heldFlags & ORDER) {
             work.pending = true;
             break;
           }
@@ -424,13 +446,21 @@ export class DirectScene {
             }
           }
       }
+      RNR_PERF: this.trace(work.pending ? "cover-prepare-pending" : "cover-prepare-done");
+      if (work.revealing && !work.pending) this.coveredWork?.delete(screen);
     } catch (cause) {
       work.pending = false;
       work.ready = false;
+      if (work.revealing) {
+        this.preparingCover = undefined;
+        this.coveredWork?.delete(screen);
+        this.resume(screen);
+      }
       const error = cause instanceof Error ? cause : new Error(String(cause));
       if (this.options.onError?.(error, "recoverable") !== true)
         warnOnce("cover-preparation", "C03_COVER_PREPARATION", error.message);
     } finally {
+      work.running = false;
       this.preparingCover = undefined;
     }
   }
@@ -500,17 +530,44 @@ export class DirectScene {
     this.coverEpoch++;
     if (covered && node.ref) this.coverChanged = true;
     node.covering = covered;
+    const work = this.coveredWork?.get(node);
     if (covered) {
       node.lastVisibleRect = node.rect;
       if (!this.raw && node.ref && node.layout?.fixedSize) {
         const { absoluteX: x, absoluteY: y } = node.layout;
-        (this.coveredWork ??= new Map()).set(node, { x, y, pending: false });
+        if (work?.revealing) {
+          Object.assign(work, { x, y, revealing: false });
+        } else (this.coveredWork ??= new Map()).set(node, { x, y, pending: false });
       }
     } else {
-      const layouts = this.coveredWork?.get(node)?.layouts;
+      const layouts = work?.layouts;
       if (layouts) {
         const reveal = (this.revealedLayouts ??= []);
         for (const layout of layouts.keys()) reveal.push(layout);
+      }
+      const style = node.props.layout?.style;
+      if (
+        (work?.pending || work?.running) &&
+        node.ref &&
+        node.layout?.fixedSize &&
+        style?.width === node.layout.style.width &&
+        style?.height === node.layout.style.height &&
+        !this.boundary(node.parent) &&
+        !node.heldRemovals?.size
+      ) {
+        // The focus target and the already prepared children keep their native
+        // handles. The unfinished structural work retains its timer budget.
+        work.revealing = true;
+        work.layouts = undefined;
+        const flags = node.heldFlags & ~ORDER;
+        node.heldFlags &= ORDER;
+        if (!node.heldFlags) {
+          node.heldBy = undefined;
+          node.heldNodes?.delete(node);
+        }
+        this.mark(node, flags);
+        this.scheduleCoveredWork();
+        return;
       }
       this.coveredWork?.delete(node);
       if (!this.coveredWork?.size && (this.coveredTimer !== undefined || this.resumeCoveredOnInput))
@@ -568,6 +625,27 @@ export class DirectScene {
   }
   mark(node: Element, flags: number) {
     if (!node.attached || (node.flags & flags) === flags) return;
+    const preparation = this.preparingCover;
+    if (preparation?.revealing) {
+      let owner: Element | undefined = node;
+      while (owner && owner !== preparation.screen) owner = owner.parent;
+      if (owner && !node.flags) {
+        if (!preparation.budget) {
+          this.hold(node, owner, flags);
+          return;
+        }
+        preparation.budget--;
+      }
+    } else if (node.heldBy && this.coveredWork?.get(node.heldBy)?.revealing) {
+      // Ordinary visible commits can update prepared handles. An unfinished
+      // node or order still belongs to the bounded continuation.
+      const held = node.ref || node.layoutOnly ? flags & node.heldFlags & ORDER : flags;
+      if (held) {
+        this.hold(node, node.heldBy, held);
+        flags &= ~held;
+        if (!flags) return;
+      }
+    }
     if (
       this.coveredScreens &&
       node !== this.root &&
@@ -634,11 +712,12 @@ export class DirectScene {
   }
   insert(parent: Element, child: Child, before?: Child) {
     if (child === before) return;
+    const heldBy = child.kind === "element" ? child.heldBy : undefined;
+    const revealOwner = heldBy && this.coveredWork?.get(heldBy)?.revealing ? heldBy : undefined;
     const oldScreen =
-      this.coveredScreens &&
       child.kind === "element" &&
       child.attached &&
-      this.boundary(child.nativeParent);
+      (revealOwner || (this.coveredScreens && this.boundary(child.nativeParent)));
     const movedScroll = child.kind === "element" && child.scrollLayers && child.parent !== parent;
     if (child.parent) this.remove(child.parent, child);
     const at = before ? parent.children.indexOf(before) : -1;
@@ -656,17 +735,21 @@ export class DirectScene {
     if (child.kind === "element" && child.attached) {
       (this.crossing ??= new Set()).add(child);
       if (this.coveredScreens) this.coverEpoch++;
-      if (oldScreen && oldScreen !== this.boundary(parent)) {
-        this.resumeMoved(child, oldScreen);
-        if (oldScreen.heldRemovals)
-          for (const removed of oldScreen.heldRemovals) {
-            for (let at = removed.nativeParent; at; at = at.nativeParent)
-              if (at === child) {
-                this.removed.push(removed);
-                oldScreen.heldRemovals.delete(removed);
-                break;
-              }
-          }
+      if (oldScreen) {
+        let owner: Element | undefined = revealOwner ? parent : this.boundary(parent);
+        if (revealOwner) while (owner && owner !== revealOwner) owner = owner.parent;
+        if (oldScreen !== owner) {
+          this.resumeMoved(child, oldScreen);
+          if (oldScreen.heldRemovals)
+            for (const removed of oldScreen.heldRemovals) {
+              for (let at = removed.nativeParent; at; at = at.nativeParent)
+                if (at === child) {
+                  this.removed.push(removed);
+                  oldScreen.heldRemovals.delete(removed);
+                  break;
+                }
+            }
+        }
       }
     }
     if (parent.labelView || !parent.attached) this.ownerOfText(parent);
@@ -956,6 +1039,14 @@ export class DirectScene {
           );
       } else {
         const preparation = this.preparingCover;
+        if (
+          !preparation &&
+          !child.attached &&
+          parent.heldFlags & ORDER &&
+          parent.heldBy &&
+          this.coveredWork?.get(parent.heldBy)?.revealing
+        )
+          continue;
         if (preparation && !child.attached) {
           if (!preparation.attachments) {
             this.hold(parent, preparation.screen, ORDER);
@@ -980,7 +1071,13 @@ export class DirectScene {
       if (child.kind !== "element" || !child.rect) continue;
       // A covered batch may have laid out a sibling whose native fields are
       // still queued. It becomes an insertion anchor once its handle exists.
-      if (this.preparingCover && !child.layoutOnly && !child.ref && !child.pendingFields) continue;
+      if (
+        !child.layoutOnly &&
+        !child.ref &&
+        !child.pendingFields &&
+        (this.preparingCover || (child.heldBy && this.coveredWork?.get(child.heldBy)?.revealing))
+      )
+        continue;
       children.push(child);
       if (child.props.layout?.style?.zIndex) stacked = true;
     }
@@ -1036,10 +1133,13 @@ export class DirectScene {
     if (node.heldBy) node.heldBy.heldNodes?.delete(node);
     node.heldBy = undefined;
     node.heldFlags = 0;
+    if (
+      this.coveredWork?.delete(node) &&
+      !this.coveredWork.size &&
+      (this.coveredTimer !== undefined || this.resumeCoveredOnInput)
+    )
+      this.cancelCoveredTimer();
     if (node.covered) {
-      this.coveredWork?.delete(node);
-      if (!this.coveredWork?.size && (this.coveredTimer !== undefined || this.resumeCoveredOnInput))
-        this.cancelCoveredTimer();
       node.covered = false;
       this.coveredScreens--;
       this.coverEpoch++;
@@ -1195,7 +1295,9 @@ export class DirectScene {
     const movedNodes = this.raw
       ? []
       : (this.layout.calculate(
-          warming && { node: warming.screen.layout!, x: warming.x, y: warming.y },
+          warming && !warming.revealing
+            ? { node: warming.screen.layout!, x: warming.x, y: warming.y }
+            : undefined,
         ) as readonly OwnedLayout[]);
     if (tracing && this.layout.calculations !== solves)
       console.log("RNR_COST yoga " + started + " " + Date.now());
@@ -1225,6 +1327,10 @@ export class DirectScene {
       if (!node.layout && node.layoutOwner?.rect)
         node.rect = paintRect(node, node.layoutOwner.rect);
       if (!node.rect) continue;
+      if (warming && node.heldFlags & STYLE) {
+        this.hold(node, warming.screen, FIELDS);
+        continue;
+      }
       if (!node.ref && node.parent && !node.layoutOnly) {
         this.mark(node.parent, ORDER);
         if (this.preparingCover && node.children.length && !node.labelView) this.mark(node, ORDER);
