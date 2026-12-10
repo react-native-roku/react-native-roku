@@ -27,6 +27,15 @@
   ref handle of such a component: the node handle, measure and focus methods of the View it
   renders, plus its own methods. Names nobody registered, and apps whose libraries declare
   nothing, behave and bundle as before. See [library support](docs/library-support.md).
+- Let a separate companion package give Roku support to a library the app's author does not
+  own, experimental. The companion's package.json adds `"for": "<library>"` next to
+  `nativeModules` and `nativeComponents`, and the app installs both. When the library is
+  installed it is treated as a library that declared the modules and views itself (no adapter,
+  its `.native` files win, no native-code warning), and the build message names both
+  packages. When it is not installed the companion is not used and the build says so once.
+  The companion's `peerDependencies` range for the library is checked and a mismatch only
+  warns. The build-time range check is a small built-in matcher with node-semver's
+  prerelease-inclusive rules, so no dependency is added. Nothing changes at run time.
 - Load Yoga and lay out the first screen with less compile work on Roku. The Yoga build's
   asm functions are module-level declarations instead of closures inside one
   function, so a first call no longer copies about 470 bindings of enclosing

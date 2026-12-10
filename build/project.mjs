@@ -1047,6 +1047,7 @@ export async function prepareRokuProject(
       ...images.assetWarnings(usedImageSources),
       ...findNativeLibraries(imageMetafile, root, library.packages).map(nativeLibraryWarning),
       ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
+      ...library.warnings,
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),

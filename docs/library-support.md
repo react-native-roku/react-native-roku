@@ -196,3 +196,57 @@ A library's Roku files are bundled with the app. They may import `react`,
 `react-native` and the public `react-native-roku/*` entries, for example
 `react-native-roku/media` for audio and video, and `react-native-roku/native`
 for the types above. They must not import Android or iOS code.
+
+## Roku support for a library you do not own
+
+Until upstream libraries ship Roku code, this is the recommended way to give a
+library Roku support. Put the Roku files in a small separate package, a
+companion, that sits next to the untouched library from npm. The library keeps
+its own code on every other platform, and the companion holds only the Roku
+files and the declaration.
+
+A companion's layout:
+
+```text
+react-native-roku-async-storage/
+  package.json
+  roku/RNCAsyncStorage.ts
+```
+
+Its `package.json` names the library it serves with `for`, declares the native
+modules and views as above, and states the library versions it was written for
+in `peerDependencies`:
+
+```json
+{
+  "name": "react-native-roku-async-storage",
+  "version": "0.1.0",
+  "peerDependencies": { "@react-native-async-storage/async-storage": "^2.1.0" },
+  "react-native-roku": {
+    "for": "@react-native-async-storage/async-storage",
+    "nativeModules": { "RNCAsyncStorage": "./roku/RNCAsyncStorage.ts" }
+  }
+}
+```
+
+The app installs both the library and the companion, and lists both in
+`dependencies`. At build time:
+
+- `for` is one package name. Anything else, or a `for` with no `nativeModules`
+  and no `nativeComponents`, stops the build.
+- When the library is installed, it is treated as a library that declared the
+  modules and views itself: its adapter is skipped (including subpath imports),
+  its `.native` files win over its plain files, and it gets no native-code
+  warning. The companion's own files are bundled and registered as described
+  above. The build message names both, for example
+  `RNCAsyncStorage (react-native-roku-async-storage@0.1.0 for @react-native-async-storage/async-storage@2.2.0)`.
+- When the library is not installed, nothing of the companion is registered and
+  nothing is skipped. The build says once that the companion supplies Roku
+  support for a library the app does not install, so it is not used.
+- The companion's `peerDependencies` range for the library is checked. If the
+  installed version is outside it, the build warns once that the companion's
+  Roku support may be incomplete, and goes on. A prerelease of a matching
+  version counts as matching. No range, or a range that is not semver
+  (`workspace:*`, a tag), gives no warning.
+- Two companions for the same library are fine, as long as they do not declare
+  the same native name.

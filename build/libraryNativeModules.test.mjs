@@ -767,3 +767,329 @@ test("a library that declares only views gets just the view registration", async
     [`Native views from installed libraries: RCTVideo (view) (${storage}@6.20.0-roku.0).`],
   );
 });
+
+// Companion packages: Roku support for a library the app's author does not own.
+
+const companionName = "react-native-roku-async-storage";
+/** The installed library, with its web and React Native files, and an Android folder. */
+function servedLibrary(version = "2.2.0") {
+  const base = `node_modules/${storage}`;
+  return {
+    [`${base}/package.json`]: JSON.stringify({ name: storage, version, main: "index.js" }),
+    [`${base}/index.js`]: `export { flavour } from "./src/impl"; export const marker = "library-javascript";\n`,
+    [`${base}/src/impl.js`]: `export const flavour = "plain-file";\n`,
+    [`${base}/src/impl.native.js`]: `export const flavour = "native-file";\n`,
+    [`${base}/jest/mock.js`]: "export const marker = 'library-subpath';\n",
+    [`${base}/android/build.gradle`]: "",
+  };
+}
+/** A companion package: only its package.json and Roku files. */
+function companion(roku, { version = "0.1.0", peerDependencies, name = companionName } = {}) {
+  const base = `node_modules/${name}`;
+  return {
+    [`${base}/package.json`]: JSON.stringify({
+      name,
+      version,
+      ...(peerDependencies ? { peerDependencies } : {}),
+      "react-native-roku": roku,
+    }),
+    [`${base}/roku/RNCAsyncStorage.ts`]:
+      "export default (platform: unknown) => ({ marker: 'companion-module-file' });\n",
+    [`${base}/roku/RCTStorageView.tsx`]:
+      "export default (platform: unknown) => () => 'companion-view-file';\n",
+  };
+}
+const serves = { for: storage, nativeModules: declared };
+const bothInstalled = { [storage]: "2", [companionName]: "0.1.0" };
+
+test("a companion's declarations count when the library it serves is installed", (t) => {
+  const root = app(t, { ...servedLibrary(), ...companion(serves) }, bothInstalled);
+  const result = libraryNativeModules(root);
+  assert.deepEqual(
+    result.modules.map(({ name, package: owner, version, for: library }) => ({
+      name,
+      owner,
+      version,
+      library,
+    })),
+    [
+      {
+        name: "RNCAsyncStorage",
+        owner: companionName,
+        version: "0.1.0",
+        library: { name: storage, version: "2.2.0" },
+      },
+    ],
+  );
+  // The companion and the library it serves both supply their own Roku code.
+  assert.deepEqual([...result.packages].sort(), [companionName, storage].sort());
+  assert.deepEqual(result.warnings, []);
+  assert.equal(
+    nativeModulesMessage(result.modules, result.components),
+    `Native modules from installed libraries: RNCAsyncStorage (${companionName}@0.1.0 for ${storage}@2.2.0).`,
+  );
+  const file = resolve(root, `node_modules/${companionName}/roku/RNCAsyncStorage.ts`);
+  assert.deepEqual(nativeModuleRegistrations(result.modules), [
+    'import { registerNativeModule } from "react-native-roku/native";',
+    `registerNativeModule("RNCAsyncStorage", (platform) => require(${JSON.stringify(file)}).default(platform));`,
+  ]);
+});
+
+test("a companion can serve a library with views, and the message marks them", (t) => {
+  const root = app(
+    t,
+    {
+      ...servedLibrary(),
+      ...companion({
+        for: storage,
+        nativeComponents: { RCTStorageView: "./roku/RCTStorageView.tsx" },
+      }),
+    },
+    bothInstalled,
+  );
+  const { modules, components, packages } = libraryNativeModules(root);
+  assert.deepEqual(modules, []);
+  assert.deepEqual([...packages].sort(), [companionName, storage].sort());
+  assert.equal(
+    nativeModulesMessage(modules, components),
+    `Native views from installed libraries: RCTStorageView (view) (${companionName}@0.1.0 for ${storage}@2.2.0).`,
+  );
+});
+
+test("a package without a companion keeps the message it always had", (t) => {
+  const root = app(t, library("lib-a", declared), { "lib-a": "1" });
+  const { modules, components } = libraryNativeModules(root);
+  assert.equal(modules[0].for, undefined);
+  assert.equal(
+    nativeModulesMessage(modules, components),
+    "Native modules from installed libraries: RNCAsyncStorage (lib-a@2.3.4).",
+  );
+});
+
+test("two companions for one library are fine until they clash on a native name", (t) => {
+  const second = "react-native-roku-async-storage-extra";
+  const files = (clash) => ({
+    ...servedLibrary(),
+    ...companion(serves),
+    ...companion(
+      {
+        for: storage,
+        nativeModules: { [clash ? "RNCAsyncStorage" : "RNOther"]: "./roku/RNCAsyncStorage.ts" },
+      },
+      { name: second },
+    ),
+  });
+  const dependencies = { ...bothInstalled, [second]: "1" };
+  const fine = libraryNativeModules(app(t, files(false), dependencies));
+  assert.deepEqual(
+    fine.modules.map((item) => item.name),
+    ["RNCAsyncStorage", "RNOther"],
+  );
+  assert.deepEqual(fine.packages.size, 3);
+  assert.throws(
+    () => libraryNativeModules(app(t, files(true), dependencies)),
+    new RegExp(`"RNCAsyncStorage" is declared by both ${companionName} and ${second}`),
+  );
+});
+
+test("a companion whose library is not installed is not used, and says so once", (t) => {
+  const root = app(t, companion({ for: storage, ...serves }), { [companionName]: "0.1.0" });
+  const result = libraryNativeModules(root);
+  assert.deepEqual(result.modules, []);
+  assert.deepEqual(result.components, []);
+  assert.equal(result.packages.size, 0);
+  assert.deepEqual(result.warnings, [
+    `${companionName} supplies Roku support for ${storage}, which this app does not install, so it is not used.`,
+  ]);
+  assert.equal(nativeModulesMessage(result.modules, result.components), undefined);
+});
+
+test("a library installed above the app, as a workspace does, is found", (t) => {
+  // Its own parent folder, so no other test sees the hoisted packages.
+  const parent = realpathSync(mkdtempSync(resolve(tmpdir(), "rnr-library-hoisted-")));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const inner = resolve(parent, "packages/app");
+  for (const [path, contents] of Object.entries({
+    ...servedLibrary(),
+    ...companion(serves),
+    "packages/app/package.json": JSON.stringify({ name: "inner", dependencies: bothInstalled }),
+  })) {
+    mkdirSync(dirname(resolve(parent, path)), { recursive: true });
+    writeFileSync(resolve(parent, path), contents);
+  }
+  const result = libraryNativeModules(inner);
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual([...result.packages].sort(), [companionName, storage].sort());
+});
+
+const versionWarnings = (t, installed, peerDependencies) =>
+  libraryNativeModules(
+    app(
+      t,
+      { ...servedLibrary(installed), ...companion(serves, { peerDependencies }) },
+      bothInstalled,
+    ),
+  ).warnings;
+
+test("a library outside the companion's peer range gives one warning, and others none", (t) => {
+  assert.deepEqual(versionWarnings(t, "3.0.0", { [storage]: "^2.1.0" }), [
+    `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.0.0 is installed. Its Roku support may be incomplete.`,
+  ]);
+  assert.deepEqual(versionWarnings(t, "2.0.0", { [storage]: "^2.1.0" }).length, 1);
+  assert.deepEqual(versionWarnings(t, "2.2.0", { [storage]: "^2.1.0" }), []);
+  // A prerelease of a matching version satisfies the range.
+  assert.deepEqual(versionWarnings(t, "2.2.0-rc.1", { [storage]: "^2.1.0" }), []);
+  // No range for the library, a range for something else, or a range that is not semver.
+  assert.deepEqual(versionWarnings(t, "3.0.0", undefined), []);
+  assert.deepEqual(versionWarnings(t, "3.0.0", { react: "^19" }), []);
+  assert.deepEqual(versionWarnings(t, "3.0.0", { [storage]: "workspace:*" }), []);
+  assert.deepEqual(versionWarnings(t, "3.0.0", { [storage]: "not a range" }), []);
+});
+
+test("invalid companion declarations stop the build with a message that names the package", (t) => {
+  const invalid = (roku) => {
+    const root = app(t, { ...servedLibrary(), ...companion(roku) }, bothInstalled);
+    return () => libraryNativeModules(root);
+  };
+  for (const bad of [4, "", ["lib"], {}, null, true])
+    assert.throws(
+      invalid({ for: bad, nativeModules: declared }),
+      new RegExp(
+        `node_modules/${companionName}/package.json: "react-native-roku.for" must be the name of the library the package gives Roku support to`,
+      ),
+      JSON.stringify(bad),
+    );
+  assert.throws(
+    invalid({ for: storage }),
+    new RegExp(
+      `package.json: "react-native-roku.for" names ${storage}, but the package declares no "nativeModules" or "nativeComponents"`,
+    ),
+  );
+  // Declaring nothing is an error even when the library is not installed.
+  const root = app(t, companion({ for: "not-installed" }), { [companionName]: "1" });
+  assert.throws(
+    () => libraryNativeModules(root),
+    /declares no "nativeModules" or "nativeComponents"/,
+  );
+});
+
+test("esbuild and Metro take the real library when a companion serves it", async (t) => {
+  const root = app(t, { ...servedLibrary(), ...companion(serves) }, bothInstalled);
+  const code = await bundle(
+    root,
+    `import { marker, flavour } from "${storage}"; import { marker as sub } from "${storage}/jest/mock"; console.log(marker, sub, flavour);`,
+  );
+  assert.match(code, /library-javascript/);
+  assert.match(code, /library-subpath/);
+  assert.match(code, /native-file/);
+  assert.doesNotMatch(code, /plain-file|C21_STORAGE_HOST/);
+
+  const config = withRoku({ projectRoot: root, resolver: {} }, { root });
+  const resolveAs = (name) =>
+    config.resolver.resolveRequest(
+      {
+        originModulePath: resolve(root, "App.tsx"),
+        resolveRequest: (_context, request) => ({
+          type: "sourceFile",
+          filePath: resolve(root, "node_modules", request, "index.js"),
+        }),
+      },
+      name,
+      "roku",
+    );
+  assert.equal(resolveAs(storage).filePath, resolve(root, "node_modules", storage, "index.js"));
+  assert.doesNotThrow(() => resolveAs(`${storage}/jest/mock`));
+});
+
+test("without the library, Metro still takes the adapter", (t) => {
+  const root = app(t, companion(serves), { [companionName]: "0.1.0" });
+  const config = withRoku({ projectRoot: root, resolver: {} }, { root });
+  const resolved = config.resolver.resolveRequest(
+    {
+      originModulePath: resolve(root, "App.tsx"),
+      resolveRequest: (_context, request) => ({
+        type: "sourceFile",
+        filePath: resolve(root, "node_modules", request, "index.js"),
+      }),
+    },
+    storage,
+    "roku",
+  );
+  assert.match(resolved.filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
+});
+
+test("the build registers a companion's files and bundles them with the library's own", async (t) => {
+  const { root, result } = await project(
+    t,
+    {
+      ...servedLibrary(),
+      ...companion(serves),
+      "App.tsx": `import { marker, flavour } from "${storage}"; export default () => marker + flavour;`,
+    },
+    bothInstalled,
+  );
+  const file = resolve(root, `node_modules/${companionName}/roku/RNCAsyncStorage.ts`);
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx"), [
+      'import { registerNativeModule } from "react-native-roku/native";',
+      `registerNativeModule("RNCAsyncStorage", (platform) => require(${JSON.stringify(file)}).default(platform));`,
+    ]),
+  );
+  const code = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
+  assert.match(code, /companion-module-file/);
+  assert.match(code, /library-javascript/);
+  assert.match(code, /native-file/);
+  // The adapter's own message is not in the bundle.
+  assert.doesNotMatch(code, /plain-file|cannot list AsyncStorage keys/);
+  assert.deepEqual(nativeWarning(result.warnings), []);
+  assert.deepEqual(
+    result.warnings.filter((text) => text.startsWith("Native ")),
+    [
+      `Native modules from installed libraries: RNCAsyncStorage (${companionName}@0.1.0 for ${storage}@2.2.0).`,
+    ],
+  );
+});
+
+test("the build warns once when the library is outside the companion's range", async (t) => {
+  const { result } = await project(
+    t,
+    {
+      ...servedLibrary("3.1.0"),
+      ...companion(serves, { peerDependencies: { [storage]: "^2.1.0" } }),
+    },
+    bothInstalled,
+  );
+  assert.deepEqual(
+    result.warnings.filter((text) => text.includes("was written for")),
+    [
+      `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.1.0 is installed. Its Roku support may be incomplete.`,
+    ],
+  );
+});
+
+test("the build leaves a companion out and says so when its library is not installed", async (t) => {
+  const { root, result } = await project(
+    t,
+    { ...companion(serves), "App.tsx": "export default () => 'app';\n" },
+    { [companionName]: "0.1.0" },
+  );
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx")),
+  );
+  assert.doesNotMatch(
+    readFileSync(resolve(result.generated, "application.mjs"), "utf8"),
+    /companion-module-file|registerNativeModule/,
+  );
+  assert.deepEqual(
+    result.warnings.filter((text) => text.includes("supplies Roku support")),
+    [
+      `${companionName} supplies Roku support for ${storage}, which this app does not install, so it is not used.`,
+    ],
+  );
+  assert.equal(
+    result.warnings.some((text) => text.startsWith("Native modules")),
+    false,
+  );
+});
