@@ -5,7 +5,7 @@ import { Text } from "../react-native/primitives";
 import { KeyboardChatScrollView } from "../react-native/keyboardController";
 import { AESEncryptionKey, aesEncryptAsync } from "../services/crypto";
 import { useIsWiredHeadphonesConnected } from "../services/deviceInfo";
-import { isAvailableAsync } from "../services/secureStore";
+import { isAvailableAsync, setItem } from "../services/secureStore";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { developmentWarnings } from "./degrade.fixture";
 
@@ -48,4 +48,8 @@ it("keeps children, returns an idle hook result and warns once per fallback", as
 it("refuses an unavailable cryptographic operation before returning bytes", async () => {
   await expect(AESEncryptionKey.generate()).rejects.toThrow("C21_CIPHER");
   await expect(aesEncryptAsync()).rejects.toThrow("C21_CIPHER");
+});
+
+it("reports that the synchronous secure write cannot be made", () => {
+  expect(() => setItem("session", "value")).toThrow(/C21_SECRET_POLICY.*SecureStore\.setItemAsync/);
 });
