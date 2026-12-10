@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## [0.88.2-rc.1] - 2026-12-10
+
+- Let an app keep a library on react-native-roku's built-in adapter even when a companion for
+  it is installed, experimental: `"keepAdapters": ["expo-secure-store"]` in `roku.config.json`.
+  The companion's declarations for that library are not applied (no modules, views, setup or
+  replaced files), so the library's imports resolve to the adapter in both bundlers, while the
+  companion's other libraries keep their real JavaScript. An app can then move the libraries of
+  one companion one at a time, and move one back. The build lists the kept libraries, warns when
+  an entry changes nothing, and warns when a kept library's setup in the companion does not run.
+  A name without a built-in adapter stops the build. See
+  [library support](docs/library-support.md#keeping-a-library-on-its-adapter).
 - Include the built-in native modules only for libraries the app installs. The Roku halves of
   `@amplitude/analytics-react-native`, `@segment/analytics-react-native`,
   `@segment/sovran-react-native`, `react-native-encrypted-storage`, `react-native-fs`,

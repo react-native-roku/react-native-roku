@@ -18,7 +18,7 @@ export const LOGICAL_SPACING_SUFFIXES = aliases.map(([logical]) => logical);
 const decimalPercent = /^-?\d+(?:\.\d+)?%$/;
 
 export function resolveYogaStyle(style: LayoutStyle): LayoutStyle {
-  let finite: Record<string, unknown> | undefined;
+  let resolved: Record<string, unknown> | undefined;
   let aliases = false;
   for (const key in style) {
     const value = style[key];
@@ -34,19 +34,35 @@ export function resolveYogaStyle(style: LayoutStyle): LayoutStyle {
               decimalPercent.test(value) &&
               !Number.isFinite(Number.parseFloat(value))));
     if (invalid) {
-      finite ??= { ...style };
-      delete finite[key];
+      resolved ??= { ...style };
+      delete resolved[key];
     } else if (!aliases && LOGICAL_SPACING_KEYS.has(key)) {
       aliases = true;
     }
   }
-  if (finite)
+  if (resolved)
     degraded(
       "C03_LAYOUT_VALUE",
       "Nonfinite style values are ignored. The remaining layout styles still apply.",
       "nonfinite-style",
     );
-  const result = finite ?? style;
+  if (style.position === "static") {
+    (resolved ??= { ...style }).position = "relative";
+    degraded(
+      "C03_LAYOUT_VALUE",
+      "position: static uses relative positioning on Roku.",
+      "position-static",
+    );
+  }
+  if (style.display === "contents") {
+    (resolved ??= { ...style }).display = "flex";
+    degraded(
+      "C03_LAYOUT_VALUE",
+      "display: contents uses flex on Roku. The wrapper keeps its layout box.",
+      "display-contents",
+    );
+  }
+  const result = resolved ?? style;
   return aliases ? resolveYogaSpacingAliases(result) : result;
 }
 

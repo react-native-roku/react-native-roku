@@ -8,7 +8,10 @@ import {
 import { DirectLayout, type LayoutNode } from "./layout";
 import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
+import { developmentWarnings } from "../host/degrade.fixture";
+
 const viewport = { width: 640, height: 360 };
+const warnings = developmentWarnings();
 
 it("skips default Yoga edge lookups only while each edge group is unset", () => {
   const layout = new DirectLayout(viewport);
@@ -109,6 +112,36 @@ function fixture() {
   }
   return { engine, create, root, insert, remove, style, verify };
 }
+
+it.each([
+  { property: "position", unsupported: "static", fallback: "relative", previous: "absolute" },
+  { property: "display", unsupported: "contents", fallback: "flex", previous: "none" },
+])(
+  "uses $fallback for $property $unsupported on both layout paths",
+  ({ property, unsupported, fallback, previous }) => {
+    const { engine, create, root, insert, style, verify } = fixture();
+    try {
+      style(root, { flexDirection: "row" });
+      insert(root, create({ width: 24, height: 20 }));
+      const boxStyle = { width: 40, height: 20, left: 3, top: 2 };
+      const box = insert(root, create({ ...boxStyle, [property]: previous }));
+      const child = insert(box, create({ width: 12, height: 5 }));
+      engine.calculate();
+      style(box, { ...boxStyle, [property]: unsupported });
+      verify("compatibility layout");
+      expect(box.node.rect).toEqual({ x: 27, y: 2, width: 40, height: 20 });
+      expect(child.node.rect?.width).toBe(12);
+      style(box, { ...boxStyle, [property]: fallback });
+      verify("native fallback style");
+      expect(box.node.rect).toEqual({ x: 27, y: 2, width: 40, height: 20 });
+      expect(warnings.all()).toEqual([
+        expect.stringContaining(`C03_LAYOUT_VALUE ${property}: ${unsupported}`),
+      ]);
+    } finally {
+      engine.dispose();
+    }
+  },
+);
 
 it("resets a nonfinite layout style to the same value as an absent style", () => {
   const { engine, create, root, insert, style, verify } = fixture();

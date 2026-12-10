@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { builtInNativeModules } from "./builtInNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
+import { adapterModules } from "./index.mjs";
 import { platformFileSuffixes, sourceExtensions } from "./resolution.mjs";
 import { satisfiesRange } from "./semverRange.mjs";
 
@@ -36,6 +37,32 @@ import { satisfiesRange } from "./semverRange.mjs";
  * `appManifest: true` (its Roku code reads the app's config). A native module name given as
  * `null` is declared absent. See docs/library-support.md.
  */
+
+/**
+ * The libraries the app keeps on react-native-roku's built-in adapter even when a package that
+ * supplies Roku code for them is installed (`"keepAdapters"` in roku.config.json), as a set of
+ * package names. Each name must be a package this version has an adapter for.
+ */
+export function readKeptAdapters(value, path = "roku.config.json") {
+  if (value === undefined) return new Set();
+  if (!Array.isArray(value) || value.some((name) => typeof name !== "string" || !name))
+    throw new RokuUserError(
+      `${path}: "keepAdapters" must be a list of library names, for example ["expo-secure-store"]; got ${JSON.stringify(value)}.`,
+    );
+  for (const name of value)
+    if (packageNameOf(name) !== name || !adapterModules[name])
+      throw new RokuUserError(
+        `${path}: "keepAdapters" names ${JSON.stringify(name)}, which has no built-in adapter in this version of react-native-roku, so it cannot stay on one. List package names from the compatibility table, for example "expo-secure-store".`,
+      );
+  return new Set(value);
+}
+
+/** The app's `"keepAdapters"`, checked, or an empty set when roku.config.json has none. */
+export function appKeptAdapters(root) {
+  const path = resolve(root, "roku.config.json");
+  if (!existsSync(path)) return new Set();
+  return readKeptAdapters(JSON.parse(readFileSync(path, "utf8")).keepAdapters, path);
+}
 
 /** The installed package.json of `name`, found the way Node finds it, or undefined. */
 function installedManifest(root, name) {
@@ -189,8 +216,13 @@ function libraryHasFile(root, key) {
  * registered like the others, but they are not libraries' own Roku code: they
  * are not in `modules` or `packages`, and the build does not mention them. A name
  * that an installed library or companion declares wins over a built-in.
+ * `kept` lists, as `{ library, package, version }`, each installed library that the app keeps on
+ * its built-in adapter (`"keepAdapters"`) although a package supplies Roku code for it: that
+ * package's declarations for the library are not applied, as if it did not serve the library.
  */
 export function libraryNativeModules(root) {
+  const keep = appKeptAdapters(root);
+  const kept = [];
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
   const plainFiles = new Set();
@@ -215,6 +247,7 @@ export function libraryNativeModules(root) {
     ),
     wantsAppManifest,
     warnings,
+    kept: kept.sort((a, b) => byText(a.library, b.library) || byText(a.package, b.package)),
   });
   let dependencies;
   try {
@@ -253,6 +286,17 @@ export function libraryNativeModules(root) {
     for (const { library, spec, at } of sections) {
       let serves;
       let libraryRoot;
+      // The app keeps this library on its built-in adapter: the declaration is not applied.
+      if (keep.has(library ?? name)) {
+        if (library === undefined || installedPaths.get(library)) {
+          kept.push({ library: library ?? name, package: name, version: manifest.version });
+          if (spec.setup !== undefined && library !== undefined)
+            warnings.push(
+              `${library} stays on its built-in adapter (roku.config.json "keepAdapters"), so the setup that ${label} supplies for it does not run. Its other libraries that rely on that setup may not work.`,
+            );
+        }
+        continue;
+      }
       if (library !== undefined) {
         const libraryPath = installedPaths.get(library);
         if (!libraryPath) continue;
@@ -381,6 +425,12 @@ export function libraryNativeModules(root) {
       real.add(name);
     }
   }
+  const keptLibraries = new Set(kept.map(({ library }) => library));
+  for (const library of [...keep].sort())
+    if (!keptLibraries.has(library))
+      warnings.push(
+        `roku.config.json keeps ${library} on its built-in adapter ("keepAdapters"), but no installed package supplies Roku code for it, so the setting changes nothing.`,
+      );
   // A real declaration of a name, in a library, a companion or a built-in, wins over "absent".
   for (const [name, entry] of absent) if (!real.has(name)) found.nativeModules.push(entry);
   return result();
@@ -471,6 +521,20 @@ export function nativeModulesMessage(modules, components = []) {
   return `Native ${what} from installed libraries: ${[...byPackage]
     .map(([library, names]) => `${names.join(", ")} (${library})`)
     .join("; ")}.`;
+}
+
+/**
+ * The build message that names the libraries kept on their built-in adapter although a package
+ * supplies Roku code for them, or undefined.
+ */
+export function keptAdaptersMessage(kept) {
+  if (!kept.length) return;
+  return `Built-in adapters kept by roku.config.json "keepAdapters": ${kept
+    .map(
+      ({ library, package: owner, version }) =>
+        `${library} (not ${owner}${version ? `@${version}` : ""})`,
+    )
+    .join(", ")}.`;
 }
 
 /**
