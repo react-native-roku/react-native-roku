@@ -356,6 +356,176 @@ export function flattenYoga(code, source) {
   }).code;
 }
 
+/**
+ * Keeps the module-level bindings that asm code reads most in registers.
+ *
+ * In the Roku build the module's declarations are properties of the global object, so
+ * each read of a heap view (`J[a>>2]`), of Math.fround or of a scratch view is a lookup
+ * by name in a table of thousands of entries. A layout of 350 nodes made 760,000 such
+ * reads, three quarters of them of the heap views. A function that reads a binding often
+ * copies it into a local variable of the same name when it is called, and the read
+ * becomes a register read. The module-level binding takes the name `$` plus its old name.
+ *
+ * Only bindings that no asm function assigns qualify. The heap views are assigned when
+ * the heap grows, which happens inside a call. After each call that may reach the grow
+ * function, a function that holds views copies them again; which calls those are comes
+ * from the call graph, with a call through the function table counted as a call to every
+ * function in it and the measure entry, which calls JavaScript, counted as a grower.
+ */
+export const aliasMinimumReads = 2;
+
+function aliasHotBindings(program, { functions, table, growImport, measureEntry }) {
+  const scope = program.scope;
+  const names = new Set(functions.map((fn) => fn.id.name));
+  const tableName = table.declarations[0].id.name;
+  const tableTargets = table.declarations[0].init.elements
+    .filter((element) => t.isIdentifier(element) && names.has(element.name))
+    .map((element) => element.name);
+  const views = new Set(["H", "I", "J", "K", "L", "M", "N", "O"]);
+  // A binding of module level, whichever name a rename gave it.
+  const isModule = (path, name) => path.scope.getBinding(name) === scope.getBinding(name);
+  const isTable = (node) =>
+    t.isMemberExpression(node, { computed: true }) &&
+    t.isIdentifier(node.object) &&
+    node.object.name.replace(/^\$/, "") === tableName;
+  // Ka grows the memory and assigns the views; it is not code a layout runs.
+  const grow = program
+    .get("body")
+    .find((path) => path.isFunctionDeclaration() && path.node.id.name === "Ka");
+  if (!grow) throw shapeError("the grow function");
+  const asm = program
+    .get("body")
+    .filter(
+      (path) => path.isFunctionDeclaration() && names.has(path.node.id.name) && path !== grow,
+    );
+
+  // The call graph, and the bindings an asm function assigns.
+  const assigned = new Set();
+  const calls = new Map();
+  for (const path of asm) {
+    const direct = new Set();
+    let indirect = false;
+    path.traverse({
+      CallExpression(call) {
+        const callee = call.node.callee;
+        if (t.isIdentifier(callee) && isModule(call, callee.name)) {
+          if (names.has(callee.name)) direct.add(callee.name);
+          else if (
+            t.isIdentifier(scope.getBinding(callee.name)?.path.node.init, { name: growImport })
+          )
+            direct.add(growImport);
+        } else if (isTable(callee)) indirect = true;
+      },
+      "AssignmentExpression|UpdateExpression"(update) {
+        const target = update.node.left ?? update.node.argument;
+        if (t.isIdentifier(target) && isModule(update, target.name)) assigned.add(target.name);
+      },
+    });
+    calls.set(path.node.id.name, { direct, indirect });
+  }
+  const growers = new Set([measureEntry]);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [name, { direct, indirect }] of calls) {
+      if (growers.has(name)) continue;
+      if (
+        [...direct].some((callee) => growers.has(callee) || callee === growImport) ||
+        (indirect && tableTargets.some((target) => growers.has(target)))
+      ) {
+        growers.add(name);
+        changed = true;
+      }
+    }
+  }
+  const indirectGrows = tableTargets.some((target) => growers.has(target));
+
+  // The grow function assigns the views and a few more. Those others stay where they are.
+  grow.traverse({
+    AssignmentExpression(update) {
+      const target = update.node.left;
+      if (t.isIdentifier(target) && isModule(update, target.name) && !views.has(target.name))
+        assigned.add(target.name);
+    },
+  });
+  const eligible = new Set(
+    Object.entries(scope.bindings)
+      .filter(
+        ([name, binding]) =>
+          t.isVariableDeclarator(binding.path.node) && !assigned.has(name) && !names.has(name),
+      )
+      .map(([name]) => name),
+  );
+
+  // Which bindings each function reads often enough to copy.
+  const chosenBy = new Map();
+  for (const path of asm) {
+    // The measure entry calls JavaScript, which can run anything, including an
+    // allocation that grows the memory, in the middle of its own body.
+    if (path.node.id.name === measureEntry) continue;
+    const reads = new Map();
+    path.traverse({
+      Identifier(id) {
+        const name = id.node.name;
+        if (eligible.has(name) && id.isReferencedIdentifier() && isModule(id, name))
+          reads.set(name, (reads.get(name) ?? 0) + 1);
+      },
+    });
+    const chosen = [...reads]
+      .filter(([, count]) => count >= aliasMinimumReads)
+      .map(([name]) => name);
+    if (chosen.length) chosenBy.set(path, chosen);
+  }
+
+  // The module-level binding takes the name `$` plus its own; each function that copies it
+  // calls the copy by the old name, so its text does not change.
+  for (const name of new Set([...chosenBy.values()].flat())) scope.rename(name, "$" + name);
+  for (const [path, chosen] of chosenBy) {
+    const mine = new Set(chosen.map((name) => "$" + name));
+    path.traverse({
+      Identifier(id) {
+        if (mine.has(id.node.name) && isModule(id, id.node.name))
+          id.node.name = id.node.name.slice(1);
+      },
+    });
+    const refresh = chosen.filter((name) => views.has(name));
+    let temp;
+    if (refresh.length)
+      path.traverse({
+        CallExpression(call) {
+          if (call.node.refreshes) return;
+          const callee = call.node.callee;
+          const grows = t.isIdentifier(callee)
+            ? growers.has(callee.name) ||
+              t.isIdentifier(scope.getBinding(callee.name)?.path.node.init, { name: growImport })
+            : isTable(callee) && indirectGrows;
+          if (!grows) return;
+          call.node.refreshes = true;
+          const copies = refresh.map((name) =>
+            t.assignmentExpression("=", t.identifier(name), t.identifier("$" + name)),
+          );
+          if (call.parentPath.isExpressionStatement())
+            call.replaceWith(t.sequenceExpression([call.node, ...copies]));
+          else {
+            temp ??= path.scope.generateUidIdentifier("t");
+            call.replaceWith(
+              t.sequenceExpression([
+                t.assignmentExpression("=", t.cloneNode(temp), call.node),
+                ...copies,
+                t.cloneNode(temp),
+              ]),
+            );
+          }
+        },
+      });
+    const declarators = chosen.map((name) =>
+      t.variableDeclarator(t.identifier(name), t.identifier("$" + name)),
+    );
+    if (temp) declarators.push(t.variableDeclarator(t.cloneNode(temp)));
+    path.node.body.body.unshift(t.variableDeclaration("var", declarators));
+  }
+  scope.crawl();
+}
+
 function declaredNames(statement) {
   if (t.isFunctionDeclaration(statement) || t.isClassDeclaration(statement))
     return [statement.id.name];
@@ -547,6 +717,22 @@ return $rnrLib}
     return program.scope.getBinding(statement.declarations[0].id.name)?.referenced;
   });
   program.scope.crawl();
+
+  // The float-bit scratch views are named in about 150 places.
+  for (const [from, to] of [
+    ["$rnrI32", "$I"],
+    ["$rnrF32", "$F"],
+    ["$rnrF64", "$D"],
+  ])
+    if (program.scope.getBinding(from) && !program.scope.hasBinding(to))
+      program.scope.rename(from, to);
+
+  aliasHotBindings(program, {
+    functions,
+    table,
+    growImport: imports.x,
+    measureEntry: entryName,
+  });
 
   // Nothing may be declared twice, and nothing may be read that is not declared.
   const seen = new Set();

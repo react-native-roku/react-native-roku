@@ -10,6 +10,7 @@ import {
   standardLayout,
   yogaDerivedFile,
 } from "../scripts/yogaFirstCalls.mjs";
+import { countModuleReads } from "../scripts/yogaModuleReads.mjs";
 import loadYoga from "../src/layout/yogaAssembly.inlined.mjs";
 
 // Hermes on Roku compiles each function on its first call, and the cost grows with the
@@ -203,4 +204,51 @@ test("a second load starts a fresh arena", () => {
   const grown = loadYoga({ INITIAL_MEMORY: 1024 * 1024 });
   assert.equal(grown.HEAPU8.byteLength, 1024 * 1024);
   assert.equal(grown.rnrDefaultEdges.length, (1024 * 1024) >>> 5);
+});
+
+test("the asm functions keep the bindings they read most out of the global object", () => {
+  // In the Roku build each module-level binding is a property of the global object, and
+  // a read of it is a lookup by name among thousands. Before the functions copied the
+  // heap views and Math.fround when called, one standard layout made 47,035 reads of the
+  // heap views and 64,443 in all (a layout of 350 nodes: 760,000). The count is the
+  // measure; a clock on the host cannot show a cost that Roku's CPUs pay and V8 does not.
+  const reads = countModuleReads();
+  assert.ok(reads.heapViews <= 10_000, `${reads.heapViews} reads of a heap view`);
+  assert.ok(reads.total <= 32_000, `${reads.total} reads of module-level bindings`);
+});
+
+// A tree that outgrows the arena while it is built and laid out, so that allocations
+// happen inside functions that hold copies of the heap views.
+function grownTree(lib, rows, columns) {
+  const config = lib.Config.create();
+  config.setPointScaleFactor(1);
+  const root = lib.Node.createWithConfig(config);
+  root.setWidth(1920);
+  root.setHeight(1080);
+  const nodes = [root];
+  for (let row = 0; row < rows; row++) {
+    const line = lib.Node.createWithConfig(config);
+    line.setFlexDirection(2);
+    line.setHeight(30 + (row % 7));
+    root.insertChild(line, row);
+    nodes.push(line);
+    for (let column = 0; column < columns; column++) {
+      const leaf = lib.Node.createWithConfig(config);
+      leaf.setFlex(1);
+      leaf.setMargin(0, column % 5);
+      line.insertChild(leaf, column);
+      nodes.push(leaf);
+    }
+  }
+  root.calculateLayout(1920, 1080, 1);
+  return nodes.map((node) => [node.getComputedLayout(), node.getChildCount()]);
+}
+
+test("growing the arena while building and laying out a tree changes nothing", () => {
+  const small = { INITIAL_MEMORY: 1024 * 1024 };
+  const original = grownTree(loadOriginal(small), 60, 40);
+  const derivedLib = loadYoga(small);
+  const derived = grownTree(derivedLib, 60, 40);
+  assert.ok(derivedLib.HEAPU8.byteLength > 1024 * 1024, "the arena grew");
+  assert.deepEqual(derived, original);
 });

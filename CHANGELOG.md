@@ -11,6 +11,12 @@
   Loading Yoga runs 2.6 KB of code instead of 24.9 KB. Layout results are
   unchanged: the 600-tree comparison with the vendored build still requires the
   same value everywhere.
+- Keep Yoga's hot reads out of the global object. The Roku build emits the channel as a
+  script, where the module-level heap views, Math.fround and the scratch views are
+  properties of the global object and each read is a lookup by name; a layout of 350
+  nodes made about 760,000 of them. An asm function that reads one of these twice or more
+  now copies it into a local variable when it is called (and again after a call that can
+  grow the memory), which removes about 60% of those reads. A host test counts them.
 
 ## [0.88.1] - 2026-12-08
 
