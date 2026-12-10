@@ -4,7 +4,7 @@ The Roku half of the Expo SDK 58 libraries. With this package installed, the rea
 `expo`, `expo-constants`, `expo-linking` and the other libraries listed below from npm run on a
 Roku channel built with react-native-roku. Nothing is forked or rewritten: each
 library's own files are what get built. This package only supplies what each library
-would get from iOS or Android code, and replaces six of the libraries' files that
+would get from iOS or Android code, and replaces five of the libraries' files that
 cannot run without a browser `window` (listed below, with the reason for each).
 
 This package is private for now (`"private": true`, version 0.1.0).
@@ -22,28 +22,28 @@ Counts are from the coverage tables in `roku/<library>/coverage.ts`. Each is che
 test against the installed library, so a library update with a new native name fails the
 test until the name is classified (works, partial or not-on-roku, with a note).
 
-| Library              | Version | Works | Partial | Not on Roku |
-| -------------------- | ------- | ----- | ------- | ----------- |
-| expo-modules-core    | 58.2.1  | 15    | 7       | 16          |
-| expo                 | 58.1.1  | 21    | 7       | 5           |
-| expo-constants       | 58.0.16 | 10    | 6       | 14          |
-| expo-linking         | 58.0.17 | 8     | 1       | 3           |
-| expo-splash-screen   | 58.0.15 | 6     | 1       | 1           |
-| expo-asset           | 58.0.21 | 1     | 1       | 6           |
-| expo-font            | 58.0.12 | 2     | 2       | 5           |
-| expo-linear-gradient | 58.0.4  | 3     | 2       | 2           |
-| expo-secure-store    | 58.0.3  | 3     | 2       | 9           |
-| expo-web-browser     | 58.1.0  | 2     | 5       | 5           |
-| expo-status-bar      | 58.0.5  | 3     | 0       | 4           |
+| Library (version)           | Works / partial / not on Roku | What supplies it                                                                |
+| --------------------------- | ----------------------------- | ------------------------------------------------------------------------------- |
+| expo-modules-core 58.2.1    | 15 / 7 / 16                   | `globalThis.expo` installed by setup; module `ExpoModulesCore`; 12 absent names |
+| expo 58.1.1                 | 21 / 7 / 5                    | no native module; one replaced file                                             |
+| expo-constants 58.0.16      | 10 / 6 / 14                   | `ExponentConstants`                                                             |
+| expo-linking 58.0.17        | 8 / 1 / 3                     | `ExpoLinking`                                                                   |
+| expo-splash-screen 58.0.15  | 6 / 1 / 1                     | `ExpoSplashScreen`                                                              |
+| expo-asset 58.0.21          | 1 / 1 / 6                     | `ExpoAsset`                                                                     |
+| expo-font 58.0.12           | 2 / 2 / 5                     | `ExpoFontLoader`; two replaced files                                            |
+| expo-linear-gradient 58.0.4 | 3 / 2 / 2                     | view `ViewManagerAdapter_ExpoLinearGradient`; one replaced file                 |
+| expo-secure-store 58.0.3    | 3 / 2 / 9                     | `ExpoSecureStore`                                                               |
+| expo-web-browser 58.1.0     | 2 / 5 / 5                     | `ExpoWebBrowser`                                                                |
+| expo-status-bar 58.0.5      | 3 / 0 / 4                     | `ExpoStatusBar` declared absent                                                 |
+| expo-crypto 58.0.9          | 3 / 6 / 18                    | `ExpoCrypto`, `ExpoCryptoAES` (refuses)                                         |
 
-Not done yet: `expo-crypto` and `expo-image`.
+Not done yet: `expo-image`.
 
 ### What does not work
 
 - Nothing that needs a phone's hardware or system: biometric prompts, a browser, a
   status bar, a restart. `expo-secure-store` with `requireAuthentication` throws
-  `ERR_UNAVAILABLE`, and so do its synchronous methods (Roku has no synchronous
-  storage call). Its values are kept in the channel's registry, not in an encrypted store.
+  `ERR_UNAVAILABLE`, and so do its synchronous methods (the registry is asynchronous, so a synchronous read would have to answer "not found" for a value that is there). Its values are kept in the channel's registry, not in an encrypted store.
 - `expo-web-browser`: `openBrowserAsync` resolves `{ type: "cancel" }` and warns once;
   `openAuthSessionAsync` rejects with `ERR_WEB_BROWSER_UNAVAILABLE`. There is no browser.
 - `expo-constants`: `Constants.deviceName` is "Roku" (no model name service);
@@ -55,6 +55,8 @@ Not done yet: `expo-crypto` and `expo-image`.
   with one warning. There is no `unloadAsync`, as on iOS and Android.
 - `expo-linear-gradient`: `dither` is ignored. Below Roku OS 16 the gradient is a flat fill
   of the average colour (react-native-roku's gradient does this).
+- `expo-crypto`: only SHA-1 and SHA-256 digests; SHA-384, SHA-512 and MD2/MD4/MD5 reject with `ERR_UNAVAILABLE`. There are no synchronous digests. There is no AES: `ExpoCryptoAES` exists only so the library loads, and every AES call rejects or throws `ERR_UNAVAILABLE`. In a development build the library itself fills `getRandomBytes` with `Math.random` when `global.nativeCallSyncHook` is missing, which it is on Roku; this is not secure, and production builds use the device's random port.
+- `expo-status-bar`: there is no status bar. The library runs; `ExpoStatusBar` is declared absent, so its optional calls are skipped.
 - `expo-modules-core`: `reloadAppAsync` and `installOnUIRuntime` warn once and do nothing;
   `SharedObject.release()` does nothing.
 
@@ -75,12 +77,10 @@ a test fails if an installed Expo library probes a name that is not on the list.
 
 ## Files this package replaces
 
-Each is a `files` entry in `package.json`. Four exist because the library picks its code with
-`typeof window` and react-native-roku hides `window`; the other two are noted in their rows.
+Each is a `files` entry in `package.json`. Each reason is in its row. (`expo-modules-core`'s `build/Platform` is not replaced: react-native-roku's bundlers define `process.env.EXPO_OS` as "roku", which is all it needs.)
 
 | Library              | File replaced                       | Why                                                                                                                                                                          |
 | -------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| expo-modules-core    | `build/Platform`                    | Without `window` it reads `process.env.EXPO_OS`, which a Roku build does not set, so `Platform.select` returns `undefined`.                                                  |
 | expo                 | `build/async-require/messageSocket` | The browser's dev-server socket. It throws at import (no `window.location`). Replaced with an empty file.                                                                    |
 | expo-modules-core    | `build/ts-declarations/global`      | A type-only file: it imports names from four empty files, which React Native's bundler lets through and esbuild rejects ("No matching export"). Replaced with an empty file. |
 | expo-font            | `build/ExpoFontLoader`              | The library's file is the web version and reads `window`; this one takes the module this package registered.                                                                 |
@@ -93,25 +93,16 @@ prefers a library's `.native.js` file. For these two it must use the plain file:
 - `expo`: `winter/runtime.native.js` replaces `fetch` with expo's own, which asks for a
   native module `ExpoFetchModule` that this package does not provide, and it throws at
   start if `globalThis.Headers` is missing. The plain `winter/runtime.js` leaves
-  `fetch` to react-native-roku. The same rule picks the plain `async-require`
-  and `utils` files, which are the browser versions (they need `window` or a dev server).
+  `fetch` to react-native-roku. (A test checks both files.)
 - `expo-asset`: `AssetSourceResolver.native.js` and `resolveAssetSource.native.js` take
   react-native's own asset resolver (`react-native/unstable-internals-do-not-use`,
   `Image.resolveAssetSource`). The plain files are the library's own resolver, built
   on `PixelRatio`, which react-native-roku provides, so the asset address is worked out
-  by the same code on every platform.
+  by the same code on every platform. (A test checks both files.)
 
 `"appManifest": true` is set on the `expo-constants` section: its module reads
 `platform.appManifest` (the app's `app.json` or `app.config.js`), which is only bundled when a
 section says so.
-
-## Known problem
-
-With the esbuild build, `import "expo-constants"` is answered by react-native-roku's own
-rewrite and not by the real library, even when this package supplies `ExponentConstants`
-(`build/esbuild.mjs`, the `args.path === "expo-constants"` branch, which does not check
-the supplied libraries; the Metro build does). `Constants` therefore comes from the rewrite
-until that is fixed, and the `ExponentConstants` module here is registered but unused.
 
 ## Names this package calls on `platform`
 

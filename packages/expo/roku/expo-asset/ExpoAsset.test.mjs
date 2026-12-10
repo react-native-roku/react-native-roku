@@ -55,3 +55,12 @@ test("prints the library's Roku health number", () => {
     count,
   );
 });
+
+test("the .native resolver files take react-native's own resolver, which is why nativeFiles is false", () => {
+  assert.match(
+    asset.read("build/AssetSourceResolver.native.js"),
+    /react-native\/unstable-internals-do-not-use/,
+  );
+  assert.match(asset.read("build/resolveAssetSource.native.js"), /Image\.resolveAssetSource/);
+  assert.match(asset.read("build/AssetSourceResolver.js"), /PixelRatio/);
+});

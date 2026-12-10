@@ -31,12 +31,18 @@ test("every library section names a library that is a peer dependency", () => {
   for (const name of Object.keys(libraries)) assert.ok(name in manifest.peerDependencies, name);
 });
 
-test("the names declared absent are exactly the names the expo.modules rule treats as absent", () => {
-  const nulls = Object.entries(libraries["expo-modules-core"].nativeModules)
+test("the names declared absent, across all sections, are exactly the names the expo.modules rule treats as absent", () => {
+  const nulls = Object.values(libraries)
+    .flatMap((section) => Object.entries(section.nativeModules ?? {}))
     .filter(([, path]) => path === null)
     .map(([name]) => name)
     .sort();
   assert.deepEqual(nulls, [...ABSENT_MODULES].sort());
+});
+
+test("a name is declared absent in the section of the library that probes for it", () => {
+  assert.equal(libraries["expo-status-bar"].nativeModules.ExpoStatusBar, null);
+  assert.ok(!("ExpoStatusBar" in libraries["expo-modules-core"].nativeModules));
 });
 
 test("every files key is a file in the real library (no extension) and nativeFiles is a boolean", () => {

@@ -1,10 +1,11 @@
 /**
  * What expo-status-bar 58.0.5 gets from its native side on Roku.
  *
- * A TV has no status bar. This package declares nothing for the library: its one
- * native module, `ExpoStatusBar`, is read with `requireOptionalNativeModule` and stays
- * absent, so the library's optional calls are skipped, and the `StatusBar` it renders
- * is react-native's, which react-native-roku already provides.
+ * A TV has no status bar. This package declares the library's one native module,
+ * `ExpoStatusBar`, absent (`null` in package.json), which also makes the library the
+ * app's own and not react-native-roku's rewrite of it. The library reads the module with
+ * `requireOptionalNativeModule`, gets `null`, and skips its optional calls; the
+ * `StatusBar` it renders is react-native's, which react-native-roku provides.
  */
 import { no, works, count, type Table } from "../shared/coverage.ts";
 

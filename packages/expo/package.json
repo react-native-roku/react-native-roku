@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Roku native half of the Expo SDK 58 library family (expo-modules-core, expo, expo-constants, expo-linking, expo-splash-screen, expo-asset, expo-font, expo-linear-gradient, expo-secure-store, expo-web-browser), for apps built with react-native-roku.",
+  "description": "The Roku native half of the Expo SDK 58 library family (expo-modules-core, expo, expo-constants, expo-linking, expo-splash-screen, expo-asset, expo-font, expo-linear-gradient, expo-secure-store, expo-web-browser, expo-status-bar, expo-crypto), for apps built with react-native-roku.",
   "files": [
     "roku",
     "!roku/**/*.test.mjs",
@@ -17,6 +17,7 @@
     "expo": "~58.1.0",
     "expo-asset": "~58.0.0",
     "expo-constants": "~58.0.0",
+    "expo-crypto": "~58.0.0",
     "expo-font": "~58.0.0",
     "expo-linear-gradient": "~58.0.0",
     "expo-linking": "~58.0.0",
@@ -36,6 +37,9 @@
       "optional": true
     },
     "expo-constants": {
+      "optional": true
+    },
+    "expo-crypto": {
       "optional": true
     },
     "expo-font": {
@@ -71,7 +75,6 @@
           "ExpoGo": null,
           "ExpoUpdates": null,
           "ExpoModulesCoreJSLogger": null,
-          "ExpoStatusBar": null,
           "ExpoFontUtils": null,
           "ExpoObserve": null,
           "ExpoDevMenu": null,
@@ -83,7 +86,6 @@
         },
         "setup": "./roku/expo-modules-core/setup.ts",
         "files": {
-          "build/Platform": "./roku/expo-modules-core/files/Platform.ts",
           "build/ts-declarations/global": "./roku/expo-modules-core/files/tsDeclarations.ts"
         }
       },
@@ -115,6 +117,12 @@
         },
         "nativeFiles": false
       },
+      "expo-crypto": {
+        "nativeModules": {
+          "ExpoCrypto": "./roku/expo-crypto/ExpoCrypto.ts",
+          "ExpoCryptoAES": "./roku/expo-crypto/ExpoCryptoAES.ts"
+        }
+      },
       "expo-font": {
         "nativeModules": {
           "ExpoFontLoader": "./roku/expo-font/ExpoFontLoader.ts"
@@ -135,6 +143,11 @@
       "expo-secure-store": {
         "nativeModules": {
           "ExpoSecureStore": "./roku/expo-secure-store/ExpoSecureStore.ts"
+        }
+      },
+      "expo-status-bar": {
+        "nativeModules": {
+          "ExpoStatusBar": null
         }
       },
       "expo-web-browser": {

@@ -86,19 +86,20 @@ export function nativeMembers(folder, moduleName) {
     const source = readFileSync(file, "utf8");
     // A module file names itself; `MODULE_NAME` constants are resolved from the file.
     const constant = /MODULE_NAME\s*=\s*"([^"]+)"/.exec(source)?.[1];
-    const names = [...source.matchAll(/\bName\(\s*(?:"([^"]+)"|(MODULE_NAME))\s*\)/g)].map(
-      (match) => match[1] ?? constant,
-    );
+    // The older definition style is `Name("X")`; the newer one is `@ExpoModule("X")` with `@JS` members.
+    const names = [
+      ...source.matchAll(/\bName\(\s*(?:"([^"]+)"|(MODULE_NAME))\s*\)/g),
+      ...source.matchAll(/@ExpoModule\(\s*"([^"]+)"\s*\)/g),
+    ].map((match) => match[1] ?? match[3] ?? constant);
     if (!names.includes(moduleName)) continue;
     for (const match of source.matchAll(
-      /\b(AsyncFunction|Function|Constant|Property|Prop)(?:<[^>(]*>)?\(\s*"([^"]+)"/g,
+      /@JS(?:\([^)]*\))?\s+(?:(?:public|private|internal|nonisolated|override|suspend|final)\s+)*(?:func|fun)\s+(\w+)/g,
     ))
-      found.set(
-        match[2],
-        match[1] === "AsyncFunction" || match[1] === "Function"
-          ? "function"
-          : match[1].toLowerCase(),
-      );
+      found.set(match[1], "function");
+    for (const match of source.matchAll(
+      /\b(StaticAsyncFunction|StaticFunction|AsyncFunction|Function|Constant|Property|Prop|Class)(?:<[^>(]*>)?\(\s*"([^"]+)"/g,
+    ))
+      found.set(match[2], /Function$/.test(match[1]) ? "function" : match[1].toLowerCase());
     for (const match of source.matchAll(/\bEvents\(([^)]*)\)/g))
       for (const event of match[1].matchAll(/"([^"]+)"/g)) found.set(event[1], "event");
   }
