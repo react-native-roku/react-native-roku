@@ -98,6 +98,9 @@ export interface RokuProjectConfig {
   /** Priority of sibling source files for relative imports in each scope. */
   platformFileOrder?: Partial<Record<"app" | "dependencies", SourcePlatform[]>>;
   platformFallback?: false | Array<"android" | "ios">;
+  /** Libraries that stay on react-native-roku's built-in adapter even when an installed
+   * package (a companion) supplies Roku code for them, for example ["expo-secure-store"]. */
+  keepAdapters?: string[];
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;

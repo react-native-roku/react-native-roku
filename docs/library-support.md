@@ -483,6 +483,42 @@ the same bytes as before.
 The same rules apply to Metro. The rewrite of `process.env.EXPO_OS` is done by
 the Roku Babel transformer.
 
+## Keeping a library on its adapter
+
+An app that installs a companion for several libraries can keep some of them on
+react-native-roku's built-in adapter, and use the companion for the rest. This
+is how an app moves to a companion one library at a time, and how it moves one
+library back. List the libraries in `roku.config.json`:
+
+```json
+{
+  "keepAdapters": ["expo-secure-store"]
+}
+```
+
+- For each listed library that is installed, the companion's declarations for it
+  are not applied: no native modules or views, no setup, no replaced files and
+  no change of file order. The library's imports resolve to the adapter in both
+  bundlers, exactly as when no companion is installed. The companion's other
+  libraries are not affected.
+- It works the same for a library that declares Roku code for itself.
+- Each name must be a package that this version has an adapter for (see
+  [compatibility](compatibility.md)). Any other name, a subpath such as
+  `expo-router/stack` or a value that is not a list of names stops the build.
+- The build lists the kept libraries, for example
+  `Built-in adapters kept by roku.config.json "keepAdapters": expo-secure-store (not react-native-roku-expo@0.1.0).`
+  It warns once for a listed library that no installed package supplies Roku
+  code for, since the entry then changes nothing.
+- Libraries of one family can depend on each other. When a kept library's
+  section in the companion has a `setup`, the build warns that the setup does not
+  run. In the Expo companion, `expo-modules-core` is such a library: the other
+  Expo libraries reach their Roku modules through it, and its adapter does not
+  look up a companion's modules, so keep `expo-modules-core` on the adapter only
+  together with the Expo libraries that use it.
+- Stored values: a library's adapter and its companion must read each other's
+  stored data before an app moves between them. Check this for each library
+  that stores values.
+
 ## Library health
 
 How well a library is supported is a number, not a claim. A companion keeps a

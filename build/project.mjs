@@ -49,12 +49,14 @@ import { openBuildCache } from "./buildCache.mjs";
 import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
 import {
+  keptAdaptersMessage,
   libraryFilesMessages,
   libraryNativeModules,
   nativeComponentRegistrations,
   nativeModuleRegistrations,
   nativeModulesMessage,
   nativeSetupRegistrations,
+  readKeptAdapters,
 } from "./libraryNativeModules.mjs";
 import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
@@ -193,6 +195,7 @@ export const rokuConfigKeys = Object.freeze([
   "modules",
   "platformFallback",
   "platformFileOrder",
+  "keepAdapters",
   "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
@@ -433,6 +436,7 @@ export function readRokuConfig(root = process.cwd()) {
   readAppModules(root, value.modules, path);
   readPlatformFallback(value.platformFallback, path);
   readPlatformFileOrder(value.platformFileOrder, path);
+  readKeptAdapters(value.keepAdapters, path);
   if (value.routes !== undefined && (typeof value.routes !== "string" || !value.routes.trim()))
     throw new RokuUserError(
       `${path}: "routes" must be the folder of your Expo Router routes, for example "src/app"; got ${show(value.routes)}.`,
@@ -1054,6 +1058,7 @@ export async function prepareRokuProject(
       ...findNativeLibraries(imageMetafile, root, library.packages).map(nativeLibraryWarning),
       ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
       ...libraryFilesMessages(library.overlays),
+      ...[keptAdaptersMessage(library.kept)].filter(Boolean),
       ...library.warnings,
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
