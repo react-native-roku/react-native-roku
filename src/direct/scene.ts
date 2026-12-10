@@ -1084,6 +1084,8 @@ export class DirectScene {
           if (remove) delete node.applied[key];
           else node.applied[key] = value;
         }
+        if (repaint && (node.maskPaint || node.props.layout?.maskReadiness === true))
+          repaint.sync(node);
         continue;
       }
       if (!node.ref) continue;

@@ -243,7 +243,11 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
     }
   }
+  const wrapper = node.parent?.layoutOnly ? node.parent : undefined;
+  const maskReady = wrapper?.props.layout?.maskReadiness;
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
+  // Keep the physical MaskGroup active while its bitmap decodes.
+  if (maskReady !== undefined) geometry.visible = maskReady && geometry.visible !== false;
   const props = node.props.layout;
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
@@ -328,9 +332,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       props.compactPaint,
       geometry,
     );
-  const cell = node.parent?.layoutOnly ? node.parent : undefined;
-  const cellRect = cell?.rect;
-  if (cell?.hidden) geometry.visible = false;
+  const wrapperRect = wrapper?.rect;
+  if (wrapper?.hidden) geometry.visible = false;
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   for (let pass = 0; pass < 2; pass++) {
@@ -347,11 +350,11 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
       const value = source[key],
         before = node.applied[key];
-      // Placement still walks the Yoga cell. Only the native field includes
-      // its offset, because the physical parent is the scroll content layer.
+      // Placement still walks the logical wrapper. Its offset is folded into
+      // the native field because the physical parent is one level higher.
       const nativeTranslation: readonly [number, number] | undefined =
-        key === "translation" && cellRect && Array.isArray(value)
-          ? [value[0] + cellRect.x, value[1] + cellRect.y]
+        key === "translation" && wrapperRect && Array.isArray(value)
+          ? [value[0] + wrapperRect.x, value[1] + wrapperRect.y]
           : undefined;
       const nativeChanged =
         key === "translation" &&

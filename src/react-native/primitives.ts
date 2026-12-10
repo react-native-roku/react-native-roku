@@ -620,6 +620,16 @@ export function SurfaceClip({
         setReady((previous) => (previous === "unclipped" ? previous : 15));
       }
     };
+    const gateLayout = {
+      decoration: "background" as const,
+      paintWrapper: true,
+      maskReadiness: revealed.current || maskFailed || ready === 15,
+    };
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    )
+      Object.assign(gateLayout, { layoutOnlyMaskGate: true });
     return createElement(
       "maskGroup",
       {
@@ -649,17 +659,7 @@ export function SurfaceClip({
           maskBitmapHeight: (value) => observe("height", value),
         },
       } satisfies SceneElementProps,
-      createElement(
-        "group",
-        {
-          layout: {
-            decoration: "background",
-            paintWrapper: true,
-            maskReadiness: revealed.current || maskFailed || ready === 15,
-          },
-        },
-        children,
-      ),
+      createElement("group", { layout: gateLayout }, children),
     );
   }
   if (!masks) {

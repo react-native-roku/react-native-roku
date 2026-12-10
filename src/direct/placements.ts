@@ -230,6 +230,8 @@ export class DirectPlacements implements PlacementRegistry {
     let above = parent?.publishedPlacement;
     if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
     if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
+      const parentLayout = above?.layout;
+      const gatedByMask = parentLayout?.layoutOnlyMaskGate && parentLayout.maskReadiness === false;
       state.world = sceneWorld(
         above?.world ?? identityAffine,
         node.logicalTextFields ?? node.applied,
@@ -238,7 +240,8 @@ export class DirectPlacements implements PlacementRegistry {
         (above?.shown ?? true) &&
         !node.hidden &&
         (node.applied.visible !== false ||
-          (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
+          ((state.layout?.maskReadiness != null || gatedByMask) &&
+            node.props.fields?.visible !== false)) &&
         state.layout?.style?.display !== "none";
       const props = state.layout;
       state.maskPending =

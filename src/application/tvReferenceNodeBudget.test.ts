@@ -7,7 +7,7 @@ import { recordingRasters } from "../react-native/incrementalCommit.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 
-it("draws normal reference cards in ten direct nodes with shared rounded effects", async () => {
+it("draws normal reference cards in nine direct nodes with shared rounded effects", async () => {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const root = createNativeRoot(scene, {
@@ -45,7 +45,7 @@ it("draws normal reference cards in ten direct nodes with shared rounded effects
       );
       expect(card.fields.focusable).toBe(true);
       if (process.env.RNR_TEST_ENGINE === "direct")
-        expect(descendants.length).toBeLessThanOrEqual(10);
+        expect(descendants.length).toBeLessThanOrEqual(9);
     }
     if (process.env.RNR_TEST_ENGINE === "direct") {
       expect(second.parent).toBe(first.parent);

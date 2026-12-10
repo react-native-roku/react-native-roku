@@ -96,6 +96,8 @@ export interface NativeDecorationLayout {
   readonly paintWrapper?: boolean;
   /** Hidden until its corner masks have loaded. */
   readonly maskReadiness?: boolean;
+  /** A generated composed-mask gate whose drawing children hold its visibility. */
+  readonly layoutOnlyMaskGate?: true;
   /** Rounded clip drawn with one composed mask bitmap. */
   readonly composedMask?: boolean;
   /** Draw this element without its bitmap after both attempts fail. */
