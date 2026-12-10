@@ -877,6 +877,42 @@ test("Metro resolves the companion's file for a relative import and for a subpat
   assert.equal(plain.resolver.resolveRequest.length, 3);
 });
 
+test("a supplied expo-constants is the real library in both bundlers, not the generated module", async (t) => {
+  const library = "node_modules/expo-constants/build/Constants.js";
+  const files = {
+    "node_modules/expo-constants/package.json": JSON.stringify({
+      name: "expo-constants",
+      version: "58.0.0",
+      main: "build/Constants.js",
+    }),
+    [library]: `export default "real-expo-constants";\n`,
+    "app.json": JSON.stringify({ expo: { name: "Demo" } }),
+  };
+  const section = { nativeModules: { ExponentConstants: "./roku/Module.ts" } };
+  const root = app(
+    t,
+    { ...files, ...companionPackage({ libraries: { "expo-constants": section } }) },
+    { "expo-constants": "1", "companion-x": "1" },
+  );
+  assert.match(
+    await bundle(root, `import Constants from "expo-constants"; console.log(Constants);`),
+    /real-expo-constants/,
+  );
+  const metro = (appRoot) =>
+    withRoku({ projectRoot: appRoot, resolver: {} }, { root: appRoot }).resolver.resolveRequest(
+      {
+        originModulePath: resolve(appRoot, "App.tsx"),
+        resolveRequest: () => ({ type: "sourceFile", filePath: resolve(appRoot, library) }),
+      },
+      "expo-constants",
+      "roku",
+    ).filePath;
+  assert.equal(metro(root), resolve(root, library));
+  // Without the companion the import is the generated module that carries the app's config.
+  const plain = app(t, files, { "expo-constants": "1" });
+  assert.notEqual(metro(plain), resolve(plain, library));
+});
+
 // Platform name for Expo's libraries.
 
 test("process.env.EXPO_OS is the platform's name in the build, and costs nothing when unused", async (t) => {

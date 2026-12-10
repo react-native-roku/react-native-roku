@@ -369,7 +369,8 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           if (actual.errors.length || !actual.path) return actual;
           return { path: spatialLabEntry(root, actual.path) };
         }
-        if (args.path === "expo-constants")
+        // A supplied expo-constants is the real library; its native module has the app's config.
+        if (args.path === "expo-constants" && !supplied.has("expo-constants"))
           return { path: args.path, namespace: "roku-expo-constants" };
         const adapter = supplied.has(packageNameOf(args.path)) ? null : resolveAdapter(args.path);
         if (adapter) return { path: adapter };

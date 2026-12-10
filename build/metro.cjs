@@ -66,9 +66,11 @@ exports.withRoku = function withRoku(
   const dotenvNames = appDotenvImports(root);
   // Metro's initial file map must contain generated modules before resolution starts.
   const dotenvModule = dotenvNames.length ? writeDotenvImportsModule(root, dotenvNames) : undefined;
-  const expoConstants = ownModules.has("expo-constants")
-    ? undefined
-    : writeExpoConstantsModule(root);
+  // The app's own module, or the real library when a companion supplies its native module, wins.
+  const expoConstants =
+    ownModules.has("expo-constants") || supplied.has("expo-constants")
+      ? undefined
+      : writeExpoConstantsModule(root);
   const fileOrder = appPlatformFileOrder(root);
   const videoEntry = installedVideoEntry(root);
   const spatialLab = hasSpatialLab(root);
