@@ -24,6 +24,7 @@ const {
   writeEnvConfigModule,
 } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
+const { libraryNativeModules, packageNameOf } = require("./libraryNativeModules.mjs");
 const { writeExpoConstantsModule } = require("./expoConstants.mjs");
 const {
   appFallbackPlatforms,
@@ -53,6 +54,8 @@ exports.withRoku = function withRoku(
 ) {
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  // Libraries that bring their own Roku native modules keep their real JavaScript.
+  const supplied = libraryNativeModules(root).packages;
   const resolveReact = reactResolver(root);
   const dotenvNames = appDotenvImports(root);
   // Metro's initial file map must contain generated modules before resolution starts.
@@ -109,7 +112,7 @@ exports.withRoku = function withRoku(
           }
           if (name === "expo-constants" && expoConstants)
             return { type: "sourceFile", filePath: expoConstants };
-          const adapter = resolveAdapter(name);
+          const adapter = supplied.has(packageNameOf(name)) ? null : resolveAdapter(name);
           if (adapter) return { type: "sourceFile", filePath: adapter };
           if (
             routerNavigation &&
@@ -137,7 +140,7 @@ exports.withRoku = function withRoku(
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
           const manifest = installedVersionManifest(name, dirname(context.originModulePath));
           if (manifest) return { type: "sourceFile", filePath: manifest };
-          const adapted = adaptedPackageOf(name);
+          const adapted = supplied.has(packageNameOf(name)) ? null : adaptedPackageOf(name);
           if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
           const appNavigation = navigationFromApp(name, dirname(context.originModulePath), root);
           const navigationOrigin = appNavigation
@@ -155,7 +158,7 @@ exports.withRoku = function withRoku(
             return resolveFor({ ...context, originModulePath: navigationOrigin }, name, platform);
           }
           if (leaf) return { type: "sourceFile", filePath: leaf };
-          const selected = resolveRokuRelative(context.originModulePath, name, fileOrder);
+          const selected = resolveRokuRelative(context.originModulePath, name, fileOrder, supplied);
           if (selected) {
             const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
             if (native) {
@@ -202,7 +205,7 @@ exports.withRoku = function withRoku(
         try {
           const resolved = resolveFor(context, name, platform);
           if (resolved.type !== "sourceFile") return resolved;
-          const selected = resolveRokuAppAlias(resolved.filePath, fileOrder);
+          const selected = resolveRokuAppAlias(resolved.filePath, fileOrder, supplied);
           return selected && selected !== resolved.filePath
             ? { ...resolved, filePath: selected }
             : resolved;

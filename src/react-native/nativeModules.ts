@@ -11,7 +11,7 @@ import { LayoutAnimation } from "./layoutAnimation";
 import { degraded, warnOnce } from "../host/degrade";
 import { unknownNativeComponent } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
-import { nativeModuleStub } from "./nativeModuleStubs";
+import { nativeModuleStub, registeredNativeModules } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
 const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
 
@@ -219,14 +219,17 @@ export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   // Preserve a null probe for unknown modules. Published VectorIcons uses
   // get(), rather than getEnforcing(), for its packaged glyph images.
   get(name: string) {
-    return name === "RNVectorIcons" ? vectorIconModule : null;
+    return (
+      registeredNativeModules.find?.(name) ?? (name === "RNVectorIcons" ? vectorIconModule : null)
+    );
   },
   /**
    * Roku's own modules first, otherwise a warning stub, so a library that asks
    * for its Android or iOS module at import time still loads.
    */
   getEnforcing(name: string): object {
-    let own: unknown;
+    let own: unknown = registeredNativeModules.find?.(name);
+    if (own) return own as object;
     try {
       if (Object.hasOwn(NativeModules, name))
         own = (NativeModules as Record<string, unknown>)[name];

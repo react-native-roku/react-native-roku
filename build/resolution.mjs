@@ -81,14 +81,32 @@ function rendersDom(file) {
   return Boolean(visit(ast));
 }
 
-/** Source variants apply to portable app/package source, never unqualified native leaves. */
-export function resolveRokuSource(base, order) {
+/** Whether `file` belongs to one of `packages` (names), judged by its nearest node_modules folder. */
+function ownedBy(file, packages) {
+  if (!packages?.size) return false;
+  const parts = file.split(sep);
+  const index = parts.lastIndexOf("node_modules");
+  if (index < 0) return false;
+  const name = parts[index + 1]?.startsWith("@")
+    ? `${parts[index + 1]}/${parts[index + 2]}`
+    : parts[index + 1];
+  return packages.has(name);
+}
+
+/**
+ * Source variants apply to portable app/package source, never unqualified native leaves.
+ * `nativePackages` names the libraries that supply their own Roku native modules
+ * (build/libraryNativeModules.mjs). Roku is a React Native platform to them, so their
+ * `.native` file wins over the plain one, which is usually the web implementation.
+ */
+export function resolveRokuSource(base, order, nativePackages) {
   const scope = base.split(sep).includes("node_modules") ? "dependencies" : "app";
   // Paper's plain TouchableRipple uses DOM press events; its native sibling
   // already falls back to TouchableHighlight outside Android.
-  const defaults = paperRippleLeaf.test(base.split(sep).join("/"))
-    ? rokuNativeLeafVariants
-    : rokuSourceVariants;
+  const defaults =
+    paperRippleLeaf.test(base.split(sep).join("/")) || ownedBy(base, nativePackages)
+      ? rokuNativeLeafVariants
+      : rokuSourceVariants;
   const selected = resolveSourceVariants(base, order?.[scope] ?? defaults);
   if (!selected || scope !== "app" || order?.app || explicitPlatform.test(selected))
     return selected;
@@ -98,13 +116,17 @@ export function resolveRokuSource(base, order) {
   return native && rendersDom(selected) ? native : selected;
 }
 
-/** Apply app platform rules after the bundler resolves a TypeScript or workspace alias. */
-export function resolveRokuAppAlias(file, order) {
-  if (file.split(sep).includes("node_modules") || explicitPlatform.test(file)) return null;
-  return resolveRokuSource(file, order);
+/**
+ * Apply app platform rules after the bundler resolves a TypeScript or workspace alias,
+ * and the React Native order to the entry file of a library in `nativePackages`.
+ */
+export function resolveRokuAppAlias(file, order, nativePackages) {
+  if (explicitPlatform.test(file)) return null;
+  if (file.split(sep).includes("node_modules") && !ownedBy(file, nativePackages)) return null;
+  return resolveRokuSource(file, order, nativePackages);
 }
-export function resolveRokuRelative(importer, specifier, order) {
+export function resolveRokuRelative(importer, specifier, order, nativePackages) {
   return specifier.startsWith(".")
-    ? resolveRokuSource(resolve(dirname(importer), specifier), order)
+    ? resolveRokuSource(resolve(dirname(importer), specifier), order, nativePackages)
     : null;
 }

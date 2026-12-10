@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Let an installed library supply its own Roku native module by name, experimental.
+  A library lists modules under `"react-native-roku": { "nativeModules": { ... } }` in its
+  package.json, each pointing at a file whose default export builds the module from a
+  `RokuPlatform` (version one offers `storage(section)`). The generated entry registers each
+  one with the new `react-native-roku/native` export and the file loads on the first
+  `TurboModuleRegistry.get`, `getEnforcing` or `NativeModules[name]` lookup, ahead of Roku's
+  own module of that name. A package that declares modules keeps its real JavaScript instead of
+  its adapter and gets no native-code warning, and the build lists the modules and their
+  library. Its `.native` files win over its plain files, as on other React Native platforms.
+  Apps whose libraries declare nothing build the same entry and bundle as before.
+  `NativeModules` is no longer a frozen object; it still refuses writes and deletes. See
+  [library support](docs/library-support.md).
 - Load Yoga and lay out the first screen with less compile work on Roku. The Yoga build's
   asm functions are module-level declarations instead of closures inside one
   function, so a first call no longer copies about 470 bindings of enclosing

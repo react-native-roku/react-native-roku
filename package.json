@@ -376,6 +376,10 @@
       "types": "./dist/types/application/AppRegistry.d.ts",
       "default": "./src/application/AppRegistry.ts"
     },
+    "./native": {
+      "types": "./dist/types/services/nativeModuleRegistry.d.ts",
+      "default": "./src/services/nativeModuleRegistry.ts"
+    },
     "./application": {
       "types": "./dist/types/application/mountApplication.d.ts",
       "default": "./src/application/mountApplication.ts"
@@ -551,6 +555,7 @@
     "docs/upgrading.md",
     "tsconfig.consumer.json",
     "docs/getting-started.md",
+    "docs/library-support.md",
     "CONTRIBUTING.md",
     "bin",
     "examples/hello-roku",

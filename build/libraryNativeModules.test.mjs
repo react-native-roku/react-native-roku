@@ -1,0 +1,426 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+import { rokuPlugin } from "./esbuild.mjs";
+import { ensureAppLinks } from "../scripts/lab/app.mjs";
+import {
+  libraryNativeModules,
+  nativeModuleRegistrations,
+  nativeModulesMessage,
+  packageNameOf,
+} from "./libraryNativeModules.mjs";
+import { prepareRokuProject } from "./project.mjs";
+import { resolveRokuRelative } from "./resolution.mjs";
+import { findNativeLibraries } from "./nativeLibraries.mjs";
+
+const require = createRequire(import.meta.url);
+const { withRoku } = require("./metro.cjs");
+const storage = "@react-native-async-storage/async-storage";
+
+/** A temporary app. `files` are paths in the app; the directory is removed after the test. */
+function app(t, files, dependencies = {}) {
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), "rnr-library-native-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const all = {
+    "package.json": JSON.stringify({ name: "app", private: true, dependencies }),
+    ...files,
+  };
+  for (const [path, contents] of Object.entries(all)) {
+    const target = resolve(root, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, contents);
+  }
+  return root;
+}
+/** An installed package whose package.json declares native modules. */
+function library(name, nativeModules, extra = {}) {
+  const base = `node_modules/${name}`;
+  return {
+    [`${base}/package.json`]: JSON.stringify({
+      name,
+      version: "2.3.4",
+      main: "index.js",
+      "react-native-roku": nativeModules === undefined ? undefined : { nativeModules },
+    }),
+    [`${base}/index.js`]: `export const marker = "library-javascript";\n`,
+    [`${base}/roku/RNCAsyncStorage.ts`]:
+      "export default (platform: unknown) => ({ marker: 'roku-native-file' });\n",
+    ...extra,
+  };
+}
+const declared = { RNCAsyncStorage: "./roku/RNCAsyncStorage.ts" };
+
+test("reads the native modules that dependencies declare, and only those", (t) => {
+  const root = app(
+    t,
+    {
+      ...library("lib-a", declared),
+      ...library("@scope/lib-b", { RNBeta: "./roku/RNCAsyncStorage.ts" }),
+      ...library("dev-only", { RNDev: "./roku/RNCAsyncStorage.ts" }),
+      ...library("plain", undefined),
+      // Nothing in a dependency runs: a package whose code would throw is only read.
+      "node_modules/lib-a/index.js": "throw new Error('must not run');\n",
+    },
+    { "lib-a": "1", "@scope/lib-b": "1", plain: "1", missing: "1" },
+  );
+  const result = libraryNativeModules(root);
+  assert.deepEqual(
+    result.modules.map(({ name, file, package: owner, version }) => ({
+      name,
+      file,
+      owner,
+      version,
+    })),
+    [
+      {
+        name: "RNBeta",
+        file: resolve(root, "node_modules/@scope/lib-b/roku/RNCAsyncStorage.ts"),
+        owner: "@scope/lib-b",
+        version: "2.3.4",
+      },
+      {
+        name: "RNCAsyncStorage",
+        file: resolve(root, "node_modules/lib-a/roku/RNCAsyncStorage.ts"),
+        owner: "lib-a",
+        version: "2.3.4",
+      },
+    ],
+  );
+  assert.deepEqual([...result.packages].sort(), ["@scope/lib-b", "lib-a"]);
+});
+
+test("finds a dependency installed above the app, as a workspace does", (t) => {
+  const root = app(t, {
+    ...Object.fromEntries(
+      Object.entries(library("hoisted", declared)).map(([path, contents]) => [
+        `../${path}`,
+        contents,
+      ]),
+    ),
+  });
+  const inner = resolve(root, "packages/app");
+  mkdirSync(inner, { recursive: true });
+  writeFileSync(
+    resolve(inner, "package.json"),
+    JSON.stringify({ name: "inner", dependencies: { hoisted: "1" } }),
+  );
+  assert.deepEqual(
+    libraryNativeModules(inner).modules.map((item) => item.name),
+    ["RNCAsyncStorage"],
+  );
+});
+
+test("an app with no declarations has no registrations, message or skipped package", (t) => {
+  const root = app(t, library("plain", undefined), { plain: "1" });
+  const result = libraryNativeModules(root);
+  assert.deepEqual(result.modules, []);
+  assert.equal(result.packages.size, 0);
+  assert.deepEqual(nativeModuleRegistrations(result.modules), []);
+  assert.equal(nativeModulesMessage(result.modules), undefined);
+  // No package.json at all is not an error here; the build reports that itself.
+  assert.deepEqual(libraryNativeModules(resolve(root, "nowhere")).modules, []);
+});
+
+test("registrations load the library's file only when the name is looked up", (t) => {
+  const root = app(t, library("lib-a", declared), { "lib-a": "1" });
+  const { modules } = libraryNativeModules(root);
+  const file = resolve(root, "node_modules/lib-a/roku/RNCAsyncStorage.ts");
+  assert.deepEqual(nativeModuleRegistrations(modules), [
+    'import { registerNativeModule } from "react-native-roku/native";',
+    `registerNativeModule("RNCAsyncStorage", (platform) => require(${JSON.stringify(file)}).default(platform));`,
+  ]);
+  assert.equal(
+    nativeModulesMessage(modules),
+    "Native modules from installed libraries: RNCAsyncStorage (lib-a@2.3.4).",
+  );
+});
+
+test("invalid declarations stop the build with a message that names the package and the key", (t) => {
+  const invalid = (nativeModules, files = {}) => {
+    const root = app(t, { ...library("lib-a", nativeModules), ...files }, { "lib-a": "1" });
+    return () => libraryNativeModules(root);
+  };
+  assert.throws(
+    invalid(["./a.ts"]),
+    /"react-native-roku.nativeModules" must map native module names/,
+  );
+  assert.throws(invalid("./a.ts"), /must map native module names to files/);
+  assert.throws(
+    invalid({ RNCAsyncStorage: "roku/RNCAsyncStorage.ts" }),
+    /nativeModules\.RNCAsyncStorage" must be a path in the package starting with "\.\/"; got "roku\/RNCAsyncStorage.ts"/,
+  );
+  assert.throws(invalid({ RNCAsyncStorage: 4 }), /starting with "\.\/"; got 4/);
+  assert.throws(
+    invalid({ RNCAsyncStorage: "./roku/missing.ts" }),
+    /node_modules\/lib-a\/package.json: .*"react-native-roku.nativeModules.RNCAsyncStorage" points to \.\/roku\/missing\.ts, which is not a file inside the package/,
+  );
+  assert.throws(
+    invalid({ RNCAsyncStorage: "./roku" }),
+    /\.\/roku, which is not a file inside the package/,
+  );
+  assert.throws(
+    invalid(
+      { RNCAsyncStorage: "./../outside.ts" },
+      { "node_modules/outside.ts": "export default () => ({});\n" },
+    ),
+    /which is not a file inside the package/,
+  );
+  assert.throws(invalid({ "": "./roku/RNCAsyncStorage.ts" }), /empty native module name/);
+});
+
+test("a link inside the package cannot lead out of it", (t) => {
+  const root = app(
+    t,
+    { ...library("lib-a", { RNCAsyncStorage: "./roku/link.ts" }), "elsewhere/real.ts": "x\n" },
+    { "lib-a": "1" },
+  );
+  symlinkSync(resolve(root, "elsewhere/real.ts"), resolve(root, "node_modules/lib-a/roku/link.ts"));
+  assert.throws(() => libraryNativeModules(root), /which is not a file inside the package/);
+});
+
+test("one native module name declared by two packages names both", (t) => {
+  const root = app(
+    t,
+    { ...library("lib-a", declared), ...library("lib-b", declared) },
+    {
+      "lib-a": "1",
+      "lib-b": "1",
+    },
+  );
+  assert.throws(
+    () => libraryNativeModules(root),
+    /"RNCAsyncStorage" is declared by both lib-a and lib-b/,
+  );
+});
+
+test("a package name comes from the first one or two segments of an import", () => {
+  assert.equal(packageNameOf("lib"), "lib");
+  assert.equal(packageNameOf("lib/sub/file"), "lib");
+  assert.equal(packageNameOf("@scope/lib"), "@scope/lib");
+  assert.equal(packageNameOf("@scope/lib/jest/mock"), "@scope/lib");
+});
+
+/** Bundles an app file like the Roku frontend does and returns the code. */
+async function bundle(root, source) {
+  const result = await build({
+    stdin: { contents: source, resolveDir: root, loader: "ts" },
+    absWorkingDir: root,
+    bundle: true,
+    write: false,
+    format: "esm",
+    logLevel: "silent",
+    define: { __DEV__: "false" },
+    plugins: [rokuPlugin({ root, generatedDirectory: resolve(root, ".generated") })],
+  });
+  return result.outputFiles[0].text;
+}
+const adaptedFiles = {
+  ...library(storage, declared),
+  [`node_modules/${storage}/jest/mock.js`]: "export const marker = 'library-subpath';\n",
+};
+const useStorage = `import { marker } from "${storage}"; import { marker as sub } from "${storage}/jest/mock"; console.log(marker, sub);`;
+
+test("esbuild bundles the real library, not its adapter, when it supplies native modules", async (t) => {
+  const root = app(t, adaptedFiles, { [storage]: "1" });
+  const code = await bundle(root, useStorage);
+  assert.match(code, /library-javascript/);
+  assert.match(code, /library-subpath/);
+});
+
+test("esbuild still replaces the library with its adapter when it supplies nothing", async (t) => {
+  // The same installed package, but the app does not depend on it by name in package.json.
+  const root = app(t, adaptedFiles, {});
+  const code = await bundle(root, `import storage from "${storage}"; console.log(storage);`);
+  assert.match(code, /C21_STORAGE_HOST/);
+  assert.doesNotMatch(code, /library-javascript/);
+  await assert.rejects(
+    bundle(root, `import "${storage}/jest/mock";`),
+    /is part of @react-native-async-storage\/async-storage, which the Roku build replaces/,
+  );
+});
+
+/** A library with a web file and a React Native file of the same name, as many libraries have. */
+const twoFlavours = (name, nativeModules) => ({
+  ...library(name, nativeModules, {
+    [`node_modules/${name}/index.js`]: `export { flavour } from "./src/impl";\n`,
+    [`node_modules/${name}/src/impl.js`]: `export const flavour = "plain-file";\n`,
+    [`node_modules/${name}/src/impl.native.js`]: `export const flavour = "native-file";\n`,
+  }),
+});
+
+test("a library that supplies native modules runs its .native files, and no other library does", async (t) => {
+  const root = app(
+    t,
+    { ...twoFlavours("lib-with-roku", declared), ...twoFlavours("lib-without", undefined) },
+    { "lib-with-roku": "1", "lib-without": "1" },
+  );
+  const supplied = await bundle(
+    root,
+    `import { flavour } from "lib-with-roku"; console.log(flavour);`,
+  );
+  assert.match(supplied, /native-file/);
+  assert.doesNotMatch(supplied, /plain-file/);
+  const other = await bundle(root, `import { flavour } from "lib-without"; console.log(flavour);`);
+  assert.match(other, /plain-file/);
+  assert.doesNotMatch(other, /native-file/);
+
+  const importer = resolve(root, "node_modules/lib-with-roku/index.js");
+  assert.equal(
+    resolveRokuRelative(importer, "./src/impl", undefined, new Set(["lib-with-roku"])),
+    resolve(root, "node_modules/lib-with-roku/src/impl.native.js"),
+  );
+  // A .roku file still comes first, and the app's own order still decides when it sets one.
+  writeFileSync(resolve(root, "node_modules/lib-with-roku/src/impl.roku.js"), "export {};\n");
+  assert.equal(
+    resolveRokuRelative(importer, "./src/impl", undefined, new Set(["lib-with-roku"])),
+    resolve(root, "node_modules/lib-with-roku/src/impl.roku.js"),
+  );
+  assert.equal(
+    resolveRokuRelative(importer, "./src/impl", { dependencies: [""] }, new Set(["lib-with-roku"])),
+    resolve(root, "node_modules/lib-with-roku/src/impl.js"),
+  );
+});
+
+test("Metro takes the real library, not its adapter, when it supplies native modules", (t) => {
+  const own = app(t, adaptedFiles, { [storage]: "1" });
+  const other = app(t, adaptedFiles, {});
+  const origin = (root) => resolve(root, "App.tsx");
+  const resolver = (root) => {
+    const config = withRoku({ projectRoot: root, resolver: {} }, { root });
+    return (name) =>
+      config.resolver.resolveRequest(
+        {
+          originModulePath: origin(root),
+          resolveRequest: (_context, request) => ({
+            type: "sourceFile",
+            filePath: resolve(root, "node_modules", request, "index.js"),
+          }),
+        },
+        name,
+        "roku",
+      );
+  };
+  assert.equal(resolver(own)(storage).filePath, resolve(own, "node_modules", storage, "index.js"));
+  assert.doesNotThrow(() => resolver(own)(`${storage}/jest/mock`));
+  assert.match(resolver(other)(storage).filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
+  assert.throws(() => resolver(other)(`${storage}/jest/mock`), /which the Roku build replaces/);
+});
+
+test("a package that supplies native modules gets no native-code warning", () => {
+  const metafile = {
+    inputs: { "node_modules/native-lib/index.js": { imports: [] } },
+    outputs: {
+      "out.js": { inputs: { "node_modules/native-lib/index.js": { bytesInOutput: 10 } } },
+    },
+  };
+  // A package that declares codegenConfig has native code.
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), "rnr-library-warning-")));
+  try {
+    mkdirSync(resolve(root, "node_modules/native-lib"), { recursive: true });
+    writeFileSync(
+      resolve(root, "node_modules/native-lib/package.json"),
+      JSON.stringify({ name: "native-lib", codegenConfig: {} }),
+    );
+    assert.deepEqual(
+      findNativeLibraries(metafile, root).map((item) => item.name),
+      ["native-lib"],
+    );
+    assert.deepEqual(findNativeLibraries(metafile, root, new Set(["native-lib"])), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const entryText = (key, entry, registrations = []) =>
+  [
+    'import { AppRegistry } from "react-native-roku/app-registry";',
+    'import { mountRegisteredApplication } from "react-native-roku/application";',
+    'import type { RokuHostContext } from "react-native-roku/host";',
+    ...registrations,
+    "",
+    "export function mountApplication(context: RokuHostContext) {",
+    "  return mountRegisteredApplication(context, {",
+    `    appKey: ${JSON.stringify(key)},`,
+    '    webRuntime: "portable",',
+    "    errorScreen: true,",
+    "    load() {",
+    `      const entry = require(${JSON.stringify(entry)});`,
+    `      AppRegistry.registerComponent(${JSON.stringify(key)}, () => entry.default);`,
+    "    },",
+    "  });",
+    "}",
+    "",
+  ].join("\n");
+
+async function project(t, files, dependencies) {
+  const root = app(
+    t,
+    {
+      "roku.config.json": '{"name":"App","entry":"App.tsx"}',
+      "App.tsx": `import { marker } from "${storage}"; export default () => marker;`,
+      ...files,
+    },
+    dependencies,
+  );
+  ensureAppLinks(root);
+  const result = await prepareRokuProject(root);
+  return { root, result };
+}
+const nativeWarning = (warnings) => warnings.filter((text) => /Android or iOS code/.test(text));
+
+test("the generated entry registers a library's native modules and the bundle holds its own files", async (t) => {
+  const { root, result } = await project(
+    t,
+    { ...adaptedFiles, [`node_modules/${storage}/android/build.gradle`]: "" },
+    { [storage]: "1" },
+  );
+  const file = resolve(root, `node_modules/${storage}/roku/RNCAsyncStorage.ts`);
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx"), [
+      'import { registerNativeModule } from "react-native-roku/native";',
+      `registerNativeModule("RNCAsyncStorage", (platform) => require(${JSON.stringify(file)}).default(platform));`,
+    ]),
+  );
+  const code = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
+  assert.match(code, /roku-native-file/);
+  assert.match(code, /library-javascript/);
+  assert.deepEqual(nativeWarning(result.warnings), []);
+  assert.deepEqual(
+    result.warnings.filter((text) => text.startsWith("Native modules from installed libraries")),
+    [`Native modules from installed libraries: RNCAsyncStorage (${storage}@2.3.4).`],
+  );
+});
+
+test("an app whose libraries declare nothing gets the entry it always got", async (t) => {
+  const { root, result } = await project(t, {
+    "node_modules/other-native/package.json": '{"name":"other-native","main":"index.js"}',
+    "node_modules/other-native/index.js": "export const marker = 'other';\n",
+    "node_modules/other-native/android/build.gradle": "",
+    "App.tsx": 'import { marker } from "other-native"; export default () => marker;',
+  });
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx")),
+  );
+  assert.doesNotMatch(
+    readFileSync(resolve(result.generated, "application.mjs"), "utf8"),
+    /registerNativeModule/,
+  );
+  assert.equal(
+    result.warnings.some((text) => text.startsWith("Native modules from installed libraries")),
+    false,
+  );
+});

@@ -3,6 +3,7 @@ import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs"
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
+import { libraryNativeModules, packageNameOf } from "./libraryNativeModules.mjs";
 import { expoConfigFiles, expoConstantsSource } from "./expoConstants.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
 import { appPlatformFileOrder, resolveRokuAppAlias, resolveRokuRelative } from "./resolution.mjs";
@@ -84,6 +85,8 @@ export function rokuPlugin({
 } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  // Libraries that bring their own Roku native modules keep their real JavaScript.
+  const supplied = libraryNativeModules(root).packages;
   const resolveReact = reactResolver(root);
   const appChoosesQueryContext = metroQueryContextChoice(root, require);
   const dotenvNames = appDotenvImports(root);
@@ -330,7 +333,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
         }
         if (args.path === "expo-constants")
           return { path: args.path, namespace: "roku-expo-constants" };
-        const adapter = resolveAdapter(args.path);
+        const adapter = supplied.has(packageNameOf(args.path)) ? null : resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.
         if (
@@ -388,7 +391,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           };
         const manifest = installedVersionManifest(args.path, args.resolveDir || root);
         if (manifest) return { path: manifest };
-        const adapted = adaptedPackageOf(args.path);
+        const adapted = supplied.has(packageNameOf(args.path)) ? null : adaptedPackageOf(args.path);
         if (adapted)
           return { errors: [{ text: adaptedSubpathMessage(args.path, adapted, args.importer) }] };
         if (args.path.startsWith("@roku-sdk/"))
@@ -465,7 +468,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           }
         }
         if (args.importer) {
-          const selected = resolveRokuRelative(args.importer, args.path, fileOrder);
+          const selected = resolveRokuRelative(args.importer, args.path, fileOrder, supplied);
           if (selected) {
             const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
             // Preserve package sideEffects metadata when selecting a source
@@ -496,7 +499,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
                 pluginData: builtinResolution,
               });
               if (bare && !first.errors.length && !first.external && first.path) {
-                const selected = resolveRokuAppAlias(first.path, fileOrder);
+                const selected = resolveRokuAppAlias(first.path, fileOrder, supplied);
                 if (selected && selected !== first.path) {
                   const resolved = await builder.resolve(selected, {
                     kind: args.kind,

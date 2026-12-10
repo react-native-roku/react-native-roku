@@ -141,13 +141,21 @@ export function nativeModuleStub(name: string): object {
   return stub;
 }
 
+const refuseChange = () => false;
 /**
  * A module table whose known entries (Roku's own modules) win, and whose other
- * string names come back as stubs. `known` must hold only real modules.
+ * string names come back as stubs. `known` must hold only real modules. A module
+ * an installed library registered is answered before either.
  */
 export function withNativeModuleStubs<T extends object>(known: T): T {
-  return new Proxy(Object.freeze(known), {
+  // The table is read-only, but not frozen: a frozen target would force this proxy to
+  // answer with the platform's own module, and a library's registered one must win.
+  return new Proxy(known, {
+    defineProperty: refuseChange,
+    deleteProperty: refuseChange,
     get(target, property, receiver) {
+      const supplied = typeof property === "string" ? registeredNativeModules.find?.(property) : 0;
+      if (supplied) return supplied;
       if (typeof property !== "string" || Reflect.has(target, property))
         return Reflect.get(target, property, receiver);
       // These probes choose the SDK's JavaScript path or select a host-specific
@@ -163,6 +171,13 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
     },
   });
 }
+
+/**
+ * Where a native module that an installed library registered is found. It stays
+ * empty, and costs nothing, until `react-native-roku/native` is bundled and
+ * installs `find`; a registered module is looked up before Roku's own table.
+ */
+export const registeredNativeModules: { find?(name: string): object | undefined } = {};
 
 /** Test hook: forget the stubs made so far. */
 export function resetNativeModuleStubs(): void {
