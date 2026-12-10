@@ -54,8 +54,13 @@ it("plans a new image from the card it is in, not the screen", async () => {
   const f = screenFixture();
   try {
     await f.render(big);
-    const nodes = f.scene.nodes.size;
-    expect(nodes).toBeGreaterThan(500);
+    const nodes = [...f.scene.nodes.values()];
+    const maskGates = planned ? 0 : nodes.filter(({ type }) => type === "maskGroup").length;
+    // The fixture still exercises the same draw inputs after its gates become logical.
+    expect(nodes.length + maskGates).toBeGreaterThan(500);
+    expect(nodes.filter(({ fields }) => /^card-\d+$/.test(String(fields.id)))).toHaveLength(
+      big.lanes * big.perLane,
+    );
     // A card's poster is a new element when its source changes.
     const swapped = await cost(f, { ...big, sources: { 4: "other.jpg" } });
     if (planned) expect(swapped.paintEdits).toBe(1);

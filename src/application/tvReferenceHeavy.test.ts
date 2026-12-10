@@ -89,11 +89,13 @@ it("mounts the D3-sized catalog and detail in six waves each and returns to the 
     const effectUses = values.filter((node) =>
       effects.has(node.fields.effect as RecordedSceneNode),
     );
+    const masks = values.filter(({ type }) => type === "maskGroup").length;
     const counts = {
-      // The D3 captures gave each rounded surface its own Effect. Count the
-      // same draw inputs while checking that they share live resources now.
-      total: values.length - effects.size + effectUses.length,
-      masks: values.filter(({ type }) => type === "maskGroup").length,
+      // D3 used one Effect per rounded surface and one group per composed mask.
+      // Compare the same draw inputs while the current renderer shares Effects
+      // and keeps the readiness groups only in logical layout.
+      total: values.length - effects.size + effectUses.length + (direct ? masks : 0),
+      masks,
       labels: values.filter(({ type }) => ["label", "multiStyleLabel"].includes(type)).length,
       posters: values.filter(({ type }) => type === "poster").length,
     };
