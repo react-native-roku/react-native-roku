@@ -6,7 +6,7 @@ import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeMo
 import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import type { trackPlayerModule } from "./trackPlayerModule";
+import type { getTrackPlayerModule } from "./trackPlayerModule";
 import type { AudioObservation } from "./audioSession";
 import { AudioResources, audioSource } from "./imperativeAudio";
 import { developmentWarnings } from "../host/degrade.fixture";
@@ -311,7 +311,7 @@ describe("imperative audio through the application root", () => {
   });
   it("advances TrackPlayer's queue on a real finish event through listener faults", async () => {
     const { scene, audio, settle } = setup();
-    const tp = NativeModules.TrackPlayerModule as typeof trackPlayerModule;
+    const tp = NativeModules.TrackPlayerModule as ReturnType<typeof getTrackPlayerModule>;
     await tp.setupPlayer();
     await tp.updateOptions({ progressUpdateEventInterval: 1 });
     const changes = vi.fn(),

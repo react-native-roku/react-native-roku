@@ -8,8 +8,10 @@ import { DeviceEventEmitter } from "../react-native/nativeModules";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import type { DeviceServices } from "./DeviceServices";
 import * as iap from "./rokuIap";
-import { purchasesModule as rc } from "./purchasesModule";
+import { getPurchasesModule } from "./purchasesModule";
 import { nativeCrash } from "./sentryCrash";
+
+const rc = getPurchasesModule();
 const product = {
   code: "pro",
   name: "Pro",

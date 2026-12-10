@@ -1,8 +1,8 @@
-import { trackPlayerModule } from "../media/trackPlayerModule";
+import { getTrackPlayerModule } from "../media/trackPlayerModule";
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { purchasesModule } from "../services/purchasesModule";
+import { getPurchasesModule } from "../services/purchasesModule";
 import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
 import { vectorIconModule } from "../services/vectorIconModule";
 import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
@@ -115,10 +115,10 @@ export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
   RNVectorIcons: vectorIconModule,
   Sovran: sovranNative,
   get RNPurchases() {
-    return purchasesModule;
+    return getPurchasesModule();
   },
   get TrackPlayerModule() {
-    return trackPlayerModule;
+    return getTrackPlayerModule();
   },
   get RokuCapabilities() {
     return bindings[bindings.length - 1]?.services?.nativeCapabilities;
