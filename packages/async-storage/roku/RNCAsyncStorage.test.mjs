@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import createRNCAsyncStorage from "./RNCAsyncStorage.ts";
+import { methods as coverage } from "./coverage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /**
@@ -91,6 +92,8 @@ test("implements every method of the library's native module spec", () => {
   const module = createRNCAsyncStorage(fakePlatform());
   const missing = wanted.filter((name) => typeof module[name] !== "function");
   assert.deepEqual(missing, []);
+  // The coverage record lists exactly the spec's methods, so a new upstream method fails here.
+  assert.deepEqual(Object.keys(coverage).sort(), [...wanted].sort());
 });
 
 test("sets, reads, lists, removes and clears values", async () => {

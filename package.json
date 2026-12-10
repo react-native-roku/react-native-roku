@@ -427,6 +427,7 @@
     "perf:counters": "node scripts/perf-counters.mjs",
     "perf:memory": "node benchmarks/memory/gate.mjs",
     "check:fast": "node scripts/checked-commands.mjs fast",
+    "library:health": "node scripts/library-health.mjs",
     "check:compatibility": "node scripts/check-compatibility.mjs",
     "check:rn-surface": "node scripts/check-rn-surface.mjs",
     "compat:surface": "node scripts/generate-rn-surface.mjs",

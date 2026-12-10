@@ -482,3 +482,25 @@ the same bytes as before.
 
 The same rules apply to Metro. The rewrite of `process.env.EXPO_OS` is done by
 the Roku Babel transformer.
+
+## Library health
+
+How well a library is supported is a number, not a claim. A companion keeps a
+coverage file for each library it serves: `roku/coverage.ts` in a companion for
+one library, `roku/<library>/coverage.ts` in a companion for several. The file
+exports tables that list every native name the library asks for (module
+methods, view props, events, globals), each as:
+
+- `works`: does what the library documents;
+- `partial`: does part of it, with a note that says what is missing;
+- `not-on-roku`: does nothing on Roku, with a note that says why.
+
+A test in the companion reads the spec files of the installed library and fails
+when the library asks for a name the coverage file does not list, so a new
+upstream release shows up as a failing test and not as a feature that silently
+does nothing.
+
+`pnpm library:health` prints one line for each library from those files: the
+three counts, the library version range the companion was written for, and the
+number of library files the companion replaces (`files`), which is library code
+that does not run on Roku. `--json` prints the same facts as JSON.

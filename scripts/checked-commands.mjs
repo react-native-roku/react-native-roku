@@ -60,6 +60,7 @@ if (group === "tests") {
       .sort()
       .map((name) => "build/" + name),
     "build/testing/node.test.mjs",
+    "scripts/library-health.test.mjs",
     "scripts/library-scan.test.mjs",
     "scripts/renderProcess.test.mjs",
     "scripts/north-star.test.mjs",
