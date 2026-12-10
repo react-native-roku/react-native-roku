@@ -501,7 +501,7 @@
     "fast-check": "4.10.2",
     "nativewind": "4.2.6",
     "prettier": "3.9.10",
-    "react": "19.3.0",
+    "react": "19.3.1",
     "react-native-css-interop": "0.2.6",
     "tailwindcss": "3.4.19",
     "vitest": "4.1.12"
