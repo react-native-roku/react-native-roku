@@ -5,6 +5,22 @@
 Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
+## Status and limits
+
+- **The Roku SDK is a beta.** react-native-roku builds on Roku's RSG 2.0 SDK,
+  which Roku offers as a public beta. Each release pins one exact SDK version.
+- **No store publishing yet.** Roku's
+  [SDK guide](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
+  says that apps built with RSG 2.0 cannot be published to the Roku Streaming
+  Store during the SDK beta. You can build, sideload and test on your own
+  devices. See the
+  [certification checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/roku-certification.md).
+- **Roku OS 16.0 or later** is required on the device.
+- **Trademarks.** Roku is a registered trademark of Roku, Inc. React Native is
+  a trademark of Meta Platforms, Inc. react-native-roku is an independent
+  project, not affiliated with, endorsed by or sponsored by Roku, Inc. or Meta
+  Platforms, Inc.
+
 Run your React Native app on Roku TVs and streaming players. react-native-roku
 renders React Native components (React 19) to Roku's own SceneGraph nodes, lays
 them out with Yoga and moves remote focus the way tvOS and Android TV do. Your

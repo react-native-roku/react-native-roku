@@ -264,7 +264,10 @@ for the types above. They must not import Android or iOS code.
 ## Roku support for a library you do not own
 
 Until upstream libraries ship Roku code, this is the recommended way to give a
-library Roku support. Put the Roku files in a small separate package, a
+library Roku support. No companion package is published on npm yet: the package
+names on this page, such as `react-native-roku-async-storage` and
+`react-native-roku-expo`, are examples of the layout, not packages you can
+install. Put the Roku files in a small separate package, a
 companion, that sits next to the untouched library from npm. The library keeps
 its own code on every other platform, and the companion holds only the Roku
 files and the declaration.
