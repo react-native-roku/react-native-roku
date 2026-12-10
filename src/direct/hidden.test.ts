@@ -396,9 +396,13 @@ it("applies a resolved system font fit only after its screen is visible", async 
   }
 });
 
-it.each([false, true])(
-  "prepares a fixed screen in bounded batches and restores the child order (early reveal: %s)",
-  async (earlyReveal) => {
+it.each([
+  { earlyReveal: false, collection: true },
+  { earlyReveal: true, collection: true },
+  { earlyReveal: true, collection: false },
+])(
+  "prepares a fixed screen and restores child order (early reveal: $earlyReveal, collection: $collection)",
+  async ({ earlyReveal, collection }) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const port = new RecordingSceneGraph();
     const scene = new DirectScene(port, { viewport: box, text });
@@ -410,6 +414,9 @@ it.each([false, true])(
       const ids = ["original", ...Array.from({ length: 60 }, (_, i) => "queued-" + i)];
       const revised = ids.map((id) => item(id, id === "original" ? "red" : "blue"));
       root.render(screen(true, revised));
+      const logicalScreen = scene.root.children[0];
+      if (logicalScreen.kind !== "element") throw new Error("Expected a screen element");
+      if (collection) expect(scene.prepareCollectionUnderCover(logicalScreen)).toBe(false);
       expect(host.fields.visible).toBe(false);
       expect(host.children).toEqual([original]);
 
@@ -432,8 +439,11 @@ it.each([false, true])(
       expect(host.fields.visible).toBe(true);
       expect(host.children[0]).toBe(original);
       expect(host.children[1]).toBe(firstPrepared);
-      expect(port.operations.some(({ operation }) => operation === "create")).toBe(false);
-      if (earlyReveal) {
+      expect(port.operations.some(({ operation }) => operation === "create")).toBe(
+        earlyReveal && !collection,
+      );
+      const hasRemainder = earlyReveal && collection;
+      if (hasRemainder) {
         expect(host.children.length).toBeLessThan(ids.length);
         const visible = [item("original", "green"), ...revised.slice(1)];
         root.render(screen(false, visible));
@@ -444,9 +454,9 @@ it.each([false, true])(
       await vi.advanceTimersByTimeAsync(16);
       const nextCreates = port.operations.filter(({ operation }) => operation === "create").length;
       expect(nextCreates).toBeLessThanOrEqual(24);
-      if (earlyReveal) expect(nextCreates).toBeGreaterThan(0);
+      if (hasRemainder) expect(nextCreates).toBeGreaterThan(0);
       await vi.advanceTimersByTimeAsync(500);
-      if (!earlyReveal) expect(port.operations).toEqual([]);
+      if (!hasRemainder) expect(port.operations).toEqual([]);
       expect(host.children.map((node) => node.fields.id)).toEqual(ids);
       expect(host.children[0]).toBe(original);
       expect(host.children[1]).toBe(firstPrepared);

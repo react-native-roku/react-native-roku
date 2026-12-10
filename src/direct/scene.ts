@@ -77,6 +77,7 @@ interface CoveredWork {
   y: number;
   pending: boolean;
   ready?: boolean;
+  collection?: boolean;
   running?: boolean;
   revealing?: boolean;
   layouts?: Map<Element, LayoutRect>;
@@ -349,7 +350,10 @@ export class DirectScene {
     this.resumeCoveredOnInput = undefined;
   }
   prepareCollectionUnderCover(screen: Element) {
-    if (!this.coveredWork?.get(screen)?.ready) return false;
+    const work = this.coveredWork?.get(screen);
+    if (!work) return false;
+    work.collection = true;
+    if (!work.ready) return false;
     const style = screen.props.layout?.style;
     return (
       style?.width === screen.layout?.style.width &&
@@ -547,7 +551,8 @@ export class DirectScene {
       }
       const style = node.props.layout?.style;
       if (
-        (work?.pending || work?.running) &&
+        work?.collection &&
+        (work.pending || work.running) &&
         node.ref &&
         node.layout?.fixedSize &&
         style?.width === node.layout.style.width &&
