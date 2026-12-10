@@ -1,4 +1,4 @@
-# Supplying Roku native modules from a library
+# Supplying Roku native modules and views from a library
 
 Experimental. The `react-native-roku/native` entry may change in any release;
 the [changelog](../CHANGELOG.md) lists every change. See
@@ -58,12 +58,15 @@ not when you call `platform.storage(...)`.
 
 ## What `platform` offers
 
-Version one has one capability:
+Version one has two capabilities:
 
 - `storage(section)` returns `{ keys(), read(key), write(key, value) }` over
   the channel's persistent storage in a section you name. Values are strings,
   and `write(key, null)` removes the key. `keys()` rejects with
   `C21_STORAGE_HOST` when the host cannot list keys.
+
+- `viewHandle(root, methods)` makes the ref handle of a native view. See
+  [Supplying a native view](#supplying-a-native-view).
 
 Ask for more in an issue before working around a missing capability.
 
@@ -81,8 +84,8 @@ The library's Roku file is only evaluated when its name is first looked up.
   `Foo.native.ts` and `Foo.ts`, the build takes the `.native` file, after
   `.roku` and `.tv`. For other libraries the plain file still wins, unless the
   app sets `platformFileOrder` in `roku.config.json`.
-- The build says which modules came from which library and version, and no
-  longer warns that the library has native code and no adapter.
+- The build says which modules and views came from which library and version,
+  and no longer warns that the library has native code and no adapter.
 - A module a library registered is found before Roku's own module of the same
   name. A name nobody registered behaves as it did before.
 - A name can be supplied by one package only. Two installed libraries that
@@ -90,3 +93,106 @@ The library's Roku file is only evaluated when its name is first looked up.
   one name twice in code throws `C03_NATIVE_REGISTRY`.
 - A declaration that does not start with `./`, points at a file that does not
   exist or leaves the package stops the build.
+
+## Supplying a native view
+
+Many libraries draw with a native view they ask for by name, for example
+`requireNativeComponent("RCTVideo")`. A library can supply that view in the same
+way as a module: with a Roku file whose component draws the view out of what Roku
+has.
+
+### Declare the view
+
+Add `nativeComponents` next to, or instead of, `nativeModules`. The keys are
+native component names; each value is a file inside the package, starting with
+`./`:
+
+```json
+{
+  "name": "some-library",
+  "react-native-roku": {
+    "nativeModules": { "RNSomeModule": "./roku/RNSomeModule.ts" },
+    "nativeComponents": { "RCTSomeView": "./roku/RCTSomeView.tsx" }
+  }
+}
+```
+
+A package that declares modules, views or both is a package that supplies its
+own Roku code: its adapter is skipped, its `.native` files win and it gets no
+native-code warning, as described above. A module and a view may share a name,
+because they are looked up in separate tables. Two installed libraries that
+declare the same view name stop the build, and the message names both. Calling
+`registerNativeComponent` twice with one name throws `C03_NATIVE_REGISTRY`.
+
+### Write the file
+
+The file's default export is a function that receives the platform and returns
+the component. The platform calls it once, the first time the name is looked up,
+and keeps the result. The component receives the props the library passes, and
+the ref:
+
+```tsx
+import { forwardRef, useImperativeHandle, useRef } from "react";
+import { View } from "react-native";
+import type { RokuPlatform } from "react-native-roku/native";
+
+export default function createView(platform: RokuPlatform) {
+  return forwardRef<object, { label?: string }>(function SomeView(props, ref) {
+    const root = useRef<View>(null);
+    useImperativeHandle(
+      ref,
+      () =>
+        platform.viewHandle(root, {
+          setNativeProps(next: Record<string, unknown>) {
+            // Apply the props your view understands.
+          },
+        }),
+      [],
+    );
+    return <View ref={root} />;
+  });
+}
+```
+
+The name is found by `requireNativeComponent(name)` from `react-native` and from
+`react-native/Libraries/ReactNative/requireNativeComponent`, by
+`codegenNativeComponent(name)` from `react-native` and from
+`react-native/Libraries/Utilities/codegenNativeComponent`, and by
+`NativeComponentRegistry.get(name, ...)`. The library gets back the component
+your function returned. A name nobody registered behaves as it did before: the
+view draws its children and says once in development that it has no Roku view
+manager.
+
+### The ref handle
+
+`platform.viewHandle(root, methods)` makes the handle that `useImperativeHandle`
+gives the library. `root` is a ref to the `View` your component renders as its
+outermost view. The handle:
+
+- has the same node handle as that view, so `findNodeHandle(handle)` returns the
+  view's number while the view is mounted and `null` otherwise;
+- has the view's `measure`, `measureInWindow`, `measureLayout`, `requestTVFocus`
+  and `focus`, which do nothing when the view is not mounted (a measure callback
+  is then not called) and never throw;
+- has your own `methods`, which win over the view's. Pass your own
+  `setNativeProps` there when the library's JavaScript sends props that way.
+
+### Events and commands
+
+An event is a callback prop that your component calls with a `{ nativeEvent }`
+object, as the native view would send it:
+
+```tsx
+props.onProgress?.({ nativeEvent: { currentTime: 12.5 } });
+```
+
+A command the library sends through `UIManager` or a `codegenNativeCommands`
+helper still has no native view to receive it. Give your component's handle a
+method for each one the library's JavaScript calls on its ref instead.
+
+### What the file may import
+
+A library's Roku files are bundled with the app. They may import `react`,
+`react-native` and the public `react-native-roku/*` entries, for example
+`react-native-roku/media` for audio and video, and `react-native-roku/native`
+for the types above. They must not import Android or iOS code.

@@ -50,6 +50,7 @@ import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts
 import { readAppModules } from "./appModules.mjs";
 import {
   libraryNativeModules,
+  nativeComponentRegistrations,
   nativeModuleRegistrations,
   nativeModulesMessage,
 } from "./libraryNativeModules.mjs";
@@ -789,13 +790,14 @@ export async function prepareRokuProject(
     config.entryMode === "registry"
       ? []
       : [`      AppRegistry.registerComponent(${key}, () => entry.default);`];
-  // Native modules that installed libraries supply, registered before the app's entry loads.
+  // Native modules and views that installed libraries supply, registered before the app's entry loads.
   const library = libraryNativeModules(root);
   const contents = [
     'import { AppRegistry } from "react-native-roku/app-registry";',
     'import { mountRegisteredApplication } from "react-native-roku/application";',
     'import type { RokuHostContext } from "react-native-roku/host";',
     ...nativeModuleRegistrations(library.modules),
+    ...nativeComponentRegistrations(library.components),
     "",
     "export function mountApplication(context: RokuHostContext) {",
     "  return mountRegisteredApplication(context, {",
@@ -1044,7 +1046,7 @@ export async function prepareRokuProject(
       ...frontendWarnings,
       ...images.assetWarnings(usedImageSources),
       ...findNativeLibraries(imageMetafile, root, library.packages).map(nativeLibraryWarning),
-      ...[nativeModulesMessage(library.modules)].filter(Boolean),
+      ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),

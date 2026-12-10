@@ -14,6 +14,19 @@
   Apps whose libraries declare nothing build the same entry and bundle as before.
   `NativeModules` is no longer a frozen object; it still refuses writes and deletes. See
   [library support](docs/library-support.md).
+- Let an installed library supply its own Roku native view by name, experimental. A library
+  lists views under `"react-native-roku": { "nativeComponents": { ... } }` in its
+  package.json, next to `nativeModules` or alone. Each file's default export builds a React
+  component from a `RokuPlatform`; the generated entry registers it with the new
+  `registerNativeComponent` export of `react-native-roku/native`, and the file loads on the
+  first `requireNativeComponent`, `codegenNativeComponent` or `NativeComponentRegistry.get`
+  lookup of the name, including the private `react-native/Libraries/...` imports. A package
+  that declares views is treated like one that declares modules: no adapter, `.native` files
+  win, no native-code warning, and the build lists its views. Two libraries that declare one
+  view name stop the build. `RokuPlatform` gains `viewHandle(root, methods)`, which makes the
+  ref handle of such a component: the node handle, measure and focus methods of the View it
+  renders, plus its own methods. Names nobody registered, and apps whose libraries declare
+  nothing, behave and bundle as before. See [library support](docs/library-support.md).
 - Load Yoga and lay out the first screen with less compile work on Roku. The Yoga build's
   asm functions are module-level declarations instead of closures inside one
   function, so a first call no longer copies about 470 bindings of enclosing

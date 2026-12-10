@@ -9,7 +9,7 @@ import {
 } from "./nativeViewHandle";
 import { LayoutAnimation } from "./layoutAnimation";
 import { degraded, warnOnce } from "../host/degrade";
-import { unknownNativeComponent } from "./nativeComponentFallback";
+import { nativeComponentFor } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
 import { nativeModuleStub, registeredNativeModules } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
@@ -213,7 +213,7 @@ export const UIManager = Object.freeze({
 export { nativeLibraryAdvice } from "./nativeComponentFallback";
 /** A native component without a Roku view manager draws its children; see `unknownNativeComponent`. */
 export function requireNativeComponent(name: string) {
-  return unknownNativeComponent(name);
+  return nativeComponentFor(name);
 }
 export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   // Preserve a null probe for unknown modules. Published VectorIcons uses

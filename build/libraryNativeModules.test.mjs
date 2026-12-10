@@ -17,6 +17,7 @@ import { rokuPlugin } from "./esbuild.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
   libraryNativeModules,
+  nativeComponentRegistrations,
   nativeModuleRegistrations,
   nativeModulesMessage,
   packageNameOf,
@@ -422,5 +423,347 @@ test("an app whose libraries declare nothing gets the entry it always got", asyn
   assert.equal(
     result.warnings.some((text) => text.startsWith("Native modules from installed libraries")),
     false,
+  );
+});
+
+// Native views: a library's package.json may declare "nativeComponents" as well, or instead.
+
+/** An installed package whose package.json declares native modules, native views, or both. */
+function viewLibrary(name, declarations, extra = {}) {
+  const base = `node_modules/${name}`;
+  return {
+    [`${base}/package.json`]: JSON.stringify({
+      name,
+      version: "6.20.0-roku.0",
+      main: "index.js",
+      "react-native-roku": declarations,
+    }),
+    [`${base}/index.js`]: `export const marker = "library-javascript";\n`,
+    [`${base}/roku/RCTVideo.tsx`]:
+      "export default (platform: unknown) => () => 'roku-view-file';\n",
+    [`${base}/roku/VideoManager.ts`]:
+      "export default (platform: unknown) => ({ marker: 'roku-module-file' });\n",
+    ...extra,
+  };
+}
+const views = { RCTVideo: "./roku/RCTVideo.tsx" };
+const both = { nativeModules: { VideoManager: "./roku/VideoManager.ts" }, nativeComponents: views };
+
+test("reads the native views that dependencies declare, with or without modules", (t) => {
+  const root = app(
+    t,
+    {
+      ...viewLibrary("lib-a", { nativeComponents: { RCTA: "./roku/RCTVideo.tsx" } }),
+      ...viewLibrary("@scope/lib-b", {
+        nativeModules: { VideoManager: "./roku/VideoManager.ts" },
+        nativeComponents: { RCTB: "./roku/RCTVideo.tsx" },
+      }),
+      ...viewLibrary("lib-c", { nativeModules: { RNOther: "./roku/VideoManager.ts" } }),
+      ...viewLibrary("plain", undefined),
+      // Nothing in a dependency runs: a package whose code would throw is only read.
+      "node_modules/lib-a/index.js": "throw new Error('must not run');\n",
+    },
+    { "lib-a": "1", "@scope/lib-b": "1", "lib-c": "1", plain: "1" },
+  );
+  const result = libraryNativeModules(root);
+  const summary = (items) =>
+    items.map(({ name, file, package: owner, version }) => ({ name, file, owner, version }));
+  assert.deepEqual(summary(result.components), [
+    {
+      name: "RCTA",
+      file: resolve(root, "node_modules/lib-a/roku/RCTVideo.tsx"),
+      owner: "lib-a",
+      version: "6.20.0-roku.0",
+    },
+    {
+      name: "RCTB",
+      file: resolve(root, "node_modules/@scope/lib-b/roku/RCTVideo.tsx"),
+      owner: "@scope/lib-b",
+      version: "6.20.0-roku.0",
+    },
+  ]);
+  assert.deepEqual(
+    result.modules.map((item) => item.name),
+    ["RNOther", "VideoManager"],
+  );
+  // Either key alone, or both, makes a package one that supplies its own Roku code.
+  assert.deepEqual([...result.packages].sort(), ["@scope/lib-b", "lib-a", "lib-c"]);
+});
+
+test("a module and a view may share a name, in one package or across two", (t) => {
+  const root = app(
+    t,
+    {
+      ...viewLibrary("lib-a", {
+        nativeModules: { RCTShared: "./roku/VideoManager.ts" },
+        nativeComponents: { RCTShared: "./roku/RCTVideo.tsx" },
+      }),
+      ...viewLibrary("lib-b", {
+        nativeComponents: { RNOnlyModuleElsewhere: "./roku/RCTVideo.tsx" },
+      }),
+      ...viewLibrary("lib-c", {
+        nativeModules: { RNOnlyModuleElsewhere: "./roku/VideoManager.ts" },
+      }),
+    },
+    { "lib-a": "1", "lib-b": "1", "lib-c": "1" },
+  );
+  const result = libraryNativeModules(root);
+  assert.deepEqual(
+    result.modules.map((item) => item.name),
+    ["RCTShared", "RNOnlyModuleElsewhere"],
+  );
+  assert.deepEqual(
+    result.components.map((item) => item.name),
+    ["RCTShared", "RNOnlyModuleElsewhere"],
+  );
+});
+
+test("a library with no views declared has none, and an app with no declarations has no view lines", (t) => {
+  const root = app(t, library("lib-a", declared), { "lib-a": "1" });
+  assert.deepEqual(libraryNativeModules(root).components, []);
+  assert.deepEqual(nativeComponentRegistrations([]), []);
+  assert.deepEqual(libraryNativeModules(resolve(root, "nowhere")).components, []);
+});
+
+test("invalid view declarations stop the build with a message that names the package and the key", (t) => {
+  const invalid = (nativeComponents, files = {}) => {
+    const root = app(
+      t,
+      { ...viewLibrary("lib-a", { nativeComponents }), ...files },
+      { "lib-a": "1" },
+    );
+    return () => libraryNativeModules(root);
+  };
+  assert.throws(
+    invalid(["./a.tsx"]),
+    /"react-native-roku.nativeComponents" must map native component names to files in the package, for example \{"RCTVideo": "\.\/roku\/RCTVideo.tsx"\}/,
+  );
+  assert.throws(invalid("./a.tsx"), /must map native component names to files/);
+  assert.throws(invalid(null), /must map native component names to files/);
+  assert.throws(
+    invalid({ RCTVideo: "roku/RCTVideo.tsx" }),
+    /nativeComponents\.RCTVideo" must be a path in the package starting with "\.\/"; got "roku\/RCTVideo.tsx"/,
+  );
+  assert.throws(invalid({ RCTVideo: 4 }), /starting with "\.\/"; got 4/);
+  assert.throws(
+    invalid({ RCTVideo: "./roku/missing.tsx" }),
+    /node_modules\/lib-a\/package.json: .*"react-native-roku.nativeComponents.RCTVideo" points to \.\/roku\/missing\.tsx, which is not a file inside the package/,
+  );
+  assert.throws(
+    invalid({ RCTVideo: "./roku" }),
+    /\.\/roku, which is not a file inside the package/,
+  );
+  assert.throws(
+    invalid(
+      { RCTVideo: "./../outside.tsx" },
+      { "node_modules/outside.tsx": "export default () => () => null;\n" },
+    ),
+    /which is not a file inside the package/,
+  );
+  assert.throws(invalid({ "": "./roku/RCTVideo.tsx" }), /empty native component name/);
+});
+
+test("a link inside the package cannot lead a view out of it", (t) => {
+  const root = app(
+    t,
+    {
+      ...viewLibrary("lib-a", { nativeComponents: { RCTVideo: "./roku/link.tsx" } }),
+      "elsewhere/real.tsx": "x\n",
+    },
+    { "lib-a": "1" },
+  );
+  symlinkSync(
+    resolve(root, "elsewhere/real.tsx"),
+    resolve(root, "node_modules/lib-a/roku/link.tsx"),
+  );
+  assert.throws(() => libraryNativeModules(root), /which is not a file inside the package/);
+});
+
+test("one native component name declared by two packages names both", (t) => {
+  const root = app(
+    t,
+    {
+      ...viewLibrary("lib-a", { nativeComponents: views }),
+      ...viewLibrary("lib-b", { nativeComponents: views }),
+    },
+    { "lib-a": "1", "lib-b": "1" },
+  );
+  assert.throws(
+    () => libraryNativeModules(root),
+    /The native component "RCTVideo" is declared by both lib-a and lib-b\. Only one installed library can supply a native component of one name\./,
+  );
+});
+
+test("view registrations load the library's file only when the name is looked up", (t) => {
+  const root = app(
+    t,
+    {
+      ...viewLibrary("react-native-video", both),
+      ...viewLibrary("lib-a", { nativeComponents: { RCTAlpha: "./roku/RCTVideo.tsx" } }),
+    },
+    { "react-native-video": "1", "lib-a": "1" },
+  );
+  const { modules, components } = libraryNativeModules(root);
+  const video = resolve(root, "node_modules/react-native-video/roku/RCTVideo.tsx");
+  const alpha = resolve(root, "node_modules/lib-a/roku/RCTVideo.tsx");
+  assert.deepEqual(nativeComponentRegistrations(components), [
+    'import { registerNativeComponent } from "react-native-roku/native";',
+    `registerNativeComponent("RCTAlpha", (platform) => require(${JSON.stringify(alpha)}).default(platform));`,
+    `registerNativeComponent("RCTVideo", (platform) => require(${JSON.stringify(video)}).default(platform));`,
+  ]);
+  // The module lines are the ones they always were.
+  assert.deepEqual(nativeModuleRegistrations(modules), [
+    'import { registerNativeModule } from "react-native-roku/native";',
+    `registerNativeModule("VideoManager", (platform) => require(${JSON.stringify(
+      resolve(root, "node_modules/react-native-video/roku/VideoManager.ts"),
+    )}).default(platform));`,
+  ]);
+  assert.equal(
+    nativeModulesMessage(modules, components),
+    "Native modules and views from installed libraries: VideoManager, RCTVideo (view) (react-native-video@6.20.0-roku.0); RCTAlpha (view) (lib-a@6.20.0-roku.0).",
+  );
+  assert.equal(
+    nativeModulesMessage([], components),
+    "Native views from installed libraries: RCTAlpha (view) (lib-a@6.20.0-roku.0); RCTVideo (view) (react-native-video@6.20.0-roku.0).",
+  );
+  assert.equal(
+    nativeModulesMessage(modules, []),
+    "Native modules from installed libraries: VideoManager (react-native-video@6.20.0-roku.0).",
+  );
+  assert.equal(nativeModulesMessage([], []), undefined);
+});
+
+for (const [kind, declarations] of [
+  ["views", { nativeComponents: views }],
+  ["modules", { nativeModules: { VideoManager: "./roku/VideoManager.ts" } }],
+]) {
+  test(`a package that supplies only ${kind} keeps its real JavaScript and its .native files, with no warning`, async (t) => {
+    const root = app(
+      t,
+      {
+        ...viewLibrary(storage, declarations, {
+          [`node_modules/${storage}/index.js`]: `export { flavour } from "./src/impl"; export const marker = "library-javascript";\n`,
+          [`node_modules/${storage}/src/impl.js`]: `export const flavour = "plain-file";\n`,
+          [`node_modules/${storage}/src/impl.native.js`]: `export const flavour = "native-file";\n`,
+          [`node_modules/${storage}/jest/mock.js`]: "export const marker = 'library-subpath';\n",
+        }),
+      },
+      { [storage]: "1" },
+    );
+    const code = await bundle(
+      root,
+      `import { marker, flavour } from "${storage}"; import { marker as sub } from "${storage}/jest/mock"; console.log(marker, sub, flavour);`,
+    );
+    assert.match(code, /library-javascript/);
+    assert.match(code, /library-subpath/);
+    assert.match(code, /native-file/);
+    assert.doesNotMatch(code, /plain-file|C21_STORAGE_HOST/);
+
+    const metafile = {
+      inputs: { "node_modules/native-lib/index.js": { imports: [] } },
+      outputs: {
+        "out.js": { inputs: { "node_modules/native-lib/index.js": { bytesInOutput: 10 } } },
+      },
+    };
+    mkdirSync(resolve(root, "node_modules/native-lib"), { recursive: true });
+    writeFileSync(
+      resolve(root, "node_modules/native-lib/package.json"),
+      JSON.stringify({ name: "native-lib", codegenConfig: {} }),
+    );
+    assert.deepEqual(
+      findNativeLibraries(metafile, root).map((item) => item.name),
+      ["native-lib"],
+    );
+    const { packages } = libraryNativeModules(root);
+    assert.deepEqual([...packages], [storage]);
+    assert.deepEqual(
+      findNativeLibraries(
+        {
+          ...metafile,
+          outputs: {
+            "out.js": { inputs: { [`node_modules/${storage}/index.js`]: { bytesInOutput: 1 } } },
+          },
+        },
+        root,
+        packages,
+      ),
+      [],
+    );
+  });
+}
+
+test("Metro takes the real library when it only supplies views", (t) => {
+  const root = app(t, viewLibrary(storage, { nativeComponents: views }), { [storage]: "1" });
+  const config = withRoku({ projectRoot: root, resolver: {} }, { root });
+  const resolveAs = (name) =>
+    config.resolver.resolveRequest(
+      {
+        originModulePath: resolve(root, "App.tsx"),
+        resolveRequest: (_context, request) => ({
+          type: "sourceFile",
+          filePath: resolve(root, "node_modules", request, "index.js"),
+        }),
+      },
+      name,
+      "roku",
+    );
+  assert.equal(resolveAs(storage).filePath, resolve(root, "node_modules", storage, "index.js"));
+  assert.doesNotThrow(() => resolveAs(`${storage}/jest/mock`));
+});
+
+test("the generated entry registers a library's native views and the bundle holds its file", async (t) => {
+  const { root, result } = await project(
+    t,
+    {
+      ...viewLibrary(storage, both, {
+        [`node_modules/${storage}/roku/RCTVideo.tsx`]:
+          "export default (platform: unknown) => () => 'roku-view-file';\n",
+        [`node_modules/${storage}/android/build.gradle`]: "",
+      }),
+    },
+    { [storage]: "1" },
+  );
+  const view = resolve(root, `node_modules/${storage}/roku/RCTVideo.tsx`);
+  const module = resolve(root, `node_modules/${storage}/roku/VideoManager.ts`);
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx"), [
+      'import { registerNativeModule } from "react-native-roku/native";',
+      `registerNativeModule("VideoManager", (platform) => require(${JSON.stringify(module)}).default(platform));`,
+      'import { registerNativeComponent } from "react-native-roku/native";',
+      `registerNativeComponent("RCTVideo", (platform) => require(${JSON.stringify(view)}).default(platform));`,
+    ]),
+  );
+  const code = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
+  assert.match(code, /roku-view-file/);
+  assert.match(code, /roku-module-file/);
+  assert.match(code, /library-javascript/);
+  assert.deepEqual(nativeWarning(result.warnings), []);
+  assert.deepEqual(
+    result.warnings.filter((text) => text.startsWith("Native ")),
+    [
+      `Native modules and views from installed libraries: VideoManager, RCTVideo (view) (${storage}@6.20.0-roku.0).`,
+    ],
+  );
+});
+
+test("a library that declares only views gets just the view registration", async (t) => {
+  const { root, result } = await project(t, viewLibrary(storage, { nativeComponents: views }), {
+    [storage]: "1",
+  });
+  const view = resolve(root, `node_modules/${storage}/roku/RCTVideo.tsx`);
+  assert.equal(
+    readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+    entryText("App", resolve(root, "App.tsx"), [
+      'import { registerNativeComponent } from "react-native-roku/native";',
+      `registerNativeComponent("RCTVideo", (platform) => require(${JSON.stringify(view)}).default(platform));`,
+    ]),
+  );
+  const code = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
+  assert.match(code, /roku-view-file/);
+  assert.doesNotMatch(code, /registerNativeModule/);
+  assert.deepEqual(
+    result.warnings.filter((text) => text.startsWith("Native ")),
+    [`Native views from installed libraries: RCTVideo (view) (${storage}@6.20.0-roku.0).`],
   );
 });

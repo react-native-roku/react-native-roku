@@ -6,7 +6,11 @@ import type {
 } from "react";
 import { degraded } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { nativeLibraryAdvice, unknownNativeComponent } from "./nativeComponentFallback";
+import {
+  nativeComponentFor,
+  nativeLibraryAdvice,
+  type unknownNativeComponent,
+} from "./nativeComponentFallback";
 
 /**
  * The registration side of React Native's native-module machinery. A Roku host
@@ -22,7 +26,7 @@ export function codegenNativeComponent<
   options?: object,
 ): ForwardRefExoticComponent<PropsWithoutRef<Props> & RefAttributes<NativeViewHandle>>;
 export function codegenNativeComponent(name?: string, _options?: object): unknown {
-  return unknownNativeComponent(name ?? "codegenNativeComponent");
+  return nativeComponentFor(name ?? "codegenNativeComponent");
 }
 /** Every command is dropped, because no native view receives it. */
 export function codegenNativeCommands<T extends object>(options?: {
@@ -47,9 +51,9 @@ export function registerCallableModule(name?: string, _module?: unknown): void {
 }
 export const NativeComponentRegistry = Object.freeze({
   get: (name?: string, _viewConfigProvider?: unknown) =>
-    unknownNativeComponent(name ?? "NativeComponentRegistry.get"),
+    nativeComponentFor(name ?? "NativeComponentRegistry.get"),
   getWithFallback_DEPRECATED: (name?: string, _viewConfigProvider?: unknown) =>
-    unknownNativeComponent(name ?? "NativeComponentRegistry.getWithFallback_DEPRECATED"),
+    nativeComponentFor(name ?? "NativeComponentRegistry.getWithFallback_DEPRECATED"),
   setRuntimeConfigProvider: (_provider?: unknown): void => undefined,
   unstable_hasStaticViewConfig: (_name?: string): boolean => false,
 });

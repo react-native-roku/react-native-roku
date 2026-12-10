@@ -1037,9 +1037,9 @@ work if the app never calls their native part, so this is a warning, not an
 error. When the bundler itself fails inside such a library (often Flow syntax
 written for Metro), the build error starts with the same explanation.
 
-A library can also bring its own Roku native module and keep its real
-JavaScript, with no adapter and no warning. The library's author declares the
-module in its `package.json`; see [supplying Roku native modules from a
+A library can also bring its own Roku native module or native view and keep its
+real JavaScript, with no adapter and no warning. The library's author declares
+them in its `package.json`; see [supplying Roku native modules and views from a
 library](library-support.md). This is experimental.
 
 ## Libraries with no Roku equivalent

@@ -541,7 +541,7 @@
       "stability": "experimental",
       "audience": "application",
       "contract": "docs/library-support.md",
-      "summary": "registerNativeModule and RokuPlatform: how an installed library supplies its own Roku native module by name."
+      "summary": "registerNativeModule, registerNativeComponent and RokuPlatform: how an installed library supplies its own Roku native module or native view by name."
     },
     "./application": {
       "stability": "stable",
