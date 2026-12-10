@@ -41,6 +41,23 @@
   ref handle of such a component: the node handle, measure and focus methods of the View it
   renders, plus its own methods. Names nobody registered, and apps whose libraries declare
   nothing, behave and bundle as before. See [library support](docs/library-support.md).
+- Let one companion serve several libraries, run setup before the app, replace single library
+  files and declare absent native modules, experimental. The companion's package.json
+  `"react-native-roku"` field takes `"libraries": { "<library>": { ... } }`, one section for each
+  library (`"for"` with the same keys still means one section), and a section may add `setup`
+  (a file whose default export runs with the platform after every registration and before the
+  app's code, and whose throw is only a warning), `files` (a library file, named by its path
+  without platform suffix or extension, that the companion replaces in both bundlers; the key must
+  match a file of the installed library or the build stops, and the build message counts the
+  replaced files), `nativeFiles: false` (the library is supplied but keeps the default file order),
+  `appManifest: true` (the app's config is bundled for `platform.appManifest`; any declaring
+  package may use it) and a `null` module name (the name is known and absent: `NativeModules` reads `undefined`,
+  `TurboModuleRegistry.get` gives `null`, `getEnforcing` throws React Native's error, with no
+  warning, and a real module of that name wins). `react-native-roku/native` gains
+  `declareNativeModuleAbsent`, `provideAppManifest` and `runNativeSetup`, and `RokuPlatform`
+  gains `appManifest`, `linking`, `launch` and `fonts`. Both bundlers replace
+  `process.env.EXPO_OS` with `"roku"`. Apps whose packages use none of the new keys build the same
+  entry and bundle as before. See [library support](docs/library-support.md#one-companion-for-several-libraries).
 - Let a separate companion package give Roku support to a library the app's author does not
   own, experimental. The companion's package.json adds `"for": "<library>"` next to
   `nativeModules` and `nativeComponents`, and the app installs both. When the library is

@@ -58,7 +58,7 @@ not when you call `platform.storage(...)`.
 
 ## What `platform` offers
 
-Version one has two capabilities:
+These are the capabilities:
 
 - `storage(section)` returns `{ keys(), read(key), write(key, value) }` over
   the channel's persistent storage in a section you name. Values are strings,
@@ -67,6 +67,33 @@ Version one has two capabilities:
 
 - `viewHandle(root, methods)` makes the ref handle of a native view. See
   [Supplying a native view](#supplying-a-native-view).
+
+- `appManifest` is the app's evaluated Expo or app config (`app.json`,
+  `app.config.js`) as an object, or `null` when the app has none. The build
+  includes the config only when the package that reads it says so with
+  `"appManifest": true` in its declaration (in its section, for a companion),
+  so an app whose libraries never read it carries none of it. Without that key
+  the value is `null` and a development build warns once. The config is parsed
+  on first use.
+
+- `linking` is `{ current(), subscribe(listener) }`. `current()` returns the
+  link that opened the channel, or the latest link after it, as a string, or
+  `null`. It is `null` until the first screen is mounted, which is after
+  `setup` runs. `subscribe(listener)` calls `listener(url)` for each later link
+  (also before the first screen is mounted) and returns the function that stops
+  it.
+
+- `launch` is `{ hold(), release() }`: the way a splash screen keeps Roku's
+  launch-complete signal back until the app is ready. `hold()` has no effect
+  once the signal has gone. `release()` lets it go as soon as the first screen
+  is committed.
+
+- `fonts` is `{ registerPackaged(family, face), has(family) }` over the fonts the
+  channel packaged when it was built (`roku.config.json` "fonts").
+  `registerPackaged` makes the packaged font `face` answer to `family`. `has`
+  says whether a family or face of that name was packaged. Both need the first
+  screen to be mounted: before that `registerPackaged` does nothing and `has`
+  is `false`, so use them when a method is called, not in `setup`.
 
 Ask for more in an issue before working around a missing capability.
 
@@ -269,8 +296,9 @@ in `peerDependencies`:
 The app installs both the library and the companion, and lists both in
 `dependencies`. At build time:
 
-- `for` is one package name. Anything else, or a `for` with no `nativeModules`
-  and no `nativeComponents`, stops the build.
+- `for` is one package name. Anything else, or a `for` with none of the keys
+  below (`nativeModules`, `nativeComponents`, `setup`, `files`, `nativeFiles`,
+  `appManifest`), stops the build.
 - When the library is installed, it is treated as a library that declared the
   modules and views itself: its adapter is skipped (including subpath imports),
   its `.native` files win over its plain files, and it gets no native-code
@@ -287,3 +315,170 @@ The app installs both the library and the companion, and lists both in
   (`workspace:*`, a tag), gives no warning.
 - Two companions for the same library are fine, as long as they do not declare
   the same native name.
+
+## One companion for several libraries
+
+A companion that serves a family of libraries (the Expo packages, for example)
+lists one section for each library under `libraries`, instead of `for`:
+
+```json
+{
+  "name": "react-native-roku-expo",
+  "version": "0.1.0",
+  "peerDependencies": {
+    "expo-modules-core": "^3.0.0",
+    "expo-linear-gradient": "^15.0.0"
+  },
+  "react-native-roku": {
+    "libraries": {
+      "expo-modules-core": {
+        "setup": "./roku/installExpoGlobal.ts",
+        "nativeModules": {
+          "ExpoModulesCore": "./roku/ExpoModulesCore.ts",
+          "EXDevLauncher": null
+        }
+      },
+      "expo-linear-gradient": {
+        "files": {
+          "build/NativeLinearGradient": "./roku/NativeLinearGradient.tsx"
+        }
+      }
+    }
+  }
+}
+```
+
+`"for": "some-library"` with its keys beside it still works and means exactly
+`"libraries": { "some-library": { ...those keys } }`. Using `for` and
+`libraries` together stops the build. A library that declares Roku code for
+itself, with no `for` and no `libraries`, may use `nativeModules`,
+`nativeComponents` and `setup`.
+
+A section has any of five keys, and at least one: `nativeModules` and
+`nativeComponents` as above, and the three below. A section with none of them,
+or with a key that is not one of these five (a typo, for example
+`nativeModule`), stops the build, and the message names the key.
+
+- A section applies only when its library is installed (found from the app's
+  directory, as above). Then that library is supplied: its adapter is skipped
+  for every import path of the package, it gets no native-code warning, and its
+  `.native` files win over its plain files (unless `nativeFiles` is `false`).
+  The sections for libraries the app does not install are skipped without a
+  message and add nothing to the bundle.
+- If the app installs none of a companion's libraries, the build says once that
+  the companion supplies Roku support for libraries the app does not install
+  (it names them), so it is not used.
+- The companion's `peerDependencies` range is checked for each installed
+  library, with the warning text above.
+- Two packages that declare the same native name still stop the build, except
+  for a name declared absent (below).
+- The build message names the companion and the library for each module and
+  view, as it does for `for`.
+
+### `setup`: a file that runs before the app
+
+```json
+"setup": "./roku/installExpoGlobal.ts"
+```
+
+Some libraries expect their native side to have installed something before any
+JavaScript runs. Roku has no `window` for them to find, so the companion
+installs it first. The file's default export is a function that receives the
+platform:
+
+```ts
+import type { RokuPlatform } from "react-native-roku/native";
+
+export default function setup(platform: RokuPlatform) {
+  (globalThis as { expo?: object }).expo ??= { modules: {}, appManifest: platform.appManifest };
+}
+```
+
+The generated entry runs each applicable setup once, after every registration
+and before the app's own code loads, ordered by package name and then library
+name. A setup that throws does not stop the app: the platform warns once in a
+development build, naming the package and library, and goes on. A setup runs
+before the first screen is mounted, so `platform.linking.current()` is `null`
+and `platform.fonts` does nothing yet; ask for them when a method is called.
+
+### A native module declared absent
+
+```json
+"nativeModules": { "EXDevLauncher": null }
+```
+
+A library may probe for a module and take another path when it is missing. A
+name given as `null` says that the name is known and not present on Roku:
+`NativeModules.EXDevLauncher` is `undefined` (and `in` and `Object.hasOwn` are
+false), `TurboModuleRegistry.get("EXDevLauncher")` returns `null`, and
+`TurboModuleRegistry.getEnforcing("EXDevLauncher")` throws React Native's own
+error, "TurboModuleRegistry.getEnforcing(...): 'EXDevLauncher' could not be
+found." No warning is printed, where an unknown name would warn and return a
+stub. If any package, or a built-in module, supplies a real module of that
+name, the real one wins and the `null` is dropped without a message. Two
+packages may both declare the same name absent. A hand-written launcher states
+the same with `declareNativeModuleAbsent(name)` from `react-native-roku/native`.
+
+### `files`: a library file that the companion replaces
+
+```json
+"files": { "build/NativeLinearGradient": "./roku/NativeLinearGradient.tsx" }
+```
+
+For a library whose Roku half is one file, the companion supplies that file and
+leaves the rest of the library alone. The key is a path inside the library,
+relative to the library's folder, without a platform suffix (`.native`,
+`.android` and the like) and without an extension. The value is a file in the
+companion, with the same rules as the other paths. Whenever either bundler
+resolves a file of that library whose path, without platform suffix and
+extension, equals the key, the companion's file is bundled instead. That holds
+for a relative import inside the library and for a subpath import such as
+`expo-linear-gradient/build/NativeLinearGradient`. The companion's file imports
+as usual from the companion, and may import the library's own file of that
+name, which is then bundled as well.
+
+The key must match a file that the installed library has, in any platform
+variant and any extension the build knows. If it does not, the build stops and
+says which companion, which key, and which version of the library is installed:
+that is how a library release that moved the file is found. Two companions
+cannot replace the same file.
+
+The build message counts the replaced files for each library, for example "2
+files of expo-linear-gradient come from react-native-roku-expo@0.1.0". Each is
+library code that does not run, so the count is part of how well the library is
+supported.
+
+### `nativeFiles: false`
+
+```json
+"nativeFiles": false
+```
+
+The library is supplied (its adapter is skipped, and there is no native-code
+warning), but it keeps the default file order, `.roku`, `.tv` and then the plain
+file, instead of preferring `.native`. Use it for a library whose `.native` file
+is the iOS or Android implementation and whose plain file is the portable one.
+Only `false` or leaving it out is valid.
+
+### `appManifest: true`
+
+```json
+"appManifest": true
+```
+
+The package's Roku code reads the app's config through `platform.appManifest`.
+The build then puts the app's evaluated config into the bundle; without the key
+it does not, and `platform.appManifest` is `null`. A library that declares its
+own Roku code can use the key too. Only `true` or leaving it out is valid.
+
+### Expo's platform name
+
+Expo's Babel preset replaces `process.env.EXPO_OS` with the platform name on
+every platform, and the Expo libraries read it. Both bundlers replace it with
+`"roku"`, the same string as `Platform.OS`. An app that never writes it builds
+the same bytes as before.
+
+### Metro
+
+The same rules apply to Metro. The rewrite of `process.env.EXPO_OS` is done by
+the Roku Babel transformer.

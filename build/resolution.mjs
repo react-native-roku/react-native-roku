@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, resolve, sep } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
+export const sourceExtensions = Object.freeze([...extensions]);
 export const rokuSourceVariants = Object.freeze([".roku", ".tv", ""]);
 const paperRippleLeaf =
   /(?:^|\/)node_modules\/react-native-paper\/(?:src|lib\/(?:module|commonjs))\/components\/TouchableRipple\/TouchableRipple(?:\.[jt]sx?)?$/;
@@ -129,4 +130,38 @@ export function resolveRokuRelative(importer, specifier, order, nativePackages) 
   return specifier.startsWith(".")
     ? resolveRokuSource(resolve(dirname(importer), specifier), order, nativePackages)
     : null;
+}
+
+/** The platform suffixes a file can carry before its extension, in any order of preference. */
+export const platformFileSuffixes = Object.freeze([
+  ".roku",
+  ".tv",
+  ".native",
+  ".android",
+  ".ios",
+  ".web",
+]);
+const platformSuffix = /\.(?:roku|tv|native|android|ios|web)$/;
+
+/**
+ * The lookup for the Roku files that a companion supplies in place of a library's own files
+ * (build/libraryNativeModules.mjs, `files`), or undefined when there are none. `overlays` is a
+ * list of `{ libraryRoot, key, file }`: `key` is a path inside the library without platform
+ * suffix or extension. The returned function takes the file a bundler resolved and the file
+ * that imported it, and gives the companion's file, or undefined. A file of the library that
+ * has any platform variant or extension of the key is replaced. The companion's own file may
+ * import the original (the library's file), so the importer of the replacement is skipped.
+ */
+export function libraryFileOverlay(overlays) {
+  if (!overlays?.length) return undefined;
+  const table = new Map();
+  for (const { libraryRoot, key, file } of overlays)
+    for (const base of new Set([libraryRoot, realpathSync(libraryRoot)]))
+      table.set(resolve(base, key), file);
+  return (path, importer) => {
+    const extension = extname(path);
+    if (!extensions.includes(extension)) return undefined;
+    const file = table.get(path.slice(0, -extension.length).replace(platformSuffix, ""));
+    return file && file !== importer ? file : undefined;
+  };
 }

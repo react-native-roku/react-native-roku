@@ -7,6 +7,7 @@ const { resolvePrivateImport } = require("./privateImports.mjs");
 const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs");
 const {
   appPlatformFileOrder,
+  libraryFileOverlay,
   resolveRokuAppAlias,
   resolveRokuRelative,
 } = require("./resolution.mjs");
@@ -55,7 +56,12 @@ exports.withRoku = function withRoku(
   const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
   // Libraries that bring their own Roku native modules keep their real JavaScript.
-  const supplied = libraryNativeModules(root).packages;
+  const library = libraryNativeModules(root);
+  const supplied = library.packages;
+  // The libraries whose .native files win over their plain ones.
+  const nativeFirst = library.nativeFirst;
+  // Library files that a companion replaces (`files` in its package.json).
+  const overlay = libraryFileOverlay(library.overlays);
   const resolveReact = reactResolver(root);
   const dotenvNames = appDotenvImports(root);
   // Metro's initial file map must contain generated modules before resolution starts.
@@ -72,7 +78,7 @@ exports.withRoku = function withRoku(
   let warnedNavigation = false;
   const resolveFor = (context, name, platform) =>
     previous ? previous(context, name, platform) : context.resolveRequest(context, name, platform);
-  return {
+  const rokuConfig = {
     ...config,
     resolver: {
       ...config.resolver,
@@ -158,7 +164,12 @@ exports.withRoku = function withRoku(
             return resolveFor({ ...context, originModulePath: navigationOrigin }, name, platform);
           }
           if (leaf) return { type: "sourceFile", filePath: leaf };
-          const selected = resolveRokuRelative(context.originModulePath, name, fileOrder, supplied);
+          const selected = resolveRokuRelative(
+            context.originModulePath,
+            name,
+            fileOrder,
+            nativeFirst,
+          );
           if (selected) {
             const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
             if (native) {
@@ -205,7 +216,7 @@ exports.withRoku = function withRoku(
         try {
           const resolved = resolveFor(context, name, platform);
           if (resolved.type !== "sourceFile") return resolved;
-          const selected = resolveRokuAppAlias(resolved.filePath, fileOrder, supplied);
+          const selected = resolveRokuAppAlias(resolved.filePath, fileOrder, nativeFirst);
           return selected && selected !== resolved.filePath
             ? { ...resolved, filePath: selected }
             : resolved;
@@ -229,6 +240,22 @@ exports.withRoku = function withRoku(
           }
           throw failure;
         }
+      },
+    },
+  };
+  if (!overlay) return rokuConfig;
+  // A file that a companion replaces is found after Metro picked it, whether it was reached
+  // by a relative import inside the library or by a package subpath.
+  const resolveRequest = rokuConfig.resolver.resolveRequest;
+  return {
+    ...rokuConfig,
+    resolver: {
+      ...rokuConfig.resolver,
+      resolveRequest(context, name, platform) {
+        const resolution = resolveRequest(context, name, platform);
+        if (platform !== "roku" || resolution?.type !== "sourceFile") return resolution;
+        const file = overlay(resolution.filePath, context.originModulePath);
+        return file ? { type: "sourceFile", filePath: file } : resolution;
       },
     },
   };

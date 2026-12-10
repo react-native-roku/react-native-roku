@@ -176,6 +176,8 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
     get(target, property, receiver) {
       const supplied = typeof property === "string" ? registeredNativeModules.find?.(property) : 0;
       if (supplied) return supplied;
+      // A name declared absent reads as undefined, as a module that is not there.
+      if (supplied === null) return undefined;
       if (typeof property !== "string" || Reflect.has(target, property))
         return Reflect.get(target, property, receiver);
       // These probes choose the SDK's JavaScript path or select a host-specific
@@ -195,9 +197,10 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
 /**
  * Where a native module that an installed library registered is found. It stays
  * empty, and costs nothing, until `react-native-roku/native` is bundled and
- * installs `find`; a registered module is looked up before Roku's own table.
+ * installs `find`; a registered module is looked up before Roku's own table. `find` answers
+ * null for a name declared absent (`declareNativeModuleAbsent`).
  */
-export const registeredNativeModules: { find?(name: string): object | undefined } = {};
+export const registeredNativeModules: { find?(name: string): object | null | undefined } = {};
 
 /** Test hook: forget the stubs made so far. */
 export function resetNativeModuleStubs(): void {

@@ -228,6 +228,11 @@ export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   getEnforcing(name: string): object {
     let own: unknown = registeredNativeModules.find?.(name);
     if (own) return own as object;
+    // Declared absent: React Native's own error for a module that is not in the binary.
+    if (own === null)
+      throw new Error(
+        `TurboModuleRegistry.getEnforcing(...): '${name}' could not be found. Verify that a module by this name is registered in the native binary.`,
+      );
     try {
       if (Object.hasOwn(NativeModules, name))
         own = (NativeModules as Record<string, unknown>)[name];
