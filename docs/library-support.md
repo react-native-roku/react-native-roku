@@ -94,6 +94,43 @@ The library's Roku file is only evaluated when its name is first looked up.
 - A declaration that does not start with `./`, points at a file that does not
   exist or leaves the package stops the build.
 
+## Built-in native modules
+
+This package supplies the Roku half of a few libraries itself. Each one is a
+native module that the build registers, through the same by-name registry, only
+when the app has the library installed. An app that does not install a library
+carries none of that library's module code, even if it reads `NativeModules`.
+
+| Native module                                              | Included when this is installed     |
+| ---------------------------------------------------------- | ----------------------------------- |
+| `AmplitudeReactNative`, `AmplitudeReactNativeConnectivity` | `@amplitude/analytics-react-native` |
+| `AnalyticsReactNative`                                     | `@segment/analytics-react-native`   |
+| `Sovran`                                                   | `@segment/sovran-react-native`      |
+| `RNEncryptedStorage`                                       | `react-native-encrypted-storage`    |
+| `RNFSManager`                                              | `react-native-fs`                   |
+| `RNKeychainManager`                                        | `react-native-keychain`             |
+| `RNPurchases`                                              | `react-native-purchases`            |
+| `RNVectorIcons`                                            | `react-native-vector-icons`         |
+| `TrackPlayerModule`                                        | `react-native-track-player`         |
+
+- A package counts as installed when Node would find it from the app's
+  directory, as for any other library on this page. The scoped
+  `@react-native-vector-icons/*` packages ask for a different module,
+  `VectorIcons`, which is not supplied.
+- The module is looked up the same way as a library's own:
+  `NativeModules.RNFSManager`, `TurboModuleRegistry.get("RNFSManager")` and
+  `TurboModuleRegistry.getEnforcing("RNFSManager")`. Its code loads on the first
+  lookup.
+- A name that an installed library or companion declares wins over the built-in
+  module, with no message. The build does not list built-in modules.
+- When the library is not installed, the name reads as the usual warning stub,
+  and the one-time development warning says which package includes it, for
+  example "RNFSManager is part of react-native-roku's support for
+  react-native-fs and is included when that package is installed."
+- An app that does not use the generated entry (a hand-written launcher, or your
+  own unit tests) gets no built-in modules. Register what you need with
+  `registerNativeModule` before the code that reads it.
+
 ## Supplying a native view
 
 Many libraries draw with a native view they ask for by name, for example

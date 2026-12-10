@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { builtInNativeModules } from "./builtInNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { satisfiesRange } from "./semverRange.mjs";
 
@@ -52,15 +53,22 @@ const kinds = {
  * `{ name, file, package, version, for }` sorted by name (`for` is `{ name, version }`
  * of the library a companion serves, or undefined), the set of packages that supply
  * their own Roku code (those that declare something, and the libraries companions
- * serve), and `warnings` about companions (see above).
+ * serve), and `warnings` about companions (see above). `builtIns` lists, as
+ * `{ name, file }` sorted by name, the native modules this package supplies for
+ * libraries the app has installed (build/builtInNativeModules.mjs). They are
+ * registered like the others, but they are not libraries' own Roku code: they
+ * are not in `modules` or `packages`, and the build does not mention them. A name
+ * that an installed library or companion declares wins over a built-in.
  */
 export function libraryNativeModules(root) {
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
   const warnings = [];
+  const builtIns = [];
   const result = () => ({
     modules: found.nativeModules.sort((a, b) => a.name.localeCompare(b.name)),
     components: found.nativeComponents.sort((a, b) => a.name.localeCompare(b.name)),
+    builtIns: builtIns.sort((a, b) => a.name.localeCompare(b.name)),
     packages,
     warnings,
   });
@@ -161,6 +169,10 @@ export function libraryNativeModules(root) {
         });
       }
     }
+  }
+  for (const { name, file, packages: names } of builtInNativeModules) {
+    if (owners.nativeModules.has(name)) continue;
+    if (names.some((library) => installedManifest(root, library))) builtIns.push({ name, file });
   }
   return result();
 }

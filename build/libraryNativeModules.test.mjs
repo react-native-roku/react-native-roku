@@ -6,13 +6,16 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { builtInNativeModules } from "./builtInNativeModules.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
@@ -1092,4 +1095,231 @@ test("the build leaves a companion out and says so when its library is not insta
     result.warnings.some((text) => text.startsWith("Native modules")),
     false,
   );
+});
+
+// Built-in native modules: rnr's own modules for libraries it supports, registered only
+// when the app has the library installed (build/builtInNativeModules.mjs).
+
+/** A fake installed package with no Roku declarations. */
+const installed = (name, version = "1.0.0") => ({
+  [`node_modules/${name}/package.json`]: JSON.stringify({ name, version, main: "index.js" }),
+  [`node_modules/${name}/index.js`]: "export const marker = 'plain-library';\n",
+});
+const builtInNames = (root) => libraryNativeModules(root).builtIns.map((item) => item.name);
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+test("the built-in list names one source file per module, each of which exists", () => {
+  assert.deepEqual(
+    builtInNativeModules.map((item) => item.name),
+    [
+      "AmplitudeReactNative",
+      "AmplitudeReactNativeConnectivity",
+      "AnalyticsReactNative",
+      "RNEncryptedStorage",
+      "RNFSManager",
+      "RNKeychainManager",
+      "RNPurchases",
+      "RNVectorIcons",
+      "Sovran",
+      "TrackPlayerModule",
+    ],
+  );
+  for (const { name, file, packages } of builtInNativeModules) {
+    assert.equal(file, resolve(packageRoot, "src/builtInModules", `${name}.ts`));
+    assert.ok(statSync(file).isFile(), file);
+    assert.ok(packages.length > 0, name);
+  }
+});
+
+test("a built-in is registered when its library is installed, and not otherwise", (t) => {
+  for (const { name, file, packages } of builtInNativeModules) {
+    const library = packages[0];
+    const absent = app(t, {}, { [library]: "1" });
+    assert.deepEqual(builtInNames(absent), [], `${name} without ${library} installed`);
+    const root = app(t, installed(library), { [library]: "1" });
+    const result = libraryNativeModules(root);
+    assert.ok(
+      result.builtIns.some((item) => item.name === name && item.file === file),
+      `${name} with ${library} installed`,
+    );
+  }
+});
+
+test("each library includes exactly its own modules", (t) => {
+  const expected = {
+    "@amplitude/analytics-react-native": [
+      "AmplitudeReactNative",
+      "AmplitudeReactNativeConnectivity",
+    ],
+    "@segment/analytics-react-native": ["AnalyticsReactNative"],
+    "@segment/sovran-react-native": ["Sovran"],
+    "react-native-encrypted-storage": ["RNEncryptedStorage"],
+    "react-native-fs": ["RNFSManager"],
+    "react-native-keychain": ["RNKeychainManager"],
+    "react-native-purchases": ["RNPurchases"],
+    "react-native-track-player": ["TrackPlayerModule"],
+    "react-native-vector-icons": ["RNVectorIcons"],
+  };
+  for (const [library, names] of Object.entries(expected)) {
+    const root = app(t, installed(library), { [library]: "1" });
+    assert.deepEqual(builtInNames(root), names, library);
+  }
+});
+
+test("a built-in is not a library's own Roku code: no message, no skipped adapter", (t) => {
+  const root = app(t, installed("react-native-fs"), { "react-native-fs": "1" });
+  const result = libraryNativeModules(root);
+  assert.deepEqual(result.modules, []);
+  assert.deepEqual(result.components, []);
+  assert.equal(result.packages.size, 0);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(nativeModulesMessage(result.modules, result.components), undefined);
+  assert.deepEqual(nativeModuleRegistrations(result.builtIns), [
+    'import { registerNativeModule } from "react-native-roku/native";',
+    `registerNativeModule("RNFSManager", (platform) => require(${JSON.stringify(resolve(packageRoot, "src/builtInModules/RNFSManager.ts"))}).default(platform));`,
+  ]);
+});
+
+test("a library installed above the app, as a workspace does, includes its built-in", (t) => {
+  const root = app(t, installed("react-native-keychain"));
+  const inner = resolve(root, "packages/app");
+  mkdirSync(inner, { recursive: true });
+  writeFileSync(
+    resolve(inner, "package.json"),
+    JSON.stringify({ name: "inner", dependencies: { "react-native-keychain": "1" } }),
+  );
+  assert.deepEqual(builtInNames(inner), ["RNKeychainManager"]);
+});
+
+test("the scoped icon packages do not include the old icon module", (t) => {
+  // They ask for a module named VectorIcons, which this package does not supply.
+  const family = "@react-native-vector-icons/ionicons";
+  assert.deepEqual(builtInNames(app(t, installed(family), { [family]: "1" })), []);
+});
+
+test("a name that a library or companion declares wins over the built-in, silently", (t) => {
+  // A library that declares the built-in's name.
+  const own = app(
+    t,
+    {
+      ...library("react-native-fs", { RNFSManager: "./roku/RNCAsyncStorage.ts" }),
+      ...installed("react-native-keychain"),
+    },
+    { "react-native-fs": "1", "react-native-keychain": "1" },
+  );
+  const result = libraryNativeModules(own);
+  assert.deepEqual(
+    result.modules.map((item) => item.name),
+    ["RNFSManager"],
+  );
+  assert.deepEqual(
+    result.builtIns.map((item) => item.name),
+    ["RNKeychainManager"],
+  );
+  assert.deepEqual(result.warnings, []);
+  assert.equal(nativeModuleRegistrations([...result.modules, ...result.builtIns]).length, 3);
+  // A companion for the library that declares it.
+  const served = app(
+    t,
+    {
+      ...installed("react-native-fs"),
+      "node_modules/fs-companion/package.json": JSON.stringify({
+        name: "fs-companion",
+        version: "0.1.0",
+        "react-native-roku": {
+          for: "react-native-fs",
+          nativeModules: { RNFSManager: "./roku/fs.ts" },
+        },
+      }),
+      "node_modules/fs-companion/roku/fs.ts": "export default () => ({ marker: 'companion' });\n",
+    },
+    { "react-native-fs": "1", "fs-companion": "1" },
+  );
+  const withCompanion = libraryNativeModules(served);
+  assert.deepEqual(
+    withCompanion.modules.map((item) => item.name),
+    ["RNFSManager"],
+  );
+  assert.deepEqual(withCompanion.builtIns, []);
+  assert.deepEqual(withCompanion.warnings, []);
+  // A companion whose library is not installed declares nothing, so the built-in is not displaced either.
+  const unserved = app(
+    t,
+    {
+      ...installed("react-native-keychain"),
+      "node_modules/fs-companion/package.json": JSON.stringify({
+        name: "fs-companion",
+        "react-native-roku": {
+          for: "react-native-fs",
+          nativeModules: { RNKeychainManager: "./roku/fs.ts" },
+        },
+      }),
+      "node_modules/fs-companion/roku/fs.ts": "export default () => ({});\n",
+    },
+    { "react-native-keychain": "1", "fs-companion": "1" },
+  );
+  assert.deepEqual(builtInNames(unserved), ["RNKeychainManager"]);
+});
+
+/** An app that reads `NativeModules` and installs the given libraries. */
+async function builtInProject(t, libraries) {
+  const { root, result } = await project(
+    t,
+    {
+      ...Object.assign({}, ...libraries.map((name) => installed(name))),
+      "App.tsx": `import { NativeModules } from "react-native"; export default () => String(NativeModules.RNFSManager);`,
+    },
+    Object.fromEntries(libraries.map((name) => [name, "1"])),
+  );
+  const code = readFileSync(resolve(result.generated, "application.mjs"), "utf8");
+  return {
+    root,
+    result,
+    code,
+    entry: readFileSync(resolve(result.generated, "application-entry.ts"), "utf8"),
+  };
+}
+// A string only the track-player module has, and one only the purchases module has.
+const trackPlayerText = "TrackPlayer needs setupPlayer in a mounted root";
+const purchasesText = "Purchases-CustomerInfoUpdated";
+
+test("a build of an app that reads NativeModules and installs none of the libraries carries none of their code", async (t) => {
+  const { root, result, code, entry } = await builtInProject(t, []);
+  assert.equal(entry, entryText("App", resolve(root, "App.tsx")));
+  assert.doesNotMatch(code, new RegExp(`${trackPlayerText}|${purchasesText}|registerNativeModule`));
+  assert.doesNotMatch(
+    code,
+    /RNFSManager is part of|AmplitudeNetworkConnectivityChanged|RokuSovranStoreAction/,
+  );
+  assert.equal(
+    result.warnings.some((text) => text.startsWith("Native modules")),
+    false,
+  );
+  t.diagnostic(`bundle with no supported library installed: ${Buffer.byteLength(code)} bytes`);
+});
+
+test("a build with one library installed holds that library's module and no other", async (t) => {
+  const track = await builtInProject(t, ["react-native-track-player"]);
+  const file = resolve(packageRoot, "src/builtInModules/TrackPlayerModule.ts");
+  assert.equal(
+    track.entry,
+    entryText("App", resolve(track.root, "App.tsx"), [
+      'import { registerNativeModule } from "react-native-roku/native";',
+      `registerNativeModule("TrackPlayerModule", (platform) => require(${JSON.stringify(file)}).default(platform));`,
+    ]),
+  );
+  assert.match(track.code, new RegExp(trackPlayerText));
+  assert.doesNotMatch(track.code, new RegExp(purchasesText));
+  // The build does not mention a built-in.
+  assert.equal(
+    track.result.warnings.some((text) => text.startsWith("Native modules")),
+    false,
+  );
+  t.diagnostic(
+    `bundle with react-native-track-player installed: ${Buffer.byteLength(track.code)} bytes`,
+  );
+
+  const purchases = await builtInProject(t, ["react-native-purchases"]);
+  assert.match(purchases.code, new RegExp(purchasesText));
+  assert.doesNotMatch(purchases.code, new RegExp(trackPlayerText));
 });

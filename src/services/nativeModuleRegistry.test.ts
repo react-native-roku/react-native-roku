@@ -74,7 +74,7 @@ it("keeps the NativeModules table read-only", () => {
   expect(() => {
     delete table.RNVectorIcons;
   }).toThrow(TypeError);
-  expect(Object.keys(NativeModules)).toContain("RNVectorIcons");
+  expect(Object.keys(NativeModules)).toContain("RokuCapabilities");
 });
 
 it("returns a registered module from get, getEnforcing and NativeModules, building it once on first lookup", () => {
@@ -90,9 +90,8 @@ it("returns a registered module from get, getEnforcing and NativeModules, buildi
   expect(warn).not.toHaveBeenCalled();
   // Other names still behave as before once the hook exists.
   expect(TurboModuleRegistry.get("RNLibraryNobodyRegistered")).toBeNull();
-  expect(TurboModuleRegistry.get("RNVectorIcons")).toBe(
-    TurboModuleRegistry.getEnforcing("RNVectorIcons"),
-  );
+  // The built-in modules are registered by the build, not held in the table.
+  expect(TurboModuleRegistry.get("RNVectorIcons")).toBeNull();
 });
 
 it("builds a module on the first lookup through any of the three routes", () => {
@@ -111,14 +110,12 @@ it("builds a module on the first lookup through any of the three routes", () => 
 });
 
 it("prefers a registered module over the platform's own module of the same name", () => {
-  expect(Object.hasOwn(NativeModules, "RNEncryptedStorage")).toBe(true);
-  const own = NativeModules.RNEncryptedStorage;
-  const supplied = { setItem: () => "library" };
-  registerNativeModule("RNEncryptedStorage", () => supplied);
-  expect(NativeModules.RNEncryptedStorage).toBe(supplied);
-  expect(TurboModuleRegistry.getEnforcing("RNEncryptedStorage")).toBe(supplied);
-  expect(TurboModuleRegistry.get("RNEncryptedStorage")).toBe(supplied);
-  expect(own).not.toBe(supplied);
+  expect(Object.hasOwn(NativeModules, "RokuCapabilities")).toBe(true);
+  const supplied = { probe: () => "library" };
+  registerNativeModule("RokuCapabilities", () => supplied);
+  expect(NativeModules.RokuCapabilities).toBe(supplied);
+  expect(TurboModuleRegistry.getEnforcing("RokuCapabilities")).toBe(supplied);
+  expect(TurboModuleRegistry.get("RokuCapabilities")).toBe(supplied);
 });
 
 it("refuses a second registration of a name, even with the same factory", () => {

@@ -1,8 +1,13 @@
 import { expect, it, vi } from "vitest";
+import vectorIconsFactory from "../builtInModules/RNVectorIcons";
 import { bindNativeEnvironment } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { createFontImages } from "./fontImages";
+import { registerNativeModule } from "./nativeModuleRegistry";
 import { vectorIconModule } from "./vectorIconModule";
+
+// The build registers this when react-native-vector-icons is installed.
+registerNativeModule("RNVectorIcons", vectorIconsFactory);
 
 it("exposes the published RNVectorIcons probe and gives it cached square native images", async () => {
   const prepare = vi.fn(async () => {});

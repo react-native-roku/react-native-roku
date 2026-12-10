@@ -1,5 +1,4 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { vectorIconModule } from "../services/vectorIconModule";
 import {
   viewForNativeTag,
   parentOfNativeTag,
@@ -217,11 +216,10 @@ export function requireNativeComponent(name: string) {
 }
 export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   // Preserve a null probe for unknown modules. Published VectorIcons uses
-  // get(), rather than getEnforcing(), for its packaged glyph images.
+  // get(), rather than getEnforcing(), for its packaged glyph images; the build
+  // registers Roku's RNVectorIcons when that library is installed.
   get(name: string) {
-    return (
-      registeredNativeModules.find?.(name) ?? (name === "RNVectorIcons" ? vectorIconModule : null)
-    );
+    return registeredNativeModules.find?.(name) ?? null;
   },
   /**
    * Roku's own modules first, otherwise a warning stub, so a library that asks

@@ -1817,19 +1817,7 @@
           "status": "partial"
         },
         "NativeModules": {
-          "members": [
-            "AmplitudeReactNative",
-            "AmplitudeReactNativeConnectivity",
-            "AnalyticsReactNative",
-            "RNEncryptedStorage",
-            "RNFSManager",
-            "RNKeychainManager",
-            "RNPurchases",
-            "RNVectorIcons",
-            "RokuCapabilities",
-            "Sovran",
-            "TrackPlayerModule"
-          ],
+          "members": ["RokuCapabilities"],
           "props": [],
           "openProps": false,
           "status": "partial"

@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import purchasesFactory from "../builtInModules/RNPurchases";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -7,10 +8,13 @@ import { resetDevWarnings } from "../host/degrade";
 import { DeviceEventEmitter } from "../react-native/nativeModules";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import type { DeviceServices } from "./DeviceServices";
+import { registerNativeModule } from "./nativeModuleRegistry";
 import * as iap from "./rokuIap";
 import { getPurchasesModule } from "./purchasesModule";
 import { nativeCrash } from "./sentryCrash";
 
+// The build registers this when react-native-purchases is installed.
+registerNativeModule("RNPurchases", purchasesFactory);
 const rc = getPurchasesModule();
 const product = {
   code: "pro",
@@ -57,7 +61,7 @@ it("forwards catalog, real returned test receipt and restored entitlements to bo
     await expect(iap.getAvailablePurchases()).resolves.toMatchObject([
       { productId: "pro", transactionId: "fake-001" },
     ]);
-    expect(NativeModules.RNPurchases).toBe(rc);
+    expect((NativeModules as Record<string, unknown>).RNPurchases).toBe(rc);
     expect((NativeModules as Record<string, unknown>).RorkSandbox).toBeNull();
     rc.setupPurchases("test-only", "fixture-user");
     await expect(rc.isConfigured()).resolves.toBe(true);

@@ -79,8 +79,28 @@ const knownConstants: Record<string, object> = {
 // Only development-guarded calls use these, so a production bundle drops the text.
 const callMessage = (name: string, method: string) =>
   `${name}.${method}() does nothing on Roku: the native module ${name} is not available, so the feature that uses it is unavailable.`;
+/**
+ * The library each built-in native module serves: the first package of its entry in
+ * build/builtInNativeModules.mjs. The build registers the module when that library is
+ * installed (see docs/library-support.md), so a stub for one of these names means the
+ * library is not installed in this build.
+ */
+const builtInLibraries: Readonly<Record<string, string>> = {
+  AmplitudeReactNative: "@amplitude/analytics-react-native",
+  AmplitudeReactNativeConnectivity: "@amplitude/analytics-react-native",
+  AnalyticsReactNative: "@segment/analytics-react-native",
+  RNEncryptedStorage: "react-native-encrypted-storage",
+  RNFSManager: "react-native-fs",
+  RNKeychainManager: "react-native-keychain",
+  RNPurchases: "react-native-purchases",
+  RNVectorIcons: "react-native-vector-icons",
+  Sovran: "@segment/sovran-react-native",
+  TrackPlayerModule: "react-native-track-player",
+};
 const unavailableMessage = (name: string) =>
-  `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
+  Object.hasOwn(builtInLibraries, name)
+    ? `The native module ${name} is part of react-native-roku's support for ${builtInLibraries[name]} and is included when that package is installed. It is not in this build, so the feature that uses it is unavailable and its methods do nothing.`
+    : `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
 
 /** Whether a method name is treated as returning a promise. */
 export const isAsyncMethodName = (name: string): boolean => asyncMethod.test(name);

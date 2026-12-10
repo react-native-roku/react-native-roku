@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Include the built-in native modules only for libraries the app installs. The Roku halves of
+  `@amplitude/analytics-react-native`, `@segment/analytics-react-native`,
+  `@segment/sovran-react-native`, `react-native-encrypted-storage`, `react-native-fs`,
+  `react-native-keychain`, `react-native-purchases`, `react-native-track-player` and
+  `react-native-vector-icons` used to sit in the `NativeModules` table, so any app that read
+  `NativeModules` bundled and ran all of them (about 73 KB of JavaScript, about 0.8 MB of
+  memory and about 60 ms of launch on a Roku Ultra). The
+  generated entry now registers each one by name, as a library's own module is, when its
+  library is installed, and `NativeModules`, `TurboModuleRegistry.get` and `getEnforcing` find
+  it as before. Without the library the name reads as the usual warning stub, and the warning
+  names the package that includes it. A name an installed library or companion declares wins.
+  `NativeModules` itself now holds only `RokuCapabilities`, and an app that mounts without the
+  generated entry registers what it needs with `registerNativeModule`. See
+  [library support](docs/library-support.md#built-in-native-modules).
 - Let an installed library supply its own Roku native module by name, experimental.
   A library lists modules under `"react-native-roku": { "nativeModules": { ... } }` in its
   package.json, each pointing at a file whose default export builds the module from a

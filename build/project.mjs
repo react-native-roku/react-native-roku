@@ -796,7 +796,7 @@ export async function prepareRokuProject(
     'import { AppRegistry } from "react-native-roku/app-registry";',
     'import { mountRegisteredApplication } from "react-native-roku/application";',
     'import type { RokuHostContext } from "react-native-roku/host";',
-    ...nativeModuleRegistrations(library.modules),
+    ...nativeModuleRegistrations([...library.modules, ...library.builtIns]),
     ...nativeComponentRegistrations(library.components),
     "",
     "export function mountApplication(context: RokuHostContext) {",

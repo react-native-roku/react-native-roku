@@ -1,16 +1,20 @@
 import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import trackPlayerFactory from "../builtInModules/TrackPlayerModule";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { NativeModules, nativeAudioResources } from "../react-native/environment";
 import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeModules";
 import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
+import { registerNativeModule } from "../services/nativeModuleRegistry";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { getTrackPlayerModule } from "./trackPlayerModule";
 import type { AudioObservation } from "./audioSession";
 import { AudioResources, audioSource } from "./imperativeAudio";
 import { developmentWarnings } from "../host/degrade.fixture";
 
+// The build registers this when react-native-track-player is installed.
+registerNativeModule("TrackPlayerModule", trackPlayerFactory);
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (s: string) => s.length * 8 }),
@@ -311,7 +315,9 @@ describe("imperative audio through the application root", () => {
   });
   it("advances TrackPlayer's queue on a real finish event through listener faults", async () => {
     const { scene, audio, settle } = setup();
-    const tp = NativeModules.TrackPlayerModule as ReturnType<typeof getTrackPlayerModule>;
+    const tp = (NativeModules as Record<string, unknown>).TrackPlayerModule as ReturnType<
+      typeof getTrackPlayerModule
+    >;
     await tp.setupPlayer();
     await tp.updateOptions({ progressUpdateEventInterval: 1 });
     const changes = vi.fn(),
