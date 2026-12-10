@@ -1360,15 +1360,21 @@ export class DirectScene {
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
     if (reactCommit && this.retiring.length && this.creating.length) {
       const oldFocus = this.options.input?.lastFocusedID;
-      if (
-        oldFocus &&
-        this.retiring.some((node) => node.applied.id === oldFocus) &&
-        this.creating.some(
-          (node) => (node.props.fields?.focusable ?? node.props.layout?.focusable) === true,
-        )
-      ) {
-        this.foregroundDefaultPending = true;
-        RNR_PERF: this.trace("foreground-data-reserved");
+      if (oldFocus) {
+        let retiredFocus = false;
+        for (const node of this.retiring) {
+          if (node.applied.id !== oldFocus) continue;
+          retiredFocus = true;
+          break;
+        }
+        if (retiredFocus) {
+          for (const node of this.creating) {
+            if ((node.props.fields?.focusable ?? node.props.layout?.focusable) !== true) continue;
+            this.foregroundDefaultPending = true;
+            RNR_PERF: this.trace("foreground-data-reserved");
+            break;
+          }
+        }
       }
     }
     if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
