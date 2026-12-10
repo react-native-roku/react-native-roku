@@ -34,7 +34,7 @@ export const props: Readonly<Record<string, Entry>> = {
   ),
   allowsExternalPlayback: no("AirPlay is an Apple feature"),
   disableFocus: androidOnly,
-  maxBitRate: no("the Roku Video node has no bitrate cap"),
+  maxBitRate: no("not mapped to the Roku Video node yet"),
   resizeMode: partial(
     "Roku fits video inside the view, which is 'contain'; cover and stretch show as contain",
   ),

@@ -26,6 +26,13 @@ Other platforms never see this package.
 All 6 methods of the library's native module spec (`multiGet`, `multiSet`,
 `multiRemove`, `multiMerge`, `getAllKeys`, `clear`): 6 of 6.
 
+## Coming from the built-in AsyncStorage
+
+Apps that used react-native-roku's built-in AsyncStorage keep their stored values
+when they add this package. Both use the same registry section and store each
+value under its own key, so each reads what the other wrote. This was checked on
+a Roku Ultra in both directions.
+
 ## What does not work on Roku
 
 - The device registry is small (about 32 KB for a whole channel). A write the

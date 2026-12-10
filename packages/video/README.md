@@ -41,11 +41,12 @@ choice, progress, load, seek, end, buffer, error and playback-state events, and
 
 ## What does not work on Roku
 
-The long tail is mostly platform features Roku does not have: DRM, ads, side-loaded
-subtitles, picture in picture, a separate full screen, playback speed other than
-0 or 1, a volume level other than muted or full, bitrate caps, video track choice,
+The long tail has two parts. Some features have no Roku counterpart: picture in
+picture, a separate full screen, playback speed other than 0 or 1, a volume level
+other than muted or full, and video track choice. Others exist on Roku and are not
+mapped by this package yet: DRM, ads, side-loaded subtitles, bitrate caps, and
 bandwidth and timed-metadata events. An unsupported prop or command does nothing
-and says so once in the log; a source Roku cannot play (DRM, an unknown format, a
+and says so once in the log; a source that cannot play (DRM, an unknown format, a
 bad address) is reported through `onError`. The full list with a reason for each
 entry is `roku/coverage.ts`.
 
