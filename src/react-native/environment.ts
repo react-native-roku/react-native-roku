@@ -54,10 +54,11 @@ interface Environment {
 }
 const bindings: Environment[] = [],
   listeners = new Set<(event: { window: ScaledSize; screen: ScaledSize }) => void>();
-const defaultSystem = new NativeSystemState();
+let defaultSystem: NativeSystemState | undefined;
 const systemListeners = new Set<(event: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
-const system = () => bindings[bindings.length - 1]?.system ?? defaultSystem;
+const system = () =>
+  bindings[bindings.length - 1]?.system ?? (defaultSystem ??= new NativeSystemState());
 function hasSystemRoot(): boolean {
   if (bindings.length) return true;
   degraded(
@@ -331,7 +332,7 @@ async function accessibilityPreference(
   return fallback;
 }
 const screenReaderEnabled = () => accessibilityPreference("screenReader", false);
-export const AccessibilityInfo = Object.freeze({
+export const AccessibilityInfo = /* @__PURE__ */ Object.freeze({
   announceForAccessibilityWithOptions(
     message: string,
     options: { queue?: boolean; priority?: "default" | "low" | "high" },

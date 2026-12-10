@@ -43,6 +43,7 @@ import { normalizeRokuBuildIdentity } from "./identity.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { channelArtwork, stageChannelArtwork } from "./channelArtwork.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
+import { sharedRuntimeModules } from "./sharedRuntimeModules.mjs";
 import { lightTextDefaultsPlugin } from "./textColorDefaults.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
@@ -693,6 +694,7 @@ function refuseProductionTestStore(...directories) {
 export async function prepareRokuProject(
   root = process.cwd(),
   { outputDirectory, frontend = true, profile = "production", refresh, preview = false } = {},
+  sdkLink = false,
 ) {
   const compilation = rokuBuildProfile(profile);
   outputDirectory ??= resolve(root, ".roku", compilation.development ? "development" : ".");
@@ -852,6 +854,7 @@ export async function prepareRokuProject(
           : undefined,
         define: { ...compilation.defines, ...runtimeDefines(config) },
         plugins: [
+          ...(sdkLink ? [sharedRuntimeModules()] : []),
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
           svgComponentsPlugin(root, compilation.development),
           images.esbuildPlugin(),
@@ -1070,7 +1073,7 @@ export async function buildRokuProject(
   root = process.cwd(),
   { profile = "production", sdkOutput = "inherit" } = {},
 ) {
-  const result = await prepareRokuProject(root, { profile });
+  const result = await prepareRokuProject(root, { profile }, true);
   write(
     resolve(result.directory, "package.json"),
     JSON.stringify({

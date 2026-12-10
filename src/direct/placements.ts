@@ -509,22 +509,7 @@ export class DirectPlacements implements PlacementRegistry {
     this.presentedIneligible = false;
     this.epoch++;
     this.walk = this.geometry();
-    for (const node of retired) {
-      const state = node.publishedPlacement;
-      if (state?.id !== undefined) this.navigationChanged = true;
-      if (this.speech) {
-        this.speech.changed(node);
-        this.speech.changed(node, true);
-        if (state?.id !== undefined) this.speech.changed(state.id);
-        this.speech.forget(node);
-        this.speech.pending.delete(node);
-        if (this.focusedSpeech === node) this.focusedSpeech = undefined;
-      }
-      this.live?.delete(node);
-      if (state?.layout?.focusPresentation?.label) this.focusTitleCount--;
-      if (state?.id !== undefined || state?.tag !== undefined) this.forget(node, state);
-      node.publishedPlacement = undefined;
-    }
+    if (retired.length) this.retirePlacements(retired);
     const callbacks: PlacedElement[] = [];
     for (const node of dirty) {
       if (!node.attached || (!node.ref && !node.layoutOnly)) continue;
@@ -654,6 +639,25 @@ export class DirectPlacements implements PlacementRegistry {
     }
     return callbacks;
   }
+  private retirePlacements(retired: readonly PlacedElement[]) {
+    for (const node of retired) {
+      const state = node.publishedPlacement;
+      if (state?.id !== undefined) this.navigationChanged = true;
+      if (this.speech) {
+        this.speech.changed(node);
+        this.speech.changed(node, true);
+        if (state?.id !== undefined) this.speech.changed(state.id);
+        this.speech.forget(node);
+        this.speech.pending.delete(node);
+        if (this.focusedSpeech === node) this.focusedSpeech = undefined;
+      }
+      this.live?.delete(node);
+      if (state?.layout?.focusPresentation?.label) this.focusTitleCount--;
+      if (state?.id !== undefined || state?.tag !== undefined) this.forget(node, state);
+      node.publishedPlacement = undefined;
+    }
+  }
+
   deliver(nodes: readonly PlacedElement[]) {
     for (const node of nodes) {
       if (!node.attached) continue;

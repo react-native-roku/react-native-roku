@@ -581,16 +581,7 @@ export class DirectScene {
     )
       (this.styleOwners ??= new Set()).add(node);
     if (equal) return;
-    if (this.raw) {
-      if (node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex && node.parent)
-        this.mark(node.parent, ORDER);
-      node.styleCapture = captureStyleOf(props.layout?.style);
-      node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
-      if (node.background || props.backgroundFields) this.background(node);
-      this.ownerOfText(node);
-      this.mark(node, FIELDS);
-      return;
-    }
+    if (this.raw) return this.updateRaw(node, props);
     if (
       node.layoutOnly &&
       ((old.layout?.layoutOnlyPadding && !props.layout?.layoutOnlyPadding) ||
@@ -681,6 +672,16 @@ export class DirectScene {
     }
     this.mark(node, FIELDS | STYLE | (textChanged ? TEXT : 0));
   }
+  private updateRaw(node: Element, props: SceneElementProps) {
+    if (node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex && node.parent)
+      this.mark(node.parent, ORDER);
+    node.styleCapture = captureStyleOf(props.layout?.style);
+    node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
+    if (node.background || props.backgroundFields) this.background(node);
+    this.ownerOfText(node);
+    this.mark(node, FIELDS);
+  }
+
   private attach(parent: Element, node: Element) {
     if (this.raw) {
       if (!node.attached) {

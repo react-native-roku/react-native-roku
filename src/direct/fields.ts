@@ -139,6 +139,52 @@ function sameValue(a: unknown, b: unknown): boolean {
   return true;
 }
 
+function fitScaledLabel(
+  node: Element,
+  fonts: DirectFonts,
+  geometry: Record<string, SceneValue>,
+  density: number,
+  wrapWidth: number,
+  measured: Element["measured"],
+): { fallback: SharedFont; fallbackText: string } | undefined {
+  const fallback = node.wantedFont;
+  const value = node.props.layout?.scalarText;
+  if (
+    fallback &&
+    typeof value === "string" &&
+    typeof geometry.text === "string" &&
+    (geometry.text.endsWith("…") ||
+      (geometry.text === value &&
+        measured &&
+        // The intrinsic rounding can add at most a pixel per glyph.
+        (wrapWidth - measured.layout.width) * density < value.length)) &&
+    (!node.style.textTransform || node.style.textTransform === "none") &&
+    !value.includes("\n") &&
+    !value.includes("\r")
+  ) {
+    const physicalWidth = wrapWidth * density;
+    const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
+    if (choice) {
+      // Roku can otherwise wrap a whole trailing word out of a single
+      // native line. Have a fitting line ready before either Font write.
+      const fallbackText = layoutText(
+        value,
+        node.style,
+        choice.fallbackMetrics,
+        physicalWidth,
+        1,
+      ).text;
+      if (choice.font) {
+        geometry.text = value;
+        geometry.font = choice.font.ref ?? null;
+        return { fallback, fallbackText };
+      }
+      geometry.text = fallbackText;
+    }
+  }
+  return undefined;
+}
+
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const display = node.displayTextPath ? node.scene.displayForText(node) : node.scene.display;
@@ -205,42 +251,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       !node.earlyFields?.has("text") &&
       !node.earlyFields?.has("font")
     ) {
-      const fallback = node.wantedFont;
-      const value = node.props.layout.scalarText;
-      if (
-        fallback &&
-        typeof value === "string" &&
-        typeof geometry.text === "string" &&
-        (geometry.text.endsWith("…") ||
-          (geometry.text === value &&
-            measured &&
-            // The intrinsic rounding can add at most a pixel per glyph.
-            (wrapWidth - measured.layout.width) * display.density < value.length)) &&
-        (!node.style.textTransform || node.style.textTransform === "none") &&
-        !value.includes("\n") &&
-        !value.includes("\r")
-      ) {
-        const physicalWidth = wrapWidth * display.density;
-        const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
-        if (choice) {
-          // Roku can otherwise wrap a whole trailing word out of a single
-          // native line. Have a fitting line ready before either Font write.
-          const fallbackText = layoutText(
-            value,
-            node.style,
-            choice.fallbackMetrics,
-            physicalWidth,
-            1,
-          ).text;
-          if (choice.font) {
-            fitted = { fallback, fallbackText };
-            geometry.text = value;
-            geometry.font = choice.font.ref ?? null;
-          } else {
-            geometry.text = fallbackText;
-          }
-        }
-      }
+      fitted = fitScaledLabel(node, fonts, geometry, display.density, wrapWidth, measured);
     }
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
