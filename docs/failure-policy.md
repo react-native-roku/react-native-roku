@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 209 codes with 120 KEEP, 68 DEGRADE and 21 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -123,7 +123,7 @@ The table classifies 209 codes with 121 KEEP, 68 DEGRADE and 20 MIXED. Counts in
 | Code                   | Decision | Reason or fallback                                                                                                                                                                    |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C03_LAYOUT_TREE`      | KEEP     | A disposed or duplicated layout node is a programmer error.                                                                                                                           |
-| `C03_LAYOUT_VALUE`     | KEEP     | Invalid layout values fail validation. Auto logical padding warns and leaves other padding styles in effect.                                                                          |
+| `C03_LAYOUT_VALUE`     | MIXED    | Invalid layout values still fail validation. Static positioning uses relative, display contents uses flex, and auto logical padding leaves the other padding styles in effect.        |
 | `C03_GAP`              | DEGRADE  | Negative and percentage values for `gap`, `rowGap` and `columnGap` use 0. The bundled Yoga supports point gutters.                                                                    |
 | `C03_TEXT_CHILDREN`    | KEEP     | Measured text that also owns layout children has two owners for its size; a programmer error in the renderer's own tree.                                                              |
 | `C03_SAFE_AREA`        | MIXED    | Negative or non-numeric insets are invalid (KEEP). Relative padding on an inset edge uses available point padding with the actual inset (DEGRADE).                                    |
