@@ -1,5 +1,5 @@
 {
-  "reason": "Tighten the TV Reference journey caps after an identical out-of-flow image swap no longer dirties layout",
+  "reason": "Tighten the TV Reference journey caps after a repeated focus table request is skipped",
   "schema": "rnr-host-reference-journey-caps/v2",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -44,7 +44,7 @@
         "firstJsFunctionCalls": 1057
       },
       "pick-profile": {
-        "jsFunctionCalls": 462061,
+        "jsFunctionCalls": 461847,
         "nodeVisits": 734,
         "nativeFieldWrites": 5565,
         "nativeNodeCreates": 1032,
@@ -68,7 +68,7 @@
         "firstJsFunctionCalls": 3
       },
       "back-1": {
-        "jsFunctionCalls": 19189,
+        "jsFunctionCalls": 18507,
         "nodeVisits": 4,
         "nativeFieldWrites": 6,
         "nativeNodeCreates": 0,
@@ -92,7 +92,7 @@
         "firstJsFunctionCalls": 0
       },
       "back-2": {
-        "jsFunctionCalls": 19189,
+        "jsFunctionCalls": 18507,
         "nodeVisits": 4,
         "nativeFieldWrites": 6,
         "nativeNodeCreates": 0,
@@ -116,7 +116,7 @@
         "firstJsFunctionCalls": 0
       },
       "back-3": {
-        "jsFunctionCalls": 19194,
+        "jsFunctionCalls": 18512,
         "nodeVisits": 4,
         "nativeFieldWrites": 6,
         "nativeNodeCreates": 0,
@@ -134,7 +134,7 @@
         "firstJsFunctionCalls": 1057
       },
       "pick-profile": {
-        "jsFunctionCalls": 462061,
+        "jsFunctionCalls": 461847,
         "nodeVisits": 734,
         "nativeFieldWrites": 5565,
         "nativeNodeCreates": 1032,
@@ -142,7 +142,7 @@
         "firstJsFunctionCalls": 287
       },
       "right-1": {
-        "jsFunctionCalls": 13827,
+        "jsFunctionCalls": 13145,
         "nodeVisits": 9,
         "nativeFieldWrites": 17,
         "nativeNodeCreates": 1,
@@ -150,7 +150,7 @@
         "firstJsFunctionCalls": 24
       },
       "right-2": {
-        "jsFunctionCalls": 14287,
+        "jsFunctionCalls": 13548,
         "nodeVisits": 9,
         "nativeFieldWrites": 17,
         "nativeNodeCreates": 1,
@@ -158,7 +158,7 @@
         "firstJsFunctionCalls": 0
       },
       "right-3": {
-        "jsFunctionCalls": 14531,
+        "jsFunctionCalls": 13745,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -166,7 +166,7 @@
         "firstJsFunctionCalls": 0
       },
       "right-4": {
-        "jsFunctionCalls": 17744,
+        "jsFunctionCalls": 16925,
         "nodeVisits": 9,
         "nativeFieldWrites": 20,
         "nativeNodeCreates": 1,
@@ -174,7 +174,7 @@
         "firstJsFunctionCalls": 0
       },
       "right-5": {
-        "jsFunctionCalls": 17341,
+        "jsFunctionCalls": 16511,
         "nodeVisits": 9,
         "nativeFieldWrites": 20,
         "nativeNodeCreates": 1,
@@ -182,7 +182,7 @@
         "firstJsFunctionCalls": 0
       },
       "right-6": {
-        "jsFunctionCalls": 14802,
+        "jsFunctionCalls": 13972,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -190,7 +190,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-1": {
-        "jsFunctionCalls": 14545,
+        "jsFunctionCalls": 13715,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -198,7 +198,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-2": {
-        "jsFunctionCalls": 17508,
+        "jsFunctionCalls": 16689,
         "nodeVisits": 9,
         "nativeFieldWrites": 20,
         "nativeNodeCreates": 1,
@@ -206,7 +206,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-3": {
-        "jsFunctionCalls": 16855,
+        "jsFunctionCalls": 16069,
         "nodeVisits": 9,
         "nativeFieldWrites": 20,
         "nativeNodeCreates": 1,
@@ -214,7 +214,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-4": {
-        "jsFunctionCalls": 14068,
+        "jsFunctionCalls": 13329,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -222,7 +222,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-5": {
-        "jsFunctionCalls": 13802,
+        "jsFunctionCalls": 13120,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -230,7 +230,7 @@
         "firstJsFunctionCalls": 0
       },
       "left-6": {
-        "jsFunctionCalls": 13731,
+        "jsFunctionCalls": 13049,
         "nodeVisits": 9,
         "nativeFieldWrites": 18,
         "nativeNodeCreates": 1,
@@ -241,7 +241,7 @@
   },
   "totals": {
     "tv-reference-open-back": {
-      "jsFunctionCalls": 889412,
+      "jsFunctionCalls": 887152,
       "nodeVisits": 1271,
       "nativeFieldWrites": 9776,
       "nativeNodeCreates": 1809,
@@ -249,7 +249,7 @@
       "firstJsFunctionCalls": 1419
     },
     "tv-reference-row-move": {
-      "jsFunctionCalls": 672237,
+      "jsFunctionCalls": 662799,
       "nodeVisits": 890,
       "nativeFieldWrites": 6212,
       "nativeNodeCreates": 1131,

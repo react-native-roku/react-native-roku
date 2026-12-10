@@ -216,8 +216,11 @@ async function replay(keys: readonly string[]) {
         tables: 0,
       });
       const operations = scene.operations.length;
+      // The press and the release each reach JavaScript on their own.
       scene.router.press(key);
+      scene.router.flush();
       scene.router.press(key, false);
+      scene.router.flush();
       await advance(1_050);
       const written = scene.operations.slice(operations);
       costs.push({
