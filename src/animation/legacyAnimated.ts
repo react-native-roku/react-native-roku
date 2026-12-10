@@ -1,6 +1,6 @@
 /// <reference path="../types/normalize-colors.d.ts" />
 import normalizeColor from "@react-native/normalize-colors";
-import { createElement, forwardRef, type ComponentType } from "react";
+import { createElement, forwardRef, type ComponentProps, type ComponentType } from "react";
 import { makeMutable, type Animation, type MutableValue } from "./sharedValue";
 import { Easing, useAnimatedStyle, withDelay, withTiming } from "./reanimated";
 import { createInterpolation, type InterpolationConfig } from "./interpolation";
@@ -305,6 +305,11 @@ function createAnimatedComponent<P extends object>(Component: ComponentType<P>) 
     } as P);
   });
 }
+let animatedView:
+  ReturnType<typeof createAnimatedComponent<ComponentProps<typeof View>>> | undefined;
+export function nativeAnimatedView() {
+  return (animatedView ??= createAnimatedComponent(View));
+}
 export interface CompositeAnimation {
   start(callback?: (result: { finished: boolean }) => void): void;
   stop(): void;
@@ -360,7 +365,7 @@ interface DecayConfig extends DrivenConfig {
   velocity: number | XY;
   deceleration?: number;
 }
-const defaultEasing = Easing.inOut(Easing.ease);
+let defaultEasing: ((value: number) => number) | undefined;
 const configError = (message: string): never => {
   throw new RokuHostError("C06_ANIMATION_CONFIG", message);
 };
@@ -422,14 +427,17 @@ function axes<C extends object>(
     stopTogether: false,
   });
 }
-function timing(value: Value | ValueXY | Color, config: TimingConfig): CompositeAnimation {
+export function timing(value: Value | ValueXY | Color, config: TimingConfig): CompositeAnimation {
   if (value instanceof ValueXY) return axes(value, config, timing);
   if (value instanceof Color) return channels(value, config, timing);
   return driven(value, config, (done) => {
     const to = target(config.toValue);
     return withTiming(
       to,
-      { duration: config.duration ?? 500, easing: config.easing ?? defaultEasing },
+      {
+        duration: config.duration ?? 500,
+        easing: config.easing ?? (defaultEasing ??= Easing.inOut(Easing.ease)),
+      },
       done,
     );
   });
@@ -731,7 +739,12 @@ function attachNativeEvent(
   );
   return { detach() {} };
 }
-export const Animated = Object.freeze({
+export const subtract = (a: AnimatedNode | number, b: AnimatedNode | number) =>
+  binary(a, b, (x, y) => x - y);
+export const multiply = (a: AnimatedNode | number, b: AnimatedNode | number) =>
+  binary(a, b, (x, y) => x * y);
+
+export const Animated = /* @__PURE__ */ Object.freeze({
   Node: AnimatedNode,
   Interpolation: AnimatedInterpolation,
   Event: AnimatedEvent,
@@ -746,20 +759,24 @@ export const Animated = Object.freeze({
   ValueXY,
   Color,
   createAnimatedComponent,
-  View: createAnimatedComponent(View),
-  Text: createAnimatedComponent(Text),
-  Image: createAnimatedComponent(Image),
-  ScrollView: createAnimatedComponent(ScrollView),
-  FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
-  SectionList: createAnimatedComponent(SectionList as never) as unknown as typeof SectionList,
+  View: /* @__PURE__ */ nativeAnimatedView(),
+  Text: /* @__PURE__ */ createAnimatedComponent(Text),
+  Image: /* @__PURE__ */ createAnimatedComponent(Image),
+  ScrollView: /* @__PURE__ */ createAnimatedComponent(ScrollView),
+  FlatList: /* @__PURE__ */ createAnimatedComponent(
+    FlatList as never,
+  ) as unknown as typeof FlatList,
+  SectionList: /* @__PURE__ */ createAnimatedComponent(
+    SectionList as never,
+  ) as unknown as typeof SectionList,
   timing,
   parallel,
   sequence,
   event,
   attachNativeEvent,
   add: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x + y),
-  subtract: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x - y),
-  multiply: (a: AnimatedNode | number, b: AnimatedNode | number) => binary(a, b, (x, y) => x * y),
+  subtract,
+  multiply,
   divide: (a: AnimatedNode | number, b: AnimatedNode | number) =>
     binary(a, b, (x, y) => {
       // React Native logs "Detected division by zero in AnimatedDivision" and goes on with

@@ -157,6 +157,40 @@ export function sharesCenteredSymbolRow(node: SceneTreeElement) {
   );
 }
 
+function applyMixedLabelFields(
+  node: SceneTreeElement,
+  style: LayoutStyle,
+  rect: LayoutRect,
+  text: TextMetricProvider,
+  fields: Record<string, SceneValue>,
+) {
+  const runs = inlineTextRuns(node),
+    keys = drawingStyleKeys(text),
+    align = String(style.textAlign ?? "left");
+  const label = mixedLabelFields(
+    runs,
+    runs[0]?.style ?? style,
+    keys.keyOf,
+    keys.styleOf,
+    keys.lineHeightOf,
+    rect.width,
+    align,
+  );
+  fields.text = label.text;
+  fields.drawingStyles = label.drawingStyles;
+  fields.width = label.width;
+  if (label.shift && Array.isArray(fields.translation)) {
+    const [x, y] = fields.translation as [number, number];
+    fields.translation = [x - label.shift, y];
+  }
+  fields.wrap = false;
+  fields.numLines = 1;
+  fields.maxLines = 1;
+  fields.ellipsisText = "…";
+  fields.horizAlign = String(style.textAlign ?? "left");
+  fields.vertAlign = "top";
+}
+
 export function nativeNodeFields(
   node: SceneTreeElement,
   style: LayoutStyle,
@@ -235,33 +269,7 @@ export function nativeNodeFields(
     const font = text.nativeLabelFont?.(style) ?? text.font?.(style);
     if (font) fields.font = font;
   }
-  if (node.type === "multiStyleLabel") {
-    const runs = inlineTextRuns(node),
-      keys = drawingStyleKeys(text),
-      align = String(style.textAlign ?? "left");
-    const label = mixedLabelFields(
-      runs,
-      runs[0]?.style ?? style,
-      keys.keyOf,
-      keys.styleOf,
-      keys.lineHeightOf,
-      rect.width,
-      align,
-    );
-    fields.text = label.text;
-    fields.drawingStyles = label.drawingStyles;
-    fields.width = label.width;
-    if (label.shift && Array.isArray(fields.translation)) {
-      const [x, y] = fields.translation as [number, number];
-      fields.translation = [x - label.shift, y];
-    }
-    fields.wrap = false;
-    fields.numLines = 1;
-    fields.maxLines = 1;
-    fields.ellipsisText = "…";
-    fields.horizAlign = String(style.textAlign ?? "left");
-    fields.vertAlign = "top";
-  }
+  if (node.type === "multiStyleLabel") applyMixedLabelFields(node, style, rect, text, fields);
   if (node.type === "inlineText" && (rect.width <= 0 || rect.height <= 0)) fields.visible = false;
   return fields;
 }

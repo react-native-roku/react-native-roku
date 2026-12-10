@@ -577,52 +577,8 @@ export class DirectLayout {
       }
     }
     const knownYogaSizes = yogaMemory.rnrKnownSizes;
-    if (knownYogaSizes && this.pendingCellSizes?.size) {
-      cell: for (const cell of this.pendingCellSizes) {
-        if (cell.knownCellPointer !== undefined) {
-          knownYogaSizes.delete(cell.knownCellPointer);
-          cell.knownCellPointer = undefined;
-        }
-        // Only the generated wrapper around one definite child in normal flow.
-        if (
-          !cell.style[horizontalCellMarker] ||
-          cell.children.length !== 1 ||
-          cell.appliedStyle.flexDirection !== "row" ||
-          cell.appliedStyle.flexShrink !== 0
-        )
-          continue;
-        for (const key in cell.appliedStyle)
-          if (key !== "flexDirection" && key !== "flexShrink") continue cell;
-        const child = cell.children[0];
-        if (!child.fixedSize || child.hidden || child.measure) continue;
-        for (const key in child.appliedStyle) {
-          const value = child.appliedStyle[key];
-          if (
-            !fixedCellItemFields.has(key) ||
-            typeof value !== "number" ||
-            !Number.isSafeInteger(value) ||
-            value < 0
-          )
-            continue cell;
-        }
-        const {
-          width,
-          height,
-          marginLeft = 0,
-          marginRight = 0,
-          marginTop = 0,
-          marginBottom = 0,
-        } = child.appliedStyle as Record<string, number>;
-        const outerWidth = width + marginLeft + marginRight;
-        const outerHeight = height + marginTop + marginBottom;
-        if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
-          const pointer = yogaNodeAddress(cell.yoga);
-          cell.knownCellPointer = pointer;
-          knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
-        }
-      }
-      this.pendingCellSizes.clear();
-    }
+    if (knownYogaSizes && this.pendingCellSizes?.size)
+      this.indexDefiniteCells(knownYogaSizes, this.pendingCellSizes);
     if (this.textChecks?.size) {
       // A wrapping text edit can dirty Yoga during this loop. Use the initial
       // geometry state when checking the other exact-width text caches.
@@ -735,6 +691,56 @@ export class DirectLayout {
       }
     }
     return this.moved;
+  }
+
+  private indexDefiniteCells(
+    knownYogaSizes: NonNullable<typeof yogaMemory.rnrKnownSizes>,
+    pending: Set<LayoutNode>,
+  ) {
+    cell: for (const cell of pending) {
+      if (cell.knownCellPointer !== undefined) {
+        knownYogaSizes.delete(cell.knownCellPointer);
+        cell.knownCellPointer = undefined;
+      }
+      // Only the generated wrapper around one definite child in normal flow.
+      if (
+        !cell.style[horizontalCellMarker] ||
+        cell.children.length !== 1 ||
+        cell.appliedStyle.flexDirection !== "row" ||
+        cell.appliedStyle.flexShrink !== 0
+      )
+        continue;
+      for (const key in cell.appliedStyle)
+        if (key !== "flexDirection" && key !== "flexShrink") continue cell;
+      const child = cell.children[0];
+      if (!child.fixedSize || child.hidden || child.measure) continue;
+      for (const key in child.appliedStyle) {
+        const value = child.appliedStyle[key];
+        if (
+          !fixedCellItemFields.has(key) ||
+          typeof value !== "number" ||
+          !Number.isSafeInteger(value) ||
+          value < 0
+        )
+          continue cell;
+      }
+      const {
+        width,
+        height,
+        marginLeft = 0,
+        marginRight = 0,
+        marginTop = 0,
+        marginBottom = 0,
+      } = child.appliedStyle as Record<string, number>;
+      const outerWidth = width + marginLeft + marginRight;
+      const outerHeight = height + marginTop + marginBottom;
+      if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
+        const pointer = yogaNodeAddress(cell.yoga);
+        cell.knownCellPointer = pointer;
+        knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
+      }
+    }
+    pending.clear();
   }
 
   private read(node: LayoutNode, ownerChanged: boolean, parentX = 0, parentY = 0) {
