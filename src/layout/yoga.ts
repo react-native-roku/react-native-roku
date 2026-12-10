@@ -4,10 +4,13 @@ import { startupMark } from "../scene/performanceTrace";
 import loadYoga from "./yogaAssembly.inlined.mjs";
 
 /**
- * The raw Yoga 2.0.1 embind surface that {@link FlexLayoutTree} uses. These are
- * the unit-specific methods, not yoga-layout's JavaScript wrapper, which parses
+ * The raw Yoga 2.0.1 surface that {@link FlexLayoutTree} uses. These are the
+ * unit-specific methods, not yoga-layout's JavaScript wrapper, which parses
  * every length and dispatches on its unit in each call; the layout code already
  * knows the unit, and on Roku's interpreter that wrapper is measurable work.
+ * The derived module (scripts/derive-yoga.mjs) offers exactly these methods, each
+ * a direct call to the asm function behind it; build/yoga-flat.test.mjs compares
+ * this list to the module.
  */
 export interface YogaNode {
   reset(): void;

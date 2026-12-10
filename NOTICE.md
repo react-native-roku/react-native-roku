@@ -32,7 +32,10 @@ SHA-256 `729e2b35877e419da402bace12a1b1b574bf4b945a68ba3e5f9bc8bbe626e3d1`),
 unchanged except that its UMD footer is replaced by an ES module export.
 `src/layout/yogaAssembly.inlined.mjs`, which the layout code loads, is generated
 from it by `scripts/derive-yoga.mjs`. The derived build inlines float-bit helper
-calls and folds constant `Math.fround` calls. The Direct engine also tries a
+calls and folds constant `Math.fround` calls. It declares the asm functions at
+module level and replaces the embind bindings, which the layout code uses for
+about sixty methods, with classes that call the asm functions behind them. The
+Direct engine also tries a
 second free region in the same allocator bucket and reuses intrinsic measurements
 for eligible horizontal list cells. Yoga is distributed under the MIT License:
 

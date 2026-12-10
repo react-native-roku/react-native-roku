@@ -218,10 +218,14 @@ share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
 vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);
 the layout code loads `src/layout/yogaAssembly.inlined.mjs`, which
 `node scripts/derive-yoga.mjs` generates from it with fewer function calls for
-Roku's interpreter. Upgrading Yoga means replacing the vendored file,
-regenerating the derived one, and passing `yogaAssemblyInlined.test.ts` (both
-lay out random trees identically), the layout property tests and the core UI
-parity lane.
+Roku's interpreter, its asm functions at module level and its embind bindings
+replaced by direct calls (`scripts/yogaFlatten.mjs` reads the registrations by
+running the vendored build once). Upgrading Yoga means replacing the vendored
+file, regenerating the derived one, and passing `yogaAssemblyInlined.test.ts`
+(both lay out random trees identically), `build/yoga-flat.test.mjs` (the
+method set, the other methods' answers, and the caps on code run when Yoga
+loads and on the scopes around its functions; `node scripts/yogaFirstCalls.mjs`
+prints the numbers), the layout property tests and the core UI parity lane.
 Dependabot proposes grouped upgrades; review them, never auto-merge, and update
 templates, adapters and the compatibility register in the same change.
 `babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
