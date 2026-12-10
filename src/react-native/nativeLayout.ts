@@ -24,6 +24,7 @@ export interface FocusScrollSource {
 }
 
 export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
+export const nativeImage = Symbol("nativeImage");
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
 export interface NativeViewLayout {

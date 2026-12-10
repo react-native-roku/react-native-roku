@@ -19,6 +19,7 @@ import { currentImageProbe } from "./imageProbe";
 import { rokuColor, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { hasRoundedCorners, insetBorder } from "../graphics/surfaces";
+import { nativeImage } from "./nativeLayout";
 import type { NativeViewHandle } from "./nativeViewHandle";
 
 export interface ImageSource {
@@ -484,6 +485,7 @@ function resolveAssetSource(source: ImageSourcePropType | undefined) {
   };
 }
 export const Image = Object.assign(ImageComponent, {
+  [nativeImage]: true,
   /** Loads the image on the device and reports the size of the decoded bitmap. */
   getSize(
     url: string,
