@@ -1,7 +1,7 @@
 import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
 import type { LayoutRect } from "../layout/flexLayout";
 import type { NativeInputTarget } from "../react-native/NativeInput";
-import type { NativeLayout } from "../react-native/nativeLayout";
+import { coveredCollectionLayouts, type NativeLayout } from "../react-native/nativeLayout";
 import type { NativePlacement } from "../react-native/nativeHostContext";
 import type { CommittedGeometry, PlacementRegistry } from "./engine.types";
 import type { FieldTarget } from "./compactPaint";
@@ -660,13 +660,12 @@ export class DirectPlacements implements PlacementRegistry {
       const state = this.resolve(node),
         rect = state.callbackRect,
         callback = node.props.layout?.onLayout;
-      if (
-        !rect ||
-        !callback ||
-        !state.shown ||
-        (state.delivered && sameRect(state.delivered, rect))
-      )
+      if (!rect || !callback || (state.delivered && sameRect(state.delivered, rect))) continue;
+      if (!state.shown) {
+        if (node.scene.deferCoveredLayout(node, rect))
+          coveredCollectionLayouts.get(callback)?.(rect);
         continue;
+      }
       state.delivered = rect;
       const failure = () =>
         warnOnce(
