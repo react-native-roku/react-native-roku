@@ -58,15 +58,28 @@ export function useSafeAreaFrame(): Frame {
   const host = useNativeHost();
   return useContext(SafeAreaFrameContext) ?? { x: 0, y: 0, ...host.viewport };
 }
+type EdgeMode = "off" | "additive" | "maximum";
+type Edges = readonly (keyof Insets)[] | Readonly<Partial<Record<keyof Insets, EdgeMode>>>;
+const allEdges = ["top", "right", "bottom", "left"] as const;
+/**
+ * The library takes `edges` as a list (each listed edge adds its inset) or as a record of
+ * modes, where an edge that is left out is off.
+ */
+function edgeModes(edges: Edges | undefined): (readonly [keyof Insets, EdgeMode])[] {
+  if (!edges) return allEdges.map((edge) => [edge, "additive"] as const);
+  if (Array.isArray(edges)) return edges.map((edge: keyof Insets) => [edge, "additive"] as const);
+  const record = edges as Readonly<Partial<Record<keyof Insets, EdgeMode>>>;
+  return allEdges.map((edge) => [edge, record[edge] ?? "off"] as const);
+}
 export const SafeAreaView = forwardRef<
   NativeViewHandle,
-  ComponentPropsWithoutRef<typeof View> & { readonly edges?: readonly (keyof Insets)[] }
+  ComponentPropsWithoutRef<typeof View> & { readonly edges?: Edges }
 >(({ style: authoredStyle, edges, children, ...viewProps }, ref) => {
   const insets = useSafeAreaInsets(),
     style = flattenStyle(authoredStyle) ?? {},
     padding: Record<string, number> = {};
-  for (const edge of edges ?? ["top", "right", "bottom", "left"]) {
-    if (!insets[edge]) continue;
+  for (const [edge, mode] of edgeModes(edges)) {
+    if (mode === "off" || !insets[edge]) continue;
     const name = `padding${edge[0].toUpperCase()}${edge.slice(1)}`;
     const axis =
       style[edge === "top" || edge === "bottom" ? "paddingVertical" : "paddingHorizontal"];
@@ -83,7 +96,8 @@ export const SafeAreaView = forwardRef<
       points =
         [axis, style.padding].find((value): value is number => typeof value === "number") ?? 0;
     }
-    padding[name] = points + insets[edge];
+    // "maximum" keeps the larger of the authored padding and the inset; a list or "additive" adds them.
+    padding[name] = mode === "maximum" ? Math.max(points, insets[edge]) : points + insets[edge];
   }
   return createElement(View, { ...viewProps, ref, style: [style, padding] }, children);
 });

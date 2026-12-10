@@ -2,6 +2,71 @@
 
 ## Unreleased
 
+- Include the built-in native modules only for libraries the app installs. The Roku halves of
+  `@amplitude/analytics-react-native`, `@segment/analytics-react-native`,
+  `@segment/sovran-react-native`, `react-native-encrypted-storage`, `react-native-fs`,
+  `react-native-keychain`, `react-native-purchases`, `react-native-track-player` and
+  `react-native-vector-icons` used to sit in the `NativeModules` table, so any app that read
+  `NativeModules` bundled and ran all of them (about 73 KB of JavaScript, about 0.8 MB of
+  memory and about 60 ms of launch on a Roku Ultra). The
+  generated entry now registers each one by name, as a library's own module is, when its
+  library is installed, and `NativeModules`, `TurboModuleRegistry.get` and `getEnforcing` find
+  it as before. Without the library the name reads as the usual warning stub, and the warning
+  names the package that includes it. A name an installed library or companion declares wins.
+  `NativeModules` itself now holds only `RokuCapabilities`, and an app that mounts without the
+  generated entry registers what it needs with `registerNativeModule`. See
+  [library support](docs/library-support.md#built-in-native-modules).
+- Let an installed library supply its own Roku native module by name, experimental.
+  A library lists modules under `"react-native-roku": { "nativeModules": { ... } }` in its
+  package.json, each pointing at a file whose default export builds the module from a
+  `RokuPlatform` (version one offers `storage(section)`). The generated entry registers each
+  one with the new `react-native-roku/native` export and the file loads on the first
+  `TurboModuleRegistry.get`, `getEnforcing` or `NativeModules[name]` lookup, ahead of Roku's
+  own module of that name. A package that declares modules keeps its real JavaScript instead of
+  its adapter and gets no native-code warning, and the build lists the modules and their
+  library. Its `.native` files win over its plain files, as on other React Native platforms.
+  Apps whose libraries declare nothing build the same entry and bundle as before.
+  `NativeModules` is no longer a frozen object; it still refuses writes and deletes. See
+  [library support](docs/library-support.md).
+- Let an installed library supply its own Roku native view by name, experimental. A library
+  lists views under `"react-native-roku": { "nativeComponents": { ... } }` in its
+  package.json, next to `nativeModules` or alone. Each file's default export builds a React
+  component from a `RokuPlatform`; the generated entry registers it with the new
+  `registerNativeComponent` export of `react-native-roku/native`, and the file loads on the
+  first `requireNativeComponent`, `codegenNativeComponent` or `NativeComponentRegistry.get`
+  lookup of the name, including the private `react-native/Libraries/...` imports. A package
+  that declares views is treated like one that declares modules: no adapter, `.native` files
+  win, no native-code warning, and the build lists its views. Two libraries that declare one
+  view name stop the build. `RokuPlatform` gains `viewHandle(root, methods)`, which makes the
+  ref handle of such a component: the node handle, measure and focus methods of the View it
+  renders, plus its own methods. Names nobody registered, and apps whose libraries declare
+  nothing, behave and bundle as before. See [library support](docs/library-support.md).
+- Let one companion serve several libraries, run setup before the app, replace single library
+  files and declare absent native modules, experimental. The companion's package.json
+  `"react-native-roku"` field takes `"libraries": { "<library>": { ... } }`, one section for each
+  library (`"for"` with the same keys still means one section), and a section may add `setup`
+  (a file whose default export runs with the platform after every registration and before the
+  app's code, and whose throw is only a warning), `files` (a library file, named by its path
+  without platform suffix or extension, that the companion replaces in both bundlers; the key must
+  match a file of the installed library or the build stops, and the build message counts the
+  replaced files), `nativeFiles: false` (the library is supplied but keeps the default file order),
+  `appManifest: true` (the app's config is bundled for `platform.appManifest`; any declaring
+  package may use it) and a `null` module name (the name is known and absent: `NativeModules` reads `undefined`,
+  `TurboModuleRegistry.get` gives `null`, `getEnforcing` throws React Native's error, with no
+  warning, and a real module of that name wins). `react-native-roku/native` gains
+  `declareNativeModuleAbsent`, `provideAppManifest` and `runNativeSetup`, and `RokuPlatform`
+  gains `appManifest`, `linking`, `launch` and `fonts`. Both bundlers replace
+  `process.env.EXPO_OS` with `"roku"`. Apps whose packages use none of the new keys build the same
+  entry and bundle as before. See [library support](docs/library-support.md#one-companion-for-several-libraries).
+- Let a separate companion package give Roku support to a library the app's author does not
+  own, experimental. The companion's package.json adds `"for": "<library>"` next to
+  `nativeModules` and `nativeComponents`, and the app installs both. When the library is
+  installed it is treated as a library that declared the modules and views itself (no adapter,
+  its `.native` files win, no native-code warning), and the build message names both
+  packages. When it is not installed the companion is not used and the build says so once.
+  The companion's `peerDependencies` range for the library is checked and a mismatch only
+  warns. The build-time range check is a small built-in matcher with node-semver's
+  prerelease-inclusive rules, so no dependency is added. Nothing changes at run time.
 - Load Yoga and lay out the first screen with less compile work on Roku. The Yoga build's
   asm functions are module-level declarations instead of closures inside one
   function, so a first call no longer copies about 470 bindings of enclosing

@@ -1,13 +1,6 @@
-import { trackPlayerModule } from "../media/trackPlayerModule";
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { purchasesModule } from "../services/purchasesModule";
-import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
-import { vectorIconModule } from "../services/vectorIconModule";
-import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
-import { reactNativeFsModule } from "../services/reactNativeFs";
-import { analyticsReactNative, sovranNative } from "../services/segmentNative";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -105,22 +98,13 @@ export function nativeDeviceServices(): DeviceServices {
     );
   return services;
 }
-/** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
+/**
+ * Roku's own module table. A module an installed library or companion registered, and
+ * the built-in modules for libraries the app installs (build/builtInNativeModules.mjs),
+ * are answered from the registry first; any other name reads as a warning stub (see
+ * nativeModuleStubs).
+ */
 export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
-  AmplitudeReactNative: amplitudeNative,
-  AmplitudeReactNativeConnectivity: amplitudeConnectivity,
-  AnalyticsReactNative: analyticsReactNative,
-  RNEncryptedStorage: encryptedStorageModule,
-  RNFSManager: reactNativeFsModule,
-  RNKeychainManager: keychainModule,
-  RNVectorIcons: vectorIconModule,
-  Sovran: sovranNative,
-  get RNPurchases() {
-    return purchasesModule;
-  },
-  get TrackPlayerModule() {
-    return trackPlayerModule;
-  },
   get RokuCapabilities() {
     return bindings[bindings.length - 1]?.services?.nativeCapabilities;
   },

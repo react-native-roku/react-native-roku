@@ -55,9 +55,10 @@ const ignored = new Set(["react", "react-native", "react-native-roku", "react-do
  * Installed packages in the Roku bundle that carry Android or iOS code, with
  * the app file that imports each and a Roku alternative when there is one.
  * Such code cannot load on Roku: its views throw C03_NATIVE_COMPONENT and its
- * native modules are stubs that do nothing.
+ * native modules are stubs that do nothing. A package in `supplied` ships its own
+ * Roku native modules (build/libraryNativeModules.mjs) and is left out.
  */
-export function findNativeLibraries(metafile, root) {
+export function findNativeLibraries(metafile, root, supplied = new Set()) {
   if (!metafile) return [];
   const bundled = new Set();
   for (const output of Object.values(metafile.outputs ?? {}))
@@ -70,6 +71,7 @@ export function findNativeLibraries(metafile, root) {
       !owner ||
       ignored.has(owner.name) ||
       adapterModules[owner.name] ||
+      supplied.has(owner.name) ||
       libraries.has(owner.name)
     )
       continue;

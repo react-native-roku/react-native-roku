@@ -1,4 +1,4 @@
-import { createElement, forwardRef, type ReactNode } from "react";
+import { createElement, forwardRef, type ComponentType, type ReactNode } from "react";
 import { degraded } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { View } from "./primitives";
@@ -30,4 +30,22 @@ export function unknownNativeComponent(name: string) {
   });
   component.displayName = name;
   return component;
+}
+
+/**
+ * Where a native component that an installed library registered is found. It stays
+ * empty, and costs nothing, until `react-native-roku/native` is bundled and
+ * installs `find`.
+ */
+export const registeredNativeComponents: { find?(name: string): ComponentType<any> | undefined } =
+  {};
+
+/**
+ * The component for a native view name: the one an installed library registered,
+ * otherwise the fallback that draws its children.
+ */
+export function nativeComponentFor(name: string): ReturnType<typeof unknownNativeComponent> {
+  return (registeredNativeComponents.find?.(name) ?? unknownNativeComponent(name)) as ReturnType<
+    typeof unknownNativeComponent
+  >;
 }

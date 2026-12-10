@@ -537,6 +537,12 @@
       "contract": "docs/getting-started.md",
       "summary": "Application registration, lookup, and interactive startup dialog beacons."
     },
+    "./native": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/library-support.md",
+      "summary": "registerNativeModule, declareNativeModuleAbsent, registerNativeComponent, provideAppManifest, runNativeSetup and RokuPlatform: how an installed library or companion supplies its own Roku native module, native view or setup by name."
+    },
     "./application": {
       "stability": "stable",
       "audience": "application",

@@ -79,8 +79,28 @@ const knownConstants: Record<string, object> = {
 // Only development-guarded calls use these, so a production bundle drops the text.
 const callMessage = (name: string, method: string) =>
   `${name}.${method}() does nothing on Roku: the native module ${name} is not available, so the feature that uses it is unavailable.`;
+/**
+ * The library each built-in native module serves: the first package of its entry in
+ * build/builtInNativeModules.mjs. The build registers the module when that library is
+ * installed (see docs/library-support.md), so a stub for one of these names means the
+ * library is not installed in this build.
+ */
+const builtInLibraries: Readonly<Record<string, string>> = {
+  AmplitudeReactNative: "@amplitude/analytics-react-native",
+  AmplitudeReactNativeConnectivity: "@amplitude/analytics-react-native",
+  AnalyticsReactNative: "@segment/analytics-react-native",
+  RNEncryptedStorage: "react-native-encrypted-storage",
+  RNFSManager: "react-native-fs",
+  RNKeychainManager: "react-native-keychain",
+  RNPurchases: "react-native-purchases",
+  RNVectorIcons: "react-native-vector-icons",
+  Sovran: "@segment/sovran-react-native",
+  TrackPlayerModule: "react-native-track-player",
+};
 const unavailableMessage = (name: string) =>
-  `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
+  Object.hasOwn(builtInLibraries, name)
+    ? `The native module ${name} is part of react-native-roku's support for ${builtInLibraries[name]} and is included when that package is installed. It is not in this build, so the feature that uses it is unavailable and its methods do nothing.`
+    : `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
 
 /** Whether a method name is treated as returning a promise. */
 export const isAsyncMethodName = (name: string): boolean => asyncMethod.test(name);
@@ -141,13 +161,23 @@ export function nativeModuleStub(name: string): object {
   return stub;
 }
 
+const refuseChange = () => false;
 /**
  * A module table whose known entries (Roku's own modules) win, and whose other
- * string names come back as stubs. `known` must hold only real modules.
+ * string names come back as stubs. `known` must hold only real modules. A module
+ * an installed library registered is answered before either.
  */
 export function withNativeModuleStubs<T extends object>(known: T): T {
-  return new Proxy(Object.freeze(known), {
+  // The table is read-only, but not frozen: a frozen target would force this proxy to
+  // answer with the platform's own module, and a library's registered one must win.
+  return new Proxy(known, {
+    defineProperty: refuseChange,
+    deleteProperty: refuseChange,
     get(target, property, receiver) {
+      const supplied = typeof property === "string" ? registeredNativeModules.find?.(property) : 0;
+      if (supplied) return supplied;
+      // A name declared absent reads as undefined, as a module that is not there.
+      if (supplied === null) return undefined;
       if (typeof property !== "string" || Reflect.has(target, property))
         return Reflect.get(target, property, receiver);
       // These probes choose the SDK's JavaScript path or select a host-specific
@@ -163,6 +193,14 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
     },
   });
 }
+
+/**
+ * Where a native module that an installed library registered is found. It stays
+ * empty, and costs nothing, until `react-native-roku/native` is bundled and
+ * installs `find`; a registered module is looked up before Roku's own table. `find` answers
+ * null for a name declared absent (`declareNativeModuleAbsent`).
+ */
+export const registeredNativeModules: { find?(name: string): object | null | undefined } = {};
 
 /** Test hook: forget the stubs made so far. */
 export function resetNativeModuleStubs(): void {

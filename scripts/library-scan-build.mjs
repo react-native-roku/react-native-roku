@@ -47,6 +47,18 @@ const record = { ok: false };
 try {
   const project = await import(pathToFileURL(resolve(installed, "project.mjs")).href);
   const { adapterModules } = await import(pathToFileURL(resolve(installed, "index.mjs")).href);
+  // A library whose Roku native code is supplied (by itself or by a companion package) runs
+  // its own files, so it is counted as a bundled package and not as a built-in adapter.
+  const suppliedPath = resolve(installed, "libraryNativeModules.mjs");
+  const supplied = existsSync(suppliedPath)
+    ? (await import(pathToFileURL(suppliedPath).href)).libraryNativeModules(consumer).packages
+    : new Set();
+  const packageOf = (specifier) =>
+    specifier
+      .split("/")
+      .slice(0, specifier.startsWith("@") ? 2 : 1)
+      .join("/");
+  const adapted = (specifier) => adapterModules[specifier] && !supplied.has(packageOf(specifier));
   try {
     const result = await project.prepareRokuProject(consumer, { profile });
     record.ok = true;
@@ -72,7 +84,7 @@ try {
           // The small module that gives a CommonJS library Babel's default import (build/defaultInterop.mjs).
           if (path.startsWith("roku-default-interop:")) continue;
           const who = owner(resolve(consumer, path));
-          if (!who || platformPackages.has(who.name) || adapterModules[who.name]) continue;
+          if (!who || platformPackages.has(who.name) || adapted(who.name)) continue;
           packages[who.name] ??= { files: 0, bytes: 0 };
           packages[who.name].files += 1;
           packages[who.name].bytes += input.bytesInOutput;
@@ -82,7 +94,7 @@ try {
       const adapters = new Set();
       for (const input of Object.values(metafile.inputs ?? {}))
         for (const item of input.imports ?? [])
-          if (item.original && adapterModules[item.original]) adapters.add(item.original);
+          if (item.original && adapted(item.original)) adapters.add(item.original);
       const { findNativeLibraries } = await import(
         pathToFileURL(resolve(installed, "nativeLibraries.mjs")).href
       );

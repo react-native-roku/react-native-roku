@@ -227,6 +227,43 @@ describe("host system facts and safe-area geometry", () => {
     }
   });
 
+  it("takes safe-area edges as a record of modes: additive adds, maximum keeps the larger, a missing edge is off", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+    const draw = (edges: object, padding: number) =>
+      createElement(
+        SafeAreaProvider,
+        {
+          initialMetrics: {
+            insets: { top: 12, right: 0, bottom: 0, left: 8 },
+            frame: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        },
+        createElement(
+          SafeAreaView,
+          { edges, style: { width: 200, height: 100, padding } },
+          createElement(View, { nativeID: "safe-content", style: { width: 20, height: 10 } }),
+        ),
+      );
+    const content = () =>
+      [...scene.nodes.values()].find((node) => node.fields.id === "safe-content");
+    try {
+      // top: 5 + 12; left: the larger of 5 and 8.
+      root.render(draw({ top: "additive", left: "maximum" }, 5));
+      await root.whenCommitted();
+      expect(content()?.fields.translation).toEqual([8, 17]);
+      // left: the larger of 20 and 8; top is left out, so it is off.
+      root.render(draw({ left: "maximum" }, 20));
+      await root.whenCommitted();
+      expect(content()?.fields.translation).toEqual([20, 20]);
+      root.render(draw({ top: "off", left: "off" }, 3));
+      await root.whenCommitted();
+      expect(content()?.fields.translation).toEqual([3, 3]);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("adds only selected safe-area edges to existing padding and keeps decoration bounds independent", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, {

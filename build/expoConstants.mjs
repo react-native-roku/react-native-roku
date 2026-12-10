@@ -19,13 +19,17 @@ function installedLoader(root) {
   }
 }
 
-export function expoConstantsSource(root) {
+/**
+ * The app's evaluated Expo config (the `expo` section of `app.json`, or what `app.config.js`
+ * computes), or undefined when the app has none.
+ */
+export function expoAppConfig(root) {
   const loader = installedLoader(root);
   const appJson = resolve(root, "app.json");
   // Evaluate dynamic Expo config and strip internal fields. Native prebuild
   // plugins require iOS or Android build inputs that a Roku bundle does not use.
   // Without Expo tooling, the static Expo section still holds public metadata.
-  const config = loader
+  return loader
     ? createRequire(import.meta.url)(loader).getConfig(root, {
         isPublicConfig: true,
         skipPlugins: true,
@@ -34,6 +38,10 @@ export function expoConstantsSource(root) {
     : existsSync(appJson)
       ? JSON.parse(readFileSync(appJson, "utf8")).expo
       : undefined;
+}
+
+export function expoConstantsSource(root) {
+  const config = expoAppConfig(root);
   if (!config) return undefined;
   const adapter = JSON.stringify(resolveRuntime(specifier));
   const metadata = JSON.stringify(JSON.stringify(config));

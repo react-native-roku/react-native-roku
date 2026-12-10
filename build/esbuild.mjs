@@ -3,9 +3,15 @@ import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs"
 import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
+import { libraryNativeModules, packageNameOf } from "./libraryNativeModules.mjs";
 import { expoConfigFiles, expoConstantsSource } from "./expoConstants.mjs";
 import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
-import { appPlatformFileOrder, resolveRokuAppAlias, resolveRokuRelative } from "./resolution.mjs";
+import {
+  appPlatformFileOrder,
+  libraryFileOverlay,
+  resolveRokuAppAlias,
+  resolveRokuRelative,
+} from "./resolution.mjs";
 import {
   appFallbackPlatforms,
   bareImportBases,
@@ -84,6 +90,13 @@ export function rokuPlugin({
 } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
+  // Libraries that bring their own Roku native modules keep their real JavaScript.
+  const library = libraryNativeModules(root);
+  const supplied = library.packages;
+  // The libraries whose .native files win over their plain ones.
+  const nativeFirst = library.nativeFirst;
+  // Library files that a companion replaces (`files` in its package.json).
+  const overlay = libraryFileOverlay(library.overlays);
   const resolveReact = reactResolver(root);
   const appChoosesQueryContext = metroQueryContextChoice(root, require);
   const dotenvNames = appDotenvImports(root);
@@ -96,6 +109,34 @@ export function rokuPlugin({
     name: "react-native-roku",
     setup(builder) {
       let warnedNavigation = false;
+      if (overlay) {
+        // A file that a companion replaces is found after the bundler picked it, whether it
+        // was reached by a relative import inside the library or by a package subpath.
+        const probe = {};
+        builder.onResolve({ filter: /.*/ }, async (args) => {
+          // Another plugin's own lookups carry its pluginData; only the bundler's are handled.
+          if (
+            args.pluginData !== undefined ||
+            !args.importer ||
+            (args.namespace !== "file" && args.namespace !== "") ||
+            !/^(?:import-statement|require-call|dynamic-import|require-resolve)$/.test(args.kind)
+          )
+            return undefined;
+          const resolved = await builder.resolve(args.path, {
+            kind: args.kind,
+            importer: args.importer,
+            namespace: args.namespace,
+            resolveDir: args.resolveDir,
+            pluginData: probe,
+          });
+          if (resolved.errors.length || resolved.external || !resolved.path) return undefined;
+          const file = overlay(resolved.path, args.importer);
+          if (file) return { path: file };
+          return resolved.pluginData === probe
+            ? { ...resolved, pluginData: args.pluginData }
+            : resolved;
+        });
+      }
       builder.onStart(() => {
         fallbackReporter.reset();
         warnedNavigation = false;
@@ -328,9 +369,10 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           if (actual.errors.length || !actual.path) return actual;
           return { path: spatialLabEntry(root, actual.path) };
         }
-        if (args.path === "expo-constants")
+        // A supplied expo-constants is the real library; its native module has the app's config.
+        if (args.path === "expo-constants" && !supplied.has("expo-constants"))
           return { path: args.path, namespace: "roku-expo-constants" };
-        const adapter = resolveAdapter(args.path);
+        const adapter = supplied.has(packageNameOf(args.path)) ? null : resolveAdapter(args.path);
         if (adapter) return { path: adapter };
         // An Expo Router app's own files get the router's navigation hooks.
         if (
@@ -388,7 +430,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           };
         const manifest = installedVersionManifest(args.path, args.resolveDir || root);
         if (manifest) return { path: manifest };
-        const adapted = adaptedPackageOf(args.path);
+        const adapted = supplied.has(packageNameOf(args.path)) ? null : adaptedPackageOf(args.path);
         if (adapted)
           return { errors: [{ text: adaptedSubpathMessage(args.path, adapted, args.importer) }] };
         if (args.path.startsWith("@roku-sdk/"))
@@ -465,7 +507,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           }
         }
         if (args.importer) {
-          const selected = resolveRokuRelative(args.importer, args.path, fileOrder);
+          const selected = resolveRokuRelative(args.importer, args.path, fileOrder, nativeFirst);
           if (selected) {
             const native = resolveBrowserApiSibling(selected, fallbackPlatforms, fileOrder);
             // Preserve package sideEffects metadata when selecting a source
@@ -496,7 +538,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
                 pluginData: builtinResolution,
               });
               if (bare && !first.errors.length && !first.external && first.path) {
-                const selected = resolveRokuAppAlias(first.path, fileOrder);
+                const selected = resolveRokuAppAlias(first.path, fileOrder, nativeFirst);
                 if (selected && selected !== first.path) {
                   const resolved = await builder.resolve(selected, {
                     kind: args.kind,

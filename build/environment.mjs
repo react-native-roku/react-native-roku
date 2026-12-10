@@ -3,6 +3,7 @@ import { resolve, dirname, delimiter } from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import toolchainPackages from "./toolchain.cjs";
+import { expoOs } from "./expoPlatformName.mjs";
 
 export const toolchain = Object.freeze(
   JSON.parse(readFileSync(new URL("../config/toolchain.json", import.meta.url))),
@@ -20,6 +21,8 @@ const buildProfiles = Object.freeze(
           // Startup phase markers for benchmarks/startup.mjs (src/scene/performanceTrace.ts).
           __RNR_STARTUP_TRACE__: JSON.stringify(process.env.RNR_STARTUP_TRACE === "1"),
           "process.env.NODE_ENV": JSON.stringify(name),
+          // Expo's Babel preset inlines this on every platform; Expo libraries read it.
+          "process.env.EXPO_OS": JSON.stringify(expoOs),
           "process.env": JSON.stringify({ NODE_ENV: name }),
         }),
       }),

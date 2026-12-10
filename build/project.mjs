@@ -31,7 +31,7 @@ import {
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { validateDotenvImports } from "./envConfig.mjs";
-import { expoConfigFiles } from "./expoConstants.mjs";
+import { expoAppConfig, expoConfigFiles } from "./expoConstants.mjs";
 import {
   explainNativeBuildFailure,
   findNativeLibraries,
@@ -49,6 +49,14 @@ import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
 import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
+import {
+  libraryFilesMessages,
+  libraryNativeModules,
+  nativeComponentRegistrations,
+  nativeModuleRegistrations,
+  nativeModulesMessage,
+  nativeSetupRegistrations,
+} from "./libraryNativeModules.mjs";
 import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
 import {
@@ -786,10 +794,18 @@ export async function prepareRokuProject(
     config.entryMode === "registry"
       ? []
       : [`      AppRegistry.registerComponent(${key}, () => entry.default);`];
+  // Native modules and views that installed libraries supply, registered before the app's entry loads.
+  const library = libraryNativeModules(root);
   const contents = [
     'import { AppRegistry } from "react-native-roku/app-registry";',
     'import { mountRegisteredApplication } from "react-native-roku/application";',
     'import type { RokuHostContext } from "react-native-roku/host";',
+    ...nativeModuleRegistrations([...library.modules, ...library.builtIns]),
+    ...nativeComponentRegistrations(library.components),
+    ...nativeSetupRegistrations(
+      library.setups,
+      library.wantsAppManifest ? (expoAppConfig(root) ?? null) : undefined,
+    ),
     "",
     "export function mountApplication(context: RokuHostContext) {",
     "  return mountRegisteredApplication(context, {",
@@ -1038,7 +1054,10 @@ export async function prepareRokuProject(
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...images.assetWarnings(usedImageSources),
-      ...findNativeLibraries(imageMetafile, root).map(nativeLibraryWarning),
+      ...findNativeLibraries(imageMetafile, root, library.packages).map(nativeLibraryWarning),
+      ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
+      ...libraryFilesMessages(library.overlays),
+      ...library.warnings,
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),

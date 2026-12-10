@@ -930,8 +930,7 @@ never changes an app that already has Roku or native files.
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
 - A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` returns `null` for missing modules and
-  exposes the packaged icon image module as `RNVectorIcons`.
+  `TurboModuleRegistry.get(name)` returns `null` for missing modules.
   `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
   stub instead of throwing: `getConstants()` returns `{}`, listener
   registration does nothing, and every other method returns `undefined`,
@@ -940,7 +939,11 @@ never changes an app that already has Roku or native files.
   `undefined`. Names in CAPITAL_LETTERS read as `undefined`. Each stub warns
   once in development, naming the module and saying the feature is unavailable
   on Roku, and warns once more when a method is first called. Modules Roku
-  provides (`NativeModules.RokuCapabilities`) take precedence. A library that
+  provides (`NativeModules.RokuCapabilities`) take precedence. The native modules
+  for the libraries listed under
+  [Built-in native modules](library-support.md#built-in-native-modules) are
+  included only when the app installs that library; without it, the name reads
+  as a stub whose warning names the library. A library that
   tests `NativeModules.Foo` to detect a missing module now sees an object, so
   check what it does next. `requireNativeComponent` still throws
   `C03_NATIVE_COMPONENT` when a native view is needed.
@@ -1036,6 +1039,11 @@ Code left out by tree shaking is not reported. Some of these libraries still
 work if the app never calls their native part, so this is a warning, not an
 error. When the bundler itself fails inside such a library (often Flow syntax
 written for Metro), the build error starts with the same explanation.
+
+A library can also bring its own Roku native module or native view and keep its
+real JavaScript, with no adapter and no warning. The library's author declares
+them in its `package.json`; see [supplying Roku native modules and views from a
+library](library-support.md). This is experimental.
 
 ## Libraries with no Roku equivalent
 
