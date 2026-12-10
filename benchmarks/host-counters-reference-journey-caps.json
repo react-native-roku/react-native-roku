@@ -1,5 +1,5 @@
 {
-  "reason": "Subtract host-only Font traversal from each direct JS-call cap while preserving its headroom.",
+  "reason": "Keep the existing JS caps and lower the native creation caps for the more compact TV Reference rows.",
   "schema": "rnr-host-reference-journey-caps/v2",
   "replyDelayMs": "next-commit",
   "phaseEndsMs": {
@@ -47,7 +47,7 @@
         "jsFunctionCalls": 601389,
         "nodeVisits": 805,
         "nativeFieldWrites": 6426,
-        "nativeNodeCreates": 1319,
+        "nativeNodeCreates": 1032,
         "yogaCalculations": 11,
         "firstJsFunctionCalls": 289
       },
@@ -63,7 +63,7 @@
         "jsFunctionCalls": 119891,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
-        "nativeNodeCreates": 262,
+        "nativeNodeCreates": 212,
         "yogaCalculations": 3,
         "firstJsFunctionCalls": 3
       },
@@ -87,7 +87,7 @@
         "jsFunctionCalls": 119325,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
-        "nativeNodeCreates": 262,
+        "nativeNodeCreates": 211,
         "yogaCalculations": 3,
         "firstJsFunctionCalls": 0
       },
@@ -111,7 +111,7 @@
         "jsFunctionCalls": 119320,
         "nodeVisits": 153,
         "nativeFieldWrites": 1271,
-        "nativeNodeCreates": 262,
+        "nativeNodeCreates": 211,
         "yogaCalculations": 3,
         "firstJsFunctionCalls": 0
       },
@@ -137,7 +137,7 @@
         "jsFunctionCalls": 601389,
         "nodeVisits": 805,
         "nativeFieldWrites": 6426,
-        "nativeNodeCreates": 1319,
+        "nativeNodeCreates": 1032,
         "yogaCalculations": 11,
         "firstJsFunctionCalls": 289
       },

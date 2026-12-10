@@ -328,6 +328,9 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       props.compactPaint,
       geometry,
     );
+  const cell = node.parent?.layoutOnly ? node.parent : undefined;
+  const cellRect = cell?.rect;
+  if (cell?.hidden) geometry.visible = false;
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   for (let pass = 0; pass < 2; pass++) {
@@ -344,7 +347,17 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
       const value = source[key],
         before = node.applied[key];
-      if (Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
+      // Placement still walks the Yoga cell. Only the native field includes
+      // its offset, because the physical parent is the scroll content layer.
+      const nativeTranslation: readonly [number, number] | undefined =
+        key === "translation" && cellRect && Array.isArray(value)
+          ? [value[0] + cellRect.x, value[1] + cellRect.y]
+          : undefined;
+      const nativeChanged =
+        key === "translation" &&
+        (!!node.nativeTranslation || !!nativeTranslation) &&
+        (!sameValue(node.nativeTranslation, nativeTranslation) || node.uncertainFields?.has(key));
+      if (!nativeChanged && Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
       let snapshot = value;
       if (value && typeof value === "object") {
         if (pass === 1 || key === "effect" || key === "content") {
@@ -367,9 +380,12 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
           )
         )
           snapshot = resolveReferences(value) as SceneValue;
-        if (before && typeof before === "object" && sameValue(before, snapshot)) continue;
+        if (!nativeChanged && before && typeof before === "object" && sameValue(before, snapshot))
+          continue;
       }
-      changes.push({ key, value: snapshot, remove: false });
+      const change: FieldChange = { key, value: snapshot, remove: false };
+      if (nativeTranslation) change.nativeTranslation = nativeTranslation;
+      changes.push(change);
     }
   }
   for (const key in node.applied)

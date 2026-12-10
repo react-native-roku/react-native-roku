@@ -36,14 +36,17 @@ export interface FieldChange {
   reference?: Element;
   fittedLabel?: { fallback: SharedFont; fallbackText: string; text: FieldChange };
   value: SceneValue;
+  nativeTranslation?: readonly [number, number];
   remove: boolean;
 }
 
 export const nodeForHandle = new WeakMap<SceneHandle, Element>();
 
-// Only covered collections that register a wakeup need this field.
+// Allocate these fields only on the elements that need them.
 export interface Element {
   collectionWakeups?: Set<() => void>;
+  layoutOnly?: true;
+  nativeTranslation?: readonly [number, number];
 }
 
 export class Element implements SceneTreeElement {
@@ -142,6 +145,7 @@ export class Element implements SceneTreeElement {
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
+    if (!scene.raw && props.layout?.layoutOnlyCell) this.layoutOnly = true;
     if (scene.raw) {
       this.richText = false;
       this.nativeType = type === "inlineText" ? "group" : type;

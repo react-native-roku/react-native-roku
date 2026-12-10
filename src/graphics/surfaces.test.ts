@@ -106,8 +106,8 @@ describe("rounded native surfaces and clipping", () => {
         createElement(View, { style: { width: 30, height: 20 } }),
       ),
     );
-    const surface = scene.root.children[0].children[0],
-      effect = surface.children[0];
+    const surface = scene.root.children[0].children[0];
+    const effect = [...scene.nodes.values()].find((node) => node.type === "effect")!;
     expect(surface.fields).toMatchObject({
       width: 196,
       height: 96,

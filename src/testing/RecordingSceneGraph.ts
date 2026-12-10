@@ -18,7 +18,7 @@ export interface RecordingSceneGraphOptions {
 
 // Fields every Task node has; Task is not a JSX intrinsic in the SDK manifest.
 const TASK_FIELDS = ["control", "functionName", "state", "id"];
-const fontRefs = new WeakSet<object>();
+const resourceRefs = new WeakSet<object>();
 
 const fieldsByType: ReadonlyMap<string, ReadonlySet<string>> = (() => {
   const sdk = sceneGraphSchema.sdk as Record<string, readonly string[]>;
@@ -41,9 +41,9 @@ const fieldsByType: ReadonlyMap<string, ReadonlySet<string>> = (() => {
 function nonFiniteNumber(value: unknown, depth = 0): boolean {
   if (typeof value === "number") return !Number.isFinite(value);
   if (depth > 4 || value === null || typeof value !== "object") return false;
-  // A native Font field holds a handle. Its recording parent and fields are
+  // A native resource field holds a handle. Its recording parent and fields are
   // separate scene state, so validate those fields only when they are written.
-  if (fontRefs.has(value)) return false;
+  if (resourceRefs.has(value)) return false;
   return Object.values(value).some((entry) => nonFiniteNumber(entry, depth + 1));
 }
 
@@ -97,7 +97,7 @@ export class RecordingSceneGraph implements SceneGraphPort {
       children: [],
       parent: null,
     };
-    if (type === "font") fontRefs.add(node);
+    if (type === "font" || type === "effect") resourceRefs.add(node);
     this.nodes.set(node.id, node);
     this.operations.push({ operation: "create", node: node.id, value: type });
     return node;

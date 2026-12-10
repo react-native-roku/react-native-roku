@@ -277,7 +277,7 @@ export class DirectPlacements implements PlacementRegistry {
     )
       return cached.placement;
     const state = cached?.epoch === this.epoch ? cached : this.resolve(node);
-    if (!state.local || !node.ref) return;
+    if (!state.local || (!node.ref && !node.layoutOnly)) return;
     const p = state.layout;
     if (state.modalVersion !== this.modalVersion) {
       state.modalVersion = this.modalVersion;
@@ -516,7 +516,7 @@ export class DirectPlacements implements PlacementRegistry {
     }
     const callbacks: PlacedElement[] = [];
     for (const node of dirty) {
-      if (!node.attached || !node.ref) continue;
+      if (!node.attached || (!node.ref && !node.layoutOnly)) continue;
       const state = (node.publishedPlacement ??= initialState()),
         p = node.overrides?.layout ?? node.props.layout;
       const id = node.placementID;

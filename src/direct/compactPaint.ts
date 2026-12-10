@@ -34,6 +34,28 @@ interface PaintWrite {
   value: SceneValue;
 }
 
+interface EffectStyle {
+  width: number;
+  color: string;
+  radii: number[];
+}
+
+interface SharedEffect {
+  key: string;
+  style: EffectStyle;
+  ref?: SceneNodeRef;
+  configured?: boolean;
+  users: number;
+}
+
+/** These immutable Effects are scene resources. Their targets hold field
+ * references, so removing one rectangle cannot retire another's Effect. */
+export interface PaintEffects {
+  readonly shared: Map<string, SharedEffect>;
+  readonly detached: Set<SharedEffect>;
+  readonly unused: Set<SharedEffect>;
+}
+
 function paintRadii(style: LayoutStyle, width: number, height: number, inset = 0) {
   const radius = style.borderRadius;
   if (
@@ -60,7 +82,9 @@ export class PaintResources {
   private readonly pending: PaintWrite[] = [];
   private readonly observers: (() => void)[] = [];
   private linked = 0;
-  private effectAssigned = false;
+  private effect?: SharedEffect;
+  private pendingEffect?: EffectStyle;
+  private uncertainEffects?: Set<SharedEffect>;
   private maskParts?: CornerMask[];
   masks(owner: Element): readonly CornerMask[] {
     return (this.maskParts ??= this.refs
@@ -94,7 +118,6 @@ export class PaintResources {
       const border = layout.border ?? 0;
       const leaf = paint.kind === "surface";
       const owner = leaf ? node.rect! : node.layoutOwner!.rect!;
-      const effect = leaf ? 2 : 1;
       if (paint.kind === "surface") {
         const density = node.scene.display?.density;
         const inset = density ? Math.round(border * density) / density : border;
@@ -112,10 +135,17 @@ export class PaintResources {
         Math.max(owner.height, 2 * border),
         border,
       );
-      this.field(effect, "borderWidth", border);
-      this.field(effect, "borderColor", paint.color);
-      this.field(effect, "borderRadius", radii);
-      return this.pending.length + Number(!this.effectAssigned);
+      const previous = this.effect?.style;
+      const changed =
+        this.uncertainEffects ||
+        previous?.width !== border ||
+        previous.color !== paint.color ||
+        radii[0] !== previous.radii[0] ||
+        radii[1] !== previous.radii[1] ||
+        radii[2] !== previous.radii[2] ||
+        radii[3] !== previous.radii[3];
+      this.pendingEffect = changed ? { width: border, color: paint.color, radii } : undefined;
+      return this.pending.length + Number(!!changed);
     }
     const { width, height } = node.rect!;
     const radii = paintRadii(layout.radiusStyle!, width, height);
@@ -141,25 +171,19 @@ export class PaintResources {
   }
   allocate(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 3 : 2;
+    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
     if (!this.refs.length) this.refs.push(node.ref!);
     while (this.refs.length < parts) {
       this.refs.push(
         port.create(
-          paint.kind === "corners"
-            ? this.refs.length === 4
-              ? "group"
-              : "maskGroup"
-            : paint.kind === "surface" && this.refs.length === 1
-              ? "rectangle"
-              : "effect",
+          paint.kind === "corners" ? (this.refs.length === 4 ? "group" : "maskGroup") : "rectangle",
         ),
       );
     }
   }
   issue(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 3 : 2;
+    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
     // A retained semantic View can acquire leaf paint after its children leave.
     if (this.refs.length < parts) this.allocate(node, paint);
     if (paint.kind === "corners" && this.observers.length < 8) {
@@ -185,21 +209,72 @@ export class PaintResources {
       (this.applied[part] ??= Object.create(null))[field] = value;
       this.maskParts?.[part]?.uncertainFields?.delete(field);
     }
-    if (paint.kind !== "corners" && !this.effectAssigned) {
-      port.set(this.refs[parts - 2], "effect", this.refs[parts - 1]);
-      this.effectAssigned = true;
-    }
     while (this.linked < parts - 1) {
       port.insert(this.refs[this.linked], this.refs[this.linked + 1]);
       this.linked++;
+    }
+    const style = this.pendingEffect;
+    if (style) {
+      const pool = (node.scene.paintEffects ??= {
+        shared: new Map(),
+        detached: new Set(),
+        unused: new Set(),
+      });
+      const key = `${style.width}|${style.radii.join("|")}|${style.color}`;
+      let effect = pool.shared.get(key);
+      if (!effect) {
+        effect = { key, style, users: 0 };
+        pool.shared.set(key, effect);
+        pool.unused.add(effect);
+        pool.detached.add(effect);
+      }
+      const ref = (effect.ref ??= port.create("effect"));
+      if (!effect.configured) {
+        port.set(ref, "borderWidth", style.width);
+        port.set(ref, "borderColor", style.color);
+        port.set(ref, "borderRadius", style.radii);
+        effect.configured = true;
+      }
+      const acquire = effect !== this.effect && !this.uncertainEffects?.has(effect);
+      if (acquire) {
+        effect.users++;
+        pool.unused.delete(effect);
+      }
+      try {
+        port.set(this.refs[parts - 1], "effect", ref);
+      } catch (error) {
+        // A throwing transport may have stored the new reference already.
+        // Retain both bindings until a successful update or removal.
+        if (acquire) (this.uncertainEffects ??= new Set()).add(effect);
+        throw error;
+      }
+      this.releaseEffects(pool, effect);
+      this.pendingEffect = undefined;
     }
     this.pending.length = 0;
   }
   removeLeafPaint(node: Element) {
     if (this.linked) node.scene.port.remove(node.ref!, this.refs[1]);
+    else if (this.effect || this.uncertainEffects) node.scene.port.set(node.ref!, "effect", null);
+    if (this.effect || this.uncertainEffects) this.releaseEffects(node.scene.paintEffects!);
   }
   retire() {
     for (const off of this.observers) off();
     this.observers.length = 0;
+  }
+  releaseEffects(pool: PaintEffects, keep?: SharedEffect) {
+    if (this.effect && this.effect !== keep) {
+      this.effect.users--;
+      if (!this.effect.users) pool.unused.add(this.effect);
+    }
+    if (this.uncertainEffects) {
+      for (const effect of this.uncertainEffects) {
+        if (effect === keep) continue;
+        effect.users--;
+        if (!effect.users) pool.unused.add(effect);
+      }
+    }
+    this.effect = keep;
+    this.uncertainEffects = undefined;
   }
 }

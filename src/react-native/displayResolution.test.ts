@@ -292,7 +292,9 @@ it.each([
     expect(photo.fields.uri).toBe(asset.uri);
     expect(surface.fields.color).toBe("0x0000FFFF");
     expect(border.fields.color).toBe("0x00000000");
-    expect(border.children[0].fields.borderColor).toBe("0xFFFFFFFF");
+    const ringEffect = border.fields.effect as RecordedSceneNode;
+    expect(f.scene.nodes.get(ringEffect.id)).toBe(ringEffect);
+    expect(ringEffect.fields.borderColor).toBe("0xFFFFFFFF");
     expect(f.box(photo)).toEqual(f.box(surface));
     const [x, y, w, h] = clip.fields.clippingRect as number[];
     expect([x, y]).toEqual([0, 0]);
