@@ -230,9 +230,16 @@ export class DirectPlacements implements PlacementRegistry {
     let above = parent?.publishedPlacement;
     if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
     if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
-      const parentLayout = above?.layout;
-      const gatedByMask =
-        parentLayout?.layoutOnlyMaskGate === true && parentLayout.maskReadiness === false;
+      let gatedByMask = false;
+      for (let wrapper = node.parent; wrapper?.layoutOnly; wrapper = wrapper.parent) {
+        if (
+          wrapper.props.layout?.layoutOnlyMaskGate &&
+          wrapper.props.layout.maskReadiness === false
+        ) {
+          gatedByMask = true;
+          break;
+        }
+      }
       state.world = sceneWorld(
         above?.world ?? identityAffine,
         node.logicalTextFields ?? node.applied,

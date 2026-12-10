@@ -50,6 +50,10 @@ export interface NativeViewLayout {
   readonly focusScroll?: FocusScrollSource;
   /** An internal cell that measures in Yoga and has no paint of its own. */
   readonly layoutOnlyCell?: boolean;
+  /** Unobserved padding around a single Text view. */
+  readonly layoutOnlyPadding?: true;
+  /** The composed mask and its paint carry this View's rectangular clip. */
+  readonly layoutOnlyRoundedClip?: true;
 }
 
 /** Text views: measured labels, inline runs and rasterized text. */
@@ -82,6 +86,8 @@ export type CompactPaint =
 /** Paint that follows its parent's rectangle instead of taking part in layout. */
 export interface NativeDecorationLayout {
   readonly compactPaint?: CompactPaint;
+  /** One noninteractive rounded surface painted by its own native Rectangle. */
+  readonly roundedSurfaceRect?: true;
   /** Bound a fitted image decode to its layout box and the root viewport. */
   readonly limitImageDecode?: boolean;
   /** A background or surface fills the parent, an edge draws one side, and vector paint has fixed SVG coordinates. */

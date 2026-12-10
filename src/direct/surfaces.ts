@@ -7,6 +7,15 @@ import { Element, FIELDS } from "./node";
 import { reorderPendingMask } from "./slots";
 import type { LayoutRect } from "../layout/flexLayout";
 
+export function roundedSurfaceInterior(owner: LayoutRect, border: number, density?: number) {
+  const inset = density ? Math.round(border * density) / density : border;
+  return {
+    inset,
+    width: Math.max(0, owner.width - 2 * inset),
+    height: Math.max(0, owner.height - 2 * inset),
+  };
+}
+
 export function paintRect(node: Element, owner: LayoutRect): LayoutRect {
   const props = node.props.layout;
   if (props?.vectorRect) return props.vectorRect;

@@ -591,6 +591,18 @@ export class DirectScene {
       this.mark(node, FIELDS);
       return;
     }
+    if (
+      node.layoutOnly &&
+      ((old.layout?.layoutOnlyPadding && !props.layout?.layoutOnlyPadding) ||
+        (old.layout?.layoutOnlyRoundedClip && !props.layout?.layoutOnlyRoundedClip))
+    ) {
+      // A View that gains observable native fields must own its existing children.
+      node.layoutOnly = undefined;
+      node.nativeParent = undefined;
+      this.mark(node, FIELDS | ORDER);
+      if (node.parent) this.mark(node.parent, ORDER);
+      for (const child of node.children) if (child.kind === "element") this.mark(child, FIELDS);
+    }
     // A native focus batch may have already issued exactly this opacity.
     // Verify everything outside it against the accepted prop snapshot before
     // acknowledging the write. Layout, references and other field changes still
@@ -600,7 +612,7 @@ export class DirectScene {
       node.earlyFields?.has("opacity") &&
       !node.flags &&
       !node.uncertainFields &&
-      node.type === "group" &&
+      (node.type === "group" || props.layout?.roundedSurfaceRect) &&
       node.styleCapture &&
       style &&
       typeof style.opacity === "number" &&
@@ -678,7 +690,8 @@ export class DirectScene {
       }
       return;
     }
-    const nativeParent = parent.layoutOnly ? parent.parent : parent;
+    let nativeParent: Element | undefined = parent;
+    while (nativeParent?.layoutOnly) nativeParent = nativeParent.parent;
     const owner = parent.layout ? parent : parent.layoutOwner!;
     const newOwner = node.layoutOwner !== owner;
     if (newOwner) {
@@ -769,7 +782,7 @@ export class DirectScene {
         (a, b) =>
           Number(a.props.layout?.style?.zIndex ?? 0) - Number(b.props.layout?.style?.zIndex ?? 0),
       );
-    if (parent.layoutOnly) return children;
+    const nativeParent = parent.layoutOnly ? parent.nativeParent : parent;
     let flattened: Element[] | undefined;
     // Keep the order within each cell before expanding it into its scroll
     // parent, so a child's zIndex still applies only within that cell.
@@ -777,12 +790,13 @@ export class DirectScene {
       const child = children[index];
       if (!child.layoutOnly) flattened?.push(child);
       else {
-        child.nativeParent = parent;
+        child.nativeParent = nativeParent;
         flattened ??= children.slice(0, index);
         for (const content of this.prepareNativeOrder(child)) flattened.push(content);
       }
     }
     const wanted = flattened ?? children;
+    if (parent.layoutOnly) return wanted;
     let maxIndex = Infinity;
     for (let i = wanted.length - 1; i >= 0; i--) {
       const node = wanted[i];

@@ -343,7 +343,8 @@ describe("native primitive conformance (host evidence)", () => {
     ref.current!.requestTVFocus();
     if (direct) {
       expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
-      expect(port.root.children[0].children[0].fields.gainFocus).toBe(true);
+      expect(port.root.children[0].type).toBe("label");
+      expect(port.root.children[0].fields.gainFocus).toBe(true);
     } else {
       expect(measurements).toEqual([]);
       expect(port.nodes.size).toBe(1);
@@ -353,7 +354,8 @@ describe("native primitive conformance (host evidence)", () => {
     await Promise.resolve();
     expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
     expect(findNodeHandle(ref.current)).toBe(tag);
-    expect(port.root.children[0].children[0].fields.gainFocus).toBe(true);
+    const label = direct ? port.root.children[0] : port.root.children[0].children[0];
+    expect(label.fields.gainFocus).toBe(true);
     const retiredHandle = ref.current;
     root.unmount();
     expect(findNodeHandle(retiredHandle)).toBeNull();
@@ -611,6 +613,46 @@ it("preserves View ref, native identity and measurement across collapse hints", 
     await root.whenCommitted();
     expect(ref.current).toBe(handle);
     expect([...scene.nodes.values()].find((node) => node.fields.id === "measured")).toBe(node);
+  } finally {
+    root.unmount();
+  }
+  expect(scene.nodes.size).toBe(1);
+});
+
+it("retains the native label when its padding-only View gains a native ref", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeViewHandle>();
+  const root = createNativeRoot(scene, { viewport: { width: 800, height: 600 }, text });
+  const render = (phase: "padding" | "ref" | "paint") =>
+    root.render(
+      createElement(
+        View,
+        phase !== "padding"
+          ? { ref, style: { padding: 12, ...(phase === "paint" && { backgroundColor: "blue" }) } }
+          : { style: { padding: 12 } },
+        createElement(Text, { nativeID: "padded-title" }, "Title"),
+      ),
+    );
+  try {
+    render("padding");
+    await root.whenCommitted();
+    const label = [...scene.nodes.values()].find((node) => node.fields.id === "padded-title")!;
+    expect(label.parent?.type).toBe(direct ? "root" : "group");
+    expect(label.fields.translation).toEqual([12, 12]);
+    render("ref");
+    await root.whenCommitted();
+    expect(scene.nodes.get(label.id)).toBe(label);
+    expect(label.parent?.type).toBe("group");
+    expect(label.parent?.children.map(({ type }) => type)).toEqual(["label"]);
+    expect(label.fields.translation).toEqual([12, 12]);
+    let measured: number[] = [];
+    ref.current!.measureInWindow((...values) => {
+      measured = values;
+    });
+    expect(measured.slice(0, 2)).toEqual([0, 0]);
+    render("paint");
+    await root.whenCommitted();
+    expect(scene.root.children[0].children.map(({ type }) => type)).toEqual(["rectangle", "label"]);
   } finally {
     root.unmount();
   }

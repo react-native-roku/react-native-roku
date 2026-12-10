@@ -145,7 +145,13 @@ export class Element implements SceneTreeElement {
     nodeForHandle.set(this.handle, this);
     this.styleCapture = captureStyleOf(props.layout?.style);
     if (props.layout?.radiusStyle) this.radiusCapture = captureStyleOf(props.layout.radiusStyle);
-    if (!scene.raw && (props.layout?.layoutOnlyCell || props.layout?.layoutOnlyMaskGate))
+    if (
+      !scene.raw &&
+      (props.layout?.layoutOnlyCell ||
+        props.layout?.layoutOnlyMaskGate ||
+        props.layout?.layoutOnlyPadding ||
+        props.layout?.layoutOnlyRoundedClip)
+    )
       this.layoutOnly = true;
     if (scene.raw) {
       this.richText = false;

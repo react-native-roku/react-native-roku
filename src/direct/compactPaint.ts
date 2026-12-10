@@ -4,7 +4,7 @@ import type { CompactPaint } from "../react-native/nativeLayout";
 import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
-import { cornerGeometry, relativeSpace } from "./surfaces";
+import { cornerGeometry, relativeSpace, roundedSurfaceInterior } from "./surfaces";
 
 /** A physical corner participating in a router scroll. Materialize these only
  * for a compact clip below a scroll layer and an outer mask. Its field shadow
@@ -118,11 +118,12 @@ export class PaintResources {
       const border = layout.border ?? 0;
       const leaf = paint.kind === "surface";
       const owner = leaf ? node.rect! : node.layoutOwner!.rect!;
-      if (paint.kind === "surface") {
-        const density = node.scene.display?.density;
-        const inset = density ? Math.round(border * density) / density : border;
-        const width = Math.max(0, owner.width - 2 * inset),
-          height = Math.max(0, owner.height - 2 * inset);
+      if (leaf && !layout.roundedSurfaceRect) {
+        const { inset, width, height } = roundedSurfaceInterior(
+          owner,
+          border,
+          node.scene.display?.density,
+        );
         this.field(1, "translation", [inset, inset]);
         this.field(1, "visible", width > 0 && height > 0);
         this.field(1, "width", width);
@@ -171,7 +172,12 @@ export class PaintResources {
   }
   allocate(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
+    const parts =
+      paint.kind === "corners"
+        ? 5
+        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
+          ? 2
+          : 1;
     if (!this.refs.length) this.refs.push(node.ref!);
     while (this.refs.length < parts) {
       this.refs.push(
@@ -183,7 +189,12 @@ export class PaintResources {
   }
   issue(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
+    const parts =
+      paint.kind === "corners"
+        ? 5
+        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
+          ? 2
+          : 1;
     // A retained semantic View can acquire leaf paint after its children leave.
     if (this.refs.length < parts) this.allocate(node, paint);
     if (paint.kind === "corners" && this.observers.length < 8) {
