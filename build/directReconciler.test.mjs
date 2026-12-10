@@ -195,18 +195,89 @@ export async function exercise(nextTurn, interrupt) {
     input.dispose();
   }
 }
+
+export async function foreground(nextTurn) {
+  const scene = new RecordingSceneGraph();
+  const input = new NativeInput();
+  const root = createNativeRoot(scene, {
+    input,
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
+  });
+  const events = [];
+  let firstWave, secondWave, nextWave;
+  function Card({ index }) {
+    if (index === 0 && !nextWave) {
+      nextWave = nextTurn().then(() => {
+        events.push("second-wave");
+        secondWave(true);
+      });
+    }
+    const deadline = performance.now() + 1;
+    while (performance.now() < deadline) {}
+    return createElement(Pressable, { nativeID: "first:" + index, onPress() {} });
+  }
+  function FirstRow() {
+    useLayoutEffect(() => { events.push("first-row"); }, []);
+    return Array.from({ length: 40 }, (_, index) => createElement(Card, { index, key: index }));
+  }
+  function SecondRow() {
+    useLayoutEffect(() => { events.push("second-row"); }, []);
+    return createElement(Pressable, { nativeID: "second:0", onPress() {} });
+  }
+  function App() {
+    const [picked, setPicked] = useState(false);
+    const [first, setFirst] = useState(false);
+    const [second, setSecond] = useState(false);
+    firstWave = setFirst;
+    secondWave = setSecond;
+    return picked
+      ? createElement(View, {},
+        createElement(Pressable, { nativeID: "navigation", onPress() {} }),
+        first ? createElement(FirstRow) : null,
+        second ? createElement(SecondRow) : null,
+      )
+      : createElement(Pressable, { nativeID: "profile", onPress: () => setPicked(true) });
+  }
+  try {
+    root.render(createElement(App));
+    await root.whenCommitted();
+    input.observeFocus("profile", true);
+    await root.whenCommitted();
+    input.dispatch({ key: "select", phase: "down" });
+    input.dispatch({ key: "select", phase: "up" });
+    await root.whenCommitted();
+    firstWave(true);
+    for (let turn = 0; turn < 100 && !events.includes("second-row"); turn++) await nextTurn();
+    return events;
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+}
 `;
 
-async function runPressPriorityFixture(t, interrupt) {
+async function loadPressPriorityFixture(t) {
   const directory = mkdtempSync(resolve(root, ".rnr-reconciler-fixture-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const entry = resolve(directory, "priority.ts");
   const executable = resolve(directory, "priority.mjs");
   writeFileSync(entry, pressPriorityFixture);
   writeFileSync(executable, await directReconcilerFrontend({ entry, timerScheduler: true }));
-  const { exercise } = await import(pathToFileURL(executable));
-  return exercise(() => new Promise((done) => setTimeout(done, 0)), interrupt);
+  return import(pathToFileURL(executable));
 }
+
+const nextTurn = () => new Promise((done) => setTimeout(done, 0));
+
+async function runPressPriorityFixture(t, interrupt) {
+  const { exercise } = await loadPressPriorityFixture(t);
+  return exercise(nextTurn, interrupt);
+}
+
+test("a newly presented foreground commits its first data before a later timer joins it", async (t) => {
+  const { foreground } = await loadPressPriorityFixture(t);
+  assert.deepEqual(await foreground(nextTurn), ["first-row", "second-wave", "second-row"]);
+});
 
 test("an input commits its detail before pending default rows", async (t) => {
   const result = await runPressPriorityFixture(t, false);

@@ -146,6 +146,7 @@ export class DirectScene {
   writes = 0;
   lastSolves = 0;
   lastStructural = false;
+  foregroundDefaultPending = false;
   commitPending = false;
   issuing = false;
   overridden?: Set<Element>;
@@ -1357,6 +1358,19 @@ export class DirectScene {
     if (creatingComposedMask) this.dirty.reverse();
     this.writes += this.stopping?.length ?? 0;
     this.lastStructural = !!(this.orders.length || this.retiring.length || derivedStructure);
+    if (reactCommit && this.retiring.length && this.creating.length) {
+      const oldFocus = this.options.input?.lastFocusedID;
+      if (
+        oldFocus &&
+        this.retiring.some((node) => node.applied.id === oldFocus) &&
+        this.creating.some(
+          (node) => (node.props.fields?.focusable ?? node.props.layout?.focusable) === true,
+        )
+      ) {
+        this.foregroundDefaultPending = true;
+        RNR_PERF: this.trace("foreground-data-reserved");
+      }
+    }
     if (this.beforeIssue) this.beforeIssue(this.fieldNodes);
     RNR_PERF: this.trace("fields-done");
     const issued = this.dirty.length > 0 || this.retiring.length > 0;
