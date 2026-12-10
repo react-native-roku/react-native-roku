@@ -121,6 +121,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   scene.published = (nodes, removed) => {
     let reconcile: typeof reconcileInput;
     const callbacks = committed.publish(nodes, removed);
+    if (scene.revealedLayouts) {
+      for (const node of scene.revealedLayouts) callbacks.push(node);
+      scene.revealedLayouts = undefined;
+    }
     if (committed.renamed) options.input?.placementsRenamed(committed.renamed);
     if (nodes.length || removed.length) {
       lifetime.publication++;
@@ -280,7 +284,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     whenCollectionUncovered(id, wake) {
       if (!scene.coveredScreens) return;
       const screen = scene.boundary(committed.owners.get(id));
-      if (!screen) return;
+      if (!screen || scene.prepareCollectionUnderCover(screen)) return;
       const wakeups = (screen.collectionWakeups ??= new Set());
       wakeups.add(wake);
       return () => wakeups.delete(wake);

@@ -19,13 +19,15 @@ import {
 } from "./primitives";
 import { useNativeHost, type TVFocusScrollTarget } from "./nativeHostContext";
 import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusScrollGeometry";
-import type { FocusScrollSource } from "./nativeLayout";
+import { coveredCollectionLayouts, type FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeFocusEvent } from "./focusEvents";
+declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+
 export interface ScrollEvent {
   readonly nativeEvent: {
     readonly contentOffset: { x: number; y: number };
@@ -546,6 +548,21 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       }
       return layers;
     };
+    const onLayout = (event: unknown) => {
+      const value = geometry(event);
+      const previous = viewport.current;
+      viewport.current = { width: value.width, height: value.height };
+      notifyScrollObserver(props.onLayout, event);
+      if (!previous || previous.width !== value.width || previous.height !== value.height)
+        sizeChanged();
+    };
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    ) {
+      const measureCovered = props.onLayout && coveredCollectionLayouts.get(props.onLayout);
+      if (measureCovered) coveredCollectionLayouts.set(onLayout, measureCovered);
+    }
     return createElement(
       View,
       {
@@ -562,14 +579,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           },
           viewportStyle,
         ],
-        onLayout(event) {
-          const value = geometry(event);
-          const previous = viewport.current;
-          viewport.current = { width: value.width, height: value.height };
-          notifyScrollObserver(props.onLayout, event);
-          if (!previous || previous.width !== value.width || previous.height !== value.height)
-            sizeChanged();
-        },
+        onLayout,
       },
       createElement(
         ScrollViewLayer,

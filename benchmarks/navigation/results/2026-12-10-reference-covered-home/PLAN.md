@@ -1,0 +1,8 @@
+# Prepare Home while Detail is visible
+
+- Does preparing covered rows remove work from Back and Right while Select keeps the discrete priority win?
+- Compare the checked `6f27bc42` Reference ZIP `f63a84fce43d74eebe9f4172d446dabe9ed23c3c86a71ec3f941cd2a147b679b` with the production package from this commit. Record the candidate ZIP, package and runner hashes before the first timed launch. The held `8f635764` trace is diagnostic context.
+- Use profile entry plus first Open, measured from each key request to acknowledged focus and summed per launch. Report the paired median, uncertainty, p95 and maximum. Use the same session exact baseline launches to check noise.
+- Retain at least 150 ms of paired combined improvement on the Ultra with the interval below zero. On the Stick report whether the combined effect improves. Back and row must stay within baseline noise on both TVs, with warm Open and restored focus as guards. Flag a median rise above 15 ms when its confidence interval is above zero. A missed focus, visible change or unresolved promoted restore holds the candidate.
+- Collect four guarded picker, Home, moved Home and Detail images. Compare the unchanged Reference app across six ABBA pairs per device, with a 90-minute device time box per TV. Keep every launch and failure. Record continuous firmware and actual UI and HDMI modes.
+- Before using the TVs, exercise early and settled Back, Right with and without pending rows, and the native order and public layout callback guards. Require exact settled draws, layout and focus. Record native visits, writes, creates and JavaScript calls at the host key boundary.
