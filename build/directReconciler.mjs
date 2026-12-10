@@ -114,6 +114,27 @@ function lowerFactory(source, filename, { capabilities, unusedExports }) {
       "    var firstForeground = 0 !== (lanes & 32) && root$jscomp$0.containerInfo.foregroundDefaultPending;\n" +
         "    var shouldTimeSlice =\n        (!forceSync && !firstForeground &&",
     )
+    // Use the root's existing schedule microtask when that foreground data
+    // is ready. An ordinary synchronous flush still handles only its input.
+    .replace(
+      "  function flushSyncWorkAcrossRoots_impl(syncTransitionLanes, onlyLegacy) {",
+      "  function flushSyncWorkAcrossRoots_impl(syncTransitionLanes, onlyLegacy, foreground) {",
+    )
+    .replace(
+      "                0 === (JSCompiler_inline_result & 3) ||",
+      "                (0 === (JSCompiler_inline_result & 3) &&\n" +
+        "                  !(foreground && 32 === JSCompiler_inline_result &&\n" +
+        "                    root.containerInfo.foregroundDefaultPending)) ||",
+    )
+    .replace(
+      "      flushSyncWorkAcrossRoots_impl(syncTransitionLanes, !1);",
+      "      flushSyncWorkAcrossRoots_impl(syncTransitionLanes, !1, !0);",
+    )
+    .replace(
+      "      0 === (suspendedLanes & 3) ||",
+      "      (0 === (suspendedLanes & 3) &&\n" +
+        "        !(32 === suspendedLanes && root.containerInfo.foregroundDefaultPending)) ||",
+    )
     // Keep the yield check in the existing render frame. The stock work loop
     // has one caller, no parameters or locals, and is eliminated after inlining.
     .replace(

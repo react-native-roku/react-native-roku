@@ -196,7 +196,7 @@ export async function exercise(nextTurn, interrupt) {
   }
 }
 
-export async function foreground(nextTurn, paintBeforeData = false) {
+export async function foreground(nextTurn, { paintBeforeData = false, secondResponseQueued = false } = {}) {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const root = createNativeRoot(scene, {
@@ -206,13 +206,14 @@ export async function foreground(nextTurn, paintBeforeData = false) {
   });
   const events = [];
   let paintShell, firstWave, secondWave, nextWave;
+  function queueSecond(turn = nextTurn()) {
+    nextWave = turn.then(() => {
+      events.push("second-wave");
+      secondWave(true);
+    });
+  }
   function Card({ index }) {
-    if (index === 0 && !nextWave) {
-      nextWave = nextTurn().then(() => {
-        events.push("second-wave");
-        secondWave(true);
-      });
-    }
+    if (index === 0 && !nextWave) queueSecond();
     const deadline = performance.now() + 1;
     while (performance.now() < deadline) {}
     return createElement(Pressable, { nativeID: "first:" + index, onPress() {} });
@@ -255,6 +256,7 @@ export async function foreground(nextTurn, paintBeforeData = false) {
       for (let turn = 0; turn < 40 && !events.includes("shell-paint"); turn++) await nextTurn();
     }
     firstWave(true);
+    if (secondResponseQueued) queueSecond(Promise.resolve());
     for (let turn = 0; turn < 100 && !events.includes("second-row"); turn++) await nextTurn();
     return events;
   } finally {
@@ -288,8 +290,17 @@ test("a newly presented foreground commits its first data before a later timer j
 
 test("foreground paint can commit before the first visible data is ready", async (t) => {
   const { foreground } = await loadPressPriorityFixture(t);
-  assert.deepEqual(await foreground(nextTurn, true), [
+  assert.deepEqual(await foreground(nextTurn, { paintBeforeData: true }), [
     "shell-paint",
+    "first-row",
+    "second-wave",
+    "second-row",
+  ]);
+});
+
+test("ready foreground data commits before the next data callback", async (t) => {
+  const { foreground } = await loadPressPriorityFixture(t);
+  assert.deepEqual(await foreground(nextTurn, { secondResponseQueued: true }), [
     "first-row",
     "second-wave",
     "second-row",
