@@ -243,12 +243,37 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
     }
   }
-  const wrapper = node.parent?.layoutOnly ? node.parent : undefined;
-  const maskReady = wrapper?.props.layout?.maskReadiness;
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
-  // Keep the physical MaskGroup active while its bitmap decodes.
-  if (maskReady !== undefined) geometry.visible = maskReady && geometry.visible !== false;
+  let wrapperX = 0;
+  let wrapperY = 0;
+  let wraps = false;
+  for (let wrapper = node.parent; wrapper?.layoutOnly; wrapper = wrapper.parent) {
+    if (wrapper.rect) {
+      wraps = true;
+      wrapperX += wrapper.rect.x;
+      wrapperY += wrapper.rect.y;
+      if (wrapper.props.layout?.layoutOnlyRoundedClip && !geometry.clippingRect) {
+        // The mask and its paint carry the omitted Group's clip in local space.
+        geometry.clippingRect = [0 - rect.x, 0 - rect.y, wrapper.rect.width, wrapper.rect.height];
+      }
+    }
+    // Keep the physical MaskGroup active while its bitmap decodes.
+    const maskReady = wrapper.props.layout?.maskReadiness;
+    if (maskReady !== undefined) geometry.visible = maskReady && geometry.visible !== false;
+    if (wrapper.hidden) geometry.visible = false;
+  }
   const props = node.props.layout;
+  let surfaceInset = 0;
+  if (props?.roundedSurfaceRect) {
+    const border = props.border ?? 0;
+    const density = node.scene.display?.density;
+    surfaceInset = density ? Math.round(border * density) / density : border;
+    const width = Math.max(0, rect.width - 2 * surfaceInset);
+    const height = Math.max(0, rect.height - 2 * surfaceInset);
+    geometry.width = width;
+    geometry.height = height;
+    if (width <= 0 || height <= 0) geometry.visible = false;
+  }
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
   if (typeof focusable === "boolean")
@@ -332,8 +357,6 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       props.compactPaint,
       geometry,
     );
-  const wrapperRect = wrapper?.rect;
-  if (wrapper?.hidden) geometry.visible = false;
   const changes: FieldChange[] = [];
   const authored = node.props.fields;
   for (let pass = 0; pass < 2; pass++) {
@@ -350,11 +373,11 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
       const value = source[key],
         before = node.applied[key];
-      // Placement still walks the logical wrapper. Its offset is folded into
-      // the native field because the physical parent is one level higher.
+      // Placement uses the logical box. The native field includes an omitted
+      // wrapper offset and any rounded surface inset.
       const nativeTranslation: readonly [number, number] | undefined =
-        key === "translation" && wrapperRect && Array.isArray(value)
-          ? [value[0] + wrapperRect.x, value[1] + wrapperRect.y]
+        key === "translation" && (wraps || surfaceInset !== 0) && Array.isArray(value)
+          ? [value[0] + wrapperX + surfaceInset, value[1] + wrapperY + surfaceInset]
           : undefined;
       const nativeChanged =
         key === "translation" &&

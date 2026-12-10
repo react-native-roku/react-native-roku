@@ -118,7 +118,7 @@ export class PaintResources {
       const border = layout.border ?? 0;
       const leaf = paint.kind === "surface";
       const owner = leaf ? node.rect! : node.layoutOwner!.rect!;
-      if (paint.kind === "surface") {
+      if (leaf && !layout.roundedSurfaceRect) {
         const density = node.scene.display?.density;
         const inset = density ? Math.round(border * density) / density : border;
         const width = Math.max(0, owner.width - 2 * inset),
@@ -171,7 +171,12 @@ export class PaintResources {
   }
   allocate(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
+    const parts =
+      paint.kind === "corners"
+        ? 5
+        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
+          ? 2
+          : 1;
     if (!this.refs.length) this.refs.push(node.ref!);
     while (this.refs.length < parts) {
       this.refs.push(
@@ -183,7 +188,12 @@ export class PaintResources {
   }
   issue(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts = paint.kind === "corners" ? 5 : paint.kind === "surface" ? 2 : 1;
+    const parts =
+      paint.kind === "corners"
+        ? 5
+        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
+          ? 2
+          : 1;
     // A retained semantic View can acquire leaf paint after its children leave.
     if (this.refs.length < parts) this.allocate(node, paint);
     if (paint.kind === "corners" && this.observers.length < 8) {
