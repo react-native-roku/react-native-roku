@@ -57,8 +57,10 @@ import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphi
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
+import type { ImageProps } from "./image";
 import {
   layoutOnlyCollectionCell,
+  nativeImage,
   type FocusScrollSource,
   type NativeViewLayout,
 } from "./nativeLayout";
@@ -524,10 +526,52 @@ export const ScrollViewLayer = forwardRef<
           }
         : element.layout,
   };
-  const paint = background(element.style, host.graphics);
+  const style = element.style;
+  let omitTransparentPaint = false;
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    layoutOnlyRoundedClip &&
+    style.backgroundColor == null &&
+    typeof style.borderRadius === "number" &&
+    style.borderRadius > 0 &&
+    typeof style.width === "number" &&
+    typeof style.height === "number" &&
+    Number.isFinite(style.width) &&
+    Number.isFinite(style.height) &&
+    style.width > 0 &&
+    style.height > 0 &&
+    Object.hasOwn(style, "width") &&
+    Object.hasOwn(style, "height") &&
+    Object.hasOwn(style, "overflow") &&
+    Object.hasOwn(style, "borderRadius") &&
+    Object.keys(style).length === (Object.hasOwn(style, "marginLeft") ? 5 : 4) &&
+    isValidElement<ImageProps>(props.children) &&
+    typeof props.children.type === "object" &&
+    props.children.type !== null &&
+    nativeImage in props.children.type
+  ) {
+    const child = props.children.props;
+    const imageStyle = flattenStyle(child.style);
+    const source = child.source;
+    const uri =
+      typeof source === "string"
+        ? source
+        : source && typeof source === "object" && "uri" in source
+          ? source.uri
+          : undefined;
+    // The fixed-size picture already provides the View's physical bounds.
+    omitTransparentPaint =
+      typeof uri === "string" &&
+      uri.startsWith("pkg:/") &&
+      imageStyle?.width === style.width &&
+      imageStyle.height === style.height &&
+      Object.keys(imageStyle).length === 2;
+  }
+  const paint = omitTransparentPaint ? [] : background(style, host.graphics);
   const children =
-    clips && hasRoundedCorners(element.style)
-      ? createElement(SurfaceClip, { style: element.style }, props.children)
+    clips && hasRoundedCorners(style)
+      ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
   if (!observePress) return createElement("group", nativeProps, ...paint, children);
   // Preserve the existing React child list when the observer mounts or retires.
