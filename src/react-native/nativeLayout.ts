@@ -23,6 +23,13 @@ export interface FocusScrollSource {
   readonly extents: () => { readonly viewport: number; readonly content: number } | undefined;
 }
 
+// A fixed collection viewport can consume its dimensions while preparing
+// a covered screen. The public onLayout callback still waits for visibility.
+export const coveredCollectionLayouts = /* @__PURE__ */ new WeakMap<
+  (event: unknown) => void,
+  (rect: LayoutRect) => void
+>();
+
 export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
 export const nativeImage = Symbol("nativeImage");
 

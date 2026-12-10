@@ -94,7 +94,55 @@ function strictDirective() {
 }
 
 function lowerFactory(source, filename, { capabilities, unusedExports }) {
-  return transformSync(source, {
+  // The hash-pinned reconciler groups the discrete (2), continuous (8), and
+  // default (32) lanes and renders default work without yielding. Keep a
+  // remote event's discrete update separate from pending data, and let the
+  // scheduler yield during a default render. Expired and forced work still
+  // runs synchronously. Only the default bit is cleared from the original
+  // blocking mask (127 & ~32 = 95).
+  const prioritized = source
+    .replace(
+      "    if (0 !== pendingSyncLanes) return pendingSyncLanes;",
+      "    if (0 !== (pendingSyncLanes & 2)) return 2;\n" +
+        "    if (0 !== pendingSyncLanes) return pendingSyncLanes;",
+    )
+    .replace("          0 === (lanes & 127) &&", "          0 === (lanes & 95) &&")
+    // A focus replacement keeps the first new content in an ordinary render
+    // before timers for later data can join the first foreground frame.
+    .replace(
+      "    var shouldTimeSlice =\n        (!forceSync &&",
+      "    var firstForeground = 0 !== (lanes & 32) && root$jscomp$0.containerInfo.foregroundDefaultPending;\n" +
+        "    var shouldTimeSlice =\n        (!forceSync && !firstForeground &&",
+    )
+    // Use the root's existing schedule microtask when that foreground data
+    // is ready. An ordinary synchronous flush still handles only its input.
+    .replace(
+      "  function flushSyncWorkAcrossRoots_impl(syncTransitionLanes, onlyLegacy) {",
+      "  function flushSyncWorkAcrossRoots_impl(syncTransitionLanes, onlyLegacy, foreground) {",
+    )
+    .replace(
+      "                0 === (JSCompiler_inline_result & 3) ||",
+      "                (0 === (JSCompiler_inline_result & 3) &&\n" +
+        "                  !(foreground && 32 === JSCompiler_inline_result &&\n" +
+        "                    root.containerInfo.foregroundDefaultPending)) ||",
+    )
+    .replace(
+      "      flushSyncWorkAcrossRoots_impl(syncTransitionLanes, !1);",
+      "      flushSyncWorkAcrossRoots_impl(syncTransitionLanes, !1, !0);",
+    )
+    .replace(
+      "      0 === (suspendedLanes & 3) ||",
+      "      (0 === (suspendedLanes & 3) &&\n" +
+        "        !(32 === suspendedLanes && root.containerInfo.foregroundDefaultPending)) ||",
+    )
+    // Keep the yield check in the existing render frame. The stock work loop
+    // has one caller, no parameters or locals, and is eliminated after inlining.
+    .replace(
+      "        workLoopConcurrentByScheduler();",
+      "        for (; null !== workInProgress && !shouldYield(); ) " +
+        "performUnitOfWork(workInProgress);",
+    );
+  return transformSync(prioritized, {
     ...babelOptions,
     filename,
     sourceType: "script",

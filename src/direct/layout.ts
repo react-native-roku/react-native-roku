@@ -538,7 +538,7 @@ export class DirectLayout {
   }
 
   /** The changed rectangles remain available until the next calculation. */
-  calculate(): readonly LayoutNode[] {
+  calculate(covered?: { node: LayoutNode; x: number; y: number }): readonly LayoutNode[] {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
@@ -699,6 +699,24 @@ export class DirectLayout {
         this.visits += this.baselines.visits;
       }
       this.read(this.root, false);
+    }
+    if (covered) {
+      const { node, x, y } = covered;
+      // Display-none roots are detached from the live Yoga tree. A fixed-size
+      // root can lay out its children there without affecting visible siblings.
+      node.yoga.setDisplay(Yoga.DISPLAY_FLEX);
+      try {
+        node.yoga.calculateLayout(
+          node.style.width as number,
+          node.style.height as number,
+          Yoga.DIRECTION_LTR,
+        );
+        for (const child of node.children) this.read(child, false, x, y);
+        node.dirty = false;
+        this.calculations++;
+      } finally {
+        node.yoga.setDisplay(Yoga.DISPLAY_NONE);
+      }
     }
     // A replacement the calculation did not read keeps the box of the leaf it
     // replaced: its parent stayed clean, so nothing around it changed.
