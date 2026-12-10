@@ -4,7 +4,7 @@ import type { CompactPaint } from "../react-native/nativeLayout";
 import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
-import { cornerGeometry, relativeSpace, roundedSurfaceInterior } from "./surfaces";
+import { cornerGeometry, relativeSpace } from "./surfaces";
 
 /** A physical corner participating in a router scroll. Materialize these only
  * for a compact clip below a scroll layer and an outer mask. Its field shadow
@@ -119,11 +119,10 @@ export class PaintResources {
       const leaf = paint.kind === "surface";
       const owner = leaf ? node.rect! : node.layoutOwner!.rect!;
       if (leaf && !layout.roundedSurfaceRect) {
-        const { inset, width, height } = roundedSurfaceInterior(
-          owner,
-          border,
-          node.scene.display?.density,
-        );
+        const density = node.scene.display?.density;
+        const inset = density ? Math.round(border * density) / density : border;
+        const width = Math.max(0, owner.width - 2 * inset),
+          height = Math.max(0, owner.height - 2 * inset);
         this.field(1, "translation", [inset, inset]);
         this.field(1, "visible", width > 0 && height > 0);
         this.field(1, "width", width);

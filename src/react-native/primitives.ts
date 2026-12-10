@@ -444,9 +444,9 @@ export const ScrollViewLayer = forwardRef<
     ref == null &&
     props.collapsable !== false &&
     (overflow === "hidden" || typeof element.style.padding === "number") &&
-    Object.keys(props).every(
-      (key) => key === "style" || key === "children" || key === "collapsable",
-    )
+    Object.hasOwn(props, "style") &&
+    Object.hasOwn(props, "children") &&
+    Object.keys(props).length === (Object.hasOwn(props, "collapsable") ? 3 : 2)
   ) {
     const style = element.style;
     if (

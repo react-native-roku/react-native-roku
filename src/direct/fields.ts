@@ -16,7 +16,7 @@ import {
 import { layoutText, type TextMetricProvider } from "../layout/textLayout";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { PaintResources } from "./compactPaint";
-import { roundedSurfaceInterior, surfaceFields } from "./surfaces";
+import { surfaceFields } from "./surfaces";
 import { paintedTextParent, setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
 import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
@@ -263,13 +263,16 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
     if (wrapper.hidden) geometry.visible = false;
   }
   const props = node.props.layout;
-  const roundedSurface = props?.roundedSurfaceRect
-    ? roundedSurfaceInterior(rect, props.border ?? 0, node.scene.display?.density)
-    : undefined;
-  if (roundedSurface) {
-    geometry.width = roundedSurface.width;
-    geometry.height = roundedSurface.height;
-    if (roundedSurface.width <= 0 || roundedSurface.height <= 0) geometry.visible = false;
+  let surfaceInset = 0;
+  if (props?.roundedSurfaceRect) {
+    const border = props.border ?? 0;
+    const density = node.scene.display?.density;
+    surfaceInset = density ? Math.round(border * density) / density : border;
+    const width = Math.max(0, rect.width - 2 * surfaceInset);
+    const height = Math.max(0, rect.height - 2 * surfaceInset);
+    geometry.width = width;
+    geometry.height = height;
+    if (width <= 0 || height <= 0) geometry.visible = false;
   }
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
@@ -373,11 +376,8 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       // Placement uses the logical box. The native field includes an omitted
       // wrapper offset and any rounded surface inset.
       const nativeTranslation: readonly [number, number] | undefined =
-        key === "translation" && (wraps || roundedSurface) && Array.isArray(value)
-          ? [
-              value[0] + wrapperX + (roundedSurface?.inset ?? 0),
-              value[1] + wrapperY + (roundedSurface?.inset ?? 0),
-            ]
+        key === "translation" && (wraps || surfaceInset !== 0) && Array.isArray(value)
+          ? [value[0] + wrapperX + surfaceInset, value[1] + wrapperY + surfaceInset]
           : undefined;
       const nativeChanged =
         key === "translation" &&
