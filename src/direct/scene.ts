@@ -691,7 +691,24 @@ export class DirectScene {
       return;
     }
     let nativeParent: Element | undefined = parent;
-    while (nativeParent?.layoutOnly) nativeParent = nativeParent.parent;
+    while (nativeParent?.layoutOnly) {
+      if (
+        node.layoutOnly &&
+        node.props.layout?.layoutOnlyRoundedClip &&
+        nativeParent.props.layout?.layoutOnlyMaskGate
+      ) {
+        // Hide the inner view as the outer bitmap loads, without stopping the
+        // inner MaskGroup from decoding its own bitmap.
+        node.layoutOnly = undefined;
+        if (node.attached) {
+          node.nativeParent = undefined;
+          this.mark(node, FIELDS | ORDER);
+          this.mark(parent, ORDER);
+          for (const child of node.children) if (child.kind === "element") this.mark(child, FIELDS);
+        }
+      }
+      nativeParent = nativeParent.parent;
+    }
     const owner = parent.layout ? parent : parent.layoutOwner!;
     const newOwner = node.layoutOwner !== owner;
     if (newOwner) {
