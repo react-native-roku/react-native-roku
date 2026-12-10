@@ -59,7 +59,8 @@ describe("rounded native surfaces and clipping", () => {
       expect(masks).toHaveLength(1);
       const mask = masks[0],
         gate = mask.children[0],
-        child = gate.children[0];
+        child = process.env.RNR_TEST_ENGINE === "direct" ? gate : gate.children[0];
+      expect(child.fields.id).toBe("clipped");
       const previousURI = mask.fields.maskUri;
       expect(mask.fields.maskSize).toEqual([64, 40]);
       expect(gate.fields.visible).toBe(false);
