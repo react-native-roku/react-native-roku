@@ -94,7 +94,27 @@ function strictDirective() {
 }
 
 function lowerFactory(source, filename, { capabilities, unusedExports }) {
-  return transformSync(source, {
+  // The hash-pinned reconciler groups the discrete (2), continuous (8), and
+  // default (32) lanes and renders default work without yielding. Keep a
+  // remote event's discrete update separate from pending data, and let the
+  // scheduler yield during a default render. Expired and forced work still
+  // runs synchronously. Only the default bit is cleared from the original
+  // blocking mask (127 & ~32 = 95).
+  const prioritized = source
+    .replace(
+      "    if (0 !== pendingSyncLanes) return pendingSyncLanes;",
+      "    if (0 !== (pendingSyncLanes & 2)) return 2;\n" +
+        "    if (0 !== pendingSyncLanes) return pendingSyncLanes;",
+    )
+    .replace("          0 === (lanes & 127) &&", "          0 === (lanes & 95) &&")
+    // Keep the yield check in the existing render frame. The stock work loop
+    // has one caller, no parameters or locals, and is eliminated after inlining.
+    .replace(
+      "        workLoopConcurrentByScheduler();",
+      "        for (; null !== workInProgress && !shouldYield(); ) " +
+        "performUnitOfWork(workInProgress);",
+    );
+  return transformSync(prioritized, {
     ...babelOptions,
     filename,
     sourceType: "script",

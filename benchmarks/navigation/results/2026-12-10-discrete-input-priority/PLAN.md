@@ -1,0 +1,10 @@
+# Discrete input priority plan
+
+- Does processing Select ahead of the late Home data reduce the time from choosing a profile to reaching the first Detail screen?
+- The baseline is the checked `6f27bc42` tree, with Reference archive `f63a84fce43d74eebe9f4172d446dabe9ed23c3c86a71ec3f941cd2a147b679b`. The candidate is this commit's runtime and the unchanged Reference app. Record both immutable archive hashes before collecting any timed launch.
+- The primary endpoint is profile Select down to acknowledged Home focus plus the first card Select down to acknowledged Detail focus. Use the matched median across launches. Record both components, the time between the two inputs, release to input handler entry where available, and the duration of foreground and background commits.
+- The minimum useful improvement on the Ultra is 150 ms with a paired 95% interval below zero. On the Stick the endpoint should move in the same direction. Investigate a median increase above 15 ms in row movement, warm Open or Back when its interval lies above zero. The response and final focus must pass on every arm. Report medians, p95, maxima and failed inputs.
+- Use the unchanged Reference early Open and Back journey. The settled warm Open and Back and within-row navigation are the regression guards. Compare native frames at the picker, Home, Detail and after Back. On the host, place Select within a pending late Home wave and check that the key only commits Detail. Verify settled scenes and restored focus.
+- Use the lab Ultra and Stick with same-firmware paired launches. Record the actual UI resolution, video mode and firmware for each run. Freeze the font, SDK, archive, fixtures and route observation policy.
+- Use two A/A baseline pairs for the combined endpoint unless exact same-session controls already establish the noise. Then use six matched baseline and candidate pairs per device, balanced by order. Keep all unsuccessful arms in the receipts.
+- Stop after six candidate pairs per device or two hours of device time, whichever comes first. Hold the change if the primary improvement fails the minimum or a correctness or warm-path guard regresses.
