@@ -37,6 +37,10 @@ export class LayoutNode {
   hidden = false;
   ownerStyleChanged = false;
   hiddenChildren = 0;
+  /** It has owned a child at some point, so it is not a plain leaf. */
+  hadChildren = false;
+  /** Out of flow with a size and place that depend only on its own style. */
+  floating = false;
   frozen?: { rect: LayoutRect; parent?: LayoutNode; ownerRect?: LayoutRect; ownerStyle: number };
   styleRevision = 0;
   percentage = false;
@@ -206,6 +210,13 @@ export class DirectLayout {
   private readonly changedScopes = new Set<LayoutNode>();
   private pendingCellSizes?: Set<LayoutNode>;
   private textChecks?: Set<LayoutNode>;
+  // An absolutely positioned leaf takes no part in its siblings' flex line and
+  // adds nothing to its parent's size. When the commit removes one and adds an
+  // identical one, no other box moves, so the parent stays clean and the new
+  // leaf takes the old box. Removals wait here until the commit shows whether
+  // a twin replaces them.
+  private departed?: { parent: LayoutNode; child: LayoutNode }[];
+  private replacements?: { child: LayoutNode; former: LayoutNode; style: CellStyle }[];
   private checkedMeasures?: Map<LayoutNode, TextCheck>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
@@ -313,6 +324,7 @@ export class DirectLayout {
         mark(node.parent);
       }
       node.fixedSize = fixesSize(style);
+      node.floating = node.appliedStyle.position === "absolute" && !node.percentage;
       updateSensitivity(node);
       // An established out-of-flow box changes its own geometry without
       // changing the space available to its in-flow siblings.
@@ -415,15 +427,39 @@ export class DirectLayout {
         parent.hiddenChildren ? visibleIndex(parent, index) : index,
       );
     parent.children.splice(index, 0, child);
+    parent.hadChildren = true;
     if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     child.parent = parent;
     this.baselines?.link(parent, child, true);
     if (child.percentage) parent.percentageChildren++;
     const sensitive = hasSensitiveLayout(child);
     if (sensitive) indexSensitiveChild(parent, child, true);
+    child.dirty = true;
+    const departed = this.departed;
+    if (
+      departed &&
+      !child.rect &&
+      child.floating &&
+      !child.hidden &&
+      !child.measure &&
+      !sensitive &&
+      !this.baselines
+    ) {
+      match: for (let at = 0; at < departed.length; at++) {
+        const former = departed[at].child;
+        if (departed[at].parent !== parent) continue;
+        for (const key in former.appliedStyle)
+          if ((former.appliedStyle[key] ?? null) !== (child.appliedStyle[key] ?? null))
+            continue match;
+        for (const key in child.appliedStyle)
+          if (!(key in former.appliedStyle) && child.appliedStyle[key] != null) continue match;
+        (this.replacements ??= []).push({ child, former, style: child.style });
+        departed.splice(at, 1);
+        return;
+      }
+    }
     this.invalidateScope(parent);
     if (child.rect && sensitive) this.changedScopes.add(child);
-    child.dirty = true;
     mark(parent);
   }
   remove(parent: LayoutNode, child: LayoutNode) {
@@ -435,9 +471,26 @@ export class DirectLayout {
     if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     this.baselines?.link(parent, child, false);
     if (child.percentage) parent.percentageChildren--;
-    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
-    this.invalidateScope(parent);
+    const sensitive = hasSensitiveLayout(child);
+    if (sensitive) indexSensitiveChild(parent, child, false);
     child.parent = undefined;
+    if (
+      child.rect &&
+      child.floating &&
+      !child.dirty &&
+      !child.ownerStyleChanged &&
+      !child.frozen &&
+      !child.hidden &&
+      !child.hadChildren &&
+      !child.measure &&
+      !sensitive &&
+      parent.rect &&
+      !this.baselines
+    ) {
+      (this.departed ??= []).push({ parent, child });
+      return;
+    }
+    this.invalidateScope(parent);
     mark(parent);
   }
 
@@ -486,6 +539,40 @@ export class DirectLayout {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
+    if (this.departed || this.replacements) {
+      // A removal that no twin replaced changes the parent after all. So does
+      // a replacement that stopped being the same plain leaf: the commit can
+      // still give it children, text or another style after placing it.
+      for (const { parent } of this.departed ?? []) {
+        this.invalidateScope(parent);
+        mark(parent);
+      }
+      this.departed = undefined;
+      const replacements = this.replacements;
+      if (replacements) {
+        let kept = 0;
+        for (const replacement of replacements) {
+          const { child } = replacement;
+          const parent = child.parent;
+          if (!parent) continue;
+          if (
+            !child.rect &&
+            child.style === replacement.style &&
+            child.floating &&
+            !child.hadChildren &&
+            !child.measure &&
+            !child.hidden &&
+            !hasSensitiveLayout(child)
+          )
+            replacements[kept++] = replacement;
+          else {
+            this.invalidateScope(parent);
+            mark(parent);
+          }
+        }
+        replacements.length = kept;
+      }
+    }
     const knownYogaSizes = yogaMemory.rnrKnownSizes;
     if (knownYogaSizes && this.pendingCellSizes?.size) {
       cell: for (const cell of this.pendingCellSizes) {
@@ -582,28 +669,50 @@ export class DirectLayout {
       }
       this.textChecks.clear();
     }
-    if (!this.root.dirty) return this.moved;
-    this.calculations++;
-    for (const scope of this.changedScopes) this.invalidateCaches(scope);
-    this.changedScopes.clear();
-    this.baselines?.prepare(this.root);
-    try {
-      this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
-    } finally {
-      this.checkedMeasures?.clear();
-    }
-    if (this.baselines) {
-      this.baselineSolves = this.baselines.settle(() =>
+    solve: {
+      if (!this.root.dirty) break solve;
+      this.calculations++;
+      for (const scope of this.changedScopes) this.invalidateCaches(scope);
+      this.changedScopes.clear();
+      this.baselines?.prepare(this.root);
+      try {
         this.root.yoga.calculateLayout(
           this.viewport.width,
           this.viewport.height,
           Yoga.DIRECTION_LTR,
-        ),
-      );
-      this.calculations += this.baselineSolves;
-      this.visits += this.baselines.visits;
+        );
+      } finally {
+        this.checkedMeasures?.clear();
+      }
+      if (this.baselines) {
+        this.baselineSolves = this.baselines.settle(() =>
+          this.root.yoga.calculateLayout(
+            this.viewport.width,
+            this.viewport.height,
+            Yoga.DIRECTION_LTR,
+          ),
+        );
+        this.calculations += this.baselineSolves;
+        this.visits += this.baselines.visits;
+      }
+      this.read(this.root, false);
     }
-    this.read(this.root, false);
+    // A replacement the calculation did not read keeps the box of the leaf it
+    // replaced: its parent stayed clean, so nothing around it changed.
+    const replacements = this.replacements;
+    if (replacements) {
+      this.replacements = undefined;
+      for (const { child, former } of replacements) {
+        if (child.rect) continue;
+        child.rect = former.rect;
+        child.logicalRect = former.logicalRect;
+        child.absoluteX = former.absoluteX;
+        child.absoluteY = former.absoluteY;
+        child.dirty = false;
+        child.ownerStyleChanged = false;
+        this.moved.push(child);
+      }
+    }
     return this.moved;
   }
 
