@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.88.2-rc.2] - 2026-12-20
+
 - Keep playback events and seeks with the source that issued them. Replacing
   an Expo video starts a new session even for the same URL. Releasing the player
   detaches its video while the view stays mounted.
