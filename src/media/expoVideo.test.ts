@@ -297,3 +297,129 @@ describe("expo-video on Roku", () => {
     }
   });
 });
+
+it("detaches a released player even when its VideoView stays mounted", async () => {
+  const f = setup();
+  const player = createVideoPlayer("pkg:/first.mp4");
+  const frame = vi.fn();
+  const view = () =>
+    createElement(VideoView, { player, nativeControls: false, onFirstFrameRender: frame });
+  try {
+    player.play();
+    f.root.render(view());
+    await f.settle();
+    const video = f.node("video")!;
+    f.scene.emit(video, "state", "playing");
+    expect(player.playing).toBe(true);
+    player.release();
+    player.release();
+    f.scene.emit(video, "positionInfo", { epoch: 0, video: 1 });
+    await f.settle();
+    expect(f.node("video")).toBeUndefined();
+    expect(frame).not.toHaveBeenCalled();
+    expect(player.playing).toBe(false);
+    player.replace("pkg:/second.mp4");
+    player.play();
+    f.root.render(view());
+    await f.settle();
+    expect(f.node("video")).toBeUndefined();
+  } finally {
+    f.root.unmount();
+  }
+  expect(f.scene.listenerCount).toBe(0);
+});
+
+it("ignores old observations during same-URI replacement and starts a fresh session", async () => {
+  const f = setup();
+  const uri = "pkg:/first.mp4";
+  const player = createVideoPlayer(uri);
+  const end = vi.fn();
+  player.addListener("playToEnd", end);
+  try {
+    f.root.render(createElement(VideoView, { player, nativeControls: false }));
+    await f.settle();
+    const original = f.node("video")!;
+    f.scene.emit(original, "state", "playing");
+    player.replace(uri);
+    f.scene.emit(original, "state", "finished");
+    await f.settle();
+    expect(end).not.toHaveBeenCalled();
+    const next = f.node("video")!;
+    expect(next).toBeDefined();
+    expect(next).not.toBe(original);
+    f.scene.emit(next, "state", "playing");
+    f.scene.emit(next, "state", "finished");
+    f.scene.emit(next, "state", "finished");
+    expect(end).toHaveBeenCalledTimes(1);
+  } finally {
+    f.root.unmount();
+    player.release();
+  }
+});
+
+it("keeps a new seek from a readiness listener ahead of an older queued seek", async () => {
+  const f = setup();
+  const player = createVideoPlayer("pkg:/first.mp4");
+  player.currentTime = 40;
+  player.addListener("statusChange", ({ status }) => {
+    if (status === "readyToPlay") player.currentTime = 12;
+  });
+  try {
+    f.root.render(createElement(VideoView, { player, nativeControls: false }));
+    await f.settle();
+    const video = f.node("video")!;
+    f.scene.emit(video, "state", "playing");
+    await f.settle();
+    expect(video.fields.seek).toBe(12);
+  } finally {
+    f.root.unmount();
+    player.release();
+  }
+});
+
+it("does not signal playToEnd for the native finish after a failure", async () => {
+  const f = setup();
+  const player = createVideoPlayer("https://cdn.invalid/missing.mp4");
+  const end = vi.fn();
+  player.addListener("playToEnd", end);
+  try {
+    f.root.render(createElement(VideoView, { player, nativeControls: false }));
+    await f.settle();
+    const node = f.node("video")!;
+    f.scene.emit(node, "state", "buffering");
+    f.scene.emit(node, "errorCode", -1);
+    f.scene.emit(node, "state", "error");
+    f.scene.emit(node, "state", "finished");
+    expect(player.status).toBe("error");
+    expect(end).not.toHaveBeenCalled();
+    f.scene.emit(node, "state", "playing");
+    f.scene.emit(node, "state", "finished");
+    expect(end).toHaveBeenCalledOnce();
+  } finally {
+    f.root.unmount();
+    player.release();
+  }
+});
+
+it.each(["playingChange", "statusChange"] as const)(
+  "keeps the newest source when a %s listener replaces a replacement",
+  async (event) => {
+    const f = setup();
+    const player = createVideoPlayer("pkg:/first.mp4");
+    const changes: unknown[] = [];
+    try {
+      f.root.render(createElement(VideoView, { player, nativeControls: false }));
+      await f.settle();
+      f.scene.emit(f.node("video")!, "state", "playing");
+      player.addListener("sourceChange", ({ source }) => changes.push(source));
+      player.addListener(event, () => player.replace("pkg:/third.mp4"));
+      player.replace("pkg:/second.mp4");
+      await f.settle();
+      expect(changes).toEqual(["pkg:/third.mp4"]);
+      expect(player.status).toBe("idle");
+    } finally {
+      f.root.unmount();
+      player.release();
+    }
+  },
+);

@@ -539,6 +539,11 @@ View that takes `style`, and speaks react-native-video 6's API:
 | `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, side-loaded `textTracks`, the fullscreen and picture-in-picture ref methods                                              | Roku letterboxes video (`contain`) and this adapter draws no controls or side-loaded subtitles. These warn once in development. Build controls with `Pressable` and the ref.                      |
 | DRM, an unresolved numeric asset ID, `file://` addresses, an unknown stream format                                                                                                      | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                   |
 
+A failed load reports `onError` even if the device sends a final `finished`
+state during cleanup. The adapter suppresses `onEnd` for that failure.
+Replacing the video from an event handler stops the remaining callbacks
+for the old source.
+
 For full-screen playback with the built-in adapter, set `rokuNativeControls`.
 When no loader or poster covers playback, the native Video takes focus so Roku
 handles the Options overlay, trick-play controls and instant replay. Supply `source.rokuBif` with
@@ -1194,6 +1199,10 @@ the source on the Video node and reports the device's observations back:
 
 - `play`, `pause`, `replay`, `seekBy`, `currentTime` (read and set), `muted`,
   `loop`, `volume` (0 mutes), `replace` and `replaceAsync`, `release`.
+  Replacing a source starts a new session even for the same address.
+  The previous session's events and queued seek stay with that session.
+  Releasing a player removes the video from a mounted view. To play again,
+  create a new player.
 - `status` (`idle`, `loading`, `readyToPlay`, `error`), `playing`, `duration`,
   and the events `statusChange`, `playingChange`, `timeUpdate` (every
   `timeUpdateEventInterval` seconds), `sourceLoad`, `sourceChange`,

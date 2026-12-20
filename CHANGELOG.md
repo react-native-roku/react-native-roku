@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Keep playback events and seeks with the source that issued them. Replacing
+  an Expo video starts a new session even for the same URL. Releasing the player
+  detaches its video while the view stays mounted.
+- Keep failed loads from firing successful end events in the built-in
+  react-native-video and expo-video adapters. Stop callbacks from an old source
+  when a listener switches videos.
+- Cancel pending seek and pause work when playback stops, ends or fails. A
+  rejected seek leaves the previous request in place.
+- Reject malformed request headers before sending audio or video to the device.
+
 ## [0.88.2-rc.1] - 2026-12-10
 
 - Let an app keep a library on react-native-roku's built-in adapter even when a companion for
