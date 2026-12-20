@@ -13,6 +13,24 @@ concurrency:
   group: nightly-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  onboarding:
+    name: New app from npm (${{ matrix.channel }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [rn-0.88, next]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.23.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - run: node scripts/check-starter.mjs "${{ matrix.channel }}"
+
   full:
     name: Full check (${{ matrix.os }})
     timeout-minutes: 60

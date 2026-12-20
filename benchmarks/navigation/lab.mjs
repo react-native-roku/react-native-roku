@@ -550,6 +550,10 @@ async function main() {
       });
       save("profile-start.json", JSON.stringify(profile));
     }
+    const screenshots =
+      scenario === "clipping" ||
+      scenario === "adapters" ||
+      (scenario === "catalog" && process.env.ROKU_CATALOG_SCREENSHOTS === "1");
     child = spawn(
       "python3",
       [
@@ -565,12 +569,12 @@ async function main() {
       {
         stdio: "inherit",
         detached: true,
-        ...((startupLaunchNs || scenario === "clipping" || scenario === "adapters") && {
+        ...((startupLaunchNs || screenshots) && {
           env: {
             ...process.env,
             ...(startupLaunchNs && { ROKU_HOLDOUT_STARTUP_LAUNCH_NS: startupLaunchNs }),
-            // Both take screenshots to check pixels.
-            ...((scenario === "clipping" || scenario === "adapters") && {
+            // Only pass installer credentials when capturing device images.
+            ...(screenshots && {
               ROKU_DEV_PASSWORD: target.password,
             }),
           },

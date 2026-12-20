@@ -84,15 +84,14 @@ const manifest = JSON.parse(readFileSync(config));
 if (screen === "settings") manifest.storageNamespace = "rnr_settings_fixture";
 manifest.entry = "src/" + entry;
 writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
+// Use the same reviewed overrides for both old and new initializer archives.
+copyFileSync(
+  join(import.meta.dirname, "../shelf/react/pnpm-workspace.yaml"),
+  join(app, "pnpm-workspace.yaml"),
+);
 // The lockfile names the renderer as file:../runtime.tgz; pin it to this
 // archive's integrity and version so a frozen install accepts it.
-writeFileSync(
-  join(app, "pnpm-lock.yaml"),
-  pinRuntimeArchive(
-    readFileSync(join(import.meta.dirname, "pnpm-lock.yaml"), "utf8"),
-    join(output, "runtime.tgz"),
-  ),
-);
+writeFileSync(join(app, "pnpm-lock.yaml"), pinRuntimeArchive(join(output, "runtime.tgz")));
 for (const args of [
   ["install", "--frozen-lockfile"],
   ["run", "typecheck"],

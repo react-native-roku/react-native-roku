@@ -1,3 +1,4 @@
+import { settingsRastersLoaded } from "./settingsRaster.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -285,20 +286,11 @@ try {
     // The letter-spaced and the shadowed lines are Posters drawn by the native
     // text raster; a raster that stalls leaves the screen blank, so both must
     // have loaded.
-    const raster = (xml) =>
-      ["settings-tracked", "settings-shadowed"].every((name) =>
-        [...xml.matchAll(/<Poster\b[^<>]*>/g)].some(
-          ([tag]) =>
-            tag.includes(`name="${name}"`) &&
-            /uri="tmp:\/react-native-roku-text-[^"]+\.png"/.test(tag) &&
-            tag.includes('loadStatus="3"'),
-        ),
-      );
     const closed = (xml) =>
       focus(xml, "settings-edit") &&
       text(xml, "Guest") &&
       !text(xml, "Profile name") &&
-      raster(xml);
+      settingsRastersLoaded(xml);
     await expect("initial", closed);
     for (const key of ["Back", "Select"]) {
       await client.keypress("Select");

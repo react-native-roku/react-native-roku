@@ -8,7 +8,7 @@ import { runUsage } from "../build/runUsage.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const initUsage =
-  "Usage: react-native-roku init <new-directory> [--package=<version-or-file:archive>] [--bundler=esbuild|metro]";
+  "Usage: react-native-roku init <new-directory> [--package=<version-or-file:archive>] [--bundler=esbuild|metro] [--template=catalog|counter|stream|settings]";
 const profileUsage = (command) =>
   `Usage: react-native-roku ${command} [--profile=production|development]\n${
     command === "build"
@@ -228,7 +228,10 @@ function init([destination, ...options], usage) {
       { usage },
     );
   const unknown = options.find(
-    (value) => !value.startsWith("--package=") && !value.startsWith("--bundler="),
+    (value) =>
+      !value.startsWith("--package=") &&
+      !value.startsWith("--bundler=") &&
+      !value.startsWith("--template="),
   );
   if (unknown !== undefined) throw new RokuUserError(`Unknown option "${unknown}".`, { usage });
   if (new Set(options.map((value) => value.split("=")[0])).size !== options.length)
@@ -246,6 +249,15 @@ function init([destination, ...options], usage) {
     throw new RokuUserError(`Choose bundler esbuild or metro; got "${bundler}".`, { usage });
   if (!packageSpecifier.trim())
     throw new RokuUserError("The package specifier must not be empty.", { usage });
+  const choice = options.find((value) => value.startsWith("--template="))?.slice(11) ?? "catalog";
+  const entries = new Map([
+    ["catalog", "Catalog"],
+    ["counter", "App"],
+    ["stream", "Stream"],
+    ["settings", "Settings"],
+  ]);
+  if (!entries.has(choice))
+    throw new RokuUserError("Choose a template from " + [...entries.keys()].join(", "), { usage });
   const starter = resolve(root, "examples/hello-roku");
   const excluded = new Set(["node_modules", "dist", ".roku", join("src", "generated")]);
   cpSync(starter, target, {
@@ -262,17 +274,18 @@ function init([destination, ...options], usage) {
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "") || "roku-app";
   manifest.dependencies["react-native-roku"] = packageSpecifier;
+  const configPath = resolve(target, "roku.config.json");
+  const config = JSON.parse(readFileSync(configPath));
+  config.entry = "src/" + entries.get(choice) + ".tsx";
   if (bundler === "metro") {
     Object.assign(manifest.devDependencies, toolchain.optionalPackages.metro);
-    const configPath = resolve(target, "roku.config.json");
-    const config = JSON.parse(readFileSync(configPath));
     config.bundler = "metro";
-    writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
     writeFileSync(
       resolve(target, "babel.config.cjs"),
       'module.exports={presets:["@react-native/babel-preset"]};\n',
     );
   }
+  writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
   writeFileSync(resolve(target, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
   rmSync(template);
   rmSync(resolve(target, ".npmignore"), { force: true });
@@ -280,7 +293,7 @@ function init([destination, ...options], usage) {
   writeFileSync(resolve(target, ".gitignore"), "node_modules/\n.roku/\ndist/\n");
   writeFileSync(resolve(target, ".node-version"), toolchain.node.minimum + "\n");
   console.log(
-    `Created ${target}\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n  pnpm run device   # build, sideload and launch on a Roku (set ROKU_HOST and ROKU_DEV_PASSWORD)\n\nNative behavior requires a Roku device; init itself performs no install or deployment.`,
+    `Created ${target}\nOpen ${config.entry} to edit your app. Change entry in roku.config.json to try another example.\n\nNext:\n  cd ${JSON.stringify(target)}\n  pnpm install\n  pnpm run doctor   # check the toolchain and roku.config.json\n  pnpm typecheck\n  pnpm dev          # browser preview (prints its URL)\n  pnpm build        # writes dist/roku-app.zip for a Roku\n  pnpm run device   # build, sideload and launch on a Roku (set ROKU_HOST and ROKU_DEV_PASSWORD)\n\nNative behavior requires a Roku device; init itself performs no install or deployment.`,
   );
 }
 

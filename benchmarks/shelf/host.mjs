@@ -273,6 +273,16 @@ for (const diagnostic of mode === "--timing-only" ? [false] : [true, false]) {
     outfile,
     define: { "process.env.NODE_ENV": '"production"', __DEV__: "false" },
     plugins: [
+      // The measurement program runs on Node. Keep its assertions, clock and
+      // output file outside the renderer's device-side built-in shims.
+      {
+        name: "host-instruments",
+        setup(build) {
+          build.onResolve({ filter: /^node:/ }, ({ importer, path }) =>
+            importer === "<stdin>" ? { path, external: true } : undefined,
+          );
+        },
+      },
       ...(workload === "shelf"
         ? [shelfFixture, ...(diagnostic ? [shelfStructure] : [])]
         : diagnostic
@@ -304,6 +314,11 @@ for (const diagnostic of mode === "--timing-only" ? [false] : [true, false]) {
     },
   });
   const report = JSON.parse(readFileSync(readings, "utf8"));
+  if (workload === "catalog")
+    assert.ok(
+      report.results.length > 0 && report.results.every((row) => Number.isFinite(row.medianMs)),
+      "Missing host measurements",
+    );
   if (workload === "shelf") {
     result[label] = report.results.map(({ titleWorkload, summary }) => ({
       titleWorkload,

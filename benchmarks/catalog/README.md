@@ -93,3 +93,11 @@ weak edges and inspector shortcuts. It checks the adapter's strong map
 and counts SDK wrappers whose HostObjects appear only under Hermes weak
 roots. Match those types against the corresponding detached SceneGraph
 subtrees. Compare RSS using the unmarked soak outside the inspector.
+
+## Capture a walkthrough
+
+Set `ROKU_CATALOG_SCREENSHOTS=1` on the leased navigation lab run to capture
+the initial grid, scrolled grid, detail, dialog and restored selection on
+the first round. The lab supplies the installer password for these captures.
+Check each image for private content before sharing. Use a separate run with
+screenshots off for timing comparisons.

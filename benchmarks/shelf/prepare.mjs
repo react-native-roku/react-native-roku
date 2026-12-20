@@ -93,7 +93,7 @@ for (const name of projects) {
     writeFileSync(configPath, JSON.stringify(projectConfig, null, 2) + "\n");
     const lockPath = join(cwd, "pnpm-lock.yaml");
     // Pin the renderer entry to this archive's integrity and version.
-    writeFileSync(lockPath, pinRuntimeArchive(readFileSync(lockPath, "utf8"), archive));
+    writeFileSync(lockPath, pinRuntimeArchive(archive));
   } else {
     const fontPath = join(output, "react/node_modules/@expo-google-fonts/inter", font);
     assert.equal(hash(readFileSync(fontPath)), fontSha256);

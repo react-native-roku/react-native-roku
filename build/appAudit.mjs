@@ -537,6 +537,39 @@ export function renderAudit(report) {
     `${summary.apisUsed} APIs used: ${summary.unsupported} unsupported, ${summary.unclassified} unknown, ${summary.partial} partial, ${summary["no-op"]} no-op, ${summary.supported} supported.`,
     "",
   );
+  const steps = [];
+  if (auditExitCode(report, "unsupported"))
+    steps.push(
+      "Replace unsupported calls before running on Roku. Use a .roku.tsx component when other platforms still need them.",
+    );
+  if (summary.unclassified)
+    steps.push(
+      "Check unknown APIs in a small device case. Use audit --strict=unclassified to catch new uses in CI.",
+    );
+  if (summary["no-op"])
+    steps.push("Check that your UI still works when ignored options have no effect.");
+  if (summary.partial) {
+    steps.push(
+      "Partial support describes the API. Check the listed props and limitations against your screen.",
+    );
+    const uses = (...names) =>
+      report.items.some((item) => item.module === "react-native" && names.includes(item.name));
+    if (uses("FlatList", "SectionList", "VirtualizedList"))
+      steps.push(
+        "Scroll past the first window, open a row and press Back. Verify focus returns to the same item.",
+      );
+    if (uses("Pressable", "Modal", "BackHandler"))
+      steps.push(
+        "On a Roku, check initial focus, Select and Back. Dismiss dialogs and check focus returns to the opener.",
+      );
+    if (uses("TextInput"))
+      steps.push(
+        "Open the device keyboard, submit a value, then cancel an edit. Verify the saved text.",
+      );
+  }
+  if (report.items.some((item) => item.spreadProps))
+    steps.push("Review spread props manually or expand them into explicit JSX attributes.");
+  if (steps.length) lines.push("Next steps", ...steps.map((step) => "  - " + step), "");
   for (const status of AUDIT_STATUSES) {
     const group = report.items.filter((item) => item.status === status);
     if (status === "unsupported" && report.privateImports.length)

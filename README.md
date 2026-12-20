@@ -1,9 +1,48 @@
 # react-native-roku
 
-<!-- compatibility:status:start -->
+Build a TV app in React and TypeScript. Render React Native components as Roku
+SceneGraph nodes, try a screen in the browser, then sideload a ZIP on your TV.
 
-Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
-<!-- compatibility:status:end -->
+**Experimental · Roku OS 16+** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
+allows development and sideloading. Streaming Store submission is unavailable during the beta.
+
+## Start a new Roku app
+
+Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
+
+```sh
+npx --yes react-native-roku@rn-0.88 init my-roku-app
+cd my-roku-app
+pnpm install
+pnpm run doctor
+pnpm typecheck
+pnpm dev
+```
+
+Open the URL printed by the terminal. The published 0.88.1 and 0.88.2-rc.2
+starters open a counter. Change `entry` in `roku.config.json` to
+`src/Catalog.tsx` and save. The development branch opens the catalog directly.
+Use the arrow keys to move through the grid. Press Enter to open a route.
+Open its information dialog, then go back twice. Look for the highlight on the
+same card at the same scroll position.
+
+[![Catalog focus on a Roku Streaming Stick](https://raw.githubusercontent.com/react-native-roku/react-native-roku/main/docs/images/catalog-stick.jpg)](https://github.com/react-native-roku/react-native-roku/blob/main/docs/images/catalog-walkthrough.mp4)
+
+[See the grid, detail, dialog and return to card 32](https://github.com/react-native-roku/react-native-roku/blob/main/docs/images/catalog-walkthrough.mp4)
+in five screenshots from a Streaming Stick running RC2. The sequence uses two
+seconds per image.
+
+Stop the preview with Ctrl+C. Run `pnpm build` for `dist/roku-app.zip`.
+[Set up your device](https://github.com/react-native-roku/react-native-roku/blob/main/docs/getting-started.md#sideload-and-debug-on-a-roku)
+before running `pnpm run device`. Sideloading replaces the developer channel.
+
+| Goal                              | Start here                                                                                                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build with React Native 0.88      | `rn-0.88` and `latest` select 0.88.1                                                                                                                                                   |
+| Try the media fixes               | Use `react-native-roku@0.88.2-rc.2` in the command above. [RC2 results and open checks](https://github.com/react-native-roku/react-native-roku/blob/main/docs/releases/0.88.2-rc.2.md) |
+| Bring an Expo or React Native app | [Add Roku](#add-roku-to-your-react-native-app) and [check your imports](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md#existing-expo-app)           |
+| Explore TV examples               | [Focus, navigation, forms and playback](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md)                                                             |
+| Check a dependency                | [Compatibility by API and library](#what-works-on-a-roku)                                                                                                                              |
 
 ## Status and limits
 
@@ -44,6 +83,183 @@ version explicitly.
 Roku firmware fetch may follow redirects without reporting them. In that case
 `response.url` is the requested URL and `response.redirected` is false. On the
 firmware transport, `redirect: "error"` rejects before sending the request.
+
+## Add Roku to your React Native app
+
+Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
+React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
+Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
+
+You need Node 24.18.1 or later and a Roku in
+[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
+root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
+
+```sh
+npx --yes react-native-roku@rn-0.88 add
+npm install
+npm run roku:doctor
+npm run roku:build
+```
+
+The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
+for the install and scripts. Yarn projects need the `node-modules` linker.
+See [installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version)
+for the Expo templates and the renderer's React selection.
+
+`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
+`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
+installation to you. `npm run roku:build` writes the channel ZIP without a
+device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
+and open the URL it prints for a browser preview that reloads as you edit.
+
+What to expect when you port an app:
+
+- **Focus.** Something is always focused, the remote moves between focusable
+  controls such as `Pressable` and `TextInput`, and closing a screen returns
+  focus to the control that opened it. An app built for tvOS or Android TV
+  ports most easily.
+- **Fonts.** Roku has no system fonts, so list your font files in
+  `roku.config.json`.
+- **Text color.** New Roku setups draw black text on a light background. An
+  existing `roku.config.json` without `colorDefaults` keeps white unset text. Set
+  `"colorDefaults": "light"` to adopt the new default. An explicit text `color`
+  takes precedence.
+- **Native libraries.** The build names any library with Android or iOS code
+  that has no Roku version, and the file that imports it.
+- **Startup.** The Roku parses all of an app's JavaScript at launch, and
+  every module the entry imports runs before the first screen. Load the
+  screens a viewer does not see first with `React.lazy`
+  ([start fast in a large app](docs/getting-started.md#start-fast-in-a-large-app)).
+  With `"bundler": "metro"`, modules also load on first use (Metro's inline
+  requires); the build warns if your Metro configuration turns that off, as
+  Expo's default does.
+- **Iteration.** The browser preview reloads as you save; the Roku itself needs
+  a build and sideload.
+
+[Getting started](docs/getting-started.md#add-roku-to-an-existing-app) covers
+entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
+or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
+
+The default Direct engine applies committed React changes to SceneGraph. The
+Planned engine creates a separate operation list before applying it. To use
+Planned for a build,
+set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
+The environment setting takes precedence. The planned engine is deprecated
+and remains available as a rollback in 0.88. The next release removes it. Existing
+`RNR_EXPERIMENTS=direct-commit` settings can be removed.
+
+## Libraries
+
+Many JavaScript-only libraries work unchanged. A library with native code calls Java
+or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
+of that, so it works only through an adapter: a Roku version of its JavaScript
+API built on Roku's own nodes, which the build substitutes so your imports stay
+the same. Adapters exist for React Navigation (with `react-native-screens` and
+`react-native-gesture-handler`), `react-native-video`,
+`@react-native-community/netinfo`, `react-native-linear-gradient`,
+`react-native-fast-image`, `@react-native-async-storage/async-storage`,
+`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`,
+`react-native-device-info`, `react-native-localize`, `react-native-config` and
+several Expo modules; the [registry](compatibility/registry.json) lists each
+export. Options Roku cannot support fail with an error that says so.
+
+For any other native library, give Roku its own version in a `.roku.tsx` file
+next to the importing file, or point the package at a file of yours with
+`"modules"` in `roku.config.json`. Capabilities Roku does not have, such as a
+camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
+(Skia), cannot be adapted. [More on libraries](docs/getting-started.md#libraries-with-android-or-ios-code).
+
+## What has been tested
+
+<!-- compatibility:status:start -->
+
+Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+<!-- compatibility:status:end -->
+
+The [compatibility matrix](docs/compatibility.md) lists supported React Native
+APIs and platform differences. All 14 open-source test apps and the three
+starters ran on both a Roku Ultra and a Roku Streaming Stick for 0.88.1.
+The team installed the 14 apps for that release with npm's
+`--legacy-peer-deps` flag. The Expo SDK 58 starter uses
+React Native 0.88.1 and exercised Expo Router, as did TomoTV. In a separate host sweep of five other public
+TV apps, all five installed, two built, and one started. Other device testing on
+a Roku Ultra 4850X with Roku OS 16 covers focus and navigation, images, settings storage,
+text, and Back and exit, including an hour-long, 14,400-input navigation soak
+with flat memory, HLS and MP4 video, a React Navigation stack, and typing
+through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
+the device, among them AsyncStorage, secure storage, safe-area insets,
+FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
+gradient drawing. Twenty-six modules have a device record from 1.0.0-rc.5,
+an earlier version of this package. Audio
+playback and most of Reanimated have only host tests. Roku Express models,
+hours of video playback and spoken screen-reader output are not yet tested.
+[Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
+did not.
+
+## Existing build pipelines
+
+An app with its own build can keep it: `rokuPlugin` from
+`react-native-roku/build/esbuild` resolves imports for Roku,
+`react-native-roku/metro` supplies `withRoku` for a Metro configuration,
+`createRokuSdkConfiguration` from `react-native-roku/build/project` configures
+the Roku SDK build, and `createRokuHost` from `react-native-roku/sdk-host` owns
+the native host. React code can extend `react-native-roku/tsconfig`. See
+[existing build pipelines and Metro](docs/getting-started.md#existing-build-pipelines-and-metro).
+
+## Fast focus moves
+
+A card's highlight reaches the screen in the first update after a remote key
+without any code from you, when its `Pressable` style function changes only
+`backgroundColor`, `opacity` and a `scale` transform between focused and
+resting. Development builds print a one-line hint naming the property when a
+card does not qualify. The React Compiler runs on your source by default, so
+components need no hand-written `memo` or `useCallback`. To move a title with
+focus too, pass its text:
+
+```tsx
+<Pressable
+  tvFocusPresentation={{ label: { nativeID: "selection", text: title(index) } }}
+  onFocus={() => setActive(index)}
+  style={({ focused }) => ({ backgroundColor: focused ? "#3456c0" : "#303040" })}
+/>
+```
+
+On a Roku Ultra a 24-card shelf's moves completed in 7.1 ms for one-line
+titles and 9.0 ms for wrapping titles (Solid on the same screen: 8.7 and
+16.2 ms), 18 to 23 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
+and the measurements](docs/tv-focus-performance.md).
+
+## Develop the package itself
+
+This section is for contributors working in the
+[package repository](https://github.com/react-native-roku/react-native-roku). The
+commands below exist only in that checkout; they are not in your app or in the
+installed package. To build an app, use the commands in
+[getting started](docs/getting-started.md).
+
+In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
+
+```sh
+pnpm setup:repo
+pnpm check:fast
+pnpm check
+```
+
+`pnpm check` runs both TypeScript boundaries, runtime/build tests, package hygiene,
+and an independent consumer installed from the actual tarball. The consumer runs
+outside this repository and imports only public exports.
+
+`pnpm check` includes both packed consumers, the official SDK build and a real
+headless-browser edit/error/recovery loop. The
+complete example's source has no imports from a consuming application.
+See [compatibility](docs/compatibility.md) and [contribution guidance](CONTRIBUTING.md)
+for the bounded support contract and release gates.
+
+See [maintenance](docs/maintenance.md) for the executable compatibility register,
+CI, packed consumer updates, development cleanup, device capture and
+release preparation. The package is released under the [MIT License](LICENSE).
+
+Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
 
 <!-- compatibility:start -->
 
@@ -148,194 +364,3 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 405 o
 
 Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->
-
-## Add Roku to your React Native app
-
-Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
-React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
-Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
-
-You need Node 24.18.1 or later and a Roku in
-[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
-root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
-
-```sh
-npx --yes react-native-roku@rn-0.88 add
-npm install
-npm run roku:doctor
-ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=your-password npm run roku:run
-```
-
-The example uses npm. For Yarn, pnpm or Bun, use your project's package manager
-for the install and scripts. Yarn projects need the `node-modules` linker.
-See [installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version)
-for the Expo templates and the renderer's React selection.
-
-`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
-`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
-installation to you. `npm run roku:build` writes the channel ZIP without a
-device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
-and open the URL it prints for a browser preview that reloads as you edit.
-
-What to expect when you port an app:
-
-- **Focus.** Something is always focused, the remote moves between focusable
-  controls such as `Pressable` and `TextInput`, and closing a screen returns
-  focus to the control that opened it. An app built for tvOS or Android TV
-  ports most easily.
-- **Fonts.** Roku has no system fonts, so list your font files in
-  `roku.config.json`.
-- **Text color.** New Roku setups draw black text on a light background. An
-  existing `roku.config.json` without `colorDefaults` keeps white unset text. Set
-  `"colorDefaults": "light"` to adopt the new default. An explicit text `color`
-  takes precedence.
-- **Native libraries.** The build names any library with Android or iOS code
-  that has no Roku version, and the file that imports it.
-- **Startup.** The Roku parses all of an app's JavaScript at launch, and
-  every module the entry imports runs before the first screen. Load the
-  screens a viewer does not see first with `React.lazy`
-  ([start fast in a large app](docs/getting-started.md#start-fast-in-a-large-app)).
-  With `"bundler": "metro"`, modules also load on first use (Metro's inline
-  requires); the build warns if your Metro configuration turns that off, as
-  Expo's default does.
-- **Iteration.** The browser preview reloads as you save; the Roku itself needs
-  a build and sideload.
-
-[Getting started](docs/getting-started.md#add-roku-to-an-existing-app) covers
-entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
-or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
-
-The default Direct engine applies committed React changes to SceneGraph. The
-Planned engine creates a separate operation list before applying it. To use
-Planned for a build,
-set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
-The environment setting takes precedence. The planned engine is deprecated
-and remains available as a rollback in 0.88. The next release removes it. Existing
-`RNR_EXPERIMENTS=direct-commit` settings can be removed.
-
-## Start a new Roku app
-
-Install pnpm 11.23.0 before setting up the starter.
-
-```sh
-npx --yes react-native-roku@rn-0.88 init my-roku-app
-cd my-roku-app
-pnpm install
-pnpm run doctor
-pnpm dev
-```
-
-The starter shows a counter and font samples. Edit `src/App.tsx` and watch the
-browser preview. To try the virtualized catalog with a remote, set `entry` in
-`roku.config.json` to `src/Catalog.tsx`. `pnpm build` creates
-`dist/roku-app.zip`. `pnpm run device` (with `ROKU_HOST` and
-`ROKU_DEV_PASSWORD` set) builds, sideloads and launches it. See the
-[device setup and sideload guide](docs/getting-started.md).
-
-## Libraries
-
-Many JavaScript-only libraries work unchanged. A library with native code calls Java
-or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
-of that, so it works only through an adapter: a Roku version of its JavaScript
-API built on Roku's own nodes, which the build substitutes so your imports stay
-the same. Adapters exist for React Navigation (with `react-native-screens` and
-`react-native-gesture-handler`), `react-native-video`,
-`@react-native-community/netinfo`, `react-native-linear-gradient`,
-`react-native-fast-image`, `@react-native-async-storage/async-storage`,
-`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`,
-`react-native-device-info`, `react-native-localize`, `react-native-config` and
-several Expo modules; the [registry](compatibility/registry.json) lists each
-export. Options Roku cannot support fail with an error that says so.
-
-For any other native library, give Roku its own version in a `.roku.tsx` file
-next to the importing file, or point the package at a file of yours with
-`"modules"` in `roku.config.json`. Capabilities Roku does not have, such as a
-camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
-(Skia), cannot be adapted. [More on libraries](docs/getting-started.md#libraries-with-android-or-ios-code).
-
-## What has been tested
-
-The [compatibility matrix](docs/compatibility.md) lists supported React Native
-APIs and platform differences. All 14 open-source test apps and the three
-starters ran on both a Roku Ultra and a Roku Streaming Stick for 0.88.1.
-The team installed the 14 apps for that release with npm's
-`--legacy-peer-deps` flag. The Expo SDK 58 starter uses
-React Native 0.88.1 and exercised Expo Router, as did TomoTV. In a separate host sweep of five other public
-TV apps, all five installed, two built, and one started. Other device testing on
-a Roku Ultra 4850X with Roku OS 16 covers focus and navigation, images, settings storage,
-text, and Back and exit, including an hour-long, 14,400-input navigation soak
-with flat memory, HLS and MP4 video, a React Navigation stack, and typing
-through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
-the device, among them AsyncStorage, secure storage, safe-area insets,
-FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
-gradient drawing. Twenty-six modules have a device record from 1.0.0-rc.5,
-an earlier version of this package. Audio
-playback and most of Reanimated have only host tests. Roku Express models,
-hours of video playback and spoken screen-reader output are not yet tested.
-[Device evidence](docs/compatibility.md#device-evidence) lists what ran and what
-did not.
-
-## Existing build pipelines
-
-An app with its own build can keep it: `rokuPlugin` from
-`react-native-roku/build/esbuild` resolves imports for Roku,
-`react-native-roku/metro` supplies `withRoku` for a Metro configuration,
-`createRokuSdkConfiguration` from `react-native-roku/build/project` configures
-the Roku SDK build, and `createRokuHost` from `react-native-roku/sdk-host` owns
-the native host. React code can extend `react-native-roku/tsconfig`. See
-[existing build pipelines and Metro](docs/getting-started.md#existing-build-pipelines-and-metro).
-
-## Fast focus moves
-
-A card's highlight reaches the screen in the first update after a remote key
-without any code from you, when its `Pressable` style function changes only
-`backgroundColor`, `opacity` and a `scale` transform between focused and
-resting. Development builds print a one-line hint naming the property when a
-card does not qualify. The React Compiler runs on your source by default, so
-components need no hand-written `memo` or `useCallback`. To move a title with
-focus too, pass its text:
-
-```tsx
-<Pressable
-  tvFocusPresentation={{ label: { nativeID: "selection", text: title(index) } }}
-  onFocus={() => setActive(index)}
-  style={({ focused }) => ({ backgroundColor: focused ? "#3456c0" : "#303040" })}
-/>
-```
-
-On a Roku Ultra a 24-card shelf's moves completed in 7.1 ms for one-line
-titles and 9.0 ms for wrapping titles (Solid on the same screen: 8.7 and
-16.2 ms), 18 to 23 ms sooner than the same shelf without the title. [Conditions, fallbacks, how to check it
-and the measurements](docs/tv-focus-performance.md).
-
-## Develop the package itself
-
-This section is for contributors working in the
-[package repository](https://github.com/react-native-roku/react-native-roku). The
-commands below exist only in that checkout; they are not in your app or in the
-installed package. To build an app, use the commands in
-[getting started](docs/getting-started.md).
-
-In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
-
-```sh
-pnpm setup:repo
-pnpm check:fast
-pnpm check
-```
-
-`pnpm check` runs both TypeScript boundaries, runtime/build tests, package hygiene,
-and an independent consumer installed from the actual tarball. The consumer runs
-outside this repository and imports only public exports.
-
-`pnpm check` includes both packed consumers, the official SDK build and a real
-headless-browser edit/error/recovery loop. The
-complete example's source has no imports from a consuming application.
-See [compatibility](docs/compatibility.md) and [contribution guidance](CONTRIBUTING.md)
-for the bounded support contract and release gates.
-
-See [maintenance](docs/maintenance.md) for the executable compatibility register,
-CI, packed consumer updates, development cleanup, device capture and
-release preparation. The package is released under the [MIT License](LICENSE).
-
-Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.

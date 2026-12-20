@@ -316,3 +316,16 @@ test("the CLI prints the report, JSON and the strict exit codes, and rejects bad
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("next steps follow the APIs actually scanned", (t) => {
+  const root = app({
+    "App.tsx":
+      'import { FlatList, Modal, unstable_createVirtualCollectionView } from "react-native";',
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const text = renderAudit(auditApp({ root }));
+  assert.match(text, /Replace unsupported calls/);
+  assert.match(text, /Scroll past the first window/);
+  assert.match(text, /Dismiss dialogs/);
+  assert.doesNotMatch(text, /device keyboard/);
+});

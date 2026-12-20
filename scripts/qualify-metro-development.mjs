@@ -85,6 +85,7 @@ try {
       "init",
       consumer,
       "--bundler=metro",
+      "--template=counter",
       `--package=file:${resolve(directory, "selected-platform.tgz")}`,
     ],
     directory,

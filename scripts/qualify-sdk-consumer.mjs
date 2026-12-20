@@ -49,6 +49,7 @@ run(
     resolve(unpacked, "package/bin/react-native-roku.mjs"),
     "init",
     consumer,
+    "--template=counter",
     `--package=file:${archive}`,
   ],
   temporary,

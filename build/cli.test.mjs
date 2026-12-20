@@ -39,17 +39,21 @@ test("Metro initialization selects its optional cohort and rejects invalid flags
       "init",
       app,
       "--bundler=metro",
+      "--template=counter",
       "--package=file:/tmp/platform.tgz",
     ]);
     const manifest = JSON.parse(readFileSync(resolve(app, "package.json")));
     for (const [name, version] of Object.entries(toolchain.optionalPackages.metro))
       assert.equal(manifest.devDependencies[name], version);
     assert.equal(JSON.parse(readFileSync(resolve(app, "roku.config.json"))).bundler, "metro");
+    assert.equal(JSON.parse(readFileSync(resolve(app, "roku.config.json"))).entry, "src/App.tsx");
     assert.match(
       readFileSync(resolve(app, "babel.config.cjs"), "utf8"),
       /@react-native\/babel-preset/,
     );
     for (const flags of [
+      ["--template=unknown"],
+      ["--template=counter", "--template=catalog"],
       ["--bundler=unknown"],
       ["--bundler=metro", "--bundler=esbuild"],
       ["--package=1", "--package=2"],
@@ -99,7 +103,12 @@ test("project initialization keeps existing files intact and creates an app with
   assert.equal(manifest.dependencies["react-native-roku"], "file:/tmp/platform.tgz");
   assert.equal(manifest.name, "new-app");
   assert.equal(manifest.scripts.device, "react-native-roku run");
-  assert.ok(existsSync(resolve(target, "src/App.tsx")));
+  assert.equal(
+    JSON.parse(readFileSync(resolve(target, "roku.config.json"))).entry,
+    "src/Catalog.tsx",
+  );
+  for (const name of ["Catalog", "Stream", "Settings", "App"])
+    assert.ok(existsSync(resolve(target, "src/" + name + ".tsx")));
   assert.ok(!existsSync(resolve(target, "node_modules")));
   assert.ok(!existsSync(resolve(target, "package.template.json")));
   assert.doesNotMatch(

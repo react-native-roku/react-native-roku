@@ -1,7 +1,9 @@
 # Hello Roku
 
 A small [react-native-roku](https://github.com/react-native-roku/react-native-roku)
-app: a normal React component in `src/App.tsx`, configured by `roku.config.json`.
+app. Open the file named by `entry` in `roku.config.json`. The default screen is
+`src/Catalog.tsx`. Try `src/App.tsx` for a counter, `src/Settings.tsx` for a profile
+form or `src/Stream.tsx` for a [video example](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md).
 It needs Node 24.18.1 and pnpm 11.23.0 (see `.node-version` and `package.json`).
 
 ## Scripts
@@ -40,7 +42,7 @@ Write `pnpm run doctor` with `run`, so pnpm runs this package script rather than
    only from the environment.) A Roku has one sideload slot, so this replaces any
    channel you sideloaded before. Add `--reboot` to restart the device first and
    `--logs` to keep printing its console.
-3. Press Select on the counter; it should increment once.
+3. In the catalog, press Right to skip card 2. Select a route and press Back.
 
 To sideload by hand instead, run `pnpm build`, open the installer's local URL, sign in
 as `rokudev` and upload `dist/roku-app.zip`.

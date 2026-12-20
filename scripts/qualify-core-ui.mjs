@@ -282,7 +282,13 @@ async function startParityServers(archiveOption) {
   const app = join(work, "roku-app");
   run(
     process.execPath,
-    [join(unpacked, "package/bin/react-native-roku.mjs"), "init", app, `--package=file:${archive}`],
+    [
+      join(unpacked, "package/bin/react-native-roku.mjs"),
+      "init",
+      app,
+      "--template=counter",
+      `--package=file:${archive}`,
+    ],
     work,
   );
   run("pnpm", ["install", "--prefer-offline", "--ignore-scripts"], app);

@@ -43,7 +43,7 @@ mkdirSync(output, { mode: 0o700 });
 const save = (name, data) =>
   writeFileSync(
     join(output, name),
-    typeof data === "string" ? data : JSON.stringify(data, null, 2) + "\n",
+    typeof data === "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data, null, 2) + "\n",
     {
       flag: "wx",
     },
@@ -106,9 +106,13 @@ const firstCard = "catalog-card-0";
 let selection;
 async function step(key, expectedId, extra = () => true) {
   if (interrupted) throw Error(`Catalog replay stopped on ${interrupted}`);
-  const start = performance.now();
   const previous = selection?.focused[0]?.name;
   phase = `${rows.length + 1} ${key} ${previous} to ${expectedId}`;
+  if (previous) {
+    const current = await client.query("app-ui");
+    assert.ok(focused(state(current), previous), "Focus changed before " + key);
+  }
+  const start = performance.now();
   await client.keypress(key);
   const ackMs = performance.now() - start;
   const position = cardID(expectedId) ? Number(expectedId.split("-").at(-1)) + 1 : undefined;
@@ -130,14 +134,26 @@ async function step(key, expectedId, extra = () => true) {
     scenePosition: [selection.focused[0].x, selection.focused[0].y],
   });
 }
-function capture(name) {
+async function capture(name) {
   save(name + ".xml", selection.xml);
   captures.push(name);
+  if (
+    process.env.ROKU_CATALOG_SCREENSHOTS === "1" &&
+    ["initial", "scrolled", "detail", "modal", "restored"].includes(name)
+  ) {
+    // Verify the same native focus on either side of each still.
+    const target = selection.focused[0].name;
+    await wait(350);
+    await observe((sample) => focused(sample, target));
+    const { data, format } = await client.screenshot(process.env.ROKU_DEV_PASSWORD);
+    await observe((sample) => focused(sample, target));
+    save(name + "." + format, data);
+  }
 }
 async function checkpoint(round, afterIdle = false) {
   phase = `checkpoint after ${round} rounds`;
   const stem = `round-${round}${afterIdle ? "-idle" : ""}`;
-  capture(stem);
+  await capture(stem);
   const block = rows.slice(checkpoints.at(-1)?.inputs ?? 0);
   const sample = {
     completedRounds: round,
@@ -186,7 +202,7 @@ async function setup() {
   selection = await observe((sample) => focused(sample, firstCard), 45000);
   initialTreeMs = performance.now() - startup;
   assert.ok(selection.mountedCards > 0 && selection.mountedCards < 72);
-  capture("initial");
+  await capture("initial");
 }
 async function resourceJourney(mode) {
   switch (mode) {
@@ -253,7 +269,7 @@ async function journey(index) {
           focused(sample, "catalog-card-15") &&
           sample.position === "16 of 72",
       );
-      capture(`round-${index + 1}-focus-retained`);
+      await capture(`round-${index + 1}-focus-retained`);
       focusRetentionChecks.push(index + 1);
     }
   }
@@ -271,11 +287,11 @@ async function journey(index) {
   const before = selection.focused[0];
   assert.ok(before.bounds, "Missing native geometry for selected card");
   assert.match(selection.position, /^32 of 72$/);
-  if (index === 0) capture("scrolled");
+  if (index === 0) await capture("scrolled");
   await step("Select", "catalog-info", (sample) => sample.details === "Mountain route 32");
-  if (index === 0) capture("detail");
+  if (index === 0) await capture("detail");
   await step("Select", "catalog-modal-close", (sample) => sample.modal === "Route 32");
-  if (index === 0) capture("modal");
+  if (index === 0) await capture("modal");
   await step("Back", "catalog-info", (sample) => sample.modal === null);
   await step("Back", target, (sample) => {
     const restored = sample.focused[0];
@@ -286,7 +302,7 @@ async function journey(index) {
     before.bounds,
     "Restored card has different native bounds",
   );
-  if (index === 0) capture("restored");
+  if (index === 0) await capture("restored");
   for (const card of [...deep.slice(0, -1).reverse(), 3]) await step("Up", `catalog-card-${card}`);
   await step("Left", "catalog-card-2");
   await step("Left", firstCard);
@@ -296,7 +312,7 @@ async function journey(index) {
       (sample) => focused(sample, firstCard) && !hasCard(sample, 31),
       10000,
     );
-    capture(`round-${index + 1}-preferred-target-retired`);
+    await capture(`round-${index + 1}-preferred-target-retired`);
   }
 }
 

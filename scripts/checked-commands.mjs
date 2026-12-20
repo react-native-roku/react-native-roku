@@ -67,6 +67,7 @@ if (group === "tests") {
     "scripts/north-star-metric.test.mjs",
     "scripts/hostJourney.test.mjs",
     "scripts/timedRaster.test.mjs",
+    "benchmarks/consumers/settingsRaster.test.mjs",
     "scripts/perf-counters.test.mjs",
   ]);
 } else if (group === "coverage") {

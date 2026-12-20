@@ -22,7 +22,17 @@ pnpm dev
 ```
 
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
-terminal running while you edit the app.
+terminal running while you edit the app. Use the `entry` in `roku.config.json`
+to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
+0.88.1 or 0.88.2-rc.2. New projects generated from the development branch
+start there. See [examples](examples.md) for other entry points.
+
+The SDK development tools can report transitive deprecation warnings during
+installation. The published starter can report ESLint 9, glob and uuid.
+Check the exit status, then run `pnpm run doctor`. For a dependency review,
+run `pnpm why eslint glob uuid` and `pnpm audit`. Keep SDK versions coordinated.
+Report install failures with the package version, operating system, Node
+and package manager versions and the first error, with credentials removed.
 
 ### Test a specific archive
 
@@ -54,7 +64,7 @@ pnpm build
 The generator refuses an existing destination. It does not install dependencies,
 commit, publish or deploy. The CLI's `--package` option selects the renderer
 dependency for `init` and `add`. The generated `src/App.tsx` shows a counter and
-font samples. A minimal replacement for that file is:
+font samples. Set `entry` to that file to try this minimal component.
 
 ```tsx
 import { View, Text } from "react-native";
@@ -666,10 +676,10 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    retrying; restart the device with `--reboot` or Settings > System > Power >
    System restart.
 
-3. After launch, check your app's first screen and remote controls. In an
-   `init` app, press Select on the counter and confirm that it increments once.
-   For a navigation example with images and virtualized rows, set `entry` to
-   `src/Catalog.tsx` in the generated app and run again.
+3. After launch, check your app's first screen and remote controls. In the
+   catalog, press Right to skip the disabled second card. Open a route and
+   press Back to verify that focus returns. In the counter example, Select
+   should increment the count once.
 4. To sideload by hand instead, open the installer's local URL and sign in as
    `rokudev`. Save the ZIP of any development channel you need to restore, then
    upload `dist/roku-app.zip` and choose ZIP for a checksum-comparable
