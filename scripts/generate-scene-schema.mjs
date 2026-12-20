@@ -9,7 +9,7 @@
 //   node scripts/generate-scene-schema.mjs --check   # fail if it is stale
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 
 const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "src/testing/sceneGraphSchema.generated.ts");

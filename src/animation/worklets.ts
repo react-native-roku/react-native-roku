@@ -201,3 +201,5 @@ export function createSynchronizable<T>(initial: T): Synchronizable<T> {
     unlock: () => undefined,
   };
 }
+
+export * from "../compatibility/worklets";

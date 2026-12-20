@@ -5,6 +5,7 @@ import type { SystemLabelSize } from "../layout/textLayout";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
+import { createDirectRoot } from "./root";
 
 const text = {
   prepare() {},
@@ -392,5 +393,106 @@ it("applies a resolved system font fit only after its screen is visible", async 
     expect(measureSystemLabels).toHaveBeenCalledTimes(1);
   } finally {
     root.unmount();
+  }
+});
+
+it.each([
+  { earlyReveal: false, collection: true },
+  { earlyReveal: true, collection: true },
+  { earlyReveal: true, collection: false },
+])(
+  "prepares a fixed screen and restores child order (early reveal: $earlyReveal, collection: $collection)",
+  async ({ earlyReveal, collection }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const port = new RecordingSceneGraph();
+    const scene = new DirectScene(port, { viewport: box, text });
+    const root = createDirectReconciler(scene);
+    try {
+      root.render(screen(false, [item("original", "red")]));
+      const host = port.root.children[0];
+      const original = host.children[0];
+      const ids = ["original", ...Array.from({ length: 60 }, (_, i) => "queued-" + i)];
+      const revised = ids.map((id) => item(id, id === "original" ? "red" : "blue"));
+      root.render(screen(true, revised));
+      const logicalScreen = scene.root.children[0];
+      if (logicalScreen.kind !== "element") throw new Error("Expected a screen element");
+      if (collection) expect(scene.prepareCollectionUnderCover(logicalScreen)).toBe(false);
+      expect(host.fields.visible).toBe(false);
+      expect(host.children).toEqual([original]);
+
+      port.operations.length = 0;
+      await vi.advanceTimersByTimeAsync(16);
+      expect(host.fields.visible).toBe(false);
+      expect(
+        port.operations.filter(({ operation }) => operation === "create").length,
+      ).toBeLessThanOrEqual(24);
+      expect(host.children.length).toBeGreaterThan(1);
+      if (!earlyReveal) {
+        await vi.advanceTimersByTimeAsync(500);
+        expect(host.fields.visible).toBe(false);
+        expect(host.children.map((node) => node.fields.id)).toEqual(ids);
+      }
+      const firstPrepared = host.children[1];
+
+      port.operations.length = 0;
+      root.render(screen(false, revised));
+      expect(host.fields.visible).toBe(true);
+      expect(host.children[0]).toBe(original);
+      expect(host.children[1]).toBe(firstPrepared);
+      expect(port.operations.some(({ operation }) => operation === "create")).toBe(
+        earlyReveal && !collection,
+      );
+      const hasRemainder = earlyReveal && collection;
+      if (hasRemainder) {
+        expect(host.children.length).toBeLessThan(ids.length);
+        const visible = [item("original", "green"), ...revised.slice(1)];
+        root.render(screen(false, visible));
+        expect(original.fields.color).toBe("green");
+        expect(host.children.length).toBeLessThan(ids.length);
+      }
+      port.operations.length = 0;
+      await vi.advanceTimersByTimeAsync(16);
+      const nextCreates = port.operations.filter(({ operation }) => operation === "create").length;
+      expect(nextCreates).toBeLessThanOrEqual(24);
+      if (hasRemainder) expect(nextCreates).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(500);
+      if (!hasRemainder) expect(port.operations).toEqual([]);
+      expect(host.children.map((node) => node.fields.id)).toEqual(ids);
+      expect(host.children[0]).toBe(original);
+      expect(host.children[1]).toBe(firstPrepared);
+    } finally {
+      root.unmount();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("delivers a prepared child's public layout event once after reveal", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const port = new RecordingSceneGraph();
+  const root = createDirectRoot(port, { viewport: box, text });
+  const onLayout = vi.fn();
+  const queued = h("rectangle", {
+    key: "measured",
+    layout: { style: { width: 20, height: 10 }, onLayout },
+    fields: { id: "measured" },
+  });
+  const original = item("original", "red");
+  try {
+    root.render(screen(false, original));
+    await root.whenCommitted();
+    root.render(screen(true, [original, queued]));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(port.root.children[0].children[1]?.fields.id).toBe("measured");
+    expect(onLayout).not.toHaveBeenCalled();
+
+    root.render(screen(false, [original, queued]));
+    await root.whenCommitted();
+    expect(onLayout).toHaveBeenCalledExactlyOnceWith({
+      nativeEvent: { layout: { x: 0, y: 2, width: 20, height: 10 } },
+    });
+  } finally {
+    await root.unmount();
+    vi.useRealTimers();
   }
 });

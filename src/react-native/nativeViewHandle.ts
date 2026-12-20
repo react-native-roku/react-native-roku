@@ -67,6 +67,19 @@ export function aliasNativeViewHandle<T extends NativeViewHandle>(
   return handle;
 }
 
+/** The view an alias handle forwards to, following aliases of aliases; a plain handle is itself. */
+export function unaliasNativeViewHandle(handle: NativeViewHandle): NativeViewHandle | null {
+  let seen: Set<object> | undefined;
+  let current: NativeViewHandle | null = handle;
+  while (current && aliases.has(current)) {
+    seen ??= new Set<object>();
+    if (seen.has(current)) return null;
+    seen.add(current);
+    current = aliases.get(current)!();
+  }
+  return current;
+}
+
 /** Legacy numeric UIManager operations resolve the same live ref as findNodeHandle. */
 export function viewForNativeTag(tag: number): NativeViewHandle | undefined {
   const entry = boundTags.get(tag);

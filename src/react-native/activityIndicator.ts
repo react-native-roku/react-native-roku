@@ -1,6 +1,14 @@
 import { degraded } from "../host/degrade";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { createElement, useLayoutEffect, type Ref } from "react";
+import {
+  createElement,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
 import Animated, {
   Easing,
@@ -9,6 +17,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "../animation/reanimated";
+import { useNativeHost } from "./nativeHostContext";
 import { styleComponent } from "./styleInterop";
 export interface ActivityIndicatorProps extends NativeElementProps, NativeRemotePressHandlers {
   readonly ref?: Ref<NativeViewHandle>;
@@ -17,7 +26,75 @@ export interface ActivityIndicatorProps extends NativeElementProps, NativeRemote
   readonly color?: string;
   readonly size?: "small" | "large" | number;
 }
-/** Timed JS spinner with one owned animation; no decoder or native-thread progress claim. */
+
+const rotationDurationMs = 900;
+interface RotationProps {
+  readonly extent: number;
+  readonly animating: boolean;
+  readonly children?: ReactNode;
+}
+
+function SpinnerRotation({ extent, animating, children }: RotationProps) {
+  const phase = useSharedValue(0);
+  useLayoutEffect(() => {
+    if (animating)
+      phase.value = withRepeat(
+        withTiming(360, { duration: rotationDurationMs, easing: Easing.linear }),
+        -1,
+      );
+    else phase.value = 0;
+    return () => phase.cancel();
+  }, [animating, phase]);
+  // Only the rotating view subscribes to frame updates. The bars keep their
+  // React elements until the indicator's props change.
+  const rotation = useAnimatedStyle(() => ({
+    width: extent,
+    height: extent,
+    transform: [{ rotate: `${phase.value}deg` }],
+  }));
+  return createElement(Animated.View, { style: rotation }, children);
+}
+
+function NativeSpinnerRotation({ extent, children }: RotationProps) {
+  const host = useNativeHost();
+  const id = `rnrSpinner${useId().replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const view = useRef<NativeViewHandle | null>(null);
+  const [fallback, setFallback] = useState(false);
+  useLayoutEffect(() => {
+    let mounted = true;
+    let stop: (() => void) | undefined;
+    const useTimedRotation = () => {
+      if (!mounted) return;
+      degraded(
+        "C03_SPINNER_ANIMATION",
+        "The SceneGraph spinner could not start; using timed rotation.",
+      );
+      setFallback(true);
+    };
+    // The first commit places the rotation target and its center point.
+    void host.whenCommitted().then(() => {
+      if (!mounted) return;
+      try {
+        if (view.current) stop = host.startSpinner?.(view.current, rotationDurationMs / 1000);
+      } catch {
+        useTimedRotation();
+        return;
+      }
+      if (!stop) useTimedRotation();
+    }, useTimedRotation);
+    return () => {
+      mounted = false;
+      stop?.();
+    };
+  }, [host, extent]);
+  if (fallback) return createElement(SpinnerRotation, { extent, animating: true }, children);
+  return createElement(
+    View,
+    { ref: view, nativeID: id, style: { width: extent, height: extent } },
+    children,
+  );
+}
+
 export function ActivityIndicator({
   animating = true,
   hidesWhenStopped = true,
@@ -26,6 +103,7 @@ export function ActivityIndicator({
   style,
   ...props
 }: ActivityIndicatorProps) {
+  const host = useNativeHost();
   const requested = typeof size === "number" ? size : size === "large" ? 36 : 20;
   // React Native draws any size it is given. Roku's spinner is a rotated View
   // within (0, 512], so a size outside that is kept inside it.
@@ -35,18 +113,6 @@ export function ActivityIndicator({
       "C03_SPINNER_SIZE",
       `ActivityIndicator size ${String(requested)} is outside (0, 512]; the spinner is drawn at ${extent}.`,
     );
-  const phase = useSharedValue(0);
-  useLayoutEffect(() => {
-    if (animating)
-      phase.value = withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1);
-    else phase.value = 0;
-    return () => phase.cancel();
-  }, [animating, phase]);
-  const rotation = useAnimatedStyle(() => ({
-    width: extent,
-    height: extent,
-    transform: [{ rotate: `${phase.value}deg` }],
-  }));
   return createElement(
     styleComponent(View),
     {
@@ -55,8 +121,8 @@ export function ActivityIndicator({
     },
     animating || !hidesWhenStopped
       ? createElement(
-          Animated.View,
-          { style: rotation },
+          animating && host.startSpinner ? NativeSpinnerRotation : SpinnerRotation,
+          { extent, animating },
           ...Array.from({ length: 12 }, (_, index) => {
             const angle = (index * Math.PI) / 6,
               radius = extent * 0.34;

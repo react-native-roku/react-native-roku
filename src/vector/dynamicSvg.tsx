@@ -1,5 +1,6 @@
 import { createElement, useMemo, useState, type ReactNode } from "react";
 import { Text, type useElement } from "../react-native/primitives";
+import { useNativeHost } from "../react-native/nativeHostContext";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BitmapLayer } from "../graphics/BitmapLayer";
@@ -40,6 +41,9 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
       ...attributes,
       opacity: number(inherited.opacity, 1) * number(attributes.opacity, 1),
     };
+    if (props.color === "currentColor") props.color = inherited.color;
+    const paintColor = (value: unknown) =>
+      String(value === "currentColor" ? (props.color ?? "black") : value);
     if (tag === "g") {
       const parent = { ...props };
       delete parent.children;
@@ -48,7 +52,13 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
     if (tag === "text") {
       if (typeof attributes.children !== "string" && typeof attributes.children !== "number")
         return skipped(tag, "text with anything but a plain string is not drawn", "C09_SVG_TEXT");
-      return [{ kind: "text", props, text: String(attributes.children) }];
+      return [
+        {
+          kind: "text",
+          props: { ...props, fill: paintColor(props.fill ?? "black") },
+          text: String(attributes.children),
+        },
+      ];
     }
     let paths: Point[][];
     if (tag === "path") {
@@ -105,8 +115,8 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
         kind: "paint",
         paint: {
           paths,
-          fill: String(props.fill ?? "black"),
-          stroke: props.stroke === undefined ? undefined : String(props.stroke),
+          fill: paintColor(props.fill ?? "black"),
+          stroke: props.stroke === undefined ? undefined : paintColor(props.stroke),
           strokeWidth: number(props.strokeWidth, 1),
           strokeLinecap: props.strokeLinecap === "butt" ? "butt" : undefined,
           opacity: number(props.opacity, 1),
@@ -118,12 +128,23 @@ function drawings(nodes: readonly Shape[], inherited: Attributes = {}): Draw[] {
   });
 }
 
-function Bitmap({ commands, box }: { commands: readonly VectorPaint[]; box: readonly number[] }) {
-  const width = Math.ceil(box[2]),
-    height = Math.ceil(box[3]);
+function Bitmap({
+  commands,
+  box,
+  scale,
+}: {
+  commands: readonly VectorPaint[];
+  box: readonly number[];
+  scale: number;
+}) {
+  const width = Math.ceil(box[2] * scale),
+    height = Math.ceil(box[3] * scale);
   const shifted = commands.map((command) => ({
     ...command,
-    paths: command.paths.map((path) => path.map(([x, y]) => [x - box[0], y - box[1]] as Point)),
+    strokeWidth: (command.strokeWidth ?? 1) * scale,
+    paths: command.paths.map((path) =>
+      path.map(([x, y]) => [(x - box[0]) * scale, (y - box[1]) * scale] as Point),
+    ),
   }));
   return createElement(BitmapLayer, {
     identity: JSON.stringify(shifted),
@@ -185,14 +206,17 @@ export function DynamicSvg({
   box: readonly number[];
 }) {
   const [size, setSize] = useState<{ width: number; height: number }>();
+  const density = useNativeHost().uiResolution?.pixelScale;
+  const color = props.color ?? element.style.color;
   const commands = useMemo(
     () =>
       drawings(children, {
+        color,
         fill: props.fill ?? "black",
         stroke: props.stroke,
         strokeWidth: props.strokeWidth,
       }),
-    [children, props.fill, props.stroke, props.strokeWidth],
+    [children, color, props.fill, props.stroke, props.strokeWidth],
   );
   const layers: Array<readonly VectorPaint[] | Extract<Draw, { kind: "text" }>> = [];
   for (const command of commands) {
@@ -204,11 +228,16 @@ export function DynamicSvg({
     }
   }
   const scale = size ? Math.min(size.width / box[2], size.height / box[3]) : 0;
+  // The viewBox defines coordinates. Rasterize at the size the laid-out SVG
+  // occupies on the physical screen, up to the original bitmap resolution.
+  const bitmapScale = Math.min(1, scale * (density ? Math.max(...density) : 1));
   const left = size ? (size.width - box[2] * scale) / 2 - box[0] * scale : 0,
     top = size ? (size.height - box[3] * scale) / 2 - box[1] * scale : 0;
   const items: ReactNode[] = layers.map((layer, index) =>
     Array.isArray(layer)
-      ? createElement(Bitmap, { key: index, commands: layer, box })
+      ? bitmapScale > 0
+        ? createElement(Bitmap, { key: index, commands: layer, box, scale: bitmapScale })
+        : null
       : size
         ? createElement(SvgLabel, {
             key: index,

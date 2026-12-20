@@ -34,6 +34,47 @@ export const Defs = shape("defs"),
   Use = shape("use"),
   Symbol = shape("symbol"),
   Image = shape("image");
+export function warnSvgFilter(): void {
+  degraded(
+    "C09_SVG_FILTER",
+    "SVG filters are unsupported on Roku; artwork is drawn without the filter.",
+  );
+}
+
+function ignoreFilter(_props: ShapeProps): null {
+  warnSvgFilter();
+  return null;
+}
+
+export {
+  ignoreFilter as FeBlend,
+  ignoreFilter as FeColorMatrix,
+  ignoreFilter as FeComponentTransfer,
+  ignoreFilter as FeComposite,
+  ignoreFilter as FeConvolveMatrix,
+  ignoreFilter as FeDiffuseLighting,
+  ignoreFilter as FeDisplacementMap,
+  ignoreFilter as FeDistantLight,
+  ignoreFilter as FeDropShadow,
+  ignoreFilter as FeFlood,
+  ignoreFilter as FeFuncA,
+  ignoreFilter as FeFuncB,
+  ignoreFilter as FeFuncG,
+  ignoreFilter as FeFuncR,
+  ignoreFilter as FeGaussianBlur,
+  ignoreFilter as FeImage,
+  ignoreFilter as FeMerge,
+  ignoreFilter as FeMergeNode,
+  ignoreFilter as FeMorphology,
+  ignoreFilter as FeOffset,
+  ignoreFilter as FePointLight,
+  ignoreFilter as FeSpecularLighting,
+  ignoreFilter as FeSpotLight,
+  ignoreFilter as FeTile,
+  ignoreFilter as FeTurbulence,
+  ignoreFilter as Filter,
+};
+
 export function shapes(children: ReactNode): Shape[] {
   return Children.toArray(children).flatMap((child) => {
     if (!isValidElement<ShapeProps>(child)) {
@@ -45,6 +86,10 @@ export function shapes(children: ReactNode): Shape[] {
       return [];
     }
     if (child.type === Fragment) return shapes(child.props.children);
+    if (child.type === ignoreFilter) {
+      warnSvgFilter();
+      return [];
+    }
     const tag = (child.type as { svgTag?: string }).svgTag;
     if (!tag) {
       degraded(
@@ -54,7 +99,20 @@ export function shapes(children: ReactNode): Shape[] {
       );
       return [];
     }
-    return [[tag, child.props] as const];
+    if (tag === "defs") {
+      const definitions = Children.toArray(child.props.children);
+      const retained = definitions.filter(
+        (definition) => !isValidElement(definition) || definition.type !== ignoreFilter,
+      );
+      if (retained.length !== definitions.length) {
+        warnSvgFilter();
+        return retained.length ? [[tag, { ...child.props, children: retained }] as const] : [];
+      }
+    }
+    if (!child.props.filter) return [[tag, child.props] as const];
+    const { filter: _filter, ...unfiltered } = child.props;
+    warnSvgFilter();
+    return [[tag, unfiltered] as const];
   });
 }
 export interface SvgProps extends NativeElementProps {
@@ -66,6 +124,7 @@ export interface SvgProps extends NativeElementProps {
   readonly color?: string;
   readonly strokeWidth?: number | string;
   readonly opacity?: number;
+  readonly filter?: string;
   readonly strokeLinecap?: string;
   readonly strokeLinejoin?: string;
 }

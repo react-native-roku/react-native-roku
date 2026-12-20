@@ -97,11 +97,9 @@ function libraries(data) {
   return Object.entries(data.registry.modules)
     .filter(([name]) => name !== "react-native")
     .map(([name, module]) => {
-      const counts = { supported: 0, partial: 0, unsupported: 0, unclassified: 0 };
+      const counts = { supported: 0, partial: 0, "no-op": 0, unsupported: 0, unclassified: 0 };
       for (const api of Object.values(module.exports))
-        counts[
-          ["supported", "partial", "unsupported"].includes(api.status) ? api.status : "unclassified"
-        ]++;
+        counts[Object.hasOwn(counts, api.status) ? api.status : "unclassified"]++;
       const status = overallStatus(counts);
       const record = module.device?.record;
       return { name, module, counts, status, record, release: module.device?.release };
@@ -144,6 +142,8 @@ export function renderStatusLine(data) {
   const { exports } = counts;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
   const working = libs.filter((lib) => lib.status.startsWith("works")).length;
+  const partlyAvailable = libs.filter((lib) => lib.status === "partly unavailable").length;
+  const unavailable = libs.filter((lib) => lib.status === "unavailable").length;
   const { passed, total, devices } = data.apps;
   const apps = REPOSITORY + "compatibility/north-star/README.md";
   const appPasses =
@@ -155,7 +155,10 @@ export function renderStatusLine(data) {
     `${exports.supported + exports.partial} of ${exports.total} core React Native APIs work, most with limits; ` +
     `${exports["no-op"]} are accepted and do nothing, and ${exports.unsupported} throw a clear error` +
     `${exports.unclassified ? ` (${exports.unclassified} not reviewed yet)` : ""}. ` +
-    `${working} of ${libs.length} covered libraries work, most with limits. ${verified} of the ${libs.length} have been checked on a ` +
+    `All ${libs.length} covered libraries import and build. ${working} ${working === 1 ? "works" : "work"}, most with limits; ` +
+    `${partlyAvailable} ${partlyAvailable === 1 ? "works" : "work"} except for APIs that throw a clear error when used; ` +
+    `${unavailable} ${unavailable === 1 ? "is" : "are"} unavailable. ` +
+    `${verified} of the ${libs.length} have been checked on a ` +
     `${roku ? roku.short : "Roku"}, the others only in host tests. ${link("See what works", "#what-works-on-a-roku")}.`
   );
 }
@@ -351,12 +354,7 @@ export function renderMatrix(data) {
   for (const lib of libs) {
     const { module } = lib;
     lines.push(`### \`${lib.name}\` ${module.version}`, "");
-    lines.push(
-      `- Status: **${lib.status}** (${["supported", "partial", "unsupported"]
-        .filter((status) => lib.counts[status])
-        .map((status) => `${lib.counts[status]} ${status}`)
-        .join(", ")})`,
-    );
+    lines.push(`- Status: **${lib.status}** (${apiCounts(lib.counts)})`);
     lines.push(
       lib.record
         ? `- On a Roku: verified${roku ? ` on a ${roku.name}, Roku OS ${roku.firmware}` : ""}, release ${lib.release}, ${link("device record", "../" + lib.record)}`
@@ -372,13 +370,15 @@ export function renderMatrix(data) {
       );
     const apis = Object.entries(module.exports).sort(([a], [b]) => compare(a, b));
     const named = (status) => apis.filter(([, api]) => api.status === status);
-    for (const status of ["supported", "partial"]) {
+    for (const [status, label] of [
+      ["supported", "Supported"],
+      ["partial", "Partial"],
+      ["no-op", "No-op"],
+    ]) {
       const found = named(status);
       const plain = found.filter(([, api]) => !api.limitations);
       if (found.length)
-        lines.push(
-          `- ${status === "supported" ? "Supported" : "Partial"} APIs (${found.length}): ${list(found.map(([name]) => name))}`,
-        );
+        lines.push(`- ${label} APIs (${found.length}): ${list(found.map(([name]) => name))}`);
       for (const [name, api] of found.filter(
         ([, api]) => api.limitations && plain.length !== found.length,
       ))

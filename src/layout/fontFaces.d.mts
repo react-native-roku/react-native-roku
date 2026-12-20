@@ -7,6 +7,7 @@ export type FontFamilyGroups = Readonly<
     }
   >
 >;
+export declare function bundledFontFamily(uri: string): string;
 export declare function prepareFontFamilies(
   assets: Readonly<Record<string, string>>,
   families?: FontFamilyGroups,

@@ -57,7 +57,13 @@ import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphi
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
-import type { FocusScrollSource, NativeViewLayout } from "./nativeLayout";
+import type { ImageProps } from "./image";
+import {
+  layoutOnlyCollectionCell,
+  nativeImage,
+  type FocusScrollSource,
+  type NativeViewLayout,
+} from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 import {
   registerAutomaticPresentation,
@@ -406,8 +412,7 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
   return result;
 }
 
-// Every View retains its native group. The upstream collapse hint never removes
-// ref/measurement identity in this renderer, including collapsable={false}.
+// Keep the native group for Views with observable identity or styling.
 type ViewProps = NativeElementProps &
   NativeRemotePressHandlers & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
@@ -427,6 +432,53 @@ export const ScrollViewLayer = forwardRef<
   RNR_DIRECT: if (
     typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
     __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    layoutOnlyCollectionCell in element.style
+  )
+    return createElement(
+      "group",
+      { fields: element.fields, layout: { ...element.layout, layoutOnlyCell: true } },
+      props.children,
+    );
+  let layoutOnlyRoundedClip = false;
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    ref == null &&
+    props.collapsable !== false &&
+    (overflow === "hidden" || typeof element.style.padding === "number") &&
+    Object.hasOwn(props, "style") &&
+    Object.hasOwn(props, "children") &&
+    Object.keys(props).length === (Object.hasOwn(props, "collapsable") ? 3 : 2)
+  ) {
+    const style = element.style;
+    if (
+      typeof style.padding === "number" &&
+      Number.isFinite(style.padding) &&
+      style.padding >= 0 &&
+      Object.keys(style).length === 1 &&
+      isValidElement(props.children) &&
+      props.children.type === Text
+    )
+      return createElement(
+        "group",
+        { fields: element.fields, layout: { ...element.layout, layoutOnlyPadding: true } },
+        props.children,
+      );
+    if (
+      overflow === "hidden" &&
+      host.graphics?.effects &&
+      host.graphics.composedMasks &&
+      !style.transform &&
+      (style.opacity == null || style.opacity === 1) &&
+      hasRoundedCorners(style)
+    ) {
+      const { width, asymmetric } = roundedBorder(style);
+      layoutOnlyRoundedClip = width === 0 && !asymmetric;
+    }
+  }
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
     !observePress &&
     props.children == null &&
     !props.scrollTranslation &&
@@ -437,35 +489,89 @@ export const ScrollViewLayer = forwardRef<
   ) {
     const style = element.style;
     const { width: border, asymmetric } = roundedBorder(style);
-    if (!asymmetric)
-      return createElement("group", {
-        fields: element.fields,
+    if (!asymmetric) {
+      const fill = style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor);
+      const rectangle =
+        ref == null &&
+        props.collapsable !== false &&
+        !props.onLayout &&
+        !props.focusable &&
+        props.accessible !== true &&
+        element.layout.pointerEvents === "none" &&
+        !style.transform;
+      return createElement(rectangle ? "rectangle" : "group", {
+        fields: rectangle ? { ...element.fields, color: fill } : element.fields,
         layout: {
           ...element.layout,
           border,
+          ...(rectangle && { roundedSurfaceRect: true }),
           compactPaint: {
             kind: "surface",
             color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
-            fill: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+            fill,
           },
         },
       } satisfies SceneElementProps);
+    }
   }
   const nativeProps = {
     fields: element.fields,
     layout:
-      props.scrollTranslation || props.focusScroll
+      props.scrollTranslation || props.focusScroll || layoutOnlyRoundedClip
         ? {
             ...element.layout,
+            ...(layoutOnlyRoundedClip ? ({ layoutOnlyRoundedClip: true } as const) : {}),
             ...(props.scrollTranslation ? { scrollTranslation: props.scrollTranslation } : {}),
             ...(props.focusScroll ? { focusScroll: props.focusScroll } : {}),
           }
         : element.layout,
   };
-  const paint = background(element.style, host.graphics);
+  const style = element.style;
+  let omitTransparentPaint = false;
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    layoutOnlyRoundedClip &&
+    style.backgroundColor == null &&
+    typeof style.borderRadius === "number" &&
+    style.borderRadius > 0 &&
+    typeof style.width === "number" &&
+    typeof style.height === "number" &&
+    Number.isFinite(style.width) &&
+    Number.isFinite(style.height) &&
+    style.width > 0 &&
+    style.height > 0 &&
+    Object.hasOwn(style, "width") &&
+    Object.hasOwn(style, "height") &&
+    Object.hasOwn(style, "overflow") &&
+    Object.hasOwn(style, "borderRadius") &&
+    Object.keys(style).length === (Object.hasOwn(style, "marginLeft") ? 5 : 4) &&
+    isValidElement<ImageProps>(props.children) &&
+    typeof props.children.type === "object" &&
+    props.children.type !== null &&
+    nativeImage in props.children.type
+  ) {
+    const child = props.children.props;
+    const imageStyle = flattenStyle(child.style);
+    const source = child.source;
+    const uri =
+      typeof source === "string"
+        ? source
+        : source && typeof source === "object" && "uri" in source
+          ? source.uri
+          : undefined;
+    // The fixed-size picture already provides the View's physical bounds.
+    omitTransparentPaint =
+      typeof uri === "string" &&
+      uri.startsWith("pkg:/") &&
+      imageStyle?.width === style.width &&
+      imageStyle.height === style.height &&
+      Object.keys(imageStyle).length === 2;
+  }
+  const paint = omitTransparentPaint ? [] : background(style, host.graphics);
   const children =
-    clips && hasRoundedCorners(element.style)
-      ? createElement(SurfaceClip, { style: element.style }, props.children)
+    clips && hasRoundedCorners(style)
+      ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
   if (!observePress) return createElement("group", nativeProps, ...paint, children);
   // Preserve the existing React child list when the observer mounts or retires.
@@ -606,6 +712,16 @@ export function SurfaceClip({
         setReady((previous) => (previous === "unclipped" ? previous : 15));
       }
     };
+    const gateLayout = {
+      decoration: "background" as const,
+      paintWrapper: true,
+      maskReadiness: revealed.current || maskFailed || ready === 15,
+    };
+    RNR_DIRECT: if (
+      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+      __RNR_EXPERIMENT_DIRECT_COMMIT__
+    )
+      Object.assign(gateLayout, { layoutOnlyMaskGate: true });
     return createElement(
       "maskGroup",
       {
@@ -635,17 +751,7 @@ export function SurfaceClip({
           maskBitmapHeight: (value) => observe("height", value),
         },
       } satisfies SceneElementProps,
-      createElement(
-        "group",
-        {
-          layout: {
-            decoration: "background",
-            paintWrapper: true,
-            maskReadiness: revealed.current || maskFailed || ready === 15,
-          },
-        },
-        children,
-      ),
+      createElement("group", { layout: gateLayout }, children),
     );
   }
   if (!masks) {

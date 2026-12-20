@@ -288,11 +288,15 @@ it.each([
     expect(drawingOrder.at(-1)).toBe("front");
     const border = ring.children[0];
     const surface = avatar.children[0];
-    const photo = mask.children[0].children[0].children[0];
+    const content = process.env.RNR_TEST_ENGINE === "direct" ? mask : mask.children[0];
+    const photo = content.children[0].children[0];
+    expect(photo.type).toBe("poster");
     expect(photo.fields.uri).toBe(asset.uri);
     expect(surface.fields.color).toBe("0x0000FFFF");
     expect(border.fields.color).toBe("0x00000000");
-    expect(border.children[0].fields.borderColor).toBe("0xFFFFFFFF");
+    const ringEffect = border.fields.effect as RecordedSceneNode;
+    expect(f.scene.nodes.get(ringEffect.id)).toBe(ringEffect);
+    expect(ringEffect.fields.borderColor).toBe("0xFFFFFFFF");
     expect(f.box(photo)).toEqual(f.box(surface));
     const [x, y, w, h] = clip.fields.clippingRect as number[];
     expect([x, y]).toEqual([0, 0]);

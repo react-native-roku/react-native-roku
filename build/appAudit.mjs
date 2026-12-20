@@ -9,8 +9,9 @@
 // a name the ledger or registry does not list is "unclassified", and a spread
 // prop is reported as spread, not expanded.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { auditCompatibility, compatibility } from "./compatibility.mjs";
 import { packagedReactNativeMinor, packageRoot } from "./index.mjs";
 
@@ -130,15 +131,50 @@ function barrelExports(file, known) {
 }
 
 function resolveSpecifier(specifier, fromFile) {
-  const base = resolve(dirname(fromFile), specifier);
+  return resolveSourceFile(resolve(dirname(fromFile), specifier));
+}
+
+function resolveSourceFile(base) {
   for (const candidate of [
     base,
     ...EXTENSIONS.map((extension) => base + extension),
     ...EXTENSIONS.map((extension) => resolve(base, "index" + extension)),
   ])
-    if (SOURCE.test(candidate) && existsSync(candidate) && statSync(candidate).isFile())
-      return candidate;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
   return null;
+}
+
+/** Check aliases against files without loading the application's config as code. */
+function localAliasResolver() {
+  const configs = new Map();
+  const directories = new Map();
+  return (specifier, fromFile) => {
+    const directory = dirname(fromFile);
+    if (!directories.has(directory))
+      directories.set(directory, ts.findConfigFile(directory, ts.sys.fileExists));
+    const config = directories.get(directory);
+    if (!config) return false;
+    if (!configs.has(config)) {
+      const host = { ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} };
+      const options = ts.getParsedCommandLineOfConfigFile(config, {}, host)?.options;
+      configs.set(config, options ?? {});
+    }
+    const options = configs.get(config);
+    const paths = options.paths ?? {};
+    const candidates = [];
+    const match = ts.matchPatternOrExact(ts.tryParsePatterns(paths), specifier);
+    if (match) {
+      const wildcard = typeof match === "string" ? null : ts.matchedText(match, specifier);
+      const key = typeof match === "string" ? match : match.prefix + "*" + match.suffix;
+      const base = ts.getPathsBasePath(options);
+      for (const target of paths[key])
+        candidates.push(resolve(base, wildcard === null ? target : target.replace("*", wildcard)));
+    }
+    if (options.baseUrl) candidates.push(resolve(options.baseUrl, specifier));
+    return candidates.some(
+      (candidate) => !candidate.split(sep).includes("node_modules") && resolveSourceFile(candidate),
+    );
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -283,7 +319,7 @@ export function auditApp({ root, paths = [], context = auditContext() }) {
   const barrels = new Map();
   const resolveLocal = (specifier, fromFile) => {
     const target = resolveSpecifier(specifier, fromFile);
-    if (!target) return null;
+    if (!target || !SOURCE.test(target)) return null;
     if (!barrels.has(target)) barrels.set(target, barrelExports(target, known));
     const { exported, stars } = barrels.get(target);
     return {
@@ -389,6 +425,7 @@ export function auditApp({ root, paths = [], context = auditContext() }) {
       return existsSync(manifest) ? [JSON.parse(readFileSync(manifest, "utf8")).name] : [];
     }),
   );
+  const isLocalAlias = localAliasResolver();
   const other = new Set(),
     privateImports = new Map();
   for (const record of result.imports)
@@ -397,8 +434,9 @@ export function auditApp({ root, paths = [], context = auditContext() }) {
       if (
         module === "react" ||
         module.startsWith("react/") ||
-        module.startsWith("node:") ||
-        module.startsWith("react-native-roku")
+        isBuiltin(module) ||
+        module.startsWith("react-native-roku") ||
+        isLocalAlias(module, resolve(base, record.file))
       )
         continue;
       if (module.startsWith("react-native/")) {

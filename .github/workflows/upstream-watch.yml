@@ -1,0 +1,58 @@
+name: Upstream watch
+# Once a day, compares the React Native, react-native-tvos, React and Metro
+# versions this package follows with what npm has. When something is new it
+# keeps one issue labelled `upstream` up to date and comments on it, so the
+# change reaches the maintainers without anyone watching npm.
+#
+# It reports only. It changes no code, installs nothing and runs nothing from
+# npm. See docs/keeping-up-with-react-native.md.
+on:
+  schedule:
+    - cron: "41 9 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    name: Compare with npm
+    if: github.repository == 'react-native-roku/react-native-roku'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Read npm and write the report
+        id: watch
+        run: node scripts/upstream-watch.mjs --markdown "$RUNNER_TEMP/upstream.md" --github-output
+      - name: Show the report in the run summary
+        run: cat "$RUNNER_TEMP/upstream.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep one issue up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWS: ${{ steps.watch.outputs.news }}
+          KEY: ${{ steps.watch.outputs.key }}
+          HEADLINE: ${{ steps.watch.outputs.headline }}
+        run: |
+          gh label create upstream --description "A new upstream release to follow" --color 0E8A16 --force
+          number=$(gh issue list --state open --label upstream --limit 1 --json number --jq '.[0].number // empty')
+          if [[ "$NEWS" != "true" ]]; then
+            if [[ -n "$number" ]]; then
+              gh issue close "$number" --comment "In step with upstream again."
+            fi
+            exit 0
+          fi
+          if [[ -z "$number" ]]; then
+            gh issue create --title "Upstream: $HEADLINE" --label upstream --body-file "$RUNNER_TEMP/upstream.md"
+            exit 0
+          fi
+          previous=$(gh issue view "$number" --json body --jq .body | tr -d '\r' | sed -n 's/^<!-- upstream-key: \(.*\) -->$/\1/p' | head -n 1)
+          if [[ "$previous" != "$KEY" ]]; then
+            gh issue edit "$number" --title "Upstream: $HEADLINE" --body-file "$RUNNER_TEMP/upstream.md"
+            gh issue comment "$number" --body "Upstream changed: $HEADLINE. The description has the current list."
+          fi

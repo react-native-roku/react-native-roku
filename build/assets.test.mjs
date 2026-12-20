@@ -380,6 +380,66 @@ test("caps only stored pixels in both asset paths and preserves logical dimensio
   }
 });
 
+test("both bundlers draw simple Android vectors and replace unsupported assets once per format", async (t) => {
+  const appRoot = mkdtempSync(resolve(tmpdir(), "roku-portable-assets-"));
+  t.after(() => rmSync(appRoot, { recursive: true, force: true }));
+  const generatedDirectory = resolve(appRoot, "generated");
+  const vector = `<?xml version="1.0" encoding="utf-8"?>
+    <vector xmlns:android="http://schemas.android.com/apk/res/android"
+      android:width="12dp" android:height="8dp" android:viewportWidth="6" android:viewportHeight="4">
+      <path android:fillColor="#FFFF0000" android:pathData="M0,0H6V4H0Z" />
+    </vector>`;
+  const fixtures = {
+    "draw.xml": vector,
+    "layer.xml": "<layer-list/>",
+    "second-layer.xml": "<animated-vector/>",
+    "offline.db": "SQLite fixture",
+  };
+  for (const [name, contents] of Object.entries(fixtures))
+    writeFileSync(resolve(appRoot, name), contents);
+  const options = { root: appRoot, generatedDirectory };
+  const compiler = createRokuImageAssets(options);
+  const result = await build({
+    stdin: {
+      contents: `export default [${Object.keys(fixtures)
+        .map((name) => `require("./${name}")`)
+        .join(",")}];`,
+      resolveDir: appRoot,
+    },
+    plugins: [compiler.esbuildPlugin()],
+    bundle: true,
+    write: false,
+    logLevel: "silent",
+    format: "esm",
+  });
+  const { default: sources } = await import(
+    "data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64")
+  );
+  assert.equal(sources[0].width, 12);
+  assert.equal(sources[0].height, 8);
+  const pixels = (asset) =>
+    sharp(resolve(generatedDirectory, "assets", asset.uri.split("/").at(-1)))
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+  assert.deepEqual((await pixels(sources[0])).subarray(0, 4), Buffer.from([255, 0, 0, 255]));
+  assert.deepEqual(sources[1], sources[2]);
+  assert.deepEqual(sources[3], { uri: "", type: "db" });
+  assert.deepEqual(await pixels(sources[1]), Buffer.from([0, 0, 0, 0]));
+  assert.deepEqual(
+    compiler.assetWarnings().map((warning) => warning.match(/\.([a-z]+)\b/)[1]),
+    ["db", "xml"],
+  );
+  for (const [index, name] of Object.keys(fixtures).entries()) {
+    const metro = await packageRokuMetroAsset(
+      { type: name.split(".").at(-1), name, files: [resolve(appRoot, name)], scales: [1] },
+      options,
+    );
+    assert.deepEqual(metro.rokuSource, sources[index]);
+  }
+  assert.equal(compiler.assetWarnings().length, 2);
+});
+
 test("both bundlers give WAV imports an immutable native sound URI and stage the original bytes for the SDK", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-wave-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -526,4 +586,114 @@ test("MP3 imports in both frontend paths retain the original bytes in the SDK pa
   assert.deepEqual(readFileSync(staged), bytes);
   assert.equal(compiler.writeAudioAssets(packageDirectory, new Set()).size, 0);
   assert.throws(() => readFileSync(staged), { code: "ENOENT" });
+});
+
+test("esbuild packages a Babel-aliased raster without a 1x file at logical size", async (t) => {
+  const app = mkdtempSync(resolve(tmpdir(), "roku-raster-alias-"));
+  t.after(() => rmSync(app, { force: true, recursive: true }));
+  const files = [
+    "node_modules/babel-plugin-module-resolver/index.js",
+    "package.json",
+    "babel.config.cjs",
+    "src/app.js",
+    "resources/art/logo@2x.png",
+    "resources/art/logo@3x.png",
+  ];
+  const low = await image(8, 12, "red"),
+    high = await image(12, 18, "blue");
+  const contents = [
+    `module.exports = () => ({
+      visitor: {
+        ImportDeclaration(path, state) {
+          const [alias, target] = Object.entries(state.opts.alias)[0];
+          const source = path.node.source;
+          if (source.value.startsWith(alias + "/")) {
+            const { relative, dirname, resolve } = require("node:path");
+            source.value = relative(dirname(state.filename), resolve(state.cwd, source.value.replace(alias, target)));
+          }
+        }
+      }
+    });`,
+    '{"name":"raster-alias"}',
+    'module.exports = { plugins: [["module-resolver", { alias: { art: "./resources/art" } }]] };',
+    'import logo from "art/logo.png"; export default logo;',
+    low,
+    high,
+  ];
+  for (const [index, file] of files.entries()) {
+    const path = resolve(app, file);
+    mkdirSync(resolve(path, ".."), { recursive: true });
+    writeFileSync(path, contents[index]);
+  }
+  const bytes = await image(1, 1, "black");
+  const generatedDirectory = resolve(app, ".roku");
+  const images = createRokuImageAssets({ root: app, generatedDirectory });
+  const output = resolve(app, "out.mjs");
+  const bundle = () =>
+    build({
+      absWorkingDir: app,
+      entryPoints: ["src/app.js"],
+      bundle: true,
+      format: "esm",
+      outfile: output,
+      metafile: true,
+      logLevel: "silent",
+      plugins: [images.esbuildPlugin()],
+    });
+  const result = await bundle();
+  const { default: logo } = await import(pathToFileURL(output));
+  assert.deepEqual(logo, { uri: `pkg:/images/asset-${sha(low)}.png`, width: 4, height: 6 });
+  const inputs = new Set(Object.keys(result.metafile.inputs));
+  assert.equal(
+    images.inventory(inputs).size,
+    1,
+    JSON.stringify({ inputs: [...inputs], actual: [...images.inventory()] }),
+  );
+
+  writeFileSync(resolve(app, "resources/art/logo.png"), bytes);
+  await bundle();
+  const { default: exact } = await import(pathToFileURL(output) + "?exact");
+  assert.deepEqual(exact, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 1, height: 1 });
+});
+
+test("esbuild resolves a package raster when the image and platform plugins are both active", async (t) => {
+  const app = mkdtempSync(resolve(tmpdir(), "roku-package-raster-"));
+  t.after(() => rmSync(app, { force: true, recursive: true }));
+  const bytes = await image(3, 5, "red");
+  const imagePackage = resolve(app, "node_modules/published-art");
+  mkdirSync(imagePackage, { recursive: true });
+  writeFileSync(resolve(app, "package.json"), '{"name":"app"}');
+  writeFileSync(resolve(imagePackage, "package.json"), '{"name":"published-art"}');
+  writeFileSync(resolve(imagePackage, "icon.png"), bytes);
+  writeFileSync(
+    resolve(app, "app.js"),
+    'import icon from "published-art/icon.png"; export default icon;',
+  );
+  const generatedDirectory = resolve(app, ".roku");
+  const images = createRokuImageAssets({ root: app, generatedDirectory });
+  const output = resolve(app, "out.mjs");
+  let attempts = 0;
+  await build({
+    absWorkingDir: app,
+    entryPoints: ["app.js"],
+    bundle: true,
+    format: "esm",
+    outfile: output,
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "bound-raster-resolution",
+        setup(builder) {
+          builder.onResolve({ filter: /^published-art\/icon\.png$/ }, () => {
+            assert.ok(++attempts <= 6, "Image and platform resolution must terminate");
+          });
+        },
+      },
+      images.esbuildPlugin(),
+      rokuPlugin({ root: app, generatedDirectory }),
+    ],
+  });
+  assert.ok(attempts <= 6, `Package raster resolved ${attempts} times`);
+  const { default: icon } = await import(pathToFileURL(output));
+  assert.deepEqual(icon, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 3, height: 5 });
 });

@@ -24,7 +24,7 @@ export interface VideoObservation {
 export function createVideoSession(notify: (event: VideoObservation) => void) {
   let active = true;
   let snapshot: VideoSnapshot = { state: "none" };
-  let seekTarget: number | undefined;
+  let seekTarget: { time: number; rejected: boolean } | undefined;
   let frameSeen = false;
   let error: NativeVideoErrorDetails | undefined;
   const publish = (kind: VideoObservation["kind"], extra = {}) => {
@@ -54,7 +54,17 @@ export function createVideoSession(notify: (event: VideoObservation) => void) {
           "C30_VIDEO_SEEK",
           "Seek targets must be finite nonnegative seconds",
         );
-      seekTarget = time;
+      // A native command can fail synchronously or when its mount commits.
+      // Roll back only that request, even if a newer one used the same time.
+      const previous = seekTarget;
+      const request = { time, rejected: false };
+      seekTarget = request;
+      return () => {
+        request.rejected = true;
+        if (seekTarget !== request) return false;
+        seekTarget = previous?.rejected ? undefined : previous;
+        return true;
+      };
     },
     observe(field: string, value: unknown) {
       if (!active) return;
@@ -81,10 +91,11 @@ export function createVideoSession(notify: (event: VideoObservation) => void) {
       }
       if (
         field === "state" &&
-        ["none", "buffering", "playing", "paused", "stopped", "finished", "error"].includes(
-          String(value),
-        )
+        typeof value === "string" &&
+        ["none", "buffering", "playing", "paused", "stopped", "finished", "error"].includes(value)
       ) {
+        if (value === "stopped" || value === "finished" || value === "error")
+          seekTarget = undefined;
         if (value === "error" && snapshot.state === "error") return;
         const { error: _previous, ...base } = snapshot;
         if (snapshot.state === "error" && value !== "error") error = undefined;
@@ -110,14 +121,15 @@ export function createVideoSession(notify: (event: VideoObservation) => void) {
           position: sample.video,
           renderedPosition: sample.video,
         };
+        // A frame callback may itself seek. Only a later sample can confirm it.
+        const target = seekTarget;
         if (!frameSeen) {
           frameSeen = true;
           publish("frame");
         }
-        if (seekTarget !== undefined && Math.abs(sample.video - seekTarget) <= 0.5) {
-          const target = seekTarget;
+        if (target && target === seekTarget && Math.abs(sample.video - target.time) <= 0.5) {
           seekTarget = undefined;
-          publish("seek", { seekTime: target });
+          publish("seek", { seekTime: target.time });
         }
       }
     },

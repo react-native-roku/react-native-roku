@@ -20,6 +20,34 @@ const settle = async (root: ReturnType<typeof createNativeRoot>) => {
 };
 
 describe("expo-font on Roku", () => {
+  it("draws a family alias from a bundled font source", async () => {
+    const scene = new RecordingSceneGraph();
+    const bold = "pkg:/fonts/display.ttf";
+    const fonts = new FontResources(
+      scene,
+      { ready: async () => {}, metrics: () => ({ lineHeight: 20, width: () => 20 }) },
+      {
+        defaultFamily: "Inter",
+        assets: { Inter: "pkg:/fonts/inter.ttf", "rnr-font:assets/display.ttf": bold },
+      },
+    );
+    const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text: fonts });
+    const faces = { WelcomeHeading: { uri: "assets/display.ttf" } };
+    function App() {
+      Font.useFonts(faces);
+      return createElement(Text, { style: { fontFamily: "WelcomeHeading" } }, "Welcome");
+    }
+    try {
+      root.render(createElement(App));
+      await settle(root);
+      expect(Font.isLoaded("WelcomeHeading")).toBe(true);
+      expect([...scene.nodes.values()].find((node) => node.type === "font")?.fields.uri).toBe(bold);
+    } finally {
+      root.unmount();
+      fonts.dispose();
+    }
+  });
+
   it("passes packaged text and the authored image options to the SDK bitmap service", async () => {
     const image = { uri: "tmp:/rendered.png", width: 16, height: 48, scale: 1 };
     const renderText = vi.fn(async () => image);

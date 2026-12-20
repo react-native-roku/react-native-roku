@@ -433,9 +433,11 @@ const directorySize = (path) => {
 };
 
 function createIsolatedScratch() {
-  // TMPDIR may itself be under a project. Try the system /tmp as a fallback,
-  // and check physical ancestors so an alias cannot hide the enclosing project.
-  for (const path of new Set([tmpdir(), ...(process.platform === "win32" ? [] : ["/tmp"])])) {
+  // Both TMPDIR and the shared /tmp can contain project files on CI.
+  // Apply the same physical ancestor checks to the job's private directory.
+  const candidates = [tmpdir(), process.env.RUNNER_TEMP];
+  if (process.platform !== "win32") candidates.push("/tmp");
+  for (const path of new Set(candidates.filter(Boolean))) {
     if (!existsSync(path)) continue;
     const parent = realpathSync(path);
     let directory = parent;

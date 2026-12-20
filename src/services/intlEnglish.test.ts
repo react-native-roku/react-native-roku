@@ -60,6 +60,30 @@ it.each(["English first", "French first"])(
   },
 );
 
+it("the opt-in English profile upgrades the portable formatters and sets the actual named zone", async () => {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `
+      import { createPortableIntl } from "./portableIntl";
+      globalThis.Intl = createPortableIntl("America/New_York");
+      const compact = Intl.DateTimeFormat;
+      const optional = require("./intlEnglish");
+      const zone = optional.configureIntlTimeZone("Europe/Paris");
+      globalThis.result = [Intl.DateTimeFormat !== compact, zone.timeZone,
+        new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(0),
+        new Intl.ListFormat("en").format(["a", "b"])];`,
+      resolveDir: new URL(".", import.meta.url).pathname,
+    },
+    bundle: true,
+    write: false,
+    platform: "neutral",
+    format: "iife",
+    target: "es2020",
+  });
+  const result = runInNewContext(outputFiles[0].text + ";globalThis.result");
+  expect(Array.from(result)).toEqual([true, "Europe/Paris", "01:00", "a and b"]);
+});
+
 it("does not decode fallback collation tables when native Intl already works", async () => {
   const code = await program;
   const decoded = runInNewContext(`let largeDecodes=0;const parse=JSON.parse;

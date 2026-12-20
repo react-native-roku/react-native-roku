@@ -135,3 +135,37 @@ test("published stream generators retain iteration, captured values and finally 
   assert.deepEqual(await stream.return(), { value: undefined, done: true });
   assert.deepEqual(module.closed, ["closed"]);
 });
+
+test("application and workspace TypeScript generators lower before SDK loop hoisting", async () => {
+  const fixture = (name) => `
+    export const closed: string[] = [];
+    export async function* ${name}(input: Iterable<number | Promise<number>>) {
+      try {
+        for await (const value of input) {
+          const read = () => value;
+          yield await Promise.resolve(read());
+        }
+      } finally {
+        closed.push("closed");
+      }
+    }
+  `;
+  const { module, text } = await run(
+    {
+      "src/pages.ts": fixture("pages"),
+      "packages/library/src/rows.ts": fixture("rows"),
+    },
+    'export {pages, closed as pagesClosed} from "./src/pages";\n' +
+      'export {rows, closed as rowsClosed} from "./packages/library/src/rows";',
+  );
+  assert.doesNotMatch(text, /async function\*|\byield\s+await\b/);
+  for (const [read, closed] of [
+    [module.pages, module.pagesClosed],
+    [module.rows, module.rowsClosed],
+  ]) {
+    const stream = read([Promise.resolve(7), 8]);
+    assert.deepEqual(await stream.next(), { value: 7, done: false });
+    assert.deepEqual(await stream.return(), { value: undefined, done: true });
+    assert.deepEqual(closed, ["closed"]);
+  }
+});

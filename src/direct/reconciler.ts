@@ -95,9 +95,6 @@ function issueCommit(scene: DirectScene) {
 const config: HostConfig = {
   rendererVersion: version,
   rendererPackageName: "react-native-roku",
-  supportsMutation: true,
-  supportsPersistence: false,
-  supportsHydration: false,
   isPrimaryRenderer: true,
   createInstance(type, props, root) {
     if (!types.has(type))
@@ -193,6 +190,10 @@ const config: HostConfig = {
   resolveEventType: () => null,
   resolveEventTimeStamp: Date.now,
   ...reconcilerHostDefaults,
+  // The production linker can specialize these capabilities after the defaults.
+  supportsMutation: true,
+  supportsPersistence: false,
+  supportsHydration: false,
 };
 const reconciler = Reconciler(config);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {

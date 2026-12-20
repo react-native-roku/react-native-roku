@@ -1,5 +1,6 @@
 import { basename, dirname, resolve } from "node:path";
 import { realpathSync, rmSync } from "node:fs";
+import { directReconcilerPlugin } from "./directReconciler.mjs";
 import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 export { buildRokuMetroModules } from "./metroFrontend.mjs";
 export { createRokuMetroRefreshSession, writeRokuRefreshBootstrap } from "./metroRefresh.mjs";
@@ -30,7 +31,7 @@ function metafileOutputKey(metafile, root, output) {
  * consumer while retaining a single application entry and linker-owned state. */
 export async function buildRokuReactModules(
   configuration,
-  { partition = true, maxModuleBytes = 2 * 1024 * 1024 } = {},
+  { partition = true, maxModuleBytes = 2 * 1024 * 1024, inlineRequires = false } = {},
 ) {
   const { build } = await import("esbuild");
   const root = configuration.absWorkingDir ?? process.cwd();
@@ -48,8 +49,12 @@ export async function buildRokuReactModules(
     ...(configuration.define?.__RNR_PERF_TRACE__ === "false" && {
       dropLabels: [...(configuration.dropLabels ?? []), "RNR_PERF"],
     }),
-    plugins: [nativeRootEnginePlugin, ...(configuration.plugins ?? [])],
+    plugins: [nativeRootEnginePlugin, directReconcilerPlugin, ...(configuration.plugins ?? [])],
   };
+  if (inlineRequires) {
+    const { inlineRequirePlugins } = await import("./inlineRequires.mjs");
+    configuration.plugins = await inlineRequirePlugins(build, configuration);
+  }
   let result = await build({ ...configuration, metafile: true });
   if (!partition) return result;
   const written = new Set();

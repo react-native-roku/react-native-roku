@@ -28,3 +28,5 @@ const LinearGradient = forwardRef<NativeViewHandle, ReactNativeLinearGradientPro
 LinearGradient.displayName = "LinearGradient";
 
 export default LinearGradient;
+
+export * from "../compatibility/reactNativeLinearGradient";

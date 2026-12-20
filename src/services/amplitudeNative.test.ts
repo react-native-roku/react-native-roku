@@ -1,8 +1,19 @@
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import amplitudeFactory from "../builtInModules/AmplitudeReactNative";
+import connectivityFactory from "../builtInModules/AmplitudeReactNativeConnectivity";
+import {
+  bindNativeEnvironment,
+  NativeModules as platformModules,
+} from "../react-native/environment";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import { NativeEventEmitter } from "../react-native/nativeModules";
+import { registerNativeModule } from "./nativeModuleRegistry";
+
+// The build registers these when @amplitude/analytics-react-native is installed.
+registerNativeModule("AmplitudeReactNative", amplitudeFactory);
+registerNativeModule("AmplitudeReactNativeConnectivity", connectivityFactory);
+const NativeModules = platformModules as Record<string, any>;
 
 const warnings = developmentWarnings();
 

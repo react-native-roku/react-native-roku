@@ -1,4 +1,4 @@
-const { prepareLibraryGenerators } = require("./libraryGenerators.cjs");
+const { prepareLibraryGenerators, typeScriptSource } = require("./libraryGenerators.cjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
@@ -17,6 +17,7 @@ const { expoSymbolViewFile, prepareExpoSymbolView } = require("./expoSymbolFonts
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
 const { useLightTextDefaults } = require("./textColorDefaults.mjs");
+const { inlineExpoOs } = require("./expoPlatformName.mjs");
 
 const directReconciler = resolve(packageRoot, "src/direct/reconciler.ts");
 
@@ -95,8 +96,9 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
         )
       )
         src = prepareNativewindPreferences(src);
-      if (path.includes(sep + "node_modules" + sep))
+      if (typeScriptSource.test(path) || path.includes(sep + "node_modules" + sep))
         src = prepareLibraryGenerators(path, src) ?? src;
+      src = inlineExpoOs(src);
       // React Refresh uses the DevTools hook and can commit outside the root's
       // synchronous entry points. Keep registration and error delivery in development.
       if (fastRefresh && args.options.dev && path === directReconciler)

@@ -274,14 +274,27 @@ packaging and host observations do not certify firmware pixels or decoded media.
 
 On Roku firmware with stubbed Date locale methods, the host uses an available
 `Intl.DateTimeFormat` or formats English Gregorian dates and times using the
-device's local time or explicit `UTC`. The small formatter supports the weekday,
+device's local time or explicit `UTC` (including `GMT`, `Etc/UTC` and
+`Etc/GMT`). The small formatter supports the weekday,
 year, month, day, hour, minute and second fields, hour cycles, and date and time
 styles. It shows the local GMT offset for zone labels and warns once in
-development when a different locale or time zone falls back to English and
-local time. Use the opt-in profile below for named time-zone data, or install
-Intl with the locales your app needs.
+development when a requested locale falls back to US English formats or a
+requested time zone falls back to local time. Use the opt-in profile below for
+named time-zone data, or install Intl with the locales your app needs.
 
 ## Optional Intl bootstrap
+
+Portable applications can use compact US English `Intl.DateTimeFormat`,
+`NumberFormat`, `PluralRules`, `Collator`, `RelativeTimeFormat`, and `ListFormat`
+before their first render. The compact formatters cover common English formats.
+The date formatter supports parts and reports its effective time zone. It uses
+the observed device zone by default and UTC for unsupported alternate zones.
+Development builds report the compact fallback once when an app uses it.
+
+Native and app-supplied formatters take precedence. Formatters supplied by an
+app polyfill through normal properties take effect immediately. A polyfill that
+checks for missing constructors with `in` or own property checks can still
+install its own implementation.
 
 `react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
 It includes English number and calendar data, collation data and the golden
@@ -525,6 +538,11 @@ View that takes `style`, and speaks react-native-video 6's API:
 | Ref `seek`, `pause`, `resume`, `getCurrentPosition`, `setVolume`                                                                                                                        | Work; `getCurrentPosition` resolves 0 before playback.                                                                                                                                            |
 | `resizeMode="cover"` or `"stretch"`, `controls`, `fullscreen`, side-loaded `textTracks`, the fullscreen and picture-in-picture ref methods                                              | Roku letterboxes video (`contain`) and this adapter draws no controls or side-loaded subtitles. These warn once in development. Build controls with `Pressable` and the ref.                      |
 | DRM, an unresolved numeric asset ID, `file://` addresses, an unknown stream format                                                                                                      | `onError` with `C30_VIDEO_DRM`, `C30_VIDEO_URI` or `C30_VIDEO_FORMAT`; the screen keeps running. A source without an address shows nothing and reports nothing.                                   |
+
+A failed load reports `onError` even if the device sends a final `finished`
+state during cleanup. The adapter suppresses `onEnd` for that failure.
+Replacing the video from an event handler stops the remaining callbacks
+for the old source.
 
 For full-screen playback with the built-in adapter, set `rokuNativeControls`.
 When no loader or poster covers playback, the native Video takes focus so Roku
@@ -896,7 +914,9 @@ never changes an app that already has Roku or native files.
   `node_modules`, in the esbuild and Metro frontends alike, and also to a
   package entry (`"main": "src/index"`) or a folder's `index` file. The build
   warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is now used when there is no plain file.
+  `.native` file is used when there is no plain file. If an app's plain file
+  renders an HTML element and a native sibling exists, Roku uses the native
+  sibling for relative imports and bundler-resolved aliases.
 - One package is the exception for now: inside `react-native-drawer-layout` a
   `.native` file beats the plain one, then `.android` does (its web `Drawer`
   calls `addEventListener` on a view, and its plain `GestureHandler` does
@@ -915,8 +935,7 @@ never changes an app that already has Roku or native files.
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
 - A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` returns `null` for missing modules and
-  exposes the packaged icon image module as `RNVectorIcons`.
+  `TurboModuleRegistry.get(name)` returns `null` for missing modules.
   `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
   stub instead of throwing: `getConstants()` returns `{}`, listener
   registration does nothing, and every other method returns `undefined`,
@@ -925,7 +944,11 @@ never changes an app that already has Roku or native files.
   `undefined`. Names in CAPITAL_LETTERS read as `undefined`. Each stub warns
   once in development, naming the module and saying the feature is unavailable
   on Roku, and warns once more when a method is first called. Modules Roku
-  provides (`NativeModules.RokuCapabilities`) take precedence. A library that
+  provides (`NativeModules.RokuCapabilities`) take precedence. The native modules
+  for the libraries listed under
+  [Built-in native modules](library-support.md#built-in-native-modules) are
+  included only when the app installs that library; without it, the name reads
+  as a stub whose warning names the library. A library that
   tests `NativeModules.Foo` to detect a missing module now sees an object, so
   check what it does next. `requireNativeComponent` still throws
   `C03_NATIVE_COMPONENT` when a native view is needed.
@@ -1021,6 +1044,11 @@ Code left out by tree shaking is not reported. Some of these libraries still
 work if the app never calls their native part, so this is a warning, not an
 error. When the bundler itself fails inside such a library (often Flow syntax
 written for Metro), the build error starts with the same explanation.
+
+A library can also bring its own Roku native module or native view and keep its
+real JavaScript, with no adapter and no warning. The library's author declares
+them in its `package.json`; see [supplying Roku native modules and views from a
+library](library-support.md). This is experimental.
 
 ## Libraries with no Roku equivalent
 
@@ -1171,6 +1199,10 @@ the source on the Video node and reports the device's observations back:
 
 - `play`, `pause`, `replay`, `seekBy`, `currentTime` (read and set), `muted`,
   `loop`, `volume` (0 mutes), `replace` and `replaceAsync`, `release`.
+  Replacing a source starts a new session even for the same address.
+  The previous session's events and queued seek stay with that session.
+  Releasing a player removes the video from a mounted view. To play again,
+  create a new player.
 - `status` (`idle`, `loading`, `readyToPlay`, `error`), `playing`, `duration`,
   and the events `statusChange`, `playingChange`, `timeUpdate` (every
   `timeUpdateEventInterval` seconds), `sourceLoad`, `sourceChange`,
@@ -1894,6 +1926,11 @@ are not provided. `navigation.dispatch` carries out go back, pop, pop to top,
 jump to, and actions made from a path (`useLinkBuilder().buildAction`).
 `expo-router` itself also exports the themes, `useRoute`, `useRoutePath`,
 `useScrollToTop`, and the tab primitives `Label`, `Icon`, `Badge` and `VectorIcon`.
+
+`expo-router/ui` imports resolve when an app shares its headless tabs code.
+`Tabs`, `TabList` and `TabTrigger` draw their children. `TabSlot` draws nothing,
+and the hooks return idle state. Custom tab navigation logs a development
+warning. Use `Tabs` from `expo-router` or `NativeTabs` for Roku navigation.
 
 `expo-router/native-tabs` and `expo-router/unstable-native-tabs` draw `NativeTabs`
 through this package's `Tabs`.

@@ -1,7 +1,7 @@
 import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
 import type { LayoutRect } from "../layout/flexLayout";
 import type { NativeInputTarget } from "../react-native/NativeInput";
-import type { NativeLayout } from "../react-native/nativeLayout";
+import { coveredCollectionLayouts, type NativeLayout } from "../react-native/nativeLayout";
 import type { NativePlacement } from "../react-native/nativeHostContext";
 import type { CommittedGeometry, PlacementRegistry } from "./engine.types";
 import type { FieldTarget } from "./compactPaint";
@@ -230,6 +230,16 @@ export class DirectPlacements implements PlacementRegistry {
     let above = parent?.publishedPlacement;
     if (parent && above?.epoch !== this.epoch) above = this.resolve(parent);
     if (state.worldDirty || state.parentVersion !== above?.worldVersion) {
+      let gatedByMask = false;
+      for (let wrapper = node.parent; wrapper?.layoutOnly; wrapper = wrapper.parent) {
+        if (
+          wrapper.props.layout?.layoutOnlyMaskGate &&
+          wrapper.props.layout.maskReadiness === false
+        ) {
+          gatedByMask = true;
+          break;
+        }
+      }
       state.world = sceneWorld(
         above?.world ?? identityAffine,
         node.logicalTextFields ?? node.applied,
@@ -238,7 +248,8 @@ export class DirectPlacements implements PlacementRegistry {
         (above?.shown ?? true) &&
         !node.hidden &&
         (node.applied.visible !== false ||
-          (state.layout?.maskReadiness != null && node.props.fields?.visible !== false)) &&
+          ((state.layout?.maskReadiness != null || gatedByMask) &&
+            node.props.fields?.visible !== false)) &&
         state.layout?.style?.display !== "none";
       const props = state.layout;
       state.maskPending =
@@ -277,7 +288,7 @@ export class DirectPlacements implements PlacementRegistry {
     )
       return cached.placement;
     const state = cached?.epoch === this.epoch ? cached : this.resolve(node);
-    if (!state.local || !node.ref) return;
+    if (!state.local || (!node.ref && !node.layoutOnly)) return;
     const p = state.layout;
     if (state.modalVersion !== this.modalVersion) {
       state.modalVersion = this.modalVersion;
@@ -516,7 +527,7 @@ export class DirectPlacements implements PlacementRegistry {
     }
     const callbacks: PlacedElement[] = [];
     for (const node of dirty) {
-      if (!node.attached || !node.ref) continue;
+      if (!node.attached || (!node.ref && !node.layoutOnly)) continue;
       const state = (node.publishedPlacement ??= initialState()),
         p = node.overrides?.layout ?? node.props.layout;
       const id = node.placementID;
@@ -649,13 +660,12 @@ export class DirectPlacements implements PlacementRegistry {
       const state = this.resolve(node),
         rect = state.callbackRect,
         callback = node.props.layout?.onLayout;
-      if (
-        !rect ||
-        !callback ||
-        !state.shown ||
-        (state.delivered && sameRect(state.delivered, rect))
-      )
+      if (!rect || !callback || (state.delivered && sameRect(state.delivered, rect))) continue;
+      if (!state.shown) {
+        if (node.scene.deferCoveredLayout(node, rect))
+          coveredCollectionLayouts.get(callback)?.(rect);
         continue;
+      }
       state.delivered = rect;
       const failure = () =>
         warnOnce(

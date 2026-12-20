@@ -1,6 +1,17 @@
 import { expect, it, vi } from "vitest";
-import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
+import analyticsFactory from "../builtInModules/AnalyticsReactNative";
+import sovranFactory from "../builtInModules/Sovran";
+import {
+  bindNativeEnvironment,
+  NativeModules as platformModules,
+} from "../react-native/environment";
 import { NativeSystemState } from "../react-native/NativeSystemState";
+import { registerNativeModule } from "./nativeModuleRegistry";
+
+// The build registers these when the Segment libraries are installed.
+registerNativeModule("AnalyticsReactNative", analyticsFactory);
+registerNativeModule("Sovran", sovranFactory);
+const NativeModules = platformModules as Record<string, any>;
 
 it("reports Segment context from the mounted environment and respects device ID opt-in", async () => {
   const system = new NativeSystemState({

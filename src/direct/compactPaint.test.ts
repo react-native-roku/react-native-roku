@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 import { expect, it, vi } from "vitest";
-import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
+import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createDirectReconciler } from "./reconciler";
 import { DirectScene } from "./scene";
 
@@ -72,13 +73,14 @@ it("owns all four native corners and their readiness gate as one paint input", (
   expect(port.nodes.size).toBe(1);
 });
 
-it("updates the owned native rounded effect in place", () => {
+it("shares immutable rounded effects and releases them after the last surface leaves", () => {
   const port = new RecordingSceneGraph();
   const scene = new DirectScene(port, { viewport: { width: 100, height: 60 }, text });
   const root = createDirectReconciler(scene);
-  const surface = (color: string) =>
+  const surface = (id: string, color: string) =>
     h("rectangle", {
-      fields: { color: "white" },
+      key: id,
+      fields: { id, color: "white" },
       layout: {
         decoration: "surface",
         border: 2,
@@ -86,24 +88,36 @@ it("updates the owned native rounded effect in place", () => {
         compactPaint: { kind: "border", color },
       },
     });
+  const find = (id: string) => [...port.nodes.values()].find((n) => n.fields.id === id)!;
+  const effects = () => [...port.nodes.values()].filter((node) => node.type === "effect");
   try {
-    root.render(surface("blue"));
-    const rectangle = port.root.children[0],
-      effect = rectangle.children[0];
-    expect(rectangle.fields.effect).toBe(effect);
-    expect(effect.fields).toEqual({
+    root.render([surface("left", "blue"), surface("right", "blue")]);
+    const left = find("left"),
+      right = find("right");
+    const blue = left.fields.effect as RecordedSceneNode;
+    expect(right.fields.effect).toBe(blue);
+    expect(effects()).toEqual([blue]);
+    expect(blue.fields).toEqual({
       borderWidth: 2,
       borderColor: "blue",
       borderRadius: [12, 12, 12, 12],
     });
-    root.render(surface("red"));
-    expect(rectangle.children[0]).toBe(effect);
-    expect(effect.fields.borderColor).toBe("red");
-    expect(scene.visits).toBe(1);
-    expect(scene.writes).toBe(1);
+    root.render([surface("left", "red"), surface("right", "blue")]);
+    const red = left.fields.effect as RecordedSceneNode;
+    expect(red.fields).toEqual({ ...blue.fields, borderColor: "red" });
+    expect(right.fields.effect).toBe(blue);
+    expect(blue.fields.borderColor).toBe("blue");
+    expect(effects()).toEqual([blue, red]);
+    root.render([surface("left", "red"), surface("right", "red")]);
+    expect(right.fields.effect).toBe(red);
+    expect(effects()).toEqual([red]);
+    root.render([surface("right", "red")]);
+    expect(find("right")).toBe(right);
+    expect(effects()).toEqual([red]);
   } finally {
     root.unmount();
   }
+  expect(port.nodes.size).toBe(1);
 });
 
 it("retains the semantic group when a decorated leaf gains and loses authored children", () => {
@@ -119,7 +133,7 @@ it("retains the semantic group when a decorated leaf gains and loses authored ch
     root.render(leaf);
     const owner = port.root.children[0],
       rect = owner.children[0],
-      effect = rect.children[0];
+      effect = rect.fields.effect as RecordedSceneNode;
     expect(rect.fields).toMatchObject({
       translation: [2, 2],
       width: 76,
@@ -138,9 +152,56 @@ it("retains the semantic group when a decorated leaf gains and loses authored ch
     expect(port.root.children[0]).toBe(owner);
     expect(owner.children.map((n) => n.fields.id)).toEqual(["child"]);
     expect(port.nodes.has(rect.id)).toBe(false);
+    expect(port.nodes.has(effect.id)).toBe(false);
     root.render(leaf);
     expect(port.root.children[0]).toBe(owner);
-    expect(owner.children[0].fields.effect).toBe(owner.children[0].children[0]);
+    const restored = owner.children[0].fields.effect as RecordedSceneNode;
+    expect(port.nodes.get(restored.id)).toBe(restored);
+    expect(restored.fields).toEqual(effect.fields);
+  } finally {
+    root.unmount();
+  }
+  expect(port.nodes.size).toBe(1);
+});
+
+it("keeps old and attempted bindings live if the native field write throws after applying", () => {
+  const failure = new Error("native effect write failed");
+  class FailingSceneGraph extends RecordingSceneGraph {
+    fail = false;
+    override set(ref: SceneNodeRef, field: string, value: SceneValue) {
+      super.set(ref, field, value);
+      if (field === "effect" && this.fail) {
+        this.fail = false;
+        throw failure;
+      }
+    }
+  }
+  const port = new FailingSceneGraph();
+  const scene = new DirectScene(port, { viewport: { width: 100, height: 60 }, text });
+  const root = createDirectReconciler(scene);
+  const surface = (color: string) =>
+    h("rectangle", {
+      layout: {
+        decoration: "surface",
+        border: 1,
+        radiusStyle: { borderRadius: 4 },
+        compactPaint: { kind: "border", color },
+      },
+    });
+  try {
+    root.render(surface("blue"));
+    const rectangle = port.root.children[0];
+    const blue = rectangle.fields.effect as RecordedSceneNode;
+    port.fail = true;
+    expect(() => root.render(surface("red"))).toThrow(failure);
+    const red = rectangle.fields.effect as RecordedSceneNode;
+    expect(red.fields.borderColor).toBe("red");
+    expect(port.nodes.get(red.id)).toBe(red);
+    expect(port.nodes.get(blue.id)).toBe(blue);
+    root.render(surface("blue"));
+    expect(rectangle.fields.effect).toBe(blue);
+    expect(port.nodes.has(red.id)).toBe(false);
+    expect(port.nodes.get(blue.id)).toBe(blue);
   } finally {
     root.unmount();
   }

@@ -119,3 +119,5 @@ export function useAssets(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }
+
+export * from "../compatibility/expoAsset";

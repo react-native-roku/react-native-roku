@@ -3,6 +3,11 @@ const fail = (code, message) => {
   throw Error(`${code}: ${message}`);
 };
 
+/** The private family assigned to a bundled font import. */
+export function bundledFontFamily(uri) {
+  return "rnr-font:" + uri;
+}
+
 /** Explicit physical assets, never filename conventions or synthetic styling. */
 export function prepareFontFamilies(assets, families = {}) {
   if (!record(families) || Object.keys(families).length > 64)

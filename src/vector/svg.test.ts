@@ -4,8 +4,19 @@ import { flexLayoutStatistics } from "../layout/flexLayout";
 import { View } from "../react-native/primitives";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
+import { resolveUiResolution } from "../scene/uiResolution";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { Defs, G, Path, Rect, rectilinearPath, Svg } from "./svg";
+import {
+  Defs,
+  FeColorMatrix,
+  FeGaussianBlur,
+  Filter,
+  G,
+  Path,
+  Rect,
+  rectilinearPath,
+  Svg,
+} from "./svg";
 import { svgShapeKey } from "./svgKey.mjs";
 
 const planned = process.env.RNR_TEST_ENGINE !== "direct";
@@ -16,6 +27,50 @@ const text = {
 };
 const warnings = developmentWarnings();
 describe("vector adapters", () => {
+  it("draws artwork without SVG filters and warns once", () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 80, height: 60 } });
+    const artwork = (filtered: boolean) =>
+      createElement(
+        Svg,
+        { width: 20, height: 20, viewBox: "0 0 10 10" },
+        filtered &&
+          createElement(
+            Defs,
+            null,
+            createElement(
+              Filter,
+              { id: "blur" },
+              createElement(FeGaussianBlur, { stdDeviation: 2 }),
+              createElement(FeColorMatrix, { values: "0" }),
+            ),
+          ),
+        createElement(Rect, {
+          width: 6,
+          height: 6,
+          fill: "red",
+          ...(filtered ? { filter: "url(#blur)" } : {}),
+        }),
+      );
+    const paint = () =>
+      [...scene.nodes.values()]
+        .filter((node) => node.type === "rectangle")
+        .map((node) => ({ ...node.fields }));
+    root.render(artwork(false));
+    const plain = paint();
+    expect(plain).toHaveLength(1);
+    root.render(artwork(true));
+    expect(paint()).toEqual(plain);
+    root.render(artwork(true));
+    expect(warnings.warn.mock.calls).toEqual([
+      [
+        "C09_SVG_FILTER",
+        "SVG filters are unsupported on Roku; artwork is drawn without the filter.",
+      ],
+    ]);
+    root.unmount();
+  });
+
   it("renders a QR-shaped matrix as exact native rectangles", () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
@@ -178,6 +233,56 @@ describe("vector adapters", () => {
     });
     root.unmount();
   });
+  it("draws an open path with the SVG root's currentColor stroke", async () => {
+    const scene = new RecordingSceneGraph();
+    const acquirePixels = vi.fn(async (request) => ({
+      image: {
+        uri: "fixture:/outline.png",
+        width: request.width,
+        height: request.height,
+        inset: 0,
+      },
+      release() {},
+    }));
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 800, height: 600 },
+      textRaster: {
+        acquire: async () => {
+          throw Error("Unexpected text raster");
+        },
+        acquirePixels,
+        dispose() {},
+      },
+    });
+    try {
+      root.render(
+        createElement(
+          Svg,
+          {
+            width: 24,
+            height: 24,
+            viewBox: "0 0 24 24",
+            color: "#1943c2",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: 2,
+          },
+          createElement(Path, { d: "M5 12H19M12 19V5" }),
+        ),
+      );
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(acquirePixels).toHaveBeenCalledTimes(1));
+      const rgba = acquirePixels.mock.calls[0][0].pixels();
+      const pixel = (x: number, y: number) => [
+        ...rgba.subarray((y * 24 + x) * 4, (y * 24 + x) * 4 + 4),
+      ];
+      expect(pixel(12, 12)).toEqual([25, 67, 194, 255]);
+      expect(pixel(8, 8)).toEqual([0, 0, 0, 0]);
+    } finally {
+      root.unmount();
+    }
+  });
   it("keeps white QR modules between adjacent butt-capped runs", async () => {
     const scene = new RecordingSceneGraph();
     const acquirePixels = vi.fn(async (request) => ({
@@ -231,51 +336,63 @@ describe("vector adapters", () => {
     expect(() => rectilinearPath("M0 0h4v2h-2v2h-2z")).toThrow(/rectangular/);
     expect(() => rectilinearPath("M0 0h4v2")).toThrow(/closed/);
   });
-  it("routes a numeric curved SVG through the bounded bitmap adapter", async () => {
-    const scene = new RecordingSceneGraph(),
-      release = vi.fn();
-    const acquirePixels = vi.fn(async (request) => {
-      expect(request.pixels().some((value: number) => value > 0)).toBe(true);
-      return {
-        image: {
-          uri: "fixture:/curved.png",
-          width: request.width,
-          height: request.height,
-          inset: 0,
+  it.each([
+    { surface: { width: 1920, height: 1080 }, pixels: 24 },
+    { surface: { width: 1280, height: 720 }, pixels: 16 },
+  ])(
+    "draws a large curved viewBox at its measured physical size $pixels",
+    async ({ surface, pixels }) => {
+      const scene = new RecordingSceneGraph(),
+        release = vi.fn();
+      const acquirePixels = vi.fn(async (request) => {
+        expect(request.width).toBe(pixels);
+        expect(request.height).toBe(pixels);
+        const rgba = request.pixels();
+        expect(rgba.byteLength).toBe(pixels * pixels * 4);
+        const center = (Math.floor(pixels / 2) * pixels + Math.floor(pixels / 2)) * 4;
+        expect([...rgba.subarray(center, center + 4)]).toEqual([255, 0, 0, 255]);
+        return {
+          image: {
+            uri: "fixture:/curved.png",
+            width: request.width,
+            height: request.height,
+            inset: 0,
+          },
+          release,
+        };
+      });
+      const root = createNativeRoot(scene, {
+        text,
+        viewport: { width: 800, height: 600 },
+        uiResolution: resolveUiResolution(surface, surface)!.resolution,
+        textRaster: {
+          acquire: async () => {
+            throw Error("Unexpected text raster");
+          },
+          acquirePixels,
+          dispose() {},
         },
-        release,
-      };
-    });
-    const root = createNativeRoot(scene, {
-      text,
-      viewport: { width: 800, height: 600 },
-      textRaster: {
-        acquire: async () => {
-          throw Error("Unexpected text raster");
-        },
-        acquirePixels,
-        dispose() {},
-      },
-    });
-    try {
-      root.render(
-        createElement(
-          Svg,
-          { width: 24, height: 24, viewBox: "0 0 24 24", fill: "red" },
-          createElement(Path, { d: "M0 0Q24 0 24 24L0 24Z" }),
-        ),
-      );
-      await root.whenCommitted();
-      await vi.waitFor(() =>
-        expect(
-          [...scene.nodes.values()].some((node) => node.fields.uri === "fixture:/curved.png"),
-        ).toBe(true),
-      );
-      expect(acquirePixels).toHaveBeenCalledTimes(1);
-    } finally {
-      root.unmount();
-    }
-    expect(release).toHaveBeenCalledTimes(1);
-    expect(scene.nodes.size).toBe(1);
-  });
+      });
+      try {
+        root.render(
+          createElement(
+            Svg,
+            { width: 24, height: 24, viewBox: "0 0 1024 1024", fill: "red" },
+            createElement(Path, { d: "M0 0Q1024 0 1024 1024L0 1024Z" }),
+          ),
+        );
+        await root.whenCommitted();
+        await vi.waitFor(() =>
+          expect(
+            [...scene.nodes.values()].some((node) => node.fields.uri === "fixture:/curved.png"),
+          ).toBe(true),
+        );
+        expect(acquirePixels).toHaveBeenCalledTimes(1);
+      } finally {
+        root.unmount();
+      }
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(scene.nodes.size).toBe(1);
+    },
+  );
 });

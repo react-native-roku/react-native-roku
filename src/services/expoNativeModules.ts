@@ -26,7 +26,7 @@ import { NativeModule, SharedObject, UnavailabilityError } from "./expoModuleCla
  *   `isEnrolledAsync`, ...) resolve `false`;
  * - permissions resolve denied and not askable again;
  * - an action whose result the app would act on (a position, a push token,
- *   a recording, an authentication, an opened database, a written file)
+ *   a recording, an authentication, a written file)
  *   rejects with an `ERR_UNAVAILABLE` error, never a made-up answer;
  * - a listener is accepted and never called;
  * - any other method that ends in `Async` resolves `undefined`, the others
@@ -262,24 +262,92 @@ function fileSystemModule(): object {
   });
 }
 
-/** expo-sqlite would lose every write: opening a database rejects, as the web version does without its worker. */
+/** Let import-time SQLite configuration finish so apps can handle unavailable storage. */
 function sqliteModule(): object {
   const fail = (member: string) => () => {
     throw new UnavailabilityError("expo-sqlite", member);
   };
-  class Unavailable {
+  let warned = false;
+  class StartupDatabase {
+    private closed = false;
+
+    constructor(
+      _path: string,
+      options: { libSQLUrl?: string; libSQLAuthToken?: string; libSQLRemoteOnly?: boolean } = {},
+      serializedData?: Uint8Array,
+    ) {
+      if (serializedData !== undefined) fail("deserializeDatabaseSync")();
+      if (
+        options.libSQLUrl !== undefined ||
+        options.libSQLAuthToken !== undefined ||
+        options.libSQLRemoteOnly !== undefined
+      )
+        fail("openDatabaseSync with libSQL")();
+    }
+
+    initAsync = unavailable("expo-sqlite", "openDatabaseAsync");
+    isInTransactionSync = () => false;
+    isInTransactionAsync = resolves(false);
+    prepareSync = fail("prepareSync");
+    prepareAsync = unavailable("expo-sqlite", "prepareAsync");
+    serializeSync = fail("serializeSync");
+    serializeAsync = unavailable("expo-sqlite", "serializeAsync");
+    createSessionSync = fail("createSessionSync");
+    createSessionAsync = unavailable("expo-sqlite", "createSessionAsync");
+    loadExtensionSync = fail("loadExtensionSync");
+    loadExtensionAsync = unavailable("expo-sqlite", "loadExtensionAsync");
+    syncLibSQL = unavailable("expo-sqlite", "syncLibSQL");
+
+    initSync(): void {
+      if (warned) return;
+      warned = true;
+      try {
+        console.warn(
+          "RNR_SQLITE_STORAGE_UNAVAILABLE",
+          "This SQLite handle is for startup only. SQLite storage is unavailable on Roku and no database changes can be saved.",
+        );
+      } catch {
+        // Opening the handle must also work with a detached console.
+      }
+    }
+
+    execSync(sql: string): void {
+      if (this.closed) throw new Error("The SQLite database is closed.");
+      // A disposable connection cannot use WAL. The void exec API does not
+      // return a journal mode. All SQL that reads or changes data must fail.
+      if (!/^\s*PRAGMA\s+journal_mode\s*=\s*(?:WAL|MEMORY)\s*;?\s*$/i.test(sql)) fail("execSync")();
+    }
+
+    async execAsync(sql: string): Promise<void> {
+      this.execSync(sql);
+    }
+
+    closeSync(): void {
+      this.closed = true;
+    }
+
+    async closeAsync(): Promise<void> {
+      this.closeSync();
+    }
+  }
+  class UnavailableStatement {
     constructor() {
-      fail("openDatabase")();
+      fail("prepare")();
+    }
+  }
+  class UnavailableSession {
+    constructor() {
+      fail("createSession")();
     }
   }
   return stubModule("ExpoSQLite", {
-    NativeDatabase: Unavailable,
-    NativeStatement: Unavailable,
-    NativeSession: Unavailable,
+    NativeDatabase: StartupDatabase,
+    NativeStatement: UnavailableStatement,
+    NativeSession: UnavailableSession,
     defaultDatabaseDirectory: "cachefs:/SQLite",
     bundledExtensions: {},
     ensureDatabasePathExistsAsync: unavailable("expo-sqlite", "openDatabaseAsync"),
-    ensureDatabasePathExistsSync: fail("openDatabaseSync"),
+    ensureDatabasePathExistsSync: () => {},
     deleteDatabaseAsync: unavailable("expo-sqlite", "deleteDatabaseAsync"),
     deleteDatabaseSync: fail("deleteDatabaseSync"),
     backupDatabaseAsync: unavailable("expo-sqlite", "backupDatabaseAsync"),

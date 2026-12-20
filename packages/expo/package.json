@@ -1,0 +1,160 @@
+{
+  "name": "react-native-roku-expo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Roku native half of the Expo SDK 58 library family (expo-modules-core, expo, expo-constants, expo-linking, expo-splash-screen, expo-asset, expo-font, expo-linear-gradient, expo-secure-store, expo-web-browser, expo-status-bar, expo-crypto), for apps built with react-native-roku.",
+  "files": [
+    "roku",
+    "!roku/**/*.test.mjs",
+    "!roku/shared/testSupport.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test roku/*.test.mjs roku/*/*.test.mjs"
+  },
+  "peerDependencies": {
+    "expo": "~58.1.0",
+    "expo-asset": "~58.0.0",
+    "expo-constants": "~58.0.0",
+    "expo-crypto": "~58.0.0",
+    "expo-font": "~58.0.0",
+    "expo-linear-gradient": "~58.0.0",
+    "expo-linking": "~58.0.0",
+    "expo-modules-core": "~58.2.0",
+    "expo-secure-store": "~58.0.0",
+    "expo-splash-screen": "~58.0.0",
+    "expo-status-bar": "~58.0.0",
+    "expo-web-browser": "~58.1.0",
+    "react": "*",
+    "react-native-roku": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
+    "expo-asset": {
+      "optional": true
+    },
+    "expo-constants": {
+      "optional": true
+    },
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-font": {
+      "optional": true
+    },
+    "expo-linear-gradient": {
+      "optional": true
+    },
+    "expo-linking": {
+      "optional": true
+    },
+    "expo-modules-core": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "expo-splash-screen": {
+      "optional": true
+    },
+    "expo-status-bar": {
+      "optional": true
+    },
+    "expo-web-browser": {
+      "optional": true
+    }
+  },
+  "react-native-roku": {
+    "libraries": {
+      "expo-modules-core": {
+        "nativeModules": {
+          "ExpoModulesCore": "./roku/expo-modules-core/ExpoModulesCore.ts",
+          "ExpoGo": null,
+          "ExpoUpdates": null,
+          "ExpoModulesCoreJSLogger": null,
+          "ExpoFontUtils": null,
+          "ExpoObserve": null,
+          "ExpoDevMenu": null,
+          "ExpoAppMetrics": null,
+          "NativeModulesProxy": null,
+          "NativeUnimoduleProxy": null,
+          "EXDevLauncher": null,
+          "ExponentKernel": null
+        },
+        "setup": "./roku/expo-modules-core/setup.ts",
+        "files": {
+          "build/ts-declarations/global": "./roku/expo-modules-core/files/tsDeclarations.ts"
+        }
+      },
+      "expo": {
+        "files": {
+          "build/async-require/messageSocket": "./roku/expo/files/messageSocket.ts"
+        },
+        "nativeFiles": false
+      },
+      "expo-constants": {
+        "nativeModules": {
+          "ExponentConstants": "./roku/expo-constants/ExponentConstants.ts"
+        },
+        "appManifest": true
+      },
+      "expo-linking": {
+        "nativeModules": {
+          "ExpoLinking": "./roku/expo-linking/ExpoLinking.ts"
+        }
+      },
+      "expo-splash-screen": {
+        "nativeModules": {
+          "ExpoSplashScreen": "./roku/expo-splash-screen/ExpoSplashScreen.ts"
+        }
+      },
+      "expo-asset": {
+        "nativeModules": {
+          "ExpoAsset": "./roku/expo-asset/ExpoAsset.ts"
+        },
+        "nativeFiles": false
+      },
+      "expo-crypto": {
+        "nativeModules": {
+          "ExpoCrypto": "./roku/expo-crypto/ExpoCrypto.ts",
+          "ExpoCryptoAES": "./roku/expo-crypto/ExpoCryptoAES.ts"
+        }
+      },
+      "expo-font": {
+        "nativeModules": {
+          "ExpoFontLoader": "./roku/expo-font/ExpoFontLoader.ts"
+        },
+        "files": {
+          "build/ExpoFontLoader": "./roku/expo-font/files/ExpoFontLoader.ts",
+          "build/FontHooks": "./roku/expo-font/files/FontHooks.ts"
+        }
+      },
+      "expo-linear-gradient": {
+        "nativeComponents": {
+          "ViewManagerAdapter_ExpoLinearGradient": "./roku/expo-linear-gradient/ExpoLinearGradient.tsx"
+        },
+        "files": {
+          "build/NativeLinearGradient": "./roku/expo-linear-gradient/files/NativeLinearGradient.ts"
+        }
+      },
+      "expo-secure-store": {
+        "nativeModules": {
+          "ExpoSecureStore": "./roku/expo-secure-store/ExpoSecureStore.ts"
+        }
+      },
+      "expo-status-bar": {
+        "nativeModules": {
+          "ExpoStatusBar": null
+        }
+      },
+      "expo-web-browser": {
+        "nativeModules": {
+          "ExpoWebBrowser": "./roku/expo-web-browser/ExpoWebBrowser.ts"
+        }
+      }
+    }
+  }
+}

@@ -425,6 +425,18 @@ describe("react-native-video on Roku", () => {
       "C30_VIDEO_HEADER",
     ],
     [
+      "a request header with a NUL byte",
+      {
+        source: { uri: "https://cdn.invalid/a.m3u8", headers: { Authorization: "prefix\0suffix" } },
+      },
+      "C30_VIDEO_HEADER",
+    ],
+    [
+      "a non-string request header value",
+      { source: { uri: "https://cdn.invalid/a.m3u8", headers: { Accept: null as never } } },
+      "C30_VIDEO_HEADER",
+    ],
+    [
       "a request header name with a space",
       { source: { uri: "https://cdn.invalid/a.m3u8", headers: { "Auth token": "x" } } },
       "C30_VIDEO_HEADER",
@@ -556,6 +568,47 @@ it("retires an imperative source synchronously, including a same-turn clear and 
   }
 });
 
+it.each(["state", "progress", "frame", "buffer"])(
+  "stops the %s callback chain if a listener replaces the source",
+  async (kind) => {
+    const f = setup();
+    const ref = createRef<VideoRef>();
+    const replace = vi.fn(() => ref.current!.setSource({ uri: "https://cdn.invalid/new.mp4" }));
+    const stale = vi.fn();
+    try {
+      await f.render(
+        {
+          source: { uri: "https://cdn.invalid/first.mp4" },
+          ...(kind === "state" && { onPlaybackStateChanged: replace, onPlaybackRateChange: stale }),
+          ...(kind === "progress" && { onRokuProgress: replace, onProgress: stale }),
+          ...(kind === "frame" && { onLoad: replace, onReadyForDisplay: stale }),
+          ...(kind === "buffer" && {
+            onBuffer: ({ isBuffering }) => {
+              if (!isBuffering) replace();
+            },
+            onEnd: stale,
+          }),
+        },
+        ref,
+      );
+      const node = f.video();
+      if (kind === "progress") f.scene.emit(node, "position", 4);
+      if (kind === "frame") f.scene.emit(node, "positionInfo", { epoch: 0, video: 4 });
+      if (kind === "state") f.scene.emit(node, "state", "playing");
+      if (kind === "buffer") {
+        f.scene.emit(node, "state", "buffering");
+        f.scene.emit(node, "state", "finished");
+      }
+      expect(replace).toHaveBeenCalledOnce();
+      expect(stale).not.toHaveBeenCalled();
+      await f.settle();
+      expect(f.nodes("contentNode")[0].fields.url).toBe("https://cdn.invalid/new.mp4");
+    } finally {
+      f.root.unmount();
+    }
+  },
+);
+
 it("reports downloaded ranges without joining across gaps during a paused seek", async () => {
   const f = setup(),
     ref = createRef<VideoRef>();
@@ -680,6 +733,45 @@ it("selects an embedded caption by language and script and reports the observed 
         ({ selected }: { selected: boolean }) => selected,
       ),
     ).toBe(false);
+  } finally {
+    f.root.unmount();
+  }
+});
+
+it("preserves a native error followed by finished without reporting a successful end", async () => {
+  const f = setup();
+  const end = vi.fn(),
+    error = vi.fn(),
+    buffer = vi.fn(),
+    observed = vi.fn();
+  try {
+    await f.render({
+      source: { uri: "https://cdn.invalid/missing.mp4" },
+      onRokuVideoObservation: observed,
+      onError: error,
+      onBuffer: buffer,
+      onEnd: end,
+    });
+    const node = f.video();
+    f.scene.emit(node, "state", "buffering");
+    f.scene.emit(node, "errorCode", -1);
+    f.scene.emit(node, "state", "error");
+    f.scene.emit(node, "state", "finished");
+    await f.settle();
+    expect(observed.mock.calls.map(([e]) => e.snapshot.state)).toEqual([
+      "buffering",
+      "error",
+      "finished",
+    ]);
+    expect(buffer).toHaveBeenLastCalledWith({ isBuffering: false });
+    expect(end).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledExactlyOnceWith({
+      error: expect.objectContaining({ code: -1, errorCode: "-1" }),
+    });
+    f.scene.emit(node, "state", "playing");
+    f.scene.emit(node, "positionInfo", { epoch: 0, video: 12 });
+    f.scene.emit(node, "state", "finished");
+    expect(end).toHaveBeenCalledOnce();
   } finally {
     f.root.unmount();
   }

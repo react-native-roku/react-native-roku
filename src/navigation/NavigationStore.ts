@@ -364,8 +364,12 @@ export class NavigationStore implements RouterLike {
     const state = route ? route.state : this.state;
     const layout = route ? route.node : this.root;
     if (!state) return;
+    const blocked = this.navigators.get(layout)?.blocked;
     const missing = layout.children.filter(
-      (child) => names.includes(child.name) && !state.routes.some((entry) => entry.node === child),
+      (child) =>
+        names.includes(child.name) &&
+        !blocked?.includes(child.name) &&
+        !state.routes.some((entry) => entry.node === child),
     );
     if (!missing.length) return;
     const parentPath = route?.path ?? emptyParams,
@@ -394,6 +398,7 @@ export class NavigationStore implements RouterLike {
     const child = layout.children.find((entry) => entry.name === name);
     if (!state || !child)
       throw new RokuHostError("C09_ROUTE_NAME", `${name} is not a route of this navigator`);
+    if (this.navigators.get(layout)?.blocked?.includes(name)) return;
     const parentPath = route?.path ?? emptyParams,
       query = route?.query ?? emptyParams;
     const existing = state.routes.findIndex((entry) => entry.node === child);

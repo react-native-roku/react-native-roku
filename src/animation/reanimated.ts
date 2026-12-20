@@ -286,7 +286,34 @@ export function useAnimatedStyle<T extends object>(
   updater: () => T,
   _dependencies?: readonly unknown[],
 ): T {
-  return useReactive(updater);
+  return animatedStyleTarget(useReactive(updater)) as T;
+}
+
+function animatedStyleTarget(value: unknown): unknown {
+  if (isAnimation(value)) {
+    degraded(
+      "C06_ANIMATION_VALUE",
+      "An animation returned from useAnimatedStyle is drawn at its target. Animations assigned to a shared value play normally.",
+      "C06_ANIMATION_VALUE:animated-style",
+    );
+    return isTimingTarget(value);
+  }
+  if (Array.isArray(value)) {
+    const resolved = value.map(animatedStyleTarget);
+    return resolved.some((item, index) => !Object.is(item, value[index])) ? resolved : value;
+  }
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    return value;
+  let resolved: Record<string, unknown> | undefined;
+  for (const [name, item] of Object.entries(value)) {
+    const target = animatedStyleTarget(item);
+    if (!Object.is(item, target)) (resolved ??= { ...value })[name] = target;
+  }
+  return resolved ?? value;
 }
 /** Like `useAnimatedStyle`, for the props of an animated component (`animatedProps`). */
 export function useAnimatedProps<T extends object>(
@@ -541,12 +568,11 @@ export function LayoutAnimationConfig(props: { children?: ReactNode }): ReactNod
 export const ReanimatedLogLevel = Object.freeze({ warn: 1, error: 2 } as const);
 export function configureReanimatedLogger(_config?: unknown): void {}
 export function enableLayoutAnimations(_enabled?: boolean, _isWeb?: boolean): void {}
-export function isConfigured(): boolean {
-  return false;
-}
 export function isReanimated3(): boolean {
   return true;
 }
+/** Reanimated 3 keeps the old probe as an alias for the implementation version. */
+export { isReanimated3 as isConfigured };
 export const reanimatedVersion = "4.5.3";
 export function isSharedValue(value: unknown): value is SharedValue<unknown> {
   return (
@@ -851,3 +877,5 @@ export default Object.freeze({
   ScrollView: createAnimatedComponent(ScrollView),
   FlatList: createAnimatedComponent(FlatList as never) as unknown as typeof FlatList,
 });
+
+export * from "../compatibility/reanimated";

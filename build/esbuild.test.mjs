@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { rokuPlugin } from "./esbuild.mjs";
+import { appReactCompiler } from "./reactCompiler.mjs";
 import { packageRoot } from "./index.mjs";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -231,5 +232,83 @@ test("a packaged Expo Symbol renders on the first pass without running its effec
     assert.equal(SymbolView({ name: "Missing" }), "");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("an esbuild consumer can read a static context of translation files", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-translation-context-"));
+  try {
+    writeFileSync(resolve(root, "package.json"), '{"type":"module"}');
+    mkdirSync(resolve(root, "messages/fr"), { recursive: true });
+    writeFileSync(resolve(root, "messages/fr/welcome.json"), '{"start":"Commencer"}');
+    writeFileSync(resolve(root, "messages/fr/unused.txt"), "Must not enter the module context.");
+    writeFileSync(
+      resolve(root, "index.ts"),
+      String.raw`
+        const context = require.context("./messages", true, /\.json$/);
+        const shallow = require.context("./messages", false, /\.json$/);
+        const unrelated = (require: { context(): number }) => require.context();
+        export const result = [context.keys(), context("./fr/welcome.json"), shallow.keys(),
+          unrelated({ context: () => 42 })];
+      `,
+    );
+    const result = await build({
+      absWorkingDir: root,
+      entryPoints: ["index.ts"],
+      bundle: true,
+      write: false,
+      format: "esm",
+      plugins: [rokuPlugin({ root })],
+    });
+    const code = result.outputFiles[0].text;
+    assert.doesNotMatch(code, /Must not enter/);
+    const loaded = await import(
+      "data:text/javascript;base64," + Buffer.from(code).toString("base64")
+    );
+    assert.deepEqual(loaded.result, [["./fr/welcome.json"], { start: "Commencer" }, [], 42]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a TypeScript module can use a static context and an async generator together", async (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-context-generator-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(resolve(root, "package.json"), '{"type":"module"}');
+  mkdirSync(resolve(root, "messages"));
+  writeFileSync(resolve(root, "messages/welcome.json"), '{"start":"Commencer"}');
+  writeFileSync(
+    resolve(root, "index.ts"),
+    String.raw`
+      const context = require.context("./messages", false, /\.json$/);
+      export async function* messages() {
+        for (const key of context.keys()) {
+          const read = () => context(key);
+          yield await Promise.resolve(read());
+        }
+      }
+    `,
+  );
+  for (const compiler of [false, true]) {
+    const result = await build({
+      absWorkingDir: root,
+      entryPoints: ["index.ts"],
+      bundle: true,
+      write: false,
+      format: "esm",
+      plugins: [
+        ...(compiler ? [appReactCompiler(root, resolve(root, ".roku"))] : []),
+        rokuPlugin({ root, expandAppContexts: !compiler }),
+      ],
+    });
+    const code = result.outputFiles[0].text;
+    assert.doesNotMatch(code, /async function\*|\.context\(/);
+    const loaded = await import(
+      "data:text/javascript;base64," + Buffer.from(code).toString("base64")
+    );
+    assert.deepEqual(await loaded.messages().next(), {
+      value: { start: "Commencer" },
+      done: false,
+    });
   }
 });

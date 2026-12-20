@@ -72,6 +72,47 @@ unstable_createVirtualCollectionView({});
   }
 });
 
+test("only reports runtime APIs and external libraries, with browser cancellation as a no-op", () => {
+  const root = app({
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { paths: { "@/*": ["./src/*"], "@theme": ["./src/theme.ts"] } },
+    }),
+    "src/App.tsx": `import { Href, Link } from "expo-router";
+import { type ReactNode } from "react";
+import { openBrowserAsync, openAuthSessionAsync } from "expo-web-browser";
+import { type MissingType } from "types-only-package";
+import "./styles.css";
+import "@/styles.css";
+import { theme } from "@theme";
+import { title } from "@/components";
+import { readFile } from "fs/promises";
+import { join } from "node:path";
+import "@vendor/unreviewed";
+export function App({ href }: { href: Href }) {
+  openBrowserAsync("https://example.com");
+  return <Link href={href}>{title}</Link>;
+}
+`,
+    "src/styles.css": "",
+    "src/theme.ts": 'export const theme = "dark";',
+    "src/components/index.tsx": 'export const title = "Example";',
+  });
+  try {
+    const report = auditApp({ root });
+    assert.deepEqual(report.otherLibraries, ["@vendor/unreviewed"]);
+    assert.equal(find(report, "expo-router", "Href"), undefined);
+    assert.ok(find(report, "expo-router", "Link"));
+    assert.equal(find(report, "expo-web-browser", "openBrowserAsync").status, "no-op");
+    assert.match(
+      find(report, "expo-web-browser", "openBrowserAsync").limitations.join(" "),
+      /resolves as cancelled/i,
+    );
+    assert.equal(find(report, "expo-web-browser", "openAuthSessionAsync").status, "unsupported");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("collects member uses such as Animated.Color and Platform.isTV, through a namespace too", () => {
   const root = app({
     "a.ts": `import { Animated, Platform } from "react-native";

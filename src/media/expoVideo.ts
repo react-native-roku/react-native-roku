@@ -3,6 +3,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -67,7 +68,12 @@ interface Attachment {
   update(): void;
   seek(time: number): void;
 }
+// Even replacing a URL with itself starts a new native playback session.
+let nextSession = 0;
 interface PlayerState {
+  session: number;
+  released: boolean;
+  ended: boolean;
   source: VideoSource;
   intent: boolean;
   playing: boolean;
@@ -151,6 +157,9 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
   constructor(source: VideoSource) {
     super();
     states.set(this, {
+      session: ++nextSession,
+      released: false,
+      ended: false,
       source,
       intent: false,
       playing: false,
@@ -178,6 +187,8 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
   }
   set currentTime(time: number) {
     const state = stateOf(this);
+    if (state.released) return;
+    state.pendingSeek = undefined;
     state.time = Math.max(0, time);
     if (state.view && state.status === "readyToPlay") state.view.seek(state.time);
     else state.pendingSeek = state.time;
@@ -224,6 +235,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
     stateOf(this).view?.update();
   }
   play(): void {
+    if (stateOf(this).released) return;
     stateOf(this).intent = true;
     stateOf(this).view?.update();
   }
@@ -240,8 +252,12 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
   }
   replace(source: VideoSource): void {
     const state = stateOf(this);
+    if (state.released) return;
     const oldSource = state.source;
+    const session = ++nextSession;
     Object.assign(state, {
+      session,
+      ended: false,
       source,
       time: 0,
       duration: 0,
@@ -249,10 +265,14 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
       loaded: false,
       pendingSeek: undefined,
     });
+    // Listeners may replace or release the player before this call returns.
     setPlaying(this, false);
+    if (state.released || state.session !== session) return;
     setStatus(this, "idle");
+    if (state.released || state.session !== session) return;
     state.view?.update();
-    notifyExpoHostEvent(this, "sourceChange", { source, oldSource });
+    if (!state.released && state.session === session)
+      notifyExpoHostEvent(this, "sourceChange", { source, oldSource });
   }
   replaceAsync(source: VideoSource): Promise<void> {
     this.replace(source);
@@ -261,7 +281,14 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
   /** Detaches the view and every listener; the player cannot play again. */
   release(): void {
     const state = stateOf(this);
+    if (state.released) return;
+    state.released = true;
     state.intent = false;
+    state.playing = false;
+    state.status = "idle";
+    state.pendingSeek = undefined;
+    state.source = null;
+    const view = state.view;
     state.view = undefined;
     for (const name of [
       "statusChange",
@@ -274,6 +301,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEvents> {
       "sourceLoad",
     ] as const)
       this.removeAllListeners(name);
+    view?.update();
   }
 }
 
@@ -293,19 +321,27 @@ function setPlaying(player: VideoPlayer, playing: boolean) {
 function observe(player: VideoPlayer, event: VideoObservation) {
   const state = stateOf(player),
     snapshot = event.snapshot;
+  const session = state.session;
   switch (event.kind) {
     case "state":
       if (snapshot.state === "buffering") setStatus(player, "loading");
       else if (snapshot.state === "playing" || snapshot.state === "paused") {
+        state.ended = false;
         setStatus(player, "readyToPlay");
+        if (state.released || session !== state.session) return;
         if (state.pendingSeek !== undefined) {
           const time = state.pendingSeek;
           state.pendingSeek = undefined;
-          if (time > 0) state.view?.seek(time);
+          state.view?.seek(time);
         }
       }
+      if (state.released || session !== state.session) return;
       setPlaying(player, snapshot.state === "playing");
-      if (snapshot.state === "finished") notifyExpoHostEvent(player, "playToEnd");
+      if (state.released || session !== state.session) return;
+      if (snapshot.state === "finished" && !state.ended) {
+        state.ended = true;
+        notifyExpoHostEvent(player, "playToEnd");
+      }
       break;
     case "duration":
       state.duration = snapshot.duration ?? 0;
@@ -336,11 +372,13 @@ function observe(player: VideoPlayer, event: VideoObservation) {
       break;
     case "error":
     case "error-details": {
+      // Roku may report finished while cleaning up a failed load.
+      state.ended = true;
       const code = snapshot.error?.nativeCode;
       setStatus(player, "error", {
         message: `Roku video playback failed${code === undefined ? "" : ` (code ${code})`}`,
       });
-      setPlaying(player, false);
+      if (!state.released && session === state.session) setPlaying(player, false);
       break;
     }
     case "frame":
@@ -410,8 +448,9 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
   const video = useRef<SceneGraphVideoRef>(null);
   const latest = useRef(props);
   latest.current = props;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const state = stateOf(player);
+    if (state.released) return;
     state.view = { update, seek: (time) => video.current?.seek(time) };
     return () => {
       if (stateOf(player).view?.update === update) stateOf(player).view = undefined;
@@ -444,13 +483,15 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
       `contentFit '${props.contentFit}' is shown as 'contain'; Roku letterboxes video inside the view`,
     );
   const state = stateOf(player);
+  const session = state.session;
+  const current = () => !state.released && state.session === session;
   const resolved = sceneSource(state.source);
   const failure = resolved?.error;
   // replace() resets the status, so every replaced source that fails reports
   // again, even with the same message.
   useEffect(() => {
-    if (failure) setStatus(player, "error", { message: failure.message });
-  }, [player, state.source, failure?.message]);
+    if (failure && current()) setStatus(player, "error", { message: failure.message });
+  }, [player, session, failure?.message]);
   return createElement(
     View,
     {
@@ -460,6 +501,7 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
     },
     resolved?.source
       ? createElement(SceneGraphVideo, {
+          key: session,
           ref: video,
           source: resolved.source,
           style: fill,
@@ -467,12 +509,17 @@ export const VideoView = forwardRef<VideoViewRef, VideoViewProps>((props, ref) =
           muted: state.muted || state.volume === 0,
           repeat: state.loop,
           onObservation: (event: VideoObservation) => {
+            if (!current()) return;
             observe(player, event);
             if (event.kind === "frame") notifyMediaObserver(latest.current.onFirstFrameRender);
           },
-          onError: (error: Error) => setStatus(player, "error", { message: error.message }),
+          onError: (error: Error) => {
+            if (current()) setStatus(player, "error", { message: error.message });
+          },
         })
       : null,
   );
 });
 VideoView.displayName = "VideoView";
+
+export * from "../compatibility/expoVideo";

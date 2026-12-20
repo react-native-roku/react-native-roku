@@ -1,0 +1,28 @@
+{
+  "name": "react-native-roku-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Roku native half of react-native-video, for apps built with react-native-roku.",
+  "files": [
+    "roku",
+    "!roku/*.test.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test roku/*.test.mjs"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native-roku": "*",
+    "react-native-video": "~6.20.0"
+  },
+  "react-native-roku": {
+    "for": "react-native-video",
+    "nativeModules": {
+      "VideoManager": "./roku/VideoManager.ts"
+    },
+    "nativeComponents": {
+      "RCTVideo": "./roku/RCTVideo.tsx"
+    }
+  }
+}

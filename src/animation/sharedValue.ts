@@ -91,6 +91,9 @@ export function isAnimation(value: unknown): value is Animation {
 function mix(from: Animatable, to: Animatable, progress: number): Animatable {
   if (progress >= 1) return to;
   if (typeof from === "number" && typeof to === "number") return from + (to - from) * progress;
+  // Percentage transforms often end at the unitless identity value.
+  if (from === 0 && typeof to === "string" && to.endsWith("%")) from = "0%";
+  if (to === 0 && typeof from === "string" && from.endsWith("%")) to = "0%";
   if (typeof from === "string" && typeof to === "string") {
     const left = /^(-?\d+(?:\.\d+)?)(%|px|deg|rad)?$/.exec(from),
       right = /^(-?\d+(?:\.\d+)?)(%|px|deg|rad)?$/.exec(to);
@@ -319,7 +322,8 @@ export function makeMutable<T>(
       notifyAnimation(listener, value);
     }
   };
-  const mutable: MutableValue<T> = {
+  const mutable: MutableValue<T> & { readonly _isReanimatedSharedValue: true } = {
+    _isReanimatedSharedValue: true,
     get value(): T {
       collecting?.add(mutable as MutableValue<unknown>);
       return current;

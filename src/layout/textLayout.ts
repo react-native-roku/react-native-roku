@@ -268,6 +268,31 @@ function codePointCount(text: string) {
   return count;
 }
 
+function layoutSingleEllipsizedLine(
+  paragraphs: string[],
+  metrics: TextMetrics,
+  fits: Fits,
+  maxWidth: number,
+  lineHeight: number,
+  ellipsizeMode: "head" | "middle",
+): TextLayout {
+  // Like a single-line native field, newlines read as spaces.
+  const whole = paragraphs.join(" ");
+  const width = Number.isFinite(maxWidth) ? metrics.width(whole) : 0;
+  const line = fits(width)
+    ? whole
+    : maxWidth === 0
+      ? ""
+      : cutHeadOrMiddle(
+          whole,
+          metrics,
+          fits,
+          (whole.length * maxWidth) / width,
+          ellipsizeMode === "middle",
+        );
+  return result([line], lineHeight, metrics, maxWidth);
+}
+
 function computeLayout(
   text: string,
   style: LayoutStyle,
@@ -329,25 +354,16 @@ function computeLayout(
   const finite = Number.isFinite(maxWidth);
   const paragraphs = text.replaceAll("\r\n", "\n").split("\n");
   const lines: string[] = [];
-  if (numberOfLines === 1 && (ellipsizeMode === "head" || ellipsizeMode === "middle")) {
-    // Like a single-line native field, newlines read as spaces.
-    const whole = paragraphs.join(" ");
-    const width = finite ? metrics.width(whole) : 0;
-    lines.push(
-      fits(width)
-        ? whole
-        : maxWidth === 0
-          ? ""
-          : cutHeadOrMiddle(
-              whole,
-              metrics,
-              fits,
-              (whole.length * maxWidth) / width,
-              ellipsizeMode === "middle",
-            ),
+  if (numberOfLines === 1 && (ellipsizeMode === "head" || ellipsizeMode === "middle"))
+    return layoutSingleEllipsizedLine(
+      paragraphs,
+      metrics,
+      fits,
+      maxWidth,
+      lineHeight,
+      ellipsizeMode,
     );
-    return result(lines, lineHeight, metrics, maxWidth);
-  }
+
   let last = { paragraph: "", start: 0, length: 0 },
     cut = false;
   for (const paragraph of paragraphs) {

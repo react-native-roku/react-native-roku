@@ -13,10 +13,17 @@
 // Math.fround of a constant or of NaN with its value. The allocator also tries
 // a second free region before skipping a size bucket in the Direct engine.
 // The layout tests compare the two builds tree by tree.
+//
+// Hermes also compiles a function on its first call and copies the bindings of every
+// function scope around it, and the vendored file nests its 260 asm functions inside
+// one function, with a JavaScript embind layer that registers about 100 methods when
+// the module loads. scripts/yogaFlatten.mjs makes the asm functions module-level
+// declarations and replaces embind with classes that call the asm functions directly.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { transformSync, types as t } from "@babel/core";
 import { packageRoot } from "../build/index.mjs";
+import { flattenYoga } from "./yogaFlatten.mjs";
 
 export const yogaSource = "src/layout/yogaAssembly.mjs";
 export const yogaDerived = "src/layout/yogaAssembly.inlined.mjs";
@@ -132,10 +139,10 @@ export function deriveYoga(source) {
   );
   // ((C(a),v(2))&2147483647)>>>0 > 2139095040 is a float32 NaN test of a.
   const measureEntry = "function Yb(a,b,c,d,e,f,g,h,i,j,k,l,m,n){";
-  const moduleMemory = "var ia=k.INITIAL_MEMORY||16777216";
+  const boundEntry = "function Wa(a,b,c,d){";
   if (
     source.split(measureEntry).length !== 2 ||
-    source.split(moduleMemory).length !== 2 ||
+    source.split(boundEntry).length !== 2 ||
     !source.includes("N[a+516>>2]") ||
     !source.includes("N[a+520>>2]")
   )
@@ -150,12 +157,15 @@ export function deriveYoga(source) {
       }
     }`;
   const withKnownMeasure = skipDefaultEdges(retrySearch)
+    .replace(measureEntry, measureEntry + knownCellMeasure)
+    // Unset min and max compact values leave the offered size unchanged.
+    // The reversed directions use the same dimension slot as their axes.
     .replace(
-      moduleMemory,
-      `RNR_DIRECT:var $rnrKnownYogaSizes=k.rnrKnownSizes=new Map();${moduleMemory};` +
-        `RNR_DIRECT:var $rnrDefaultEdges=k.rnrDefaultEdges=new Uint8Array(ia>>>5)`,
-    )
-    .replace(measureEntry, measureEntry + knownCellMeasure);
+      boundEntry,
+      `${boundEntry}
+      const $rnrBoundAxis=a+((b>>>0)<=1?4:0);
+      if(J[$rnrBoundAxis+208>>2]===0x7fc00000&&J[$rnrBoundAxis+216>>2]===0x7fc00000)return c;`,
+    );
   const code = withKnownMeasure.replace(
     /\(\(C\(([A-Za-z_$][\w$]*)\),v\(2\)\)&2147483647\)>>>0(<=|>)2139095040/g,
     (_, name, operator) => {
@@ -253,10 +263,13 @@ export function deriveYoga(source) {
 // Yoga 2.0.1 asm.js with float-bit helpers inlined, constant Math.fround calls
 // folded, compact edge lookups on integer words, shortcuts for default Direct
 // edges and eligible horizontal cells, and a bounded Direct allocator retry.
+// The asm functions are module-level declarations and the embind layer is replaced
+// by direct calls to the methods src/layout/yoga.ts uses. The module holds one
+// instance: loadYoga starts a fresh one and the previous one stops working.
 // yogaAssemblyInlined.test.ts checks that it lays out trees exactly as the
 // vendored file does.
 `;
-  return { code: header + result.code + "\n", stats };
+  return { code: header + flattenYoga(result.code, source) + "\n", stats };
 }
 
 if (import.meta.main) {

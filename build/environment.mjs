@@ -3,6 +3,7 @@ import { resolve, dirname, delimiter } from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import toolchainPackages from "./toolchain.cjs";
+import { expoOs } from "./expoPlatformName.mjs";
 
 export const toolchain = Object.freeze(
   JSON.parse(readFileSync(new URL("../config/toolchain.json", import.meta.url))),
@@ -20,6 +21,8 @@ const buildProfiles = Object.freeze(
           // Startup phase markers for benchmarks/startup.mjs (src/scene/performanceTrace.ts).
           __RNR_STARTUP_TRACE__: JSON.stringify(process.env.RNR_STARTUP_TRACE === "1"),
           "process.env.NODE_ENV": JSON.stringify(name),
+          // Expo's Babel preset inlines this on every platform; Expo libraries read it.
+          "process.env.EXPO_OS": JSON.stringify(expoOs),
           "process.env": JSON.stringify({ NODE_ENV: name }),
         }),
       }),
@@ -32,6 +35,8 @@ export function rokuBuildProfile(name = "production") {
     throw Error("Choose Roku profile production or development");
   return buildProfiles[name];
 }
+const runtime = createRequire(import.meta.url);
+const appReactRange = `~${toolchain.packages.react.replace(/\.\d+$/, ".0")}`;
 const peerRanges = Object.freeze(
   JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).peerDependencies ?? {},
 );
@@ -56,10 +61,9 @@ export function appReactSelection(root, rendererReact) {
   try {
     installed = installedPackage(root, "react").version;
   } catch {
-    // Normal dependency resolution reports a missing React package.
-    return { bundled: false, warning: null };
+    return { bundled: rendererReact !== false, warning: null };
   }
-  if (typeof installed !== "string" || acceptsVersion(peerRanges.react, installed))
+  if (typeof installed !== "string" || acceptsVersion(appReactRange, installed))
     return { bundled: false, warning: null };
   const tested = toolchain.packages.react;
   if (rendererReact === undefined)
@@ -195,6 +199,15 @@ export function projectPackageManager(root = process.cwd()) {
   }
 }
 
+function rendererPackage(name, bundledReact) {
+  if (name === "react-reconciler" || (name === "react" && bundledReact))
+    return runtime(`${name}/package.json`);
+  if (name === "scheduler") {
+    const reconciler = createRequire(runtime.resolve("react-reconciler/package.json"));
+    return reconciler("scheduler/package.json");
+  }
+}
+
 export function doctorEnvironment(root = process.cwd(), { browser = true, rendererReact } = {}) {
   const checks = [];
   const manager = projectPackageManager(root);
@@ -237,20 +250,16 @@ export function doctorEnvironment(root = process.cwd(), { browser = true, render
       if (!path) throw Error("Install Chrome/Chromium or set ROKU_TEST_CHROMIUM to its executable");
       return path;
     });
+  const react = appReactSelection(root, rendererReact);
   for (const [name, version] of Object.entries(toolchain.packages)) {
-    if (name === "react") {
-      const { warning } = appReactSelection(root, rendererReact);
-      if (warning) {
-        checks.push({ name, status: "warning", message: warning });
-        continue;
-      }
+    if (name === "react" && react.warning) {
+      checks.push({ name, status: "warning", message: react.warning });
+      continue;
     }
     check(name, () => {
       const installed =
-        name === "react" && rendererReact
-          ? createRequire(import.meta.url)("rnr-renderer-react/package.json").version
-          : installedPackage(root, name).version;
-      const range = peerRanges[name];
+        rendererPackage(name, react.bundled)?.version ?? installedPackage(root, name).version;
+      const range = name === "react" ? appReactRange : peerRanges[name];
       if (!range && installed !== version)
         throw Error(`Expected ${name}@${version}; reinstall the pinned graph`);
       if (range && !acceptsVersion(range, installed))

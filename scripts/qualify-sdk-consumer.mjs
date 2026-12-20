@@ -19,7 +19,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { Parser, ParseMode } from "brighterscript";
 import { build } from "esbuild";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { packageRoot } from "../build/index.mjs";
 import { prepareQualificationRun } from "./qualificationRun.mjs";
 prepareQualificationRun({ projectRoot: packageRoot, label: "sdk-consumer" });
@@ -81,7 +81,12 @@ writeFileSync(
 );
 run(
   process.execPath,
-  [resolve(consumer, "node_modules/typescript/bin/tsc6"), "--noEmit", "-p", "tsconfig.react.json"],
+  [
+    resolve(consumer, "node_modules/@typescript/typescript6/bin/tsc6"),
+    "--noEmit",
+    "-p",
+    "tsconfig.react.json",
+  ],
   consumer,
 );
 const cli = resolve(consumer, "node_modules/react-native-roku/bin/react-native-roku.mjs");
@@ -500,7 +505,7 @@ async function sdkServiceFixture() {
 async function qualifySdkObserverLifetimes() {
   const directory = mkdtempSync(resolve(evidence, "sdk-observers-"));
   const producerRequire = createRequire(import.meta.url),
-    compilerPath = producerRequire.resolve("typescript"),
+    compilerPath = producerRequire.resolve("@typescript/typescript6"),
     compilerSha256 = digest(compilerPath);
   let solidRoot = dirname(consumerRequire.resolve("@roku-sdk/solid"));
   while (

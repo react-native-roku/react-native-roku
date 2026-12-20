@@ -2,9 +2,16 @@ import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useEffect, useId, useState, useRef, type ReactNode } from "react";
 import { useNativeHost } from "./nativeHostContext";
 import { BackHandler } from "./environment";
-import { Animated, Easing } from "../animation/legacyAnimated";
 import type { NativeElementProps, NativeRemotePressHandlers } from "./primitives";
 import type { NativeFocusEvent } from "./focusEvents";
+import {
+  Easing,
+  multiply,
+  nativeAnimatedView,
+  subtract,
+  timing,
+  Value,
+} from "../animation/legacyAnimated";
 let sequence = 0;
 
 function notifyModal(callback: (() => void) | undefined): void {
@@ -63,8 +70,9 @@ export function Modal({
   const host = useNativeHost(),
     id = useId(),
     [order, setOrder] = useState(() => ++sequence),
-    [present, setPresent] = useState(visible),
-    [progress] = useState(() => new Animated.Value(animationType === "none" ? 1 : 0));
+    [present, setPresent] = useState(visible);
+  const initialProgress = useRef(animationType === "none" ? 1 : 0);
+  const progressRef = useRef<Value>(undefined);
   const callbacks = useRef({ onShow, onRequestClose, onDismiss, onFocusCapture });
   const presentation = useRef(0);
   // The last control focused inside this modal, to tell whether focus is still
@@ -84,6 +92,10 @@ export function Modal({
     setOrder(++sequence);
   }
   const mounted = visible || (animationType !== "none" && present);
+  // An invisible modal has no presentation to drive. Preserve its original
+  // initial value even if its animation option changes before it is shown.
+  if (mounted && !progressRef.current) progressRef.current = new Value(initialProgress.current);
+  const progress = progressRef.current;
   const modalID = `roku-modal-${id}`;
   useEffect(() => {
     if (!mounted) return;
@@ -136,6 +148,7 @@ export function Modal({
     let active = true;
     if (visible) setPresent(true);
     else if (!present) return;
+    if (!progress) return;
     void host.whenCommitted().then(
       () => {
         if (!active) return;
@@ -148,7 +161,7 @@ export function Modal({
           progress.setValue(visible ? 1 : 0);
           complete();
         } else {
-          Animated.timing(progress, {
+          timing(progress, {
             toValue: visible ? 1 : 0,
             duration: 300,
             easing: Easing.linear,
@@ -164,10 +177,10 @@ export function Modal({
       progress.stopAnimation();
     };
   }, [host, visible, animationType, progress]);
-  return mounted
+  return mounted && progress
     ? host.portal(
         createElement(
-          Animated.View,
+          nativeAnimatedView(),
           {
             ...accessibility,
             nativeID: modalID,
@@ -196,10 +209,7 @@ export function Modal({
                   ? {
                       transform: [
                         {
-                          translateY: Animated.multiply(
-                            Animated.subtract(1, progress),
-                            host.viewport.height,
-                          ),
+                          translateY: multiply(subtract(1, progress), host.viewport.height),
                         },
                       ],
                     }

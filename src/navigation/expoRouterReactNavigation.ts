@@ -257,3 +257,5 @@ export function Background(props: Record<string, unknown>) {
   } as never);
 }
 export { Pressable as PlatformPressable };
+
+export * from "../compatibility/expoRouterReactNavigation";

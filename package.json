@@ -1,6 +1,6 @@
 {
   "name": "react-native-roku",
-  "version": "0.88.1",
+  "version": "0.88.2-rc.2",
   "type": "module",
   "main": "src/index.ts",
   "types": "dist/types/index.d.ts",
@@ -290,6 +290,10 @@
       "types": "./dist/types/navigation/expoRouterNativeTabs.d.ts",
       "default": "./src/navigation/expoRouterNativeTabs.ts"
     },
+    "./expo-router-ui": {
+      "types": "./dist/types/navigation/expoRouterUI.d.ts",
+      "default": "./src/navigation/expoRouterUI.ts"
+    },
     "./keyevent": {
       "types": "./dist/types/react-native/keyEvent.d.ts",
       "default": "./src/react-native/keyEvent.ts"
@@ -372,6 +376,10 @@
       "types": "./dist/types/application/AppRegistry.d.ts",
       "default": "./src/application/AppRegistry.ts"
     },
+    "./native": {
+      "types": "./dist/types/services/nativeModuleRegistry.d.ts",
+      "default": "./src/services/nativeModuleRegistry.ts"
+    },
     "./application": {
       "types": "./dist/types/application/mountApplication.d.ts",
       "default": "./src/application/mountApplication.ts"
@@ -419,6 +427,7 @@
     "perf:counters": "node scripts/perf-counters.mjs",
     "perf:memory": "node benchmarks/memory/gate.mjs",
     "check:fast": "node scripts/checked-commands.mjs fast",
+    "library:health": "node scripts/library-health.mjs",
     "check:compatibility": "node scripts/check-compatibility.mjs",
     "check:rn-surface": "node scripts/check-rn-surface.mjs",
     "compat:surface": "node scripts/generate-rn-surface.mjs",
@@ -427,6 +436,7 @@
     "compat:report": "node scripts/compat-report.mjs",
     "compat:docs": "node scripts/compat-docs.mjs",
     "check:compat-readme": "node scripts/compat-docs.mjs --check",
+    "line:watch": "node scripts/upstream-watch.mjs",
     "compatibility:refresh": "node scripts/check-compatibility.mjs --write",
     "setup:repo": "node scripts/setup.mjs",
     "release:prepare": "node scripts/release.mjs --prepare",
@@ -475,15 +485,15 @@
     "@roku-sdk/runtime": "2.19.1",
     "@roku-sdk/solid": "2.19.1",
     "@roku-sdk/tooling": "2.19.1",
+    "@typescript/typescript6": "6.0.2",
     "babel-plugin-react-compiler": "1.0.0",
+    "react": "19.3.0",
     "react-reconciler": "0.34.0",
-    "rnr-renderer-react": "npm:react@19.3.0",
-    "scheduler": "0.28.0",
-    "typescript": "npm:@typescript/typescript6@6.0.2"
+    "sax": "1.6.1",
+    "scheduler": "0.28.0"
   },
   "peerDependencies": {
-    "esbuild": "^0.28.1",
-    "react": "~19.3.0"
+    "esbuild": "^0.28.1"
   },
   "devDependencies": {
     "@formatjs/intl-datetimeformat": "8.0.2",
@@ -501,7 +511,6 @@
     "fast-check": "4.10.2",
     "nativewind": "4.2.6",
     "prettier": "3.9.10",
-    "react": "19.3.0",
     "react-native-css-interop": "0.2.6",
     "tailwindcss": "3.4.19",
     "vitest": "4.1.12"
@@ -518,7 +527,7 @@
   "license": "MIT",
   "publishConfig": {
     "access": "public",
-    "tag": "rn-0.88",
+    "tag": "next",
     "provenance": true
   },
   "repository": {
@@ -547,6 +556,7 @@
     "docs/upgrading.md",
     "tsconfig.consumer.json",
     "docs/getting-started.md",
+    "docs/library-support.md",
     "CONTRIBUTING.md",
     "bin",
     "examples/hello-roku",

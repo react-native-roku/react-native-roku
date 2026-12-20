@@ -263,3 +263,5 @@ export function useMappingHelper(): {
 } {
   return { getMappingKey: (itemKey) => itemKey };
 }
+
+export * from "../compatibility/shopifyFlashList";

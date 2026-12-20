@@ -1,0 +1,31 @@
+{
+  "name": "react-native-roku-safe-area-context",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Roku native half of react-native-safe-area-context, for apps built with react-native-roku.",
+  "files": [
+    "roku",
+    "!roku/*.test.mjs",
+    "!roku/testSupport.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test roku/*.test.mjs"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native-roku": "*",
+    "react-native-safe-area-context": "~5.11.0"
+  },
+  "react-native-roku": {
+    "for": "react-native-safe-area-context",
+    "nativeModules": {
+      "RNCSafeAreaContext": "./roku/RNCSafeAreaContext.ts"
+    },
+    "nativeComponents": {
+      "RNCSafeAreaProvider": "./roku/RNCSafeAreaProvider.tsx",
+      "RNCSafeAreaView": "./roku/RNCSafeAreaView.tsx"
+    }
+  }
+}

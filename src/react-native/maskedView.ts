@@ -111,3 +111,5 @@ const MaskedView = forwardRef<NativeViewHandle, MaskedViewProps>(
 );
 MaskedView.displayName = "RokuMaskedView";
 export default MaskedView;
+
+export * from "../compatibility/maskedView";

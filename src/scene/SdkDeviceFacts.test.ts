@@ -318,3 +318,18 @@ it("ignores malformed native packets without losing the live probe or observer",
     await pending.catch(() => {});
   }
 });
+
+it("writes a startup probe to the native node in the turn that asks for it", async () => {
+  const facts = new SdkDeviceFacts(
+    {} as DomNode,
+    () => {},
+    () => {},
+  );
+  const pending = facts.probe({ video: [], audio: [], uiResolution: true });
+  void pending.catch(() => {});
+  // One microtask hop, no timer and no flush: the native Task is not kept waiting by this side.
+  await Promise.resolve();
+  expect(bridge.requests).toEqual([{ video: [], audio: [], uiResolution: true, id: 1 }]);
+  facts.dispose();
+  await expect(pending).rejects.toThrow("retired");
+});

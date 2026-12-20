@@ -52,6 +52,7 @@ import {ColumnsFixture as DevelopmentColumnsFixture} from './ColumnsFixture';
 import {HorizontalFixture as DevelopmentHorizontalFixture} from './HorizontalFixture';
 import {ImageLifecycleFixture as DevelopmentImageLifecycleFixture} from './ImageLifecycleFixture';
 import {ModalOrderFixture as DevelopmentModalOrderFixture} from './ModalOrderFixture';
+const globalsAtEntry={document:typeof document,window:typeof globalThis.window,socket:typeof WebSocket};
 function KeyboardFixture(){
  const first=keyboardRef<import('react').ElementRef<typeof KeyboardInput>>(null);
  const second=keyboardRef<import('react').ElementRef<typeof KeyboardInput>>(null);
@@ -62,7 +63,7 @@ function KeyboardFixture(){
  const events=keyboardRef<string[]>([]);
  const selections=keyboardRef<{name:string,start:number,end:number}[]>([]);
  keyboardEffect(()=>{
-  const api={events:events.current,selections:selections.current,first:()=>first.current!.focus(),second:()=>second.current!.focus(),controlled:()=>controlled.current!.focus(),reset:setControlledValue,policy:setEditPolicy,snapshot:()=>current.current,clear:()=>first.current!.clear(),write:(text:string)=>first.current!.setNativeProps({text}),dismiss:()=>ConsumerKeyboard.dismiss()};
+  const api={globalsAtEntry,events:events.current,selections:selections.current,first:()=>first.current!.focus(),second:()=>second.current!.focus(),controlled:()=>controlled.current!.focus(),reset:setControlledValue,policy:setEditPolicy,snapshot:()=>current.current,clear:()=>first.current!.clear(),write:(text:string)=>first.current!.setNativeProps({text}),dismiss:()=>ConsumerKeyboard.dismiss()};
   const target=globalThis as unknown as {__KEYBOARD_CONSUMER__?:typeof api};target.__KEYBOARD_CONSUMER__=api;
   const listener=ConsumerKeyboard.addListener('keyboardDidHide',()=>{
    events.current.push('hide');if(first.current?.isFocused())first.current.blur();
@@ -96,6 +97,12 @@ try {
     const value = await texts();
     return value?.includes("Hello, Roku");
   });
+  assert.deepEqual(await browser.evaluate("globalThis.__KEYBOARD_CONSUMER__.globalsAtEntry"), {
+    document: "undefined",
+    window: "undefined",
+    socket: "function",
+  });
+  assert.equal(await browser.evaluate("typeof document.querySelector"), "function");
   stage = "session-write";
   const digitFaces = await browser.evaluate(`(()=>{
     const context=document.querySelector('canvas').getContext('2d');

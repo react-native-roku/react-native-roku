@@ -73,6 +73,12 @@ renderer files match the tarball. For physical-device workloads, see the
 
 ## Library scan
 
+The [Roku global inventory](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/rokuGlobals.json)
+records the global types observed on the lab firmware before application shims.
+The recording host and the browser preview hide host-only globals before
+loading app code. The browser still supplies the preview’s canvas and network
+transport outside the application bundle.
+
 `pnpm scan:libraries` builds a tiny app for each of about 140 popular React Native
 libraries and records whether it builds for Roku and whether the app loads and draws on the host runtime, with a weighted TV score. See [library scan](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-scan.md).
 
@@ -212,10 +218,14 @@ share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
 vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);
 the layout code loads `src/layout/yogaAssembly.inlined.mjs`, which
 `node scripts/derive-yoga.mjs` generates from it with fewer function calls for
-Roku's interpreter. Upgrading Yoga means replacing the vendored file,
-regenerating the derived one, and passing `yogaAssemblyInlined.test.ts` (both
-lay out random trees identically), the layout property tests and the core UI
-parity lane.
+Roku's interpreter, its asm functions at module level and its embind bindings
+replaced by direct calls (`scripts/yogaFlatten.mjs` reads the registrations by
+running the vendored build once). Upgrading Yoga means replacing the vendored
+file, regenerating the derived one, and passing `yogaAssemblyInlined.test.ts`
+(both lay out random trees identically), `build/yoga-flat.test.mjs` (the
+method set, the other methods' answers, and the caps on code run when Yoga
+loads and on the scopes around its functions; `node scripts/yogaFirstCalls.mjs`
+prints the numbers), the layout property tests and the core UI parity lane.
 Dependabot proposes grouped upgrades; review them, never auto-merge, and update
 templates, adapters and the compatibility register in the same change.
 `babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
@@ -223,9 +233,11 @@ every esbuild build runs the React Compiler on the application's source; take a
 new compiler version only after rebuilding and re-measuring the shelf fixture
 with `reactCompiler` on and off.
 Dependencies, development dependencies and the app template use exact
-versions. The 0.88 React peer range covers React 19.3, and the esbuild range
-starts at the tested version. `doctor` reports the installed versions and any
-React fallback. Package checks verify that development uses the exact cohort.
+versions. React, the reconciler and Scheduler are renderer dependencies. When
+an app already has React in the tested minor, the Roku bundler uses the app's
+instance. For an app on another React minor, Roku uses the renderer's React and
+reports the switch in `doctor` and `build`. The optional esbuild peer range
+starts at the tested version. Package checks verify the exact renderer cohort.
 
 ## Versions and releases
 

@@ -196,9 +196,8 @@ export function packRnr(rnr, root, log = console.log) {
 /**
  * Give the app the package the way an installed one looks: its files in
  * node_modules/react-native-roku and the package's own dependencies (esbuild,
- * the Roku SDK, React 19.2.x) beside them. Nothing in the app's package.json or
- * lockfile changes. The package's dependencies are the owner's chosen toolchain, so
- * both installs disable lifecycle scripts.
+ * the Roku SDK and the renderer's React) beside them. Nothing in the app's
+ * package.json or lockfile changes. Both installs disable lifecycle scripts.
  */
 export function overlayRnr(app, root, archive, log = console.log) {
   const { appDirectory } = paths(app, root);
@@ -217,7 +216,7 @@ export function overlayRnr(app, root, archive, log = console.log) {
   );
   const manifestPath = join(target, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const peers = manifest.peerDependencies;
+  const esbuild = manifest.peerDependencies.esbuild;
   // This copy is only an install target: make the toolchain ordinary dependencies, and
   // drop the package's own development dependencies, which `--omit=dev` would skip anyway.
   manifest.dependencies = { ...manifest.dependencies, ...Object.fromEntries(toolchain) };
@@ -235,10 +234,7 @@ export function overlayRnr(app, root, archive, log = console.log) {
       "--no-package-lock",
       "--no-save",
       "--ignore-scripts",
-      // Install the renderer's React and esbuild peers explicitly. The fixture owns its other peers.
-      "--legacy-peer-deps",
-      `react@${peers.react}`,
-      `esbuild@${peers.esbuild}`,
+      `esbuild@${esbuild}`,
     ],
     { cwd: target, env },
   );

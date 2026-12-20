@@ -1,5 +1,4 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { vectorIconModule } from "../services/vectorIconModule";
 import {
   viewForNativeTag,
   parentOfNativeTag,
@@ -9,9 +8,9 @@ import {
 } from "./nativeViewHandle";
 import { LayoutAnimation } from "./layoutAnimation";
 import { degraded, warnOnce } from "../host/degrade";
-import { unknownNativeComponent } from "./nativeComponentFallback";
+import { nativeComponentFor } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
-import { nativeModuleStub } from "./nativeModuleStubs";
+import { nativeModuleStub, registeredNativeModules } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
 const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
 
@@ -213,20 +212,27 @@ export const UIManager = Object.freeze({
 export { nativeLibraryAdvice } from "./nativeComponentFallback";
 /** A native component without a Roku view manager draws its children; see `unknownNativeComponent`. */
 export function requireNativeComponent(name: string) {
-  return unknownNativeComponent(name);
+  return nativeComponentFor(name);
 }
 export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   // Preserve a null probe for unknown modules. Published VectorIcons uses
-  // get(), rather than getEnforcing(), for its packaged glyph images.
+  // get(), rather than getEnforcing(), for its packaged glyph images; the build
+  // registers Roku's RNVectorIcons when that library is installed.
   get(name: string) {
-    return name === "RNVectorIcons" ? vectorIconModule : null;
+    return registeredNativeModules.find?.(name) ?? null;
   },
   /**
    * Roku's own modules first, otherwise a warning stub, so a library that asks
    * for its Android or iOS module at import time still loads.
    */
   getEnforcing(name: string): object {
-    let own: unknown;
+    let own: unknown = registeredNativeModules.find?.(name);
+    if (own) return own as object;
+    // Declared absent: React Native's own error for a module that is not in the binary.
+    if (own === null)
+      throw new Error(
+        `TurboModuleRegistry.getEnforcing(...): '${name}' could not be found. Verify that a module by this name is registered in the native binary.`,
+      );
     try {
       if (Object.hasOwn(NativeModules, name))
         own = (NativeModules as Record<string, unknown>)[name];

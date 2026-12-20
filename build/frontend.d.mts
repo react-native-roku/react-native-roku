@@ -53,5 +53,5 @@ export declare function buildRokuMetroModules(options: {
 }>;
 export declare function buildRokuReactModules(
   configuration: BuildOptions,
-  options?: { partition?: boolean; maxModuleBytes?: number },
+  options?: { partition?: boolean; maxModuleBytes?: number; inlineRequires?: boolean },
 ): Promise<BuildResult<{ metafile: true }>>;

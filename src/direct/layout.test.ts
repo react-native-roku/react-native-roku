@@ -8,7 +8,10 @@ import {
 import { DirectLayout, type LayoutNode } from "./layout";
 import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
+import { developmentWarnings } from "../host/degrade.fixture";
+
 const viewport = { width: 640, height: 360 };
+const warnings = developmentWarnings();
 
 it("skips default Yoga edge lookups only while each edge group is unset", () => {
   const layout = new DirectLayout(viewport);
@@ -110,6 +113,72 @@ function fixture() {
   return { engine, create, root, insert, remove, style, verify };
 }
 
+it.each([
+  { property: "position", unsupported: "static", fallback: "relative", previous: "absolute" },
+  { property: "display", unsupported: "contents", fallback: "flex", previous: "none" },
+])(
+  "uses $fallback for $property $unsupported on both layout paths",
+  ({ property, unsupported, fallback, previous }) => {
+    const { engine, create, root, insert, style, verify } = fixture();
+    try {
+      style(root, { flexDirection: "row" });
+      insert(root, create({ width: 24, height: 20 }));
+      const boxStyle = { width: 40, height: 20, left: 3, top: 2 };
+      const box = insert(root, create({ ...boxStyle, [property]: previous }));
+      const child = insert(box, create({ width: 12, height: 5 }));
+      engine.calculate();
+      style(box, { ...boxStyle, [property]: unsupported });
+      verify("compatibility layout");
+      expect(box.node.rect).toEqual({ x: 27, y: 2, width: 40, height: 20 });
+      expect(child.node.rect?.width).toBe(12);
+      style(box, { ...boxStyle, [property]: fallback });
+      verify("native fallback style");
+      expect(box.node.rect).toEqual({ x: 27, y: 2, width: 40, height: 20 });
+      expect(warnings.all()).toEqual([
+        expect.stringContaining(`C03_LAYOUT_VALUE ${property}: ${unsupported}`),
+      ]);
+    } finally {
+      engine.dispose();
+    }
+  },
+);
+
+it("resets a nonfinite layout style to the same value as an absent style", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const meter = insert(
+      root,
+      create({ width: 45, height: 24, margin: 8, alignSelf: "flex-start" }),
+    );
+    engine.calculate();
+    expect(meter.node.rect?.width).toBe(45);
+    const invalidStyle = {
+      width: "NaN%",
+      height: 24,
+      alignSelf: "flex-start",
+      margin: 8,
+      marginLeft: NaN,
+      paddingTop: Infinity,
+      borderLeftWidth: NaN,
+      flexGrow: Infinity,
+      aspectRatio: NaN,
+      gap: NaN,
+      top: "Infinity%",
+    };
+    style(meter, invalidStyle);
+    verify("nonfinite values in a retained box");
+    const ignored = meter.node.rect;
+    style(meter, { height: 24, margin: 8, alignSelf: "flex-start" });
+    verify("the same values removed");
+    expect(meter.node.rect).toEqual(ignored);
+    style(meter, { width: 73, height: 24, margin: 8, alignSelf: "flex-start" });
+    verify("finite width after recovery");
+    expect(meter.node.rect?.width).toBe(73);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale) => {
   const direct = new DirectLayout(viewport, scale);
   const group = direct.create();
@@ -167,6 +236,62 @@ it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale)
 });
 
 describe("direct layout", () => {
+  it("gives a flex section usable height inside a centered intrinsic parent", () => {
+    const { engine, create, root, insert } = fixture();
+    try {
+      const screen = insert(
+        root,
+        create({ flex: 1, width: 640, alignItems: "center", justifyContent: "center" }),
+      );
+      const content = insert(
+        screen,
+        create({
+          alignItems: "center",
+          justifyContent: "flex-end",
+          marginTop: 24,
+          marginBottom: 8,
+          paddingHorizontal: 16,
+          gap: 12,
+        }),
+      );
+      const hero = insert(
+        content,
+        create({
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: 12,
+          marginBottom: 12,
+          gap: 4,
+        }),
+      );
+      insert(hero, create({ width: 54, height: 54 }));
+      const titleHolder = insert(hero, create({ marginTop: 8 }));
+      const title = insert(titleHolder, create({}, "Welcome"));
+      insert(content, create({ width: 70, height: 16 }));
+      const card = insert(content, create({ width: 280, height: 96 }));
+      insert(content, create({ width: 100, height: 38 }));
+
+      engine.calculate();
+      const planned = calculateFlexLayout(root, viewport, (input, width) =>
+        measure(input.text!, width),
+      );
+      for (const [section, headline] of [
+        [hero.node.rect!, title.node.rect!],
+        [planned.get(hero)!, planned.get(title)!],
+      ]) {
+        expect(section.height).toBeGreaterThan(54);
+        expect(headline.height).toBe(16);
+      }
+      expect(card.node.rect!.y).toBeGreaterThan(hero.node.rect!.y + hero.node.rect!.height);
+      expect(planned.get(card)!.y).toBeGreaterThan(
+        planned.get(hero)!.y + planned.get(hero)!.height,
+      );
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it("preserves horizontal cell layout across size, constraint and child changes", () => {
     const horizontalCollectionCellStyle: LayoutStyle = {
       flexDirection: "row",
@@ -830,4 +955,210 @@ it("keeps an exact-width sibling cached when the first edited label wraps", () =
   } finally {
     engine.dispose();
   }
+});
+
+it("keeps in-flow text cached when a retained absolute overlay moves or changes children", () => {
+  const f = fixture();
+  const frame = f.insert(f.root, f.create({ width: "75%", height: "80%" }));
+  const stable = f.insert(frame, f.create({ minWidth: "40%", marginLeft: 6 }, "stable"));
+  const overlayStyle: LayoutStyle = { position: "absolute", left: 8, top: 12, width: "50%" };
+  const overlay = f.insert(frame, f.create(overlayStyle));
+  const initial = f.insert(overlay, f.create({}, "one line"));
+  try {
+    f.verify("initial frame");
+    const stableRect = stable.node.rect;
+    const stableMeasure = vi.spyOn(stable.node, "measure");
+    const stableInvalidation = vi.spyOn(stable.node.yoga, "markDirty");
+    f.style(overlay, { ...overlayStyle, left: 16 });
+    f.verify("updated absolute offset");
+    expect(stable.node.rect).toBe(stableRect);
+    expect(stableMeasure).not.toHaveBeenCalled();
+    expect(stableInvalidation).not.toHaveBeenCalled();
+
+    f.remove(overlay, initial);
+    f.insert(overlay, f.create({}, "a much wider replacement label wraps in the overlay"));
+    f.verify("replacement inside the absolute box");
+    expect(stable.node.rect).toBe(stableRect);
+    expect(stableMeasure).not.toHaveBeenCalled();
+    expect(stableInvalidation).not.toHaveBeenCalled();
+
+    f.style(frame, { width: "65%", height: "80%" });
+    f.verify("the containing block changes constraints");
+    expect(stable.node.rect).not.toEqual(stableRect);
+    expect(stableMeasure).toHaveBeenCalled();
+    f.style(overlay, { ...overlayStyle, position: "relative" });
+    f.verify("the overlay joins normal flow");
+  } finally {
+    f.engine.destroy(initial.node);
+    f.engine.dispose();
+  }
+});
+
+it("respects the text height available in an explicitly collapsed flex section", () => {
+  const { engine, create, insert, root } = fixture();
+  try {
+    const column = insert(
+      root,
+      create({ maxWidth: 512, alignSelf: "center", alignItems: "center", gap: 12 }),
+    );
+    const hero = insert(
+      column,
+      create({ height: 0, alignItems: "center", justifyContent: "center", gap: 4 }),
+    );
+    insert(hero, create({ width: 50, height: 50 }));
+    const caption = insert(hero, create({ alignItems: "center", marginTop: 8 }));
+    const title = insert(caption, create({}, "A headline"));
+    insert(column, create({}, "Get started"));
+    insert(column, create({ width: 250, height: 90 }));
+    engine.calculate();
+    const planned = calculateFlexLayout(root, viewport, (input, width) =>
+      measure(input.text!, width),
+    );
+    expect(hero.node.rect?.height).toBe(0);
+    expect([title.node.rect?.height, planned.get(title)?.height]).toEqual([0, 0]);
+  } finally {
+    engine.dispose();
+  }
+});
+
+describe("replacing an absolutely positioned leaf", () => {
+  const cover = { position: "absolute", left: 4, top: 6, width: 200, height: 100 } as const;
+  function hero() {
+    const f = fixture();
+    const column = f.insert(f.root, f.create({ width: 300, paddingLeft: 3, borderTopWidth: 2 }));
+    const first = f.insert(column, f.create(cover));
+    const caption = f.insert(column, f.create({ marginTop: 5 }, "A headline"));
+    f.verify("first layout");
+    return { ...f, column, first, caption };
+  }
+
+  it("places an identical replacement without a calculation, as the oracle would", () => {
+    const f = hero();
+    try {
+      f.remove(f.column, f.first);
+      f.engine.destroy(f.first.node);
+      const next = f.insert(f.column, f.create(cover), 0);
+      const calculations = f.engine.calculations;
+      const rect = f.first.node.rect;
+      f.verify("replacement");
+      expect(f.engine.calculations).toBe(calculations);
+      expect(next.node.rect).toEqual(rect);
+      // A later change in the same parent still sees the right box for it.
+      f.style(f.caption, { marginTop: 9 });
+      f.verify("later edit");
+      expect(f.engine.calculations).toBe(calculations + 1);
+      expect(next.node.rect).toEqual(rect);
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("keeps replacing it on every turn", () => {
+    const f = hero();
+    try {
+      let current = f.first;
+      const calculations = f.engine.calculations;
+      for (let turn = 0; turn < 4; turn++) {
+        f.remove(f.column, current);
+        f.engine.destroy(current.node);
+        current = f.insert(f.column, f.create(cover), 0);
+        f.verify("turn " + turn);
+        expect(current.node.rect).toEqual({ x: 4, y: 8, width: 200, height: 100 });
+      }
+      expect(f.engine.calculations).toBe(calculations);
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("does not invalidate the layout of a parent retired in the same commit", () => {
+    const f = fixture();
+    const retired = f.insert(f.root, f.create({ width: "50%", height: 120 }));
+    const leaf = f.insert(retired, f.create(cover));
+    f.insert(f.root, f.create({ width: "50%", height: 80 }));
+    try {
+      f.verify("initial layout");
+      f.remove(retired, leaf);
+      f.engine.destroy(leaf.node);
+      // Record any deferred invalidation without invoking the retired Yoga node.
+      const invalidate = vi.spyOn(retired.node.yoga, "setDisplay").mockImplementation(() => {});
+      f.remove(f.root, retired);
+      f.engine.destroy(retired.node);
+      f.verify("leaf and parent removed in one commit");
+      expect(invalidate).not.toHaveBeenCalled();
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("calculates when the replacement has another style or place", () => {
+    const f = hero();
+    try {
+      f.remove(f.column, f.first);
+      f.engine.destroy(f.first.node);
+      const next = f.insert(f.column, f.create({ ...cover, left: 12 }), 0);
+      const calculations = f.engine.calculations;
+      f.verify("moved replacement");
+      expect(f.engine.calculations).toBe(calculations + 1);
+      expect(next.node.rect?.x).toBe(12);
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("calculates when nothing replaces it, or when it is not a plain leaf", () => {
+    const f = hero();
+    try {
+      f.remove(f.column, f.first);
+      f.engine.destroy(f.first.node);
+      let calculations = f.engine.calculations;
+      f.verify("removed alone");
+      expect(f.engine.calculations).toBe(calculations + 1);
+
+      // The commit adds the children after it places the replacement.
+      const overlay = f.insert(f.column, f.create(cover), 0);
+      f.verify("overlay");
+      f.remove(f.column, overlay);
+      f.engine.destroy(overlay.node);
+      const nested = f.insert(f.column, f.create(cover), 0);
+      f.insert(nested, f.create({ width: 40, height: 20, marginLeft: 6 }));
+      calculations = f.engine.calculations;
+      f.verify("replacement with a child");
+      expect(f.engine.calculations).toBe(calculations + 1);
+      expect(nested.children[0].node.rect).toEqual({ x: 6, y: 0, width: 40, height: 20 });
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("reads the replacement from the calculation when its parent also changes", () => {
+    const f = hero();
+    try {
+      f.remove(f.column, f.first);
+      f.engine.destroy(f.first.node);
+      const next = f.insert(f.column, f.create(cover), 0);
+      f.style(f.column, { width: 300, paddingLeft: 11, borderTopWidth: 4 });
+      f.verify("parent restyled");
+      expect(next.node.rect).toEqual({ x: 4, y: 10, width: 200, height: 100 });
+    } finally {
+      f.engine.dispose();
+    }
+  });
+
+  it("does not treat a flowing leaf as a replacement", () => {
+    const f = hero();
+    try {
+      const flowing = { width: 50, height: 20 };
+      const old = f.insert(f.column, f.create(flowing), 1);
+      f.verify("flowing leaf");
+      f.remove(f.column, old);
+      f.engine.destroy(old.node);
+      f.insert(f.column, f.create(flowing), 1);
+      const calculations = f.engine.calculations;
+      f.verify("flowing replacement");
+      expect(f.engine.calculations).toBe(calculations + 1);
+    } finally {
+      f.engine.dispose();
+    }
+  });
 });

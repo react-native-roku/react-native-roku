@@ -51,3 +51,5 @@ export const getApplicationReleaseTypeAsync = (): Promise<ApplicationReleaseType
   Promise.resolve(
     device.appId === "dev" ? ApplicationReleaseType.DEVELOPMENT : ApplicationReleaseType.UNKNOWN,
   );
+
+export * from "../compatibility/expoApplication";

@@ -483,7 +483,6 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
   const activeSubtitle = captionsSuppressed ? undefined : currentSubtitle;
   const [framed, setFramed] = useState(false);
   const [volumeMuted, setVolumeMuted] = useState(false);
-  const lastError = useRef<NativeVideoErrorDetails | undefined>(undefined);
   const status = useMemo(
     () => ({
       loaded: false,
@@ -495,7 +494,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
       durationSeen: false,
       seek: undefined as { time: number } | undefined,
       reportedSeeking: false,
-      errorPending: false,
+      pendingError: undefined as { details?: NativeVideoErrorDetails } | undefined,
       retired: false,
     }),
     [],
@@ -525,6 +524,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
     };
   }, [resolved, status]);
   const publishPlayback = (playing: boolean) => {
+    if (status.retired) return;
     const seeking = status.seek !== undefined;
     if (playing === status.playing && seeking === status.reportedSeeking) return;
     const rateChanged = playing !== status.playing;
@@ -534,7 +534,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
       isPlaying: playing,
       isSeeking: seeking,
     });
-    if (rateChanged)
+    if (rateChanged && !status.retired)
       notifyMediaObserver(latest.current.onPlaybackRateChange, { playbackRate: playing ? 1 : 0 });
   };
   useImperativeHandle(
@@ -628,10 +628,12 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
         if (buffering !== status.buffering) {
           status.buffering = buffering;
           notifyMediaObserver(p.onBuffer, { isBuffering: buffering });
+          if (status.retired) return;
         }
         const playing = snapshot.state === "playing";
         if (snapshot.state === "stopped" || snapshot.state === "finished") status.seek = undefined;
         publishPlayback(playing);
+        if (status.retired) return;
         if (playing) status.ended = false;
         if (snapshot.state === "finished" && !status.ended) {
           status.ended = true;
@@ -659,6 +661,7 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
         break;
       case "progress":
         load(event);
+        if (status.retired) return;
         if (snapshot.position !== undefined) {
           const ranges = video.current?.getDownloadedTimeRanges();
           const time = snapshot.position;
@@ -671,11 +674,12 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
             ...(ranges ? { loadedTimeRanges: ranges } : {}),
           };
           notifyMediaObserver(p.onRokuProgress, progress);
-          notifyMediaObserver(p.onProgress, progress);
+          if (!status.retired) notifyMediaObserver(p.onProgress, progress);
         }
         break;
       case "frame":
         load(event);
+        if (status.retired) return;
         setFramed(true);
         notifyMediaObserver(p.onReadyForDisplay);
         break;
@@ -690,22 +694,24 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
         publishPlayback(status.playing);
         break;
       case "error":
-        // Roku reports the code and details as separate fields around the
-        // state change; report once, after the fields of the same turn.
-        if (status.errorPending) break;
-        status.errorPending = true;
+        // A failed load can report finished in the same turn. Keep the raw
+        // observations, but do not turn that cleanup into a successful end.
+        status.ended = true;
+        if (status.pendingError) break;
+        status.pendingError = { details: snapshot.error };
         status.seek = undefined;
         publishPlayback(false);
         setTimeout(() => {
-          status.errorPending = false;
-          if (!status.retired)
-            notifyMediaObserver(latest.current.onError, errorEvent(lastError.current));
+          const details = status.pendingError?.details;
+          status.pendingError = undefined;
+          if (!status.retired) notifyMediaObserver(latest.current.onError, errorEvent(details));
         }, 0);
         break;
       case "error-details":
+        // Only error fields can revise the pending report.
+        if (status.pendingError) status.pendingError.details = snapshot.error;
         break;
     }
-    lastError.current = snapshot.error;
   };
   warnUnsupported(props);
   const loader =
@@ -785,8 +791,9 @@ const MountedVideo = forwardRef<MountedVideoRef, MountedProps>((props, ref) => {
                 audioTracks: audioTracks(reportedTracks.current, value),
               });
           },
-          onError: (error: Error) =>
-            notifyMediaObserver(latest.current.onError, hostErrorEvent(error)),
+          onError: (error: Error) => {
+            if (!status.retired) notifyMediaObserver(latest.current.onError, hostErrorEvent(error));
+          },
         })
       : null,
     framed || props.renderLoader != null
@@ -874,3 +881,5 @@ export const Video = forwardRef<VideoRef, ReactVideoProps>((props, ref) => {
 Video.displayName = "Video";
 
 export default Video;
+
+export * from "../compatibility/reactNativeVideo";

@@ -1,13 +1,6 @@
-import { trackPlayerModule } from "../media/trackPlayerModule";
 import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
-import { purchasesModule } from "../services/purchasesModule";
-import { amplitudeConnectivity, amplitudeNative } from "../services/amplitudeNative";
-import { vectorIconModule } from "../services/vectorIconModule";
-import { encryptedStorageModule, keychainModule } from "../services/libraryCredentials";
-import { reactNativeFsModule } from "../services/reactNativeFs";
-import { analyticsReactNative, sovranNative } from "../services/segmentNative";
 import { warnOnce } from "./devWarning";
 import { withNativeModuleStubs } from "./nativeModuleStubs";
 import type { NativeInput, TVEvent } from "./NativeInput";
@@ -47,14 +40,18 @@ interface Environment {
   readonly platformVersion?: string | number;
   readonly describeDevice?: () => NativeDeviceDescription;
   readonly requestExit?: () => void;
-  readonly text?: { hasFont?(family: string): boolean };
+  readonly text?: {
+    hasFont?(family: string): boolean;
+    registerPackagedFont?(family: string, face: string): void;
+  };
 }
 const bindings: Environment[] = [],
   listeners = new Set<(event: { window: ScaledSize; screen: ScaledSize }) => void>();
-const defaultSystem = new NativeSystemState();
+let defaultSystem: NativeSystemState | undefined;
 const systemListeners = new Set<(event: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
-const system = () => bindings[bindings.length - 1]?.system ?? defaultSystem;
+const system = () =>
+  bindings[bindings.length - 1]?.system ?? (defaultSystem ??= new NativeSystemState());
 function hasSystemRoot(): boolean {
   if (bindings.length) return true;
   degraded(
@@ -101,22 +98,13 @@ export function nativeDeviceServices(): DeviceServices {
     );
   return services;
 }
-/** Roku's own modules; any other name reads as a warning stub (see nativeModuleStubs). */
+/**
+ * Roku's own module table. A module an installed library or companion registered, and
+ * the built-in modules for libraries the app installs (build/builtInNativeModules.mjs),
+ * are answered from the registry first; any other name reads as a warning stub (see
+ * nativeModuleStubs).
+ */
 export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
-  AmplitudeReactNative: amplitudeNative,
-  AmplitudeReactNativeConnectivity: amplitudeConnectivity,
-  AnalyticsReactNative: analyticsReactNative,
-  RNEncryptedStorage: encryptedStorageModule,
-  RNFSManager: reactNativeFsModule,
-  RNKeychainManager: keychainModule,
-  RNVectorIcons: vectorIconModule,
-  Sovran: sovranNative,
-  get RNPurchases() {
-    return purchasesModule;
-  },
-  get TrackPlayerModule() {
-    return trackPlayerModule;
-  },
   get RokuCapabilities() {
     return bindings[bindings.length - 1]?.services?.nativeCapabilities;
   },
@@ -217,6 +205,10 @@ export function nativeEmulatorStatus(): boolean | undefined {
  */
 export function nativeFontPackaged(family: string): boolean | undefined {
   return bindings[bindings.length - 1]?.text?.hasFont?.(family);
+}
+
+export function nativeRegisterPackagedFont(family: string, face: string): void {
+  bindings[bindings.length - 1]?.text?.registerPackagedFont?.(family, face);
 }
 
 /** The device's IANA time zone, or undefined before a root mounts or the device reports it. */
@@ -324,7 +316,7 @@ async function accessibilityPreference(
   return fallback;
 }
 const screenReaderEnabled = () => accessibilityPreference("screenReader", false);
-export const AccessibilityInfo = Object.freeze({
+export const AccessibilityInfo = /* @__PURE__ */ Object.freeze({
   announceForAccessibilityWithOptions(
     message: string,
     options: { queue?: boolean; priority?: "default" | "low" | "high" },

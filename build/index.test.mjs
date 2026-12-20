@@ -10,7 +10,7 @@ import {
   runtimeInputs,
 } from "./index.mjs";
 test("public adapter manifest resolves every supported integration", () => {
-  assert.equal(Object.keys(adapterModules).length, 66);
+  assert.equal(Object.keys(adapterModules).length, 67);
   for (const name of [
     "@react-native-community/slider",
     "@react-native-clipboard/clipboard",
@@ -19,6 +19,7 @@ test("public adapter manifest resolves every supported integration", () => {
     "expo-router/head",
     "expo-router/native-tabs",
     "expo-router/react-navigation",
+    "expo-router/ui",
     "expo-router/unstable-native-tabs",
     "react-native-keyevent",
     "@nozbe/watermelondb/adapters/sqlite",

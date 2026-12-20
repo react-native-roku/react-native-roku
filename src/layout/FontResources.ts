@@ -46,6 +46,7 @@ interface Entry {
 /** Owns packaged font lifetimes. Metrics are supplied by the host's font engine. */
 export class FontResources implements TextMetricProvider {
   private readonly entries = new Map<string, Entry>();
+  private readonly loadedFaces = new Map<string, string>();
   /** The entry that created each font ref, for checks that only have the ref. */
   private readonly owners = new WeakMap<SceneNodeRef, Entry>();
   private disposed?: RokuHostError;
@@ -139,6 +140,8 @@ export class FontResources implements TextMetricProvider {
 
   protected preparePaintFont(style: LayoutStyle): PaintFont | Promise<PaintFont> {
     this.assertActive();
+    const face = this.loadedFaces.get(String(style.fontFamily ?? ""));
+    if (face) style = { ...style, fontFamily: face };
     const read = (fonts: FontResources) => ({
       font: fonts.font(style),
       metrics: fonts.metrics(style),
@@ -341,7 +344,16 @@ export class FontResources implements TextMetricProvider {
   }
 
   hasFont(family: string): boolean {
-    return Object.hasOwn(this.options.assets, family) || Object.hasOwn(this.families, family);
+    return (
+      Object.hasOwn(this.options.assets, family) ||
+      Object.hasOwn(this.families, family) ||
+      this.loadedFaces.has(family)
+    );
+  }
+
+  registerPackagedFont(family: string, face: string): void {
+    if (!this.hasFont(family) && Object.hasOwn(this.options.assets, face))
+      this.loadedFaces.set(family, face);
   }
   /** A fontVariant Roku has no face for (anything but tabular-nums) draws the plain face. */
   private variantFamily(baseFamily: string, variant: unknown): string {
@@ -356,8 +368,9 @@ export class FontResources implements TextMetricProvider {
     }
   }
   private identity(style: LayoutStyle) {
+    const requestedFamily = String(style.fontFamily ?? this.options.defaultFamily);
     const baseFamily = fontFaceFamily(
-        String(style.fontFamily ?? this.options.defaultFamily),
+        this.loadedFaces.get(requestedFamily) ?? requestedFamily,
         { fontWeight: style.fontWeight, fontStyle: style.fontStyle },
         this.options.assets,
         this.families,

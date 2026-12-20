@@ -81,6 +81,9 @@ This minimal example shows the entry and color defaults:
 `"colorDefaults": "light"` draws black unset text on a light default scene.
 `"colorDefaults": "dark"` draws white unset text on a dark default scene.
 Explicit text and background colors take precedence.
+When the device has no appearance setting, `Appearance.getColorScheme()` and
+`useColorScheme()` use the configured value. If you omit `colorDefaults`, they
+return `null` until the app or device supplies an appearance.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
 dependency. To override it, configure `fonts.defaultFamily` and a `fonts.assets`
@@ -919,10 +922,8 @@ Match your app's React Native minor first. An Expo SDK 58 app with React Native
 On 0.86, set an explicit text `color` in that template so text is visible on
 its light background.
 
-The 0.88 Roku package declares a React `~19.3.0` peer. If you intentionally
-test it with another React 19 minor and npm stops with `ERESOLVE` on this peer
-after `add`, keep the app's React version and run `npm install --legacy-peer-deps`.
-The Roku build uses its bundled React 19.3 and reports that selection in
+Keep the React version used by the app. With another React 19 minor,
+the Roku build uses its bundled React 19.3 and reports that selection in
 `doctor`. Set `"rendererReact": true` in `roku.config.json` to select the
 bundled React explicitly.
 
@@ -1289,6 +1290,14 @@ channel from source, so a large app started about 5 s sooner with them. The
 `transform.inlineRequires` unset, and warns when it sets `false` (as Expo's
 default does). A pipeline that runs Metro itself should set
 `transform.inlineRequires: true` in `getTransformOptions` for the Roku build.
+
+For the esbuild frontend, opt in with `"inlineRequires": true` in
+`roku.config.json`. The default is `false`. Bound imports and eligible assigned
+requires load the dependency when the build reads the imported value. Bare
+imports such as `import "./startup"` and static re-exports still evaluate eagerly.
+Top-level effects in bound dependencies can run later. Metro continues to use
+its own transform settings.
+
 After the SDK build, call `lowerBlockScoping` from `/build/project` on
 `dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
 JavaScript engine gives `let` and `const` function scope, so closures made in a
@@ -1354,9 +1363,12 @@ asynchronous disposal and original-error cleanup controls. Run
 outside the checkout. It uses only public package imports and its own fixture
 identities.
 
-NativeWind className compilation still needs the app's Tailwind/CSS and Babel
-configuration; aliasing alone does not compile CSS. Expo, navigation, SVG,
-animation and storage integrations implement documented subsets. See the
+For an app with NativeWind 4 and a Tailwind config, the default esbuild
+frontend uses NativeWind's JSX runtime for application files. It compiles
+imported CSS with Tailwind directives using the installed app toolchain and
+registers the resulting native styles. The Metro frontend uses the app's
+existing configuration. Expo, navigation, SVG, animation and storage
+integrations implement documented subsets. See the
 [compatibility contract](compatibility.md).
 
 ## Static images

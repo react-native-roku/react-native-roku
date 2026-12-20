@@ -22,6 +22,8 @@ export interface RokuProjectConfig {
   version?: string;
   entryMode?: "component" | "registry" | "mount";
   bundler?: "esbuild" | "metro";
+  /** Evaluate bound imports at their first read in esbuild builds. Defaults to false. */
+  inlineRequires?: boolean;
   /** Public names available to import from @env, read from the app's dotenv file. */
   dotenvImports?: string[];
   /**
@@ -96,6 +98,9 @@ export interface RokuProjectConfig {
   /** Priority of sibling source files for relative imports in each scope. */
   platformFileOrder?: Partial<Record<"app" | "dependencies", SourcePlatform[]>>;
   platformFallback?: false | Array<"android" | "ios">;
+  /** Libraries that stay on react-native-roku's built-in adapter even when an installed
+   * package (a companion) supplies Roku code for them, for example ["expo-secure-store"]. */
+  keepAdapters?: string[];
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;
@@ -104,6 +109,7 @@ export declare function readRokuConfig(root?: string): RokuProjectConfig & {
   fonts: NonNullable<RokuProjectConfig["fonts"]>;
   viewport: { width: number; height: number };
   colorDefaults: NonNullable<RokuProjectConfig["colorDefaults"]>;
+  appearanceDefault?: RokuProjectConfig["colorDefaults"];
   background: string;
   version: string;
   displayName: string;
@@ -152,6 +158,7 @@ export declare function prepareRokuProject(
     frontend?: boolean;
     profile?: RokuBuildProfile;
     refresh?: import("./metroRefresh.mjs").RokuMetroRefreshContext;
+    preview?: boolean;
   },
 ): Promise<{
   config: ReturnType<typeof readRokuConfig>;
@@ -228,7 +235,7 @@ export declare function rokuSdkPipeline(
   performance?: Pick<
     RokuProjectConfig,
     "engine" | "experiments" | "perfTrace" | "strictFallbackCodes" | "colorDefaults"
-  >,
+  > & { appearanceDefault?: RokuProjectConfig["colorDefaults"] },
   profile?: RokuBuildProfile,
 ): NonNullable<import("@roku-sdk/rsg-ts/roku-config").RokuConfig["pipeline"]>;
 export declare function createRokuSdkConfiguration(

@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # check-direct-tests.mjs walks the history back to a fixed commit.
+          # The direct test inventory checks its baseline against Git history.
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:

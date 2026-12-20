@@ -19,6 +19,8 @@ test("CI runs the fast checks and coverage on both release branches and pull req
   const { fast } = ci.jobs;
   assert.equal(fast["runs-on"], "ubuntu-latest");
   assert.equal(fast["timeout-minutes"], 20);
+  const checkout = fast.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.equal(checkout.with["fetch-depth"], 0);
   assert.ok(runs(fast, "pnpm check:fast"));
   assert.ok(runs(fast, "pnpm test:coverage"));
   assert.ok(

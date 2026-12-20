@@ -1,0 +1,7 @@
+# Restore focus while Home is still preparing
+
+The covered Home build reaches Detail sooner on the Ultra and batches late rows while Detail has focus. First Back can still arrive midway through that work. The previous timed build committed hundreds of remaining nodes before restoring focus.
+
+Compare the same Reference against the original checked control and the covered candidate. Replay Back one second into the Detail dwell at 1080p and 720p. Slow the test's covered timer to leave at least one late row unfinished. Require the original card to regain JavaScript and native focus during the Back turn, with no synchronous creates from the pending rows. Confirm that the remainder finishes in bounded turns and the settled draw tree, root resources and focus match the control. Also replay the settled Back and pending and settled Right paths.
+
+Before any paired device result, run the exact traced build on the Ultra. The first Back commit should visit about 20 nodes or fewer. Record the queue wait, the overlapping preparation batch and any mount after focus. Use the known photos and six guarded warm pairs on each device for the untraced product. Check profile entry and the complete profile-to-Detail path, first and later Back, warm Open, row movement, the exact ZIPs and promoted restores. Keep the Stick profile gate from the preceding comparison. The device driver handles runs and checks continuous firmware and display mode.

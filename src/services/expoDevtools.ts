@@ -60,3 +60,5 @@ export const useDevToolsPluginClient = (
 ): DevToolsPluginClient | null => null;
 export function setEnableLogging(_enabled: boolean): void {}
 export const unstable_getConnectionInfo = (): ConnectionInfo => ({ devServer: "" });
+
+export * from "../compatibility/expoDevtools";

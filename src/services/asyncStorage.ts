@@ -193,3 +193,13 @@ export default Object.freeze({
   multiRemove,
   multiMerge,
 });
+
+/** A key-scoped view over the same app-local store. */
+export function useAsyncStorage(key: string) {
+  return {
+    getItem: (callback?: ReadCallback) => getItem(key, callback),
+    setItem: (value: string, callback?: StorageCallback) => setItem(key, value, callback),
+    removeItem: (callback?: StorageCallback) => removeItem(key, callback),
+    mergeItem: (value: string, callback?: StorageCallback) => mergeItem(key, value, callback),
+  };
+}

@@ -4,6 +4,7 @@ import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/Recordin
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { createDirectRoot } from "../direct/root";
 import { View } from "../react-native/primitives";
+import { Image } from "../react-native/image";
 import { ScrollView, type ScrollViewHandle } from "../react-native/scrollView";
 import type { roundedMask } from "./surfaces";
 import type { TextRasterLease } from "./textRaster.types";
@@ -52,6 +53,42 @@ const card = (avatarStyle: Record<string, unknown> = {}, between?: Record<string
 };
 
 describe("nested rounded clipping", () => {
+  it("omits transparent paint behind a full-box picture and keeps the mask when paint appears", async () => {
+    const { scene, root, masks } = composedFixture();
+    const picture = () =>
+      createElement(Image, {
+        source: { uri: "pkg:/avatar.png" },
+        style: { width: 80, height: 80 },
+      });
+    const render = (backgroundColor?: string) =>
+      root.render(
+        clip(
+          { width: 80, height: 80, borderRadius: 40, ...(backgroundColor && { backgroundColor }) },
+          picture(),
+        ),
+      );
+    try {
+      render();
+      await root.whenCommitted();
+      const direct = process.env.RNR_TEST_ENGINE === "direct";
+      const [mask] = masks();
+      expect(masks()).toHaveLength(1);
+      expect([...scene.nodes.values()].filter(({ type }) => type === "rectangle")).toHaveLength(
+        direct ? 0 : 1,
+      );
+      const poster = [...scene.nodes.values()].find(({ type }) => type === "poster")!;
+      expect(poster.fields.width).toBe(80);
+      expect(poster.fields.height).toBe(80);
+      render("blue");
+      await root.whenCommitted();
+      expect(masks()).toEqual([mask]);
+      expect(scene.nodes.get(poster.id)).toBe(poster);
+      expect([...scene.nodes.values()].filter(({ type }) => type === "rectangle")).toHaveLength(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it.each([
     { mode: "1080p", outerWidth: 112, outerHeight: 148, avatarSize: 72, movedX: 27 },
     { mode: "720p", outerWidth: 75, outerHeight: 99, avatarSize: 48, movedX: 26.5 },
@@ -100,8 +137,8 @@ describe("nested rounded clipping", () => {
         const [outer, inner] = [...scene.nodes.values()].filter(
           (node) => node.type === "maskGroup",
         );
-        const gate = inner.children[0];
-        const child = gate.children[0];
+        const child = inner.children[0];
+        expect(inner.fields.visible).not.toBe(false);
         const insertion = (node: RecordedSceneNode) =>
           scene.operations.findIndex((op) => op.operation === "insert" && op.node === node.id);
         expect(insertion(child)).toBeLessThan(insertion(inner));
@@ -116,7 +153,7 @@ describe("nested rounded clipping", () => {
           scene.emit(outer, "maskBitmapHeight", outerHeight);
         });
         await vi.advanceTimersByTimeAsync(1700);
-        expect(gate.fields.visible).toBe(false);
+        expect(child.fields.visible).toBe(false);
         expect(inner.fields.maskUri).toBeUndefined();
         root.render(card({ transform: [{ translateX: 7 }] }));
         expect(inner.fields.maskOffset).toBeUndefined();
@@ -137,8 +174,8 @@ describe("nested rounded clipping", () => {
           scene.emit(inner, "maskBitmapHeight", avatarSize);
         });
         await root.whenCommitted();
-        expect(gate.fields.visible).toBe(true);
-        expect(gate.children[0]).toBe(child);
+        expect(child.fields.visible).toBe(true);
+        expect(inner.children[0]).toBe(child);
       } finally {
         root.unmount();
         vi.unstubAllGlobals();

@@ -87,6 +87,11 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly whenCommitted: () => Promise<void>;
 }
 
+/** How many controls the focus history remembers. */
+const focusHistory = 32;
+/** One frame for effects from the commit that lost focus to request it again. */
+const recoveryGraceMs = 20;
+
 /**
  * Native focus requests. A request is sent only while its target is placed,
  * visible, focusable and outside a blocking modal; a newer request or input
@@ -103,7 +108,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const { port, options, lifetime, committed } = context;
   let request = 0;
   let admitted = 0;
-  const allowed = () => systemAllowsInput(options);
+  const allowed = systemAllowsInput.bind(undefined, options);
   /** Development only: the card a directional move went to, which has no title
    * to present, until a commit shows whether a Text changed with it. */
   let titleWatch: string | undefined;
@@ -115,8 +120,6 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const enabled = (id: string) => options.input?.isTargetEnabled(id) === true;
   /** Placements that recently had focus, newest last, for focus recovery. */
   const recent: string[] = [];
-  /** How many controls `recent` remembers. */
-  const focusHistory = 32;
   /** Recent placements that were hidden, disabled or covered since they last had focus. */
   const covered = new Set<string>();
   /** The control each covered screen or modal was opened from: Back returns focus there. */
@@ -201,10 +204,6 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     clearTimeout(recovery?.timer);
     recovery = undefined;
   };
-  /** How long the application's effects have, after the commit that lost focus,
-   * to ask for focus themselves before the engine does: a frame. The commits
-   * that follow can take seconds to prepare their bitmaps; they do not extend it. */
-  const recoveryGraceMs = 20;
   /** After a commit, once the application's effects had their turn to ask for focus. */
   const scheduleRecovery = () => {
     if (recovery || !focusLost()) return;

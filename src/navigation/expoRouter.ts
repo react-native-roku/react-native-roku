@@ -34,3 +34,5 @@ export {
   useScrollToTop,
 } from "./expoRouterReactNavigation";
 export { Badge, Icon, Label, VectorIcon } from "./expoRouterNativeTabs";
+
+export * from "../compatibility/expoRouter";

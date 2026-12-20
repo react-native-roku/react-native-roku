@@ -105,26 +105,13 @@ describe("TurboModuleRegistry", () => {
   );
 
   it("keeps Roku's own modules ahead of stubs", () => {
-    expect(Object.keys(NativeModules).sort()).toEqual([
-      "AmplitudeReactNative",
-      "AmplitudeReactNativeConnectivity",
-      "AnalyticsReactNative",
-      "RNEncryptedStorage",
-      "RNFSManager",
-      "RNKeychainManager",
-      "RNPurchases",
-      "RNVectorIcons",
-      "RokuCapabilities",
-      "Sovran",
-      "TrackPlayerModule",
-    ]);
+    // The modules for libraries (react-native-fs and the rest) are registered by the build
+    // when the library is installed, so the table itself holds only Roku's own.
+    expect(Object.keys(NativeModules)).toEqual(["RokuCapabilities"]);
     // A direct optional probe is quiet before the root; the enforcing lookup can be imported.
     expect(NativeModules.RokuCapabilities).toBeUndefined();
     expect(warn).not.toHaveBeenCalled();
     expect(TurboModuleRegistry.getEnforcing("RokuCapabilities")).toBeTypeOf("object");
-    expect(TurboModuleRegistry.getEnforcing("RNVectorIcons")).toBe(
-      TurboModuleRegistry.get("RNVectorIcons"),
-    );
     const capabilities = { probe: async () => ({}) };
     const unbind = bindNativeEnvironment({
       viewport: { width: 1280, height: 720 },
@@ -138,6 +125,50 @@ describe("TurboModuleRegistry", () => {
     }
     expect(NativeModules.RokuCapabilities).toBeUndefined();
   });
+});
+
+describe("built-in native modules whose library is not installed", () => {
+  const libraries = {
+    AmplitudeReactNative: "@amplitude/analytics-react-native",
+    AmplitudeReactNativeConnectivity: "@amplitude/analytics-react-native",
+    AnalyticsReactNative: "@segment/analytics-react-native",
+    RNEncryptedStorage: "react-native-encrypted-storage",
+    RNFSManager: "react-native-fs",
+    RNKeychainManager: "react-native-keychain",
+    RNPurchases: "react-native-purchases",
+    RNVectorIcons: "react-native-vector-icons",
+    Sovran: "@segment/sovran-react-native",
+    TrackPlayerModule: "react-native-track-player",
+  };
+
+  it("matches the list the build reads", async () => {
+    // @ts-expect-error The build list is plain JavaScript.
+    const { builtInNativeModules } = await import("../../build/builtInNativeModules.mjs");
+    expect(
+      Object.fromEntries(
+        builtInNativeModules.map((item: { name: string; packages: string[] }) => [
+          item.name,
+          item.packages[0],
+        ]),
+      ),
+    ).toEqual(libraries);
+  });
+
+  it.each(Object.entries(libraries))(
+    "gives %s a warning stub that names %s, from either lookup",
+    (name, library) => {
+      expect(TurboModuleRegistry.get(name)).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+      const stub = (NativeModules as Record<string, any>)[name];
+      expect(stub.getConstants()).toEqual({});
+      expect(TurboModuleRegistry.getEnforcing(name)).toBe(stub);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toBe("RNR_NATIVE_MODULE_UNAVAILABLE");
+      expect(warn.mock.calls[0]![1]).toContain(
+        `${name} is part of react-native-roku's support for ${library} and is included when that package is installed.`,
+      );
+    },
+  );
 });
 
 describe("NativeModules", () => {
@@ -273,9 +304,22 @@ it("drops the stub and fallback warnings from a production bundle", async () => 
   expect(production).toContain("getConstants");
   const development = await bundled(true, true);
   for (const text of messages) expect(development).toContain(text);
-  expect(production).toContain("RNFSManager");
+  expect(production).toContain("RokuCapabilities");
+  // The modules for libraries come with the library (the build registers them), not with NativeModules.
+  for (const name of [
+    "RNFSManager",
+    "RNKeychainManager",
+    "RNEncryptedStorage",
+    "RNVectorIcons",
+    "RNPurchases",
+    "TrackPlayerModule",
+    "AmplitudeReactNative",
+    "AnalyticsReactNative",
+    "Sovran",
+  ])
+    expect(production).not.toContain(name);
   const withoutRegistry = await bundled(false, false);
-  expect(withoutRegistry).not.toContain("RNFSManager");
+  expect(withoutRegistry).not.toContain("RokuCapabilities");
 });
 
 it("NativeEventEmitter counts and clears listeners as React Native's does, and tells the native module", () => {

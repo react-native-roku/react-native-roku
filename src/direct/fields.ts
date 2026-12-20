@@ -139,6 +139,52 @@ function sameValue(a: unknown, b: unknown): boolean {
   return true;
 }
 
+function fitScaledLabel(
+  node: Element,
+  fonts: DirectFonts,
+  geometry: Record<string, SceneValue>,
+  density: number,
+  wrapWidth: number,
+  measured: Element["measured"],
+): { fallback: SharedFont; fallbackText: string } | undefined {
+  const fallback = node.wantedFont;
+  const value = node.props.layout?.scalarText;
+  if (
+    fallback &&
+    typeof value === "string" &&
+    typeof geometry.text === "string" &&
+    (geometry.text.endsWith("…") ||
+      (geometry.text === value &&
+        measured &&
+        // The intrinsic rounding can add at most a pixel per glyph.
+        (wrapWidth - measured.layout.width) * density < value.length)) &&
+    (!node.style.textTransform || node.style.textTransform === "none") &&
+    !value.includes("\n") &&
+    !value.includes("\r")
+  ) {
+    const physicalWidth = wrapWidth * density;
+    const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
+    if (choice) {
+      // Roku can otherwise wrap a whole trailing word out of a single
+      // native line. Have a fitting line ready before either Font write.
+      const fallbackText = layoutText(
+        value,
+        node.style,
+        choice.fallbackMetrics,
+        physicalWidth,
+        1,
+      ).text;
+      if (choice.font) {
+        geometry.text = value;
+        geometry.font = choice.font.ref ?? null;
+        return { fallback, fallbackText };
+      }
+      geometry.text = fallbackText;
+    }
+  }
+  return undefined;
+}
+
 export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
   const rect = node.rect!;
   const display = node.displayTextPath ? node.scene.displayForText(node) : node.scene.display;
@@ -205,46 +251,40 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       !node.earlyFields?.has("text") &&
       !node.earlyFields?.has("font")
     ) {
-      const fallback = node.wantedFont;
-      const value = node.props.layout.scalarText;
-      if (
-        fallback &&
-        typeof value === "string" &&
-        typeof geometry.text === "string" &&
-        (geometry.text.endsWith("…") ||
-          (geometry.text === value &&
-            measured &&
-            // The intrinsic rounding can add at most a pixel per glyph.
-            (wrapWidth - measured.layout.width) * display.density < value.length)) &&
-        (!node.style.textTransform || node.style.textTransform === "none") &&
-        !value.includes("\n") &&
-        !value.includes("\r")
-      ) {
-        const physicalWidth = wrapWidth * display.density;
-        const choice = fonts.fitDrawingLabel(node, value, wrapWidth, physicalWidth);
-        if (choice) {
-          // Roku can otherwise wrap a whole trailing word out of a single
-          // native line. Have a fitting line ready before either Font write.
-          const fallbackText = layoutText(
-            value,
-            node.style,
-            choice.fallbackMetrics,
-            physicalWidth,
-            1,
-          ).text;
-          if (choice.font) {
-            fitted = { fallback, fallbackText };
-            geometry.text = value;
-            geometry.font = choice.font.ref ?? null;
-          } else {
-            geometry.text = fallbackText;
-          }
-        }
-      }
+      fitted = fitScaledLabel(node, fonts, geometry, display.density, wrapWidth, measured);
     }
   }
   if (node.hidden || node.props.fields?.visible === false) geometry.visible = false;
+  let wrapperX = 0;
+  let wrapperY = 0;
+  let wraps = false;
+  for (let wrapper = node.parent; wrapper?.layoutOnly; wrapper = wrapper.parent) {
+    if (wrapper.rect) {
+      wraps = true;
+      wrapperX += wrapper.rect.x;
+      wrapperY += wrapper.rect.y;
+      if (wrapper.props.layout?.layoutOnlyRoundedClip && !geometry.clippingRect) {
+        // The mask and its paint carry the omitted Group's clip in local space.
+        geometry.clippingRect = [0 - rect.x, 0 - rect.y, wrapper.rect.width, wrapper.rect.height];
+      }
+    }
+    // Keep the physical MaskGroup active while its bitmap decodes.
+    const maskReady = wrapper.props.layout?.maskReadiness;
+    if (maskReady !== undefined) geometry.visible = maskReady && geometry.visible !== false;
+    if (wrapper.hidden) geometry.visible = false;
+  }
   const props = node.props.layout;
+  let surfaceInset = 0;
+  if (props?.roundedSurfaceRect) {
+    const border = props.border ?? 0;
+    const density = node.scene.display?.density;
+    surfaceInset = density ? Math.round(border * density) / density : border;
+    const width = Math.max(0, rect.width - 2 * surfaceInset);
+    const height = Math.max(0, rect.height - 2 * surfaceInset);
+    geometry.width = width;
+    geometry.height = height;
+    if (width <= 0 || height <= 0) geometry.visible = false;
+  }
   if (node.placementID && node.placementID !== props?.id) geometry.id = node.placementID;
   const focusable = node.props.fields?.focusable ?? props?.focusable;
   if (typeof focusable === "boolean")
@@ -344,7 +384,17 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
       const value = source[key],
         before = node.applied[key];
-      if (Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
+      // Placement uses the logical box. The native field includes an omitted
+      // wrapper offset and any rounded surface inset.
+      const nativeTranslation: readonly [number, number] | undefined =
+        key === "translation" && (wraps || surfaceInset !== 0) && Array.isArray(value)
+          ? [value[0] + wrapperX + surfaceInset, value[1] + wrapperY + surfaceInset]
+          : undefined;
+      const nativeChanged =
+        key === "translation" &&
+        (!!node.nativeTranslation || !!nativeTranslation) &&
+        (!sameValue(node.nativeTranslation, nativeTranslation) || node.uncertainFields?.has(key));
+      if (!nativeChanged && Object.is(before, value) && !node.uncertainFields?.has(key)) continue;
       let snapshot = value;
       if (value && typeof value === "object") {
         if (pass === 1 || key === "effect" || key === "content") {
@@ -367,9 +417,12 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
           )
         )
           snapshot = resolveReferences(value) as SceneValue;
-        if (before && typeof before === "object" && sameValue(before, snapshot)) continue;
+        if (!nativeChanged && before && typeof before === "object" && sameValue(before, snapshot))
+          continue;
       }
-      changes.push({ key, value: snapshot, remove: false });
+      const change: FieldChange = { key, value: snapshot, remove: false };
+      if (nativeTranslation) change.nativeTranslation = nativeTranslation;
+      changes.push(change);
     }
   }
   for (const key in node.applied)

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import encryptedStorageFactory from "../builtInModules/RNEncryptedStorage";
+import keychainFactory from "../builtInModules/RNKeychainManager";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
+import { registerNativeModule } from "./nativeModuleRegistry";
 import { RegistryStorage } from "./RegistryStorage";
 import EncryptedStorage from "./reactNativeEncryptedStorage";
 import type { encryptedStorageModule, keychainModule } from "./libraryCredentials";
@@ -39,7 +42,11 @@ function fixture() {
   return { sections, registry, codec, storage };
 }
 
-const encrypted = NativeModules.RNEncryptedStorage as typeof encryptedStorageModule;
+// The build registers these when react-native-encrypted-storage and react-native-keychain are installed.
+registerNativeModule("RNEncryptedStorage", encryptedStorageFactory);
+registerNativeModule("RNKeychainManager", keychainFactory);
+const encrypted = (NativeModules as Record<string, unknown>)
+  .RNEncryptedStorage as typeof encryptedStorageModule;
 const keychain = TurboModuleRegistry.getEnforcing("RNKeychainManager") as typeof keychainModule;
 
 describe("third-party secure storage", () => {

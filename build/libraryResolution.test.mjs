@@ -78,6 +78,130 @@ const pkg = (name, manifest, files) => ({
   ),
 });
 
+test("workspace query hooks share the app provider across React peer variants of the same version", async () => {
+  const name = "@tanstack/react-query";
+  const main = "index.mjs";
+  const query = (version) =>
+    pkg(
+      name,
+      { version, exports: "./" + main, peerDependencies: { react: "^18 || ^19" } },
+      {
+        [main]: `let client;
+          export function QueryClientProvider(value) { client = value; }
+          export function useQueryClient() {
+            if (!client) throw Error("No QueryClient set, use QueryClientProvider to set one");
+            return client;
+          }`,
+      },
+    );
+  const workspace = (version) =>
+    Object.fromEntries(
+      Object.entries(query(version)).map(([path, source]) => ["workspace/" + path, source]),
+    );
+  const shared = {
+    ...query("5.102.8"),
+    "entry.js": `import { QueryClientProvider } from "${name}";
+      import { client } from "./workspace/hooks.js";
+      QueryClientProvider("app");
+      export const current = client();`,
+    "workspace/hooks.js": `export { useQueryClient as client } from "${name}";`,
+  };
+  const sameVersion = await run({ ...shared, ...workspace("5.102.8") });
+  assert.equal(sameVersion.exports.current, "app");
+  assert.equal(sameVersion.inputs.filter((path) => path.endsWith(`${name}/${main}`)).length, 1);
+  await assert.rejects(run({ ...shared, ...workspace("5.102.7") }), /No QueryClient set/);
+  const explicit = await run({
+    ...shared,
+    ...workspace("4.43.0"),
+    "metro.config.cjs": `module.exports = {
+      resolver: {
+        resolveRequest(context, specifier, platform) {
+          const origin = specifier === "${name}"
+            ? require("node:path").join(__dirname, "index.js")
+            : context.originModulePath;
+          return context.resolveRequest({ ...context, originModulePath: origin }, specifier, platform);
+        }
+      }
+    };`,
+  });
+  assert.equal(explicit.exports.current, "app");
+});
+
+test("Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
+  const name = "@tanstack/react-query";
+  const query = pkg(
+    name,
+    { version: "5.102.8", main: "index.js", peerDependencies: { react: "^19" } },
+    { "index.js": "" },
+  );
+  const directory = fixture({
+    "package.json": '{"name":"app"}',
+    ...query,
+    ...Object.fromEntries(
+      Object.entries(query).map(([path, source]) => ["workspace/" + path, source]),
+    ),
+  });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const resolver = withRoku({ projectRoot: directory }).resolver;
+  const context = {
+    originModulePath: resolve(directory, "workspace/hooks.js"),
+    resolveRequest: ({ originModulePath }, specifier) => ({
+      type: "sourceFile",
+      filePath: createRequire(originModulePath).resolve(specifier),
+    }),
+  };
+  assert.equal(
+    resolver.resolveRequest(context, name, "roku").filePath,
+    resolve(directory, "node_modules", name, "index.js"),
+  );
+});
+
+test("esbuild honors Metro's require condition for a declared Query singleton", async () => {
+  const name = "@tanstack/react-query";
+  const appQuery = pkg(
+    name,
+    { version: "4.43.0", exports: { ".": { import: "./index.mjs", default: "./index.cjs" } } },
+    {
+      "index.mjs": 'export const client = "app-esm";',
+      "index.cjs": 'exports.client = "app-commonjs";',
+    },
+  );
+  const workspaceQuery = pkg(
+    name,
+    { version: "5.90.21", exports: "./index.mjs" },
+    {
+      "index.mjs":
+        'export const client = "workspace"; export const keepPreviousData = (value) => value;',
+    },
+  );
+  const result = await run({
+    ...appQuery,
+    ...Object.fromEntries(
+      Object.entries(workspaceQuery).map(([path, source]) => ["workspace/" + path, source]),
+    ),
+    "metro.config.cjs": `module.exports = { resolver: {
+      unstable_conditionNames: ["require", "react-native"],
+      resolveRequest(context, specifier, platform) {
+        return context.resolveRequest(
+          { ...context, originModulePath: require("node:path").join(__dirname, "index.js") },
+          specifier,
+          platform,
+        );
+      },
+    }};`,
+    "entry.js": `import { client } from "${name}";
+      import { read } from "./workspace/hooks.js";
+      export const result = [client, ...read()];`,
+    "workspace/hooks.js": `import { client, keepPreviousData } from "${name}";
+      export const read = () => [client, typeof keepPreviousData];`,
+  });
+  assert.deepEqual(Array.from(result.exports.result), [
+    "app-commonjs",
+    "app-commonjs",
+    "undefined",
+  ]);
+});
+
 test("package exports are read in React Native order: react-native, browser, then the rest", () => {
   const exports = {
     ".": {
@@ -761,7 +885,15 @@ export default function App() { return <><Ionicons name="home" /><Feather name="
   const result = await prepareRokuProject(root);
   // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
   // Feather's family is already named in roku.config.json, which wins.
-  assert.deepEqual(Object.keys(result.fonts.assets).sort(), ["Mine", "feather", "ionicons"]);
+  const importedIonicons =
+    "rnr-font:node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf";
+  assert.deepEqual(Object.keys(result.fonts.assets).sort(), [
+    "Mine",
+    "feather",
+    "ionicons",
+    importedIonicons,
+  ]);
+  assert.equal(result.fonts.assets[importedIonicons], result.fonts.assets.ionicons);
   assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
   assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
   const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");

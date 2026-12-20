@@ -288,3 +288,6 @@ const DeviceInfo = Object.freeze({
   useHasSystemFeature,
 });
 export default DeviceInfo;
+
+export { DeviceInfo };
+export * from "../compatibility/deviceInfo";

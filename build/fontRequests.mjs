@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
+import { bundledFontFamily } from "../src/layout/fontFaces.mjs";
 
 /**
  * The font names an app's source asks expo-font for in literal `useFonts({...})`
@@ -38,8 +39,8 @@ export function requestedFonts(source) {
 }
 
 /**
- * Build warnings for fonts the app's own files ask expo-font for that
- * `roku.config.json` does not package: on the device those calls fail.
+ * Build warnings for requests whose literal file is missing from the package.
+ * Runtime resolves family names supplied through imports or computed maps.
  */
 export function fontRequestWarnings(metafile, root, fonts) {
   if (!metafile?.inputs) return [];
@@ -59,15 +60,14 @@ export function fontRequestWarnings(metafile, root, fonts) {
     }
     const where = relative(root, file).split(sep).join("/");
     for (const { name, file: font } of requestedFonts(source)) {
-      if (packaged.has(name)) continue;
-      const asset = font
-        ? "./" +
-          relative(root, resolve(dirname(file), font))
-            .split(sep)
-            .join("/")
-        : `./assets/fonts/${name}.ttf`;
+      if (!font || packaged.has(name)) continue;
+      const uri = relative(root, resolve(dirname(file), font))
+        .split(sep)
+        .join("/");
+      if (packaged.has(bundledFontFamily(uri))) continue;
+      const asset = "./" + uri;
       warnings.push(
-        `${where} asks expo-font for "${name}", which roku.config.json "fonts" does not package, so it fails on the device. ` +
+        `${where} asks expo-font for "${name}", which roku.config.json "fonts" does not package, so it draws in the default font. ` +
           `Add it: {"fonts": {"assets": {${JSON.stringify(name)}: ${JSON.stringify(asset)}}}}.`,
       );
     }

@@ -11,6 +11,7 @@ import {
   type ScrollAlignment,
 } from "../react-native/root/scrollPlans";
 import { bindNativeEnvironment } from "../react-native/environment";
+import { findNodeHandle } from "../react-native/nativeViewHandle";
 import { NativeHostContext, type NativeHostContextValue } from "../react-native/nativeHostContext";
 import { dispatchNativeFocus } from "../react-native/focusEvents";
 import { labFocusReporter } from "../react-native/root/labFocus";
@@ -120,6 +121,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   scene.published = (nodes, removed) => {
     let reconcile: typeof reconcileInput;
     const callbacks = committed.publish(nodes, removed);
+    if (scene.revealedLayouts) {
+      for (const node of scene.revealedLayouts) callbacks.push(node);
+      scene.revealedLayouts = undefined;
+    }
     if (committed.renamed) options.input?.placementsRenamed(committed.renamed);
     if (nodes.length || removed.length) {
       lifetime.publication++;
@@ -249,6 +254,21 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       return !lifetime.retired;
     },
     input: options.input,
+    startSpinner: port.startSpinner
+      ? (view, durationSeconds) => {
+          const tag = findNodeHandle(view);
+          const id = tag == null ? undefined : committed.placedTags.get(tag);
+          if (!id) return;
+          const placement = committed.get(id);
+          if (placement?.view !== view) return;
+          const target = placement?.handle.nativeRef;
+          if (target)
+            return port.startSpinner?.(target, id, durationSeconds, [
+              placement.local.width / 2,
+              placement.local.height / 2,
+            ]);
+        }
+      : undefined,
     viewInput: options.viewInput,
     viewport: options.viewport,
     uiResolution: options.uiResolution,
@@ -264,7 +284,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     whenCollectionUncovered(id, wake) {
       if (!scene.coveredScreens) return;
       const screen = scene.boundary(committed.owners.get(id));
-      if (!screen) return;
+      if (!screen || scene.prepareCollectionUnderCover(screen)) return;
       const wakeups = (screen.collectionWakeups ??= new Set());
       wakeups.add(wake);
       return () => wakeups.delete(wake);
@@ -383,8 +403,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       cleanup.add(input.bindNavigation(focus.navigate));
       cleanup.add(
         input.subscribeActivity((kind) => {
-          if (kind === "key") focus.cancelPrefetch();
-          else if (kind === "settled") focus.inputSettled();
+          if (kind === "key") {
+            scene.foregroundDefaultPending = false;
+            focus.cancelPrefetch();
+          } else if (kind === "settled") focus.inputSettled();
           else {
             focus.focusObserved();
             lab?.();

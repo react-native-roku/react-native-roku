@@ -537,6 +537,12 @@
       "contract": "docs/getting-started.md",
       "summary": "Application registration, lookup, and interactive startup dialog beacons."
     },
+    "./native": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/library-support.md",
+      "summary": "registerNativeModule, declareNativeModuleAbsent, registerNativeComponent, provideAppManifest, runNativeSetup and RokuPlatform: how an installed library or companion supplies its own Roku native module, native view or setup by name."
+    },
     "./application": {
       "stability": "stable",
       "audience": "application",
@@ -650,6 +656,12 @@
       "audience": "application",
       "contract": "docs/compatibility.md",
       "summary": "Alias target for expo-router/unstable-native-tabs: NativeTabs and its Trigger draw this package's Tabs."
+    },
+    "./expo-router-ui": {
+      "stability": "experimental",
+      "audience": "application",
+      "contract": "docs/compatibility.md",
+      "summary": "Alias target for expo-router/ui. Keeps custom tab children and exposes idle tab navigation."
     },
     "./keyevent": {
       "stability": "experimental",

@@ -450,3 +450,5 @@ export const HAS_REANIMATED_3 = true;
 export const HAS_REANIMATED_4 = true;
 export const REANIMATED_VERSION_MAJOR = 4;
 export const isOnMainThread = (): boolean => true;
+
+export * from "../compatibility/skia";

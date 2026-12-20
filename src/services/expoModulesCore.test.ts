@@ -358,14 +358,49 @@ describe("expo-modules-core and expo on Roku", () => {
     }
   });
 
-  it("refuses to open a database, because every write would be lost", async () => {
+  it("opens a limited synchronous SQLite handle and reports unavailable storage", async () => {
     const { root, core } = await load();
-    const sqlite = core.requireNativeModule("ExpoSQLite");
-    expect(() => new sqlite.NativeDatabase("a.db", {}, null)).toThrow(/not available/);
-    await expect(sqlite.ensureDatabasePathExistsAsync("a.db")).rejects.toMatchObject({
-      code: "ERR_UNAVAILABLE",
-    });
-    root.unmount();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const sqlite = core.requireNativeModule("ExpoSQLite");
+      sqlite.ensureDatabasePathExistsSync("cachefs:/SQLite/catalog.db");
+      const database = new sqlite.NativeDatabase("cachefs:/SQLite/catalog.db", {});
+      database.initSync();
+      database.execSync("PRAGMA journal_mode = WAL;");
+      expect(() => database.execSync("PRAGMA journal_mode = WAL; DELETE FROM catalog")).toThrow(
+        /not available/,
+      );
+      expect(() => database.execSync("SELECT 1")).toThrow(/not available/);
+      expect(() => database.execSync("CREATE TABLE catalog(id INTEGER)")).toThrow(/not available/);
+      expect(() => new sqlite.NativeStatement()).toThrow(/not available/);
+      await expect(database.execAsync("BEGIN")).rejects.toMatchObject({ code: "ERR_UNAVAILABLE" });
+      await expect(sqlite.ensureDatabasePathExistsAsync("catalog.db")).rejects.toMatchObject({
+        code: "ERR_UNAVAILABLE",
+      });
+      expect(() => database.serializeSync("main")).toThrow(/not available/);
+      await expect(database.serializeAsync("main")).rejects.toMatchObject({
+        code: "ERR_UNAVAILABLE",
+      });
+      expect(() => new sqlite.NativeDatabase(":memory:", {}, new Uint8Array())).toThrow(
+        /not available/,
+      );
+      expect(
+        () => new sqlite.NativeDatabase("catalog.db", { libSQLUrl: "http://localhost" }),
+      ).toThrow(/not available/);
+      database.closeSync();
+      expect(() => database.execSync("PRAGMA journal_mode = WAL")).toThrow(/closed/);
+      expect(warn.mock.calls.filter(([code]) => code === "RNR_SQLITE_STORAGE_UNAVAILABLE")).toEqual(
+        [
+          [
+            "RNR_SQLITE_STORAGE_UNAVAILABLE",
+            expect.stringMatching(/no database changes can be saved/i),
+          ],
+        ],
+      );
+    } finally {
+      warn.mockRestore();
+      root.unmount();
+    }
   });
 
   it("draws a native view's children", async () => {

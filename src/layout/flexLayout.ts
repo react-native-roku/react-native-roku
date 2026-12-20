@@ -1,12 +1,8 @@
 declare const __RNR_PERF_TRACE__: boolean;
 import { yogaAspectRatio } from "./aspectRatio";
-import Yoga, { setMeasureFunc, type YogaNode } from "./yoga";
+import Yoga, { createLayoutConfig, setMeasureFunc, type YogaNode } from "./yoga";
 import { degraded } from "../host/degrade";
-import {
-  LOGICAL_SPACING_KEYS,
-  LOGICAL_SPACING_SUFFIXES,
-  withYogaSpacingAliases,
-} from "./logicalSpacing";
+import { LOGICAL_SPACING_KEYS, LOGICAL_SPACING_SUFFIXES, resolveYogaStyle } from "./logicalSpacing";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import {
   captureStyle,
@@ -116,7 +112,7 @@ function enumValue<T extends Record<string, number>>(
 }
 
 function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
-  const style = withYogaSpacingAliases(authoredStyle);
+  const style = resolveYogaStyle(authoredStyle);
   for (const [name, setter, percentSetter] of DIMENSIONS) {
     const authored = style[name];
     if (authored == null) continue;
@@ -376,7 +372,7 @@ const zeroRect: LayoutRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
  * Wasm support; its supported subset is explicitly tested.
  */
 export class FlexLayoutTree {
-  private readonly config = Yoga.Config.create();
+  private readonly config = createLayoutConfig();
   private readonly scratch: YogaNode;
   private records = new Map<object, LayoutRecord>();
   private order: LayoutRecord[] = [];
@@ -408,7 +404,6 @@ export class FlexLayoutTree {
   missingRetained: LayoutInput[] = [];
 
   constructor() {
-    this.config.setPointScaleFactor(0);
     this.scratch = this.createNode();
   }
 
@@ -757,7 +752,9 @@ export class FlexLayoutTree {
             "C04_TEXT_METRICS",
             "Text measurement returned invalid dimensions",
           );
-        return result;
+        return heightMode === Yoga.MEASURE_MODE_AT_MOST && height === 0
+          ? { width: result.width, height: 0 }
+          : result;
       });
       record.measuring = true;
       record.measured = false;
@@ -1090,7 +1087,16 @@ export class FlexLayoutTree {
     for (const line of lines)
       for (let index = line.index; index < line.end; index++) {
         const record = this.order[index];
-        if (!hidden.has(record) && (record === line || record.parent)) this.invalidate(record);
+        if (hidden.has(record)) continue;
+        const parent = record.parent;
+        if (record.rect && parent) {
+          // With legacy stretch, a baseline pass can read prior geometry
+          // after dirtiness clears Yoga's cache. Detaching clears that geometry.
+          const childIndex = parent.direct.indexOf(record);
+          parent.node.removeChild(record.node);
+          parent.node.insertChild(record.node, childIndex);
+        }
+        if (record === line || parent) this.invalidate(record);
       }
     solve();
     if (lines.length) {

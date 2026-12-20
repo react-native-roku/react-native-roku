@@ -4,10 +4,13 @@ import { startupMark } from "../scene/performanceTrace";
 import loadYoga from "./yogaAssembly.inlined.mjs";
 
 /**
- * The raw Yoga 2.0.1 embind surface that {@link FlexLayoutTree} uses. These are
- * the unit-specific methods, not yoga-layout's JavaScript wrapper, which parses
+ * The raw Yoga 2.0.1 surface that {@link FlexLayoutTree} uses. These are the
+ * unit-specific methods, not yoga-layout's JavaScript wrapper, which parses
  * every length and dispatches on its unit in each call; the layout code already
  * knows the unit, and on Roku's interpreter that wrapper is measurable work.
+ * The derived module (scripts/derive-yoga.mjs) offers exactly these methods, each
+ * a direct call to the asm function behind it; build/yoga-flat.test.mjs compares
+ * this list to the module.
  */
 export interface YogaNode {
   reset(): void;
@@ -75,6 +78,7 @@ export interface YogaNode {
 }
 export interface YogaConfig {
   setPointScaleFactor(factor: number): void;
+  setUseLegacyStretchBehaviour(enabled: boolean): void;
 }
 export type YogaMeasure = (
   width: number,
@@ -98,6 +102,15 @@ startupMark("yoga-load-start");
 const lib = loadYoga({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as YogaLibrary;
 startupMark("yoga-load-end");
 export const yogaMemory: Pick<YogaLibrary, "HEAP32" | "rnrKnownSizes" | "rnrDefaultEdges"> = lib;
+
+export function createLayoutConfig(): YogaConfig {
+  const config = lib.Config.create();
+  // React Native enables StretchFlexBasis. Without it an intrinsic parent can
+  // collapse its flexible child even when the viewport has room for its content.
+  config.setUseLegacyStretchBehaviour(true);
+  config.setPointScaleFactor(0);
+  return config;
+}
 
 /** The vendored Node* wrapper stores the Yoga node address in its first word. */
 export function yogaNodeAddress(node: YogaNode) {

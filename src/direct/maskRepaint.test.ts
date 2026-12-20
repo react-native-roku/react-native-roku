@@ -53,6 +53,53 @@ function fixture() {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
+it("keeps a composed mask active and preserves each child's visibility across reveal", () => {
+  const port = new RecordingSceneGraph();
+  const root = createDirectReconciler(
+    new DirectScene(port, {
+      viewport: { width: 300, height: 200 },
+      text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 20 }) },
+    }),
+  );
+  const render = (ready: boolean, secondVisible: boolean) =>
+    root.render(
+      h(
+        "maskGroup",
+        { layout: { composedMask: true } },
+        h(
+          "group",
+          {
+            layout: {
+              decoration: "background",
+              paintWrapper: true,
+              layoutOnlyMaskGate: true,
+              maskReadiness: ready,
+            },
+          },
+          h("group", { fields: { id: "first" } }),
+          h("group", { fields: { id: "second", visible: secondVisible } }),
+        ),
+      ),
+    );
+  try {
+    render(false, false);
+    const [mask] = port.root.children;
+    const [first, second] = mask.children;
+    expect(mask.type).toBe("maskGroup");
+    expect(mask.fields.visible).not.toBe(false);
+    expect(first.fields).toMatchObject({ id: "first", visible: false });
+    expect(second.fields).toMatchObject({ id: "second", visible: false });
+    render(true, false);
+    expect(mask.children).toEqual([first, second]);
+    expect(first.fields.visible).toBe(true);
+    expect(second.fields.visible).toBe(false);
+    render(true, true);
+    expect(second.fields.visible).toBe(true);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("coalesces reveals and restores the colour 100 ms later in another native batch", () => {
   const f = fixture();
   try {

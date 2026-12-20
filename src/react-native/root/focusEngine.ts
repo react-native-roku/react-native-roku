@@ -88,6 +88,8 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   let published = new Map<string, string>();
   let revision = 0;
   let last = "";
+  /** What the last table was computed from: the same inputs give the same table. */
+  let computedFrom = "";
   /** Answers are valid until the screen changes; one publication asks a node's
    * four directions once however many neighbours reach it. */
   let version = 0;
@@ -220,6 +222,11 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     if (!state.quiescent) return;
     const origin = input.focusedID;
     if (!origin) return;
+    // Input settling or a native raster publication can ask again with every
+    // input of the last table unchanged: the focused node, the router's state,
+    // the screen's version and the commits seen. Nothing it would compute is new.
+    const inputs = `${origin}|${state.generation}/${state.sequence}/${state.forwarded}|${version}|${commits}`;
+    if (inputs === computedFrom) return;
     stats.computations++;
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
@@ -246,6 +253,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     }
     const drop = [...published.keys()].filter((id) => !next.has(id));
     const key = `${state.generation}/${state.sequence}/${state.forwarded}/${origin}`;
+    computedFrom = inputs;
     if (!Object.keys(nodes).length && !drop.length && key === last) return;
     last = key;
     published = next;
@@ -315,6 +323,7 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       const generation = input.startRouteGeneration();
       published = new Map();
       last = "";
+      computedFrom = "";
       send({ ...header(false), gen: generation, full: true, nodes: {} });
     },
   };

@@ -41,10 +41,13 @@ for (const [name, module] of Object.entries(compatibility.modules)) {
         surface,
         `Review changed ${module.adapter}.${apiName} properties/members`,
       );
+      const api = old[apiName];
       assert.ok(
-        ["partial", "supported", "unsupported"].includes(old[apiName].status),
+        ["partial", "supported", "no-op", "unsupported"].includes(api.status),
         `${apiName} needs review`,
       );
+      if (api.status === "no-op")
+        assert.ok(api.limitations?.trim(), `${apiName} needs a description of its no-op behavior`);
     }
   }
   // A module is "pending" until a module device record shows every check that

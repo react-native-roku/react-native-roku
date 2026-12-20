@@ -3,6 +3,8 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 
 export type AppStateStatus = "active" | "inactive" | "background";
 export type ColorSchemeName = "light" | "dark" | null;
+declare const __RNR_APPEARANCE_DEFAULT__: ColorSchemeName;
+
 export type ColorSchemeOverride = ColorSchemeName | "auto" | "unspecified";
 /** The device's network link as Roku reports it: no addresses or network names. */
 export interface NetworkFacts {
@@ -86,7 +88,11 @@ export class NativeSystemState {
     return this.snapshot;
   }
   getColorScheme(): ColorSchemeName {
-    return this.override ?? this.snapshot.colorScheme;
+    return (
+      this.override ??
+      this.snapshot.colorScheme ??
+      (typeof __RNR_APPEARANCE_DEFAULT__ === "undefined" ? null : __RNR_APPEARANCE_DEFAULT__)
+    );
   }
   subscribe(listener: (event: SystemEvent) => void): () => void {
     this.listeners.add(listener);

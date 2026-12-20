@@ -2,6 +2,7 @@ import { PortableTextDecoder } from "./textDecoder";
 import { URL, URLSearchParams } from "./vendor/portableURL.mjs";
 import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
+import { UnavailableWebSocket } from "./unavailableWebSocket";
 import { PortableTextEncoder } from "./utf8";
 import {
   PortableAbortController,
@@ -13,6 +14,7 @@ import {
   createPortableFetch,
   type WebTransport,
 } from "./webRuntime";
+import { createPortableIntl, needsPortableIntl } from "./portableIntl";
 export { createPortableFetch } from "./webRuntime";
 export type { WebTransport, WebRequest, WebResponse, WebRedirectMode } from "./webRuntime";
 
@@ -45,6 +47,7 @@ function setGlobal(target: Record<string, unknown>, key: string, descriptor: Pro
 export function installWebRuntime(
   transport?: WebTransport,
   target: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
+  timeZone?: string | null,
 ): () => void {
   const releaseLanguage = installLanguageRuntime();
   const values: Record<string, unknown> = {
@@ -57,6 +60,14 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  const currentIntl = target.Intl;
+  const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
+  if (leasedIntl !== undefined && currentIntl === leasedIntl) values.Intl = currentIntl;
+  else if (needsPortableIntl(currentIntl))
+    values.Intl = createPortableIntl(
+      timeZone,
+      currentIntl == null ? undefined : Object(currentIntl),
+    );
   if (
     typeof target.structuredClone !== "function" ||
     target.structuredClone === portableStructuredClone
@@ -67,6 +78,8 @@ export function installWebRuntime(
   if (transport) values.fetch = createPortableFetch(transport);
   if (typeof target.TextEncoder !== "function" || target.TextEncoder === PortableTextEncoder)
     values.TextEncoder = PortableTextEncoder;
+  if (typeof target.WebSocket !== "function" || target.WebSocket === UnavailableWebSocket)
+    values.WebSocket = UnavailableWebSocket;
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);

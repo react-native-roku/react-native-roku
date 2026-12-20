@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import reactNativeFsFactory from "../builtInModules/RNFSManager";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { NativeEventEmitter } from "../react-native/nativeModules";
 import { SdkFileTask } from "../scene/SdkFileTask";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { FileRequest } from "./deviceFiles";
+import { registerNativeModule } from "./nativeModuleRegistry";
 import type { reactNativeFsModule } from "./reactNativeFs";
 
-const fs = NativeModules.RNFSManager as typeof reactNativeFsModule;
+// The build registers this when react-native-fs is installed.
+registerNativeModule("RNFSManager", reactNativeFsFactory);
+const fs = (NativeModules as Record<string, unknown>).RNFSManager as typeof reactNativeFsModule;
 
 function fixture() {
   const request = vi.fn(async (packet: FileRequest) => {

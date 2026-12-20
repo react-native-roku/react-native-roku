@@ -35,6 +35,8 @@ import {
   type ScrollViewProps,
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
+import type { LayoutStyle } from "../layout/flexLayout";
+import { coveredCollectionLayouts, layoutOnlyCollectionCell } from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -180,6 +182,7 @@ interface CellProps<T> {
   readonly cellKey: string;
   readonly previousKey?: string;
   readonly horizontal: boolean;
+  readonly declaredLayout?: boolean;
   readonly separator?: FlatListProps<T>["ItemSeparatorComponent"];
   readonly renderItem: FlatListProps<T>["renderItem"];
   /** Passed only so a changed extraData re-renders memoized cells. */
@@ -190,11 +193,16 @@ interface CellProps<T> {
 
 /** Separator state and callback authority belong to one mounted keyed cell.
  * A retired callback cannot target a later cell that reuses the same key. */
-let horizontalCollectionCellStyle: NativeStyle;
+let horizontalCollectionCellStyle: LayoutStyle;
+let horizontalLayoutOnlyCellStyle: LayoutStyle & { readonly [layoutOnlyCollectionCell]: true };
 RNR_DIRECT: horizontalCollectionCellStyle = {
   flexDirection: "row",
   flexShrink: 0,
   [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+};
+RNR_DIRECT: horizontalLayoutOnlyCellStyle = {
+  ...horizontalCollectionCellStyle,
+  [layoutOnlyCollectionCell]: true,
 };
 
 function FlatListCellContent<T>(props: CellProps<T>) {
@@ -266,7 +274,9 @@ function FlatListCellContent<T>(props: CellProps<T>) {
       style: horizontal
         ? typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
           __RNR_EXPERIMENT_DIRECT_COMMIT__
-          ? horizontalCollectionCellStyle
+          ? props.declaredLayout
+            ? horizontalLayoutOnlyCellStyle
+            : horizontalCollectionCellStyle
           : { flexDirection: "row", flexShrink: 0 }
         : undefined,
       onLayout,
@@ -431,14 +441,18 @@ function useBatchedWindow(
           const leading = Math.min(before, Math.ceil(batch / 2));
           const trailing = Math.min(after, batch - leading);
           const extra = Math.min(before - leading, batch - leading - trailing);
-          host.runSync(() =>
-            setRetained({ first: insideFirst - leading - extra, last: insideLast + trailing }),
-          );
+          const next = { first: insideFirst - leading - extra, last: insideLast + trailing };
           RNR_DIRECT: if (
             typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
             __RNR_EXPERIMENT_DIRECT_COMMIT__
-          )
+          ) {
+            // Native focus keys have their own commit. Queue overscan at the
+            // same default priority as the other data for the row.
+            if (host.hasNativeFocusRouter) setRetained(next);
+            else host.runSync(() => setRetained(next));
             return yieldAfterInteractionTask;
+          }
+          host.runSync(() => setRetained(next));
         });
       },
       lagging ? Math.max(period, QUIET_PERIOD) : period,
@@ -1084,7 +1098,11 @@ function FlatListWindow<T>(
     ...scrollable,
     ref: scroll,
     style: props.style,
-    contentContainerStyle: props.contentContainerStyle,
+    // Keep virtualized rows sized by their cells unless the list asks to stretch.
+    contentContainerStyle:
+      horizontal && !props.renderScrollComponent
+        ? { alignSelf: "flex-start", ...style }
+        : props.contentContainerStyle,
     focusable: props.focusable,
     testID: props.testID,
     nativeID: props.nativeID,
@@ -1156,6 +1174,7 @@ function FlatListWindow<T>(
                 cellKey: key,
                 previousKey: keys[index - 1],
                 horizontal,
+                declaredLayout: props.getItemLayout != null,
                 updates: separatorUpdates,
                 separator: index + 1 < props.data.length ? props.ItemSeparatorComponent : undefined,
                 renderItem: props.renderItem,
@@ -1177,6 +1196,20 @@ function FlatListWindow<T>(
         : null,
     ),
   };
+  RNR_DIRECT: if (
+    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
+    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+    props.getItemLayout &&
+    !props.renderScrollComponent
+  ) {
+    coveredCollectionLayouts.set(scrollProps.onLayout!, (rect) => {
+      const length = rect[dimension];
+      if (length > 0) {
+        setViewport(length);
+        setViewportMeasured(true);
+      }
+    });
+  }
   return props.renderScrollComponent
     ? props.renderScrollComponent(scrollProps)
     : createElement(ScrollView, scrollProps);

@@ -23,7 +23,9 @@ test("timed rasters share the installed cache and complete distinct native reque
       harness = join(dir, "harness.mjs");
     writeFileSync(
       application,
-      `export function mountApplication({scene, textRaster}) {
+      `const abortControllerAtImport = typeof AbortController;
+    export function mountApplication({scene, textRaster}) {
+      if (abortControllerAtImport !== "undefined") throw Error("Node AbortController leaked into the application");
       scene.insert(scene.root, scene.create("group"));
       const bitmap = key => ({key, width:1, height:1, pixels:()=>new Uint8Array(4)});
       return {async whenCommitted() {

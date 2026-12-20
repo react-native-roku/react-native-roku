@@ -203,6 +203,55 @@ describe("application web API compatibility", () => {
     release();
     expect(Object.keys(target)).toEqual([]);
   });
+  it("lets app modules capture WebSocket before requesting an unavailable connection", async () => {
+    vi.useFakeTimers();
+    const target: Record<string, unknown> = {};
+    const release = installWebRuntime(undefined, target);
+    const successor = installWebRuntime(undefined, target);
+    try {
+      release();
+      const Socket = target.WebSocket as typeof WebSocket;
+      expect(typeof Socket).toBe("function");
+      expect(Socket.OPEN).toBe(1);
+      expect(warnings.count("C22_WEBSOCKET")).toBe(0);
+      const socket = new Socket("wss://fixture.invalid/realtime");
+      const open = vi.fn();
+      const error = vi.fn(() => socket.close());
+      const close = vi.fn();
+      const removed = vi.fn();
+      socket.onopen = open;
+      socket.onerror = error;
+      socket.addEventListener("close", close);
+      socket.addEventListener("close", removed);
+      socket.removeEventListener("close", removed);
+      expect(socket.readyState).toBe(Socket.CONNECTING);
+      expect(() => socket.send("payload")).toThrow(/connecting/i);
+      expect(error).not.toHaveBeenCalled();
+      await vi.runOnlyPendingTimersAsync();
+      expect(socket.readyState).toBe(Socket.CLOSED);
+      expect(open).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 1006, wasClean: false }),
+      );
+      expect(removed).not.toHaveBeenCalled();
+      expect(warnings.count("C22_WEBSOCKET")).toBe(1);
+    } finally {
+      successor();
+      vi.useRealTimers();
+    }
+    expect(Object.hasOwn(target, "WebSocket")).toBe(false);
+  });
+
+  it("preserves a WebSocket supplied by the host", () => {
+    const WebSocket = vi.fn();
+    const target = { WebSocket };
+    const release = installWebRuntime(undefined, target);
+    expect(target.WebSocket).toBe(WebSocket);
+    release();
+    expect(target.WebSocket).toBe(WebSocket);
+  });
+
   it("installs the matching search parameter class and keeps the Roku blob fallback", () => {
     const target: Record<string, unknown> = {};
     const release = installWebRuntime(undefined, target);

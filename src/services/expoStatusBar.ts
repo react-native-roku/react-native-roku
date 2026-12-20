@@ -2,3 +2,5 @@
 export function StatusBar(): null {
   return null;
 }
+
+export * from "../compatibility/expoStatusBar";

@@ -32,3 +32,5 @@ export async function setItemAsync(key: string, value: string, options?: SecureS
 export async function deleteItemAsync(key: string, _options?: SecureStoreOptions) {
   return nativeDeviceServices().storage.write("secure", key, null);
 }
+
+export * from "../compatibility/secureStore";

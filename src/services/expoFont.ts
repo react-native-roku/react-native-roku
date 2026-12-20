@@ -1,5 +1,10 @@
 import { degraded } from "../host/degrade";
-import { nativeFontImages, nativeFontPackaged } from "../react-native/environment";
+import {
+  nativeFontImages,
+  nativeFontPackaged,
+  nativeRegisterPackagedFont,
+} from "../react-native/environment";
+import { bundledFontFamily } from "../layout/fontFaces.mjs";
 import { processColor } from "../react-native/processColor";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { FontImageSource } from "./fontImages";
@@ -9,10 +14,10 @@ import type { FontImageSource } from "./fontImages";
  * `roku.config.json` "fonts", so there is nothing to load at run time: a font
  * the build packaged is loaded, and asking for one it did not succeeds, says
  * once in development which roku.config.json change would package it, and draws
- * text in the default font. The file each `useFonts` or `loadAsync` entry names is not read.
+ * text in the default font. A bundled import can supply a face under a runtime family name.
  */
 
-/** A font file: a `require()`d asset, a URI, or `{ uri, display }`. Not read on Roku. */
+/** A bundled font import, URI, or `{ uri, display }`. Roku uses packaged files. */
 export type FontSource =
   string | number | { readonly uri?: unknown; readonly display?: FontDisplay };
 export type UnloadFontOptions = { readonly display?: FontDisplay };
@@ -29,6 +34,16 @@ export type FontDisplay = (typeof FontDisplay)[keyof typeof FontDisplay];
 const requested = new Set<string>();
 const families = (map: string | Record<string, unknown>) =>
   typeof map === "string" ? [map] : Object.keys(map);
+
+function registerFace(family: string, source: unknown): void {
+  const uri =
+    typeof source === "string"
+      ? source
+      : source && typeof source === "object" && "uri" in source
+        ? source.uri
+        : undefined;
+  if (typeof uri === "string") nativeRegisterPackagedFont(family, bundledFontFamily(uri));
+}
 
 /** The fonts that are known not to be packaged; none before a root mounts. */
 function unpackaged(map: string | Record<string, unknown>): string[] {
@@ -70,8 +85,10 @@ export function getLoadedFonts(): string[] {
 /** Resolves. A font the build did not package is reported once in development; text in it draws in the default font. */
 export async function loadAsync(
   fontFamilyOrFontMap: string | Record<string, FontSource>,
-  _source?: FontSource,
+  source?: FontSource,
 ): Promise<void> {
+  if (typeof fontFamilyOrFontMap === "string") registerFace(fontFamilyOrFontMap, source);
+  else for (const [family, font] of Object.entries(fontFamilyOrFontMap)) registerFace(family, font);
   const missing = unpackaged(fontFamilyOrFontMap);
   if (missing.length) notPackaged(missing);
   for (const family of families(fontFamilyOrFontMap)) requested.add(family);
@@ -92,6 +109,8 @@ export async function unloadAllAsync(): Promise<void> {}
  * uses it draws in the default font.
  */
 export function useFonts(map: string | Record<string, FontSource>): [boolean, Error | null] {
+  if (typeof map !== "string")
+    for (const [family, font] of Object.entries(map)) registerFace(family, font);
   const missing = unpackaged(map);
   if (missing.length) notPackaged(missing);
   for (const family of families(map)) requested.add(family);

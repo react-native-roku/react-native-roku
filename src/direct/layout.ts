@@ -1,6 +1,12 @@
 import type { LayoutRect, LayoutStyle } from "../layout/flexLayout";
-import { LOGICAL_SPACING_KEYS, resolveYogaSpacingAliases } from "../layout/logicalSpacing";
-import Yoga, { setMeasureFunc, yogaMemory, yogaNodeAddress, type YogaNode } from "../layout/yoga";
+import { resolveYogaStyle } from "../layout/logicalSpacing";
+import Yoga, {
+  createLayoutConfig,
+  setMeasureFunc,
+  yogaMemory,
+  yogaNodeAddress,
+  type YogaNode,
+} from "../layout/yoga";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { BaselineScopes, type BaselineIndex } from "./baselines";
 import { applyChangedStyle } from "./style";
@@ -31,6 +37,10 @@ export class LayoutNode {
   hidden = false;
   ownerStyleChanged = false;
   hiddenChildren = 0;
+  /** It has owned a child at some point, so it is not a plain leaf. */
+  hadChildren = false;
+  /** Out of flow with a size and place that depend only on its own style. */
+  floating = false;
   frozen?: { rect: LayoutRect; parent?: LayoutNode; ownerRect?: LayoutRect; ownerStyle: number };
   styleRevision = 0;
   percentage = false;
@@ -194,12 +204,19 @@ function defaultEdgeGroups(applied: Record<string, unknown>) {
 /** The host owns node lifetime. Insert/remove affect Yoga immediately, readback
  * publishes parent-relative rectangles once after all mutations in the turn. */
 export class DirectLayout {
-  private readonly config = Yoga.Config.create();
+  private readonly config = createLayoutConfig();
   readonly root: LayoutNode;
   private readonly moved: LayoutNode[] = [];
   private readonly changedScopes = new Set<LayoutNode>();
   private pendingCellSizes?: Set<LayoutNode>;
   private textChecks?: Set<LayoutNode>;
+  // An absolutely positioned leaf takes no part in its siblings' flex line and
+  // adds nothing to its parent's size. When the commit removes one and adds an
+  // identical one, no other box moves, so the parent stays clean and the new
+  // leaf takes the old box. Removals wait here until the commit shows whether
+  // a twin replaces them.
+  private departed?: Map<LayoutNode, LayoutNode[]>;
+  private replacements?: { child: LayoutNode; former: LayoutNode; style: CellStyle }[];
   private checkedMeasures?: Map<LayoutNode, TextCheck>;
   /** Nodes inspected in cache invalidation and rectangle readback for the last solve. */
   visits = 0;
@@ -215,7 +232,6 @@ export class DirectLayout {
     // Keep Yoga's logical edges for layout events. Apply its physical grid
     // when reading the paint rectangle instead of rounding away that data.
     this.paintScale = pointScaleFactor ? Math.fround(pointScaleFactor) : 0;
-    this.config.setPointScaleFactor(0);
     this.root = this.create();
     this.setViewport(viewport);
   }
@@ -244,16 +260,12 @@ export class DirectLayout {
       mark(this.root);
     }
   }
-  updateStyle(node: LayoutNode, style: CellStyle) {
-    let yogaStyle = style;
-    for (const key in style) {
-      if (!LOGICAL_SPACING_KEYS.has(key)) continue;
-      yogaStyle = resolveYogaSpacingAliases(style);
-      break;
-    }
+  updateStyle(node: LayoutNode, authoredStyle: CellStyle) {
+    const style: CellStyle = resolveYogaStyle(authoredStyle);
+    const wasAbsolute = node.appliedStyle.position === "absolute";
     let changed: number;
     try {
-      changed = applyChangedStyle(node.yoga, node.appliedStyle, yogaStyle);
+      changed = applyChangedStyle(node.yoga, node.appliedStyle, style);
     } catch (error) {
       // A writer can reject a style after another one applied an edge.
       if (defaultEdges) defaultEdges[yogaNodeAddress(node.yoga) >>> 5] = 0;
@@ -312,8 +324,12 @@ export class DirectLayout {
         mark(node.parent);
       }
       node.fixedSize = fixesSize(style);
+      node.floating = node.appliedStyle.position === "absolute" && !node.percentage;
       updateSensitivity(node);
-      this.invalidateScope(node.parent ?? node);
+      // An established out-of-flow box changes its own geometry without
+      // changing the space available to its in-flow siblings.
+      const staysAbsolute = wasAbsolute && node.appliedStyle.position === "absolute";
+      this.invalidateScope(staysAbsolute && node.rect ? node : (node.parent ?? node));
       if (
         node.rect &&
         node.fixedSize &&
@@ -364,7 +380,10 @@ export class DirectLayout {
         if (!constraint) node.measuredConstraint = { width, height: result.height };
         else if (constraint.width !== width || constraint.height !== result.height)
           constraint.width = undefined;
-        return result;
+        // A collapsed box has no vertical space for intrinsic text.
+        return hm === Yoga.MEASURE_MODE_AT_MOST && h === 0
+          ? { width: result.width, height: 0 }
+          : result;
       });
     this.markTextDirty(node);
   }
@@ -408,15 +427,39 @@ export class DirectLayout {
         parent.hiddenChildren ? visibleIndex(parent, index) : index,
       );
     parent.children.splice(index, 0, child);
+    parent.hadChildren = true;
     if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     child.parent = parent;
     this.baselines?.link(parent, child, true);
     if (child.percentage) parent.percentageChildren++;
     const sensitive = hasSensitiveLayout(child);
     if (sensitive) indexSensitiveChild(parent, child, true);
+    child.dirty = true;
+    const departed = this.departed?.get(parent);
+    if (
+      departed &&
+      !child.rect &&
+      child.floating &&
+      !child.hidden &&
+      !child.measure &&
+      !sensitive &&
+      !this.baselines
+    ) {
+      match: for (let at = 0; at < departed.length; at++) {
+        const former = departed[at];
+        for (const key in former.appliedStyle)
+          if ((former.appliedStyle[key] ?? null) !== (child.appliedStyle[key] ?? null))
+            continue match;
+        for (const key in child.appliedStyle)
+          if (!(key in former.appliedStyle) && child.appliedStyle[key] != null) continue match;
+        (this.replacements ??= []).push({ child, former, style: child.style });
+        departed.splice(at, 1);
+        if (departed.length === 0) this.departed?.delete(parent);
+        return;
+      }
+    }
     this.invalidateScope(parent);
     if (child.rect && sensitive) this.changedScopes.add(child);
-    child.dirty = true;
     mark(parent);
   }
   remove(parent: LayoutNode, child: LayoutNode) {
@@ -428,9 +471,29 @@ export class DirectLayout {
     if (parent.style[horizontalCellMarker]) (this.pendingCellSizes ??= new Set()).add(parent);
     this.baselines?.link(parent, child, false);
     if (child.percentage) parent.percentageChildren--;
-    if (hasSensitiveLayout(child)) indexSensitiveChild(parent, child, false);
-    this.invalidateScope(parent);
+    const sensitive = hasSensitiveLayout(child);
+    if (sensitive) indexSensitiveChild(parent, child, false);
     child.parent = undefined;
+    if (
+      child.rect &&
+      child.floating &&
+      !child.dirty &&
+      !child.ownerStyleChanged &&
+      !child.frozen &&
+      !child.hidden &&
+      !child.hadChildren &&
+      !child.measure &&
+      !sensitive &&
+      parent.rect &&
+      !this.baselines
+    ) {
+      const departed = (this.departed ??= new Map());
+      const siblings = departed.get(parent);
+      if (siblings) siblings.push(child);
+      else departed.set(parent, [child]);
+      return;
+    }
+    this.invalidateScope(parent);
     mark(parent);
   }
 
@@ -440,6 +503,7 @@ export class DirectLayout {
     let scope = node;
     while (scope.parent && !scope.fixedSize) {
       if (scope.hidden) return;
+      if (scope.rect && scope.appliedStyle.position === "absolute") break;
       if (typeof scope.appliedStyle.height === "number" && keepsStretchedSize(scope, this.root))
         break;
       scope = scope.parent;
@@ -474,57 +538,47 @@ export class DirectLayout {
   }
 
   /** The changed rectangles remain available until the next calculation. */
-  calculate(): readonly LayoutNode[] {
+  calculate(covered?: { node: LayoutNode; x: number; y: number }): readonly LayoutNode[] {
     this.visits = 0;
     this.baselineSolves = 0;
     this.moved.length = 0;
-    const knownYogaSizes = yogaMemory.rnrKnownSizes;
-    if (knownYogaSizes && this.pendingCellSizes?.size) {
-      cell: for (const cell of this.pendingCellSizes) {
-        if (cell.knownCellPointer !== undefined) {
-          knownYogaSizes.delete(cell.knownCellPointer);
-          cell.knownCellPointer = undefined;
-        }
-        // Only the generated wrapper around one definite child in normal flow.
-        if (
-          !cell.style[horizontalCellMarker] ||
-          cell.children.length !== 1 ||
-          cell.appliedStyle.flexDirection !== "row" ||
-          cell.appliedStyle.flexShrink !== 0
-        )
-          continue;
-        for (const key in cell.appliedStyle)
-          if (key !== "flexDirection" && key !== "flexShrink") continue cell;
-        const child = cell.children[0];
-        if (!child.fixedSize || child.hidden || child.measure) continue;
-        for (const key in child.appliedStyle) {
-          const value = child.appliedStyle[key];
-          if (
-            !fixedCellItemFields.has(key) ||
-            typeof value !== "number" ||
-            !Number.isSafeInteger(value) ||
-            value < 0
-          )
-            continue cell;
-        }
-        const {
-          width,
-          height,
-          marginLeft = 0,
-          marginRight = 0,
-          marginTop = 0,
-          marginBottom = 0,
-        } = child.appliedStyle as Record<string, number>;
-        const outerWidth = width + marginLeft + marginRight;
-        const outerHeight = height + marginTop + marginBottom;
-        if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
-          const pointer = yogaNodeAddress(cell.yoga);
-          cell.knownCellPointer = pointer;
-          knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
-        }
+    if (this.departed || this.replacements) {
+      // A removal that no twin replaced changes the parent after all. So does
+      // a replacement that stopped being the same plain leaf: the commit can
+      // still give it children, text or another style after placing it.
+      for (const parent of this.departed?.keys() ?? []) {
+        this.invalidateScope(parent);
+        mark(parent);
       }
-      this.pendingCellSizes.clear();
+      this.departed = undefined;
+      const replacements = this.replacements;
+      if (replacements) {
+        let kept = 0;
+        for (const replacement of replacements) {
+          const { child } = replacement;
+          const parent = child.parent;
+          if (!parent) continue;
+          if (
+            !child.rect &&
+            child.style === replacement.style &&
+            child.floating &&
+            !child.hadChildren &&
+            !child.measure &&
+            !child.hidden &&
+            !hasSensitiveLayout(child)
+          )
+            replacements[kept++] = replacement;
+          else {
+            this.invalidateScope(parent);
+            mark(parent);
+          }
+        }
+        replacements.length = kept;
+      }
     }
+    const knownYogaSizes = yogaMemory.rnrKnownSizes;
+    if (knownYogaSizes && this.pendingCellSizes?.size)
+      this.indexDefiniteCells(knownYogaSizes, this.pendingCellSizes);
     if (this.textChecks?.size) {
       // A wrapping text edit can dirty Yoga during this loop. Use the initial
       // geometry state when checking the other exact-width text caches.
@@ -574,29 +628,119 @@ export class DirectLayout {
       }
       this.textChecks.clear();
     }
-    if (!this.root.dirty) return this.moved;
-    this.calculations++;
-    for (const scope of this.changedScopes) this.invalidateCaches(scope);
-    this.changedScopes.clear();
-    this.baselines?.prepare(this.root);
-    try {
-      this.root.yoga.calculateLayout(this.viewport.width, this.viewport.height, Yoga.DIRECTION_LTR);
-    } finally {
-      this.checkedMeasures?.clear();
-    }
-    if (this.baselines) {
-      this.baselineSolves = this.baselines.settle(() =>
+    solve: {
+      if (!this.root.dirty) break solve;
+      this.calculations++;
+      for (const scope of this.changedScopes) this.invalidateCaches(scope);
+      this.changedScopes.clear();
+      this.baselines?.prepare(this.root);
+      try {
         this.root.yoga.calculateLayout(
           this.viewport.width,
           this.viewport.height,
           Yoga.DIRECTION_LTR,
-        ),
-      );
-      this.calculations += this.baselineSolves;
-      this.visits += this.baselines.visits;
+        );
+      } finally {
+        this.checkedMeasures?.clear();
+      }
+      if (this.baselines) {
+        this.baselineSolves = this.baselines.settle(() =>
+          this.root.yoga.calculateLayout(
+            this.viewport.width,
+            this.viewport.height,
+            Yoga.DIRECTION_LTR,
+          ),
+        );
+        this.calculations += this.baselineSolves;
+        this.visits += this.baselines.visits;
+      }
+      this.read(this.root, false);
     }
-    this.read(this.root, false);
+    if (covered) {
+      const { node, x, y } = covered;
+      // Display-none roots are detached from the live Yoga tree. A fixed-size
+      // root can lay out its children there without affecting visible siblings.
+      node.yoga.setDisplay(Yoga.DISPLAY_FLEX);
+      try {
+        node.yoga.calculateLayout(
+          node.style.width as number,
+          node.style.height as number,
+          Yoga.DIRECTION_LTR,
+        );
+        for (const child of node.children) this.read(child, false, x, y);
+        node.dirty = false;
+        this.calculations++;
+      } finally {
+        node.yoga.setDisplay(Yoga.DISPLAY_NONE);
+      }
+    }
+    // A replacement the calculation did not read keeps the box of the leaf it
+    // replaced: its parent stayed clean, so nothing around it changed.
+    const replacements = this.replacements;
+    if (replacements) {
+      this.replacements = undefined;
+      for (const { child, former } of replacements) {
+        if (child.rect) continue;
+        child.rect = former.rect;
+        child.logicalRect = former.logicalRect;
+        child.absoluteX = former.absoluteX;
+        child.absoluteY = former.absoluteY;
+        child.dirty = false;
+        child.ownerStyleChanged = false;
+        this.moved.push(child);
+      }
+    }
     return this.moved;
+  }
+
+  private indexDefiniteCells(
+    knownYogaSizes: NonNullable<typeof yogaMemory.rnrKnownSizes>,
+    pending: Set<LayoutNode>,
+  ) {
+    cell: for (const cell of pending) {
+      if (cell.knownCellPointer !== undefined) {
+        knownYogaSizes.delete(cell.knownCellPointer);
+        cell.knownCellPointer = undefined;
+      }
+      // Only the generated wrapper around one definite child in normal flow.
+      if (
+        !cell.style[horizontalCellMarker] ||
+        cell.children.length !== 1 ||
+        cell.appliedStyle.flexDirection !== "row" ||
+        cell.appliedStyle.flexShrink !== 0
+      )
+        continue;
+      for (const key in cell.appliedStyle)
+        if (key !== "flexDirection" && key !== "flexShrink") continue cell;
+      const child = cell.children[0];
+      if (!child.fixedSize || child.hidden || child.measure) continue;
+      for (const key in child.appliedStyle) {
+        const value = child.appliedStyle[key];
+        if (
+          !fixedCellItemFields.has(key) ||
+          typeof value !== "number" ||
+          !Number.isSafeInteger(value) ||
+          value < 0
+        )
+          continue cell;
+      }
+      const {
+        width,
+        height,
+        marginLeft = 0,
+        marginRight = 0,
+        marginTop = 0,
+        marginBottom = 0,
+      } = child.appliedStyle as Record<string, number>;
+      const outerWidth = width + marginLeft + marginRight;
+      const outerHeight = height + marginTop + marginBottom;
+      if (outerWidth <= 2 ** 24 && outerHeight <= 2 ** 24) {
+        const pointer = yogaNodeAddress(cell.yoga);
+        cell.knownCellPointer = pointer;
+        knownYogaSizes.set(pointer, { width: outerWidth, height: outerHeight });
+      }
+    }
+    pending.clear();
   }
 
   private read(node: LayoutNode, ownerChanged: boolean, parentX = 0, parentY = 0) {
@@ -670,6 +814,8 @@ export class DirectLayout {
     }
     node.children.length = 0;
     node.sensitiveChildren = undefined;
+    // A retired parent can no longer receive a deferred invalidation.
+    this.departed?.delete(node);
     this.changedScopes.delete(node);
     this.pendingCellSizes?.delete(node);
     if (node.knownCellPointer !== undefined)

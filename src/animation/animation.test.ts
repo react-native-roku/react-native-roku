@@ -24,6 +24,62 @@ import { developmentWarnings } from "../host/degrade.fixture";
 
 const warnings = developmentWarnings();
 
+it("draws delayed animation targets written directly in an animated style", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  let resolved: unknown;
+  function AnimatedContent() {
+    resolved = useAnimatedStyle(() => ({
+      width: withDelay(600, withTiming(90, { duration: 400 })),
+      opacity: withTiming(0.75),
+      transform: [{ translateX: withTiming(12) }],
+      height: 20,
+    }));
+    return createElement(View, { style: resolved as { width: number; height: number } });
+  }
+  try {
+    root.render(createElement(AnimatedContent));
+    await root.whenCommitted();
+    expect(resolved).toEqual({
+      width: 90,
+      opacity: 0.75,
+      transform: [{ translateX: 12 }],
+      height: 20,
+    });
+  } finally {
+    root.unmount();
+  }
+});
+
+it("lets a CSS animation adapter pass the current radius of a shared value to a native view", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const radius = makeMutable(12);
+  const AnimatedView = createAnimatedComponent(View);
+  let rendered: unknown;
+  function Card() {
+    const style = useAnimatedStyle(() => {
+      // CSS interop treats the marked value as atomic and reads its live value.
+      rendered = "_isReanimatedSharedValue" in radius ? radius.value : radius;
+      return { width: 100, height: 40, borderTopLeftRadius: rendered as number };
+    });
+    return createElement(AnimatedView, { style });
+  }
+  try {
+    root.render(createElement(Card));
+    await root.whenCommitted();
+    expect(rendered).toBe(12);
+  } finally {
+    root.unmount();
+  }
+});
+
 class Clock implements AnimationClock {
   time = 0;
   sequence = 0;
@@ -397,6 +453,20 @@ describe("SceneGraph JS animation execution", () => {
     value.cancel();
     expect(completions).toEqual([[false, 0]]);
     expect(clock.callbacks.size).toBe(0);
+  });
+  it("interpolates between percentage translation and a unitless zero", () => {
+    const clock = new Clock();
+    const translation = makeMutable<number | string>("-25%", clock);
+    translation.value = withTiming(0, { duration: 100, easing: Easing.linear });
+    clock.advance(50);
+    expect(translation.value).toBe("-12.5%");
+    clock.advance(100);
+    expect(translation.value).toBe(0);
+    translation.value = withTiming("-25%", { duration: 100, easing: Easing.linear });
+    clock.advance(150);
+    expect(translation.value).toBe("-12.5%");
+    clock.advance(200);
+    expect(translation.value).toBe("-25%");
   });
   it("interpolates compatible dimensions and RGBA colors and preserves explicit extrapolation", () => {
     const clock = new Clock(),

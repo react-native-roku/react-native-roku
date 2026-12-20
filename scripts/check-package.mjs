@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { buildDeclarations } from "./declarations.mjs";
 import { acceptsVersion } from "../build/environment.mjs";
 import { Parser, ParseMode, Program } from "brighterscript";
@@ -147,7 +147,7 @@ const template = JSON.parse(
 assert.equal(template.dependencies[manifest.name], manifest.version);
 assert.equal(
   template.dependencies.react,
-  manifest.devDependencies.react,
+  manifest.dependencies.react,
   "Template React must match the tested platform cohort",
 );
 assert.equal(
@@ -155,8 +155,10 @@ assert.equal(
   manifest.devDependencies.esbuild,
   "Template esbuild must match the tested platform cohort",
 );
-for (const name of ["react", "esbuild"])
-  assert.ok(acceptsVersion(manifest.peerDependencies[name], manifest.devDependencies[name]), name);
+assert.ok(
+  acceptsVersion(manifest.peerDependencies.esbuild, manifest.devDependencies.esbuild),
+  "esbuild",
+);
 assert.equal(
   manifest.peerDependenciesMeta?.esbuild?.optional,
   true,

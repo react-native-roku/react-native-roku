@@ -127,6 +127,7 @@ test("an installed CLI copies the starter and skips generated starter directorie
     "config",
     "build/environment.mjs",
     "build/errors.mjs",
+    "build/expoPlatformName.mjs",
     "build/runUsage.mjs",
     "build/toolchain.cjs",
     "examples/hello-roku",

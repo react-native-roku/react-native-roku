@@ -101,6 +101,36 @@ beforeEach(async () => {
 });
 
 describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
+  it("attaches the rotation keyframes before starting and stops the detached spinner", () => {
+    const scene = createScene();
+    const target = scene.create("group");
+    scene.set(target, "id", "spinner");
+    scene.insert(scene.root, target);
+    const nativeTarget = scene.native(target);
+    const written = vi.spyOn(tmTransaction, "setProperty");
+    const inserted = vi.spyOn(tmTransaction, "insertNode");
+    try {
+      const stop = scene.startSpinner(target, "spinner", 0.9, [18, 18]);
+      const animation = nativeTarget.c![0]!;
+      const interpolation = animation.c![0]!;
+      expect(written).toHaveBeenCalledWith(interpolation, "fieldToInterp", "spinner.rotation");
+      expect(written).toHaveBeenCalledWith(interpolation, "keyValue", [0, -2 * Math.PI]);
+      expect(written).toHaveBeenCalledWith(animation, "duration", 0.9);
+      expect(written).toHaveBeenCalledWith(nativeTarget, "scaleRotateCenter", [18, 18]);
+      expect(written).toHaveBeenLastCalledWith(animation, "control", "start");
+      expect(inserted.mock.invocationCallOrder.at(-1)).toBeLessThan(
+        written.mock.invocationCallOrder.at(-1)!,
+      );
+      stop();
+      expect(written).toHaveBeenCalledWith(animation, "control", "stop");
+      expect(written).toHaveBeenLastCalledWith(nativeTarget, "rotation", 0);
+      expect(nativeTarget.c).toHaveLength(0);
+    } finally {
+      inserted.mockRestore();
+      written.mockRestore();
+    }
+  });
+
   it("keeps the focus box and installs each image directly on a regular Poster", async () => {
     const ordinary = createScene();
     expect(ordinary.createBitmapLabel).toBeUndefined();

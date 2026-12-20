@@ -85,6 +85,36 @@ it("delivers an accepted device snapshot before a reentrant system update", () =
   expect(system.getSnapshot().network?.connected).toBe(false);
 });
 
+it.each(["light", "dark"] as const)(
+  "uses configured %s only while neither the app nor the device supplies an appearance",
+  (fallback) => {
+    const device = fallback === "light" ? "dark" : "light";
+    vi.stubGlobal("__RNR_APPEARANCE_DEFAULT__", fallback);
+    try {
+      const system = new NativeSystemState();
+      expect(system.getColorScheme()).toBe(fallback);
+      expect(system.getSnapshot().colorScheme).toBeNull();
+      const received = vi.fn();
+      system.subscribe(received);
+      system.publish({ colorScheme: fallback }); // No effective change.
+      system.publish({ colorScheme: device });
+      expect(system.getColorScheme()).toBe(device);
+      system.setColorScheme(fallback);
+      system.publish({ colorScheme: null }); // App override still active.
+      system.publish({ colorScheme: device });
+      expect(system.getColorScheme()).toBe(fallback);
+      system.setColorScheme("auto");
+      system.publish({ colorScheme: null });
+      expect(system.getColorScheme()).toBe(fallback);
+      expect(received.mock.calls.map(([event]) => event)).toEqual(
+        [device, fallback, device, fallback].map((value) => ({ type: "appearance", value })),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 it("drains a finite chain of reentrant system events without growing the stack", () => {
   const system = new NativeSystemState();
   let count = 0;

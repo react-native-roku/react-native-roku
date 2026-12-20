@@ -88,7 +88,16 @@ const data = {
 };
 
 test("the status line counts apps, core APIs, libraries and verified libraries", () => {
-  const line = renderStatusLine(data);
+  const line = renderStatusLine({
+    ...data,
+    registry: {
+      ...registry,
+      modules: {
+        ...registry.modules,
+        "lib-unavailable": { exports: { e: { status: "unsupported" } } },
+      },
+    },
+  });
   assert.match(
     line,
     /^Runs React Native 0\.99 apps on Roku\. 2 of our \[3 open-source test apps\]\(https:\/\/github\.com\/[^)]+\/compatibility\/north-star\/README\.md\) pass on a Roku Ultra and a Roku Express\./,
@@ -98,10 +107,13 @@ test("the status line counts apps, core APIs, libraries and verified libraries",
     line,
     /; 1 are accepted and do nothing, and 1 throw a clear error \(1 not reviewed yet\)\./,
   );
-  assert.match(line, / 1 of 2 covered libraries work, most with limits\./);
   assert.match(
     line,
-    / 1 of the 2 have been checked on a Roku Ultra, the others only in host tests\. \[See what works\]\(#what-works-on-a-roku\)\.$/,
+    / All 3 covered libraries import and build\. 1 works, most with limits; 1 works except for APIs that throw a clear error when used; 1 is unavailable\./,
+  );
+  assert.match(
+    line,
+    / 1 of the 3 have been checked on a Roku Ultra, the others only in host tests\. \[See what works\]\(#what-works-on-a-roku\)\.$/,
   );
 });
 

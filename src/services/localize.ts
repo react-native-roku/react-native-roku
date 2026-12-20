@@ -170,3 +170,9 @@ const Localize = Object.freeze({
   openAppLanguageSettings,
 });
 export default Localize;
+
+export * from "../compatibility/localize";
+
+export function useLocalize() {
+  return Localize;
+}

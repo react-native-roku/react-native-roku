@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -132,6 +132,57 @@ export function findPackage(name, directory) {
     }
     if (dirname(current) === current) return undefined;
   }
+}
+
+/** A workspace may have separate copies of TanStack Query for each React peer,
+ * although Roku uses the same React renderer throughout a bundle. Its hooks
+ * and provider must use the same copy of a given Query version. */
+export function queryContextFromApp(specifier, directory, root) {
+  if (specifier !== "@tanstack/react-query" || !directory) return false;
+  const app = findPackage(specifier, root);
+  const dependency = findPackage(specifier, directory);
+  if (!app || !dependency || dependency.directory === app.directory) return false;
+  const sameQuery = app.manifest.version && dependency.manifest.version === app.manifest.version;
+  return (
+    sameQuery && Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react")
+  );
+}
+
+// The app's Metro resolver can explicitly make a context package resolve from
+// the app root. Recognize that delegation without replacing esbuild's resolver.
+export function metroQueryContextChoice(root, require) {
+  let resolver;
+  return (specifier, importer) => {
+    try {
+      if (resolver === undefined) {
+        resolver = null;
+        const file = ["metro.config.js", "metro.config.cjs", "metro.config.mjs"]
+          .map((name) => resolve(root, name))
+          .find(existsSync);
+        if (file) {
+          const config = require(file);
+          resolver = (config.default ?? config).resolver ?? null;
+        }
+      }
+      const delegated = {};
+      const context = {
+        originModulePath: importer,
+        resolveRequest(next, name) {
+          if (
+            name === specifier &&
+            realpathSync(dirname(next.originModulePath)) === realpathSync(root)
+          )
+            return delegated;
+        },
+      };
+      if (resolver?.resolveRequest?.(context, specifier, "roku") !== delegated) return undefined;
+      const conditions = resolver.unstable_conditionNames ?? ["require"];
+      return conditions.includes("import") ? "import-statement" : "require-call";
+    } catch {
+      // A Metro resolver that requires Metro-specific context stays on Metro.
+      return undefined;
+    }
+  };
 }
 
 const versionManifests = new Set([

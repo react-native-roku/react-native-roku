@@ -52,8 +52,9 @@ export function inspectPublicApi(root) {
       if (failure) failures.push(failure);
     }
   }
-  // Development stays on the tested cohort. React's peer admits the supported
-  // minor so existing React Native apps can keep their React patch version.
+  // Development and renderer dependencies stay on the tested cohort.
+  if (manifest.dependencies?.react !== toolchain.packages.react || manifest.peerDependencies?.react)
+    failures.push("Keep the renderer's React pinned as a dependency without a React peer");
   for (const group of ["dependencies", "devDependencies", "peerDependencies"])
     for (const [name, version] of Object.entries(manifest[group] ?? {})) {
       const expected =
@@ -63,10 +64,7 @@ export function inspectPublicApi(root) {
       if (group !== "peerDependencies" && version !== expected)
         failures.push(`Upgrade coordinated cohort ${name}: expected ${expected}, found ${version}`);
       if (group !== "peerDependencies") continue;
-      const ranges =
-        name === "react"
-          ? [`~${expected.replace(/\.\d+$/, ".0")}`]
-          : [`~${expected}`, `^${expected}`];
+      const ranges = [`~${expected}`, `^${expected}`];
       if (!ranges.includes(version) || !acceptsVersion(version, expected))
         failures.push(
           `Anchor peer range ${name} at the coordinated cohort: expected ${ranges.join(" or ")}, found ${version}`,
