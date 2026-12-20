@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { pinRuntimeArchive } from "./runtimeLock.mjs";
+import { fixtureLock, pinRuntimeArchive } from "./runtimeLock.mjs";
 
 const lock = (version: string) => `packages:
 
@@ -23,12 +23,12 @@ snapshots:
       react: 19.2.8
 `;
 
-function archive(version: string) {
+function archive(version: string, dependencies: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), "roku-lock-"));
   mkdirSync(join(root, "package"));
   writeFileSync(
     join(root, "package/package.json"),
-    JSON.stringify({ name: "react-native-roku", version }),
+    JSON.stringify({ name: "react-native-roku", version, dependencies }),
   );
   execFileSync("tar", ["-czf", join(root, "runtime.tgz"), "-C", root, "package"]);
   return { root, path: join(root, "runtime.tgz") };
@@ -56,5 +56,18 @@ it("refuses a lockfile without exactly one runtime entry", () => {
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("selects a frozen graph by the archive's React dependency and refuses missing dependencies", () => {
+  const old = archive("0.88.1", { "rnr-renderer-react": "npm:react@19.3.0" });
+  const current = archive("0.88.2-rc.2", { react: "19.3.0", sax: "1.6.1" });
+  const unknown = archive("0.88.3", { absent: "1.0.0" });
+  try {
+    expect(fixtureLock(old.path)).toContain("rnr-renderer-react: react@19.3.0");
+    expect(fixtureLock(current.path)).not.toContain("rnr-renderer-react:");
+    expect(() => fixtureLock(unknown.path)).toThrow(/renderer dependency absent/);
+  } finally {
+    for (const { root } of [old, current, unknown]) rmSync(root, { recursive: true, force: true });
   }
 });

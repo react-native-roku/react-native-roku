@@ -31,6 +31,23 @@ jobs:
           node-version-file: .node-version
       - run: node scripts/check-starter.mjs "${{ matrix.channel }}"
 
+  templates:
+    name: Packed catalog, streaming and settings apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.23.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm pack --out "$RUNNER_TEMP/starter.tgz"
+      - run: node scripts/check-starter.mjs "$RUNNER_TEMP/starter.tgz"
+
   full:
     name: Full check (${{ matrix.os }})
     timeout-minutes: 60

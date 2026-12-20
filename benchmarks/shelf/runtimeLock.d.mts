@@ -1,2 +1,4 @@
-/** A fixture lockfile with its runtime.tgz entry pinned to the archive's integrity and version. */
-export declare function pinRuntimeArchive(archivePath: string): string;
+/** Pin the renderer in a supplied fixture lock. */
+export declare function pinRuntimeArchive(lock: string, archivePath: string): string;
+/** Choose a frozen graph from the renderer dependencies and pin the archive. */
+export declare function fixtureLock(archivePath: string): string;

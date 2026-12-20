@@ -8,15 +8,23 @@ const entry =
 
 // The nightly comparison can cross the React dependency change in 0.88.2.
 // Only the renderer tarball varies within each frozen dependency graph.
-export function pinRuntimeArchive(archivePath) {
+export function fixtureLock(archivePath) {
+  return pinRuntimeArchive(undefined, archivePath);
+}
+
+export function pinRuntimeArchive(lock, archivePath) {
   const bytes = readFileSync(archivePath);
-  const { name, version, dependencies } = JSON.parse(
+  const {
+    name,
+    version,
+    dependencies = {},
+  } = JSON.parse(
     execFileSync("tar", ["-xOzf", archivePath, "package/package.json"], { encoding: "utf8" }),
   );
   if (name !== "react-native-roku") throw Error("Expected a react-native-roku archive");
   const alias = dependencies["rnr-renderer-react"];
   const fixture = alias ? "renderer-alias/pnpm-lock.yaml" : "../consumers/pnpm-lock.yaml";
-  const lock = readFileSync(join(import.meta.dirname, fixture), "utf8");
+  lock ??= readFileSync(join(import.meta.dirname, fixture), "utf8");
   if ([...lock.matchAll(entry)].length !== 1)
     throw Error("Expected one renderer tarball in the lock");
   const snapshot = lock

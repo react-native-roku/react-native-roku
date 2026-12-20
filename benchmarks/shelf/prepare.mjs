@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pinRuntimeArchive } from "./runtimeLock.mjs";
+import { fixtureLock } from "./runtimeLock.mjs";
 
 const [archivePath, outputPath, mode = "build"] = process.argv.slice(2);
 assert.ok(
@@ -93,7 +93,7 @@ for (const name of projects) {
     writeFileSync(configPath, JSON.stringify(projectConfig, null, 2) + "\n");
     const lockPath = join(cwd, "pnpm-lock.yaml");
     // Pin the renderer entry to this archive's integrity and version.
-    writeFileSync(lockPath, pinRuntimeArchive(archive));
+    writeFileSync(lockPath, fixtureLock(archive));
   } else {
     const fontPath = join(output, "react/node_modules/@expo-google-fonts/inter", font);
     assert.equal(hash(readFileSync(fontPath)), fontSha256);

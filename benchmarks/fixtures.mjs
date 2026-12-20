@@ -41,6 +41,8 @@ const shelfEnv = {
   ROKU_SHELF_ACTIVATION: "0",
 };
 
+const media = ["video", "expo-video", "tracks"];
+
 /** Every fixture: how to build it into `dir`, and which nested files a run reads. */
 export const fixtures = {
   shelf: {
@@ -80,13 +82,18 @@ export const fixtures = {
   stack: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "stack"]],
   },
-  video: {
-    command: (tgz, dir) => [
-      "node",
-      ["benchmarks/consumers/prepare.mjs", tgz, dir, "video"],
-      { ROKU_MEDIA_ORIGIN: mediaOrigin() },
-    ],
-  },
+  ...Object.fromEntries(
+    media.map((name) => [
+      name,
+      {
+        command: (tgz, dir) => [
+          "node",
+          ["benchmarks/consumers/prepare.mjs", tgz, dir, name],
+          { ROKU_MEDIA_ORIGIN: mediaOrigin() },
+        ],
+      },
+    ]),
+  ),
   clipping: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "clipping"]],
   },
@@ -104,7 +111,11 @@ export function cacheKey(runtimeBytes, names) {
   const hash = createHash("sha256")
     .update(runtimeBytes)
     .update(
-      JSON.stringify({ names, shelfEnv, media: names.includes("video") ? mediaOrigin() : null }),
+      JSON.stringify({
+        names,
+        shelfEnv,
+        media: names.some((name) => media.includes(name)) ? mediaOrigin() : null,
+      }),
     );
   const files = execFileSync(
     "git",
@@ -152,6 +163,11 @@ async function buildOne(name, tgz, dir, logs) {
       {},
       log + ".init",
     );
+    // Both versions of init include the counter. Keep the startup workload fixed.
+    const config = join(dir, "roku.config.json");
+    const manifest = JSON.parse(readFileSync(config, "utf8"));
+    manifest.entry = "src/App.tsx";
+    writeFileSync(config, JSON.stringify(manifest, null, 2) + "\n");
     for (const step of ["install", "build"])
       await new Promise((resolvePromise, reject) => {
         const out = [];

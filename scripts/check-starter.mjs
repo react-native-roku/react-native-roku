@@ -82,6 +82,7 @@ try {
   } else {
     run("npx", ["--yes", "react-native-roku@" + target, "init", "demo"], dir);
   }
+  if (archive) assert.equal(read("roku.config.json").entry, "src/Catalog.tsx");
   run("pnpm", ["install"]);
   const installed = read("node_modules/react-native-roku/package.json").version;
   if (!archive) assert.equal(read("package.json").dependencies["react-native-roku"], installed);
@@ -92,6 +93,24 @@ try {
   await preview();
   run("pnpm", ["build"]);
   run("unzip", ["-tq", "dist/roku-app.zip"]);
+  if (archive) {
+    for (const [option, file] of [
+      ["stream", "Stream"],
+      ["settings", "Settings"],
+    ]) {
+      run(
+        process.execPath,
+        ["package/bin/react-native-roku.mjs", "init", option, "--template=" + option],
+        dir,
+      );
+      const config = read("../" + option + "/roku.config.json");
+      assert.equal(config.entry, "src/" + file + ".tsx");
+      writeFileSync(join(app, "roku.config.json"), JSON.stringify(config));
+      rmSync(join(app, "dist/roku-app.zip"));
+      run("pnpm", ["build"]);
+      run("unzip", ["-tq", "dist/roku-app.zip"]);
+    }
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

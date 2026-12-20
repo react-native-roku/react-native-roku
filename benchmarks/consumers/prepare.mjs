@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pinRuntimeArchive } from "../shelf/runtimeLock.mjs";
+import { fixtureLock } from "../shelf/runtimeLock.mjs";
 import { writeLargeApp } from "./largeApp.mjs";
 
 const [archive, directory, screen = "catalog"] = process.argv.slice(2);
@@ -16,13 +16,15 @@ assert.ok(
       "settings",
       "clipping",
       "video",
+      "expo-video",
+      "tracks",
       "dense",
       "adapters",
       "large",
       "large-lazy",
       "stack",
     ].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|dense|adapters|large|large-lazy|stack]",
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|expo-video|tracks|dense|adapters|large|large-lazy|stack]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -49,6 +51,8 @@ const entry = {
   settings: "Settings.tsx",
   clipping: "Clipping.tsx",
   video: "Video.tsx",
+  "expo-video": "ExpoVideo.tsx",
+  tracks: "Tracks.tsx",
   dense: "Dense.tsx",
   adapters: "Adapters.tsx",
   large: "Large.tsx",
@@ -66,7 +70,7 @@ if (screen === "clipping") {
 }
 if (screen.startsWith("large"))
   writeLargeApp(join(app, "src", "large"), { lazy: screen === "large-lazy" });
-if (screen === "video") {
+if (["video", "expo-video", "tracks"].includes(screen)) {
   // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
   const origin = process.env.ROKU_MEDIA_ORIGIN;
   assert.match(
@@ -91,7 +95,7 @@ copyFileSync(
 );
 // The lockfile names the renderer as file:../runtime.tgz; pin it to this
 // archive's integrity and version so a frozen install accepts it.
-writeFileSync(join(app, "pnpm-lock.yaml"), pinRuntimeArchive(join(output, "runtime.tgz")));
+writeFileSync(join(app, "pnpm-lock.yaml"), fixtureLock(join(output, "runtime.tgz")));
 for (const args of [
   ["install", "--frozen-lockfile"],
   ["run", "typecheck"],

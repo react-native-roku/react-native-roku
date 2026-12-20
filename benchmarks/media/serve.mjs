@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 export const mimeTypes = {
+  ".vtt": "text/vtt; charset=utf-8",
   ".m3u8": "application/vnd.apple.mpegurl",
   ".ts": "video/mp2t",
   ".mp4": "video/mp4",
