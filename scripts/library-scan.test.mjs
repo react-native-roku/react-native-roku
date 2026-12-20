@@ -96,10 +96,14 @@ test("scan consumers never resolve packages from the checkout enclosing the work
   const work = join(checkout, ".local/library-scan");
   const archive = join(root, "fixture.tgz");
   const installs = join(root, "installs.log");
+  const runnerRoot = process.env.RUNNER_TEMP || (process.platform === "win32" ? tmpdir() : "/tmp");
+  const runnerTemp = mkdtempSync(join(runnerRoot, "scan-runner-"));
+  t.after(() => rmSync(runnerTemp, { recursive: true, force: true }));
   const env = {
     ...process.env,
     PATH: join(root, "bin") + ":" + process.env.PATH,
     TMPDIR: join(checkout, "tmp"),
+    RUNNER_TEMP: runnerTemp,
     SCAN_FIXTURE_RUNTIME: join(root, "package"),
     SCAN_FIXTURE_INSTALLS: installs,
   };
@@ -168,6 +172,7 @@ test("scan consumers never resolve packages from the checkout enclosing the work
     join(explicit, "scratch", readdirSync(join(explicit, "scratch"))[0]),
   );
   assert.ok(existsSync(join(retained, "consumers", library, "scan-build.json")));
+  assert.equal(dirname(retained), realpathSync(runnerTemp));
   assert.ok(!existsSync(join(retained, "keeper")));
 
   scan(work, "--resume", "--keep", "--keep-store");
