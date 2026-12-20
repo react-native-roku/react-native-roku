@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The direct test inventory checks its baseline against Git history.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 11.23.0
