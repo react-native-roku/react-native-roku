@@ -280,6 +280,14 @@ describe("audio resources (host protocol, no decoder qualification)", () => {
       },
       code: "C31_AUDIO_HEADER",
     },
+    {
+      source: {
+        uri: "https://fixture.invalid/audio",
+        format: "mp3",
+        headers: { Authorization: "prefix\0suffix" },
+      },
+      code: "C31_AUDIO_HEADER",
+    },
   ])("rejects malformed media before native allocation ($code)", async ({ source, code }) => {
     const scene = new RecordingSceneGraph(),
       errors: Error[] = [];

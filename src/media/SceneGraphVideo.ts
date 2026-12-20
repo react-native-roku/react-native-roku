@@ -1,4 +1,5 @@
 import { notifyMediaObserver } from "./mediaObserver";
+import { validMediaHeader } from "./mediaRequest";
 import { warnOnce } from "../host/degrade";
 import {
   createElement,
@@ -29,14 +30,14 @@ export interface SceneVideoSource {
 }
 /**
  * The error `SceneGraphVideo` throws for these request headers: a name outside
- * HTTP's token characters, or a value with a line break. Library adapters
+ * HTTP's token characters, a non-string value, a NUL or a line break. Library adapters
  * report it as a playback error instead of failing the render.
  */
 export function videoHeaderError(
   headers: Readonly<Record<string, string>> | undefined,
 ): RokuHostError | undefined {
   for (const [key, value] of Object.entries(headers ?? {}))
-    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) || /[\r\n]/.test(String(value)))
+    if (!validMediaHeader(key, value))
       return new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
   return undefined;
 }
@@ -149,7 +150,10 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
         );
       }
     };
-    const command = (fields: Readonly<Record<string, string | number | boolean>>) => {
+    const command = (
+      fields: Readonly<Record<string, string | number | boolean>>,
+      rejected?: () => void,
+    ) => {
       const owner = generation.current;
       // Retirement must reach the native transaction before the OS freezes JS.
       // Only pre-mount commands need to wait for allocation.
@@ -164,7 +168,10 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             host.videoCommand(element.id, fields);
         })
         .catch((error) => {
-          if (alive.current && owner === generation.current) reportCommandError(error);
+          if (alive.current && owner === generation.current) {
+            rejected?.();
+            reportCommandError(error);
+          }
         });
     };
     const clearPauseDeadline = () => {
@@ -222,15 +229,25 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
-        session.seek(time);
-        clearPauseDeadline();
+        const undo = session.seek(time);
+        const previous = pauseAfterSeek.current;
+        const deadline = pauseDeadline.current;
+        const rejected = () => {
+          if (undo()) pauseAfterSeek.current = previous;
+        };
         pauseAfterSeek.current =
           lastControl.current === "pause" || lastControl.current === "prebuffer"
             ? syncSeek.current
               ? "presented"
               : "playing"
             : undefined;
-        command({ seek: time });
+        try {
+          command({ seek: time }, rejected);
+        } catch (error) {
+          rejected();
+          throw error;
+        }
+        if (deadline !== undefined && deadline === pauseDeadline.current) clearPauseDeadline();
       },
       pause() {
         setPaused(true);
@@ -310,8 +327,11 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
               }
             : {}),
           state: (value) => {
-            if (value === "stopped" || value === "finished" || value === "error")
+            if (value === "stopped" || value === "finished" || value === "error") {
+              pauseAfterSeek.current = undefined;
+              clearPauseDeadline();
               downloaded.reset();
+            }
             session.observe("state", value);
           },
           ...(source.format === "hls" ? { downloadedSegment: downloaded.observe } : {}),

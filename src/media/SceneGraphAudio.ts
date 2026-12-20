@@ -1,4 +1,5 @@
 import { notifyMediaObserver } from "./mediaObserver";
+import { validMediaHeader } from "./mediaRequest";
 import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { useElement } from "../react-native/primitives";
 import { useNativeHost } from "../react-native/nativeHostContext";
@@ -54,11 +55,7 @@ export function validateAudioSource(source: SceneAudioSource) {
       "WAV effects require a packaged PCM sound without request headers",
     );
   return Object.entries(source.headers ?? {}).map(([key, value]) => {
-    if (
-      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(key) ||
-      typeof value !== "string" ||
-      /[\r\n]/.test(value)
-    )
+    if (!validMediaHeader(key, value))
       throw new RokuHostError("C31_AUDIO_HEADER", "Invalid audio request header");
     return `${key}: ${value}`;
   });
