@@ -335,6 +335,9 @@ test("the command line prints what changed and the next steps, or one error line
       "pnpm release:check",
     ])
       assert.ok(done.stdout.includes(text), text);
+    assert.ok(
+      done.stdout.indexOf("git tag v1.0.0") < done.stdout.indexOf("pnpm release:device-evidence"),
+    );
     assert.match(done.stdout, /## \[1\.0\.0\] - \d{4}-\d{2}-\d{2}/);
 
     const again = run("1.0.0");
@@ -448,3 +451,38 @@ test("preparing a stable RN line changes the recommended tag only with --latest"
       );
     });
 });
+
+test("stable patches keep existing install commands for the reviewed RN line", () => {
+  for (const latest of [false, true]) {
+    withRepository((root) => {
+      const guide = "docs/getting-started.md";
+      const command = `npx --yes react-native-roku@${lineTag} init app\n`;
+      const upgrade = "docs/upgrading.md";
+      writeFileSync(resolve(root, guide), command);
+      writeFileSync(resolve(root, upgrade), `pnpm add react-native-roku@${lineTag}\n`);
+      git(root, "add", "-A");
+      git(root, "commit", "-qm", "Document the supported line");
+      const result = prepareStableRelease(root, lineVersion, { today, latest });
+      assert.equal(read(root, guide), command);
+      assert.equal(result.installCommands[guide], 0);
+      assert.equal(result.installCommands[upgrade], 0);
+      assert.equal(result.installCommands["README.md"], 1);
+    });
+  }
+});
+
+test("mentioning the line or installing another line cannot satisfy a missing command", () =>
+  withRepository((root) => {
+    const guide = "docs/getting-started.md";
+    writeFileSync(
+      resolve(root, guide),
+      `Use react-native-roku@${lineTag}.\nnpm pack react-native-roku@${lineTag}0\n`,
+    );
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "Document a different line");
+    assert.throws(
+      () => prepareStableRelease(root, lineVersion, { today }),
+      /no react-native-roku@next/,
+    );
+    assert.equal(git(root, "status", "--porcelain"), "");
+  }));

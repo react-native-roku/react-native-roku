@@ -219,7 +219,18 @@ export function prepareStableRelease(
   for (const name of prerelease ? [] : installDocs) {
     const text = read(name);
     const count = text.split("react-native-roku@next").length - 1;
-    if (!count) fail(`${name} has no react-native-roku@next command to replace.`);
+    // A patch on an existing RN line already has pinned install instructions.
+    // Preserve them even when the owner also promotes this line to latest.
+    if (!count) {
+      const installedLines = text.matchAll(
+        /\b(?:npx(?: --yes)?|npm (?:pack|install)|pnpm add) react-native-roku@rn-(\d+\.\d+)(?![\w.-])/g,
+      );
+      if (!rnLine || !Array.from(installedLines).some((match) => match[1] === rnLine)) {
+        fail(
+          `${name} has no react-native-roku@next command to replace or matching RN line install command.`,
+        );
+      }
+    }
     commands[name] = count;
     edits.set(
       name,
@@ -269,10 +280,12 @@ function main() {
     console.log(
       `  examples/hello-roku/package.template.json   react-native-roku ${result.version} for new apps`,
     );
-    for (const [name, count] of Object.entries(result.installCommands))
+    for (const [name, count] of Object.entries(result.installCommands)) {
+      if (count === 0) continue;
       console.log(
         `  ${name.padEnd(25)} ${count} install command${count === 1 ? "" : "s"}: react-native-roku@next -> react-native-roku${result.distTag === "latest" ? "" : "@" + result.distTag}`,
       );
+    }
     console.log(
       "Not changed: compatibility/registry.json (module device records are written after the release with pnpm release:device-record), the device evidence, git.",
     );
@@ -283,7 +296,7 @@ function main() {
           .join("; ")}`,
       );
     console.log(
-      `\nNext:\n  1. Review the diff (git diff), then commit it.\n  2. Build the release archive, run the device checks on it and write the evidence:\n     pnpm release:pack, then pnpm release:device-evidence (see docs/maintenance.md#versions-and-releases)\n  3. git tag v${result.version} on the reviewed commit, then pnpm release:check.\n  4. Run release.yml on the tag with the clipping receipt and the device evidence.`,
+      `\nNext:\n  1. Review the diff (git diff), then commit it.\n  2. Create a signed git tag v${result.version} on the reviewed commit and run release.yml on that tag with blank inputs.\n  3. Verify the downloaded archive and run the device checks on those bytes.\n  4. For stable releases, run pnpm release:device-evidence. Then run pnpm release:check before staging (docs/maintenance.md#versions-and-releases).`,
     );
   } catch (error) {
     if (error instanceof RokuUserError) console.error(`Error: ${error.message}`);

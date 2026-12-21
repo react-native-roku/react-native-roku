@@ -241,8 +241,8 @@ starts at the tested version. Package checks verify the exact renderer cohort.
 
 ## Versions and releases
 
-The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the decisions and
-evidence for the first stable release.
+The [stable release checklist](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/stable-release.md) lists the checks and
+evidence required for each release.
 
 Versions follow React Native minors (see [versioning](versioning.md)):
 `0.86.x` supports React Native 0.86 and `0.88.x` supports React Native 0.88. The
@@ -285,8 +285,9 @@ prerelease of a line does not. To release:
 0. For the first stable version, run `pnpm release:stable <version>` from a clean
    checkout. It sets the version, `publishConfig.tag` (the line's tag by default)
    and the
-   `qualified` phase, dates the changelog and replaces the
-   `react-native-roku@next` install commands in the docs. For a candidate
+   `qualified` phase, dates the changelog and updates the
+   `react-native-roku@next` install commands in the docs. Commands already
+   pinned to the reviewed RN line keep their tag. For a candidate
    (`pnpm release:stable 0.86.0-rc.1`) it sets the version and the `qualified`
    phase and dates the changelog, but keeps the `next` dist-tag and the install
    commands; a later candidate (`0.86.0-rc.2`) or the release itself (`0.86.0`)
