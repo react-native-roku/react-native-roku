@@ -4,6 +4,8 @@
 
 ## [0.88.2] - 2026-12-20
 
+- Authenticate with the developer installer before uploading the ZIP. This
+  avoids a failed sideload when the device closes the first request early.
 - Start new apps with a TV catalog and focusable cards. Select the counter,
   form or episode list with `--template=counter`, `--template=settings` or
   `--template=stream`. Existing apps keep their entry point.

@@ -136,12 +136,16 @@ export function createRokuDeviceClient({
   };
   async function digest(path, options, password, timeout = timeoutMs) {
     const url = new URL(path, installer);
+    // A Roku may close the connection as soon as it challenges an upload,
+    // while fetch is still sending the ZIP. Request the challenge with a GET
+    // and send the archive only once, on the authenticated POST.
+    const uploading = path === "/plugin_install" && options.method === "POST";
     const challenge = await fetch(url, {
-      ...options,
+      ...(uploading ? {} : options),
       redirect: "error",
       signal: AbortSignal.timeout(timeout),
     });
-    if (challenge.ok) return challenge;
+    if (challenge.ok && !uploading) return challenge;
     if (challenge.status !== 401)
       throw Error(`Developer installer ${path} returned ${challenge.status}`);
     const header = challenge.headers.get("www-authenticate") ?? "";

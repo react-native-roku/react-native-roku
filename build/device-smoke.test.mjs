@@ -95,6 +95,7 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home", readyD
     droppedKeys: [],
     exits: [],
     installs: 0,
+    installRequests: [],
     onKey: () => {},
   };
   const consoles = new Set();
@@ -179,6 +180,8 @@ async function startFakeRoku({ titles, installedZip, initialApp = "home", readyD
     }
     // Everything else is the developer installer, which needs digest auth.
     const header = request.headers.authorization;
+    if (path === "/plugin_install" && request.method === "POST")
+      state.installRequests.push(header ? "authenticated" : "unauthenticated");
     if (!header)
       return response
         .writeHead(401, {
@@ -308,6 +311,8 @@ test("device smoke sideloads, launches, presses keys, compares the screenshot an
       ["take screenshot", "passed"],
     ],
   );
+  // Only the actual install and rollback should send an archive.
+  assert.deepEqual(roku.state.installRequests, ["authenticated", "authenticated"]);
   assert.deepEqual(roku.state.keys, ["Down", "Select", "Select"]);
   assert.deepEqual(roku.state.droppedKeys, [], "No key arrives before the channel is ready");
   assert.equal(report.screenshot.comparison.differentPixels, 1);
