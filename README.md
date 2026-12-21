@@ -19,9 +19,9 @@ pnpm typecheck
 pnpm dev
 ```
 
-Open the URL printed by the terminal. The published 0.88.1 and 0.88.2-rc.2
-starters open a counter. Change `entry` in `roku.config.json` to
-`src/Catalog.tsx` and save. The development branch opens the catalog directly.
+Open the URL printed by the terminal. The 0.88.2 starter opens the catalog.
+If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
+from `src/App.tsx` to `src/Catalog.tsx` and save.
 Use the arrow keys to move through the grid. Press Enter to open a route.
 Open its information dialog, then go back twice. Look for the highlight on the
 same card at the same scroll position.
@@ -36,13 +36,13 @@ Stop the preview with Ctrl+C. Run `pnpm build` for `dist/roku-app.zip`.
 [Set up your device](https://github.com/react-native-roku/react-native-roku/blob/main/docs/getting-started.md#sideload-and-debug-on-a-roku)
 before running `pnpm run device`. Sideloading replaces the developer channel.
 
-| Goal                              | Start here                                                                                                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build with React Native 0.88      | `rn-0.88` and `latest` select 0.88.1                                                                                                                                                   |
-| Try the media fixes               | Use `react-native-roku@0.88.2-rc.2` in the command above. [RC2 results and open checks](https://github.com/react-native-roku/react-native-roku/blob/main/docs/releases/0.88.2-rc.2.md) |
-| Bring an Expo or React Native app | [Add Roku](#add-roku-to-your-react-native-app) and [check your imports](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md#existing-expo-app)           |
-| Explore TV examples               | [Focus, navigation, forms and playback](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md)                                                             |
-| Check a dependency                | [Compatibility by API and library](#what-works-on-a-roku)                                                                                                                              |
+| Goal                              | Start here                                                                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build with React Native 0.88      | Use `rn-0.88` to stay on the 0.88 line.                                                                                                                                      |
+| Review earlier device results     | [RC2 results and open checks](https://github.com/react-native-roku/react-native-roku/blob/main/docs/releases/0.88.2-rc.2.md)                                                 |
+| Bring an Expo or React Native app | [Add Roku](#add-roku-to-your-react-native-app) and [check your imports](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md#existing-expo-app) |
+| Explore TV examples               | [Focus, navigation, forms and playback](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md)                                                   |
+| Check a dependency                | [Compatibility by API and library](#what-works-on-a-roku)                                                                                                                    |
 
 ## Status and limits
 
@@ -362,5 +362,5 @@ Members (the methods and values of APIs such as `Platform` or `Animated`): 405 o
 | `react-native-worklets`                                   | 0.11.3  | partly unavailable | 39 partial, 9 unsupported                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
 | `react-native-youtube-iframe`                             | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->

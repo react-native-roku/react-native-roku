@@ -183,6 +183,10 @@ local network. It:
    releases the lease. If restoring fails, the lease stays so no other job
    uses a device in an unknown state.
 
+For the following smoke check, initialize the app with `--template=counter`
+or set `entry` to `src/App.tsx` before building. The catalog has different
+controls and cannot produce the counter assertion.
+
 ```sh
 ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
   pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [0.88.2] - 2026-12-20
+
+- Start new apps with a TV catalog and focusable cards. Select the counter,
+  form or episode list with `--template=counter`, `--template=settings` or
+  `--template=stream`. Existing apps keep their entry point.
+- Show alternatives for unsupported APIs in audit output.
+- Keep video events and seeks with the active source, handle load failures
+  and detach released Expo players. See the RC2 notes below for details.
+
 ## [0.88.2-rc.2] - 2026-12-20
 
 - Keep playback events and seeks with the source that issued them. Replacing

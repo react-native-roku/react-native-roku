@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$work/unpacked"
           pnpm pack --out "$work/react-native-roku.tgz"
           tar -xzf "$work/react-native-roku.tgz" -C "$work/unpacked"
-          node "$work/unpacked/package/bin/react-native-roku.mjs" init "$work/hello-roku" \
+          node "$work/unpacked/package/bin/react-native-roku.mjs" init "$work/hello-roku" --template=counter \
             --package="file:$work/react-native-roku.tgz"
           cd "$work/hello-roku"
           pnpm install

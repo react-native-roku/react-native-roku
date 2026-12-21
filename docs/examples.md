@@ -2,7 +2,7 @@
 
 The published 0.88.1 and 0.88.2-rc.2 packages include the catalog and counter.
 [Create the app](getting-started.md#create-and-run), set `entry` in
-`roku.config.json` to the file below and save. The development branch also
+`roku.config.json` to the file below and save. The 0.88.2 starter also
 includes the streaming and form examples and adds `init demo --template=stream`.
 The template option selects the initial screen. All examples stay editable.
 
@@ -13,7 +13,7 @@ The template option selects the initial screen. All examples stay editable.
 | `src/Settings.tsx` | [Form](../examples/hello-roku/src/Settings.tsx)   | Change the profile with the device keyboard. Cancel an edit, then save one. Changes last for this session.                                           |
 | `src/Stream.tsx`   | [Episodes](../examples/hello-roku/src/Stream.tsx) | Pick an episode, pause, resume, seek back and press Back to restore the episode selection.                                                           |
 
-## Try the development examples
+## Try the examples from a checkout
 
 In a clean checkout with Node 24.18.1 and pnpm 11.23.0, run the following
 commands from the repository root. Keep the archive beside the generated app.
