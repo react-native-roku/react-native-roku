@@ -672,6 +672,23 @@ try {
     );
     const built = await project.buildRokuProject(consumer, { profile });
     run("unzip", ["-tqq", built.zip], consumer);
+    const notices = spawnSync("unzip", ["-p", built.zip, "THIRD-PARTY-NOTICES.txt"], {
+      encoding: "utf8",
+    });
+    assert.equal(notices.status, 0);
+    assert.equal(
+      notices.stdout,
+      readFileSync(resolve(packageRoot, "build/THIRD-PARTY-NOTICES.txt"), "utf8"),
+    );
+    for (const credit of [
+      "FormatJS",
+      "Inter Project Authors",
+      "Permission is hereby granted",
+      "Meta Platforms",
+      "Nicolas Charpentier",
+      "SIL OPEN FONT LICENSE",
+    ])
+      assert.ok(notices.stdout.includes(credit), credit);
     copyFileSync(built.zip, resolve(output, "metro-sdk.zip"));
     const generated = resolve(consumer, ".roku", development ? "development" : ".");
     const metadata = JSON.parse(

@@ -75,6 +75,7 @@ async function main(args) {
       `Use Node ${toolchain.node.minimum} or later before running react-native-roku (found ${process.versions.node}).`,
     );
   const [command, ...rest] = args;
+  if (command !== "run") delete process.env.ROKU_DEV_PASSWORD;
   if (!command || isHelp(command)) {
     console.log(topUsage);
     return;
@@ -177,7 +178,7 @@ async function main(args) {
       return;
     }
   }
-  if (command === "build") delete process.env.ROKU_DEV_PASSWORD;
+
   const api = await import("../build/project.mjs");
   if (command === "doctor") {
     const result = api.doctorRokuProject();

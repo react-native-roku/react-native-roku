@@ -122,7 +122,7 @@ may change in a minor release, and the changelog lists every change.
 
 Published versions never change. A stable release uses its line's npm tag
 (`rn-0.86` or `rn-0.88`), and `latest` points to the recommended stable
-release. A published prerelease uses `next` and its line's tag. Anything may
+release. A published prerelease uses only `next`. Anything may
 change between prereleases of the same version. Within a line, a patch
 (0.86.0 to 0.86.1) breaks no stable export and lists any experimental change in
 the changelog; a new line (0.86.x to 0.88.0) may break a stable export only where

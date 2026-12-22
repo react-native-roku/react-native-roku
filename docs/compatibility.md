@@ -629,7 +629,7 @@ model default to `"unknown"` and emulator status defaults to false. The SDK's de
 startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
 `react-native-localize` giving `en-US` and `US/Eastern` and
-`react-native-config` the `.env` values.
+`react-native-config` the public values listed in `dotenvImports`.
 
 ## Fonts through expo-font
 
@@ -831,7 +831,9 @@ from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
 An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
 from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
-store. The first successful write with that key replaces the unreadable store.
+store. Writes, deletes through the instance and key changes fail with
+`C21_MMKV_ENCRYPTION` until the correct key is supplied. Both recovery strategies
+preserve the records. Only use `deleteMMKV(id)` for an intentional reset.
 Legacy plaintext reads still work and an encrypted store encrypts each value
 when it is next written.
 `encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
@@ -881,6 +883,10 @@ language table; a country it does not list has no currency. `getCalendar` is
 and opens nothing.
 
 ## Build settings through react-native-config
+
+Starting with 0.88.3, list public keys in `roku.config.json` using
+`"dotenvImports": ["API_URL"]`. Unlisted keys are excluded. An env file
+containing values requires at least one public name when this module loads.
 
 The Roku build resolves `react-native-config` to a module made from the app's
 env file when it bundles: `.env` in the app root, or the file the `ENVFILE`
@@ -934,24 +940,11 @@ never changes an app that already has Roku or native files.
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
-- A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` returns `null` for missing modules.
-  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
-  stub instead of throwing: `getConstants()` returns `{}`, listener
-  registration does nothing, and every other method returns `undefined`,
-  except a method named `...Async` or starting with `request`, `fetch`,
-  `authenticate` or `prompt`, which returns a promise resolved with
-  `undefined`. Names in CAPITAL_LETTERS read as `undefined`. Each stub warns
-  once in development, naming the module and saying the feature is unavailable
-  on Roku, and warns once more when a method is first called. Modules Roku
-  provides (`NativeModules.RokuCapabilities`) take precedence. The native modules
-  for the libraries listed under
-  [Built-in native modules](library-support.md#built-in-native-modules) are
-  included only when the app installs that library; without it, the name reads
-  as a stub whose warning names the library. A library that
-  tests `NativeModules.Foo` to detect a missing module now sees an object, so
-  check what it does next. `requireNativeComponent` still throws
-  `C03_NATIVE_COMPONENT` when a native view is needed.
+- Unknown native modules return `null` from `TurboModuleRegistry.get` and
+  `undefined` from `NativeModules`. Required lookup with `getEnforcing` throws.
+  RNSound, RNCClipboard and RNBootSplash have limited compatibility helpers
+  for loading libraries. Unsupported operations throw or reject.
+  Register real modules for storage, payments, authentication and consent.
 
 ## Packages, Node modules and fonts
 
@@ -1035,7 +1028,7 @@ podspec) that has no Roku adapter gets a warning from `build` and `run`:
 ```text
 Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
 which Roku cannot load. Code that needs its native view gets a component that draws only its children
-(C03_NATIVE_COMPONENT), and its native modules do nothing and warn once (C03_NATIVE_MODULE). On Roku use
+(C03_NATIVE_COMPONENT), and missing required native modules throw. On Roku use
 nothing: Roku shows roku.config.json's background color while it starts, for example in a .roku.tsx file
 next to the importing file.
 ```

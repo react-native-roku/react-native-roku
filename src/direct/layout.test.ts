@@ -331,8 +331,8 @@ describe("direct layout", () => {
     engine.dispose();
   });
 
-  it("matches a fresh full layout and reports changed rectangles after each random mutation", () => {
-    for (let seed = 1; seed <= 32; seed++) {
+  for (let seed = 1; seed <= 32; seed++) {
+    it("matches fresh layout and changed rectangles after mutations, seed " + seed, () => {
       let state = seed;
       function random(n: number) {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -419,8 +419,8 @@ describe("direct layout", () => {
       } finally {
         engine.dispose();
       }
-    }
-  });
+    });
+  }
 
   it("reads the same number of rectangles after a local edit at 500 and 5,000 unrelated leaves", () => {
     const counts = [500, 5000].map((size) => {

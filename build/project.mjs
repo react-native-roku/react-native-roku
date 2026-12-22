@@ -99,6 +99,7 @@ const optionalStrictFallbacks = new Set([
   "C03_GAP",
   "C04_RASTER_SIZE",
   "C05_LIST_VIEWABILITY_PAIRS",
+  "C03_NATIVE_COMPONENT",
   "C21_MMKV_ENCRYPTION",
 ]);
 
@@ -197,6 +198,7 @@ export const rokuConfigKeys = Object.freeze([
   "platformFallback",
   "platformFileOrder",
   "keepAdapters",
+  "trustedLibraries",
   "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
@@ -342,7 +344,7 @@ function rokuSdkAppConfiguration(config) {
     },
   };
 }
-export function readRokuConfig(root = process.cwd()) {
+function readProjectData(root = process.cwd()) {
   const path = resolve(root, "roku.config.json");
   if (!existsSync(path))
     throw new RokuUserError(
@@ -356,6 +358,29 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
+  if (value.device !== undefined) {
+    if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
+      throw new RokuUserError(
+        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
+      );
+    if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
+      throw new RokuUserError(
+        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
+      );
+  }
+  return { path, value };
+}
+
+export function readInstallerConfig(root) {
+  const { value, path } = readProjectData(root);
+  const displayName = value.displayName ?? value.name;
+  if (typeof displayName !== "string" || !displayName.trim() || /[\r\n]/.test(displayName))
+    throw new RokuUserError(path + ": expected a single-line channel title");
+  return { displayName, device: value.device };
+}
+
+export function readRokuConfig(root = process.cwd()) {
+  const { path, value } = readProjectData(root);
   validateDotenvImports(value.dotenvImports);
   const environment = environmentPerformanceOptions();
   const configuredEngine = resolveEngine(value.engine);
@@ -510,16 +535,6 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "background" must be a six-digit hex color such as "#101014"; got ${show(background)}.`,
     );
-  if (value.device !== undefined) {
-    if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
-      throw new RokuUserError(
-        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
-      );
-    if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
-      throw new RokuUserError(
-        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
-      );
-  }
   return {
     ...value,
     ...options,
@@ -1063,6 +1078,7 @@ export async function prepareRokuProject(
       ...libraryFilesMessages(library.overlays),
       ...[keptAdaptersMessage(library.kept)].filter(Boolean),
       ...library.warnings,
+      ...library.access.map((record) => "Roku library access " + JSON.stringify(record)),
       ...fontRequestWarnings(imageMetafile, root, preparedFonts),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),
@@ -1146,6 +1162,10 @@ export async function buildRokuProject(
       resolve(packageRoot, "build/fonts/SourceCodePro-OFL.txt"),
       resolve(bundle, "SourceCodePro-OFL.txt"),
     );
+  copyFileSync(
+    resolve(packageRoot, "build/THIRD-PARTY-NOTICES.txt"),
+    resolve(bundle, "THIRD-PARTY-NOTICES.txt"),
+  );
   mkdirSync(dirname(zip), { recursive: true });
   rmSync(zip, { force: true });
   // Keep the SDK's diagnostics in the local bundle for stack traces and inspection.

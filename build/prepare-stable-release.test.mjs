@@ -187,8 +187,7 @@ test("release.mjs accepts the result except for the device evidence", () =>
     assert.equal(result.phase, "qualified");
     assert.deepEqual(result.api.failures, []);
 
-    // With evidence for this commit and a different archive digest per release,
-    // the same tree is ready.
+    // A bare qualification flag and digest cannot stand in for the receipts.
     mkdirSync(resolve(root, "release-evidence"));
     writeFileSync(
       resolve(root, "release-evidence/device.json"),
@@ -198,7 +197,7 @@ test("release.mjs accepts the result except for the device evidence", () =>
         artifactSha256: "a".repeat(64),
       }),
     );
-    assert.deepEqual(inspectRelease(root).blockers, []);
+    assert.ok(inspectRelease(root).blockers.some((reason) => reason.includes("device evidence")));
   }));
 
 test("a later stable version only changes what that version needs", () =>
@@ -419,13 +418,13 @@ test("a later candidate may follow an earlier one; an older one may not", () =>
     assert.equal(prepareStableRelease(root, "1.0.0-rc.2", { today }).version, "1.0.0-rc.2");
   }));
 
-test("prepares a candidate of the React Native line under next and names the line's tag", () =>
+test("prepares a candidate of the React Native line under next only", () =>
   withRepository((root) => {
     const first = `${lineVersion}-rc.1`;
     const second = `${lineVersion}-rc.2`;
     const result = prepareStableRelease(root, first, { today });
     assert.equal(result.distTag, "next");
-    assert.deepEqual(result.additionalDistTags, [lineTag]);
+    assert.deepEqual(result.additionalDistTags, []);
     assert.equal(json(root, "package.json").version, first);
     assert.equal(json(root, "package.json").publishConfig.tag, "next");
     assert.equal(json(root, template).dependencies["react-native-roku"], first);

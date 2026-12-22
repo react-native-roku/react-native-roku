@@ -63,13 +63,16 @@ it("waits for eight native poster decodes and reveals them in one unmasked batch
 
     decode(7);
     expect(log).toHaveBeenCalledExactlyOnceWith("RNR_TV_UNMASKED_REVEAL 8");
-    await vi.waitFor(() => expect(scene.revealBatches).toEqual([ids]));
-    expect(
-      scene.operations.some(
-        ({ node: ref, field, value }) =>
-          ref === node("burst:ready")?.id && field === "gainFocus" && value === true,
-      ),
-    ).toBe(true);
+    // The preferred focus request can follow the reveal as a separate native batch.
+    await vi.waitFor(() => {
+      expect(scene.revealBatches).toEqual([ids]);
+      expect(
+        scene.operations.some(
+          ({ node: ref, field, value }) =>
+            ref === node("burst:ready")?.id && field === "gainFocus" && value === true,
+        ),
+      ).toBe(true);
+    });
   } finally {
     await app.dispose();
     log.mockRestore();

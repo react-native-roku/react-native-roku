@@ -21,12 +21,10 @@ describe("react-native-nitro-modules", () => {
     expect((first as unknown as { then?: unknown }).then).toBeUndefined();
     expect(JSON.stringify({ first })).toBe(`{"first":{}}`);
   });
-  it("does nothing, and says so once, when a method of an ordinary object is called", () => {
+  it("rejects unsupported mutations", () => {
     const store = NitroModules.createHybridObject("Counter") as Record<string, () => unknown>;
-    warnings.warn.mockClear();
-    expect(store.increment()).toBeUndefined();
-    expect(store.increment()).toBeUndefined();
-    expect(warnings.all().filter((line) => line.includes("does nothing"))).toHaveLength(1);
+    expect(() => store.increment()).toThrow(/C32_NITRO_UNAVAILABLE/);
+    expect(() => store.setItem()).toThrow(/C32_NITRO_UNAVAILABLE/);
   });
   it("throws when a method of a cryptographic or secret-holding object is called, instead of giving a made-up result", () => {
     for (const name of ["Cipher", "Pbkdf2", "KeyObjectHandle", "Sign", "Ed25519", "TurboShake"]) {
@@ -188,14 +186,14 @@ it.each([
   expect(() => object.run()).toThrow(/C32_NITRO_UNAVAILABLE/);
 });
 
-it("lets a missing Nitro auth object answer questions and finish cleanup", () => {
+it("fails every unsupported Nitro auth operation", () => {
   const auth = NitroModules.createHybridObject<Record<string, () => unknown>>("Auth");
-  expect(auth.signIn()).toBeUndefined();
-  expect(auth.signOut()).toBeUndefined();
-  expect(auth.isAuthenticated()).toBeUndefined();
-  expect(auth.addListener()).toBeUndefined();
-  expect(auth.addCredentialsListener()).toBeUndefined();
-  expect(auth.cancelAuthentication()).toBeUndefined();
-  expect(auth.clearCredentials()).toBeUndefined();
+  expect(() => auth.signIn()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.signOut()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.isAuthenticated()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.addListener()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.addCredentialsListener()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.cancelAuthentication()).toThrow(/C32_NITRO_UNAVAILABLE/);
+  expect(() => auth.clearCredentials()).toThrow(/C32_NITRO_UNAVAILABLE/);
   expect(() => auth.authenticate()).toThrow(/C32_NITRO_UNAVAILABLE/);
 });

@@ -16,7 +16,7 @@ import {
   terminalText,
 } from "./device.mjs";
 import { RokuUserError } from "./errors.mjs";
-import { readRokuConfig, rokuConfigWarnings, rokuZipPath } from "./project.mjs";
+import { readInstallerConfig, rokuConfigWarnings, rokuZipPath } from "./project.mjs";
 
 import { runUsage } from "./runUsage.mjs";
 export { runUsage };
@@ -251,7 +251,7 @@ export async function runRokuDeviceCommand(
     if (human) stdout.write(line + "\n");
   };
   for (const warning of rokuConfigWarnings(root)) stderr.write(`Warning: ${warning}\n`);
-  const config = readRokuConfig(root);
+  const config = readInstallerConfig(root);
   let source = options.device
     ? "--device"
     : env.ROKU_HOST

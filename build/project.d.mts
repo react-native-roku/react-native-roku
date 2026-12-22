@@ -58,6 +58,7 @@ export interface RokuProjectConfig {
     | "C03_GAP"
     | "C04_RASTER_SIZE"
     | "C05_LIST_VIEWABILITY_PAIRS"
+    | "C03_NATIVE_COMPONENT"
     | "C21_MMKV_ENCRYPTION"
   )[];
   /**
@@ -101,6 +102,7 @@ export interface RokuProjectConfig {
   /** Libraries that stay on react-native-roku's built-in adapter even when an installed
    * package (a companion) supplies Roku code for them, for example ["expo-secure-store"]. */
   keepAdapters?: string[];
+  trustedLibraries?: string[];
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;
@@ -166,7 +168,10 @@ export declare function prepareRokuProject(
   generated: string;
   profile: RokuBuildProfile;
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
-  fontMetrics?: Record<string, import("../dist/types/layout/packagedFontMetrics").PackagedFontFace>;
+  fontMetrics?: Record<
+    string,
+    import("../dist/types/layout/packagedFontMetrics.js").PackagedFontFace
+  >;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
   soundAssets: Record<string, { source: string; type: "wav" }>;
   audioAssets: Record<string, { source: string; type: "mp3" }>;

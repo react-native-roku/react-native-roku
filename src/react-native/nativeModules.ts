@@ -10,7 +10,7 @@ import { LayoutAnimation } from "./layoutAnimation";
 import { degraded, warnOnce } from "../host/degrade";
 import { nativeComponentFor } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
-import { nativeModuleStub, registeredNativeModules } from "./nativeModuleStubs";
+import { reviewedNativeShim, registeredNativeModules } from "./nativeModuleStubs";
 type Listener = (...values: unknown[]) => void;
 const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
 
@@ -221,25 +221,21 @@ export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
   get(name: string) {
     return registeredNativeModules.find?.(name) ?? null;
   },
-  /**
-   * Roku's own modules first, otherwise a warning stub, so a library that asks
-   * for its Android or iOS module at import time still loads.
-   */
+
   getEnforcing(name: string): object {
-    let own: unknown = registeredNativeModules.find?.(name);
-    if (own) return own as object;
-    // Declared absent: React Native's own error for a module that is not in the binary.
-    if (own === null)
-      throw new Error(
-        `TurboModuleRegistry.getEnforcing(...): '${name}' could not be found. Verify that a module by this name is registered in the native binary.`,
-      );
-    try {
-      if (Object.hasOwn(NativeModules, name))
-        own = (NativeModules as Record<string, unknown>)[name];
-    } catch {
-      // Roku's own modules need a mounted root; a library importing earlier gets a stub.
+    const registered = registeredNativeModules.find?.(name);
+    if (registered) return registered;
+    if (registered !== null) {
+      const own = Object.hasOwn(NativeModules, name)
+        ? (NativeModules as Record<string, unknown>)[name]
+        : reviewedNativeShim(name);
+      if (own) return own as object;
     }
-    return (own as object | undefined) ?? nativeModuleStub(name);
+    throw new Error(
+      "TurboModuleRegistry.getEnforcing(...): '" +
+        name +
+        "' could not be found. Verify that a module by this name is registered in the native binary.",
+    );
   },
 });
 /** React Native resolves `dismissedAction` when the person closes the sheet without sharing. */

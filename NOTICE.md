@@ -58,3 +58,10 @@ for eligible horizontal list cells. Yoga is distributed under the MIT License:
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+## Channel distribution
+
+The builder includes THIRD-PARTY-NOTICES.txt for the renderer, its
+bundled libraries and default fonts. Review that file when upgrading those
+dependencies. Add any notices required by your own packages, media and fonts
+before distributing a channel.

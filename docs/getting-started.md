@@ -960,8 +960,9 @@ not have them: a camera, Bluetooth, biometrics, push notifications, a web view
 or GPU drawing such as Skia.
 
 For a library without an adapter, the build warns and names the file that
-imports it, code that needs its native view throws `C03_NATIVE_COMPONENT` on
-the device, and its native modules are stubs that warn and do nothing (see
+imports it, a missing view draws its children in a plain View and warns in
+development. Set `"strictFallbackCodes": ["C03_NATIVE_COMPONENT"]` to reject
+missing views in all builds. Unknown required native modules throw (see
 [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)). Give Roku its own version in one of two
 ways:
 
@@ -1061,10 +1062,10 @@ What differs:
   frontends export those names from the app's `.env` file or the file selected by
   `ENVFILE`. A missing value is `undefined`. Treat every listed value as public
   because the app ships it in the channel.
-- `import Config from "react-native-config"` gives the values in your app's
-  `.env` (or the file `ENVFILE` names when you build), read at build time as
-  the library does on other platforms. The values are in the built channel, so
-  keep secrets out of it there too.
+- For `import Config from "react-native-config"`, set
+  `"dotenvImports": ["API_URL"]` in roku.config.json. Only listed public
+  values from `.env` or `ENVFILE` ship. A populated file without an allowlist
+  stops the build. Never list secrets.
 - Expo apps play video with `expo-video` (`useVideoPlayer`, `VideoView` with
   `nativeControls={false}`, and `useEvent` from `expo`) through the same Video
   node.
@@ -1421,3 +1422,9 @@ fresh-profile headless Chromium edit/reload/error/fix/activation journey. Set
 `ROKU_TEST_CHROMIUM` if Chrome/Chromium is not in a standard location. Evidence
 is saved under `.local/`. These checks prove the packaged development path;
 firmware behavior and device performance remain unqualified.
+
+### TypeScript for custom build tools
+
+Use TypeScript's Bundler module resolution for `react-native-roku/build/project`.
+The SDK configuration types shipped with 2.19.1 include extensionless imports
+that do not resolve in strict NodeNext projects.

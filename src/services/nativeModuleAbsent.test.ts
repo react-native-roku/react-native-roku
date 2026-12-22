@@ -22,16 +22,16 @@ afterEach(() => {
 
 it("answers a name that nobody declared absent as before, before and after the hook exists", () => {
   expect(registeredNativeModules.find).toBeUndefined();
-  expect(NativeModules.EXNeverDeclared).toBeDefined();
+  expect(NativeModules.RNLibraryNobodyRegistered).toBeUndefined();
+  expect(() => TurboModuleRegistry.getEnforcing("RNLibraryNobodyRegistered")).toThrow(
+    "could not be found",
+  );
   declareNativeModuleAbsent("EXSomethingElse");
   expect(registeredNativeModules.find).toBeTypeOf("function");
   expect(TurboModuleRegistry.get("EXNeverDeclared")).toBeNull();
-  expect(NativeModules.EXNeverDeclared2).toBeDefined();
-  warn.mockClear();
-  expect(() => TurboModuleRegistry.getEnforcing("EXNeverDeclared3")).not.toThrow();
-  expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual([
-    "RNR_NATIVE_MODULE_UNAVAILABLE",
-  ]);
+  expect(NativeModules.EXNeverDeclared2).toBeUndefined();
+  expect(() => TurboModuleRegistry.getEnforcing("EXNeverDeclared3")).toThrow("could not be found");
+  expect(warn).not.toHaveBeenCalled();
 });
 
 it("reads a name declared absent as not there, in all three routes, with no warning", () => {
