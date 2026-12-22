@@ -2,6 +2,12 @@
 
 ## Migrating to the platform-only candidate
 
+Save your manifest and lockfile first. For an isolated trial, use
+`react-native-roku@0.88.4-rc.0`. Apps that depend on bundled adapters
+should stay on 0.88.3 until their replacement packages are available.
+The [source preview](https://github.com/react-native-roku/react-native-roku/tree/v0.88.4-rc.0/scripts/adapter-preview)
+builds private test archives and does not install published forks.
+
 Install [Roku-enabled libraries](library-support.md#ownership-and-migration)
 for the third-party imports your app uses. Enable trusted build plugins
 explicitly in `buildPlugins`, including `expo-font` for font diagnostics.
@@ -13,9 +19,11 @@ Restore the previous lockfile and renderer together to roll back.
 
 Keep only public configuration in builds. Review previously generated
 bundles, maps and ZIPs privately. Rotate any credentials found there.
-Existing pnpm apps using Roku SDK 2.19.1 should also copy the starter's
-`"babel-plugin-jsx-dom-expressions>parse5": 8.1.1` override into their
-workspace overrides, refresh the lockfile and run pnpm audit.
+Review [existing app dependency checks](#existing-app-dependency-checks).
+Review library setup, public manifest requests and file changes before
+adding exact provider versions to [trustedLibraries](library-support.md#review-library-access).
+If MMKV cannot read a store, recover the original key before writing. Do not
+initialize defaults or discard existing records on startup.
 Use default SecureStore keys only. Named services and access groups now
 fail before accessing data. Verify ownership of existing keys before reuse.
 Use optional native module lookup for feature detection. Missing required

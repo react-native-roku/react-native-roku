@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- Pin the adapter preview to 0.88.4-rc.0. The separate 0.88.3 security patch
-  retains the bundled adapters.
+## [0.88.4-rc.0] - 2026-12-21
+
+- Use this preview to test independently packaged adapters. Stable 0.88.3
+  retains the bundled adapters. Stay on stable until compatible versions
+  of the libraries your app needs are available.
 
 - Reject conflicting package copies and validate selected build plugins before
   loading them. Respect platform file preferences in linked workspaces.
@@ -24,6 +27,21 @@
   completion must wait for the callback.
 - Stabilize [native registration for library authors](docs/library-support.md).
   Companion manifests and file overlays remain experimental.
+
+## [0.88.3] - 2026-12-21
+
+- Preserve unreadable MMKV records and reject changes until the right key is supplied.
+- Apply scoped SDK fixes in standalone npm and pnpm apps without existing policies.
+  Review the workspace override examples in docs/upgrading.md for other apps.
+- Approve library setup, manifest access and cross-package file changes with
+  trustedLibraries. Enable C03_NATIVE_COMPONENT to fail on missing native views.
+- Filter private Expo settings in static configuration. For react-native-config,
+  list public keys in dotenvImports in roku.config.json before upgrading.
+- Isolate installer credentials from builds. Reject unsupported SecureStore
+  namespaces before accessing default records. Keep default keys readable.
+- Throw on missing required native modules and unsupported native operations.
+  Use optional lookup to detect unavailable features.
+- Include notices in channel ZIPs and reserve line tags for stable releases.
 
 ## [0.88.2] - 2026-12-20
 

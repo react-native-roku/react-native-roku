@@ -11,17 +11,21 @@ allows development and sideloading. Streaming Store submission is unavailable du
 
 ## Library support
 
-The 0.88.3 prerelease moves third-party APIs into the libraries that implement
+The 0.88.4-rc.0 prerelease moves third-party APIs into the libraries that implement
 them. The platform archive registers React Native and discovers Roku bindings
 from installed dependencies. See [migration](docs/library-support.md#ownership-and-migration)
 before upgrading a project that uses bundled adapters.
+
+The commands below select the preview. Stay on `react-native-roku@0.88.3`
+for bundled adapters until your dependencies ship compatible Roku versions.
+Test the migration in a separate app or branch and keep the previous lockfile.
 
 ## Start a new Roku app
 
 Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
 
 ```sh
-npx --yes react-native-roku@rn-0.88 init my-roku-app
+npx --yes react-native-roku@0.88.4-rc.0 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -29,7 +33,7 @@ pnpm typecheck
 pnpm dev
 ```
 
-Open the URL printed by the terminal. The 0.88.2 starter opens the catalog.
+Open the URL printed by the terminal. The preview starter opens the catalog.
 If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
 from `src/App.tsx` to `src/Catalog.tsx` and save.
 Use the arrow keys to move through the grid. Press Enter to open a route.
@@ -105,7 +109,7 @@ You need Node 24.18.1 or later and a Roku in
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@rn-0.88 add
+npx --yes react-native-roku@0.88.4-rc.0 add
 npm install
 npm run roku:doctor
 npm run roku:build
