@@ -45,13 +45,29 @@ export function readPair(directory) {
     "sha512-" + createHash("sha512").update(readFileSync(path)).digest("base64");
   assert.equal(digest(archive), receipt.rendererIntegrity, "Renderer integrity mismatch");
   assert.equal(digest(companion), receipt.companionIntegrity, "Companion integrity mismatch");
-  const read = (path) => JSON.parse(execFileSync("tar", ["-xOzf", path, "package/package.json"]));
+  const read = (path, file = "package.json") =>
+    JSON.parse(execFileSync("tar", ["-xOzf", path, "package/" + file]));
+  const renderer = read(archive);
+  const provenance = read(archive, "provenance.json");
+  assert.equal(renderer.name, "react-native-roku");
+  assert.equal(provenance.schema, "react-native-roku-provenance/v1");
+  assert.equal(provenance.name, renderer.name);
+  assert.equal(provenance.version, renderer.version);
+  assert.equal(provenance.clean, true, "Expected a clean renderer build");
+  assert.match(provenance.commit, /^[a-f0-9]{40}$/);
+  assert.equal(provenance.commit, receipt.commit, "Renderer commit mismatch");
+  for (const host of ["rn", "tv", "video-only rn"]) {
+    assert.ok(
+      Array.isArray(receipt.hosts) && receipt.hosts.includes(host),
+      "Missing check for " + host,
+    );
+  }
   const pkg = read(companion);
   assert.equal(pkg.private, true);
   assert.equal(pkg.name, "@react-native-roku/adapters");
   assert.equal(pkg.name, receipt.name);
   assert.equal(pkg.version, receipt.version);
-  assert.equal(pkg.peerDependencies["react-native-roku"], read(archive).version);
+  assert.equal(pkg.peerDependencies["react-native-roku"], renderer.version);
   const trustedLibraries = [pkg.name + "@" + pkg.version];
   assert.deepEqual(receipt.trustedLibraries, trustedLibraries);
   const pins = {};
@@ -98,6 +114,7 @@ export function issuesFor(row, pair) {
   check(row, false);
   if (pair) {
     check(row.control, true);
+    if (row.control?.name !== row.name) issues.push("unmatched libraries");
     if (
       !row.version ||
       row.version !== row.control?.version ||

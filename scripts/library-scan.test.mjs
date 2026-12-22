@@ -1291,6 +1291,8 @@ test("a companion scan fails closed on unknown control failures and mismatched i
   };
   assert.deepEqual(issuesFor(row, pair), []);
   assert.ok(issuesFor({ ...row, control: undefined }, pair).length);
+  const wrongControl = { ...control, name: "zustand", operation: row.operation };
+  assert.deepEqual(issuesFor({ ...row, control: wrongControl }, pair), ["unmatched libraries"]);
   assert.ok(issuesFor({ ...row, audit: { violations: ["unexpected API"] } }, pair).length);
   assert.ok(issuesFor({ ...row, provider: null }, pair).length);
   assert.ok(issuesFor({ ...row, version: "6.21.0" }, pair).length);
@@ -1323,4 +1325,64 @@ test("paired scans reject changed bytes before inspecting or executing an archiv
   receipt.rendererIntegrity = "sha512-" + createHash("sha512").update("renderer").digest("base64");
   save();
   assert.throws(() => readPair(dir), /Companion integrity mismatch/);
+});
+
+test("paired scans bind host evidence to the clean renderer commit", async (t) => {
+  const { readPair } = await import("./libraryOperations.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "pair-provenance-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "package"));
+  const renderer = { name: "react-native-roku", version: "0.88.4-rc.1" };
+  const receipt = {
+    name: "@react-native-roku/adapters",
+    version: "0.0.0-local.h0123456789abcdef0123",
+    commit: "a".repeat(40),
+    hosts: ["rn", "tv", "video-only rn"],
+  };
+  receipt.trustedLibraries = [receipt.name + "@" + receipt.version];
+  const pack = (file, pkg) => {
+    writeFileSync(join(dir, "package/package.json"), JSON.stringify(pkg));
+    const result = spawnSync("tar", ["-czf", file, "package"], { cwd: dir });
+    assert.equal(result.status, 0);
+    return (
+      "sha512-" +
+      createHash("sha512")
+        .update(readFileSync(join(dir, file)))
+        .digest("base64")
+    );
+  };
+  receipt.companionIntegrity = pack("adapters.tgz", {
+    name: receipt.name,
+    version: receipt.version,
+    private: true,
+    peerDependencies: {
+      "react-native-roku": renderer.version,
+      "react-native-video": "6.20.0",
+      "@react-native-async-storage/async-storage": "2.2.0",
+    },
+  });
+  const write = (clean) => {
+    writeFileSync(
+      join(dir, "package/provenance.json"),
+      JSON.stringify({
+        ...renderer,
+        schema: "react-native-roku-provenance/v1",
+        clean,
+        commit: "a".repeat(40),
+      }),
+    );
+    receipt.rendererIntegrity = pack("renderer.tgz", renderer);
+    writeFileSync(join(dir, "verified.json"), JSON.stringify(receipt));
+  };
+  write(false);
+  assert.throws(() => readPair(dir), /clean renderer/);
+  write(true);
+  assert.equal(readPair(dir).receipt.commit, receipt.commit);
+  receipt.commit = "b".repeat(40);
+  write(true);
+  assert.throws(() => readPair(dir), /Renderer commit mismatch/);
+  receipt.commit = "a".repeat(40);
+  receipt.hosts.pop();
+  write(true);
+  assert.throws(() => readPair(dir), /Missing check for video-only rn/);
 });

@@ -30,9 +30,7 @@ changes in deterministic order. Check this list when updating dependencies.
 Approval applies to the whole provider version. All code shares the application
 runtime. Never put secrets in public configuration.
 
-The adapter migration is under development. The existing public packages
-do not reproduce the local fork set. Stay on the stable 0.88 line until
-versioned providers and migration instructions are available.
+For published library versions, see [the preview dependencies](#try-the-published-preview).
 
 ## Supply a Roku entry
 
@@ -185,11 +183,33 @@ The source repository retains historical adapters for regression tests.
 The archive rejects `keepAdapters` and `legacyAdapters: true`. To roll back,
 restore your previous renderer, dependencies and lockfile together.
 
+### Try the published preview
+
+Keep stable apps on `react-native-roku@0.88.3` with bundled adapters.
+On a separate branch, merge the entries you need into your Roku app’s
+dependencies. For example, an app that uses Video and AsyncStorage can use
+these exact versions with the published renderer.
+
+```json
+{
+  "dependencies": {
+    "react-native-roku": "0.88.4-rc.0",
+    "react-native-video": "npm:@react-native-roku/react-native-video-roku@6.20.0-roku.1",
+    "@react-native-async-storage/async-storage": "npm:@react-native-roku/async-storage-roku@2.2.0-roku.1"
+  }
+}
+```
+
+Keep the usual upstream imports. Install, review the lockfile, then rebuild
+and exercise your app. Use exact aliases because an unversioned scoped install
+can resolve to the empty `0.0.0-stage` placeholder. These packages target
+rc.0. Keep the experimental rc.1 companion in a separate test app.
+
 ### Try the preview from source
 
 From the `v0.88.4-rc.0` checkout, run `node scripts/adapter-preview/run.mjs` to build
 25 ports from the pinned public forks and test fresh React Native and TV apps.
-See the [source review instructions](https://github.com/react-native-roku/react-native-roku/blob/review/adapter-migration/scripts/adapter-preview/README.md)
+See the [source review instructions](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.0/scripts/adapter-preview/README.md)
 for prerequisites and the local dependency policy. These ports require
 0.88.4-rc.0. Stable 0.88.3 applications should keep their bundled adapters.
 
