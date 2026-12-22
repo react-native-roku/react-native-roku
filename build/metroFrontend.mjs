@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { rokuBuildProfile, installedPackage, toolchain } from "./environment.mjs";
+import { rokuBuildProfile, checkMetroPackage, toolchain } from "./environment.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { writeMetroModules } from "./metroModules.mjs";
 import { withRoku } from "./metro.cjs";
@@ -67,21 +67,7 @@ export async function buildRokuMetroModules({
   )
     throw Error("Roku refresh requires a development profile and a refresh session");
   const require = createRequire(resolve(root, "package.json"));
-  for (const [name, version] of Object.entries(toolchain.optionalPackages.metro)) {
-    const expected = version.startsWith("npm:")
-      ? version.slice(version.lastIndexOf("@") + 1)
-      : version;
-    let actual;
-    try {
-      actual = installedPackage(root, name).version;
-    } catch {
-      throw Error(
-        `Install the optional Metro tool cohort before using the Metro frontend: ${name}@${version}`,
-      );
-    }
-    if (actual !== expected)
-      throw Error(`Review the Metro tool cohort: expected ${name}@${expected}, found ${actual}`);
-  }
+  for (const name of Object.keys(toolchain.optionalPackages.metro)) checkMetroPackage(root, name);
   const Metro = require("metro");
   const { getDefaultConfig, mergeConfig } = require("@react-native/metro-config");
   if (configuration && configPath) throw Error("Choose a Metro configuration object or configPath");

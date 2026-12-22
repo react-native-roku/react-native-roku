@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { checkMetroPackage } from "./environment.mjs";
 import { buildRokuMetroModules } from "./frontend.mjs";
 
 test("optional Metro builds explain missing tools before creating generated output", async () => {
@@ -47,4 +48,21 @@ test("Roku Metro builds load modules on first use unless the app turns that off"
     },
   );
   assert.deepEqual(observed, [true, true, false, blockList]);
+});
+
+test("Metro accepts only the reviewed React Native package and version pairs", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "rnr-metro-source-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const directory = resolve(root, "node_modules/react-native");
+  mkdirSync(directory, { recursive: true });
+  function check(name, version) {
+    writeFileSync(resolve(directory, "package.json"), JSON.stringify({ name, version }));
+    checkMetroPackage(root, "react-native");
+  }
+  check("react-native", "0.88.1");
+  check("react-native-tvos", "0.88.1-0");
+  assert.throws(() => check("react-native", "0.88.1-0"), /Review the Metro/);
+  assert.throws(() => check("react-native-tvos", "0.88.1"), /Review the Metro/);
+  assert.throws(() => check("react-native", "0.88.2"), /Review the Metro/);
+  assert.throws(() => check("another-package", "0.88.1-0"), /Review the Metro/);
 });

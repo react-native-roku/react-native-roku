@@ -26,7 +26,7 @@ import {
   appReactSelection,
   doctorEnvironment,
   rokuBuildProfile,
-  installedPackage,
+  checkMetroPackage,
   toolchain,
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
@@ -1248,14 +1248,8 @@ export function doctorRokuProject(root = process.cwd()) {
           throw Error("A font asset is missing");
     });
   if (config?.bundler === "metro")
-    for (const [name, version] of Object.entries(toolchain.optionalPackages.metro))
-      check(`Metro: ${name}`, () => {
-        const expected = version.startsWith("npm:")
-          ? version.slice(version.lastIndexOf("@") + 1)
-          : version;
-        if (installedPackage(root, name).version !== expected)
-          throw Error(`Install the reviewed optional Metro tool cohort: ${name}@${version}`);
-      });
+    for (const name of Object.keys(toolchain.optionalPackages.metro))
+      check(`Metro: ${name}`, () => checkMetroPackage(root, name));
   return {
     status: checks.every((value) => value.status !== "failed") ? "passed" : "failed",
     checks,

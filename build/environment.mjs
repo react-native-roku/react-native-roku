@@ -3,6 +3,7 @@ import { resolve, dirname, delimiter } from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import toolchainPackages from "./toolchain.cjs";
+import { registry } from "./registry.mjs";
 import { expoOs } from "./expoPlatformName.mjs";
 
 export const toolchain = Object.freeze(
@@ -125,6 +126,26 @@ export function findChromium() {
     ].find((path) => path && executable(path)) ?? null
   );
 }
+// Initialization installs the TV alias. Existing apps can use either reviewed source.
+export function checkMetroPackage(root, name) {
+  const spec = toolchain.optionalPackages.metro[name];
+  const choices = spec.startsWith("npm:") ? [spec.slice(4)] : [name + "@" + spec];
+  if (name === "react-native")
+    choices.push("react-native@" + registry.modules["react-native"].reactNativeVersion);
+  const expected = choices.join(" or ");
+  let manifest;
+  try {
+    manifest = installedPackage(root, name);
+  } catch {
+    throw Error(
+      "Install the optional Metro tool cohort before using the Metro frontend: " + expected,
+    );
+  }
+  const actual = manifest.name + "@" + manifest.version;
+  if (!choices.includes(actual))
+    throw Error("Review the Metro tool cohort: expected " + expected + ", found " + actual);
+}
+
 export function installedPackage(root, name) {
   try {
     return installedPackageAt(root, name);

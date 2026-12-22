@@ -1131,7 +1131,11 @@ A custom upstream's `getCacheKey` must cover its own configuration/dependencies.
 No Metro or Babel dependency is required by the ordinary CLI/esbuild workflow.
 
 The optional reviewed tool versions live in `config/toolchain.json` under
-`optionalPackages.metro`. `pnpm test:metro` in a clone of the
+`optionalPackages.metro`. New projects install `react-native-tvos@0.88.1-0`
+as `react-native`. An existing app can keep `react-native@0.88.1`. Both
+`doctor` and Metro check the installed package name and version.
+
+`pnpm test:metro` in a clone of the
 [package repository](https://github.com/react-native-roku/react-native-roku) (not available in your app) installs
 an independent archived-package consumer and checks cold production/development
 Metro output and SDK integration. Set `ROKU_HERMES_EXECUTABLE` to also execute
