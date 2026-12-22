@@ -359,11 +359,11 @@ function readProjectData(root = process.cwd()) {
   if (value.device !== undefined) {
     if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
       throw new RokuUserError(
-        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
+        `${path}: "device" must be an object such as {"host": "192.0.2.10"}.`,
       );
     if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
       throw new RokuUserError(
-        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
+        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.0.2.10".`,
       );
   }
   return { path, value };

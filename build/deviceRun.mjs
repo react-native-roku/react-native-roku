@@ -279,7 +279,7 @@ export async function runRokuDeviceCommand(
     );
   if (!isRokuDeviceHost(host))
     throw new RokuUserError(
-      `${source} is "${host}", which is not a device address. Use the Roku's IPv4 address or hostname without a URL, credentials, path or port.`,
+      `${source} is not a valid device address. Use the Roku's IPv4 address or hostname without a URL, credentials, path or port.`,
     );
   if (source === "device.host in roku.config.json" || discovered) {
     const addresses = isIP(host)

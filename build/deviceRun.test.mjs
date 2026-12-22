@@ -414,9 +414,13 @@ test("run asks for the password, and for a device, before touching anything", as
   await assert.rejects(
     runRokuDeviceCommand(["--no-build"], {
       root: files.root,
-      env: { ROKU_DEV_PASSWORD: password, ROKU_HOST: "http://10.0.0.5:8060/" },
+      env: { ROKU_DEV_PASSWORD: password, ROKU_HOST: "http://user:private-value@10.0.0.5:8060/" },
     }),
-    /ROKU_HOST is "http:\/\/10\.0\.0\.5:8060\/", which is not a device address/,
+    (error) => {
+      assert.match(error.message, /ROKU_HOST is not a valid device address/);
+      assert.doesNotMatch(error.message, /private-value/);
+      return true;
+    },
   );
 });
 

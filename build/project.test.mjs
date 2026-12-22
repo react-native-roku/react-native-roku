@@ -1584,17 +1584,18 @@ test("configuration errors name the file, the field and the offending value", (t
   assert.throws(read({ ...base, background: "red" }), /"background".*"red"/);
   assert.throws(read({ ...base, viewport: { width: 0, height: 1 } }), /"viewport".*"width":0/);
   assert.throws(read({ ...base, version: "1.2" }), /"version" must be.*"1\.2"/);
-  assert.throws(read({ ...base, device: "192.168.1.5" }), (error) => {
-    assert.ok(error.message.includes(file));
-    assert.match(error.message, /"device" must be an object.*"192\.168\.1\.5"/);
-    return true;
-  });
-  assert.throws(read({ ...base, device: { host: "http://192.168.1.5:8060/" } }), (error) => {
-    assert.ok(error.message.includes(file));
-    assert.match(error.message, /"device\.host" must be.*"http:\/\/192\.168\.1\.5:8060\/"/);
-    return true;
-  });
-  assert.throws(read({ ...base, device: { host: 5 } }), /"device\.host" must be.*got 5/);
+  const invalidHost = "http://user:private-value@192.0.2.10:8060/";
+  for (const device of [invalidHost, { host: invalidHost }, { host: 5 }]) {
+    assert.throws(read({ ...base, device }), (error) => {
+      assert.ok(error.message.includes(file));
+      assert.match(
+        error.message,
+        typeof device === "string" ? /"device" must be an object/ : /"device\.host" must be/,
+      );
+      assert.doesNotMatch(error.message, /private-value/);
+      return true;
+    });
+  }
   assert.throws(read({ ...base, displayName: 5 }), /"displayName" must be a nonempty.*5/);
   assert.throws(read("{ not json"), (error) => {
     assert.ok(error.message.includes(file));

@@ -188,8 +188,8 @@ or set `entry` to `src/App.tsx` before building. The catalog has different
 controls and cannot produce the counter assertion.
 
 ```sh
-ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
-  pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \
+# Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment first.
+pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \
   --reference=hello-reference.jpg --rollback="$ROLLBACK_ZIP"
 ```
 

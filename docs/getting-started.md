@@ -657,10 +657,17 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    `roku.config.json`. Without any of them, `run` in a terminal looks for
    Rokus on the network and uses the one in developer mode;
    `react-native-roku devices` lists them, with their addresses, models and
-   whether developer mode is on. The password comes only from the environment:
+   whether developer mode is on. The password comes only from the environment.
+   Use a secret manager or a hidden prompt to keep it out of shell history.
+   For example, in Bash, substitute your device address and run
 
    ```sh
-   ROKU_DEV_PASSWORD=your-password ROKU_HOST=192.168.1.125 pnpm run device
+   (
+     read -rs -p 'Developer password: ' ROKU_DEV_PASSWORD || exit 1
+     echo
+     export ROKU_DEV_PASSWORD
+     ROKU_HOST=192.0.2.10 pnpm run device
+   )
    ```
 
    `pnpm run device` runs `react-native-roku run`. It builds the production ZIP,

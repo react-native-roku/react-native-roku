@@ -73,7 +73,7 @@ Put the Roku in developer mode ([setup](getting-started.md#sideload-and-debug-on
 command through your device lock, so only one job drives the TV at a time:
 
 ```sh
-export ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=...   # the developer (rokudev) password
+# Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment before running.
 pnpm lab:device --app=examples/tv-reference                       # every journey
 pnpm lab:device --app=examples/tv-reference --journey=open-back   # one journey (and what it requires)
 pnpm lab:device --app=examples/tv-reference --compare=.local/lab-device/EARLIER   # against an earlier run
