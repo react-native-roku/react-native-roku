@@ -1,0 +1,307 @@
+# Add Roku support to an existing React Native library
+
+Start with one operation your app needs. Keep the library's public imports and
+implement the part that depends on the device. In this walkthrough pressing OK
+saves a caption language, reads it back and shows the result on screen.
+
+**Which version should I use?** The native module example below works with
+`react-native-roku@0.88.4-rc.0`. Use a separate test app if your existing app
+depends on the bundled adapters in 0.88.3. The [prototype features](#when-the-javascript-entry-itself-needs-to-change)
+at the end require a newer development build.
+
+## How the renderer finds your code
+
+The renderer turns React Native views into a Roku SceneGraph. A library can
+also ask for a native service, such as storage, without creating a view.
+Here is what happens when the app loads the example below.
+
+1. **Build.** The Roku build reads the installed packages and finds a declaration
+   for `RNCaptionPreference`. It registers the matching factory before the app runs.
+2. **Import.** The app imports `rn-caption-preference`. Its ordinary JavaScript
+   asks React Native for `RNCaptionPreference`. The renderer calls the factory
+   once and gives the library the resulting object.
+3. **Use.** The user presses OK. The library calls the object's `write` and
+   `read` methods. The screen displays the result.
+
+The implementation can live in the library or in a second npm package called
+a **companion**. The app uses the same import either way. An upstream release
+that preserves this contract can often reuse the same Roku code.
+
+## Find the smallest change
+
+Try your library's usual import in a Roku app and exercise the feature. Check
+the library's JavaScript for the following calls. A successful import alone
+can miss a native lookup that happens on the first button press.
+
+| What you find                                                                       | What to do                                                                                                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript using supported React Native APIs                                        | Keep the existing package. Test rendering, input and cleanup.                                                                                                    |
+| `TurboModuleRegistry.getEnforcing("RNExample")`, `get` or `NativeModules.RNExample` | Implement the exact native name and methods with a `nativeModules` factory. Follow the example below.                                                            |
+| `requireNativeComponent("RNExampleView")` or a codegen native view                  | Register `nativeComponents`. Translate its props, refs, commands and events using [the view example](library-support.md#supplying-a-native-view).                |
+| A file imports a mobile-only SDK or accesses `window` on load                       | Isolate the platform code in a `.roku.ts` or `.roku.tsx` file, or use a [file replacement](library-support.md#files-a-library-file-that-the-companion-replaces). |
+| The feature requires missing hardware or a service Roku cannot provide              | Expose a capability check or reject the operation through the library's documented error path. Never return a fabricated success.                                |
+
+Roku cannot run a library's Kotlin, Swift or Objective-C code. Read the native
+implementation to learn the contract, including missing values, errors,
+events and cleanup. Map it to [the available platform services](library-support.md#what-platform-offers).
+A library that uses a synchronous getter needs a deliberate design if Roku
+can only provide that value asynchronously.
+
+## Save a caption preference
+
+Use a scratch directory with sibling folders `library/` and `app/`. The
+example package name is local. It saves a preference for this channel and
+does not change system captions. Choose **one** way to supply the module.
+
+- **You maintain the library.** Add the factory and its declaration to the
+  library. Other platforms continue using their existing implementations.
+- **Someone else maintains it.** Put the same factory in a separate
+  [companion package](#option-b-create-a-companion-package). You can publish
+  and version that package separately while the app keeps its usual imports.
+
+### The existing library API
+
+Here is the entire example library. In your library, locate the equivalent
+code. The lookup string `RNCaptionPreference` is the native name. The app
+imports `rn-caption-preference`, which is the npm name.
+
+**`library/index.ts`**
+
+```ts
+import { TurboModuleRegistry } from "react-native";
+
+interface CaptionPreference {
+  read(): Promise<string | null>;
+  write(language: string | null): Promise<void>;
+}
+
+const native = TurboModuleRegistry.getEnforcing("RNCaptionPreference") as CaptionPreference;
+export const readLanguage = () => native.read();
+export const saveLanguage = (language: string | null) => native.write(language);
+```
+
+### Implement the native name
+
+Put this file under `library/` for option A or `companion/` for option B.
+
+**`roku/RNCaptionPreference.ts`**
+
+```ts
+import type { RokuPlatform } from "react-native-roku/native";
+
+export default function createCaptionPreference(platform: RokuPlatform) {
+  const store = platform.storage("rn-caption-preference");
+  return {
+    read: () => store.read("language"),
+    write: (language: string | null) => store.write("language", language),
+  };
+}
+```
+
+Keep the factory safe to run during import. Here,
+only the methods touch storage. A missing preference reads as `null`,
+writing `null` removes it, and a storage failure rejects the caller's promise.
+
+### Option A. Ship the factory in your library
+
+**`library/package.json`**
+
+```json
+{
+  "name": "rn-caption-preference",
+  "version": "1.0.0",
+  "main": "./index.ts",
+  "files": ["index.ts", "roku"],
+  "peerDependencies": { "react-native-roku": "0.88.4-rc.0" },
+  "peerDependenciesMeta": { "react-native-roku": { "optional": true } },
+  "react-native-roku": {
+    "nativeModules": { "RNCaptionPreference": "./roku/RNCaptionPreference.ts" }
+  }
+}
+```
+
+For an existing package, merge the Roku fields into the current manifest.
+Preserve its entry points, peers, native sources and existing `files` list.
+If the package already includes everything by default, check its ignore rules
+before adding a restrictive `files` list. Skip option B.
+
+### Option B. Create a companion package
+
+Leave the upstream package unchanged. For this exercise, use the following
+manifest **instead of option A** in `library/package.json`. Keep `index.ts`
+as written above. With a real dependency, use the installed upstream release.
+
+**`library/package.json` (companion example)**
+
+```json
+{
+  "name": "rn-caption-preference",
+  "version": "1.0.0",
+  "main": "./index.ts",
+  "files": ["index.ts"]
+}
+```
+
+Place the factory under `companion/roku/`. The key inside `libraries` must
+match the target's import name. The path resolves inside the companion.
+
+**`companion/package.json`**
+
+```json
+{
+  "name": "rn-caption-preference-roku",
+  "version": "1.0.0",
+  "files": ["roku"],
+  "peerDependencies": {
+    "rn-caption-preference": "1.0.0",
+    "react-native-roku": "0.88.4-rc.0"
+  },
+  "react-native-roku": {
+    "libraries": {
+      "rn-caption-preference": {
+        "nativeModules": { "RNCaptionPreference": "./roku/RNCaptionPreference.ts" }
+      }
+    }
+  }
+}
+```
+
+One companion can have several `libraries` entries. A target that isn't
+installed contributes no registrations. Use an optional peer for each
+optional target so the package manager can leave it out. Start with tested
+versions and widen the ranges after testing additional releases.
+
+## Try it in a fresh app
+
+Use Node 24.18.1 and pnpm 11.23.0. From the scratch directory, pack the
+library and create a [test app](getting-started.md#create-and-run).
+
+```sh
+(cd library && npm pack --ignore-scripts)
+npx --yes react-native-roku@0.88.4-rc.0 init app
+cd app
+pnpm install
+pnpm add ../library/rn-caption-preference-1.0.0.tgz
+```
+
+For **option B only**, run these two additional commands from `app/`.
+
+```sh
+(cd ../companion && npm pack --ignore-scripts)
+pnpm add ../companion/rn-caption-preference-roku-1.0.0.tgz
+```
+
+Install runtime packages in `dependencies`. Discovery ignores development-only
+dependencies. This factory needs no build plugin, custom Metro resolver or
+manual registration. Set `entry` in the app's `roku.config.json` to
+`src/Preference.tsx`, keeping the other settings. Create the screen below.
+
+**`app/src/Preference.tsx`**
+
+```tsx
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { readLanguage, saveLanguage } from "rn-caption-preference";
+
+export default function Preference() {
+  const [message, setMessage] = useState("Press OK to save Spanish");
+  async function save() {
+    try {
+      await saveLanguage("es");
+      const saved = await readLanguage();
+      setMessage(saved === "es" ? "Saved es" : "Read-back failed");
+    } catch {
+      setMessage("Storage unavailable");
+    }
+  }
+  return (
+    <View style={{ padding: 80 }}>
+      <Pressable
+        nativeID="save-language"
+        hasTVPreferredFocus
+        onPress={save}
+        style={({ focused }) => ({ padding: 24, backgroundColor: focused ? "#245fc4" : "#333" })}
+      >
+        <Text style={{ fontSize: 36, color: "white" }}>{message}</Text>
+      </Pressable>
+    </View>
+  );
+}
+```
+
+Run `pnpm typecheck`, then `pnpm dev`. Press Enter on the highlighted button.
+The default browser preview in 0.88.4-rc.0 supplies no device storage, so
+expect **Storage unavailable**. This exercises the error path. A missing
+registration would fail earlier when the library calls `getEnforcing`.
+
+Stop the preview and run `pnpm build` to check channel packaging. On a host
+with storage, press OK and expect **Saved es**. The renderer repository's
+`build/libraryGuide.test.mjs` uses an in-memory storage service to exercise
+this path without a device.
+Test on a physical Roku before claiming device support. To check persistence,
+read the saved value on the next launch **before** writing it again.
+
+## When the JavaScript entry itself needs to change
+
+If you own the library, the experimental `entry` and `subpaths` keys in
+0.88.4-rc.0 can select your own Roku files. See [package entries](library-support.md#supply-a-roku-entry).
+Use these only when the normal JavaScript cannot load or run on Roku.
+
+**Development prototype only.** A companion can also replace another
+library's root import or specific subpaths on the renderer review branch.
+For example, this field goes in a companion's manifest.
+
+```json
+{
+  "react-native-roku": {
+    "libraries": {
+      "example-ui": {
+        "entry": "./roku/index.ts",
+        "subpaths": { "icons": "./roku/icons.ts" }
+      }
+    }
+  }
+}
+```
+
+An app importing `example-ui/icons` now reaches the companion's icons file.
+Unlisted subpaths keep their usual resolution. Avoid importing the replaced
+root from its own replacement. That creates a cycle. Keep alternate types
+in the Roku TypeScript configuration and test the ordinary configuration too.
+
+After reviewing the companion's code and locking its integrity, add its
+exact name and version to the app's `trustedLibraries`, for example
+`["example-ui-roku@1.0.0"]`. A companion build hook additionally requires
+selecting the companion by name in `buildPlugins`. Build hooks execute on
+the build machine. See [companion permissions](library-support.md#companion-entry-points-and-build-hooks).
+The published 0.88.4-rc.0 cannot use these companion entry overrides.
+
+### How this works for a video library
+
+In the development pilot the app still imports `Video` from
+`react-native-video`. The companion's `entry` selects a wrapper on Roku.
+The wrapper imports the original component through `react-native-video/src/Video`,
+so upstream still processes props and translates events. The companion also
+supplies the `RCTVideo` native view and the `VideoManager` module.
+
+That source path is an extra dependency on upstream internals. Prefer a
+public subpath when available. If you need an internal path, pin the tested
+version and check that path, the view's events and the ref methods on every
+upgrade. A working import alone cannot establish that video playback works.
+
+## Troubleshoot and ship
+
+| Symptom                                 | First check                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| A required native module is missing     | Match the lookup string, including case. Check the packed files and the app's runtime dependencies.                                   |
+| Two providers claim the same name       | Keep one registration. Remove the companion if the upstream library now provides that module.                                         |
+| The build reports unapproved access     | Review the provider, version and requested access. Trust only that exact version if appropriate.                                      |
+| TypeScript passes but pressing OK fails | Exercise the real method, its rejection path and any device requirements. Check the active implementation in both bundlers.           |
+| A dependency update breaks an adapter   | Compare the old and new native names, methods, events and exported subpaths. Restore the last working lockfile while you investigate. |
+
+Before release, inspect `npm pack --dry-run`, test the packed library in a
+fresh app, and exercise your supported upstream versions. Test both Metro
+and esbuild if you advertise both. Keep regression tests for missing data,
+errors, listener cleanup and unsupported operations. Document which versions,
+hosts and devices you actually tested. Check that existing Android and iOS
+consumers can still import the package without installing the Roku renderer.

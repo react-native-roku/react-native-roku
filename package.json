@@ -323,6 +323,7 @@
     "docs/upgrading.md",
     "tsconfig.consumer.json",
     "docs/getting-started.md",
+    "docs/porting-a-library.md",
     "docs/library-support.md",
     "CONTRIBUTING.md",
     "bin",

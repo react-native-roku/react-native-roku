@@ -946,6 +946,8 @@ renderer dependencies.
 
 ### Libraries with Android or iOS code
 
+To adapt a dependency, follow [Add Roku support to an existing React Native library](porting-a-library.md).
+
 Many JavaScript-only libraries work unchanged. Try a build and verify the
 app's behavior on your target device. A library with native
 code is different: its JavaScript calls Java or Kotlin on Android and

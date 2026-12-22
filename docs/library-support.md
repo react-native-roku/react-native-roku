@@ -1,5 +1,7 @@
 # Supplying Roku native modules and views from a library
 
+Start with the [step-by-step library guide](porting-a-library.md) for a working example of both packaging options.
+
 The [stable API](api-stability.md) includes `react-native-roku/native`, the
 library’s own `nativeModules` and `nativeComponents` declarations, and the
 factory signatures below. A library can ship its own Roku implementation
@@ -552,6 +554,10 @@ each category and the number of file replacements. Add `--json` for JSON.
 Missing records and device verification are separate from these counts.
 
 ### Companion entry points and build hooks
+
+These two companion features require the development renderer. The published
+0.88.4-rc.0 preview supports the [native module example](porting-a-library.md)
+without them.
 
 A trusted companion can supply an installed library's root import with
 `entry` and individual imports with `subpaths`. Both forms use files inside

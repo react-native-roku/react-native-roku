@@ -11,6 +11,9 @@ allows development and sideloading. Streaming Store submission is unavailable du
 
 ## Library support
 
+[Add Roku support to an existing React Native library](docs/porting-a-library.md).
+The example covers a library you maintain and a companion for an unchanged dependency.
+
 The 0.88.4-rc.0 prerelease moves third-party APIs into the libraries that implement
 them. The platform archive registers React Native and discovers Roku bindings
 from installed dependencies. See [migration](docs/library-support.md#ownership-and-migration)
