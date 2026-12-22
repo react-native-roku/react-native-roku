@@ -27,8 +27,14 @@ peer declaration for virtualized-lists 0.88.1-0. It accepts the matching TV
 build in addition to React Native 0.88.1. Any change in the package version or
 the original peer declaration disables this correction.
 
-The generated fork archives are private, with local names under
-`@roku-preview-local`. Keep the temporary source directories while testing the
+The generated fork archives are private. Their names follow
+`@react-native-roku/<library>-roku`, for example
+`@react-native-roku/react-native-video-roku`. Apps continue to import
+`react-native-video`. The build writes the proposed npm aliases to
+`aliases.json` alongside the archives for review. These aliases require
+published versions. The test installs the local files directly.
+
+Keep the temporary source directories while testing the
 printed apps. The app manifests point to those files. No published fork
 packages or registry account are required. Never publish these development
 archives. Do not combine the adapters with the stable 0.88.3 renderer.

@@ -93,6 +93,7 @@ for (const name of Object.keys(deps)) {
     assert.equal(read(file).name, expected.name, name);
     if (name !== "react-native-roku") {
       assert.equal(expected.private, true);
+      assert.equal(expected.name, "@react-native-roku/" + basename(name) + "-roku");
       const item = read(resolve(sources, "inventory.json")).find((x) => x.name === name);
       assert.equal(digest(archive), item.sha256);
       assert.equal(

@@ -120,7 +120,7 @@ for (const [repo, info] of Object.entries(repositories))
       }
     if (manifestVersion !== version && !manifestVersion.endsWith("-roku.1")) pkg.version = version;
     pkg.private = true;
-    pkg.name = "@roku-preview-local/" + key;
+    pkg.name = "@react-native-roku/" + key + "-roku";
     pkg.repository = {
       type: "git",
       url: "git+https://github.com/react-native-roku/" + repo + ".git",
@@ -228,11 +228,22 @@ for (const [repo, info] of Object.entries(repositories))
       ...item,
       relative: directory,
       repo,
+      packageName: pkg.name,
       stagedVersion: pkg.version,
       config: pkg["react-native-roku"],
       sha256: createHash("sha256").update(readFileSync(archive)).digest("hex"),
     });
   }
+assert.equal(inventory.length, 25);
+assert.equal(new Set(inventory.map((item) => item.packageName)).size, inventory.length);
+const aliases = Object.fromEntries(
+  inventory.map((item) => [item.name, "npm:" + item.packageName + "@" + item.stagedVersion]),
+);
+assert.equal(
+  aliases["react-native-video"],
+  "npm:@react-native-roku/react-native-video-roku@6.20.0-roku.1",
+);
+write(resolve(build, "aliases.json"), aliases);
 write(resolve(build, "inventory.json"), inventory);
 writeFileSync("artifacts/sources", build + "\n");
 console.log("Packed", inventory.length);
