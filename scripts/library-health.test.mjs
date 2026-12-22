@@ -104,3 +104,17 @@ test("coverage can live in the library's own source tree outside the renderer", 
   assert.equal(row.coverage.total, 2);
   assert.deepEqual(await libraryHealth(packages(t, {})), []);
 });
+
+test("a packed companion keeps scoped targets in <folder>/roku", async (t) => {
+  const root = packages(t, {
+    "companion/package.json": {
+      name: "@example/adapters",
+      type: "module",
+      "react-native-roku": { libraries: { "@scope/storage": {}, "other-library": {} } },
+    },
+    "companion/storage/roku/coverage.ts": coverage({ methods: ["works", "partial"] }),
+  });
+  const rows = await libraryHealth(root);
+  assert.equal(rows.find((row) => row.library === "@scope/storage").coverage.total, 2);
+  assert.equal(rows.find((row) => row.library === "other-library").coverage, undefined);
+});

@@ -919,7 +919,20 @@ export function compareResults(before, after) {
     if (!prior) continue;
     const renderChanged =
       prior.render?.status && item.render?.status && prior.render.status !== item.render.status;
-    if (prior.class !== item.class || prior.reasonCode !== item.reasonCode || renderChanged)
+    const operationChanged = [item, item.control].some((row, index) => {
+      const before = index ? prior.control : prior;
+      return (
+        row?.operation?.status !== before?.operation?.status ||
+        row?.operation?.stage !== before?.operation?.stage ||
+        row?.provider !== before?.provider
+      );
+    });
+    if (
+      prior.class !== item.class ||
+      prior.reasonCode !== item.reasonCode ||
+      renderChanged ||
+      operationChanged
+    )
       changes.push({ name: item.name, downloads: item.downloads, from: prior, to: item });
     else unchanged.push(item.name);
   }
@@ -1105,7 +1118,61 @@ function metroLines(results) {
 }
 
 /** The readable report for a result set, as Markdown. */
+function operationReport(meta, results) {
+  const lines = [
+    "# Library operation checks",
+    "",
+    "These probes exercise the production frontend on a recording host with simulated storage and Video events. Device playback, audio and persistence remain unverified.",
+    "",
+    "Renderer \`" + meta.rnr.version + "\` · " + meta.bundler + " · " + meta.scannedAt,
+    "",
+    "Archive SHA-256 \`" + meta.rnr.archiveSha256 + "\`.",
+    ...(meta.pair
+      ? [
+          "",
+          "Companion \`" +
+            meta.pair.name +
+            "@" +
+            meta.pair.version +
+            "\`. Controls use the same library pins without this package.",
+        ]
+      : []),
+    "",
+    "| Library | Configuration | Build | First draw | Operation | Cleanup |",
+    "| --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const result of results) {
+    for (const row of [result.control, result].filter(Boolean)) {
+      const op = row.operation;
+      lines.push(
+        `| ${cell(row.name)} ${cell(row.version)} | ${row === result.control ? "Control" : meta.pair ? "With companion" : "Standalone"} | ${row.bundle ? "built" : "failed"} | ${cell(row.render?.status ?? "unrun")} | ${cell(op?.status ?? "unrun")} · ${cell(op?.stage)} | ${cell(op?.cleanup ?? "unverified")} |`,
+      );
+    }
+  }
+  lines.push("", "## Findings", "");
+  for (const row of results) {
+    const outcome = row.issues?.length ? row.issues.join(", ") : "expected results";
+    lines.push(
+      `- **${cell(row.name)}** — ${cell(outcome)}. Provider ${cell(row.provider ?? "none")}.`,
+    );
+    const registration = row.bundle?.registration;
+    const bindings = [...(registration?.modules ?? []), ...(registration?.views ?? [])];
+    if (bindings.length) lines.push("  - Native bindings — " + cell(bindings.join(", ")));
+    if (row.operation?.steps?.length)
+      lines.push("  - Exercised — " + cell(row.operation.steps.join(", ")));
+    for (const r of [row.control, row].filter(Boolean)) {
+      if (r.operation?.message)
+        lines.push(
+          "  - " + (r === row ? "App" : "Control") + " — " + cell(clip(r.operation.message, 180)),
+        );
+    }
+  }
+  if (!meta.complete) lines.push("", "Incomplete scan. Some results are missing.");
+  return lines.join("\n") + "\n";
+}
+
 export function renderReport({ meta, results, comparison, comparisonLabels }) {
+  if (meta.operations) return operationReport(meta, results);
   const summary = summarize(results);
   const anyMetro = results.some((item) => item.metro);
   const lines = [

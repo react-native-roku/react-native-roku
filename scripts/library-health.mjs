@@ -29,11 +29,14 @@ function sectionsOf(field, owner) {
 
 /**
  * The coverage file of `library` in the companion at `directory`: `roku/<library>/coverage.ts`
- * in a companion for several libraries, `roku/coverage.ts` in a companion for one.
+ * or `<library>/roku/coverage.ts` in a multi-library companion, `roku/coverage.ts` for one.
  */
 function coverageFile(directory, library, alone) {
+  const folder = library.replace(/^@[^/]+\//, "");
+  if (!/^[a-zA-Z0-9_-][\w.-]*$/.test(folder)) return;
   const candidates = [
-    resolve(directory, "roku", library.replace(/^@[^/]+\//, ""), "coverage.ts"),
+    resolve(directory, "roku", folder, "coverage.ts"),
+    resolve(directory, folder, "roku", "coverage.ts"),
     ...(alone ? [resolve(directory, "roku", "coverage.ts")] : []),
   ];
   return candidates.find((file) => existsSync(file));

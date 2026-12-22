@@ -139,6 +139,11 @@ const fakeServices = {
 
 const started = Date.now();
 const report = { status: "throws", nodes: 0, appText: false };
+const probe =
+  typeof __LIBRARY_PROBE__ === "undefined"
+    ? null
+    : { name: __LIBRARY_PROBE__, stage: "import", steps: [] };
+if (probe) globalThis.__rokuLibraryProbe = probe;
 let scene;
 try {
   if (!application) throw Error("no --application");
@@ -203,13 +208,57 @@ try {
     report.status = "throws";
   }
   if (errors.length && report.status === "ok") report.status = "throws";
+  if (probe && report.status === "ok") {
+    const operation = (report.operation = { status: "failed" });
+    try {
+      let deadline;
+      try {
+        await Promise.race([
+          runLibraryOperation(probe, scene, mounted, fakeServices, sections),
+          new Promise((_, reject) => {
+            deadline = setTimeout(() => reject(Error("Operation timed out")), 5000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(deadline);
+      }
+      operation.status = "passed";
+    } catch (error) {
+      operation.message = String(error?.message ?? error);
+    }
+    operation.stage = probe.stage;
+    operation.steps = probe.steps;
+  }
   try {
     await mounted.dispose();
-  } catch {}
+    if (probe) {
+      await new Promise((done) => setTimeout(done, 0));
+      if (scene.nodes.size !== 1 || scene.listenerCount || probe.ref?.current)
+        throw Error("Host resources remained after disposal");
+      if (errors.length || rejections.length) throw Error(rejections[0] ?? errors[0].message);
+      if (report.operation) report.operation.cleanup = "passed";
+    }
+  } catch (error) {
+    if (probe && report.operation) {
+      report.operation.cleanup = "failed";
+      if (report.operation.status === "passed")
+        Object.assign(report.operation, {
+          status: "failed",
+          stage: "dispose",
+          message: String(error?.message ?? error),
+        });
+    }
+  }
 } catch (error) {
   keep(error, "mount");
   report.status = "throws";
 }
+if (probe && !report.operation)
+  report.operation = {
+    status: "blocked",
+    stage: probe.stage,
+    message: errors[0]?.message ?? report.status,
+  };
 report.error = errors[0] ?? null;
 report.errors = errors.length;
 report.warnings = [...warnings.values()].slice(0, 25);

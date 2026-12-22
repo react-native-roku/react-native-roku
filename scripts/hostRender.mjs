@@ -9,7 +9,7 @@ import { absentApplicationGlobals } from "../build/applicationGlobals.mjs";
 const defaultRenderLauncher = createRenderLauncher();
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
-export async function buildRenderHarness(consumer, harnessFile, northStar) {
+export async function buildRenderHarness(consumer, harnessFile, northStar, operation) {
   const { build } = createRequire(resolve(consumer, "node_modules/react-native-roku/package.json"))(
     "esbuild",
   );
@@ -23,6 +23,7 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
   await build({
     inject: [
       resolve(scriptDir, "../build/applicationGlobals.mjs"),
+      ...(operation ? [resolve(scriptDir, "libraryOperationHost.mjs")] : []),
       ...(northStar ? [resolve(scriptDir, "hostJourney.mjs")] : []),
       ...(classic ? [resolve(scriptDir, "recordingKeyHandler.mjs")] : []),
       ...(delayedRasters ? [resolve(scriptDir, "recordingTextRaster.mjs")] : []),
@@ -75,6 +76,7 @@ export async function buildRenderHarness(consumer, harnessFile, northStar) {
     logLevel: "silent",
     define: {
       global: "globalThis",
+      ...(operation ? { __LIBRARY_PROBE__: JSON.stringify(operation) } : {}),
       __DEV__: "false",
       __ROKU_HOST_ABSENT_GLOBALS__: JSON.stringify(absentApplicationGlobals(globalProfile, "node")),
       ...(northStar
@@ -126,6 +128,14 @@ export function renderApplication(
   const sanitized = (value) => sanitize(value ?? "", roots).slice(0, 300);
   return {
     status: result.status,
+    ...(result.operation
+      ? {
+          operation: {
+            ...result.operation,
+            ...(result.operation.message ? { message: sanitized(result.operation.message) } : {}),
+          },
+        }
+      : {}),
     ...(result.journeys ? { journeys: result.journeys } : {}),
     ...(result.status === "throws" || result.status === "timeout"
       ? {

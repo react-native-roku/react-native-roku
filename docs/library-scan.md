@@ -13,6 +13,41 @@ screen** on the host test runtime. What it does not prove: that the library work
 render step runs on Node with a recording scene graph, a failing app fetch transport and no remote
 input. It does not install anything on a device.
 
+## Check actual operations
+
+Use a reviewed development pair containing `verified.json`, `renderer.tgz` and
+`adapters.tgz`. Passing `--pair` explicitly trusts the exact local companion
+version for these apps. Review the inputs first. The receipt checks archive
+integrity and peer pins but cannot establish who supplied the files.
+
+```sh
+pnpm scan:libraries --operations --pair=/path/to/verified-pair
+pnpm scan:libraries --operations --pair=/path/to/verified-pair --bundler=metro
+pnpm scan:libraries --operations --only=zustand
+```
+
+Each paired scan builds two fresh consumers per library at the same version.
+One omits the companion. The other installs it with exact trust. Neither
+retries a failed import. The probes exercise these paths after first draw.
+
+- Zustand vanilla subscribes, updates once, unsubscribes and updates again.
+- AsyncStorage writes, reads, removes, reads a missing key and rejects an
+  injected storage failure.
+- Video verifies its surface, pause, resume, seek, failure before first frame,
+  source replacement, a simulated end event and disposal.
+
+The unadapted controls may fail at a browser-only storage write or a missing
+Video surface. Unexpected failures, missing inputs, leaks and wrong providers
+fail the paired scan. Without a pair, the scanner uses its catalog pins and
+requires each selected operation to pass. Use a fresh run for each comparison.
+The checks simulate host services. They cannot verify device persistence,
+decoding or audible playback.
+
+Read `REPORT.md` and `results.json` under `.local/library-scan/operations/<bundler>/`.
+The JSON includes the selected source files, registrations, import audit,
+steps, first failure and cleanup. These samples are separate from the broad
+compatibility score.
+
 ## Run it
 
 ```sh

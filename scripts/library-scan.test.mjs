@@ -1218,3 +1218,109 @@ test("registered views and modules use the installed library without hiding unre
   sample.importTime.push({ kind: "codegenNativeComponent", name: "Manager", strong: true });
   assert.equal(classify(sample).reasonCode, "native-at-import");
 });
+
+test("operation probes distinguish a visible screen, a failed operation and a leaked root", async (t) => {
+  const root = resolve(import.meta.dirname, "..");
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "rnr-operations-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const harness = join(dir, "harness.mjs");
+  await buildRenderHarness(root, harness, undefined, "zustand");
+  const { renderApplication } = await import("./hostRender.mjs");
+  function exercise(change, cleanup) {
+    const application = join(dir, "app.mjs");
+    writeFileSync(
+      application,
+      `
+    export function mountApplication({scene}) {
+      const n=scene.create("label");
+      scene.set(n,"text","Ready");
+      scene.insert(scene.root,n);
+      let fn, value;
+      globalThis.__rokuLibraryProbe.store={
+        subscribe(cb){fn=cb;return ()=>{fn=null}},
+        setState(next){${change}},
+        getState(){return value}
+      };
+      return {whenCommitted:async()=>{}, dispose:async()=>{${cleanup}}};
+    }`,
+    );
+    return renderApplication(dir, { application, harness }, [dir], 10000);
+  }
+  const update = "value=next; fn?.(next);";
+  const cleanup = "scene.remove(scene.root,n);";
+  const ok = exercise(update, cleanup);
+  assert.equal(ok.status, "ok");
+  assert.equal(ok.operation.status, "passed", JSON.stringify(ok));
+  assert.deepEqual(ok.operation.steps, ["subscribe", "update", "unsubscribe"]);
+  const failed = exercise("throw Error('broken update')", cleanup);
+  assert.equal(failed.status, "ok");
+  assert.equal(failed.operation.stage, "update");
+  assert.equal(failed.operation.status, "failed");
+  assert.equal(failed.operation.cleanup, "passed");
+  const leaked = exercise(update, "");
+  assert.equal(leaked.operation.status, "failed");
+  assert.equal(leaked.operation.stage, "dispose");
+});
+
+test("a companion scan fails closed on unknown control failures and mismatched inputs", async () => {
+  const { issuesFor } = await import("./libraryOperations.mjs");
+  const pair = {
+    receipt: { name: "@react-native-roku/adapters" },
+    pins: { "react-native-video": "6.20.0" },
+  };
+  const control = {
+    operation: {
+      stage: "native view",
+      status: "failed",
+      message: "Missing RCTVideo surface",
+      cleanup: "passed",
+    },
+    version: "6.20.0",
+    provider: null,
+    render: { status: "ok" },
+    bundle: {},
+    name: "react-native-video",
+    audit: { violations: [] },
+    selectedFiles: ["react-native-video/src/Video.tsx"],
+  };
+  const row = {
+    ...control,
+    control,
+    provider: pair.receipt.name,
+    operation: { status: "passed", cleanup: "passed", stage: "end event" },
+  };
+  assert.deepEqual(issuesFor(row, pair), []);
+  assert.ok(issuesFor({ ...row, control: undefined }, pair).length);
+  assert.ok(issuesFor({ ...row, audit: { violations: ["unexpected API"] } }, pair).length);
+  assert.ok(issuesFor({ ...row, provider: null }, pair).length);
+  assert.ok(issuesFor({ ...row, version: "6.21.0" }, pair).length);
+  assert.ok(
+    issuesFor(
+      { ...row, control: { ...control, operation: { ...control.operation, message: "broken" } } },
+      pair,
+    ).length,
+  );
+  const results = [row];
+  const meta = { operations: true, complete: true, rnr: { version: "test" }, pair: pair.receipt };
+  const md = renderReport({ meta, results });
+  assert.match(md, /First draw/);
+  assert.match(md, /Control/);
+  assert.match(md, /expected results/);
+  assert.doesNotMatch(md, /TV score/);
+});
+
+test("paired scans reject changed bytes before inspecting or executing an archive", async (t) => {
+  const { readPair } = await import("./libraryOperations.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "scan-pair-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const version = "0.0.0-local.h0123456789abcdef0123";
+  const receipt = { version, rendererIntegrity: "wrong", companionIntegrity: "wrong" };
+  const save = () => writeFileSync(join(dir, "verified.json"), JSON.stringify(receipt));
+  writeFileSync(join(dir, "renderer.tgz"), "renderer");
+  writeFileSync(join(dir, "adapters.tgz"), "adapters");
+  save();
+  assert.throws(() => readPair(dir), /Renderer integrity mismatch/);
+  receipt.rendererIntegrity = "sha512-" + createHash("sha512").update("renderer").digest("base64");
+  save();
+  assert.throws(() => readPair(dir), /Companion integrity mismatch/);
+});
