@@ -443,7 +443,7 @@ test("the device address comes from --device, then ROKU_HOST, then roku.config.j
       root: configured.root,
       env: { ROKU_DEV_PASSWORD: password, ROKU_HOST: "bad host" },
     }),
-    /ROKU_HOST is "bad host"/,
+    /ROKU_HOST is not a valid device address/,
   );
   const second = await runRokuDeviceCommand(["--device=127.0.0.1", "--no-build"], {
     root: configured.root,
