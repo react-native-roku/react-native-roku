@@ -1,11 +1,18 @@
+import { getInitialURL } from "./urlEvents";
+export {
+  getInitialURL,
+  canOpenURL,
+  openURL,
+  addEventListener,
+  type URLListener,
+  type EmitterSubscription,
+} from "./urlEvents";
 import { useSyncExternalStore } from "react";
 import { nativeLinkingSystem, subscribeNativeSystem } from "../react-native/environment";
 import { degraded } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import expoConstants from "./expoConstants";
 
-export const getInitialURL = async (): Promise<string | null> =>
-  nativeLinkingSystem()?.getSnapshot().initialURL ?? null;
 export const getLinkingURL = (): string | null =>
   nativeLinkingSystem()?.getSnapshot().linkingURL ?? null;
 export const clearInitialURL = (): void => nativeLinkingSystem()?.publish({ linkingURL: null });
@@ -15,14 +22,6 @@ const subscribe = (changed: () => void) =>
   });
 export const useLinkingURL = (): string | null => useSyncExternalStore(subscribe, getLinkingURL);
 export const useURL = useLinkingURL;
-export const canOpenURL = async (): Promise<boolean> => false;
-export async function openURL(): Promise<never> {
-  throw new RokuHostError(
-    "C09_EXTERNAL_URL",
-    "The Roku launcher has no external URL capability installed",
-  );
-}
-
 export interface ParsedURL {
   scheme: string | null;
   hostname: string | null;
@@ -33,10 +32,6 @@ export interface CreateURLOptions {
   scheme?: string;
   queryParams?: Record<string, string | number | boolean | undefined | null>;
   isTripleSlashed?: boolean;
-}
-export type URLListener = (event: { url: string }) => void;
-export interface EmitterSubscription {
-  remove(): void;
 }
 export interface SendIntentExtras {
   key: string;
@@ -121,13 +116,6 @@ export const unwrapDevLaunchURL = (url: string): string => url;
 export async function parseInitialURLAsync(): Promise<ParsedURL> {
   const url = await getInitialURL();
   return url ? parse(url) : { scheme: null, hostname: null, path: null, queryParams: null };
-}
-
-export function addEventListener(type: "url", handler: URLListener): EmitterSubscription {
-  const remove = subscribeNativeSystem((event) => {
-    if (event.type === type && typeof event.value === "string") handler({ url: event.value });
-  });
-  return { remove };
 }
 
 export async function openSettings(): Promise<void> {

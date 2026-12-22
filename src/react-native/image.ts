@@ -504,7 +504,7 @@ export const Image = Object.assign(ImageComponent, {
     if (headers && Object.keys(headers).length) ignoredHeaders();
     return answerSize(loadSize(url), url, success, failure);
   },
-  /** `Image.loadAsync` of expo-image: loads the image on the device and answers with a source
+  /** @deprecated Use `Image.loadAsync` from expo-image. This compatibility method loads the image on the device and answers with a source
    * that holds its size (a reference to a decoded image on other platforms). Passing the
    * answer back as `source` draws the same image. It rejects when the source has no URI or
    * when no screen is mounted yet. */
@@ -541,7 +541,9 @@ export const Image = Object.assign(ImageComponent, {
   ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => ({}),
   resolveAssetSource,
   // No positive cache claim is made without a corresponding native capability.
+  /** @deprecated Use the installed image library for cache operations. */
   clearMemoryCache: async (): Promise<boolean> => false,
+  /** @deprecated Use the installed image library for cache operations. */
   clearDiskCache: async (): Promise<boolean> => false,
 });
 /** @deprecated In React Native 0.88. Compose an Image and its overlay inside a View. */
@@ -566,4 +568,4 @@ export const ImageBackground = forwardRef<
 );
 ImageBackground.displayName = "RokuImageBackground";
 
-export * from "../compatibility/image";
+export * from "./deprecatedImage";

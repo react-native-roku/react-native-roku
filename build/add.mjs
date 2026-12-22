@@ -5,7 +5,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { projectPackageManager } from "./environment.mjs";
 import { RokuUserError } from "./errors.mjs";
-import { routerEntry } from "./expoRoutes.mjs";
+import { pluginFile } from "./projectPlugins.mjs";
+const routerEntry = "expo-router/entry";
 
 const starter = JSON.parse(
   readFileSync(new URL("../examples/hello-roku/package.template.json", import.meta.url), "utf8"),
@@ -49,7 +50,7 @@ const appCandidates = [
 const sourceExtensions = [".tsx", ".ts", ".jsx", ".js"];
 const identifier = /^[A-Za-z][A-Za-z0-9_]*$/;
 /** The optional build peer is installed at the app; the runtime owns its SDK and default font. */
-const toolPackages = ["esbuild"];
+const toolPackages = ["esbuild", "@types/react"];
 export const rokuScripts = Object.freeze({
   "roku:dev": "react-native-roku dev",
   "roku:build": "react-native-roku build",
@@ -177,6 +178,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
   const appJson = existsSync(resolve(root, "app.json")) ? readJson(resolve(root, "app.json")) : {};
   const notes = [];
   const routed = (options.entry ?? manifest.main) === routerEntry;
+  if (routed) pluginFile(root, "expo-router");
   let entry = routed ? routerEntry : undefined;
   let entryMode, name;
   const given = !routed && options.entry && resolve(root, options.entry);
@@ -257,6 +259,7 @@ export function planRokuAddition(root = process.cwd(), options = {}) {
     ...(typeof appJson.displayName === "string" && appJson.displayName !== name
       ? { displayName: appJson.displayName }
       : {}),
+    ...(routed ? { buildPlugins: ["expo-router"] } : {}),
     entry: routed ? routerEntry : relativePath(root, entry),
     ...(entryMode === "registry" ? { entryMode } : {}),
     colorDefaults,
@@ -315,6 +318,52 @@ function enclosingWorkspace(root) {
   }
 }
 
+// Only standalone apps without a dependency policy get automatic fixes.
+// Keep the selectors below limited to the SDK and the affected tool packages.
+const npmFixes = {
+  "@roku-sdk/dev-tools": { parse5: "8.1.1", uuid: "11.1.1", glob: "14.0.6", minimatch: "11.0.10" },
+};
+const pnpmFixes =
+  'overrides:\n  "babel-plugin-jsx-dom-expressions>parse5": 8.1.1\n  "jest-junit>uuid": 11.1.1\n  "test-exclude>glob": 14.0.6\n  "jest-runtime>glob": 14.0.6\n  "jest-config>glob": 14.0.6\n  "@jest/reporters>glob": 14.0.6\n  "test-exclude>minimatch": 11.0.10\n  "glob@14.0.6>minimatch": 11.0.10\n';
+
+function applyToolFixes(root, manifest, plan) {
+  const { manager, notes } = plan;
+  const manual =
+    "Check the Roku SDK dependency overrides in docs/upgrading.md at the workspace root and audit the installed lockfile.";
+  if (manager !== "npm" && manager !== "pnpm") {
+    notes.push(manual);
+    return;
+  }
+  const path = resolve(root, "pnpm-workspace.yaml");
+  const yaml = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (
+    manifest.workspaces ||
+    enclosingWorkspace(root) ||
+    /^(?:packages|overrides)\s*:/m.test(yaml) ||
+    manifest.overrides ||
+    manifest.pnpm?.overrides
+  ) {
+    notes.push(manual);
+    return;
+  }
+  for (let directory = dirname(resolve(root)); ; directory = dirname(directory)) {
+    const parent = resolve(directory, "package.json");
+    if (existsSync(parent)) {
+      notes.push(manual);
+      return;
+    }
+    if (dirname(directory) === directory) break;
+  }
+  if (manager === "npm") manifest.overrides = npmFixes;
+  else if (yaml.trim()) {
+    notes.push(manual);
+    return;
+  } else writeFileSync(path, pnpmFixes);
+  notes.push(
+    "Added scoped Roku tooling overrides. Review the changes before installing, then audit the lockfile.",
+  );
+}
+
 /** Applies a plan from {@link planRokuAddition}. */
 export function addRokuToProject(root = process.cwd(), options = {}) {
   const plan = planRokuAddition(root, options);
@@ -322,6 +371,7 @@ export function addRokuToProject(root = process.cwd(), options = {}) {
   const manifestPath = resolve(root, "package.json");
   const text = readFileSync(manifestPath, "utf8");
   const manifest = JSON.parse(text);
+  applyToolFixes(root, manifest, plan);
   const indent = /^[ \t]+/m.exec(text)?.[0] ?? "  ";
   for (const field of ["dependencies", "devDependencies", "scripts"])
     if (Object.keys(plan[field]).length) manifest[field] = { ...manifest[field], ...plan[field] };

@@ -2,7 +2,7 @@
 import normalizeColor from "@react-native/normalize-colors";
 import { createElement, forwardRef, type ComponentProps, type ComponentType } from "react";
 import { makeMutable, type Animation, type MutableValue } from "./sharedValue";
-import { Easing, useAnimatedStyle, withDelay, withTiming } from "./reanimated";
+import { Easing, useReactive as useAnimatedStyle, withDelay, withTiming } from "./motion";
 import { createInterpolation, type InterpolationConfig } from "./interpolation";
 import { springFromBouncinessAndSpeed, springFromTensionAndFriction } from "./springConfig";
 import { View, Text } from "../react-native/primitives";

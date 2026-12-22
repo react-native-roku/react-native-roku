@@ -1,3 +1,4 @@
+import { registry, fixtureExports } from "./registry.mjs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -8,24 +9,31 @@ import { fileURLToPath } from "node:url";
 export const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(new URL("../package.json", import.meta.url));
 /** Public import aliases implemented by this version of the platform. */
+const modules = registry.modules;
 export const adapterModules = Object.freeze(
   Object.fromEntries(
-    Object.entries(
-      JSON.parse(readFileSync(new URL("../compatibility/registry.json", import.meta.url))).modules,
-    ).map(([name, module]) => [name, module.adapter]),
+    Object.entries(modules)
+      .filter(([, m]) => m.adapter)
+      .map(([name, module]) => [name, module.adapter]),
   ),
 );
 /**
  * Subpaths of an adapted package that hold data and no code. Libraries read the
  * version in `react-native-reanimated/package.json` to detect Reanimated.
  */
-export const adapterSubpaths = Object.freeze({
-  "react-native-reanimated/package.json": "react-native-roku/reanimated/package.json",
-  "react-native-worklets/package.json": "react-native-roku/worklets/package.json",
-});
+export const adapterSubpaths = Object.freeze(
+  !adapterModules["react-native-reanimated"]
+    ? {}
+    : {
+        "react-native-reanimated/package.json": "react-native-roku/reanimated/package.json",
+        "react-native-worklets/package.json": "react-native-roku/worklets/package.json",
+      },
+);
 export function resolveAdapter(specifier) {
+  if (modules[specifier]?.source?.startsWith("src/compatibility/legacy"))
+    return resolve(packageRoot, modules[specifier].source);
   const adapter = adapterModules[specifier] ?? adapterSubpaths[specifier];
-  return adapter ? require.resolve(adapter) : null;
+  return adapter ? resolveRuntime(adapter.slice("react-native-roku/".length)) : null;
 }
 /**
  * The adapted package a subpath import belongs to (`react-native-screens` for
@@ -42,6 +50,8 @@ export function adaptedSubpathMessage(specifier, name, importer) {
   return `${specifier}${importer ? ` (from ${importer})` : ""} is part of ${name}, which the Roku build replaces with its adapter, and the adapter covers only "${name}" itself. Import from "${name}", or give Roku its own version in a .roku.tsx file.`;
 }
 export function resolveRuntime(subpath = "") {
+  const fixture = fixtureExports["./" + subpath];
+  if (fixture) return resolve(packageRoot, fixture.default ?? fixture);
   return require.resolve(`react-native-roku${subpath ? "/" + subpath : ""}`);
 }
 export function isRuntimeSource(path) {

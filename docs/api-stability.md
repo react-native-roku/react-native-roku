@@ -28,7 +28,7 @@ the [device evidence](compatibility.md#device-evidence) says what has.
 **Stable** exports are what a normal application needs: the React Native
 subset, the bundler and Metro integration, the SDK host entry, the code that a
 generated application imports (the application launcher, the app registry, the
-host and scene types, the native system state and the image source types), the
+host and scene types, native registration, the native system state and the image source types), the
 test and preview scene graphs, and the base TypeScript configuration. Code that
 uses only stable exports keeps compiling and running across every 1.x release.
 Only a new major version removes a stable export or changes its documented
@@ -46,14 +46,11 @@ Native's behavior more closely is not a breaking change either, and the
 changelog lists it.
 
 **Experimental** exports are documented and usable, but their shape is still
-moving. They include the aliases for third-party libraries such as
-`react-native-svg` and `expo-router`, whose upstream APIs change on their own
-schedule, the video and audio surface, and the lower-level helpers for custom
-hosts and build pipelines. An experimental export can change in a minor
-release; every such change is listed in the changelog. Import an alias through
-its library name (`expo-image`, not `react-native-roku/image`) so that your
-bundler and TypeScript configuration stay the only place that decides which
-implementation is used.
+moving. They include the video and audio surface and lower-level helpers
+for custom hosts and build pipelines. An experimental export can change
+in a minor release. Every such change is listed in the changelog. Third-party
+libraries own their APIs and types. Install the Roku-enabled library and
+import it by its ordinary package name.
 
 **Internal** exports exist so that the package's own CLI, build helpers and
 generated SDK code can reach each other through normal package resolution. They
@@ -122,7 +119,7 @@ may change in a minor release, and the changelog lists every change.
 
 Published versions never change. A stable release uses its line's npm tag
 (`rn-0.86` or `rn-0.88`), and `latest` points to the recommended stable
-release. A published prerelease uses `next` and its line's tag. Anything may
+release. A published prerelease uses only `next`. Anything may
 change between prereleases of the same version. Within a line, a patch
 (0.86.0 to 0.86.1) breaks no stable export and lists any experimental change in
 the changelog; a new line (0.86.x to 0.88.0) may break a stable export only where
@@ -144,10 +141,9 @@ packed as a release, a local snapshot or a development build.
 
 The package ships its TypeScript source, which bundlers and the Roku SDK
 compile, together with declaration files generated when the package is packed
-(`dist/types`). The `types` condition of every TypeScript export and the
-adapter paths in `react-native-roku/tsconfig` point at those declarations, so
-your compiler checks only your own code, with your own flags. Keep
-`skipLibCheck` enabled.
+(`dist/types`). Public exports point to declarations through their `types`
+condition. The base configuration maps only `react-native`. Libraries own their
+declarations, including platform-specific additions. Keep `skipLibCheck` enabled.
 
 In that repository, `pnpm check:package` compiles two small consumers with `strict`,
 `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `skipLibCheck`: a
@@ -158,7 +154,7 @@ SDK code still checks their files under your flags; with
 `exactOptionalPropertyTypes`, `@roku-sdk/solid` 2.19.1 reports one error of its
 own.
 
-Because the adapter paths point at declarations, bundle frontend code with
+Because the React Native path points at declarations, bundle frontend code with
 `rokuPlugin` or `withRoku`. A bundler that applies tsconfig `paths` on its own
 would find declaration files instead of code.
 
@@ -182,42 +178,90 @@ your project does not declare its own `typescript`.
 
 ### Stable
 
-| Export            | Summary                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| `.`               | Package entry: renderer roots, input events and host error/port types.                    |
-| `./react-native`  | The React Native subset that applications import as `react-native`.                       |
-| `./build/esbuild` | `rokuPlugin`, the bundler integration for applications.                                   |
-| `./metro`         | `withRoku` and `withRokuBabelTransformer` for existing Metro configs.                     |
-| `./sdk-host`      | `createRokuHost`, the entry for SDK host code.                                            |
-| `./application`   | `mountApplication` and `mountRegisteredApplication` for launchers; generated apps use it. |
-| `./app-registry`  | Registered application lookup; generated apps use it.                                     |
-| `./host`          | React-side host port types, including the options of `createRokuHost`.                    |
-| `./scene`         | SceneGraph port types for custom hosts.                                                   |
-| `./system`        | `NativeSystemState`, the system facts store.                                              |
-| `./image`         | Image source types and the `Image` implementation behind the `expo-image` alias.          |
-| `./testing`       | `RecordingSceneGraph` for application tests without a device.                             |
-| `./testing/node`  | Node text, HTTP and image-source adapters for tests.                                      |
-| `./preview`       | `CanvasSceneGraph` for browser and Node previews.                                         |
-| `./tsconfig`      | Base TypeScript configuration that application code extends.                              |
-| `./package.json`  | Package metadata.                                                                         |
+- `.` Package entry: renderer roots, input events and the host error and port types.
+- `./react-native` The supported React Native subset that applications import as react-native. tvFocusPresentation.presence and tvFocusScrollPlan are experimental.
+- `./scene` SceneGraph port types for custom hosts; the common ones are also exported from the package entry.
+- `./testing` RecordingSceneGraph for application tests without a device.
+- `./testing/node` Node text, HTTP and image-source adapters for tests.
+- `./preview` CanvasSceneGraph for browser and Node previews.
+- `./system` NativeSystemState, the store of system facts that hosts publish.
+- `./package.json` Package metadata.
+- `./image` SceneGraph images with the deprecated 0.88 image helpers retained for compatibility.
+- `./build/esbuild` rokuPlugin, the documented bundler integration for applications.
+- `./sdk-host` createRokuHost, the documented entry for SDK host code. Its focusEngine option is experimental.
+- `./tsconfig` Base TypeScript configuration that application code extends.
+- `./host` React-side host port types for custom hosts.
+- `./app-registry` Application registration, lookup, and interactive startup dialog beacons.
+- `./native` registerNativeModule, declareNativeModuleAbsent, registerNativeComponent, provideAppManifest, runNativeSetup and RokuPlatform: how an installed library or companion supplies its own Roku native module, native view or setup by name.
+- `./application` mountApplication and mountRegisteredApplication for custom launchers.
+- `./metro` withRoku and withRokuBabelTransformer for existing Metro configurations.
+- `./motion` Frame clock, reactive values and timing shared by native controls and animation backends.
+- `./primitives` Host hooks, native styles, launch state and capability diagnostics for library implementations.
+- `./drawing` Shape encoding, dynamic drawing and atlas lookup for vector components.
 
 ### Experimental
 
-| Group               | Exports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library aliases     | `./expo-router`, `./svg`, `./reanimated`, `./worklets`, `./linear-gradient`, `./safe-area`, `./screens`, `./gesture-handler`, `./async-storage`, `./clipboard`, `./encrypted-storage`, `./secure-store`, `./permissions`, `./crypto`, `./expo-constants`, `./expo-linking`, `./expo-status-bar`, `./expo-font`, `./expo-splash-screen`, `./expo-keep-awake`, `./expo-web-browser`, `./flash-list`, `./expo-asset`, `./video`, `./sound`, `./netinfo`, `./react-native-linear-gradient`, `./masked-view`, `./fast-image`, `./device-info`, `./localize`, `./expo-device`, `./expo-application`, `./expo-localization`, `./expo`, `./expo-video`, `./webview`, `./maps`, `./google-cast`, `./youtube-iframe`, `./skia`, `./share`, `./keyboard-controller`, `./lottie`, `./pager-view`, `./slider`, `./reanimated/package.json`, `./worklets/package.json`, `./expo-modules-core`, `./expo-devtools`, `./expo-install-global`, `./expo-router-global-state`, `./get-random-values`, `./mmkv`, `./watermelon-sqlite`, `./expo-router-react-navigation`, `./expo-router-head`, `./expo-router-native-tabs`, `./expo-router-ui`, `./keyevent`, `./gesture-handler-swipeable`, `./nitro-modules`, `./svg-css` |
-| Application helpers | `./media`, `./web`, `./intl/en`, `./native`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Custom hosts        | `./services`, `./graphics`, `./vector`, `./text-raster`, `./fonts`, `./router`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Custom pipelines    | `./build`, `./build/project`, `./build/frontend`, `./build/dev`, `./build/environment`, `./build/assets`, `./build/compatibility`, `./build/device`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+- `./text-raster` Text raster port types for custom hosts.
+- `./vector` SVG atlas types for custom hosts.
+- `./graphics` Native graphics port types and surface helpers for custom hosts.
+- `./services` Device service port types for custom hosts.
+- `./media` SceneGraphAudio; documented, but the audio surface is still growing.
+- `./web` Portable web runtime installation for hosts and previews.
+- `./linear-gradient` SceneGraph gradient rendering.
+- `./crypto` Host random bytes and digest operations.
+- `./fonts` FontResources for custom preview hosts.
+- `./build` Adapter resolution and native helper preparation for custom pipelines.
+- `./build/project` Project builders and SDK entry generation documented for custom pipelines; the CLI uses the same functions.
+- `./build/dev` Development server for custom preview systems.
+- `./build/environment` Build profiles, toolchain data and doctor checks.
+- `./build/compatibility` auditCompatibility for application import review.
+- `./build/device` Node device helper for ECP requests and developer screenshots.
+- `./intl/en` English Intl data for applications that format dates and numbers.
+- `./build/frontend` Lower-level frontend and Metro refresh builders for custom pipelines.
+- `./build/assets` Image asset packaging for custom pipelines.
 
 ### Internal
 
-`./text`, `./text-raster-cache`, `./sdk`, `./sdk-text`, `./sdk-text-raster`,
-`./sdk-services`, `./sdk-web`, `./sdk-device-facts`, `./keys`, `./timers`,
-`./registry-storage`, `./interop/nativewind`, `./svg-key`, `./native/manifest`,
-`./build/nativewind`, `./build/surfaces`, `./build/resolution`
-and `./build/dev-workspace`.
+- `./text` Text layout engine; its types are also exported from the package entry.
+- `./text-raster-cache` Raster cache used by the SDK host and previews.
+- `./sdk` SDK SceneGraph port composed by createRokuHost.
+- `./sdk-text` SDK text metrics composed by createRokuHost.
+- `./sdk-text-raster` SDK text raster transport composed by createRokuHost.
+- `./timers` Native timer and animation-frame installation used by hosts.
+- `./sdk-services` SDK device services composed by createRokuHost.
+- `./keys` Remote key session used by the native root and SDK host.
+- `./sdk-web` SDK web transport composed by createRokuHost.
+- `./sdk-device-facts` SDK device facts composed by createRokuHost.
+- `./svg-key` SVG shape key shared by the runtime and the build.
+- `./registry-storage` Registry-backed storage used by the SDK host services.
+- `./build/surfaces` Surface asset generation used by the project builders.
+- `./native/manifest` Native component manifest read by the build.
+- `./build/resolution` Source variant resolution used by rokuPlugin and withRoku.
+- `./build/dev-workspace` Development workspace lifetime used by the development server.
 
-`TextMetricProvider`, `TextMetrics` and the common SceneGraph port types are
-also exported from the stable package entry, so applications do not need the
-internal text export for them.
+### Build plugins
+
+A library can expose a Node module through `react-native-roku.buildPlugin` in its
+manifest. This module runs during the build only when the application explicitly
+lists the package in `roku.config.json`. Treat this like any other trusted build
+script. Installation alone only supplies declarative bindings.
+All selected plugin paths and declared renderer peer ranges are checked before
+the first plugin loads, including plugins installed as development dependencies.
+A plugin can export a synchronous `buildWarnings({ metafile, root, fonts, bundledFontFamily })`
+hook returning an array of warning strings after bundling. For example,
+`expo-font` uses it to check literal font names.
+
+```json
+{
+  "name": "Catalog",
+  "entry": "expo-router/entry",
+  "buildPlugins": ["expo-router", "react-native-css-interop"],
+  "sharedPackages": ["@tanstack/react-query"]
+}
+```
+
+The router fork owns route discovery, entry generation and navigation imports.
+CSS Interop supplies the esbuild transform for NativeWind 4 projects. Metro uses
+the application's own Metro setup. Omit plugins you do not use. A context library
+can opt into deduplication through the app's `sharedPackages` list. Automatic
+sharing requires matching versions and no peers other than React.

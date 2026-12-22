@@ -1,12 +1,10 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, extname, resolve, sep } from "node:path";
+import { basename, dirname, extname, resolve, sep } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
 export const sourceExtensions = Object.freeze([...extensions]);
 export const rokuSourceVariants = Object.freeze([".roku", ".tv", ""]);
-const paperRippleLeaf =
-  /(?:^|\/)node_modules\/react-native-paper\/(?:src|lib\/(?:module|commonjs))\/components\/TouchableRipple\/TouchableRipple(?:\.[jt]sx?)?$/;
 const rokuNativeLeafVariants = Object.freeze([".roku", ".tv", ".native", ""]);
 const platformNames = ["roku", "tv", "native", "android", "ios", "default"];
 
@@ -82,16 +80,32 @@ function rendersDom(file) {
   return Boolean(visit(ast));
 }
 
-/** Whether `file` belongs to one of `packages` (names), judged by its nearest node_modules folder. */
+// The bundler may report the workspace source path or its installation path.
+// Stop at a nested dependency boundary so it keeps its own resolution policy.
+function providerFor(file, packages) {
+  if (!packages?.roots) return;
+  for (let dir = dirname(file); dirname(dir) !== dir; dir = dirname(dir)) {
+    if (basename(dir) === "node_modules") return;
+    const name = packages.roots.get(dir);
+    if (name) return name;
+  }
+}
+
 function ownedBy(file, packages) {
   if (!packages?.size) return false;
+  const owner = providerFor(file, packages);
+  if (owner) return packages.has(owner);
   const parts = file.split(sep);
   const index = parts.lastIndexOf("node_modules");
   if (index < 0) return false;
   const name = parts[index + 1]?.startsWith("@")
     ? `${parts[index + 1]}/${parts[index + 2]}`
     : parts[index + 1];
-  return packages.has(name);
+  if (!packages.has(name)) return false;
+  const expected = packages.manifests?.get(name);
+  if (!expected) return true;
+  const manifest = resolve(parts.slice(0, index + 1).join(sep), name, "package.json");
+  return existsSync(manifest) && realpathSync(manifest) === expected;
 }
 
 /**
@@ -101,13 +115,11 @@ function ownedBy(file, packages) {
  * `.native` file wins over the plain one, which is usually the web implementation.
  */
 export function resolveRokuSource(base, order, nativePackages) {
-  const scope = base.split(sep).includes("node_modules") ? "dependencies" : "app";
-  // Paper's plain TouchableRipple uses DOM press events; its native sibling
-  // already falls back to TouchableHighlight outside Android.
-  const defaults =
-    paperRippleLeaf.test(base.split(sep).join("/")) || ownedBy(base, nativePackages)
-      ? rokuNativeLeafVariants
-      : rokuSourceVariants;
+  const scope =
+    providerFor(base, nativePackages) || base.split(sep).includes("node_modules")
+      ? "dependencies"
+      : "app";
+  const defaults = ownedBy(base, nativePackages) ? rokuNativeLeafVariants : rokuSourceVariants;
   const selected = resolveSourceVariants(base, order?.[scope] ?? defaults);
   if (!selected || scope !== "app" || order?.app || explicitPlatform.test(selected))
     return selected;

@@ -78,7 +78,7 @@ const pkg = (name, manifest, files) => ({
   ),
 });
 
-test("workspace query hooks share the app provider across React peer variants of the same version", async () => {
+test("migration: workspace query hooks share the app provider across React peer variants of the same version", async () => {
   const name = "@tanstack/react-query";
   const main = "index.mjs";
   const query = (version) =>
@@ -127,7 +127,7 @@ test("workspace query hooks share the app provider across React peer variants of
   assert.equal(explicit.exports.current, "app");
 });
 
-test("Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
+test("migration: Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
   const name = "@tanstack/react-query";
   const query = pkg(
     name,
@@ -156,7 +156,7 @@ test("Metro resolves the app and workspace QueryClientProvider from the same mat
   );
 });
 
-test("esbuild honors Metro's require condition for a declared Query singleton", async () => {
+test("migration: esbuild honors Metro's require condition for a declared Query singleton", async () => {
   const name = "@tanstack/react-query";
   const appQuery = pkg(
     name,
@@ -940,7 +940,7 @@ test("esbuild: require() takes the require condition and import takes import", a
   assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), ["cjs", "esm"]);
 });
 
-test("both video imports select the installed fork's Roku entry in esbuild and Metro", async () => {
+test("migration: both video imports select the installed fork's Roku entry in esbuild and Metro", async () => {
   const files = pkg(
     "react-native-video-roku",
     { roku: "src/index.roku.js", main: "plain.js" },
@@ -949,6 +949,7 @@ test("both video imports select the installed fork's Roku entry in esbuild and M
       "plain.js": 'throw Error("unexpected generic entry");',
     },
   );
+  files["roku.config.json"] = '{"legacyAdapters":true}';
   const compiled = await run(
     files,
     'import a from "react-native-video"; import b from "react-native-video-roku"; export const same = a === b && b.source === "roku-video";',
@@ -967,11 +968,12 @@ test("both video imports select the installed fork's Roku entry in esbuild and M
   }
 });
 
-test("a missing fork or invalid Roku entry leaves the built-in video adapter available", () => {
+test("migration: a missing fork or invalid Roku entry leaves the built-in video adapter available", () => {
   for (const entry of [undefined, "", "../outside.js", "missing.js"]) {
-    const root = fixture(
-      entry === undefined ? {} : pkg("react-native-video-roku", { roku: entry }, {}),
-    );
+    const root = fixture({
+      "roku.config.json": '{"legacyAdapters":true}',
+      ...(entry === undefined ? {} : pkg("react-native-video-roku", { roku: entry }, {})),
+    });
     try {
       const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
       assert.match(
@@ -985,11 +987,15 @@ test("a missing fork or invalid Roku entry leaves the built-in video adapter ava
   }
 });
 
-test("Paper selects its native ripple leaf without enabling native files for other modules", async (t) => {
+test("a package selects a native leaf without enabling native files for other modules", async (t) => {
   const base = "src/components/TouchableRipple/TouchableRipple";
   const files = pkg(
     "react-native-paper",
-    { main: "./index.js", "react-native": "./index.js" },
+    {
+      main: "./index.js",
+      "react-native": "./index.js",
+      "react-native-roku": { nativeFiles: false, files: { [base]: "./" + base + ".native.js" } },
+    },
     {
       "index.js": `export { default as ripple } from "./${base}"; export { default as unrelated } from "./other";`,
       [base + ".js"]: 'export default "DOM ripple";',
@@ -998,6 +1004,10 @@ test("Paper selects its native ripple leaf without enabling native files for oth
       "other.native.js": 'export default "native sibling";',
     },
   );
+  files["package.json"] = JSON.stringify({
+    name: "app",
+    dependencies: { "react-native-paper": "*" },
+  });
   const { exports } = await run(files, 'export * from "react-native-paper";');
   assert.deepEqual({ ...exports }, { ripple: "native ripple", unrelated: "regular sibling" });
   const root = fixture(files);
@@ -1010,13 +1020,14 @@ test("Paper selects its native ripple leaf without enabling native files for oth
   );
 });
 
-test("a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
+test("migration: a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
   const parent = fixture({
     ...pkg(
       "react-native-video-roku",
       { roku: "index.roku.js" },
       { "index.roku.js": "export default 1;" },
     ),
+    "nested/roku.config.json": '{"legacyAdapters":true}',
     "nested/package.json": '{"name":"replacement"}',
   });
   t.after(() => rmSync(parent, { recursive: true, force: true }));

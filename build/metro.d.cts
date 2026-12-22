@@ -1,6 +1,9 @@
 export declare function withRoku<
   T extends { projectRoot?: string; resolver?: Record<string, unknown> },
->(config: T, options?: { root?: string }): T & { resolver: Record<string, unknown> };
+>(
+  config: T,
+  options?: { root?: string; library?: import("./project.mjs").LibraryBindings["library"] },
+): T & { resolver: Record<string, unknown> };
 
 type BabelTransformer = {
   transform: (...args: never[]) => unknown;

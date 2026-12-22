@@ -19,7 +19,7 @@ function app(files) {
 const find = (report, module, name) =>
   report.items.find((item) => item.module === module && item.name === name);
 
-test("reports named, default and namespace imports with their Roku status", () => {
+test("migration: reports named, default and namespace imports with their Roku status", () => {
   const root = app({
     "App.tsx": `import { View, ToastAndroid, UTFSequence, unstable_createVirtualCollectionView } from "react-native";
 import * as RN from "react-native";
@@ -72,7 +72,7 @@ unstable_createVirtualCollectionView({});
   }
 });
 
-test("only reports runtime APIs and external libraries, with browser cancellation as a no-op", () => {
+test("migration: only reports runtime APIs and external libraries, with browser cancellation as a no-op", () => {
   const root = app({
     "tsconfig.json": JSON.stringify({
       compilerOptions: { paths: { "@/*": ["./src/*"], "@theme": ["./src/theme.ts"] } },
@@ -183,7 +183,7 @@ export const A = (extra: object) => (
   }
 });
 
-test("follows a local barrel file one level and says what it does not follow", () => {
+test("migration: follows a local barrel file one level and says what it does not follow", () => {
   const root = app({
     "ui/index.ts": `import { View } from "react-native";
 export { View as Box };

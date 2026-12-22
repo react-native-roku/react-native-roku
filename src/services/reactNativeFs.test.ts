@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import reactNativeFsFactory from "../builtInModules/RNFSManager";
+import reactNativeFsFactory from "../../legacy/builtInModules/RNFSManager";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { NativeEventEmitter } from "../react-native/nativeModules";
 import { SdkFileTask } from "../scene/SdkFileTask";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { FileRequest } from "./deviceFiles";
 import { registerNativeModule } from "./nativeModuleRegistry";
-import type { reactNativeFsModule } from "./reactNativeFs";
+import type { reactNativeFsModule } from "../../legacy/services/reactNativeFs";
 
 // The build registers this when react-native-fs is installed.
 registerNativeModule("RNFSManager", reactNativeFsFactory);

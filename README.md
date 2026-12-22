@@ -1,10 +1,20 @@
 # react-native-roku
 
+This independent project has no affiliation with Roku, Inc., Meta Platforms, Inc.,
+or the React Foundation. See [notices](NOTICE.md).
+
 Build a TV app in React and TypeScript. Render React Native components as Roku
 SceneGraph nodes, try a screen in the browser, then sideload a ZIP on your TV.
 
 **Experimental · Roku OS 16+** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
 allows development and sideloading. Streaming Store submission is unavailable during the beta.
+
+## Library support
+
+The 0.88.3 prerelease moves third-party APIs into the libraries that implement
+them. The platform archive registers React Native and discovers Roku bindings
+from installed dependencies. See [migration](docs/library-support.md#ownership-and-migration)
+before upgrading a project that uses bundled adapters.
 
 ## Start a new Roku app
 
@@ -106,8 +116,8 @@ for the install and scripts. Yarn projects need the `node-modules` linker.
 See [installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version)
 for the Expo templates and the renderer's React selection.
 
-`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
-`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
+`add` writes `roku.config.json` for your app entry, adds missing
+`react-native-roku`, `esbuild` and `@types/react` dependencies, and sets up the Roku scripts and build output ignores. It leaves
 installation to you. `npm run roku:build` writes the channel ZIP without a
 device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
 and open the URL it prints for a browser preview that reloads as you edit.
@@ -150,18 +160,13 @@ and remains available as a rollback in 0.88. The next release removes it. Existi
 
 ## Libraries
 
-Many JavaScript-only libraries work unchanged. A library with native code calls Java
-or Kotlin on Android and Objective-C or Swift on iOS, and a Roku can run none
-of that, so it works only through an adapter: a Roku version of its JavaScript
-API built on Roku's own nodes, which the build substitutes so your imports stay
-the same. Adapters exist for React Navigation (with `react-native-screens` and
-`react-native-gesture-handler`), `react-native-video`,
-`@react-native-community/netinfo`, `react-native-linear-gradient`,
-`react-native-fast-image`, `@react-native-async-storage/async-storage`,
-`react-native-safe-area-context`, `react-native-svg`, `react-native-reanimated`,
-`react-native-device-info`, `react-native-localize`, `react-native-config` and
-several Expo modules; the [registry](compatibility/registry.json) lists each
-export. Options Roku cannot support fail with an error that says so.
+Many JavaScript-only libraries work unchanged. Libraries that need native code
+can ship their own [Roku implementation](docs/library-support.md). Generated
+apps discover declarations in the installed dependency graph. Keep the
+usual imports. A package that needs a native module must supply its Roku
+implementation or have a companion that does. See
+[library registration and migration](docs/library-support.md#ownership-and-migration)
+before upgrading an application that relied on automatic replacement.
 
 For any other native library, give Roku its own version in a `.roku.tsx` file
 next to the importing file, or point the package at a file of yours with
@@ -173,7 +178,7 @@ camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. Third-party packages supply their own Roku integrations.
 <!-- compatibility:status:end -->
 
 The [compatibility matrix](docs/compatibility.md) lists supported React Native
@@ -186,7 +191,7 @@ TV apps, all five installed, two built, and one started. Other device testing on
 a Roku Ultra 4850X with Roku OS 16 covers focus and navigation, images, settings storage,
 text, and Back and exit, including an hour-long, 14,400-input navigation soak
 with flat memory, HLS and MP4 video, a React Navigation stack, and typing
-through Roku's keyboard dialog. An adapter tour checks 26 library adapters on
+through Roku's keyboard dialog. A historical adapter tour checked 26 retired adapters on
 the device, among them AsyncStorage, secure storage, safe-area insets,
 FastImage, expo-image, FlashList, expo-font, a Reanimated animation and SVG and
 gradient drawing. Twenty-six modules have a device record from 1.0.0-rc.5,
@@ -261,6 +266,9 @@ release preparation. The package is released under the [MIT License](LICENSE).
 
 Start with the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) for the three ways to try a change (host tests, the browser preview and the device lab, all on the package's own TV reference app). See the [standalone test guide](docs/standalone-testing.md) for device setup and coverage. The [full-title Solid benchmark and measured Ultra example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md#reproduce-the-full-title-solid-scorecard) include matched inputs, per-launch tails and same-build variation.
 
+The following tables describe the source checkout, including tests for
+retired adapters. Earlier hardware results do not qualify the new packages.
+
 <!-- compatibility:start -->
 
 ## What works on a Roku
@@ -268,8 +276,8 @@ Start with the [dev loop](https://github.com/react-native-roku/react-native-roku
 Generated from [`compatibility/registry.json`](compatibility/registry.json) and the 0.88 status ledger (`compatibility/react-native/0.88/status.json`); `pnpm compat:docs` rewrites it.
 
 - **React Native** 0.88.1, with the TV additions of react-native-tvos 0.88.1-0.
-- **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.1.4, from release 0.88.1 ([device record](compatibility/device-records/0.88.1.json)). The other libraries have host tests only.
-- **Test apps:** 14 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
+- **Verified on a Roku**: no device record yet.
+- **Test apps (release 0.88.1)** 14 of 14 open-source apps passed on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
 
 **Core React Native APIs: 102 exports**
 
@@ -290,77 +298,11 @@ unclassified █░░░░░░░░░░░░░░░░░░░    1  
 
 Members (the methods and values of APIs such as `Platform` or `Animated`): 405 of 409 classified.
 
-**Libraries: 66** (26 verified on a Roku, 40 pending). Status comes from the mix of a library's APIs: _works_ when every API is supported, _works, with limits_ when they are supported, partial or no-op, _partly unavailable_ when some APIs throw.
+Third-party libraries document support in their own packages.
 
-| Library                                                   | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
-| --------------------------------------------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `react-native` (core)                                     | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
-| `@d11/react-native-fast-image`                            | 8.13.0  | partly unavailable | 1 partial, 1 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `@nozbe/watermelondb/adapters/sqlite`                     | 0.28.0  | unavailable        | 1 unsupported                                    | pending (host tests only)                                                                                                            |
-| `@react-native-async-storage/async-storage`               | 2.2.0   | works, with limits | 12 partial                                       | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `@react-native-clipboard/clipboard`                       | 1.17.1  | works, with limits | 1 supported, 1 partial                           | pending (host tests only)                                                                                                            |
-| `@react-native-community/netinfo`                         | 12.0.1  | works, with limits | 3 supported, 6 partial                           | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `@react-native-community/slider`                          | 5.2.2   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
-| `@react-native-masked-view/masked-view`                   | 0.3.2   | partly unavailable | 1 partial, 2 unsupported                         | pending (host tests only)                                                                                                            |
-| `@shopify/flash-list`                                     | 2.3.2   | partly unavailable | 1 supported, 5 partial, 8 unsupported            | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `@shopify/react-native-skia`                              | 2.14.0  | partly unavailable | 23 supported, 26 partial, 192 unsupported        | pending (host tests only)                                                                                                            |
-| `expo`                                                    | 58.1.0  | works, with limits | 28 partial                                       | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-application`                                        | 58.1.2  | partly unavailable | 1 supported, 5 partial, 8 unsupported            | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-asset`                                              | 57.0.10 | partly unavailable | 2 partial, 1 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-constants`                                          | 57.0.20 | partly unavailable | 3 partial, 1 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-crypto`                                             | 57.0.3  | partly unavailable | 8 partial, 5 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-device`                                             | 58.0.5  | partly unavailable | 1 supported, 16 partial, 9 unsupported           | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-font`                                               | 57.0.1  | works, with limits | 4 supported, 5 partial                           | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-image`                                              | 57.0.2  | partly unavailable | 3 partial, 3 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-keep-awake`                                         | 57.0.1  | works, with limits | 2 supported, 6 partial                           | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-linear-gradient`                                    | 57.0.1  | works, with limits | 1 partial                                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-linking`                                            | 57.0.5  | works, with limits | 18 partial                                       | pending (host tests only)                                                                                                            |
-| `expo-localization`                                       | 58.0.5  | works, with limits | 2 supported, 4 partial                           | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-modules-core`                                       | 58.2.0  | works, with limits | 24 partial                                       | pending (host tests only)                                                                                                            |
-| `expo-router`                                             | 57.0.12 | partly unavailable | 2 supported, 30 partial, 18 unsupported          | pending (host tests only)                                                                                                            |
-| `expo-router/build/global-state/getRouteInfoFromState`    | 57.0.12 | partly unavailable | 2 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-router/build/global-state/internalNavigationEvents` | 57.0.12 | partly unavailable | 2 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-router/head`                                        | 4.0.17  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
-| `expo-router/native-tabs`                                 | 58.0.34 | partly unavailable | 6 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-router/react-navigation`                            | 57.0.12 | partly unavailable | 29 partial, 58 unsupported                       | pending (host tests only)                                                                                                            |
-| `expo-router/ui`                                          | 57.0.12 | works, with limits | 3 supported, 14 partial                          | pending (host tests only)                                                                                                            |
-| `expo-router/unstable-native-tabs`                        | 57.0.12 | partly unavailable | 6 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-secure-store`                                       | 57.0.4  | partly unavailable | 10 partial, 4 unsupported                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-splash-screen`                                      | 57.0.6  | works, with limits | 4 partial                                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo-status-bar`                                         | 57.0.1  | partly unavailable | 1 partial, 2 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-video`                                              | 58.0.14 | partly unavailable | 7 partial, 2 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo-web-browser`                                        | 57.0.3  | partly unavailable | 4 supported, 5 partial, 1 no-op, 1 unsupported   | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `expo/devtools`                                           | 58.1.0  | partly unavailable | 7 partial, 1 unsupported                         | pending (host tests only)                                                                                                            |
-| `expo/internal/install-global`                            | 58.1.0  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
-| `lottie-react-native`                                     | 7.5.1   | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-device-info`                                | 15.0.2  | partly unavailable | 28 partial, 142 unsupported                      | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-encrypted-storage`                          | 4.0.3   | works              | 1 supported                                      | pending (host tests only)                                                                                                            |
-| `react-native-fast-image`                                 | 10.11.0 | partly unavailable | 1 partial, 1 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-gesture-handler`                            | 3.5.0   | partly unavailable | 30 partial, 35 unsupported                       | pending (host tests only)                                                                                                            |
-| `react-native-gesture-handler/ReanimatedSwipeable`        | 3.5.0   | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-gesture-handler/Swipeable`                  | 3.5.0   | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-get-random-values`                          | 2.1.0   | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-google-cast`                                | 4.9.1   | partly unavailable | 11 supported, 15 partial, 1 unsupported          | pending (host tests only)                                                                                                            |
-| `react-native-keyboard-controller`                        | 1.24.0  | partly unavailable | 3 partial, 37 unsupported                        | pending (host tests only)                                                                                                            |
-| `react-native-keyevent`                                   | 0.3.2   | works, with limits | 8 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-linear-gradient`                            | 2.8.3   | partly unavailable | 1 partial, 1 unsupported                         | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-localize`                                   | 3.8.0   | partly unavailable | 14 partial, 2 unsupported                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-maps`                                       | 1.29.11 | partly unavailable | 3 supported, 1 partial, 27 unsupported           | pending (host tests only)                                                                                                            |
-| `react-native-mmkv`                                       | 4.3.2   | works, with limits | 13 partial                                       | pending (host tests only)                                                                                                            |
-| `react-native-nitro-modules`                              | 0.37.2  | works, with limits | 4 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-pager-view`                                 | 10.0.3  | works, with limits | 2 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-permissions`                                | 5.7.0   | partly unavailable | 10 supported, 4 partial, 2 unsupported           | pending (host tests only)                                                                                                            |
-| `react-native-reanimated`                                 | 4.5.3   | partly unavailable | 148 partial, 43 unsupported                      | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-safe-area-context`                          | 5.8.1   | partly unavailable | 11 partial, 2 unsupported                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-screens`                                    | 4.30.1  | partly unavailable | 25 partial, 2 unsupported                        | pending (host tests only)                                                                                                            |
-| `react-native-share`                                      | 12.3.1  | partly unavailable | 2 supported, 1 partial, 4 unsupported            | pending (host tests only)                                                                                                            |
-| `react-native-sound`                                      | 0.13.0  | works, with limits | 1 partial                                        | pending (host tests only)                                                                                                            |
-| `react-native-svg`                                        | 15.15.5 | partly unavailable | 28 partial, 70 unsupported                       | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-svg/css`                                    | 15.16.2 | partly unavailable | 6 partial, 4 unsupported                         | pending (host tests only)                                                                                                            |
-| `react-native-video`                                      | 6.20.0  | partly unavailable | 7 supported, 2 partial, 10 unsupported           | pending (host tests only)                                                                                                            |
-| `react-native-webview`                                    | 14.0.1  | unavailable        | 2 unsupported                                    | pending (host tests only)                                                                                                            |
-| `react-native-worklets`                                   | 0.11.3  | partly unavailable | 39 partial, 9 unsupported                        | verified, [0.88.1](compatibility/device-records/0.88.1.json)                                                                         |
-| `react-native-youtube-iframe`                             | 2.4.1   | partly unavailable | 3 supported, 1 unsupported                       | pending (host tests only)                                                                                                            |
+| Library               | Version | Status             | APIs                                             | On a Roku                                                                                                                            |
+| --------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `react-native` (core) | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->

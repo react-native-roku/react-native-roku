@@ -85,5 +85,3 @@ export async function digest(
   const out = hash(algorithm, bytes);
   return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
 }
-
-export * from "../compatibility/crypto";

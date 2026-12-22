@@ -27,6 +27,7 @@ import {
   isConfigured,
   isReanimated3,
   makeMutable,
+  runOnJS,
   runOnUI,
   scrollTo,
   useAnimatedGestureHandler,
@@ -303,8 +304,9 @@ describe("hooks and helpers libraries import", () => {
     root.runSync(() => {
       offset.value = 30;
     });
-    await root.whenCommitted();
-    expect(ids()).toContain("range-3");
+    // The RN queue runs after the shared-value publication and before the React commit.
+    expect(ids()).toContain("range-0");
+    await vi.waitFor(() => expect(ids()).toContain("range-3"));
     expect(renders).toBeLessThan(12);
   });
   it("useAnimatedReaction follows a shared value that an animation drives", async () => {
@@ -489,10 +491,23 @@ describe("running work on the UI runtime", () => {
     await Promise.resolve();
     expect(log).toEqual(["sync", "xy", "z"]);
   });
-  it("scheduleOnRN calls straight away and runOnUIAsync resolves with the result", async () => {
+  it("queues RN callbacks in order including calls from an RN callback", async () => {
     const seen: number[] = [];
     scheduleOnRN((value: number) => seen.push(value), 4);
-    expect(seen).toEqual([4]);
+    const enqueue = runOnJS((value: number) => {
+      seen.push(value);
+      scheduleOnRN(() => seen.push(7));
+      return 42;
+    });
+    expect(enqueue(5)).toBeUndefined();
+    scheduleOnRN(() => seen.push(6));
+    expect(seen).toEqual([]);
+    await Promise.resolve();
+    expect(seen).toEqual([4, 5, 6]);
+    await Promise.resolve();
+    expect(seen).toEqual([4, 5, 6, 7]);
+  });
+  it("runOnUIAsync resolves with the result", async () => {
     await expect(runOnUIAsync((a: number, b: number) => a + b, 1, 2)).resolves.toBe(3);
     await expect(
       runOnUIAsync(() => {

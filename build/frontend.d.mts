@@ -12,6 +12,7 @@ export declare function buildRokuMetroModules(options: {
   perfTrace?: boolean;
   experiments?: readonly string[];
   root?: string;
+  library?: import("./project.mjs").LibraryBindings["library"];
   entry: string;
   outfile: string;
   profile?: RokuBuildProfile;

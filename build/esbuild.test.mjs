@@ -181,8 +181,9 @@ test("a default import of a Babel-compiled CommonJS library follows Metro, whate
   }
 });
 
-test("a packaged Expo Symbol renders on the first pass without running its effect", async () => {
+test("migration: a packaged Expo Symbol renders on the first pass without running its effect", async () => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-symbol-first-paint-"));
+  writeFileSync(resolve(root, "roku.config.json"), '{"legacyAdapters":true}');
   const file = resolve(root, "node_modules/expo-symbols/build/SymbolView.js");
   try {
     mkdirSync(resolve(file, ".."), { recursive: true });

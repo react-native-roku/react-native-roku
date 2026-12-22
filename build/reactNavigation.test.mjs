@@ -8,7 +8,7 @@ import { build } from "esbuild";
 import { isValidElement } from "react";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
-import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import { reactNavigationLeaf } from "../legacy/reactNavigation.mjs";
 
 function fakePackage() {
   const root = mkdtempSync(join(tmpdir(), "rnr-navigation-"));
@@ -82,7 +82,7 @@ test("leaves every other file, package and import alone", () => {
   }
 });
 
-test("the Roku bundle listens for Back and never touches the browser", async () => {
+test("migration: the Roku bundle listens for Back and never touches the browser", async () => {
   const result = await build({
     stdin: {
       contents:
@@ -153,7 +153,7 @@ test("preserves both native stack export shapes and the platform file selected b
   }
 });
 
-test("Stack 6 forwards the legacy header-height hook from its own Elements context", async (t) => {
+test("migration: Stack 6 forwards the legacy header-height hook from its own Elements context", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "roku-stack-six-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const stack = join(root, "node_modules/@react-navigation/stack");
@@ -210,7 +210,7 @@ test("Stack 6 forwards the legacy header-height hook from its own Elements conte
   assert.equal(reactNavigationLeaf("@react-navigation/stack", entry, root), null);
 });
 
-test("workspace navigation peers use the app's installation ahead of an outer project", async (t) => {
+test("migration: workspace navigation peers use the app's installation ahead of an outer project", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "rnr-navigation-workspace-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, "workspace/apps/tv");

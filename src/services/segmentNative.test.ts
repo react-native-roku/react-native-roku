@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import analyticsFactory from "../builtInModules/AnalyticsReactNative";
-import sovranFactory from "../builtInModules/Sovran";
+import analyticsFactory from "../../legacy/builtInModules/AnalyticsReactNative";
+import sovranFactory from "../../legacy/builtInModules/Sovran";
 import {
   bindNativeEnvironment,
   NativeModules as platformModules,

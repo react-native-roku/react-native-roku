@@ -1,15 +1,6 @@
 #!/usr/bin/env node
-// How much of each supported library's native side works on Roku, read from the companion
-// packages in packages/ (docs/library-support.md, "Library health").
-//
-//   node scripts/library-health.mjs            a table
-//   node scripts/library-health.mjs --json     the same facts as JSON
-//
-// For each library a companion serves, the numbers come from the companion's coverage file:
-// every native name the library asks for (methods, props, events, globals) is listed there as
-// works, partial or not-on-roku, and a test in the companion fails when the installed library
-// asks for a name the file does not list. The count of replaced files is library code that
-// does not run on Roku because the companion supplies its own file instead.
+// Read the coverage files of trusted library source trees.
+// node scripts/library-health.mjs --packages=/path/to/sources [--json]
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,7 +16,7 @@ const isTable = (value) =>
   Object.values(value).every(isEntry);
 
 /** The sections of a companion's "react-native-roku" field, as `[library, section]`. */
-function sectionsOf(field) {
+function sectionsOf(field, owner) {
   if (!field || typeof field !== "object") return [];
   if (field.libraries && typeof field.libraries === "object")
     return Object.entries(field.libraries);
@@ -33,7 +24,7 @@ function sectionsOf(field) {
     const { for: library, ...section } = field;
     return [[library, section]];
   }
-  return [];
+  return owner && Object.keys(field).length ? [[owner, field]] : [];
 }
 
 /**
@@ -76,7 +67,7 @@ export async function libraryHealth(packagesRoot) {
     const manifestPath = resolve(directory, "package.json");
     if (!existsSync(manifestPath)) continue;
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const sections = sectionsOf(manifest["react-native-roku"]);
+    const sections = sectionsOf(manifest["react-native-roku"], manifest.name);
     const served = new Set(sections.map(([library]) => library));
     // A library that needs nothing from native code has a coverage file and no section.
     const rokuDirectory = resolve(directory, "roku");
@@ -96,7 +87,7 @@ export async function libraryHealth(packagesRoot) {
         library,
         companion: manifest.name,
         version: manifest.version,
-        range: manifest.peerDependencies?.[library],
+        range: library === manifest.name ? manifest.version : manifest.peerDependencies?.[library],
         coverage: file ? await countCoverage(file) : undefined,
         modules: modules.filter(([, target]) => target !== null).map(([module]) => module),
         absent: modules.filter(([, target]) => target === null).map(([module]) => module),
@@ -144,7 +135,12 @@ export function formatHealth(rows) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "packages");
+  const directory = process.argv
+    .find((arg) => arg.startsWith("--packages="))
+    ?.slice("--packages=".length);
+  const root = directory
+    ? resolve(directory)
+    : resolve(dirname(fileURLToPath(import.meta.url)), "..", "packages");
   const rows = await libraryHealth(root);
   process.stdout.write(
     process.argv.includes("--json") ? JSON.stringify(rows, null, 2) + "\n" : formatHealth(rows),

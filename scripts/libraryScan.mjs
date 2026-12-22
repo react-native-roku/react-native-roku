@@ -211,11 +211,8 @@ const strongKinds = new Set([
 
 /**
  * What the scanned react-native-roku does with a native module or view that a library asks
- * for while it loads. Failure policy rule 1: `TurboModuleRegistry.getEnforcing` gives a warning
- * stub and `requireNativeComponent` and `codegenNativeComponent` draw their children, so those
- * calls no longer throw. The `expo-modules-core` adapter does the same for Expo's
- * `requireNativeModule` (a stub for a module react-native-roku does not answer), and a
- * `react-native-nitro-modules` adapter, when the runtime has one, for Nitro's `createHybridObject`.
+ * for while it loads. Older versions returned a generic warning stub for a
+ * missing required module. Reviewed shims alone do not count as a general fallback.
  * `read(path)` returns a file of the packed runtime as text, or null. The answer comes from the
  * runtime's own files, so an older archive without the fallbacks is still scanned as it behaves.
  */
@@ -499,7 +496,7 @@ export function classify(observation) {
     install,
     build,
     inspection,
-    importTime = [],
+    importTime: lookups = [],
     bundledPackage,
     fallbacks,
   } = observation;
@@ -592,6 +589,18 @@ export function classify(observation) {
     };
   }
   if (adapter) return { class: "builds-adapted", reasonCode: "adapter", reason: "rnr adapter" };
+  // A real factory is registered before imports. Keep unmatched names and
+  // dynamic lookups in the normal fallback analysis.
+  const registrations = Object.values(build.registrations ?? {});
+  const modules = new Set(registrations.flatMap((item) => item.modules));
+  const views = new Set(registrations.flatMap((item) => item.views));
+  const importTime = lookups.filter((item) => {
+    if (!item.name) return true;
+    if (item.kind === "getEnforcing") return !modules.has(item.name);
+    if (item.kind === "requireNativeComponent" || item.kind === "codegenNativeComponent")
+      return !views.has(item.name);
+    return true;
+  });
   const covered = stubbedKinds(fallbacks);
   const unguardedStrong = importTime.filter((item) => item.strong && !item.guarded);
   const strong = unguardedStrong.filter((item) => !covered.has(item.kind));
@@ -641,6 +650,12 @@ export function classify(observation) {
       reasonCode: "not-bundled",
       reason:
         "builds, but the bundle did not include the library (tree-shaken), so it was not exercised",
+    };
+  if (name && Object.hasOwn(build.registrations ?? {}, name))
+    return {
+      class: "builds-adapted",
+      reasonCode: "native-registration",
+      reason: "installed JavaScript with Roku native registration",
     };
   const adapters = (build.adaptersUsed ?? []).filter((name) => name !== "react-native");
   return {
@@ -1140,7 +1155,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     "| Reason | Libraries |",
     "| --- | ---: |",
     ...Object.entries(summary.reasons)
-      .filter(([code]) => !["adapter", "pure-js"].includes(code))
+      .filter(([code]) => !["adapter", "native-registration", "pure-js"].includes(code))
       .sort((a, b) => b[1] - a[1])
       .map(([code, count]) => `| \`${code}\` | ${count} |`),
     "",
@@ -1200,7 +1215,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     "- `fails-resolution` includes a library that builds but would throw as soon as it is imported,",
     "  because a top-level call needs a native module or view that this runtime does not stub",
     "  (found by parsing the bundled files). A call inside try, if or a conditional is not counted.",
-    "  A call the runtime stubs (`getEnforcing`, `requireNativeComponent`) makes the library",
+    "  An import-time call covered by a detected fallback makes the library",
     "  `builds-degraded`, and the render step confirms that it loads.",
     "- Render `ok` means the app mounted on the host runtime, committed a native node and printed no",
     "  uncaught error. It does not mean the library works: its native calls are stubs, there is no",

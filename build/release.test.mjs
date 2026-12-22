@@ -68,9 +68,14 @@ function fakePack({ root, out, env }) {
   const staging = mkdtempSync(resolve(tmpdir(), "roku-pack-"));
   try {
     const packed = JSON.parse(readFileSync(resolve(root, "package.json")));
-    const files = ["package.json", "provenance.json"];
-    for (const target of Object.values(packed.exports))
-      if (typeof target === "object") files.push(target.types.slice(2));
+    const files = ["provenance.json"];
+    const folder = resolve(staging, "package");
+    mkdirSync(resolve(folder, "compatibility"), { recursive: true });
+    const modules = { "react-native": registry.modules["react-native"] };
+    writeFileSync(resolve(folder, "compatibility/registry.json"), JSON.stringify({ modules }));
+    packed.exports = { ".": packed.exports["."] };
+    writeFileSync(resolve(folder, "package.json"), JSON.stringify(packed));
+    files.push(packed.exports["."].types.slice(2), packed.exports["."].default.slice(2));
     for (const file of files) {
       const destination = resolve(staging, "package", file);
       mkdirSync(dirname(destination), { recursive: true });
@@ -198,12 +203,29 @@ test("archive verification rejects another commit, mode, dirty tree or missing d
         resolve(staging, "package/provenance.json"),
         JSON.stringify({ ...provenance, mode: "snapshot" }),
       );
+      const intl = resolve(staging, "package/src/services/vendor/intlEnglish");
+      mkdirSync(intl, { recursive: true });
+      writeFileSync(resolve(intl, "numberFormat.js"), "// fixture");
+      for (const body of [null, "MIT License"]) {
+        if (body) writeFileSync(resolve(intl, "LICENSE.md"), body);
+        spawnSync("tar", ["-czf", forged, "-C", staging, "package"]);
+        assert.throws(() => verifyArchive(forged), /FormatJS license/);
+      }
+      writeFileSync(
+        resolve(intl, "LICENSE.md"),
+        readFileSync(new URL("../src/services/vendor/intlEnglish/LICENSE.md", import.meta.url)),
+      );
       rmSync(resolve(staging, "package/dist/types/index.d.ts"));
+      rmSync(resolve(staging, "package", manifest.exports["."].default));
+      mkdirSync(resolve(staging, "package/src/navigation"), { recursive: true });
+      writeFileSync(resolve(staging, "package/src/navigation/RouterStore.ts"), "");
       spawnSync("tar", ["-czf", forged, "-C", staging, "package"]);
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
     assert.throws(() => verifyArchive(forged, { mode: "snapshot" }), /dirty working tree/);
+    assert.throws(() => verifyArchive(forged, {}), /retired implementation/);
+    assert.throws(() => verifyArchive(forged, {}), /missing runtime/);
     assert.throws(() => verifyArchive(forged, {}), /missing declarations .\/dist\/types\/index/);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -222,7 +244,7 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.equal(releaseLine("0.86.3"), "0.86");
   assert.equal(releaseLine("1.0.0-rc.5"), null);
   assert.equal(releaseLine("0.860.1"), "0.860");
-  assert.deepEqual(releaseDistTags("0.86.0-rc.1", policy), ["next", "rn-0.86"]);
+  assert.deepEqual(releaseDistTags("0.86.0-rc.1", policy), ["next"]);
   assert.deepEqual(releaseDistTags("0.86.0", { ...policy, distTag: "rn-0.86" }), ["rn-0.86"]);
   assert.deepEqual(releaseDistTags("0.88.0", { ...policy, distTag: "rn-0.88" }), ["rn-0.88"]);
   assert.deepEqual(releaseDistTags("0.86.0", { ...policy, distTag: "latest" }), [
@@ -234,7 +256,7 @@ test("a version of a React Native line also belongs under the line's tag", () =>
   assert.match(releaseDistTags("0.88.1", { ...policy, distTag: "latest" })[1], /^rn-/);
   assert.deepEqual(
     releaseDistTags(manifest.version, policy),
-    manifest.version.includes("-") ? ["next", "rn-0.88"] : ["rn-0.88"],
+    manifest.version.includes("-") ? ["next"] : ["rn-0.88"],
   );
   assert.equal(manifest.publishConfig.tag, releaseDistTags(manifest.version, policy)[0]);
 });
@@ -256,7 +278,7 @@ test("release readiness blocks unlicensed, untagged, dirty and mislabelled packa
     assert.equal(untagged.publishPerformed, false);
     assert.equal(untagged.sourceCommit, head);
     assert.equal(untagged.distTag, releaseDistTag(version, policy));
-    assert.deepEqual(untagged.additionalDistTags, [`rn-${reviewedLine}`]);
+    assert.deepEqual(untagged.additionalDistTags, []);
     assert.deepEqual(untagged.blockers, [`Release must use tag ${tag} at the source commit`]);
     git(root, "tag", tag);
     assert.equal(ready().ready, true);

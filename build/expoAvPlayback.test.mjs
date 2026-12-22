@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs";
+import { expoAvPlaybackFile, prepareExpoAvPlayback } from "../legacy/expoAvPlayback.mjs";
 
 for (const [name, leaf] of [
   ["Sound", "Audio/Sound.js"],

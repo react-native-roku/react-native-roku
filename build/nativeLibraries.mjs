@@ -1,10 +1,8 @@
+import { registry } from "./registry.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
-import { adapterModules } from "./index.mjs";
 
-const nativeLibrarySupport =
-  JSON.parse(readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"))
-    .nativeLibrarySupport ?? {};
+const nativeLibrarySupport = registry.nativeLibrarySupport ?? {};
 
 /** What to use on Roku instead of a native library that has no Roku code. */
 export const nativeLibraryAlternatives = Object.freeze({
@@ -67,13 +65,7 @@ export function findNativeLibraries(metafile, root, supplied = new Set()) {
   const libraries = new Map();
   for (const path of bundled) {
     const owner = packageOf(resolve(root, path));
-    if (
-      !owner ||
-      ignored.has(owner.name) ||
-      adapterModules[owner.name] ||
-      supplied.has(owner.name) ||
-      libraries.has(owner.name)
-    )
+    if (!owner || ignored.has(owner.name) || supplied.has(owner.name) || libraries.has(owner.name))
       continue;
     if (hasNativeCode(owner.root))
       libraries.set(owner.name, { name: owner.name, root: owner.root });

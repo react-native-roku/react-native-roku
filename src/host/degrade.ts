@@ -20,6 +20,12 @@ export class StrictFallbackError extends RokuHostError {}
  * fallbacks that share a code (for example one per unsupported value).
  */
 export function degraded(code: string, did: string, kind: string = code): void {
+  enforceStrictFallback(code);
+  warnOnce(kind, code, did);
+}
+
+/** Check before any warning suppression so repeated reads also fail in strict mode. */
+export function enforceStrictFallback(code: string): void {
   if (
     typeof __RNR_STRICT_FALLBACK_CODES__ !== "undefined" &&
     __RNR_STRICT_FALLBACK_CODES__ &&
@@ -29,7 +35,6 @@ export function degraded(code: string, did: string, kind: string = code): void {
       code,
       "This channel requires strict handling for this compatibility fallback.",
     );
-  warnOnce(kind, code, did);
 }
 
 /** One development warning per `key`, silent in production. `degraded` with the arguments in the other order. */

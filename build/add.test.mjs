@@ -71,6 +71,7 @@ test("add configures a React Native CLI app's AppRegistry entry and keeps existi
   }
   // Existing values are never replaced.
   assert.equal(manifest.devDependencies.esbuild, "0.27.0");
+  assert.equal(manifest.devDependencies["@types/react"], "19.3.3");
   assert.equal(manifest.scripts["roku:dev"], "custom");
   assert.equal(manifest.scripts["roku:run"], "react-native-roku run");
   assert.equal(result.manager, "npm");
@@ -135,15 +136,26 @@ test("add builds an Expo root component, or a lone App component, in component m
   });
 });
 
-test("add keeps the stock Expo Router entry and allows an explicit component", (t) => {
+test("add checks the installed Expo Router plugin and allows an explicit component", (t) => {
   const root = app({
     "package.json": { name: "expo-template-default", main: "expo-router/entry" },
     "app.json": { expo: { name: "HelloWorld" } },
     "src/app/index.tsx": "export default () => null;",
   });
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => planRokuAddition(root), /Roku-enabled/);
+  const dir = resolve(root, "node_modules/expo-router");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(resolve(dir, "package.json"), "{}");
+  assert.throws(() => planRokuAddition(root), /Roku-enabled/);
+  writeFileSync(
+    resolve(dir, "package.json"),
+    JSON.stringify({ "react-native-roku": { buildPlugin: "./routes.mjs" } }),
+  );
+  writeFileSync(resolve(dir, "routes.mjs"), "throw Error('planning must not run this file')");
   const { fonts, ...config } = planRokuAddition(root).config;
   assert.deepEqual(config, {
+    buildPlugins: ["expo-router"],
     name: "HelloWorld",
     entry: "expo-router/entry",
     colorDefaults: "light",
@@ -274,4 +286,25 @@ test("add reads only allowBuilds entries, keeps a YAML document marker, and resp
   const npmApp = addRokuToProject(join(npmMonorepo, "apps/tv"), { packageSpecifier: "x" });
   assert.equal(npmApp.manager, "npm");
   assert.equal(existsSync(join(npmMonorepo, "apps/tv/pnpm-workspace.yaml")), false);
+});
+
+test("add scopes SDK fixes and leaves existing dependency policies alone", (t) => {
+  const create = (files) => {
+    const root = app({ ...reactNativeTemplate, ...files });
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    return root;
+  };
+  const npm = create({});
+  addRokuToProject(npm);
+  const manifest = (root) => JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(manifest(npm).overrides["@roku-sdk/dev-tools"].parse5, "8.1.1");
+  const pnpm = create({ "package.json": { name: "test", packageManager: "pnpm@11.23.0" } });
+  addRokuToProject(pnpm);
+  const yaml = readFileSync(join(pnpm, "pnpm-workspace.yaml"), "utf8");
+  assert.match(yaml, /babel-plugin-jsx-dom-expressions>parse5": 8\.1\.1/);
+  assert.match(yaml, /nodeLinker: hoisted/);
+  const overrides = { something: "1.0.0" };
+  const custom = create({ "package.json": { name: "test", overrides } });
+  assert.match(addRokuToProject(custom).notes.join(" "), /audit the installed lockfile/);
+  assert.deepEqual(manifest(custom).overrides, overrides);
 });

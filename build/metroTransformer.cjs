@@ -1,19 +1,12 @@
 const { prepareLibraryGenerators, typeScriptSource } = require("./libraryGenerators.cjs");
+const { legacyAdaptersEnabled } = require("./libraryNativeModules.mjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { resolve, sep } = require("node:path");
-const { packageRoot, resolveRuntime } = require("./index.mjs");
+const { packageRoot } = require("./index.mjs");
 const { transformerInputs } = require("./transformerInputs.mjs");
 const { prepareIntlDataModules } = require("./intl.mjs");
-const {
-  prepareNativewindInterop,
-  prepareNativewindPreferences,
-  prepareNativewindInputState,
-} = require("./nativewind.mjs");
-const { firebaseNativeModuleWeb, prepareFirebaseNativeModules } = require("./firebase.mjs");
-const { expoAvPlaybackFile, prepareExpoAvPlayback } = require("./expoAvPlayback.mjs");
-const { expoSymbolViewFile, prepareExpoSymbolView } = require("./expoSymbolFonts.mjs");
 const { prepareReactEntry } = require("./reactProfile.cjs");
 const { createRokuImageAssets } = require("./assets.cjs");
 const { useLightTextDefaults } = require("./textColorDefaults.mjs");
@@ -45,6 +38,8 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     lightTextDefaults,
   } = {},
 ) {
+  const legacyAdapters = legacyAdaptersEnabled(root);
+  const hooks = legacyAdapters && require("./projectPlugins.mjs").fixtureHooks();
   const brand = Symbol.for("react-native-roku.metro-transformer");
   const inherited = upstream?.[brand];
   if (inherited) {
@@ -79,23 +74,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       }
       if (/@formatjs[/\\]intl-collator[/\\](?:index|polyfill(?:-force)?)\.js$/.test(path))
         src = prepareIntlDataModules(path, generatedDirectory, { source: src }).contents;
-      else if (/react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]api\.js$/.test(path))
-        src = prepareNativewindInterop(src, resolveRuntime("interop/nativewind"));
-      else if (
-        /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]native-interop\.js$/.test(
-          path,
-        )
-      )
-        src = prepareNativewindInputState(src);
-      else if (expoAvPlaybackFile.test(path)) src = prepareExpoAvPlayback(src, path);
-      else if (expoSymbolViewFile.test(path)) src = prepareExpoSymbolView(src);
-      else if (firebaseNativeModuleWeb.test(path)) src = prepareFirebaseNativeModules(src);
-      else if (
-        /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]appearance-observables\.js$/.test(
-          path,
-        )
-      )
-        src = prepareNativewindPreferences(src);
+      else if (hooks) src = hooks.transform(path, src);
       if (typeScriptSource.test(path) || path.includes(sep + "node_modules" + sep))
         src = prepareLibraryGenerators(path, src) ?? src;
       src = inlineExpoOs(src);
@@ -125,6 +104,7 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     },
     getCacheKey(...args) {
       const hash = createHash("sha256");
+      hash.update(String(legacyAdapters));
       hash.update(upstream.getCacheKey?.apply(upstream, args) ?? "");
       hash.update(JSON.stringify(transformerInputs()));
       hash.update(process.versions.node);

@@ -31,7 +31,7 @@ import {
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { validateDotenvImports } from "./envConfig.mjs";
-import { expoAppConfig, expoConfigFiles } from "./expoConstants.mjs";
+import { expoAppConfig, expoConfigFiles } from "./appManifest.mjs";
 import {
   explainNativeBuildFailure,
   findNativeLibraries,
@@ -61,13 +61,8 @@ import {
 } from "./libraryNativeModules.mjs";
 import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
-import {
-  findRoutesDirectory,
-  routerAppSource,
-  routerEntry,
-  routerNavigationSource,
-} from "./expoRoutes.mjs";
-import { fontRequestWarnings } from "./fontRequests.mjs";
+import { projectPlugins } from "./projectPlugins.mjs";
+
 import { isRokuDeviceHost } from "./device.mjs";
 import { absentApplicationGlobals } from "./applicationGlobals.mjs";
 import { previewGlobalsPlugin } from "./previewGlobals.mjs";
@@ -80,7 +75,7 @@ import {
   prepareFontFamilies,
 } from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
-import { nativewindProjectPlugin } from "./nativewind.mjs";
+
 import { buildSurfaceAssets } from "./surfaces.mjs";
 import sdkToolchain from "./toolchain.cjs";
 import { createHash } from "node:crypto";
@@ -99,6 +94,7 @@ const optionalStrictFallbacks = new Set([
   "C03_GAP",
   "C04_RASTER_SIZE",
   "C05_LIST_VIEWABILITY_PAIRS",
+  "C03_NATIVE_COMPONENT",
   "C21_MMKV_ENCRYPTION",
 ]);
 
@@ -164,6 +160,9 @@ export const rokuConfigKeys = Object.freeze([
   "name",
   "displayName",
   "entry",
+  "buildPlugins",
+  "trustedLibraries",
+  "sharedPackages",
   "entryMode",
   "bundler",
   "inlineRequires",
@@ -197,6 +196,7 @@ export const rokuConfigKeys = Object.freeze([
   "platformFallback",
   "platformFileOrder",
   "keepAdapters",
+  "legacyAdapters",
   "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
@@ -322,7 +322,7 @@ function rokuManifestEntries(config) {
     ui_resolutions: config.nativeUiResolution === false ? "fhd" : "hd,fhd",
     rsg_version: "2.0",
     run_as_process: 1,
-    ...((config.inputLaunch ?? config.entry === routerEntry) ? { supports_input_launch: 1 } : {}),
+    ...((config.inputLaunch ?? Boolean(config.routes)) ? { supports_input_launch: 1 } : {}),
     // Off unless asked for: Home during the first seconds of a launch suspends a channel
     // that has not finished loading, and Roku OS 16 then never finishes resuming it.
     ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),
@@ -342,7 +342,7 @@ function rokuSdkAppConfiguration(config) {
     },
   };
 }
-export function readRokuConfig(root = process.cwd()) {
+function readProjectData(root = process.cwd()) {
   const path = resolve(root, "roku.config.json");
   if (!existsSync(path))
     throw new RokuUserError(
@@ -356,6 +356,29 @@ export function readRokuConfig(root = process.cwd()) {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new RokuUserError(`${path} must contain a JSON object.`);
+  if (value.device !== undefined) {
+    if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
+      throw new RokuUserError(
+        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
+      );
+    if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
+      throw new RokuUserError(
+        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
+      );
+  }
+  return { path, value };
+}
+
+export function readInstallerConfig(root) {
+  const { value, path } = readProjectData(root);
+  const displayName = value.displayName ?? value.name;
+  if (typeof displayName !== "string" || !displayName.trim() || /[\r\n]/.test(displayName))
+    throw new RokuUserError(path + ": expected a single-line channel title");
+  return { displayName, device: value.device };
+}
+
+export function readRokuConfig(root = process.cwd()) {
+  const { path, value } = readProjectData(root);
   validateDotenvImports(value.dotenvImports);
   const environment = environmentPerformanceOptions();
   const configuredEngine = resolveEngine(value.engine);
@@ -438,28 +461,36 @@ export function readRokuConfig(root = process.cwd()) {
   readPlatformFallback(value.platformFallback, path);
   readPlatformFileOrder(value.platformFileOrder, path);
   readKeptAdapters(value.keepAdapters, path);
+  if (value.legacyAdapters !== undefined && typeof value.legacyAdapters !== "boolean")
+    throw new RokuUserError(`${path}: "legacyAdapters" must be true or false.`);
   if (value.routes !== undefined && (typeof value.routes !== "string" || !value.routes.trim()))
     throw new RokuUserError(
-      `${path}: "routes" must be the folder of your Expo Router routes, for example "src/app"; got ${show(value.routes)}.`,
+      `${path}: "routes" must be the folder of your routes, for example "src/app"; got ${show(value.routes)}.`,
     );
-  // An Expo Router app has no root component file: its routes folder is the app. That
-  // is the case when "entry" is "expo-router/entry", and when no "entry" is given, there
-  // is no src/App.tsx and an `app` or `src/app` folder exists.
-  const routesDirectory = findRoutesDirectory(root, value.routes);
+  const { provider } = projectPlugins(root, value);
+  if (
+    !provider &&
+    (value.entry === "expo-router/entry" ||
+      (!value.entry &&
+        !existsSync(resolve(root, "src/App.tsx")) &&
+        (existsSync(resolve(root, "app")) || existsSync(resolve(root, "src/app")))))
+  )
+    throw new RokuUserError(
+      'For file-based routing, install an Expo Router version with Roku support and add "buildPlugins": ["expo-router"] to roku.config.json, or set "entry" to a component file.',
+    );
+  const routesDirectory = provider?.findRoutesDirectory?.(root, value.routes);
   const routed =
-    value.entry === routerEntry ||
-    (value.entry === undefined &&
-      (value.routes !== undefined ||
-        (!existsSync(resolve(root, "src/App.tsx")) && routesDirectory !== null)));
+    provider &&
+    (value.entry === provider.entry ||
+      value.routes !== undefined ||
+      (!existsSync(resolve(root, "src/App.tsx")) && routesDirectory));
+  if (value.routes && !provider)
+    throw new RokuUserError("Configure a buildPlugins entry provider for routes.");
   if (routed && !routesDirectory)
     throw new RokuUserError(
-      `${path}: the Expo Router entry needs a routes folder, but ${
-        value.routes === undefined
-          ? `neither ${resolve(root, "app")} nor ${resolve(root, "src/app")} exists`
-          : `${resolve(root, value.routes)} is missing`
-      }. Create the folder or set "routes" to it.`,
+      `${path}: the ${provider.entryLabel ?? provider.entry} entry needs a routes folder, but ${value.routes === undefined ? `neither ${resolve(root, "app")} nor ${resolve(root, "src/app")} exists` : `${resolve(root, value.routes)} is missing`}. Create the folder or set "routes" to it.`,
     );
-  const entry = routed ? routerEntry : (value.entry ?? "src/App.tsx");
+  const entry = routed ? provider.entry : (value.entry ?? "src/App.tsx");
   if (!routed && (typeof entry !== "string" || !existsSync(resolve(root, entry))))
     throw new RokuUserError(
       `${path}: "entry" points to ${show(entry)}, but ${
@@ -510,16 +541,6 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "background" must be a six-digit hex color such as "#101014"; got ${show(background)}.`,
     );
-  if (value.device !== undefined) {
-    if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
-      throw new RokuUserError(
-        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
-      );
-    if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
-      throw new RokuUserError(
-        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
-      );
-  }
   return {
     ...value,
     ...options,
@@ -703,6 +724,27 @@ function refuseProductionTestStore(...directories) {
     );
 }
 
+/** Use the same plan in both resolvers and run these lines before loading a custom app. */
+export function prepareLibraryBindings(root, additionalDependencies = []) {
+  const library = libraryNativeModules(root, additionalDependencies);
+  return {
+    library,
+    code: libraryRegistrationLines(root, library).join("\n"),
+    warnings: library.warnings,
+  };
+}
+
+function libraryRegistrationLines(root, library) {
+  return [
+    ...nativeModuleRegistrations(library.modules),
+    ...nativeComponentRegistrations(library.components),
+    ...nativeSetupRegistrations(
+      library.setups,
+      library.wantsAppManifest ? (expoAppConfig(root) ?? null) : undefined,
+    ),
+  ];
+}
+
 export async function prepareRokuProject(
   root = process.cwd(),
   { outputDirectory, frontend = true, profile = "production", refresh, preview = false } = {},
@@ -769,17 +811,24 @@ export async function prepareRokuProject(
   };
   writeFontAssets();
   const key = JSON.stringify(config.name);
+  const library = libraryNativeModules(root);
   let entryFile = resolve(root, config.entry),
     routerNavigation;
-  if (config.entry === routerEntry) {
-    // The app's routes become a context that Expo Router's own entry would have got from
-    // require.context, which neither bundler provides on a Roku.
-    entryFile = resolve(generated, "expo-router-app.js");
-    write(entryFile, routerAppSource(config.routes));
-    // Route files import useIsFocused, useNavigation and the other hooks from React
-    // Navigation; in a router app those answer from the router.
-    routerNavigation = resolve(generated, "react-navigation-router.js");
-    write(routerNavigation, routerNavigationSource(root));
+  const { plugins } = projectPlugins(root);
+  if (config.routes) {
+    const provider = plugins.find((p) => p.entry === config.entry);
+    const result = provider.prepareEntry({
+      root,
+      routes: config.routes,
+      entries: library.entries,
+      library,
+    });
+    entryFile = resolve(generated, "generated-app.js");
+    write(entryFile, result.source);
+    if (result.facade) {
+      routerNavigation = resolve(generated, provider.facadeFile ?? "entry-facade.js");
+      write(routerNavigation, result.facade);
+    }
   }
   const entry = JSON.stringify(entryFile);
   if (refresh && (config.bundler !== "metro" || !compilation.development))
@@ -799,17 +848,11 @@ export async function prepareRokuProject(
       ? []
       : [`      AppRegistry.registerComponent(${key}, () => entry.default);`];
   // Native modules and views that installed libraries supply, registered before the app's entry loads.
-  const library = libraryNativeModules(root);
   const contents = [
     'import { AppRegistry } from "react-native-roku/app-registry";',
     'import { mountRegisteredApplication } from "react-native-roku/application";',
     'import type { RokuHostContext } from "react-native-roku/host";',
-    ...nativeModuleRegistrations([...library.modules, ...library.builtIns]),
-    ...nativeComponentRegistrations(library.components),
-    ...nativeSetupRegistrations(
-      library.setups,
-      library.wantsAppManifest ? (expoAppConfig(root) ?? null) : undefined,
-    ),
+    ...libraryRegistrationLines(root, library),
     "",
     "export function mountApplication(context: RokuHostContext) {",
     "  return mountRegisteredApplication(context, {",
@@ -834,6 +877,7 @@ export async function prepareRokuProject(
     if (config.bundler === "metro") {
       const result = await buildRokuMetroModules({
         root,
+        library,
         entry: entryPath,
         engine,
         perfTrace: config.perfTrace,
@@ -853,7 +897,6 @@ export async function prepareRokuProject(
       if (!result.inlineRequires) frontendWarnings.push(inlineRequiresWarning);
       write(resolve(generated, "frontend.metro.json"), JSON.stringify(result, null, 2));
     } else {
-      const nativewind = nativewindProjectPlugin(root);
       const esbuildOptions = {
         absWorkingDir: root,
         entryPoints: [entryPath],
@@ -878,12 +921,13 @@ export async function prepareRokuProject(
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
           svgComponentsPlugin(root, compilation.development),
           images.esbuildPlugin(),
-          ...(nativewind ? [nativewind] : []),
+          ...plugins.map((plugin) => plugin.esbuildPlugin?.(root)).filter(Boolean),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),
           rokuPlugin({
             root,
+            library,
             generatedDirectory: generated,
             routerNavigation,
             expandAppContexts: !config.reactCompiler,
@@ -1063,7 +1107,16 @@ export async function prepareRokuProject(
       ...libraryFilesMessages(library.overlays),
       ...[keptAdaptersMessage(library.kept)].filter(Boolean),
       ...library.warnings,
-      ...fontRequestWarnings(imageMetafile, root, preparedFonts),
+      ...library.access.map((record) => "Roku library access " + JSON.stringify(record)),
+      ...plugins.flatMap(
+        (plugin) =>
+          plugin.buildWarnings?.({
+            metafile: imageMetafile,
+            root,
+            fonts: preparedFonts,
+            bundledFontFamily,
+          }) ?? [],
+      ),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),
   };
@@ -1146,6 +1199,10 @@ export async function buildRokuProject(
       resolve(packageRoot, "build/fonts/SourceCodePro-OFL.txt"),
       resolve(bundle, "SourceCodePro-OFL.txt"),
     );
+  copyFileSync(
+    resolve(packageRoot, "build/THIRD-PARTY-NOTICES.txt"),
+    resolve(bundle, "THIRD-PARTY-NOTICES.txt"),
+  );
   mkdirSync(dirname(zip), { recursive: true });
   rmSync(zip, { force: true });
   // Keep the SDK's diagnostics in the local bundle for stack traces and inspection.

@@ -6,11 +6,12 @@ import { registerNativeModule } from "./nativeModuleRegistry";
 import { RegistryStorage, type RegistryPort, type RegistrySectionPort } from "./RegistryStorage";
 import * as builtIn from "./secureStore";
 import { decodeUtf8, encodeUtf8, fromHex, toHex } from "./utf8";
-// The Expo companion's Roku module for expo-secure-store, as the generated entry registers it.
-import createExpoSecureStore from "../../packages/expo/roku/expo-secure-store/ExpoSecureStore";
+import type { RokuPlatform } from "./nativeModuleRegistry";
 
-// An app that moves expo-secure-store between the built-in adapter and the Expo companion,
-// either way, must keep every stored value: the two write the same registry section and keys.
+// Keep the registry layout readable to libraries using the public storage API.
+function createStore(platform: RokuPlatform) {
+  return platform.storage("secure");
+}
 
 class Registry implements RegistryPort {
   values = new Map<string, string>();
@@ -32,7 +33,7 @@ const codec = {
   decode: async (value: string) => decodeUtf8(fromHex(value.slice(15))),
 };
 
-type CompanionStore = ReturnType<typeof createExpoSecureStore>;
+type CompanionStore = ReturnType<typeof createStore>;
 
 it("a value the built-in adapter stored is read by the companion, and the reverse", async () => {
   const registry = new Registry();
@@ -45,27 +46,27 @@ it("a value the built-in adapter stored is read by the companion, and the revers
       randomBytes: (size) => new Uint8Array(size),
     },
   });
-  registerNativeModule("ExpoSecureStore", createExpoSecureStore);
-  const companion = TurboModuleRegistry.getEnforcing("ExpoSecureStore") as CompanionStore;
+  registerNativeModule("ExternalStore", createStore);
+  const companion = TurboModuleRegistry.getEnforcing("ExternalStore") as CompanionStore;
   try {
     // Written by the adapter, read and removed by the companion.
     await builtIn.setItemAsync("session", "token-1 ✓");
-    expect(await companion.getValueWithKeyAsync("session")).toBe("token-1 ✓");
-    await companion.deleteValueWithKeyAsync("session");
+    expect(await companion.read("session")).toBe("token-1 ✓");
+    await companion.write("session", null);
     expect(await builtIn.getItemAsync("session")).toBeNull();
 
-    // Written by the companion (the library calls it value first), read and removed by the adapter.
-    expect(await companion.setValueWithKeyAsync("token-2", "session")).toBe(true);
+    // Written by the companion, read and removed by the adapter.
+    await companion.write("session", "token-2");
     expect(await builtIn.getItemAsync("session")).toBe("token-2");
     await builtIn.deleteItemAsync("session");
-    expect(await companion.getValueWithKeyAsync("session")).toBeNull();
+    expect(await companion.read("session")).toBeNull();
 
     // An overwrite by either is what the other reads next.
     await builtIn.setItemAsync("server", "a");
-    await companion.setValueWithKeyAsync("b", "server");
+    await companion.write("server", "b");
     expect(await builtIn.getItemAsync("server")).toBe("b");
     await builtIn.setItemAsync("server", "c");
-    expect(await companion.getValueWithKeyAsync("server")).toBe("c");
+    expect(await companion.read("server")).toBe("c");
 
     // Both used one entry per key: after the deletes only "server" is stored.
     expect([...registry.values.keys()]).toEqual([expect.stringContaining("server")]);

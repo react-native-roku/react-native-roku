@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { Svg, Rect } from "react-native-svg";
+
 export function App() {
   const [count, setCount] = useState(0);
   return (
@@ -13,9 +13,7 @@ export function App() {
       >
         <Text>Count {count}</Text>
       </Pressable>
-      <Svg width={24} height={24} viewBox="0 0 24 24">
-        <Rect width={24} height={24} fill="#00ff00" />
-      </Svg>
+      <View style={{ width: 24, height: 24, backgroundColor: "#00ff00" }} />
     </View>
   );
 }

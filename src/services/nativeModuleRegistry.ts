@@ -264,3 +264,9 @@ export function registerNativeComponent(name: string, factory: RokuNativeCompone
     return component;
   };
 }
+
+// Platform primitives used by independently installed animation backends.
+export { observeScrollOffset } from "../react-native/scrollView";
+export { styleComponent } from "../react-native/styleInterop";
+export { rokuColor } from "../react-native/styleSheet";
+export { degraded, warnOnce } from "../host/degrade";

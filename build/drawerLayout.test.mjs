@@ -6,7 +6,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
-import { reactNavigationLeaf } from "./reactNavigation.mjs";
+import { reactNavigationLeaf } from "../legacy/reactNavigation.mjs";
 
 // The platform files of react-native-drawer-layout, as the package lays them out: a web
 // `Drawer` that calls `addEventListener` on a view (it throws on a Roku view), a
@@ -65,6 +65,7 @@ function fixture() {
   const parent = resolve(packageRoot, ".local");
   mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(resolve(parent, "drawer-layout-"));
+  writeFileSync(resolve(root, "roku.config.json"), '{"legacyAdapters":true}');
   const write = (path, text) => {
     mkdirSync(resolve(root, path, ".."), { recursive: true });
     writeFileSync(resolve(root, path), text);
@@ -132,7 +133,7 @@ test("@react-navigation/drawer closes with Back through its .native cancel liste
   }
 });
 
-test("a drawer from react-native-drawer-layout renders on the host runtime and does not use the web files", async () => {
+test("migration: a drawer from react-native-drawer-layout renders on the host runtime and does not use the web files", async () => {
   const { root } = fixture();
   try {
     writeFileSync(

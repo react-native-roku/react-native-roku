@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Pin the adapter preview to 0.88.4-rc.0. The separate 0.88.3 security patch
+  retains the bundled adapters.
+
+- Reject conflicting package copies and validate selected build plugins before
+  loading them. Respect platform file preferences in linked workspaces.
+- Move font diagnostics to the optional Expo Font plugin. Use package overlays
+  for individual native files and named public `@env` imports for build values.
+
+- **Migration required.** The platform archive ships React Native and public
+  host primitives. Replace third-party adapters with packages that declare
+  their own Roku support. Roll back by restoring the previous lockfile and
+  renderer. See [the migration guide](docs/library-support.md#ownership-and-migration).
+
+- Let libraries supply their own Roku entry, native modules and views in both bundlers.
+  Custom launchers can share the generated app's registration code.
+  The private integration prototypes now live outside the renderer.
+- Resolve icons with both a full-size fallback and an explicit `@1x` file
+  consistently across Metro and esbuild, including React Navigation icons.
+- Queue `scheduleOnRN` and `runOnJS` callbacks. Code that relied on synchronous
+  completion must wait for the callback.
+- Stabilize [native registration for library authors](docs/library-support.md).
+  Companion manifests and file overlays remain experimental.
+
 ## [0.88.2] - 2026-12-20
 
 - Authenticate with the developer installer before uploading the ZIP. This

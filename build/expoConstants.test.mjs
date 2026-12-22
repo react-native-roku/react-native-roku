@@ -8,8 +8,9 @@ import { build } from "esbuild";
 import { rokuPlugin } from "./esbuild.mjs";
 import { withRoku } from "./metro.cjs";
 
-test("Expo Constants loads the same public app config in both Roku bundlers", async (t) => {
+test("migration: Expo Constants loads the same public app config in both Roku bundlers", async (t) => {
   const root = mkdtempSync(resolve(tmpdir(), "roku-expo-constants-"));
+  writeFileSync(resolve(root, "roku.config.json"), '{"legacyAdapters":true}');
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const write = (file, value) => {
     const path = resolve(root, file);
@@ -67,4 +68,37 @@ test("Expo Constants loads the same public app config in both Roku bundlers", as
     "roku",
   );
   await check(filePath);
+});
+
+test("static Expo config excludes private fields before code generation", async (t) => {
+  const { expoAppConfig } = await import("./appManifest.mjs");
+  const root = mkdtempSync(resolve(tmpdir(), "roku-public-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const secret = "private-marker";
+  writeFileSync(
+    resolve(root, "app.json"),
+    JSON.stringify({
+      expo: {
+        name: "App",
+        extra: { public: true },
+        _internal: secret,
+        mods: secret,
+        hooks: secret,
+        ios: { config: secret, bundleIdentifier: "id" },
+        android: { config: secret },
+        updates: {
+          url: "https://example.org",
+          codeSigningCertificate: secret,
+          codeSigningMetadata: secret,
+        },
+      },
+    }),
+  );
+  assert.deepEqual(expoAppConfig(root), {
+    name: "App",
+    extra: { public: true },
+    ios: { bundleIdentifier: "id" },
+    android: {},
+    updates: { url: "https://example.org" },
+  });
 });

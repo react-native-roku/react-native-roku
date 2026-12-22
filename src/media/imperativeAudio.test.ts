@@ -1,6 +1,6 @@
 import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import trackPlayerFactory from "../builtInModules/TrackPlayerModule";
+import trackPlayerFactory from "../../legacy/builtInModules/TrackPlayerModule";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { NativeModules, nativeAudioResources } from "../react-native/environment";
 import { DeviceEventEmitter, NativeEventEmitter } from "../react-native/nativeModules";
@@ -8,7 +8,7 @@ import { View } from "../react-native/primitives";
 import { requireModule } from "../services/expoNativeModules";
 import { registerNativeModule } from "../services/nativeModuleRegistry";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import type { getTrackPlayerModule } from "./trackPlayerModule";
+import type { getTrackPlayerModule } from "../../legacy/media/trackPlayerModule";
 import type { AudioObservation } from "./audioSession";
 import { AudioResources, audioSource } from "./imperativeAudio";
 import { developmentWarnings } from "../host/degrade.fixture";

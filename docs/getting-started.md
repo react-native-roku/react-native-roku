@@ -132,7 +132,7 @@ Optional `version` (for example `"1.2.3"`) becomes the manifest's
 `major_version`, `minor_version` and `build_version`; without it the numeric
 part of the app's `package.json` version is used, or `0.1.0` if there is none.
 Application names must be identifiers containing letters, digits or underscores.
-Optional `routes` names the folder of an [Expo Router](#expo-router) app (`app` or
+With the Router build plugin enabled, `routes` names the folder of an [Expo Router](#expo-router) app (`app` or
 `src/app` when absent); `"entry": "expo-router/entry"` selects it explicitly.
 
 The browser Canvas host watches source and config and serializes/coalesces builds.
@@ -290,6 +290,26 @@ How this works:
 
 ### Expo Router
 
+Install a version of `expo-router` that declares a Roku build plugin. The
+standard Expo package alone cannot generate a Roku route context. The
+`react-native-roku add` command checks for the plugin before changing a
+file-based app. A custom launcher can select a component file instead.
+
+For file-based routing, trust the installed plugin explicitly in
+`roku.config.json`. This opt-in lets that package run code during builds.
+
+```json
+{
+  "name": "Catalog",
+  "entry": "expo-router/entry",
+  "buildPlugins": ["expo-router"]
+}
+```
+
+Use a separate TypeScript configuration for the Roku target extending
+`react-native-roku/tsconfig`. It selects the `roku` type condition and
+`.roku` file suffix. Keep your existing configuration on other platforms.
+
 Expo Router entry points receive deep links while the channel is running by default.
 For a React Navigation or custom entry point, set `"inputLaunch": true` in
 `roku.config.json` to enable delivery to the running channel. Set it to `false`
@@ -321,13 +341,10 @@ export default function Home() {
 }
 ```
 
-There is no root component to write. With no `src/App.tsx` and no `"entry"` in
+With the plugin enabled, there is no root component to write. With no `src/App.tsx` and no `"entry"` in
 `roku.config.json`, the build treats the `app` folder as the app and generates the
 root from it (set `"entry": "expo-router/entry"` to ask for this when
 `src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
-[`examples/router-stack`](https://github.com/react-native-roku/react-native-roku/tree/HEAD/examples/router-stack)
-has a stack with a parameter route and a tab group.
-
 Roku launch parameters can carry a URL in `url` or `contentId`. For example,
 `contentId=shelf://detail/42` opens the Expo route `/detail/42`. A web URL
 uses its path. An absolute app path such as `/detail/42` also works. The host
@@ -351,14 +368,14 @@ On a TV:
   is supported and what is not.
 
 An app that draws its own shell can still use the location history without
-routes: create a `RouterStore` (from `react-native-roku/router`), mount
+routes: create a `RouterStore` (from `expo-router`), mount
 `RokuRouterProvider` and connect Back yourself. The hooks, `router` and
 `Redirect` work on it; `Stack`, `Tabs` and `Slot` need file-based routes.
 
 ```tsx
 import { useEffect } from "react";
 import { BackHandler, Pressable, Text, View } from "react-native";
-import { RouterStore } from "react-native-roku/router";
+import { RouterStore } from "expo-router";
 import { RokuRouterProvider, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 
 const store = new RouterStore("/");
@@ -406,7 +423,7 @@ function Screen() {
 
 Supported on a hand-built store:
 
-- `RouterStore` (from `react-native-roku/router`) holds the history, and
+- `RouterStore` (from `expo-router`) holds the history, and
   `RokuRouterProvider` binds it to your tree.
 - `useRouter()`, the module-level `router`, `usePathname()`, `useSegments()`,
   `useLocalSearchParams()`, `useGlobalSearchParams()` and `Redirect`, with
@@ -422,14 +439,10 @@ shown. Device behavior for this adapter is still unqualified.
 
 ### React Navigation
 
-React Navigation 7 runs on the Roku build with no changes to the navigators.
-Install what your app already uses, plus the two packages React Navigation
-lists as requirements (the Roku build replaces both):
-
-```sh
-npm install @react-navigation/native @react-navigation/native-stack \
-  react-native-screens react-native-gesture-handler react-native-safe-area-context
-```
+For React Navigation 7, install the navigators your app uses. Check that
+each native dependency, including `react-native-screens`,
+`react-native-gesture-handler` and `react-native-safe-area-context`, has
+an implementation for Roku. The renderer does not replace these imports.
 
 Then use it as on any platform:
 
@@ -527,16 +540,8 @@ Showing it again unchanged does not lay it out again either: its Yoga nodes
 stay while it is hidden. Keep the screen's elements memoized so React does not
 touch them when its parent hides or shows them: a screen that React updates is
 planned again like any other.
-`react-native-screens` screens and `ScreenStack` hide their inactive screens
-this way.
-
-A render that gives an element the values it has (a new style object with the
-same entries, a new inline callback) is not a change, so a parent that renders
-again does not defeat any of this and nothing needs to be memoized for it. Only
-what really differs is laid out, planned and written, and a commit that adds
-or removes elements plans from the path to them and the siblings, not the
-whole screen. Metrics or fonts that change without any render are found by
-`refreshNative()`.
+When using `react-native-screens`, check the installed implementation for
+inactive screen behavior.
 
 ## Scroll with focus (experimental)
 
@@ -719,7 +724,7 @@ behavior, where a render error during startup throws.
 Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
 host signals it once your first React commit is on screen. If your first
 screen is a placeholder (a splash or a loading view while data arrives), hold
-it the way an Expo app holds its splash screen:
+it with a Roku-enabled version of `expo-splash-screen` that supports the beacon.
 
 ```tsx
 import * as SplashScreen from "expo-splash-screen";
@@ -813,9 +818,9 @@ the current style and child expressions and honors `"use no memo"`.
 ## Will my app work?
 
 Before you port an app, ask what it uses. `audit` reads the source (it does not
-run the app) and reports every React Native and adapted-library API it imports,
+run the app) and reports the React Native APIs it imports,
 the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
-on their components, with the status each has on a Roku:
+on their components. Check third-party support separately with the installed libraries.
 
 ```sh
 npx --yes react-native-roku@rn-0.88 audit                       # in the app's directory
@@ -897,20 +902,19 @@ starting with a letter. React Native's own templates already use such names.
 
 ### Expo apps
 
-These Expo modules keep their imports and work on Roku, within the limits the
-[compatibility notes](compatibility.md) list: `expo-constants`,
-`expo-application`, `expo-device`, `expo-localization`, `expo-crypto`,
-`expo-secure-store`, `expo-linking`, `expo-status-bar`, `expo-image`,
-`expo-linear-gradient`, `expo-video`, `expo-font`, `expo-asset`,
-`expo-splash-screen`, `expo-keep-awake`, `expo-web-browser` and the core of
-`expo` (`registerRootComponent`, `useEvent`, `EventEmitter`). Expo Router works with
-file-based routes (see [Expo Router](#expo-router)). Three things change on a TV:
+Install the Roku-enabled variants of the Expo packages you use and keep
+the normal imports. Check the supported subset in each library. Apps using
+`Image.loadAsync` or the Expo cache helpers should import `Image` from
+`expo-image`. The renderer's `/image` entry provides React Native image
+operations. Expo Router owns its route store and public entry points.
+Three things change on a TV:
 
 - **Fonts are packaged when the channel is built.** List each font file your
   `useFonts` or `loadAsync` call names under `fonts.assets` in
   `roku.config.json`, with the same name. `useFonts` then reports them loaded;
-  a name that is missing fails with the change to make, and the build warns
-  about literal `useFonts`/`loadAsync` names it cannot find there.
+  a name that is missing fails at runtime. For build warnings about literal
+  font names, include `"expo-font"` in `buildPlugins` alongside any existing
+  plugins and install a version that declares the font plugin.
 - **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
   keeps Roku from recording the launch as complete until
   `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see
@@ -918,9 +922,6 @@ file-based routes (see [Expo Router](#expo-router)). Three things change on a TV
 - **There is no web browser.** `WebBrowser.openBrowserAsync` and
   `openAuthSessionAsync` reject; show an address or QR code for a phone, and
   sign in with a device code flow.
-
-The adapter tour checks all of them but `expo-linking`, `expo-status-bar` and
-`expo-video` on a Roku Ultra ([results](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/results/2026-11-29-adapter-tour/README.md)).
 
 #### Installing with Expo's React version
 
@@ -947,21 +948,18 @@ app's behavior on your target device. A library with native
 code is different: its JavaScript calls Java or Kotlin on Android and
 Objective-C or Swift on iOS, and a Roku runs none of those, only BrightScript
 and its own JavaScript engine, with no way to load third-party native code. So
-such a library works on Roku only through an adapter, a Roku version of its
-JavaScript API built on Roku's own nodes. This package has adapters for React
-Navigation (with `react-native-screens` and `react-native-gesture-handler`),
-`react-native-video`, AsyncStorage, NetInfo, `react-native-linear-gradient`,
-`react-native-fast-image`, `react-native-safe-area-context`,
-`react-native-svg`, Reanimated, `react-native-device-info`,
-`react-native-localize`, `react-native-config`, FlashList and several Expo
-modules ([registry](../compatibility/registry.json)); the build substitutes
-them, so imports stay the same. Some capabilities cannot be adapted because Roku does
+choose a package with [Roku support](library-support.md). It can ship the native
+factory, view, setup or JavaScript entry alongside its other platforms. A
+companion can supply the same native capabilities. Projects migrating from the older bundled adapters
+should follow [ownership and migration](library-support.md#ownership-and-migration).
+Some capabilities cannot be adapted because Roku does
 not have them: a camera, Bluetooth, biometrics, push notifications, a web view
 or GPU drawing such as Skia.
 
 For a library without an adapter, the build warns and names the file that
-imports it, code that needs its native view throws `C03_NATIVE_COMPONENT` on
-the device, and its native modules are stubs that warn and do nothing (see
+imports it, a missing view draws its children in a plain View and warns in
+development. Set `"strictFallbackCodes": ["C03_NATIVE_COMPONENT"]` to reject
+missing views in all builds. Unknown required native modules throw (see
 [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)). Give Roku its own version in one of two
 ways:
 
@@ -1022,61 +1020,33 @@ What differs:
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
-  `fonts` to match your design. `expo-font`'s `useFonts` and `loadAsync` keep
-  working: list the same files in `fonts.assets` under the names your code uses,
-  and they report loaded; a name missing there fails with the change to make.
-  An icon font is a font too: list its file under the family name the icon
-  component asks for (icon libraries have not been tried on a Roku yet).
-- There is no native-module bridge: libraries that need Java, Kotlin,
-  Objective-C or Swift code do not run on Roku, while JavaScript-only libraries
-  do (the [compatibility registry](../compatibility/registry.json) lists the
-  tested ones). `useNativeDriver` is accepted, and animations run on the
-  JavaScript frame clock.
+  `fonts` to match your design. If using a Roku-enabled `expo-font`, list
+  the same files in `fonts.assets` under the names your code uses.
+- Libraries that call native APIs need a Roku implementation. Check JavaScript
+  dependencies for unsupported APIs too. `useNativeDriver` is accepted and
+  animations run on the JavaScript frame clock.
 - `Switch` is available as a focusable 64x32 control with a focus ring; it
   has no rounded corners. `VirtualizedList` and `SectionList` work on top of
   `FlatList`; `VirtualizedList` is not lazy and section headers do not stick.
 - `react-native-roku run --logs` streams the device console. An uncaught error
   shows an error screen with Reload instead of a blank channel.
-- `react-native-video` imports keep working: the Roku build plays them through
-  Roku's Video node with the same props, ref methods and events (see
-  [Video through react-native-video](compatibility.md#video-through-react-native-video)).
-  Roku plays HLS, DASH, MP4, MKV and Smooth Streaming; give `source.type`
-  when the address does not end in `.m3u8`, `.mpd`, `.mp4` and so on. You do not
-  need to install the package for the Roku build.
-- `react-native-linear-gradient` (including `useAngle` and `angle`) and
-  `react-native-fast-image` (or `@d11/react-native-fast-image`) draw with
-  Roku's own gradient and Poster, so these imports keep working too.
+- Install a Roku-enabled version of `react-native-video` to keep its normal
+  imports. Check its props, playback formats and ref methods in that package.
+  Gradient and image packages also own their Roku implementations.
 - When the bundle includes another library with Android or iOS code, `build`
   and `run` print a warning that names it, the file that imports it and, for
   well-known ones, what to use on Roku. If such a library ships source only
   React Native's bundler can read (Flow types), the build stops with the same
   explanation above the bundler's error.
-- `react-native-device-info` reports the Roku: `getModel()` (`Ultra`),
-  `getDeviceId()` (`4850X`), `getSystemName()` (`Roku OS`) and its version,
-  your channel's `getVersion()` and `getBuildNumber()` from `roku.config.json`,
-  and `getUniqueId()`, Roku's ID for this device and channel. What a TV does not
-  have (battery, carrier, memory) answers `-1`, `false` or `"unknown"`.
+- Check for library support before using device information, localization,
+  network status or `expo-video`. The renderer supplies no aliases for these.
 - Apps that import named public values from `@env` can list those names in
   `roku.config.json`, for example `"dotenvImports": ["API_BASE"]`. Both Roku
   frontends export those names from the app's `.env` file or the file selected by
   `ENVFILE`. A missing value is `undefined`. Treat every listed value as public
   because the app ships it in the channel.
-- `import Config from "react-native-config"` gives the values in your app's
-  `.env` (or the file `ENVFILE` names when you build), read at build time as
-  the library does on other platforms. The values are in the built channel, so
-  keep secrets out of it there too.
-- Expo apps play video with `expo-video` (`useVideoPlayer`, `VideoView` with
-  `nativeControls={false}`, and `useEvent` from `expo`) through the same Video
-  node.
-- Expo apps get the same facts through `expo-device` (`deviceType` is
-  `DeviceType.TV`), `expo-application` (the channel's title, ID and version)
-  and `expo-localization` (one locale and one calendar).
-- `react-native-localize` reports the Roku's locale (`en-US` from Roku's
-  `en_US`), country and time zone, so `i18next` and similar setups pick the
-  right language; Roku has one locale, so `getLocales()` has one entry.
-- `@react-native-community/netinfo` reports the Roku's network: `wifi`,
-  `ethernet` or `none`, `isConnected`, and `isInternetReachable` from Roku's own
-  internet check. Addresses, network names and signal strength are `null`.
+- Migrate public values from `react-native-config` to the named imports above
+  or supply a Roku implementation of the library. Keep secrets out of the bundle.
 
 ## Register an existing React application
 
@@ -1101,11 +1071,6 @@ and lockfile, run `pnpm install --frozen-lockfile`, then replace the sideloaded
 channel with the saved ZIP. Confirm its installer checksum and launch state.
 Track remote focus with a new observation after a list or route remount before
 sending an automated Select.
-
-The standalone catalogue fixture uses `react-native-safe-area-context` 5.8.1
-with `SafeAreaProvider` and `useSafeAreaInsets`. See the
-[compatibility registry](../compatibility/registry.json) for exact tested
-combinations and outstanding execution environments.
 
 ### Report an issue
 
@@ -1132,9 +1097,8 @@ mechanics. See the [compatibility boundary](compatibility.md#audio-resource).
 ## Existing build pipelines and Metro
 
 React code can extend `react-native-roku/tsconfig`. The public
-`rokuPlugin({root})` from `react-native-roku/build/esbuild` supplies adapter
-aliases, a single React resolution, `.roku` then `.tv` then shared source
-selection and pinned NativeWind corrections.
+`rokuPlugin({root})` from `react-native-roku/build/esbuild` supplies React Native resolution, library declarations, a single React resolution, `.roku` then `.tv` then shared source
+selection.
 Unsupported private React Native imports and SDK imports in frontend code fail
 explicitly. Upstream React Native types alone do not prove implementation support.
 
@@ -1146,9 +1110,7 @@ module.exports = withRoku(existingConfig);
 ```
 
 Only the `roku` platform gets these aliases/source variants. Other targets keep
-the existing resolver. The resolver also selects the reviewed portable
-NativeWind engine's native-style leaves on Roku. To prepare its component and
-preference adapters for Hermes, compose your Babel
+the existing resolver. CSS Interop supplies the native-style overlays used by NativeWind. Compose your Babel
 transformer in a `roku-transformer.cjs` file:
 
 ```js
@@ -1372,8 +1334,9 @@ asynchronous disposal and original-error cleanup controls. Run
 outside the checkout. It uses only public package imports and its own fixture
 identities.
 
-For an app with NativeWind 4 and a Tailwind config, the default esbuild
-frontend uses NativeWind's JSX runtime for application files. It compiles
+For NativeWind 4, install a Roku-enabled `react-native-css-interop` package.
+Add its name to `buildPlugins` in `roku.config.json` to enable stylesheet
+compilation. With a Tailwind config, the esbuild plugin uses NativeWind's JSX runtime for application files. It compiles
 imported CSS with Tailwind directives using the installed app toolchain and
 registers the resulting native styles. The Metro frontend uses the app's
 existing configuration. Expo, navigation, SVG, animation and storage
@@ -1421,3 +1384,9 @@ fresh-profile headless Chromium edit/reload/error/fix/activation journey. Set
 `ROKU_TEST_CHROMIUM` if Chrome/Chromium is not in a standard location. Evidence
 is saved under `.local/`. These checks prove the packaged development path;
 firmware behavior and device performance remain unqualified.
+
+### TypeScript for custom build tools
+
+Use TypeScript's Bundler module resolution for `react-native-roku/build/project`.
+The SDK configuration types shipped with 2.19.1 include extensionless imports
+that do not resolve in strict NodeNext projects.

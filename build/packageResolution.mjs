@@ -134,23 +134,22 @@ export function findPackage(name, directory) {
   }
 }
 
-/** A workspace may have separate copies of TanStack Query for each React peer,
- * although Roku uses the same React renderer throughout a bundle. Its hooks
- * and provider must use the same copy of a given Query version. */
-export function queryContextFromApp(specifier, directory, root) {
-  if (specifier !== "@tanstack/react-query" || !directory) return false;
+/** Share only explicitly selected packages with matching versions and React peers. */
+export function sharedContextFromApp(specifier, directory, root, shared) {
+  if (!shared.has(specifier) || !directory) return false;
   const app = findPackage(specifier, root);
   const dependency = findPackage(specifier, directory);
   if (!app || !dependency || dependency.directory === app.directory) return false;
-  const sameQuery = app.manifest.version && dependency.manifest.version === app.manifest.version;
+  const sameVersion = app.manifest.version && dependency.manifest.version === app.manifest.version;
   return (
-    sameQuery && Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react")
+    sameVersion &&
+    Object.keys(app.manifest.peerDependencies ?? {}).every((peer) => peer === "react")
   );
 }
 
 // The app's Metro resolver can explicitly make a context package resolve from
 // the app root. Recognize that delegation without replacing esbuild's resolver.
-export function metroQueryContextChoice(root, require) {
+export function metroSharedContextChoice(root, require) {
   let resolver;
   return (specifier, importer) => {
     try {
@@ -279,35 +278,4 @@ export function browserRemap(specifier, importerDirectory) {
     return { path: value.startsWith(".") ? resolve(owner.directory, value) : value };
   }
   return undefined;
-}
-
-/** An installed Roku v6 video package opts an app into the same component for both import names. */
-export function installedVideoEntry(root) {
-  const name = "react-native-video-roku";
-  const found = findPackage(name, root);
-  if (found?.manifest.name !== name) return undefined;
-  // A parent installation can be either a workspace hoist or an unrelated checkout.
-  // A project must name the fork to opt into replacing its canonical video import.
-  if (found.directory !== resolve(root, "node_modules", name)) {
-    const manifestPath = resolve(root, "package.json");
-    if (!existsSync(manifestPath)) return undefined;
-    const project = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const sections = [
-      "dependencies",
-      "optionalDependencies",
-      "peerDependencies",
-      "devDependencies",
-    ];
-    if (!sections.some((section) => Object.hasOwn(project[section] ?? {}, name))) return undefined;
-  }
-  const entry = found.manifest.roku;
-  if (typeof entry !== "string" || !entry || isAbsolute(entry)) return undefined;
-  const path = resolve(found.directory, entry);
-  const inside = relative(found.directory, path);
-  if (!inside || inside.startsWith("..") || isAbsolute(inside)) return undefined;
-  try {
-    return statSync(path).isFile() ? path : undefined;
-  } catch {
-    return undefined;
-  }
 }

@@ -1162,9 +1162,7 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
 });
 
 test("bounded native implementations keep the historical class and describe supported and missing operations", () => {
-  const registry = JSON.parse(
-    readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
-  );
+  const registry = JSON.parse(readFileSync(new URL("../legacy/registry.json", import.meta.url)));
   for (const entry of Object.values(registry.nativeLibrarySupport)) {
     assert.ok(readFileSync(new URL("../" + entry.source, import.meta.url)).length);
     assert.ok(entry.supported && entry.limitations);
@@ -1202,4 +1200,21 @@ test("bounded native implementations keep the historical class and describe supp
     }).class,
     "fails-other",
   );
+});
+
+test("registered views and modules use the installed library without hiding unrelated native lookups", () => {
+  const sample = built({
+    build: { registrations: { video: { modules: ["Manager"], views: ["Player"], overlays: [] } } },
+    rest: {
+      name: "video",
+      importTime: [
+        { kind: "getEnforcing", name: "Manager", strong: true },
+        { kind: "requireNativeComponent", name: "Player", strong: true },
+      ],
+    },
+  });
+  assert.equal(classify(sample).reasonCode, "native-registration");
+  assert.equal(classify({ ...sample, bundledPackage: false }).reasonCode, "not-bundled");
+  sample.importTime.push({ kind: "codegenNativeComponent", name: "Manager", strong: true });
+  assert.equal(classify(sample).reasonCode, "native-at-import");
 });

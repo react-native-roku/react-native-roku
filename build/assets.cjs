@@ -28,8 +28,13 @@ function pickDensity(variants, scale) {
   const ordered = variants.sort((first, second) => first.scale - second.scale);
   return ordered.find((variant) => variant.scale >= scale) ?? ordered.at(-1);
 }
+function explicitUnit(file) {
+  const ext = extname(file);
+  return file.slice(0, -ext.length) + "@1x" + ext;
+}
 function rasterVariant(file, scale) {
-  if (existsSync(file)) return file;
+  if (existsSync(file) && !(rasterExtension.test(file) && existsSync(explicitUnit(file))))
+    return file;
   const directory = dirname(file);
   const extension = extname(file);
   const stem = basename(file, extension);
@@ -385,8 +390,8 @@ exports.createRokuImageAssets = function createRokuImageAssets(options) {
           if (!args.importer) return undefined;
           if (args.path.startsWith(".") || isAbsolute(args.path)) {
             const file = resolve(args.resolveDir, args.path);
-            if (existsSync(file)) return undefined;
             const variant = rasterVariant(file, scale);
+            if (variant === file) return undefined;
             return variant
               ? { path: realpathSync(variant), watchDirs: [dirname(file)] }
               : undefined;
@@ -482,16 +487,26 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
     !Array.isArray(data.scales) ||
     data.files.length !== data.scales.length ||
     data.files.some((path) => typeof path !== "string") ||
-    data.scales.some((value) => !Number.isFinite(value) || value <= 0) ||
-    new Set(data.scales).size !== data.scales.length
+    data.scales.some((value) => !Number.isFinite(value) || value <= 0)
   )
     throw Error("Review the Metro raster descriptor");
   if (data.files.some((file) => extname(file).slice(1).toLowerCase() !== type))
     throw Error(`Unsupported Roku raster asset: ${data.files[0]}`);
-  const selected = pickDensity(
-    data.scales.map((scale, index) => ({ scale, path: data.files[index] })),
-    normalized.scale,
-  );
+  // Some packages (including React Navigation) ship icon.png as a copy of
+  // the largest density alongside icon@1x.png. Metro calls both 1x and
+  // measures whichever comes first. Prefer the explicit set in either order.
+  let variants = data.scales.map((scale, index) => ({ scale, path: data.files[index] }));
+  if (new Set(data.scales).size !== variants.length) {
+    const units = variants.filter((item) => item.scale === 1);
+    const fallback = units.find((item) =>
+      units.some((other) => other.path === explicitUnit(item.path)),
+    );
+    if (!fallback || units.length !== 2 || new Set(data.scales).size !== variants.length - 1)
+      throw Error("Review the Metro raster descriptor");
+    variants = variants.filter((item) => item !== fallback);
+    data = { ...data, width: undefined, height: undefined };
+  }
+  const selected = pickDensity(variants, normalized.scale);
   const compiler = exports.createRokuImageAssets(normalized);
   const source = await compiler.packageImportedAsset(
     selected.path,
@@ -518,5 +533,5 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
       width: source.width,
       height: source.height,
     });
-  return { ...data, rokuSource: { ...source, width, height } };
+  return { ...data, width, height, rokuSource: { ...source, width, height } };
 };

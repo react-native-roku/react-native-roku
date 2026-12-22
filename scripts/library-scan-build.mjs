@@ -50,9 +50,26 @@ try {
   // A library whose Roku native code is supplied (by itself or by a companion package) runs
   // its own files, so it is counted as a bundled package and not as a built-in adapter.
   const suppliedPath = resolve(installed, "libraryNativeModules.mjs");
-  const supplied = existsSync(suppliedPath)
-    ? (await import(pathToFileURL(suppliedPath).href)).libraryNativeModules(consumer).packages
-    : new Set();
+  const registrations = existsSync(suppliedPath)
+    ? (await import(pathToFileURL(suppliedPath).href)).libraryNativeModules(consumer)
+    : undefined;
+  const supplied = registrations?.packages ?? new Set();
+  record.registrations = Object.fromEntries(
+    [...supplied].map((name) => [
+      name,
+      {
+        modules: (registrations.modules ?? [])
+          .filter((item) => !item.absent && (item.for?.name ?? item.package) === name)
+          .map((item) => item.name),
+        views: (registrations.components ?? [])
+          .filter((item) => (item.for?.name ?? item.package) === name)
+          .map((item) => item.name),
+        overlays: (registrations.overlays ?? [])
+          .filter((item) => item.library === name)
+          .map((item) => item.key),
+      },
+    ]),
+  );
   const packageOf = (specifier) =>
     specifier
       .split("/")
@@ -98,7 +115,7 @@ try {
       const { findNativeLibraries } = await import(
         pathToFileURL(resolve(installed, "nativeLibraries.mjs")).href
       );
-      record.nativeLibraries = findNativeLibraries(metafile, consumer);
+      record.nativeLibraries = findNativeLibraries(metafile, consumer, supplied);
       record.packages = packages;
       record.files = files;
       record.adaptersUsed = [...adapters].sort();

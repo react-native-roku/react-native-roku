@@ -15,13 +15,7 @@ import {
  * native object while they load: `NitroModules.createHybridObject("Cipher")`.
  * Roku implements the Hash, Hmac and Utils objects used for SHA digests. For other
  * objects, the stand-in lets the library load and warns once in development.
- * A method on an ordinary stand-in gives `undefined`.
- *
- * Objects that do cryptography or hold secrets are different. Except for status
- * and cleanup methods, a call throws `C32_NITRO_UNAVAILABLE` instead of returning a made-up hash,
- * signature, key or random number, which the app would trust (docs/failure-policy.md,
- * Rule 1: throw where continuing would be a security risk). Importing the
- * library still works; only calling it fails.
+ * Unsupported operations throw C32_NITRO_UNAVAILABLE when called.
  */
 const NITRO_UNAVAILABLE = "C32_NITRO_UNAVAILABLE";
 const secure =
@@ -29,7 +23,7 @@ const secure =
 const probes = new Set(["then", "toJSON", "constructor", "prototype", "length", "$$typeof"]);
 
 const unavailableMessage = (name: string) =>
-  `The Nitro hybrid object "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing.`;
+  `The Nitro hybrid object "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods throw.`;
 
 function hybridObjectStub(name: string): object {
   const methods = new Map<string, (...args: unknown[]) => unknown>();
@@ -43,12 +37,7 @@ function hybridObjectStub(name: string): object {
           NITRO_UNAVAILABLE,
           `${name}.${property}() cannot run on Roku: the native Nitro object ${name} is not available, and a made-up result would be a security risk.`,
         );
-      degraded(
-        NITRO_UNAVAILABLE,
-        `${name}.${property}() does nothing on Roku: the native Nitro object ${name} is not available.`,
-        `${NITRO_UNAVAILABLE}:${name}.call`,
-      );
-      return undefined;
+      throw new RokuHostError(NITRO_UNAVAILABLE, name + "." + property + " is unavailable on Roku");
     };
     methods.set(property, made);
     return made;
@@ -63,7 +52,7 @@ function hybridObjectStub(name: string): object {
       if (probes.has(property) || property.startsWith("_")) return undefined;
       return method(property);
     },
-    set: () => true,
+    set: () => false,
     has: () => false,
     ownKeys: () => [],
     getOwnPropertyDescriptor: () => undefined,

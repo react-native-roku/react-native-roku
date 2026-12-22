@@ -11,11 +11,9 @@ it("gives react-native-sound the directory constants it reads while loading", ()
     "NSDocumentDirectory",
     "NSLibraryDirectory",
   ]);
-  // Other modules and methods keep the neutral answer.
-  expect((nativeModuleStub("RNSound") as { play(): unknown }).play()).toBeUndefined();
-  expect(
-    (nativeModuleStub("RNOther") as { getDirectories(): unknown }).getDirectories(),
-  ).toBeUndefined();
+  expect(() => (nativeModuleStub("RNSound") as { play(): void }).play()).toThrow(
+    /C03_NATIVE_MODULE/,
+  );
 });
 
 it("answers what @react-native-clipboard/clipboard awaits: an empty clipboard that cannot be set", async () => {
@@ -24,9 +22,9 @@ it("answers what @react-native-clipboard/clipboard awaits: an empty clipboard th
   await expect(clipboard.getString()).resolves.toBe("");
   await expect(clipboard.getStrings()).resolves.toEqual([]);
   await expect(clipboard.hasString()).resolves.toBe(false);
-  expect(
+  expect(() =>
     (nativeModuleStub("RNCClipboard") as { setString(s: string): unknown }).setString("a"),
-  ).toBeUndefined();
+  ).toThrow(/C03_NATIVE_MODULE/);
   // The listener protocol the library uses to watch the clipboard stays silent.
   expect(
     (nativeModuleStub("RNCClipboard") as { setListener(): unknown }).setListener(),
@@ -53,28 +51,24 @@ it("answers what react-native-bootsplash reads: no splash is showing, and hide r
   expect(splash.getConstants().darkModeEnabled).toBe(false);
 });
 
-it("lets a missing native auth module answer questions and finish cleanup", async () => {
+it("refuses missing native actions even when their names suggest cleanup", async () => {
   const auth = nativeModuleStub("RNAuthFixture") as Record<string, () => unknown>;
   for (const method of [
     "signIn",
     "signOut",
-    "hasValidCredentials",
-    "isAuthenticated",
-    "canAuthenticate",
-    "supportsBiometricAuthentication",
-    "addCredentialsListener",
-    "removeAuthenticationListener",
-    "cancelAuthentication",
-    "stopAuthentication",
-    "clearCredentials",
     "removeCredentials",
     "deleteCredentials",
     "resetCredentials",
-  ]) {
-    expect(auth[method](), method).toBeUndefined();
-  }
-  await expect(auth.signOutAsync()).resolves.toBeUndefined();
-  await expect(auth.clearCredentialsAsync()).resolves.toBeUndefined();
+  ])
+    expect(() => auth[method]()).toThrow();
+  for (const method of [
+    "signOutAsync",
+    "clearCredentialsAsync",
+    "writeAsync",
+    "purchaseAsync",
+    "setItemAsync",
+  ])
+    await expect(auth[method]()).rejects.toThrow();
   for (const method of ["sign", "signMessage", "signData", "signTransaction", "pinCertificate"]) {
     expect(() => auth[method](), method).toThrow(/C03_NATIVE_PROTECTION/);
   }

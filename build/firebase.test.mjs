@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
 import { rokuPlugin } from "./esbuild.mjs";
-import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
+import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "../legacy/firebase.mjs";
 
 /** The shape of `@react-native-firebase/app@27.2.0` `dist/module/internal/nativeModuleWeb.js`. */
 const upstream = `"use strict";
@@ -183,8 +183,9 @@ test("a failed configured default app leaves optional Firebase diagnostics avail
   }
 });
 
-test("the Roku frontend build corrects only the pinned Firebase file", async () => {
+test("migration: the Roku frontend build corrects only the pinned Firebase file", async () => {
   const root = mkdtempSync(join(tmpdir(), "roku-firebase-build-"));
+  writeFileSync(join(root, "roku.config.json"), '{"legacyAdapters":true}');
   const write = (path, contents) => {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), contents);

@@ -3,7 +3,6 @@ import { mountRegisteredApplication } from "react-native-roku/application";
 import { RecordingSceneGraph } from "react-native-roku/testing";
 import { NativeSystemState } from "react-native-roku/system";
 import App, { update, effectSetups, effectCleanups, observedLayout, qualifyIntl } from "./App";
-import "./styles";
 
 export const mountApplication = (context) =>
   mountRegisteredApplication(context, {
@@ -48,7 +47,7 @@ export const qualify = async () => {
     )
       throw Error("Metro focus-styled TextInput did not reach its mounted display owner");
     if (observedLayout?.width !== 320 || observedLayout.height !== 120)
-      throw Error("Metro lost compiled CSS interop geometry: " + JSON.stringify(observedLayout));
+      throw Error("Metro lost StyleSheet geometry: " + JSON.stringify(observedLayout));
     update("Metro state updated");
     await new Promise((resolve) => setTimeout(resolve, 50));
     await app.whenCommitted();

@@ -4,13 +4,14 @@ import test from "node:test";
 import { build } from "esbuild";
 import { compatibility, discoverAdapterSurface } from "./compatibility.mjs";
 import { packageRoot } from "./index.mjs";
+import { libraryNativeModules } from "./libraryNativeModules.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 
 const upstream = JSON.parse(
   readFileSync(new URL("../compatibility/upstream-exports.test.json", import.meta.url)),
 );
 
-test("every pinned upstream value can be imported from its Roku adapter", () => {
+test("migration: every pinned upstream value can be imported from its Roku adapter", () => {
   assert.deepEqual(Object.keys(upstream).sort(), Object.keys(compatibility.modules).sort());
   const actual = discoverAdapterSurface(packageRoot);
   const missing = [];
@@ -28,7 +29,7 @@ test("every pinned upstream value can be imported from its Roku adapter", () => 
   assert.deepEqual(missing, [], `Provide fallbacks for ${missing.length} upstream value exports`);
 });
 
-test("esbuild resolves every reviewed adapter value by its upstream name", async () => {
+test("migration: esbuild resolves every reviewed adapter value by its upstream name", async () => {
   let reference = 0;
   const contents = Object.entries(upstream)
     .filter(([, module]) => module.values.length)
@@ -44,6 +45,11 @@ test("esbuild resolves every reviewed adapter value by its upstream name", async
     format: "esm",
     platform: "neutral",
     logLevel: "silent",
-    plugins: [rokuPlugin({ root: packageRoot })],
+    plugins: [
+      rokuPlugin({
+        root: packageRoot,
+        library: { ...libraryNativeModules(packageRoot), legacyAdapters: true },
+      }),
+    ],
   });
 });

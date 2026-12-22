@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
-import { reactNavigationLeaf } from "./build/reactNavigation.mjs";
+import { reactNavigationLeaf } from "./legacy/reactNavigation.mjs";
 
 const engine = process.env.RNR_TEST_ENGINE ?? "direct";
 const coveragePart = process.env.RNR_COVERAGE_PART;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, realpathSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
+import { storeAndCrashEntry } from "../legacy/storeAndCrashEntries.mjs";
 test("Roku retains upstream exports and overrides only named platform exports", (t) => {
   const dir = mkdtempSync(resolve(tmpdir(), "roku-overlay-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

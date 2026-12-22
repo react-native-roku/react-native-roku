@@ -58,7 +58,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
           "node_modules/@scope/codegen/index.js": { bytesInOutput: 10 },
           // Left out by tree shaking, so it never runs.
           "node_modules/pods/index.js": { bytesInOutput: 0 },
-          // An adapter replaces it in real builds.
+          // An installed package without a declaration still needs review.
           "node_modules/react-native-video/index.js": { bytesInOutput: 10 },
         },
       },
@@ -72,6 +72,7 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
       importer: "src/App.tsx",
       alternative: "nothing: a TV does not rotate",
     },
+    { name: "react-native-video" },
   ]);
   assert.match(
     nativeLibraryWarning(found[1]),
@@ -112,7 +113,7 @@ test("explains a bundler failure inside a native library and leaves other failur
   assert.equal(explainNativeBuildFailure(new Error("other"), root), undefined);
 });
 
-test("names the bounded native implementation in consumer-facing build diagnostics", () => {
+test("migration: names the bounded native implementation in consumer-facing build diagnostics", () => {
   const message = nativeLibraryWarning({ name: "expo-av", importer: "src/Sound.tsx" });
   assert.match(message, /src\/Sound\.tsx/);
   assert.match(message, /ExponentAV plays Sound and Video/);
@@ -123,7 +124,7 @@ test("names the bounded native implementation in consumer-facing build diagnosti
     importer: "src/SignIn.tsx",
   });
   assert.match(credentials, /^react-native-encrypted-storage \(imported by src\/SignIn\.tsx\)/);
-  assert.match(credentials, /encrypted Roku registry document/);
-  assert.match(credentials, /Requires a host that provides a credential store/);
-  assert.doesNotMatch(credentials, /modules do nothing/);
+  assert.doesNotMatch(credentials, /encrypted Roku registry document/);
+  assert.match(credentials, /native modules do nothing/);
+  assert.match(credentials, /C03_NATIVE_COMPONENT/);
 });

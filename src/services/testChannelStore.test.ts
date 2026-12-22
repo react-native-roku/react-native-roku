@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import purchasesFactory from "../builtInModules/RNPurchases";
+import purchasesFactory from "../../legacy/builtInModules/RNPurchases";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -10,7 +10,7 @@ import { NativeSystemState } from "../react-native/NativeSystemState";
 import type { DeviceServices } from "./DeviceServices";
 import { registerNativeModule } from "./nativeModuleRegistry";
 import * as iap from "./rokuIap";
-import { getPurchasesModule } from "./purchasesModule";
+import { getPurchasesModule } from "../../legacy/services/purchasesModule";
 import { nativeCrash } from "./sentryCrash";
 
 // The build registers this when react-native-purchases is installed.

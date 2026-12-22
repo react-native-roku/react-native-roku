@@ -44,6 +44,9 @@ function app(t, files, dependencies = {}) {
     "package.json": JSON.stringify({ name: "app", private: true, dependencies }),
     ...files,
   };
+  const config = JSON.parse(all["roku.config.json"] ?? "{}");
+  config.trustedLibraries ??= ["companion-x@0.1.0", "companion-y@0.1.0"];
+  all["roku.config.json"] = JSON.stringify(config);
   for (const [path, contents] of Object.entries(all)) {
     const target = resolve(root, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -229,7 +232,7 @@ test("the peer range is checked for each installed library, with today's text", 
   ]);
 });
 
-test("a package that declares for itself may use nativeModules, nativeComponents and setup only", (t) => {
+test("a library can provide its own native names, setup and file replacements", (t) => {
   const own = (roku) => app(t, companionPackage(roku, { name: "own-lib" }), { "own-lib": "1" });
   const result = read(
     own({ nativeModules: { Module: "./roku/Module.ts", Gone: null }, setup: "./roku/setup.ts" }),
@@ -247,12 +250,15 @@ test("a package that declares for itself may use nativeModules, nativeComponents
   );
   assert.throws(
     () => read(own({ files: { "build/X": "./roku/Gradient.ts" } })),
-    /"react-native-roku" has the unknown key "files"\. A package that declares Roku code for itself may list "nativeModules", "nativeComponents", "setup", "appManifest"\. To replace files of another library or to opt out of \.native files, add "for" or "libraries"\. A package written for a newer react-native-roku may use keys this version does not know\./,
+    /names no file of own-lib@0.1.0/,
   );
-  assert.throws(
-    () => read(own({ nativeFiles: false, nativeModules: {} })),
-    /has the unknown key "nativeFiles"/,
+  const ownFiles = read(
+    own({ nativeFiles: false, files: { "roku/Module": "./roku/Gradient.ts" } }),
   );
+  assert.equal(ownFiles.overlays[0].library, "own-lib");
+  assert.ok(ownFiles.packages.has("own-lib"));
+  assert.ok(!ownFiles.nativeFirst.has("own-lib"));
+  assert.throws(() => read(own({ unrecognized: true })), /unknown key "unrecognized"/);
 });
 
 test("a section with none of the keys, or with an unknown key, stops the build and says which", (t) => {
@@ -392,7 +398,7 @@ test("a name declared absent is dropped silently when a real declaration or buil
     ["Probed"],
   );
 
-  // A built-in module of the same name is real too.
+  // Installing a library without declarations cannot override an explicit absence.
   const builtIn = app(
     t,
     {
@@ -402,10 +408,9 @@ test("a name declared absent is dropped silently when a real declaration or buil
     },
     { "lib-gradient": "1", "react-native-fs": "1", "companion-x": "1" },
   );
-  assert.deepEqual(read(builtIn).modules, []);
   assert.deepEqual(
-    read(builtIn).builtIns.map(({ name }) => name),
-    ["RNFSManager"],
+    read(builtIn).modules.map(({ name, absent }) => [name, absent]),
+    [["RNFSManager", true]],
   );
 });
 
@@ -830,7 +835,17 @@ test("without the overlay the library's .native file is bundled, and nativeFiles
   );
   assert.equal(
     resolveRokuRelative(importer, "./NativeGradient", undefined, read(supplied).nativeFirst),
-    resolve(plain, "node_modules/lib-gradient/build/NativeGradient.native.js"),
+    // A second installation with the same name cannot inherit the first one's policy.
+    resolve(plain, "node_modules/lib-gradient/build/NativeGradient.js"),
+  );
+  assert.equal(
+    resolveRokuRelative(
+      resolve(supplied, "node_modules/lib-gradient/build/index.js"),
+      "./NativeGradient",
+      undefined,
+      read(supplied).nativeFirst,
+    ),
+    resolve(supplied, "node_modules/lib-gradient/build/NativeGradient.native.js"),
   );
   // With no nativeFiles key, nativeFirst is the supplied set itself.
   const suppliedResult = read(supplied);
@@ -879,7 +894,7 @@ test("Metro resolves the companion's file for a relative import and for a subpat
   assert.equal(plain.resolver.resolveRequest.length, 3);
 });
 
-test("a supplied expo-constants is the real library in both bundlers, not the generated module", async (t) => {
+test("migration: a supplied expo-constants is the real library in both bundlers, not the generated module", async (t) => {
   const library = "node_modules/expo-constants/build/Constants.js";
   const files = {
     "node_modules/expo-constants/package.json": JSON.stringify({
@@ -910,8 +925,13 @@ test("a supplied expo-constants is the real library in both bundlers, not the ge
       "roku",
     ).filePath;
   assert.equal(metro(root), resolve(root, library));
-  // Without the companion the import is the generated module that carries the app's config.
+  // The installed entry is the default. Request the old generated config explicitly.
   const plain = app(t, files, { "expo-constants": "1" });
+  assert.equal(metro(plain), resolve(plain, library));
+  writeFileSync(
+    resolve(plain, "roku.config.json"),
+    JSON.stringify({ keepAdapters: ["expo-constants"] }),
+  );
   assert.notEqual(metro(plain), resolve(plain, library));
 });
 
@@ -1162,7 +1182,7 @@ const installedFamily = {
   "companion-x": "1",
 };
 
-test("keepAdapters leaves a library on its adapter and applies the companion's other sections", (t) => {
+test("migration: keepAdapters leaves a library on its adapter and applies the companion's other sections", (t) => {
   const all = read(app(t, expoFamily(), installedFamily));
   assert.deepEqual(all.kept, []);
   assert.ok(all.packages.has("expo-secure-store"));
@@ -1202,7 +1222,7 @@ test("keepAdapters leaves a library on its adapter and applies the companion's o
   );
 });
 
-test("keepAdapters for a package that declares Roku code for itself skips its declaration", (t) => {
+test("migration: keepAdapters for a package that declares Roku code for itself skips its declaration", (t) => {
   const root = app(
     t,
     {
@@ -1224,10 +1244,10 @@ test("keepAdapters for a package that declares Roku code for itself skips its de
   ]);
 });
 
-test("keepAdapters warns when it changes nothing, and when a kept library's setup does not run", (t) => {
+test("migration: keepAdapters warns when it changes nothing, and when a kept library's setup does not run", (t) => {
   const unused = read(app(t, expoFamily(["expo-secure-store", "expo-font"]), installedFamily));
   assert.deepEqual(unused.warnings, [
-    'roku.config.json keeps expo-font on its built-in adapter ("keepAdapters"), but no installed package supplies Roku code for it, so the setting changes nothing.',
+    'roku.config.json keeps expo-font on its built-in adapter ("keepAdapters"), but no installed package declares Roku code for it. The legacy adapter will handle its imports.',
   ]);
 
   const withSetup = app(
@@ -1256,7 +1276,7 @@ test("keepAdapters warns when it changes nothing, and when a kept library's setu
   ]);
 });
 
-test("keepAdapters must list package names that have a built-in adapter", async (t) => {
+test("migration: keepAdapters must list package names that have a built-in adapter", async (t) => {
   const { readRokuConfig, rokuConfigKeys } = await import("./project.mjs");
   assert.ok(rokuConfigKeys.includes("keepAdapters"));
   assert.deepEqual([...readKeptAdapters(undefined)], []);
@@ -1315,7 +1335,7 @@ async function bundleMarkingAdapters(root, source) {
 }
 const useFamily = `import store from "expo-secure-store"; import * as gradient from "expo-linear-gradient"; console.log(store, gradient);`;
 
-test("esbuild bundles the adapter for a kept library and the companion for the others", async (t) => {
+test("migration: esbuild bundles the adapter for a kept library and the companion for the others", async (t) => {
   const all = await bundleMarkingAdapters(app(t, expoFamily(), installedFamily), useFamily);
   assert.match(all, /real-expo-secure-store/);
   assert.match(all, /companion-gradient/);
@@ -1331,7 +1351,7 @@ test("esbuild bundles the adapter for a kept library and the companion for the o
   assert.doesNotMatch(kept, /adapter:react-native\/linearGradient/);
 });
 
-test("Metro resolves the adapter for a kept library and the companion for the others", (t) => {
+test("migration: Metro resolves the adapter for a kept library and the companion for the others", (t) => {
   const resolveIn = (root, name) =>
     withRoku({ projectRoot: root, resolver: {} }, { root }).resolver.resolveRequest(
       {
@@ -1344,7 +1364,7 @@ test("Metro resolves the adapter for a kept library and the companion for the ot
       name,
       "roku",
     ).filePath;
-  const adapter = require.resolve("react-native-roku/secure-store");
+  const adapter = require("./index.mjs").resolveRuntime("secure-store");
   const all = app(t, expoFamily(), installedFamily);
   assert.equal(
     resolveIn(all, "expo-secure-store"),
@@ -1356,4 +1376,36 @@ test("Metro resolves the adapter for a kept library and the companion for the ot
     resolveIn(root, "expo-linear-gradient"),
     resolve(root, "node_modules/companion-x/roku/Gradient.ts"),
   );
+});
+
+test("nested setup, manifest reads and cross-package changes require explicit approval", (t) => {
+  for (const spec of [
+    { setup: "./roku/setup.ts" },
+    { appManifest: true, nativeModules: { X: "./roku/Module.ts" } },
+    { for: "lib-gradient", files: { "build/NativeGradient": "./roku/Gradient.ts" } },
+  ]) {
+    const root = app(
+      t,
+      {
+        ...gradientLibrary(),
+        ...companionPackage(spec),
+        "node_modules/parent/package.json": JSON.stringify({
+          name: "parent",
+          dependencies: { "companion-x": "*" },
+        }),
+        "roku.config.json": JSON.stringify({ trustedLibraries: ["companion-x@0.0.9"] }),
+      },
+      { parent: "1" },
+    );
+    assert.throws(() => read(root), /Unapproved Roku library access.*companion-x@0.1.0/);
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ trustedLibraries: ["companion-x@0.1.0"] }),
+    );
+    const [entry] = read(root).access;
+    assert.equal(entry.provider, "companion-x@0.1.0");
+    assert.equal(entry.appManifest, !!spec.appManifest);
+    assert.equal(entry.setup, spec.setup ?? null);
+    assert.deepEqual(entry.files, Object.entries(spec.files ?? {}));
+  }
 });

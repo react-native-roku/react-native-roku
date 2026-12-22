@@ -1,6 +1,6 @@
 {
   "name": "HelloRoku",
-  "displayName": "React Native Roku Hello",
+  "displayName": "Catalog Demo",
   "entry": "src/App.tsx",
   "colorDefaults": "light",
   "fonts": {

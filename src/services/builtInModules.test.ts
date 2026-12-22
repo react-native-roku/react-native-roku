@@ -4,19 +4,19 @@ import { NativeModules as platformModules } from "../react-native/environment";
 import { registerNativeModule, type RokuNativeModuleFactory } from "./nativeModuleRegistry";
 
 // @ts-expect-error The build list is plain JavaScript.
-const { builtInNativeModules } = (await import("../../build/builtInNativeModules.mjs")) as {
+const { builtInNativeModules } = (await import("../../legacy/builtInNativeModules.mjs")) as {
   builtInNativeModules: { name: string; file: string; packages: string[] }[];
 };
 
-it("has one source file for each built-in native module the build can register", async () => {
+it("has one source file for each built-in native module in the historical fixtures", async () => {
   expect(builtInNativeModules).toHaveLength(10);
   for (const { name, file } of builtInNativeModules)
-    expect(file.endsWith(`/src/builtInModules/${name}.ts`)).toBe(true);
+    expect(file.endsWith(`/legacy/builtInModules/${name}.ts`)).toBe(true);
 });
 
 it("builds each built-in module on its first lookup, once, through every route", async () => {
   for (const { name } of builtInNativeModules) {
-    const { default: create } = (await import(`../builtInModules/${name}.ts`)) as {
+    const { default: create } = (await import(`../../legacy/builtInModules/${name}.ts`)) as {
       default: RokuNativeModuleFactory;
     };
     let calls = 0;

@@ -1,4 +1,3 @@
-import { writeEnvConfigModule } from "./envConfig.mjs";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -53,6 +52,7 @@ export async function buildRokuMetroModules({
   refresh,
   routerNavigation,
   lightTextDefaults,
+  library,
 }) {
   root = resolve(root);
   if (typeof entry !== "string" || typeof outfile !== "string")
@@ -133,8 +133,6 @@ export async function buildRokuMetroModules({
       transformer,
       `const {withRokuBabelTransformer}=require(${JSON.stringify(platformRequire.resolve("react-native-roku/metro"))});module.exports=withRokuBabelTransformer(require(${JSON.stringify(upstream)}),${JSON.stringify({ root, generatedDirectory, imageAssets: images ? false : undefined, preparedSourcesPath, fastRefresh: !!refresh, ...(lightTextDefaults ? { lightTextDefaults } : {}), plugins: [require.resolve("@babel/plugin-transform-class-static-block")] })});\n`,
     );
-    // Written before Metro crawls the project, so its file map has it.
-    writeEnvConfigModule(root);
     const effective = withRoku(
       mergeConfig(config, {
         ...(metroCache ? { cacheStores: metroCache.stores } : {}),
@@ -171,7 +169,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root, routerNavigation, defines, outputDirectory: dirname(outfile) },
+      { root, library, routerNavigation, defines, outputDirectory: dirname(outfile) },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(

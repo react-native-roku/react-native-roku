@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import encryptedStorageFactory from "../builtInModules/RNEncryptedStorage";
-import keychainFactory from "../builtInModules/RNKeychainManager";
+import encryptedStorageFactory from "../../legacy/builtInModules/RNEncryptedStorage";
+import keychainFactory from "../../legacy/builtInModules/RNKeychainManager";
 import { bindNativeEnvironment, NativeModules } from "../react-native/environment";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { registerNativeModule } from "./nativeModuleRegistry";

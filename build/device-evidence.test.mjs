@@ -7,7 +7,12 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 import { packageRoot } from "./index.mjs";
-import { deviceEvidenceAccepted, inspectRelease, readGitState } from "./release.mjs";
+import {
+  matchesClipping,
+  deviceEvidenceAccepted,
+  inspectRelease,
+  readGitState,
+} from "./release.mjs";
 import { writeDeviceEvidence } from "../scripts/write-device-evidence.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
@@ -69,6 +74,7 @@ function release(edit = {}) {
 
   const packed = resolve(root, "work/package");
   write(resolve(packed, "package.json"), { name: "react-native-roku", version, exports: {} });
+  write(resolve(packed, "compatibility/registry.json"), { modules: { "react-native": {} } });
   write(resolve(packed, "provenance.json"), {
     schema: "react-native-roku-provenance/v1",
     name: "react-native-roku",
@@ -180,6 +186,29 @@ test("device evidence from passing receipts is accepted by the release check", (
     assert.deepEqual(evidence.device, device);
     assert.equal(evidence.receipts.journeys.length, 1);
     assert.equal(deviceEvidenceAccepted(evidence, fixture.head), true);
+    const receipt = JSON.parse(readFileSync(fixture.options.clipping, "utf8"));
+    assert.equal(matchesClipping(evidence, receipt), true);
+    for (const change of [
+      { model: "other" },
+      { firmware: "other" },
+      { archiveSha256: "b".repeat(64) },
+      { frames: receipt.frames.slice().reverse() },
+    ])
+      assert.equal(matchesClipping(evidence, { ...receipt, ...change }), false);
+    for (const change of [
+      { schema: "unknown" },
+      { version: "0.1.0" },
+      { device: null },
+      { recordedAt: "invalid" },
+      ...[{ smoke: null }, { journeys: [] }, { journeys: [{}] }, { clipping: null }].map(
+        (update) => ({ receipts: { ...evidence.receipts, ...update } }),
+      ),
+    ])
+      assert.equal(
+        deviceEvidenceAccepted({ ...evidence, ...change }, fixture.head, evidence.version),
+        false,
+      );
+
     assert.equal(deviceEvidenceAccepted(evidence, "0".repeat(40)), false);
     assert.equal(
       deviceEvidenceAccepted({ ...evidence, deviceQualified: false }, fixture.head),
@@ -200,6 +229,8 @@ test("the release check lifts its device blocker only for the written evidence",
   const fixture = release();
   try {
     const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json")));
+    const { evidence } = writeDeviceEvidence(fixture.root, fixture.options);
+    rmSync(resolve(fixture.root, "release-evidence/device.json"));
     // Use this repository's own policy and exports with a stable version.
     for (const path of ["compatibility", "config", "docs", "LICENSE"])
       spawnSync("cp", ["-R", resolve(packageRoot, path), resolve(fixture.root, path)]);
@@ -221,6 +252,8 @@ test("the release check lifts its device blocker only for the written evidence",
       sourceCommit: fixture.head,
       artifactSha256: fixture.archiveSha256,
     });
+    assert.ok(blockers().some((value) => blocker.test(value)));
+    write(resolve(fixture.root, "release-evidence/device.json"), evidence);
     assert.ok(!blockers().some((value) => blocker.test(value)));
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });

@@ -23,6 +23,7 @@ const REPOSITORY = "https://github.com/react-native-roku/react-native-roku/blob/
 const MODELS = { "4850X": "Roku Ultra" };
 /** The pinned open-source apps on real devices. Update it with each release's app run. */
 const APPS = {
+  release: "0.88.1",
   passed: 14,
   total: 14,
   devices: "a Roku Ultra and a Roku Streaming Stick",
@@ -141,6 +142,8 @@ export function renderStatusLine(data) {
   const { counts, libs, verified, device: roku } = summary(data);
   const { exports } = counts;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
+  if (!libs.length)
+    return `Runs React Native ${react} apps on Roku. Third-party packages supply their own Roku integrations.`;
   const working = libs.filter((lib) => lib.status.startsWith("works")).length;
   const partlyAvailable = libs.filter((lib) => lib.status === "partly unavailable").length;
   const unavailable = libs.filter((lib) => lib.status === "unavailable").length;
@@ -151,7 +154,7 @@ export function renderStatusLine(data) {
       ? `All ${total} of our ${link("open-source test apps", apps)}`
       : `${passed} of our ${link(`${total} open-source test apps`, apps)}`;
   return (
-    `Runs React Native ${react} apps on Roku. ${appPasses} pass on ${devices}. ` +
+    `Runs React Native ${react} apps on Roku. Release ${data.apps.release} results. ${appPasses} passed on ${devices}. ` +
     `${exports.supported + exports.partial} of ${exports.total} core React Native APIs work, most with limits; ` +
     `${exports["no-op"]} are accepted and do nothing, and ${exports.unsupported} throw a clear error` +
     `${exports.unclassified ? ` (${exports.unclassified} not reviewed yet)` : ""}. ` +
@@ -177,7 +180,7 @@ export function renderReadmeBlock(data) {
     roku
       ? `- **Verified on a Roku** means the library check ran on a ${roku.name} with Roku OS ${roku.firmware}, from release ${roku.release} (${link("device record", roku.path)}). The other libraries have host tests only.`
       : "- **Verified on a Roku**: no device record yet.",
-    `- **Test apps:** ${data.apps.passed} of ${data.apps.total} open-source apps pass on ${data.apps.devices} with Roku OS ${data.apps.os}.`,
+    `- **Test apps (release ${data.apps.release})** ${data.apps.passed} of ${data.apps.total} open-source apps passed on ${data.apps.devices} with Roku OS ${data.apps.os}.`,
     "",
     `**Core React Native APIs: ${exports.total} exports**`,
     "",
@@ -206,7 +209,9 @@ export function renderReadmeBlock(data) {
     "",
     `Members (the methods and values of APIs such as \`Platform\` or \`Animated\`): ${members.total - members.unclassified} of ${members.total} classified.`,
     "",
-    `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status comes from the mix of a library's APIs: *works* when every API is supported, *works, with limits* when they are supported, partial or no-op, *partly unavailable* when some APIs throw.`,
+    !libs.length
+      ? "Third-party libraries document support in their own packages."
+      : `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status comes from the mix of a library's APIs: *works* when every API is supported, *works, with limits* when they are supported, partial or no-op, *partly unavailable* when some APIs throw.`,
     "",
     "| Library | Version | Status | APIs | On a Roku |",
     "| --- | --- | --- | --- | --- |",

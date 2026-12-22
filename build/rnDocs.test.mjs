@@ -76,7 +76,13 @@ const data = {
   registry,
   ledger,
   surface,
-  apps: { passed: 2, total: 3, devices: "a Roku Ultra and a Roku Express", os: "16" },
+  apps: {
+    release: "0.99.0",
+    passed: 2,
+    total: 3,
+    devices: "a Roku Ultra and a Roku Express",
+    os: "16",
+  },
   minor: "0.99",
   packageSpec: "react-native-roku@rn-0.99",
   records: new Map([
@@ -100,7 +106,7 @@ test("the status line counts apps, core APIs, libraries and verified libraries",
   });
   assert.match(
     line,
-    /^Runs React Native 0\.99 apps on Roku\. 2 of our \[3 open-source test apps\]\(https:\/\/github\.com\/[^)]+\/compatibility\/north-star\/README\.md\) pass on a Roku Ultra and a Roku Express\./,
+    /^Runs React Native 0\.99 apps on Roku\. Release 0\.99\.0 results\. 2 of our \[3 open-source test apps\]\(https:\/\/github\.com\/[^)]+\/compatibility\/north-star\/README\.md\) passed on a Roku Ultra and a Roku Express\./,
   );
   assert.match(line, / 2 of 5 core React Native APIs work, most with limits;/);
   assert.match(
@@ -131,7 +137,7 @@ test("the README block shows counts honestly, the device, and every library", ()
   assert.match(block, /supported +█+░+ +1 {2}works, no known limits\n/);
   assert.match(
     block,
-    /\*\*Test apps:\*\* 2 of 3 open-source apps pass on a Roku Ultra and a Roku Express with Roku OS 16\./,
+    /\*\*Test apps \(release 0\.99\.0\)\*\* 2 of 3 open-source apps passed on a Roku Ultra and a Roku Express with Roku OS 16\./,
   );
   assert.match(block, /unclassified +█+░+ +1\n/);
   // Props: 5 total, 3 classified, 2 not yet.

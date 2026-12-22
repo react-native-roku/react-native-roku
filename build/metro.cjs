@@ -1,44 +1,29 @@
 const { nativeRootEngineModule } = require("./nativeRootEngine.mjs");
-const { storeAndCrashEntry } = require("./storeAndCrashEntries.mjs");
-const { createRequire } = require("node:module");
 const { dirname, resolve } = require("node:path");
 const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
-const { hasSpatialLab, spatialLabEntry } = require("./labSpatialNavigation.mjs");
 const {
   appPlatformFileOrder,
   libraryFileOverlay,
   resolveRokuAppAlias,
   resolveRokuRelative,
 } = require("./resolution.mjs");
-const { nativewindLeaf } = require("./nativewind.mjs");
-const {
-  navigationFromApp,
-  navigationWorkspaceWarning,
-  reactNavigationLeaf,
-} = require("./reactNavigation.mjs");
+const { projectPlugins, fixtureHooks } = require("./projectPlugins.mjs");
 const { reactResolver } = require("./rendererReact.mjs");
-const {
-  appDotenvImports,
-  envConfigSpecifier,
-  writeDotenvImportsModule,
-  writeEnvConfigModule,
-} = require("./envConfig.mjs");
+const { appDotenvImports, writeDotenvImportsModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
-const { libraryNativeModules, packageNameOf } = require("./libraryNativeModules.mjs");
-const { writeExpoConstantsModule } = require("./expoConstants.mjs");
+const { libraryNativeModules, libraryRequest } = require("./libraryNativeModules.mjs");
 const {
   appFallbackPlatforms,
   createFallbackReporter,
   resolveBrowserApiSibling,
 } = require("./platformFallback.mjs");
-const { isRouterNavigationImport } = require("./expoRoutes.mjs");
 const {
   installedVersionManifest,
-  installedVideoEntry,
+
   preferredEntryFile,
   preferredConditions,
-  queryContextFromApp,
+  sharedContextFromApp,
 } = require("./packageResolution.mjs");
 const {
   isPromisePolyfill,
@@ -51,13 +36,15 @@ exports.withRokuBabelTransformer = require("./metroTransformer.cjs").withRokuBab
 /** Target-scoped Metro resolver integration. SDK packaging/HMR is a separate stage. */
 exports.withRoku = function withRoku(
   config,
-  { root = config.projectRoot ?? process.cwd(), routerNavigation, defines, outputDirectory } = {},
+  {
+    root = config.projectRoot ?? process.cwd(),
+    routerNavigation,
+    defines,
+    outputDirectory,
+    library = libraryNativeModules(root),
+  } = {},
 ) {
-  const nativeRequire = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
-  // Libraries that bring their own Roku native modules keep their real JavaScript.
-  const library = libraryNativeModules(root);
-  const supplied = library.packages;
   // The libraries whose .native files win over their plain ones.
   const nativeFirst = library.nativeFirst;
   // Library files that a companion replaces (`files` in its package.json).
@@ -66,18 +53,13 @@ exports.withRoku = function withRoku(
   const dotenvNames = appDotenvImports(root);
   // Metro's initial file map must contain generated modules before resolution starts.
   const dotenvModule = dotenvNames.length ? writeDotenvImportsModule(root, dotenvNames) : undefined;
-  // The app's own module, or the real library when a companion supplies its native module, wins.
-  const expoConstants =
-    ownModules.has("expo-constants") || supplied.has("expo-constants")
-      ? undefined
-      : writeExpoConstantsModule(root);
   const fileOrder = appPlatformFileOrder(root);
-  const videoEntry = installedVideoEntry(root);
-  const spatialLab = hasSpatialLab(root);
+  const { shared, resolveLibrary, observer } = projectPlugins(root);
+  const hooks = fixtureHooks()?.bundler(root, library, ownModules, true);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
-  let warnedNavigation = false;
+  let warnedPlugin = false;
   const resolveFor = (context, name, platform) =>
     previous ? previous(context, name, platform) : context.resolveRequest(context, name, platform);
   const rokuConfig = {
@@ -105,30 +87,23 @@ exports.withRoku = function withRoku(
             outputDirectory,
           );
           if (engine) return { type: "sourceFile", filePath: engine };
-          // The app's own Roku version of a package (roku.config.json "modules").
-          const own = ownModules.get(name);
-          if (own) return { type: "sourceFile", filePath: own };
-          if (videoEntry && (name === "react-native-video" || name === "react-native-video-roku"))
-            return { type: "sourceFile", filePath: videoEntry };
-          const sdk = storeAndCrashEntry(name, context.originModulePath, root);
-          if (sdk) return { type: "sourceFile", filePath: sdk };
-          if (spatialLab && name === "react-tv-space-navigation") {
+          const { entry, fallback } = libraryRequest(
+            library,
+            ownModules,
+            name,
+            context.originModulePath && dirname(context.originModulePath),
+          );
+          if (entry) return { type: "sourceFile", filePath: entry };
+          const fixture = hooks?.resolve(name, context.originModulePath, fallback);
+          if (fixture) return { type: "sourceFile", filePath: fixture.path };
+          if (observer && name === observer.specifier) {
             const actual = resolveFor(context, name, platform);
             return actual.type === "sourceFile"
-              ? { type: "sourceFile", filePath: spatialLabEntry(root, actual.filePath) }
+              ? { type: "sourceFile", filePath: observer.wrap(root, actual.filePath) }
               : actual;
           }
-          if (name === "expo-constants" && expoConstants)
-            return { type: "sourceFile", filePath: expoConstants };
-          const adapter = supplied.has(packageNameOf(name)) ? null : resolveAdapter(name);
+          const adapter = fallback ? resolveAdapter(name) : null;
           if (adapter) return { type: "sourceFile", filePath: adapter };
-          if (
-            routerNavigation &&
-            isRouterNavigationImport(name, context.originModulePath, routerNavigation)
-          )
-            return { type: "sourceFile", filePath: routerNavigation };
-          if (name === envConfigSpecifier)
-            return { type: "sourceFile", filePath: writeEnvConfigModule(root) };
           if (name === "@env" && dotenvModule)
             return { type: "sourceFile", filePath: writeDotenvImportsModule(root, dotenvNames) };
           if (name === "react" || name.startsWith("react/"))
@@ -136,7 +111,7 @@ exports.withRoku = function withRoku(
               type: "sourceFile",
               filePath: resolveReact(name),
             };
-          if (queryContextFromApp(name, dirname(context.originModulePath), root))
+          if (sharedContextFromApp(name, dirname(context.originModulePath), root, shared))
             return resolveFor(
               { ...context, originModulePath: resolve(root, "package.json") },
               name,
@@ -148,24 +123,26 @@ exports.withRoku = function withRoku(
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
           const manifest = installedVersionManifest(name, dirname(context.originModulePath));
           if (manifest) return { type: "sourceFile", filePath: manifest };
-          const adapted = supplied.has(packageNameOf(name)) ? null : adaptedPackageOf(name);
+          const adapted = fallback ? adaptedPackageOf(name) : null;
           if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
-          const appNavigation = navigationFromApp(name, dirname(context.originModulePath), root);
-          const navigationOrigin = appNavigation
-            ? resolve(root, "package.json")
-            : context.originModulePath;
-          const leaf =
-            nativewindLeaf(name, context.originModulePath, nativeRequire) ??
-            reactNavigationLeaf(name, navigationOrigin, root, fileOrder);
-          if (appNavigation) {
-            if (!warnedNavigation) {
-              console.warn("react-native-roku: " + navigationWorkspaceWarning);
-              warnedNavigation = true;
-            }
-            if (leaf) return { type: "sourceFile", filePath: leaf };
-            return resolveFor({ ...context, originModulePath: navigationOrigin }, name, platform);
+          const choice = resolveLibrary(
+            name,
+            context.originModulePath,
+            fileOrder,
+            library,
+            routerNavigation,
+          );
+          if (choice.warning && !warnedPlugin) {
+            console.warn("react-native-roku: " + choice.warning);
+            warnedPlugin = true;
           }
-          if (leaf) return { type: "sourceFile", filePath: leaf };
+          if (choice.path) return { type: "sourceFile", filePath: choice.path };
+          if (choice.fromApp)
+            return resolveFor(
+              { ...context, originModulePath: resolve(root, "package.json") },
+              name,
+              platform,
+            );
           const selected = resolveRokuRelative(
             context.originModulePath,
             name,

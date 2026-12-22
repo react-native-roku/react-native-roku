@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
 import { KeyboardChatScrollView } from "../react-native/keyboardController";
-import { AESEncryptionKey, aesEncryptAsync } from "../services/crypto";
+import { AESEncryptionKey, aesEncryptAsync } from "../compatibility/legacyCrypto";
 import { useIsWiredHeadphonesConnected } from "../services/deviceInfo";
 import { isAvailableAsync, setItem } from "../services/secureStore";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";

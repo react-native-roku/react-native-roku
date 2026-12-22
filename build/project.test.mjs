@@ -35,10 +35,13 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
-test("packages bundled fonts used through a computed Expo font map", async (t) => {
+test("migration: packages bundled fonts used through a computed Expo font map", async (t) => {
   const root = temporaryRoot(t, "roku-bundled-font-");
   writeFileSync(resolve(root, "package.json"), '{"name":"bundled-font-fixture"}');
-  writeFileSync(resolve(root, "roku.config.json"), '{"name":"FontFixture","entry":"App.tsx"}');
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    '{"name":"FontFixture","legacyAdapters":true,"entry":"App.tsx"}',
+  );
   mkdirSync(resolve(root, "assets"));
   const face = resolve(packageRoot, "build/fonts/SourceCodePro-Bold.ttf");
   cpSync(face, resolve(root, "assets/display.ttf"));
@@ -58,13 +61,16 @@ export default function App() { return useFonts(faces)[0] ? "Loaded" : null; }`,
   assert.deepEqual(readFileSync(packaged), readFileSync(face));
 });
 
-test("the esbuild frontend registers NativeWind CSS with the native JSX runtime", async (t) => {
+test("migration: the esbuild frontend registers NativeWind CSS with the native JSX runtime", async (t) => {
   const root = temporaryRoot(t, "roku-nativewind-css-");
   writeFileSync(
     resolve(root, "package.json"),
     JSON.stringify({ name: "nativewind-fixture", dependencies: { nativewind: "4.2.0" } }),
   );
-  writeFileSync(resolve(root, "roku.config.json"), '{"name":"Styles","entry":"App.tsx"}');
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    '{"name":"Styles","legacyAdapters":true,"entry":"App.tsx"}',
+  );
   writeFileSync(
     resolve(root, "metro.config.js"),
     'const { withNativeWind } = require("nativewind/metro"); module.exports = withNativeWind({}, { input: "./global.css" });',
@@ -393,6 +399,7 @@ test("channel policy compiles selected fallback codes into its production SDK pr
     "C04_RASTER_SIZE",
     "C05_LIST_VIEWABILITY_PAIRS",
     "C21_MMKV_ENCRYPTION",
+    "C03_NATIVE_COMPONENT",
   ];
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");
@@ -1842,7 +1849,7 @@ test("real fonts outside a workspace app can be packaged through relative, absol
   assert.deepEqual(readFileSync(project.fonts.assets.Brand), bytes);
 });
 
-test("the default frontend preserves SVG component imports selected by the app's Metro config", async (t) => {
+test("migration: the default frontend preserves SVG component imports selected by the app's Metro config", async (t) => {
   const root = temporaryRoot(t, "roku-metro-svg-");
   ensureAppLinks(root);
   const library = resolve(root, "node_modules/react-native-svg-transformer");
@@ -1882,7 +1889,7 @@ exports.transform = async ({ src, filename, options }) => {
   );
   writeFileSync(
     resolve(root, "roku.config.json"),
-    '{"name":"SvgConsumer","entry":"App.tsx","reactCompiler":false}',
+    '{"name":"SvgConsumer","legacyAdapters":true,"entry":"App.tsx","reactCompiler":false}',
   );
   const prepared = await prepareRokuProject(root);
   assert.match(

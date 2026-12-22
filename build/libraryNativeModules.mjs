@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { builtInNativeModules } from "./builtInNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
-import { adapterModules } from "./index.mjs";
+import { adapterModules, resolveRuntime } from "./index.mjs";
 import { platformFileSuffixes, sourceExtensions } from "./resolution.mjs";
 import { satisfiesRange } from "./semverRange.mjs";
 
@@ -64,19 +63,22 @@ export function appKeptAdapters(root) {
   return readKeptAdapters(JSON.parse(readFileSync(path, "utf8")).keepAdapters, path);
 }
 
-/** The installed package.json of `name`, found the way Node finds it, or undefined. */
-function installedManifest(root, name) {
-  for (let directory = resolve(root); ; directory = dirname(directory)) {
-    const path = resolve(directory, "node_modules", name, "package.json");
-    if (existsSync(path)) return path;
-    if (dirname(directory) === directory) return undefined;
-  }
-}
+import { dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
 
 /** The package name of an import specifier: `@scope/name` or `name`, without a subpath. */
 export function packageNameOf(specifier) {
   const parts = specifier.split("/");
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+/** Keep library-owned bindings local to the installed copy that declared them. */
+export function suppliesImport(plan, specifier, directory) {
+  const name = packageNameOf(specifier);
+  if (!plan.packages.has(name)) return false;
+  const expected = plan.manifests?.get(name);
+  if (!directory || !expected) return true;
+  const actual = installedManifest(directory, name);
+  return !!actual && (actual === expected || realpathSync(actual) === expected);
 }
 
 /** The wording of each kind of declaration, for the messages that name one. */
@@ -85,7 +87,17 @@ const kinds = {
   nativeComponents: { noun: "native component", example: "RCTVideo", file: "RCTVideo.tsx" },
 };
 /** What a package that declares its own Roku code for itself may list. */
-const ownKeys = ["nativeModules", "nativeComponents", "setup", "appManifest"];
+const ownKeys = [
+  "buildPlugin",
+  "entry",
+  "subpaths",
+  "nativeModules",
+  "nativeComponents",
+  "setup",
+  "appManifest",
+  "files",
+  "nativeFiles",
+];
 /** What a section for a library may list. */
 const sectionKeys = [
   "nativeModules",
@@ -161,13 +173,13 @@ function readSections(path, field) {
     field,
     ownKeys,
     '"react-native-roku"',
-    `A package that declares Roku code for itself may list ${quoted(ownKeys)}. To replace files of another library or to opt out of .native files, add "for" or "libraries".`,
+    `A package that declares Roku code for itself may list ${quoted(ownKeys)}. To supply another library, add "for" or "libraries".`,
   );
   return [{ library: undefined, spec: field, at: (key) => `"react-native-roku.${key}"` }];
 }
 
 /** The file `target` names inside the package at `directory`, or an error that names `label`. */
-function packageFile(path, label, target, directory) {
+export function packageFile(path, label, target, directory) {
   if (typeof target !== "string" || !target.startsWith("./"))
     throw new RokuUserError(
       `${path}: ${label} must be a path in the package starting with "./"; got ${JSON.stringify(target)}.`,
@@ -199,6 +211,32 @@ function libraryHasFile(root, key) {
   return false;
 }
 
+/** Legacy behavior is deliberately scoped to the consuming project. */
+export function legacyAdaptersEnabled(root) {
+  const path = resolve(root, "roku.config.json");
+  return existsSync(path) && JSON.parse(readFileSync(path, "utf8")).legacyAdapters === true;
+}
+
+// Both frontends use this order before considering any optional fallback.
+export function libraryRequest(plan, overrides, request, directory) {
+  // Never let an ancestor installation supply a missing platform subpath.
+  if (request === "react-native-roku" || request.startsWith("react-native-roku/"))
+    return {
+      entry: resolveRuntime(request.slice("react-native-roku/".length)),
+      supplied: false,
+      fallback: false,
+    };
+  const own = overrides.get(request);
+  const supplied = suppliesImport(plan, request, directory);
+  const entry = own ?? (supplied ? plan.entries.get(request) : undefined);
+  return { entry, supplied, fallback: !own && !supplied && usesAdapter(plan, request) };
+}
+
+export function usesAdapter(plan, request) {
+  const name = packageNameOf(request);
+  return name === "react-native" || plan.legacyAdapters || plan.keep?.has(name);
+}
+
 /**
  * Reads what the app's dependencies declare. Nothing in a dependency runs: only
  * package.json files are read. Returns `modules` and `components`, each a list of
@@ -210,24 +248,57 @@ function libraryHasFile(root, key) {
  * `setups` lists `{ file, package, library, version }` ordered by package, then library.
  * `overlays` lists `{ libraryRoot, key, file, package, library, version }`: library files a
  * companion replaces. `wantsAppManifest` says an applied declaration has `appManifest: true`.
- * `warnings` are about companions (see above). `builtIns` lists, as
- * `{ name, file }` sorted by name, the native modules this package supplies for
- * libraries the app has installed (build/builtInNativeModules.mjs). They are
- * registered like the others, but they are not libraries' own Roku code: they
- * are not in `modules` or `packages`, and the build does not mention them. A name
- * that an installed library or companion declares wins over a built-in.
+ * `warnings` are about companions (see above).
  * `kept` lists, as `{ library, package, version }`, each installed library that the app keeps on
  * its built-in adapter (`"keepAdapters"`) although a package supplies Roku code for it: that
  * package's declarations for the library are not applied, as if it did not serve the library.
  */
-export function libraryNativeModules(root) {
+export function libraryNativeModules(root, additionalDependencies = []) {
   const keep = appKeptAdapters(root);
+  const config = resolve(root, "roku.config.json");
+  const approved = existsSync(config)
+    ? JSON.parse(readFileSync(config, "utf8")).trustedLibraries
+    : undefined;
+  if (
+    approved !== undefined &&
+    (!Array.isArray(approved) ||
+      approved.some(
+        (item) => typeof item !== "string" || !/^(@[\w.-]+\/)?[\w.-]+@[\w.+-]+$/.test(item),
+      ))
+  )
+    throw new RokuUserError(
+      "roku.config.json trustedLibraries must list exact package@version strings.",
+    );
+  const access = [];
   const kept = [];
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
+  const entries = new Map();
+  const manifests = new Map();
+  const roots = new Map();
+  // Entry points, overlays and native names must all refer to one installation.
+  // A companion can target a copy with no Roku field of its own.
+  function bind(name, path) {
+    const real = realpathSync(path);
+    const other = manifests.get(name);
+    if (other && other !== real) {
+      const [a, b] = [other, real].sort();
+      throw new RokuUserError(
+        `Multiple installed copies of ${name} supply Roku bindings: ${a} and ${b}. Deduplicate before building.`,
+      );
+    }
+    packages.add(name);
+    manifests.set(name, real);
+    roots.set(dirname(path), name);
+    roots.set(dirname(real), name);
+  }
   const plainFiles = new Set();
   const warnings = [];
-  const builtIns = [];
+  const legacyAdapters = legacyAdaptersEnabled(root);
+  if ((legacyAdapters || keep.size) && !adapterModules["expo-router"])
+    throw new RokuUserError(
+      "Legacy adapters were retired. Install the library’s Roku implementation or use the previous renderer release.",
+    );
   const absent = new Map();
   const setups = [];
   const overlays = [];
@@ -235,43 +306,37 @@ export function libraryNativeModules(root) {
   const result = () => ({
     modules: found.nativeModules.sort((a, b) => a.name.localeCompare(b.name)),
     components: found.nativeComponents.sort((a, b) => a.name.localeCompare(b.name)),
-    builtIns: builtIns.sort((a, b) => a.name.localeCompare(b.name)),
+    legacyAdapters,
+    keep,
     packages,
-    nativeFirst: plainFiles.size
-      ? new Set([...packages].filter((n) => !plainFiles.has(n)))
-      : packages,
+    entries,
+    manifests,
+    nativeFirst: Object.defineProperties(
+      plainFiles.size ? new Set([...packages].filter((n) => !plainFiles.has(n))) : packages,
+      { manifests: { value: manifests }, roots: { value: roots } },
+    ),
     setups: setups.sort((a, b) => byText(a.package, b.package) || byText(a.library, b.library)),
     overlays: overlays.sort(
       (a, b) =>
         byText(a.package, b.package) || byText(a.library, b.library) || byText(a.key, b.key),
     ),
     wantsAppManifest,
+    access: access.sort((a, b) => byText(a.provider, b.provider) || byText(a.target, b.target)),
     warnings,
     kept: kept.sort((a, b) => byText(a.library, b.library) || byText(a.package, b.package)),
   });
-  let dependencies;
-  try {
-    dependencies = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).dependencies;
-  } catch {
-    return result();
-  }
   const owners = { nativeModules: new Map(), nativeComponents: new Map() };
   const overlayOwners = new Map();
-  for (const name of Object.keys(dependencies ?? {})) {
-    const path = installedManifest(root, name);
-    if (!path) continue;
-    let manifest;
-    try {
-      manifest = JSON.parse(readFileSync(path, "utf8"));
-    } catch {
-      continue;
-    }
+  for (const { name, path, manifest, direct } of dependencyGraph(root, additionalDependencies)) {
     // A companion's declarations count only when the library it serves is installed.
     const sections = readSections(path, manifest?.["react-native-roku"]);
     const label = `${name}${manifest.version ? `@${manifest.version}` : ""}`;
     const libraries = sections.filter(({ library }) => library !== undefined);
     const installedPaths = new Map(
-      libraries.map(({ library }) => [library, installedManifest(root, library)]),
+      libraries.map(({ library }) => [
+        library,
+        installedManifest(dirname(realpathSync(path)), library) ?? installedManifest(root, library),
+      ]),
     );
     if (libraries.length && ![...installedPaths.values()].some(Boolean)) {
       const names = libraries.map(({ library }) => library);
@@ -306,7 +371,7 @@ export function libraryNativeModules(root) {
         } catch {}
         serves = { name: library, version: installed };
         libraryRoot = dirname(libraryPath);
-        packages.add(library);
+        bind(library, libraryPath);
         const range = manifest.peerDependencies?.[library];
         if (
           typeof range === "string" &&
@@ -318,6 +383,23 @@ export function libraryNativeModules(root) {
           );
       }
       let contributes = false;
+      if (spec.entry !== undefined) {
+        entries.set(name, packageFile(path, at("entry"), spec.entry, directory));
+        contributes = true;
+      }
+      if (spec.subpaths !== undefined) {
+        if (!isObject(spec.subpaths) || !Object.keys(spec.subpaths).length)
+          throw new RokuUserError(`${path}: ${at("subpaths")} must map package subpaths to files.`);
+        for (const [key, target] of Object.entries(spec.subpaths)) {
+          if (
+            !key.split("/").every((part) => /^[A-Za-z0-9_@-][A-Za-z0-9_.@-]*$/.test(part)) ||
+            key === "package.json"
+          )
+            throw new RokuUserError(`${path}: Invalid Roku subpath ${JSON.stringify(key)}.`);
+          entries.set(name + "/" + key, packageFile(path, at("subpaths"), target, directory));
+        }
+        contributes = true;
+      }
       for (const [key, { noun, example, file: exampleFile }] of Object.entries(kinds)) {
         const declared = spec[key];
         if (declared === undefined) continue;
@@ -374,12 +456,14 @@ export function libraryNativeModules(root) {
           throw new RokuUserError(
             `${path}: ${at("nativeFiles")} must be false or left out; got ${JSON.stringify(spec.nativeFiles)}. A library that is supplied uses its .native files unless this is false.`,
           );
-        plainFiles.add(library);
+        plainFiles.add(library ?? name);
       }
       if (spec.files !== undefined) {
+        const targetName = library ?? name;
+        libraryRoot ??= directory;
         if (!isObject(spec.files))
           throw new RokuUserError(
-            `${path}: ${at("files")} must map paths inside ${library} to files in the package, for example {"build/NativeLinearGradient": "./roku/NativeLinearGradient.ts"}.`,
+            `${path}: ${at("files")} must map paths inside ${targetName} to files in the package, for example {"build/NativeLinearGradient": "./roku/NativeLinearGradient.ts"}.`,
           );
         for (const [key, target] of Object.entries(spec.files)) {
           const itemLabel = `"${at("files").slice(1, -1)}.${key}"`;
@@ -389,18 +473,18 @@ export function libraryNativeModules(root) {
             platformFileSuffixes.some((suffix) => key.endsWith(suffix))
           )
             throw new RokuUserError(
-              `${path}: ${itemLabel} must be a path inside ${library}, relative to its folder, without a platform suffix or extension, for example "build/NativeLinearGradient".`,
+              `${path}: ${itemLabel} must be a path inside ${targetName}, relative to its folder, without a platform suffix or extension, for example "build/NativeLinearGradient".`,
             );
           const file = packageFile(path, itemLabel, target, directory);
           if (!libraryHasFile(libraryRoot, key))
             throw new RokuUserError(
-              `${path}: ${itemLabel} names no file of ${library}@${serves.version ?? "(unknown version)"}, so ${label} cannot replace it. The key is a path inside the library without a platform suffix or extension, for example "build/NativeLinearGradient". The installed version may have moved or renamed the file.`,
+              `${path}: ${itemLabel} names no file of ${targetName}@${(serves ?? manifest).version ?? "(unknown version)"}, so ${label} cannot replace it. The key is a path inside the library without a platform suffix or extension, for example "build/NativeLinearGradient". The installed version may have moved or renamed the file.`,
             );
           const id = `${libraryRoot}\0${key}`;
           const other = overlayOwners.get(id);
           if (other)
             throw new RokuUserError(
-              `The file ${JSON.stringify(key)} of ${library} is replaced ${other === name ? `twice by ${name}` : `by both ${other} and ${name}`}. Only one companion can supply a file.`,
+              `The file ${JSON.stringify(key)} of ${targetName} is replaced ${other === name ? `twice by ${name}` : `by both ${other} and ${name}`}. Only one companion can supply a file.`,
             );
           overlayOwners.set(id, name);
           contributes = true;
@@ -409,29 +493,54 @@ export function libraryNativeModules(root) {
             key,
             file,
             package: name,
-            library,
+            library: targetName,
             version: manifest.version,
           });
         }
       }
-      if (contributes) packages.add(name);
+      const crossPackage =
+        library !== undefined &&
+        name !== library &&
+        (spec.files !== undefined || spec.nativeFiles === false);
+      if (
+        spec.setup !== undefined ||
+        spec.appManifest ||
+        spec.files !== undefined ||
+        crossPackage
+      ) {
+        const record = {
+          provider: label,
+          target: library ?? name,
+          targetVersion: (serves ?? manifest).version ?? null,
+          setup: spec.setup ?? null,
+          appManifest: spec.appManifest === true,
+          nativeFiles: spec.nativeFiles !== false,
+          files: Object.entries(spec.files ?? {}).sort(([a], [b]) => byText(a, b)),
+        };
+        const restricted =
+          (!direct && spec.setup !== undefined) || spec.appManifest || crossPackage;
+        if (restricted && (!manifest.version || !approved?.includes(label))) {
+          throw new RokuUserError(
+            "Unapproved Roku library access " +
+              JSON.stringify(record) +
+              ". Review the installed code and list the exact package@version in roku.config.json trustedLibraries.",
+          );
+        }
+        access.push(record);
+      }
+      if (contributes) {
+        bind(name, path);
+      }
     }
   }
   const real = new Set(owners.nativeModules.keys());
-  for (const { name, file, packages: names } of builtInNativeModules) {
-    if (real.has(name)) continue;
-    if (names.some((library) => installedManifest(root, library))) {
-      builtIns.push({ name, file });
-      real.add(name);
-    }
-  }
   const keptLibraries = new Set(kept.map(({ library }) => library));
   for (const library of [...keep].sort())
     if (!keptLibraries.has(library))
       warnings.push(
-        `roku.config.json keeps ${library} on its built-in adapter ("keepAdapters"), but no installed package supplies Roku code for it, so the setting changes nothing.`,
+        `roku.config.json keeps ${library} on its built-in adapter ("keepAdapters"), but no installed package declares Roku code for it. The legacy adapter will handle its imports.`,
       );
-  // A real declaration of a name, in a library, a companion or a built-in, wins over "absent".
+  // A real declaration of a name, in a library or companion, wins over "absent".
   for (const [name, entry] of absent) if (!real.has(name)) found.nativeModules.push(entry);
   return result();
 }

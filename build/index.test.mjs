@@ -9,7 +9,7 @@ import {
   prepareNativeComponents,
   runtimeInputs,
 } from "./index.mjs";
-test("public adapter manifest resolves every supported integration", () => {
+test("migration: public adapter manifest resolves every supported integration", () => {
   assert.equal(Object.keys(adapterModules).length, 67);
   for (const name of [
     "@react-native-community/slider",
@@ -61,7 +61,7 @@ test("fingerprint contains implementation, build and native sources in stable or
     assert.ok(values.some((value) => value.path.startsWith(prefix)));
   assert.ok(values.every((value) => /^[a-f0-9]{64}$/.test(value.sha256)));
 });
-test("subpaths of an adapted package fail the Roku build with a clear message", async () => {
+test("migration: subpaths of an adapted package fail the Roku build with a clear message", async () => {
   const { adaptedPackageOf } = await import("./index.mjs");
   assert.equal(adaptedPackageOf("react-native-screens/native-stack"), "react-native-screens");
   assert.equal(adaptedPackageOf("expo/fetch"), "expo");
@@ -71,6 +71,7 @@ test("subpaths of an adapted package fail the Roku build with a clear message", 
   const { build } = await import("esbuild");
   const { rokuPlugin } = await import("./esbuild.mjs");
   const root = mkdtempSync(resolve(tmpdir(), "roku-subpath-"));
+  writeFileSync(resolve(root, "roku.config.json"), '{"legacyAdapters":true}');
   try {
     writeFileSync(resolve(root, "package.json"), '{"name":"app","private":true}');
     writeFileSync(resolve(root, "entry.js"), 'import "react-native-screens/native-stack";\n');
@@ -89,10 +90,10 @@ test("subpaths of an adapted package fail the Roku build with a clear message", 
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("package.json of Reanimated and Worklets resolves to the reviewed version, not to the native library", async () => {
+test("migration: package.json of Reanimated and Worklets resolves to the reviewed version, not to the native library", async () => {
   const { adapterSubpaths } = await import("./index.mjs");
   const registry = JSON.parse(
-    readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../legacy/registry.json", import.meta.url), "utf8"),
   ).modules;
   for (const name of ["react-native-reanimated", "react-native-worklets"]) {
     const file = resolveAdapter(`${name}/package.json`);
@@ -107,12 +108,13 @@ test("package.json of Reanimated and Worklets resolves to the reviewed version, 
   assert.equal(resolveAdapter("react-native-reanimated/plugin"), null);
 });
 
-test("both bundlers read installed versions alongside their runtime adapters", async (t) => {
+test("migration: both bundlers read installed versions alongside their runtime adapters", async (t) => {
   const { build } = await import("esbuild");
   const { rokuPlugin } = await import("./esbuild.mjs");
   const { withRoku } = await import("./metro.cjs");
   const { mkdirSync, realpathSync } = await import("node:fs");
   const root = mkdtempSync(resolve(tmpdir(), "roku-expo-metadata-"));
+  writeFileSync(resolve(root, "roku.config.json"), '{"legacyAdapters":true}');
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(resolve(root, "package.json"), '{"name":"fixture","private":true}');
   const entry = resolve(root, "entry.mjs");

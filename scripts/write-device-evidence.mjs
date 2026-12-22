@@ -167,6 +167,7 @@ function checkClipping(file, archiveSha256) {
   return {
     receipt: {
       receiptSha256: sha256,
+      measurementsSha256: digest(JSON.stringify(receipt)),
       fixtureSha256: receipt.fixtureSha256,
       frames: receipt.frames.length,
     },

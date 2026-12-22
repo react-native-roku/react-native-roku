@@ -50,7 +50,12 @@ test("device smoke runs only on the lab runner with the device secrets", () => {
   const workflow = read(".github/workflows/device-smoke.yml");
   const { smoke } = workflow.jobs;
   assert.deepEqual(smoke["runs-on"], ["self-hosted", "roku-lab"]);
-  assert.ok(workflow.on.schedule && "workflow_dispatch" in workflow.on);
+  assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
+  assert.equal(smoke.environment, "roku-lab");
+  assert.match(
+    smoke.if,
+    /github.event.repository.private && github.ref == 'refs\/heads\/main' && github.ref_protected/,
+  );
   assert.equal(workflow.concurrency["cancel-in-progress"], false);
   const device = smoke.steps.find((step) => step.run?.includes("scripts/device-smoke.mjs"));
   assert.equal(device.env.ROKU_HOST, "${{ secrets.ROKU_HOST }}");
@@ -65,6 +70,8 @@ test("release workflow defaults to preparation", () => {
   assert.equal(prepare.if, "inputs.preparation-run == ''");
   assert.equal(stage.if, "inputs.preparation-run != '' && startsWith(github.ref, 'refs/tags/v')");
   assert.equal(stage.environment, "npm-release");
+  assert.ok(runs(stage, 'git verify-tag "$GITHUB_REF"'));
+  assert.ok(runs(stage, 'git verify-commit "$GITHUB_SHA"'));
   assert.equal(stage.permissions["id-token"], "write");
   assert.deepEqual(prepare.permissions, { contents: "read", actions: "read" });
   // Each attempt uploads its own artifact, and the rehearsal downloads exactly
@@ -114,4 +121,20 @@ test("release workflow defaults to preparation", () => {
   assert.equal(publish.env.DIST_TAG, "${{ steps.readiness.outputs.dist-tag }}");
   assert.match(command, /--provenance/);
   assert.ok(stage.steps.every((step) => !/\b(?:npm|pnpm) pack\b/.test(step.run ?? "")));
+});
+
+test("workflow actions use immutable revisions", () => {
+  for (const name of ["ci", "nightly", "device-smoke", "release", "upstream-watch"])
+    for (const job of Object.values(read(".github/workflows/" + name + ".yml").jobs))
+      for (const step of job.steps) if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+});
+
+test("staging verifies the owner's evidence signature and the matching physical measurements", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(workflow, /gpg --batch --verify .*device\.asc.*release-evidence\/device\.json/);
+  assert.match(workflow, /evidence\.artifactSha256 !== process\.env\.EXPECTED_ARCHIVE/);
+  assert.match(workflow, /!matchesClipping\(evidence,/);
 });

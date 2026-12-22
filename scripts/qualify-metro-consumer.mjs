@@ -107,9 +107,7 @@ try {
   const manifestPath = resolve(consumer, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath));
   Object.assign(manifest.devDependencies, toolchain.optionalPackages.metro, {
-    "react-native-css-interop": "0.2.6",
     "qrcode-generator": "2.0.4",
-    tailwindcss: "3.4.19",
   });
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   run("pnpm", ["install", "--prefer-offline", "--ignore-scripts"], consumer);
@@ -155,16 +153,6 @@ try {
   report.consumer = consumer;
   save();
   cpSync(resolve(inputs, "examples/metro/src"), resolve(consumer, "src"), { recursive: true });
-  const { cssToReactNativeRuntime } = require("react-native-css-interop/css-to-rn");
-  const css = cssToReactNativeRuntime(
-    Buffer.from(
-      ".metro-box{width:320px;height:120px;padding:8px}.metro-input{width:200px;height:30px}.metro-input:focus{border-color:red}",
-    ),
-  );
-  writeFileSync(
-    resolve(consumer, "src/styles.ts"),
-    `import {StyleSheet} from 'react-native-css-interop';StyleSheet.registerCompiled(${JSON.stringify(css)});\n`,
-  );
   writeFileSync(
     resolve(consumer, "babel.config.cjs"),
     "module.exports={presets:['@react-native/babel-preset']};\n",
@@ -179,7 +167,7 @@ try {
   );
   writeFileSync(
     resolve(consumer, "src/index.ts"),
-    "import App from './App';import './styles';import {AppRegistry} from 'react-native';import {mountRegisteredApplication} from 'react-native-roku/application';globalThis.__rokuMetroFactory=context=>mountRegisteredApplication(context,{appKey:'MetroProof',load(){AppRegistry.registerComponent('MetroProof',()=>App)}});\n",
+    "import App from './App';import {AppRegistry} from 'react-native';import {mountRegisteredApplication} from 'react-native-roku/application';globalThis.__rokuMetroFactory=context=>mountRegisteredApplication(context,{appKey:'MetroProof',load(){AppRegistry.registerComponent('MetroProof',()=>App)}});\n",
   );
   const { buildRokuMetroModules } = await import(
     pathToFileURL(require.resolve("react-native-roku/build/frontend"))
@@ -672,6 +660,23 @@ try {
     );
     const built = await project.buildRokuProject(consumer, { profile });
     run("unzip", ["-tqq", built.zip], consumer);
+    const notices = spawnSync("unzip", ["-p", built.zip, "THIRD-PARTY-NOTICES.txt"], {
+      encoding: "utf8",
+    });
+    assert.equal(notices.status, 0);
+    assert.equal(
+      notices.stdout,
+      readFileSync(resolve(packageRoot, "build/THIRD-PARTY-NOTICES.txt"), "utf8"),
+    );
+    for (const credit of [
+      "FormatJS",
+      "Inter Project Authors",
+      "Permission is hereby granted",
+      "Meta Platforms",
+      "Nicolas Charpentier",
+      "SIL OPEN FONT LICENSE",
+    ])
+      assert.ok(notices.stdout.includes(credit), credit);
     copyFileSync(built.zip, resolve(output, "metro-sdk.zip"));
     const generated = resolve(consumer, ".roku", development ? "development" : ".");
     const metadata = JSON.parse(

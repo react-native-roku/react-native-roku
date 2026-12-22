@@ -99,9 +99,7 @@ export function nativeDeviceServices(): DeviceServices {
   return services;
 }
 /**
- * Roku's own module table. A module an installed library or companion registered, and
- * the built-in modules for libraries the app installs (build/builtInNativeModules.mjs),
- * are answered from the registry first; any other name reads as a warning stub (see
+ * Installed libraries register their own modules. Unknown modules receive a warning stub (see
  * nativeModuleStubs).
  */
 export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({

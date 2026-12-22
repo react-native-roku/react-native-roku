@@ -51,8 +51,10 @@ and the time each takes.
 
 `.github/workflows/ci.yml` runs `check:fast` and coverage on every pull request
 and on pushes to the main branch. The nightly workflow runs the full `check` on
-Linux and macOS. The device smoke workflow runs on a self-hosted runner that is
-attached to a developer-mode Roku. A workflow file is not evidence that it
+Linux and macOS. Device smoke requires manual dispatch from protected
+main in a private mirror. Restrict the isolated, disposable lab runner to that
+mirror and require approval on the roku-lab environment. Keep device secrets
+in that environment and restrict access to screenshots and logs. A workflow file is not evidence that it
 passed — link the run when you claim a remote result.
 
 ## Comparing renderer builds on the host
@@ -273,7 +275,7 @@ a clean, tagged commit. Published versions are immutable, and no maintenance
 command commits, tags, pushes or publishes on its own.
 
 The release workflow stages a stable RN release under its line tag, such as
-`rn-0.88`. Published prereleases also use `next`. The owner moves `latest`
+`rn-0.88`. Published prereleases use only `next`. The owner moves `latest`
 to the recommended stable release after approval. `npm stage publish` takes
 one tag. `pnpm release:check` prints any additional policy tag as
 `additionalDistTags`. `release:check` also
@@ -331,10 +333,16 @@ prerelease of a line does not. To release:
    fail result (images, settings, settings-storage, catalog and the deep
    routes); trace-only runs do not.
 
+   Review the generated evidence against the original smoke, navigation and
+   clipping results. For a stable release, use the approved release signer
+   locally to seal the reviewed file with
+   `gpg --armor --detach-sign release-evidence/device.json`. The signature
+   attests to the review. Keep the private key off CI.
+
 4. Dispatch the workflow again on the tag with `preparation-run`,
    `tarball-sha256`, `seal-sha256` and the `clipping-receipt`. For a stable
    version also pass the contents of `release-evidence/device.json` as
-   `device-evidence`, because the workflow checks out a clean tag and cannot see
+   `device-evidence` and its armored detached signature as `device-signature`, because the workflow checks out a clean tag and cannot see
    your local file. It verifies the run, both digests and the release-mode
    provenance, then stages the same tarball on npm without repacking.
 5. Download the staged version in an empty directory, compare its SHA-256 with
@@ -360,3 +368,14 @@ Use `pnpm test:device-smoke` for the automated smoke test and the
 [navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for performance work.
 Supply device credentials through the environment and keep receipts outside
 the checkout.
+
+### Renderer and migration checks
+
+`pnpm test` exercises the current renderer with its published registry. The
+separate `pnpm test:migration` command runs historical adapter cases and
+performance comparisons with the checkout-only fixtures. Prefix those Node
+test names with `migration: `. Both commands run in `pnpm check:fast`.
+
+The installed consumer compares the entire shipped implementation against the
+unpacked tarball and verifies the hashes of shipped sources against the
+checkout. The archive deliberately omits migration-only sources and scripts.

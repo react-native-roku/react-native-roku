@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { build } from "esbuild";
 import { packageRoot, resolveAdapter } from "./index.mjs";
+import { libraryNativeModules } from "./libraryNativeModules.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 
 // Apps import these subpaths of adapted packages. Each has its own adapter, so
@@ -17,14 +18,14 @@ const subpaths = {
   "react-native-gesture-handler/Swipeable": "gestureHandlerSwipeable.ts",
 };
 
-test("subpaths and packages that apps import resolve to their adapters", () => {
+test("migration: subpaths and packages that apps import resolve to their adapters", () => {
   for (const [name, file] of Object.entries(subpaths)) {
     const path = resolveAdapter(name);
     assert.ok(path?.endsWith(file), `${name} -> ${path}`);
   }
 });
 
-test("an app that imports those subpaths builds", async () => {
+test("migration: an app that imports those subpaths builds", async () => {
   const result = await build({
     stdin: {
       contents: [
@@ -45,7 +46,12 @@ test("an app that imports those subpaths builds", async () => {
     platform: "neutral",
     logLevel: "silent",
     metafile: true,
-    plugins: [rokuPlugin({ root: packageRoot })],
+    plugins: [
+      rokuPlugin({
+        root: packageRoot,
+        library: { ...libraryNativeModules(packageRoot), legacyAdapters: true },
+      }),
+    ],
   });
   const inputs = Object.keys(result.metafile.inputs);
   for (const file of new Set(Object.values(subpaths)))

@@ -143,7 +143,9 @@ describe("Image.getSize and prefetch", () => {
       mediaType: null,
       isAnimated: false,
     });
-    await expect(Image.loadAsync(undefined)).rejects.toMatchObject({ code: "C08_IMAGE_ASSET" });
+    await expect(Image.loadAsync(undefined)).rejects.toMatchObject({
+      code: "C08_IMAGE_ASSET",
+    });
     f.root.unmount();
     live.length = 0;
     await expect(Image.loadAsync("https://example.invalid/m.png")).rejects.toMatchObject({

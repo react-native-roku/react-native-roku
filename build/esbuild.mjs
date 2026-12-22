@@ -1,11 +1,6 @@
-import { expoSymbolViewFile, prepareExpoSymbolView } from "./expoSymbolFonts.mjs";
-import { expoAvPlaybackFile, prepareExpoAvPlayback } from "./expoAvPlayback.mjs";
-import { storeAndCrashEntry } from "./storeAndCrashEntries.mjs";
 import { reactResolver } from "./rendererReact.mjs";
 import { appModules } from "./appModules.mjs";
-import { libraryNativeModules, packageNameOf } from "./libraryNativeModules.mjs";
-import { expoConfigFiles, expoConstantsSource } from "./expoConstants.mjs";
-import { hasSpatialLab, spatialLabEntry } from "./labSpatialNavigation.mjs";
+import { libraryNativeModules, libraryRequest } from "./libraryNativeModules.mjs";
 import {
   appPlatformFileOrder,
   libraryFileOverlay,
@@ -23,43 +18,19 @@ import { createRequire } from "node:module";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import {
-  adaptedPackageOf,
-  adaptedSubpathMessage,
-  resolveAdapter,
-  resolveRuntime,
-} from "./index.mjs";
+import { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { resolvePrivateImport } from "./privateImports.mjs";
-import {
-  appDotenvImports,
-  dotenvImportsSource,
-  envConfigPath,
-  envConfigSource,
-  envConfigSpecifier,
-} from "./envConfig.mjs";
-import {
-  nativewindLeaf,
-  prepareNativewindInterop,
-  prepareNativewindPreferences,
-  prepareNativewindInputState,
-} from "./nativewind.mjs";
-import {
-  navigationFromApp,
-  navigationWorkspaceWarning,
-  reactNavigationLeaf,
-} from "./reactNavigation.mjs";
+import { appDotenvImports, dotenvImportsSource, envConfigPath } from "./envConfig.mjs";
+import { projectPlugins, fixtureHooks } from "./projectPlugins.mjs";
 import { prepareLibraryGenerators, typeScriptSource } from "./libraryGenerators.cjs";
 import { prepareMixedModule } from "./mixedModules.mjs";
-import { firebaseNativeModuleWeb, prepareFirebaseNativeModules } from "./firebase.mjs";
-import { isRouterNavigationImport } from "./expoRoutes.mjs";
 import {
   browserRemap,
   installedVersionManifest,
-  installedVideoEntry,
-  metroQueryContextChoice,
+  metroSharedContextChoice,
   preferredEntryFile,
-  queryContextFromApp,
+  sharedContextFromApp,
   rokuConditions,
   rokuMainFields,
 } from "./packageResolution.mjs";
@@ -87,28 +58,27 @@ export function rokuPlugin({
   generatedDirectory,
   routerNavigation,
   expandAppContexts = true,
+  library = libraryNativeModules(root),
 } = {}) {
   const require = createRequire(resolve(root, "package.json"));
   const ownModules = appModules(root);
-  // Libraries that bring their own Roku native modules keep their real JavaScript.
-  const library = libraryNativeModules(root);
-  const supplied = library.packages;
   // The libraries whose .native files win over their plain ones.
   const nativeFirst = library.nativeFirst;
   // Library files that a companion replaces (`files` in its package.json).
   const overlay = libraryFileOverlay(library.overlays);
   const resolveReact = reactResolver(root);
-  const appChoosesQueryContext = metroQueryContextChoice(root, require);
+  const appChoosesSharedContext = metroSharedContextChoice(root, require);
   const dotenvNames = appDotenvImports(root);
   const fileOrder = appPlatformFileOrder(root);
-  const videoEntry = installedVideoEntry(root);
-  const spatialLab = hasSpatialLab(root);
+  const { shared, resolveLibrary, observer } = projectPlugins(root);
+  const hooks = fixtureHooks()?.bundler(root, library, ownModules, false);
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
   return {
     name: "react-native-roku",
     setup(builder) {
-      let warnedNavigation = false;
+      hooks?.setup(builder);
+      let warnedPlugin = false;
       if (overlay) {
         // A file that a companion replaces is found after the bundler picked it, whether it
         // was reached by a relative import inside the library or by a package subpath.
@@ -139,7 +109,7 @@ export function rokuPlugin({
       }
       builder.onStart(() => {
         fallbackReporter.reset();
-        warnedNavigation = false;
+        warnedPlugin = false;
       });
       // React Native's order: a package's react-native entry, then browser, then the ordinary
       // ones (build/packageResolution.mjs). esbuild reads `browser` path maps (`"fs": false`).
@@ -168,14 +138,6 @@ export function rokuPlugin({
           };
         }
       });
-      builder.onLoad({ filter: expoAvPlaybackFile }, ({ path }) => ({
-        loader: "jsx",
-        contents: prepareExpoAvPlayback(readFileSync(path, "utf8"), path),
-      }));
-      builder.onLoad({ filter: expoSymbolViewFile }, ({ path }) => ({
-        loader: "jsx",
-        contents: prepareExpoSymbolView(readFileSync(path, "utf8")),
-      }));
       // A library file with ES module syntax beside `module.exports = ...` runs as it does
       // under Metro's Babel (build/mixedModules.mjs).
       builder.onLoad(
@@ -238,44 +200,6 @@ export function rokuPlugin({
         loader: "jsx",
         contents: readFileSync(args.path, "utf8"),
       }));
-      builder.onLoad(
-        {
-          filter: /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]api\.js$/,
-        },
-        (args) => ({
-          loader: "js",
-          contents: prepareNativewindInterop(
-            readFileSync(args.path, "utf8"),
-            resolveRuntime("interop/nativewind"),
-          ),
-        }),
-      );
-      builder.onLoad(
-        {
-          filter:
-            /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]native-interop\.js$/,
-        },
-        (args) => ({
-          loader: "js",
-          contents: prepareNativewindInputState(readFileSync(args.path, "utf8")),
-        }),
-      );
-      builder.onLoad(
-        {
-          filter:
-            /react-native-css-interop[/\\]dist[/\\]runtime[/\\]native[/\\]appearance-observables\.js$/,
-        },
-        (args) => ({
-          loader: "js",
-          contents: prepareNativewindPreferences(readFileSync(args.path, "utf8")),
-        }),
-      );
-      // React Native Firebase's web fallback gets an empty [DEFAULT] app and a Crashlytics
-      // that records nothing (build/firebase.mjs).
-      builder.onLoad({ filter: firebaseNativeModuleWeb }, (args) => ({
-        loader: "js",
-        contents: prepareFirebaseNativeModules(readFileSync(args.path, "utf8")),
-      }));
       if (dotenvNames.length && !ownModules.has("@env")) {
         builder.onResolve({ filter: /^@env$/ }, () => ({ path: "@env", namespace: "roku-dotenv" }));
         builder.onLoad({ filter: /.*/, namespace: "roku-dotenv" }, () => ({
@@ -284,26 +208,6 @@ export function rokuPlugin({
           watchFiles: [envConfigPath(root)],
         }));
       }
-      // react-native-config reads the app's env file at build time.
-      builder.onResolve({ filter: /^react-native-config$/ }, () => ({
-        path: envConfigSpecifier,
-        namespace: "roku-env-config",
-      }));
-      builder.onLoad({ filter: /.*/, namespace: "roku-env-config" }, () => ({
-        loader: "js",
-        contents: envConfigSource(root),
-        watchFiles: [envConfigPath(root)],
-        resolveDir: root,
-      }));
-      builder.onLoad({ filter: /.*/, namespace: "roku-expo-constants" }, () => ({
-        loader: "js",
-        contents:
-          expoConstantsSource(root) ??
-          `export { default } from ${JSON.stringify(resolveRuntime("expo-constants"))};
-export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
-        watchFiles: ["package.json", ...expoConfigFiles].map((file) => resolve(root, file)),
-        resolveDir: root,
-      }));
       // Babel's default-import rule for a CommonJS library, as Metro applies it (build/defaultInterop.mjs).
       builder.onLoad({ filter: /.*/, namespace: "roku-default-interop" }, (args) => ({
         loader: "js",
@@ -349,17 +253,11 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
       });
       const resolveRoku = async (args) => {
         if (args.pluginData === builtinResolution) return;
-        // The app's own Roku version of a package (roku.config.json "modules").
-        const own = ownModules.get(args.path);
-        if (own) return { path: own };
-        if (
-          videoEntry &&
-          (args.path === "react-native-video" || args.path === "react-native-video-roku")
-        )
-          return { path: videoEntry };
-        const sdk = storeAndCrashEntry(args.path, args.importer, root);
-        if (sdk) return { path: sdk };
-        if (spatialLab && args.path === "react-tv-space-navigation") {
+        const { entry, fallback } = libraryRequest(library, ownModules, args.path, args.resolveDir);
+        if (entry) return { path: entry };
+        const fixture = hooks?.resolve(args.path, args.importer, fallback);
+        if (fixture) return fixture;
+        if (observer && args.path === observer.specifier) {
           const actual = await builder.resolve(args.path, {
             resolveDir: args.resolveDir,
             kind: args.kind,
@@ -367,41 +265,33 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
             pluginData: builtinResolution,
           });
           if (actual.errors.length || !actual.path) return actual;
-          return { path: spatialLabEntry(root, actual.path) };
+          return { path: observer.wrap(root, actual.path) };
         }
-        // A supplied expo-constants is the real library; its native module has the app's config.
-        if (args.path === "expo-constants" && !supplied.has("expo-constants"))
-          return { path: args.path, namespace: "roku-expo-constants" };
-        const adapter = supplied.has(packageNameOf(args.path)) ? null : resolveAdapter(args.path);
+
+        const adapter = fallback ? resolveAdapter(args.path) : null;
         if (adapter) return { path: adapter };
-        // An Expo Router app's own files get the router's navigation hooks.
-        if (
-          routerNavigation &&
-          isRouterNavigationImport(args.path, args.importer, routerNavigation)
-        )
-          return { path: routerNavigation };
         // Compiled code that calls a hook-shaped function as a plain function must not crash.
         if (args.path === "react/compiler-runtime") return { path: compilerRuntime };
         if (args.path === "react" || args.path.startsWith("react/"))
           return { path: resolveReact(args.path) };
-        const queryRequest =
-          args.path === "@tanstack/react-query" && args.importer
-            ? appChoosesQueryContext(args.path, args.importer)
+        const contextRequest =
+          shared.has(args.path) && args.importer
+            ? appChoosesSharedContext(args.path, args.importer)
             : undefined;
-        if (queryRequest || queryContextFromApp(args.path, args.resolveDir, root)) {
+        if (contextRequest || sharedContextFromApp(args.path, args.resolveDir, root, shared)) {
           const result = await builder.resolve(args.path, {
-            kind: queryRequest ?? args.kind,
+            kind: contextRequest ?? args.kind,
             resolveDir: root,
             pluginData: builtinResolution,
           });
           if (!result.errors.length) return { ...result, pluginData: args.pluginData };
         }
-        const appNavigation = navigationFromApp(args.path, args.resolveDir, root);
-        const navigationOrigin = appNavigation ? resolve(root, "package.json") : args.importer;
-        const leaf =
-          nativewindLeaf(args.path, args.importer, require) ??
-          reactNavigationLeaf(args.path, navigationOrigin, root, fileOrder);
-        if (appNavigation) {
+        const {
+          path: leaf,
+          fromApp,
+          warning,
+        } = resolveLibrary(args.path, args.importer, fileOrder, library, routerNavigation);
+        if (fromApp) {
           const resolved = leaf
             ? { path: leaf, warnings: [] }
             : await builder.resolve(args.path, {
@@ -409,9 +299,9 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
                 resolveDir: root,
                 pluginData: builtinResolution,
               });
-          if (!warnedNavigation) {
-            resolved.warnings.push({ text: navigationWorkspaceWarning });
-            warnedNavigation = true;
+          if (warning && !warnedPlugin) {
+            resolved.warnings.push({ text: warning });
+            warnedPlugin = true;
           }
           return { ...resolved, pluginData: args.pluginData };
         }
@@ -430,7 +320,7 @@ export * from ${JSON.stringify(resolveRuntime("expo-constants"))};`,
           };
         const manifest = installedVersionManifest(args.path, args.resolveDir || root);
         if (manifest) return { path: manifest };
-        const adapted = supplied.has(packageNameOf(args.path)) ? null : adaptedPackageOf(args.path);
+        const adapted = fallback ? adaptedPackageOf(args.path) : null;
         if (adapted)
           return { errors: [{ text: adaptedSubpathMessage(args.path, adapted, args.importer) }] };
         if (args.path.startsWith("@roku-sdk/"))

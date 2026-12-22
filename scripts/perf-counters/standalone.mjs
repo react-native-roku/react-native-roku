@@ -146,11 +146,17 @@ async function bundle(
       load(runtime, file),
     ),
   );
+  // Archived benchmarks exercise the historical adapters to keep their baselines comparable.
+  const { libraryNativeModules } = await load(runtime, "build/libraryNativeModules.mjs");
+  const library = { ...libraryNativeModules(runtime), legacyAdapters: true };
   const fixtureRoot = join(root, "examples", name);
   let application = workload.fixture && join(root, "examples", workload.fixture);
   let routerNavigation;
   if (!application) {
-    const { routerAppSource, routerNavigationSource } = await load(runtime, "build/expoRoutes.mjs");
+    const { routerAppSource, routerNavigationSource } = await load(
+      runtime,
+      "legacy/expoRoutes.mjs",
+    );
     application = join(directory, "router-app.js");
     routerNavigation = join(directory, "router-navigation.js");
     writeFileSync(application, routerAppSource(join(fixtureRoot, "app")));
@@ -259,7 +265,7 @@ async function bundle(
             );
           },
         },
-        rokuPlugin({ root: runtime, generatedDirectory: directory, routerNavigation }),
+        rokuPlugin({ root: runtime, generatedDirectory: directory, routerNavigation, library }),
       ],
     },
     { partition: false },

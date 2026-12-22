@@ -1,17 +1,31 @@
 import type { FontFamilyGroups } from "../src/layout/fontFaces.mjs";
 import type { RokuBuildProfile } from "./environment.mjs";
 type SourcePlatform = "roku" | "tv" | "native" | "android" | "ios" | "default";
+/** A single discovery result shared between the custom entry and either bundler. */
+export type LibraryBindings = {
+  library: {
+    readonly packages: ReadonlySet<string>;
+    readonly entries: ReadonlyMap<string, string>;
+    readonly legacyAdapters: boolean;
+  };
+  code: string;
+  warnings: string[];
+};
+export declare function prepareLibraryBindings(
+  root: string,
+  additionalDependencies?: readonly string[],
+): LibraryBindings;
 export interface RokuProjectConfig {
   /** Maximum pixel edge for packaged static images, with no cap by default. */
   maxImageDimension?: number;
   name: string;
-  /**
-   * The app's root component file, or "expo-router/entry" for an app with file-based
-   * routes. Without "entry", an app with no src/App.tsx and an `app` or `src/app` folder
-   * is an Expo Router app.
-   */
+  /** Packages explicitly trusted to run build-time hooks. */
+  buildPlugins?: string[];
+  trustedLibraries?: string[];
+  /** Resolve duplicate React context packages with matching versions from the app. */
+  sharedPackages?: string[];
+  /** Component path or an installed plugin's entry. */
   entry: string;
-  /** The Expo Router routes folder, when it is not `app` or `src/app`. */
   routes?: string;
   displayName?: string;
   /**
@@ -45,7 +59,7 @@ export interface RokuProjectConfig {
    */
   focusEngine?: boolean;
   /** Publish focus selectors for lab journeys, using native focus or a single selected button. */
-  labFocus?: "native" | "selected-button" | "spatial-navigation";
+  labFocus?: "native" | "selected-button";
   /** Commit engine. Direct is the default. Planned is deprecated. */
   engine?: "direct" | "planned";
   /** Named performance experiments available in this runtime. */
@@ -58,6 +72,7 @@ export interface RokuProjectConfig {
     | "C03_GAP"
     | "C04_RASTER_SIZE"
     | "C05_LIST_VIEWABILITY_PAIRS"
+    | "C03_NATIVE_COMPONENT"
     | "C21_MMKV_ENCRYPTION"
   )[];
   /**
@@ -98,9 +113,6 @@ export interface RokuProjectConfig {
   /** Priority of sibling source files for relative imports in each scope. */
   platformFileOrder?: Partial<Record<"app" | "dependencies", SourcePlatform[]>>;
   platformFallback?: false | Array<"android" | "ios">;
-  /** Libraries that stay on react-native-roku's built-in adapter even when an installed
-   * package (a companion) supplies Roku code for them, for example ["expo-secure-store"]. */
-  keepAdapters?: string[];
 }
 /** Where `buildRokuProject` writes the channel ZIP for a profile. */
 export declare function rokuZipPath(root: string, profile: string): string;
@@ -166,7 +178,10 @@ export declare function prepareRokuProject(
   generated: string;
   profile: RokuBuildProfile;
   fonts: ReturnType<typeof import("./fontVariants.mjs").prepareRokuFontAssets>;
-  fontMetrics?: Record<string, import("../dist/types/layout/packagedFontMetrics").PackagedFontFace>;
+  fontMetrics?: Record<
+    string,
+    import("../dist/types/layout/packagedFontMetrics.js").PackagedFontFace
+  >;
   imageAssets: Record<string, import("./assets.cjs").RokuImageAssetRecord>;
   soundAssets: Record<string, { source: string; type: "wav" }>;
   audioAssets: Record<string, { source: string; type: "mp3" }>;

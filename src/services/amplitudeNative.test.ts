@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import amplitudeFactory from "../builtInModules/AmplitudeReactNative";
-import connectivityFactory from "../builtInModules/AmplitudeReactNativeConnectivity";
+import amplitudeFactory from "../../legacy/builtInModules/AmplitudeReactNative";
+import connectivityFactory from "../../legacy/builtInModules/AmplitudeReactNativeConnectivity";
 import {
   bindNativeEnvironment,
   NativeModules as platformModules,

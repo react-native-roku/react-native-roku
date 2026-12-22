@@ -664,6 +664,7 @@ function scanLibrary(library) {
         })),
       );
     }
+    if (Object.hasOwn(build.registrations ?? {}, library.name)) observation.adapter = false;
     observation.bundledPackage = observation.adapter
       ? null
       : Boolean(build.packages?.[library.name]);
@@ -745,6 +746,12 @@ function scanLibrary(library) {
       .slice(0, 3),
     bundle: build?.ok
       ? {
+          implementation: observation.adapter
+            ? "adapter"
+            : observation.bundledPackage
+              ? "installed"
+              : "unobserved",
+          registration: build.registrations?.[library.name] ?? null,
           outputBytes: build.outputBytes ?? null,
           packages: Object.keys(build.packages ?? {}).length,
           nativeLibraries: (build.nativeLibraries ?? []).map((item) => item.name),

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
-import { retainNativewindHookLifetimes } from "./nativewind.mjs";
-import * as nativewind from "./nativewind.mjs";
+import { retainNativewindHookLifetimes } from "../legacy/nativewindTransforms.mjs";
+import * as nativewind from "../legacy/nativewindTransforms.mjs";
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(
@@ -87,7 +87,7 @@ test("observable hook correction refuses dependency source drift", () => {
 });
 
 test("registration interop uses the public runtime bridge and refuses upstream drift", async () => {
-  const { prepareNativewindInterop } = await import("./nativewind.mjs");
+  const { prepareNativewindInterop } = await import("../legacy/nativewindTransforms.mjs");
   const prepared = prepareNativewindInterop(source);
   assert.match(prepared, /react-native-roku\/interop\/nativewind/);
   assert.match(prepared, /withPressableStyleCallbacks/);
@@ -99,7 +99,7 @@ test("registration interop uses the public runtime bridge and refuses upstream d
   );
 });
 test("preference correction preserves unexpected errors and handles only unknown native preference", async () => {
-  const { prepareNativewindPreferences } = await import("./nativewind.mjs");
+  const { prepareNativewindPreferences } = await import("../legacy/nativewindTransforms.mjs");
   const appearance = readFileSync(
     require.resolve("react-native-css-interop/dist/runtime/native/appearance-observables.js"),
     "utf8",

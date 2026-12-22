@@ -1,0 +1,15 @@
+/** Low-level host capabilities for components maintained outside the renderer. */
+export { useNativeHost } from "../react-native/nativeHostContext";
+export { useElement, type NativeElementProps } from "../react-native/primitives";
+export type { NativeViewHandle } from "../react-native/nativeViewHandle";
+export { flattenStyle, type NativeStyle } from "../react-native/styleSheet";
+export { nativeLinkingSystem } from "../react-native/environment";
+export { holdLaunchComplete, releaseLaunchComplete } from "../application/launchComplete";
+export {
+  unavailableClass,
+  unavailableComponent,
+  unavailableFunction,
+  unavailableHook,
+} from "../host/adapterFallbacks";
+export { installStyleInterop } from "../react-native/styleInterop";
+export type { NativePressableProps } from "../react-native/primitives";

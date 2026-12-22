@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
@@ -8,8 +8,8 @@ import { prepareQualificationRun } from "./qualificationRun.mjs";
 import { qualifyPackage, verifyPackedQualification } from "./qualify-package.mjs";
 
 const group = process.argv[2];
-if (!["fast", "tests", "coverage", "full"].includes(group))
-  throw Error("Choose fast, tests, coverage or full checks");
+if (!["fast", "tests", "migration", "coverage", "full"].includes(group))
+  throw Error("Choose fast, tests, migration, coverage or full checks");
 const archiveArg = process.argv.find((arg) => arg.startsWith("--archive="))?.slice(10);
 const outputArg = process.argv.find((arg) => arg.startsWith("--output="))?.slice(9);
 function run(program, args, env = process.env) {
@@ -47,6 +47,7 @@ function measureCoverage() {
   run(process.execPath, [vitest, "run", "--merge-reports=" + blobs, "--coverage"], env);
 }
 if (group === "tests") {
+  delete process.env.RNR_LEGACY_FIXTURES;
   if ((process.env.RNR_TEST_ENGINE ?? "direct") === "direct") {
     run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
     run(process.execPath, ["scripts/check-direct-tests.mjs"]);
@@ -55,6 +56,7 @@ if (group === "tests") {
   }
   run(process.execPath, [
     "--test",
+    "--test-skip-pattern=^migration: ",
     ...readdirSync(resolve(packageRoot, "build"))
       .filter((name) => name.endsWith(".test.mjs"))
       .sort()
@@ -72,15 +74,28 @@ if (group === "tests") {
     "benchmarks/media/check-tracks.test.mjs",
     "scripts/perf-counters.test.mjs",
   ]);
+} else if (group === "migration") {
+  const files = readdirSync(resolve(packageRoot, "build")).filter(
+    (file) =>
+      file.endsWith(".test.mjs") &&
+      readFileSync(resolve(packageRoot, "build", file), "utf8").includes("migration: "),
+  );
+  if (!files.length) throw Error("No migration tests registered");
+  run(
+    process.execPath,
+    ["--test", "--test-name-pattern=^migration: ", ...files.map((file) => "build/" + file)],
+    { ...process.env, RNR_LEGACY_FIXTURES: "1" },
+  );
+  run("pnpm", ["perf:counters", "--engine=planned"], { ...process.env, RNR_LEGACY_FIXTURES: "1" });
+  run("pnpm", ["perf:counters", "gate-direct"], { ...process.env, RNR_LEGACY_FIXTURES: "1" });
 } else if (group === "coverage") {
   measureCoverage();
 } else if (group === "fast") {
   run("pnpm", ["format:check"]);
-  run("pnpm", ["perf:counters", "--engine=planned"]);
-  run("pnpm", ["perf:counters", "gate-direct"]);
   for (const script of [
     "typecheck",
     "test",
+    "test:migration",
     "check:package",
     "check:compatibility",
     "check:rn-surface",

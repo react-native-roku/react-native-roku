@@ -18,7 +18,7 @@ import {
   isRouterNavigationImport,
   routerAppSource,
   routerNavigationSource,
-} from "./expoRoutes.mjs";
+} from "../legacy/expoRoutes.mjs";
 import { prepareRokuProject, readRokuConfig } from "./project.mjs";
 
 // The project lives under the package's ignored .local directory so that React and the
@@ -32,7 +32,7 @@ function project(t, files = {}, config = { name: "RouterApp" }) {
     mkdirSync(resolve(root, path, ".."), { recursive: true });
     writeFileSync(resolve(root, path), text);
   };
-  write("roku.config.json", JSON.stringify(config));
+  write("roku.config.json", JSON.stringify({ legacyAdapters: true, ...config }));
   for (const [path, text] of Object.entries(files)) write(path, text);
   return root;
 }
@@ -117,14 +117,14 @@ test("the routes folder is app, then src/app, or the configured one", (t) => {
   assert.equal(findRoutesDirectory(root), resolve(root, "app"));
 });
 
-test("an app with an app folder and no src/App.tsx is an Expo Router app", (t) => {
+test("migration: an app with an app folder and no src/App.tsx is an Expo Router app", (t) => {
   const root = project(t, { "app/index.tsx": "export default () => null;" });
   const config = readRokuConfig(root);
   assert.equal(config.entry, "expo-router/entry");
   assert.equal(config.routes, resolve(root, "app"));
 });
 
-test("src/App.tsx stays the entry when the app has both", (t) => {
+test("migration: src/App.tsx stays the entry when the app has both", (t) => {
   const root = project(t, { "app/index.tsx": "", "src/App.tsx": "export default () => null;" });
   assert.equal(readRokuConfig(root).entry, "src/App.tsx");
   const routed = project(
@@ -138,7 +138,7 @@ test("src/App.tsx stays the entry when the app has both", (t) => {
   assert.equal(readRokuConfig(routed).entry, "expo-router/entry");
 });
 
-test("an Expo Router entry without a routes folder says where to put it", (t) => {
+test("migration: an Expo Router entry without a routes folder says where to put it", (t) => {
   const root = project(t, {}, { name: "RouterApp", entry: "expo-router/entry" });
   assert.throws(() => readRokuConfig(root), /neither .*app nor .*src\/app exists/);
   const named = project(t, {}, { name: "RouterApp", routes: "screens" });
@@ -155,7 +155,7 @@ test("the generated app lists every route and loads each one on first use", (t) 
   assert.match(source, /ExpoRoot/);
 });
 
-test("the example app builds with the package's esbuild path", async (t) => {
+test("migration: the example app builds with the package's esbuild path", async (t) => {
   const root = project(t);
   cpSync(resolve(packageRoot, "examples/router-stack/app"), resolve(root, "app"), {
     recursive: true,
@@ -203,7 +203,7 @@ const navigationImport = [
   "",
 ].join("\n");
 
-test("in an Expo Router app, React Navigation hooks imported by route files answer from the router", async (t) => {
+test("migration: in an Expo Router app, React Navigation hooks imported by route files answer from the router", async (t) => {
   const root = project(t, { "app/index.tsx": navigationImport });
   const result = await prepareRokuProject(root);
   const metafile = JSON.parse(readFileSync(resolve(result.generated, "frontend.metafile.json")));
@@ -238,7 +238,7 @@ test("a router app without React Navigation installed gets the hooks alone", () 
   }
 });
 
-test("a plain React Navigation app keeps the real library", async (t) => {
+test("migration: a plain React Navigation app keeps the real library", async (t) => {
   const root = project(
     t,
     { "src/App.tsx": navigationImport },

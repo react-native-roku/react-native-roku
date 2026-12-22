@@ -1,6 +1,6 @@
 {
   "name": "react-native-roku",
-  "version": "0.88.2",
+  "version": "0.88.4-rc.0",
   "type": "module",
   "main": "src/index.ts",
   "types": "dist/types/index.d.ts",
@@ -50,14 +50,6 @@
       "types": "./dist/types/testing/CanvasSceneGraph.d.ts",
       "default": "./src/testing/CanvasSceneGraph.ts"
     },
-    "./expo-router": {
-      "types": "./dist/types/navigation/expoRouter.d.ts",
-      "default": "./src/navigation/expoRouter.ts"
-    },
-    "./router": {
-      "types": "./dist/types/navigation/RouterStore.d.ts",
-      "default": "./src/navigation/RouterStore.ts"
-    },
     "./vector": {
       "types": "./dist/types/vector/svg.types.d.ts",
       "default": "./src/vector/svg.types.ts"
@@ -103,248 +95,18 @@
       "default": "./src/scene/SdkDeviceFacts.ts"
     },
     "./package.json": "./package.json",
-    "./svg": {
-      "types": "./dist/types/vector/svg.d.ts",
-      "default": "./src/vector/svg.ts"
-    },
     "./svg-key": "./src/vector/svgKey.mjs",
-    "./reanimated": {
-      "types": "./dist/types/animation/reanimated.d.ts",
-      "default": "./src/animation/reanimated.ts"
-    },
-    "./worklets": {
-      "types": "./dist/types/animation/worklets.d.ts",
-      "default": "./src/animation/worklets.ts"
-    },
-    "./webview": {
-      "types": "./dist/types/interop/webView.d.ts",
-      "default": "./src/interop/webView.ts"
-    },
-    "./maps": {
-      "types": "./dist/types/interop/maps.d.ts",
-      "default": "./src/interop/maps.ts"
-    },
-    "./google-cast": {
-      "types": "./dist/types/interop/googleCast.d.ts",
-      "default": "./src/interop/googleCast.ts"
-    },
-    "./youtube-iframe": {
-      "types": "./dist/types/interop/youtubeIframe.d.ts",
-      "default": "./src/interop/youtubeIframe.ts"
-    },
-    "./skia": {
-      "types": "./dist/types/interop/skia.d.ts",
-      "default": "./src/interop/skia.ts"
-    },
-    "./svg-css": {
-      "types": "./dist/types/vector/svgCss.d.ts",
-      "default": "./src/vector/svgCss.ts"
-    },
-    "./nitro-modules": {
-      "types": "./dist/types/interop/nitroModules.d.ts",
-      "default": "./src/interop/nitroModules.ts"
-    },
-    "./share": {
-      "types": "./dist/types/interop/share.d.ts",
-      "default": "./src/interop/share.ts"
-    },
-    "./keyboard-controller": {
-      "types": "./dist/types/react-native/keyboardController.d.ts",
-      "default": "./src/react-native/keyboardController.ts"
-    },
-    "./lottie": {
-      "types": "./dist/types/interop/lottie.d.ts",
-      "default": "./src/interop/lottie.ts"
-    },
-    "./pager-view": {
-      "types": "./dist/types/react-native/pagerView.d.ts",
-      "default": "./src/react-native/pagerView.ts"
-    },
-    "./slider": {
-      "types": "./dist/types/react-native/slider.d.ts",
-      "default": "./src/react-native/slider.ts"
-    },
-    "./reanimated/package.json": "./src/animation/reanimatedPackage.json",
-    "./worklets/package.json": "./src/animation/workletsPackage.json",
     "./image": {
       "types": "./dist/types/react-native/image.d.ts",
       "default": "./src/react-native/image.ts"
-    },
-    "./masked-view": {
-      "types": "./dist/types/react-native/maskedView.d.ts",
-      "default": "./src/react-native/maskedView.ts"
     },
     "./linear-gradient": {
       "types": "./dist/types/react-native/linearGradient.d.ts",
       "default": "./src/react-native/linearGradient.ts"
     },
-    "./safe-area": {
-      "types": "./dist/types/react-native/safeArea.d.ts",
-      "default": "./src/react-native/safeArea.ts"
-    },
-    "./screens": {
-      "types": "./dist/types/react-native/screens.d.ts",
-      "default": "./src/react-native/screens.ts"
-    },
-    "./gesture-handler": {
-      "types": "./dist/types/react-native/gestureHandler.d.ts",
-      "default": "./src/react-native/gestureHandler.ts"
-    },
-    "./clipboard": {
-      "types": "./dist/types/services/clipboard.d.ts",
-      "default": "./src/services/clipboard.ts"
-    },
-    "./permissions": {
-      "types": "./dist/types/services/reactNativePermissions.d.ts",
-      "default": "./src/services/reactNativePermissions.ts"
-    },
-    "./async-storage": {
-      "types": "./dist/types/services/asyncStorage.d.ts",
-      "default": "./src/services/asyncStorage.ts"
-    },
-    "./encrypted-storage": {
-      "types": "./dist/types/services/reactNativeEncryptedStorage.d.ts",
-      "default": "./src/services/reactNativeEncryptedStorage.ts"
-    },
-    "./secure-store": {
-      "types": "./dist/types/services/secureStore.d.ts",
-      "default": "./src/services/secureStore.ts"
-    },
     "./crypto": {
       "types": "./dist/types/services/crypto.d.ts",
       "default": "./src/services/crypto.ts"
-    },
-    "./video": {
-      "types": "./dist/types/media/reactNativeVideo.d.ts",
-      "default": "./src/media/reactNativeVideo.ts"
-    },
-    "./sound": {
-      "types": "./dist/types/media/reactNativeSound.d.ts",
-      "default": "./src/media/reactNativeSound.ts"
-    },
-    "./netinfo": {
-      "types": "./dist/types/services/netInfo.d.ts",
-      "default": "./src/services/netInfo.ts"
-    },
-    "./react-native-linear-gradient": {
-      "types": "./dist/types/react-native/reactNativeLinearGradient.d.ts",
-      "default": "./src/react-native/reactNativeLinearGradient.ts"
-    },
-    "./fast-image": {
-      "types": "./dist/types/react-native/fastImage.d.ts",
-      "default": "./src/react-native/fastImage.ts"
-    },
-    "./device-info": {
-      "types": "./dist/types/services/deviceInfo.d.ts",
-      "default": "./src/services/deviceInfo.ts"
-    },
-    "./localize": {
-      "types": "./dist/types/services/localize.d.ts",
-      "default": "./src/services/localize.ts"
-    },
-    "./expo-device": {
-      "types": "./dist/types/services/expoDevice.d.ts",
-      "default": "./src/services/expoDevice.ts"
-    },
-    "./expo-application": {
-      "types": "./dist/types/services/expoApplication.d.ts",
-      "default": "./src/services/expoApplication.ts"
-    },
-    "./expo-localization": {
-      "types": "./dist/types/services/expoLocalization.d.ts",
-      "default": "./src/services/expoLocalization.ts"
-    },
-    "./expo": {
-      "types": "./dist/types/services/expoCore.d.ts",
-      "default": "./src/services/expoCore.ts"
-    },
-    "./expo-video": {
-      "types": "./dist/types/media/expoVideo.d.ts",
-      "default": "./src/media/expoVideo.ts"
-    },
-    "./expo-modules-core": {
-      "types": "./dist/types/services/expoModulesCore.d.ts",
-      "default": "./src/services/expoModulesCore.ts"
-    },
-    "./expo-devtools": {
-      "types": "./dist/types/services/expoDevtools.d.ts",
-      "default": "./src/services/expoDevtools.ts"
-    },
-    "./expo-install-global": {
-      "types": "./dist/types/services/expoInstallGlobal.d.ts",
-      "default": "./src/services/expoInstallGlobal.ts"
-    },
-    "./expo-router-global-state": {
-      "types": "./dist/types/navigation/expoRouterGlobalState.d.ts",
-      "default": "./src/navigation/expoRouterGlobalState.ts"
-    },
-    "./expo-router-react-navigation": {
-      "types": "./dist/types/navigation/expoRouterReactNavigation.d.ts",
-      "default": "./src/navigation/expoRouterReactNavigation.ts"
-    },
-    "./expo-router-head": {
-      "types": "./dist/types/navigation/expoRouterHead.d.ts",
-      "default": "./src/navigation/expoRouterHead.ts"
-    },
-    "./expo-router-native-tabs": {
-      "types": "./dist/types/navigation/expoRouterNativeTabs.d.ts",
-      "default": "./src/navigation/expoRouterNativeTabs.ts"
-    },
-    "./expo-router-ui": {
-      "types": "./dist/types/navigation/expoRouterUI.d.ts",
-      "default": "./src/navigation/expoRouterUI.ts"
-    },
-    "./keyevent": {
-      "types": "./dist/types/react-native/keyEvent.d.ts",
-      "default": "./src/react-native/keyEvent.ts"
-    },
-    "./gesture-handler-swipeable": {
-      "types": "./dist/types/react-native/gestureHandlerSwipeable.d.ts",
-      "default": "./src/react-native/gestureHandlerSwipeable.ts"
-    },
-    "./get-random-values": {
-      "types": "./dist/types/services/getRandomValues.d.ts",
-      "default": "./src/services/getRandomValues.ts"
-    },
-    "./mmkv": {
-      "types": "./dist/types/services/mmkv.d.ts",
-      "default": "./src/services/mmkv.ts"
-    },
-    "./expo-constants": {
-      "types": "./dist/types/services/expoConstants.d.ts",
-      "default": "./src/services/expoConstants.ts"
-    },
-    "./expo-linking": {
-      "types": "./dist/types/services/expoLinking.d.ts",
-      "default": "./src/services/expoLinking.ts"
-    },
-    "./expo-status-bar": {
-      "types": "./dist/types/services/expoStatusBar.d.ts",
-      "default": "./src/services/expoStatusBar.ts"
-    },
-    "./expo-font": {
-      "types": "./dist/types/services/expoFont.d.ts",
-      "default": "./src/services/expoFont.ts"
-    },
-    "./expo-splash-screen": {
-      "types": "./dist/types/services/expoSplashScreen.d.ts",
-      "default": "./src/services/expoSplashScreen.ts"
-    },
-    "./expo-keep-awake": {
-      "types": "./dist/types/services/expoKeepAwake.d.ts",
-      "default": "./src/services/expoKeepAwake.ts"
-    },
-    "./expo-web-browser": {
-      "types": "./dist/types/services/expoWebBrowser.d.ts",
-      "default": "./src/services/expoWebBrowser.ts"
-    },
-    "./flash-list": {
-      "types": "./dist/types/react-native/shopifyFlashList.d.ts",
-      "default": "./src/react-native/shopifyFlashList.ts"
-    },
-    "./expo-asset": {
-      "types": "./dist/types/services/expoAsset.d.ts",
-      "default": "./src/services/expoAsset.ts"
     },
     "./fonts": {
       "types": "./dist/types/layout/FontResources.d.ts",
@@ -354,12 +116,7 @@
       "types": "./dist/types/services/RegistryStorage.d.ts",
       "default": "./src/services/RegistryStorage.ts"
     },
-    "./interop/nativewind": {
-      "types": "./dist/types/interop/nativewind.d.ts",
-      "default": "./src/interop/nativewind.ts"
-    },
     "./build": "./build/index.mjs",
-    "./build/nativewind": "./build/nativewind.mjs",
     "./build/surfaces": "./build/surfaces.mjs",
     "./native/manifest": "./native/manifest.json",
     "./build/esbuild": "./build/esbuild.mjs",
@@ -398,9 +155,17 @@
     },
     "./build/frontend": "./build/frontend.mjs",
     "./build/assets": "./build/assets.cjs",
-    "./watermelon-sqlite": {
-      "types": "./dist/types/services/watermelonSQLite.d.ts",
-      "default": "./src/services/watermelonSQLite.ts"
+    "./motion": {
+      "types": "./dist/types/animation/motion.d.ts",
+      "default": "./src/animation/motion.ts"
+    },
+    "./drawing": {
+      "types": "./dist/types/vector/drawing.d.ts",
+      "default": "./src/vector/drawing.ts"
+    },
+    "./primitives": {
+      "types": "./dist/types/services/host.d.ts",
+      "default": "./src/services/host.ts"
     }
   },
   "sideEffects": [
@@ -410,6 +175,7 @@
   ],
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",
+    "test:migration": "node scripts/checked-commands.mjs migration",
     "test:direct": "node scripts/direct-test-matrix.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sdk.json",
     "build:types": "node scripts/declarations.mjs",
@@ -526,8 +292,9 @@
   ],
   "license": "MIT",
   "publishConfig": {
+    "directory": "dist/platform",
     "access": "public",
-    "tag": "rn-0.88",
+    "tag": "next",
     "provenance": true
   },
   "repository": {

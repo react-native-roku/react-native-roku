@@ -1,8 +1,8 @@
 import { createElement, useLayoutEffect, useSyncExternalStore } from "react";
 import { createNativeRoot, NativeInput } from "react-native-roku";
 import { Pressable, View } from "react-native";
-import { RouterStore } from "react-native-roku/router";
-import { RokuRouterProvider, useRouter } from "react-native-roku/expo-router";
+import { screenState } from "./screenState";
+
 import { RecordingSceneGraph } from "react-native-roku/testing";
 
 /** Callback ownership, independently observed from native focus requests. */
@@ -97,7 +97,7 @@ export async function qualifyFocusObservationLifetimes() {
   }
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
-    store = new RouterStore("/origin"),
+    store = screenState("/origin"),
     calls: string[] = [];
   const root = createNativeRoot(scene, {
     input,
@@ -105,7 +105,6 @@ export async function qualifyFocusObservationLifetimes() {
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
   });
   function Route({ path }: { path: string }) {
-    const router = useRouter();
     useLayoutEffect(
       () => () => {
         calls.push(path + ":cleanup");
@@ -119,7 +118,7 @@ export async function qualifyFocusObservationLifetimes() {
         ? createElement(Pressable, {
             nativeID: "first",
             onBlur() {
-              router.replace("/successor");
+              store.replace("/successor");
               root.flush();
             },
           })
@@ -129,10 +128,7 @@ export async function qualifyFocusObservationLifetimes() {
   }
   function App() {
     const route = useSyncExternalStore(store.subscribe, store.getSnapshot);
-    return createElement(RokuRouterProvider, {
-      store,
-      children: createElement(Route, { key: route.key, path: route.pathname }),
-    });
+    return createElement(Route, { key: route.key, path: route.pathname });
   }
   try {
     root.render(createElement(App));

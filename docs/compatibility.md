@@ -3,17 +3,20 @@
 This package implements a documented subset of React Native for Roku. It is not
 a general claim of React Native or third-party library compatibility, and what
 counts as stable is set in [API stability](api-stability.md). Supported versions are pinned in the
-manifest and lockfile. The adapter inventory is exported from `/build`; it is
-the source of truth for consumer bundlers and evidence tools.
+manifest and lockfile. The registry covers React Native.
+Third-party adapter descriptions and device records below refer to earlier
+releases. For this candidate, install libraries with their own Roku support.
+See [library registration](#library-registration) before porting an app.
 
 The implemented surface includes View/Text/Pressable, the Touchable
 components, images and gradients,
 scroll and input mechanics, nested text, Yoga layout, native measurements,
 focus/input transport, accessibility observations, bounded animation, SVG
 geometry/raster adapters, navigation, device services, network/web primitives,
-and SceneGraph video execution. Reanimated/worklets and Expo adapters implement
-bounded subsets. Worklets run on the JavaScript host; this is not the upstream
-native UI thread architecture. Private React Native imports are unsupported.
+and SceneGraph video execution. External packages own third-party APIs including Expo,
+Reanimated and Worklets. Historical third-party results in this document
+refer to earlier releases. Verify your installed packages independently.
+Private React Native imports are unsupported.
 An established React Native app that adds Roku should just work, so react-native-roku
 follows Rule 1 of the [failure policy](failure-policy.md): it never crashes on
 something React Native apps normally do. A cosmetic or approximate feature does
@@ -238,7 +241,7 @@ warns once), so nothing runs off the JS thread. Not supported: `toValue` or
 `diffClamp`, `forkEvent`, `useAnimatedValueXY` and `useAnimatedColor`. Frame
 timing on a device is unmeasured.
 
-`react-native-reanimated` resolves to the same runner. `withTiming`, `withSpring`,
+The previous Reanimated adapter used the same runner. `withTiming`, `withSpring`,
 `withDecay`, `withDelay`, `withSequence`, `withRepeat`, `useAnimatedReaction`,
 `useAnimatedProps`, `useAnimatedScrollHandler`, `useFrameCallback`,
 `interpolateColor`, `Extrapolation` (and the older `Extrapolate`), `clamp` and
@@ -257,7 +260,7 @@ immediately. Apps can pass the layout animation builders such as `FadeIn`.
 An entering `Keyframe` invokes its completion callback when the view mounts.
 Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
 `createWorkletRuntime`, `runOnRuntime`) runs on the one JavaScript runtime, a
-turn later and in order. `react-native-reanimated/package.json` and
+turn later and in order. In legacy mode, `react-native-reanimated/package.json` and
 `react-native-worklets/package.json` resolve to the adapter's name and reviewed
 version, which is what Skia reads to detect Reanimated.
 
@@ -369,7 +372,7 @@ gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
 
 ## Sliders
 
-`@react-native-community/slider` resolves to `react-native-roku/slider`. Select
+The previous renderer supplied `@react-native-community/slider`. Select
 starts adjustment. Left and Right change a horizontal slider, and Up and Down
 change a vertical slider. Select, Back or loss of focus completes adjustment.
 A press moves by `step` or one twentieth of the range when `step` is zero, and
@@ -519,13 +522,20 @@ on a Roku. Three kinds:
   [failure policy](failure-policy.md#android-and-ios-only-apis) lists each API's
   answer.
 
+## Library registration
+
+Metro and esbuild discover [Roku declarations](library-support.md) across
+the application’s installed dependency graph. Library authors own their native
+names, views, entry files and behavior. A stock package without a declaration
+uses its ordinary JavaScript. For rollback, restore the older renderer and
+matching lockfile. The following adapter descriptions and device records
+document earlier releases. They do not qualify external implementations.
+
 ## Video through react-native-video
 
-An app that installs `react-native-video-roku` with a valid `roku` entry can
-import that component as either `react-native-video` or `react-native-video-roku`.
-Metro and esbuild share this resolution. Other apps use the built-in adapter
-`react-native-roku/video` for `import Video from "react-native-video"`. It renders the same Video node as `SceneGraphVideo` inside a
-View that takes `style`, and speaks react-native-video 6's API:
+Install a Roku-enabled version of `react-native-video` and import it by its
+ordinary package name. Check the installed package for supported props. The
+following table records the historical v6 adapter behavior.
 
 | What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -585,7 +595,7 @@ draw the children and emit one development warning.
 use flat stroke ends to preserve the light modules between dark runs. SVG
 logos, gradients and clip paths still follow the dynamic SVG limits.
 
-`react-native-linear-gradient` resolves to the same native gradient as the
+The previous `react-native-linear-gradient` adapter used the same native gradient as the
 `expo-linear-gradient` adapter (2 to 8 colors, the OS 16 Effect), as its default
 export. `useAngle` with `angle` (degrees, 0 runs bottom to top, 90 left to
 right) and `angleCenter` become start and end points.
@@ -604,7 +614,7 @@ drew a 756 by 413 PNG and reported that size, and a `LinearGradient` with
 
 ## Device facts through react-native-device-info
 
-`react-native-device-info` resolves to `react-native-roku/device-info`, with the
+The previous renderer supplied `react-native-device-info`, with the
 library's named exports and default object. The SDK host describes the device
 and channel the first time an app asks, so apps that never ask pay nothing at
 launch:
@@ -629,11 +639,11 @@ model default to `"unknown"` and emulator status defaults to false. The SDK's de
 startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 `Roku OS 16.0.4`, its title, version `0.0.1`, ID `dev` and a client ID, with
 `react-native-localize` giving `en-US` and `US/Eastern` and
-`react-native-config` the `.env` values.
+`react-native-config` the public values listed in `dotenvImports`.
 
 ## Fonts through expo-font
 
-`expo-font` resolves to `react-native-roku/expo-font`. A Roku channel packages
+Install a Roku-enabled `expo-font`. Its optional build plugin checks literal font requests. A Roku channel packages
 its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
 at run time:
 
@@ -652,7 +662,7 @@ adapter).
 
 ## Assets through expo-asset
 
-`expo-asset` resolves to `react-native-roku/expo-asset`. A channel's images and
+The previous renderer supplied `expo-asset`. A channel's images and
 fonts are packaged with it, so every asset is already on the device:
 `Asset.fromModule(require("./image.png"))`, `Asset.loadAsync` and `useAssets`
 resolve imported files to their packaged addresses (`pkg:/images/…`) with
@@ -662,7 +672,7 @@ adapter tour's `Asset.loadAsync` of a packaged image passed (unreleased branch).
 
 ## Lists through FlashList
 
-`@shopify/flash-list` resolves to `react-native-roku/flash-list`. FlashList 2
+The previous renderer supplied `@shopify/flash-list`. FlashList 2
 needs React Native's new architecture, which Roku does not have, so this draws
 the list with the windowed [FlatList](#windowed-collections): `data`,
 `renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
@@ -680,12 +690,12 @@ and called `onLoad` (unreleased branch).
 
 ## Keep awake and web browser
 
-`expo-keep-awake` resolves to `react-native-roku/expo-keep-awake`. A Roku
+The previous renderer supplied `expo-keep-awake`. A Roku
 channel cannot keep the screen saver away; Roku suspends it only while video
 plays. `useKeepAwake`, `activateKeepAwakeAsync` and `deactivateKeepAwake`
 succeed and do nothing, and `isAvailableAsync` resolves `false`.
 
-`expo-web-browser` resolves to `react-native-roku/expo-web-browser`. A Roku has
+The previous renderer supplied `expo-web-browser`. A Roku has
 no web browser: `openBrowserAsync` resolves `{ type: "cancel" }` with one `C21_WEB_BROWSER`
 warning, and `openAuthSessionAsync` rejects with `C21_WEB_BROWSER`, because
 answering a sign-in for the person would be wrong. Show the address or a QR code
@@ -695,7 +705,7 @@ for a phone instead, and sign in with a device code flow. The Android Custom Tab
 ## Expo modules and native module shims
 
 `expo-modules-core` and the same names from `expo` (Expo SDK 57 and later
-re-export them) resolve to `react-native-roku/expo-modules-core`. The adapter is
+re-export them) previously used a renderer adapter. That adapter was
 the JavaScript half of Expo's native module system: `CodedError`,
 `UnavailabilityError`, `Platform` (`OS` is `"roku"`), `EventEmitter`, `NativeModule`,
 `SharedObject`, `SharedRef`, `useReleasingSharedObject`, `createPermissionHook`,
@@ -797,7 +807,7 @@ no symbolication server or dev server.
 
 ## Random values and uuid
 
-`react-native-get-random-values` resolves to `react-native-roku/get-random-values`.
+The previous renderer supplied `react-native-get-random-values`.
 Importing it installs `crypto.getRandomValues` and `crypto.randomUUID`, which `uuid`
 and `nanoid` call. The bytes are the same ones `expo-crypto` returns: the Roku
 runtime's `crypto.getRandomBytes`, OpenSSL's `RAND_bytes` on the device. No call ever
@@ -820,7 +830,7 @@ WatermelonDB’s LokiJS adapter explicitly.
 
 ## Storage through react-native-mmkv
 
-`react-native-mmkv` resolves to `react-native-roku/mmkv`: version 3's `new MMKV()`
+The previous renderer supplied `react-native-mmkv`: version 3's `new MMKV()`
 and version 4's `createMMKV()`, with `getString`, `getNumber`, `getBoolean`,
 `getBuffer`, `set`, `remove` (and version 3's `delete`), `contains`, `getAllKeys`,
 `clearAll`, listeners and the hooks (`useMMKV`, `useMMKVString`, `useMMKVNumber`,
@@ -831,7 +841,9 @@ from `set`; a flush that fails later is reported and the next write throws
 `C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
 An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
 from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
-store. The first successful write with that key replaces the unreadable store.
+store. Writes, deletes through the instance and key changes fail with
+`C21_MMKV_ENCRYPTION` until the correct key is supplied. Both recovery strategies
+preserve the records. Only use `deleteMMKV(id)` for an intentional reset.
 Legacy plaintext reads still work and an encrypted store encrypts each value
 when it is next written.
 `encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
@@ -869,7 +881,7 @@ Gregorian calendar in the device's time zone.
 
 ## Locale through react-native-localize
 
-`react-native-localize` resolves to `react-native-roku/localize`. `getLocales()`
+The previous renderer supplied `react-native-localize`. `getLocales()`
 returns the device's one locale from Roku's `currentLocale` (`en_US` becomes
 `languageTag: "en-US"`; Arabic, Hebrew, Persian and Urdu are right to left),
 `getCountry()` the device's country and `getTimeZone()` the time zone the
@@ -880,24 +892,18 @@ language table; a country it does not list has no currency. `getCalendar` is
 `gregorian`, and `openAppLanguageSettings` resolves
 and opens nothing.
 
-## Build settings through react-native-config
+## Public build settings
 
-The Roku build resolves `react-native-config` to a module made from the app's
-env file when it bundles: `.env` in the app root, or the file the `ENVFILE`
-environment variable names (`ENVFILE=.env.production npm run roku:build`).
-Lines are `KEY=value`, optionally after `export`; quotes are removed, a `#`
-starts a comment outside quotes, and nothing is expanded, as in
-react-native-config. The module's default export, its `Config` export and
-`getConstants()` return the same frozen object; without an env file it is
-empty. The esbuild build watches the env file in `dev`; Metro builds write the
-module to `.roku/env/`. Values ship inside the channel, so they are not secret.
+The renderer has retired its `react-native-config` adapter. For named imports
+such as `import { API_BASE } from "@env"`, set
+`"dotenvImports": ["API_BASE"]` in `roku.config.json`. Both bundlers use
+`.env` or the file selected by `ENVFILE`. Missing values are `undefined`.
+Every selected value ships in the channel. Never include secrets.
 
 ## How Roku resolves platform code
 
-Roku is treated as an Android-flavoured TV when an app or library has nothing
-Roku-specific, so React Native code written for Android or iOS builds and runs
-without changes. Anything Roku-specific you write always wins, and a fallback
-never changes an app that already has Roku or native files.
+Platform file selection can reuse portable code. A fallback to an Android
+or iOS file cannot provide that platform's native runtime.
 
 - `Platform.OS` stays `"roku"`, with `Platform.isTV` true. Code that checks
   `Platform.OS === "android"` does not take the Android branch. Use
@@ -934,24 +940,11 @@ never changes an app that already has Roku or native files.
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
-- A native module Roku lacks does not stop a library from loading.
-  `TurboModuleRegistry.get(name)` returns `null` for missing modules.
-  `TurboModuleRegistry.getEnforcing(name)` and `NativeModules.Name` return a
-  stub instead of throwing: `getConstants()` returns `{}`, listener
-  registration does nothing, and every other method returns `undefined`,
-  except a method named `...Async` or starting with `request`, `fetch`,
-  `authenticate` or `prompt`, which returns a promise resolved with
-  `undefined`. Names in CAPITAL_LETTERS read as `undefined`. Each stub warns
-  once in development, naming the module and saying the feature is unavailable
-  on Roku, and warns once more when a method is first called. Modules Roku
-  provides (`NativeModules.RokuCapabilities`) take precedence. The native modules
-  for the libraries listed under
-  [Built-in native modules](library-support.md#built-in-native-modules) are
-  included only when the app installs that library; without it, the name reads
-  as a stub whose warning names the library. A library that
-  tests `NativeModules.Foo` to detect a missing module now sees an object, so
-  check what it does next. `requireNativeComponent` still throws
-  `C03_NATIVE_COMPONENT` when a native view is needed.
+- Unknown native modules return `null` from `TurboModuleRegistry.get` and
+  `undefined` from `NativeModules`. Required lookup with `getEnforcing` throws.
+  RNSound, RNCClipboard and RNBootSplash have limited compatibility helpers
+  for loading libraries. Unsupported operations throw or reject.
+  Register real modules for storage, payments, authentication and consent.
 
 ## Packages, Node modules and fonts
 
@@ -1035,7 +1028,7 @@ podspec) that has no Roku adapter gets a warning from `build` and `run`:
 ```text
 Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
 which Roku cannot load. Code that needs its native view gets a component that draws only its children
-(C03_NATIVE_COMPONENT), and its native modules do nothing and warn once (C03_NATIVE_MODULE). On Roku use
+(C03_NATIVE_COMPONENT), and missing required native modules throw. On Roku use
 nothing: Roku shows roku.config.json's background color while it starts, for example in a .roku.tsx file
 next to the importing file.
 ```
@@ -1113,7 +1106,7 @@ channel-scoped device ID is included only when the app opts in through
 
 ## Mobile permissions
 
-`react-native-permissions` resolves to `react-native-roku/permissions`. Phone
+The previous renderer supplied `react-native-permissions`. Phone
 permission and notification checks and requests resolve as unavailable. A request
 for settings or a mobile picker resolves without opening anything and warns
 once in development. The TV has no location accuracy to report, so location
@@ -1166,7 +1159,7 @@ frontend gives such a file under `node_modules` its own `module` and `exports`
 
 ## Network state through NetInfo
 
-`@react-native-community/netinfo` resolves to `react-native-roku/netinfo`. The
+The previous renderer supplied `@react-native-community/netinfo`. The
 device-facts task enables Roku's link-status and internet-status events and
 publishes three facts after it answers the startup request, so the check never
 delays the first screen: whether there is a link, `GetConnectionType()`
@@ -1187,7 +1180,7 @@ under 1 ms. Changes (unplugging the cable) were checked with host tests only.
 
 ## Video through expo-video
 
-`expo-video` resolves to `react-native-roku/expo-video`, and `expo` to a small
+The retired adapter mapped `expo-video` to a video component and `expo` to a small
 module with `useEvent`, `useEventListener`, `registerRootComponent` (key
 `main`), `isRunningInExpoGo` and a JavaScript `EventEmitter`;
 `requireNativeModule` throws `C03_NATIVE_MODULE`, because Expo's native modules
@@ -1251,7 +1244,7 @@ stops, finishes, fails or the node retires.
 
 ## Sound clips through react-native-sound
 
-`react-native-sound` resolves to `react-native-roku/sound`. One Sound owns
+The previous renderer supplied `react-native-sound`. One Sound owns
 one Roku audio resource. It reports readiness and completion from the decoder.
 It plays packaged PCM WAV, packaged audio and supported HTTP audio. Use a
 packaged path or HTTP URL. Play, pause, stop, loops, release, mute and stream
@@ -1664,7 +1657,7 @@ shows the image at its own size. Device behavior of all of this is pending.
 
 ## Clipboard text
 
-`@react-native-clipboard/clipboard` resolves to `react-native-roku/clipboard`.
+The previous renderer supplied `@react-native-clipboard/clipboard`.
 Text and text arrays are shared by the channel's React roots while the
 JavaScript runtime is active. The hook and removable listeners get updates
 when the text changes. Image clipboard methods return the empty answer with
@@ -1823,7 +1816,8 @@ lists. The adapter implements these on its own navigation state. It does not run
 Expo Router or React Navigation underneath, so an app still depends on neither
 at run time; see the registry for each export's status and limits.
 
-How the build finds the routes. Expo Router's entry gets its routes from
+For the current renderer, enable the [Router plugin](getting-started.md#expo-router).
+The following description covers how earlier releases found routes. Expo Router's entry gets its routes from
 `require.context`, which neither the esbuild nor the Metro build provides on a
 Roku. The build instead lists the files of the routes folder (`app`, then
 `src/app`, or `"routes"` in `roku.config.json`) and generates the root component

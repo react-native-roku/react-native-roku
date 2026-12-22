@@ -88,7 +88,8 @@ export {
 } from "./propTypes";
 export { InteractionManager } from "./interactionManager";
 export { Appearance, AppState, AccessibilityInfo } from "./environment";
-export { SafeAreaView } from "./safeArea";
+// Roku channels fill their viewport. The third-party provider owns inset contexts.
+export { View as SafeAreaView } from "./primitives";
 export { Image, ImageBackground } from "./image";
 export { ScrollView } from "./scrollView";
 export type { ScrollViewInstance } from "./scrollView";

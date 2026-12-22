@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { build } from "esbuild";
-import { envConfigSource, parseEnvFile, writeEnvConfigModule } from "./envConfig.mjs";
+import { envConfigSource, writeEnvConfigModule } from "../legacy/envConfig.mjs";
+import { parseEnvFile } from "./envConfig.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { validateDotenvImports } from "./envConfig.mjs";
 import { withRoku } from "./metro.cjs";
@@ -42,9 +43,10 @@ test("reads env files as react-native-config does", () => {
   );
 });
 
-test("bundles the app's env file for import Config from 'react-native-config'", async (t) => {
+test("migration: bundles the app's env file for import Config from 'react-native-config'", async (t) => {
   const root = project(t, {
     "package.json": '{"name":"app","private":true}',
+    "roku.config.json": '{"legacyAdapters":true}',
     ".env": "API_URL=https://dev.example.invalid\n",
     ".env.production": "API_URL=https://prod.example.invalid\n",
     "entry.js":
@@ -77,7 +79,7 @@ test("bundles the app's env file for import Config from 'react-native-config'", 
   ]);
 });
 
-test("gives an empty configuration without an env file, and a file for Metro", (t) => {
+test("migration: gives an empty configuration without an env file, and a file for Metro", (t) => {
   const root = project(t, { "package.json": "{}" });
   assert.match(envConfigSource(root, {}), /const Config = Object\.freeze\(\{\}\);/);
   const path = writeEnvConfigModule(root, {});

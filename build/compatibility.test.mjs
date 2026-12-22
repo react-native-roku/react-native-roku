@@ -185,3 +185,19 @@ test("the inventory of an adapter does not depend on symbol ids", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("an awaited destructured default import does not authorize namespace access", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-awaited-import-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const audit = (source) => {
+    writeFileSync(resolve(root, "App.ts"), source);
+    return auditCompatibility({
+      root,
+      files: ["App.ts"],
+      libraries: { storage: { imports: ["default"] } },
+    });
+  };
+  assert.deepEqual(audit('const {default: store}=await import("storage")').violations, []);
+  assert.equal(audit('const all=await import("storage")').violations.length, 1);
+  assert.equal(audit('const {remove}=await import("storage")').violations.length, 1);
+});

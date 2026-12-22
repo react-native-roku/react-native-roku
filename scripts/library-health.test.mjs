@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { formatHealth, libraryHealth } from "./library-health.mjs";
 
@@ -85,12 +84,23 @@ test("counts every table of a coverage file, for one library and for a family", 
   assert.match(text, /\nlib-c \(uses the built-in rewrite\) +~1\.0\.0 +1 +0 +0 +0 /);
 });
 
-test("every companion in this repository has a coverage record for each library it serves", async () => {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "packages");
-  const rows = await libraryHealth(root);
-  assert.ok(rows.length > 0);
-  assert.deepEqual(
-    rows.filter((row) => !row.coverage || row.coverage.total === 0).map((row) => row.library),
-    [],
-  );
+test("coverage can live in the library's own source tree outside the renderer", async (t) => {
+  const root = packages(t, {
+    "example/package.json": {
+      name: "example",
+      version: "1.2.3",
+      type: "module",
+      "react-native-roku": {
+        entry: "./roku/index.ts",
+        nativeModules: { Example: "./roku/Example.ts" },
+      },
+    },
+    "example/roku/coverage.ts": coverage({ methods: ["works", "partial"] }),
+  });
+  const [row] = await libraryHealth(root);
+  assert.equal(row.library, "example");
+  assert.equal(row.range, "1.2.3");
+  assert.deepEqual(row.modules, ["Example"]);
+  assert.equal(row.coverage.total, 2);
+  assert.deepEqual(await libraryHealth(packages(t, {})), []);
 });

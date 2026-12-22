@@ -697,3 +697,43 @@ test("esbuild resolves a package raster when the image and platform plugins are 
   const { default: icon } = await import(pathToFileURL(output));
   assert.deepEqual(icon, { uri: `pkg:/images/asset-${sha(bytes)}.png`, width: 3, height: 5 });
 });
+
+test("an explicit @1x image takes precedence over a full-size fallback in a density set", async (t) => {
+  const dir = mkdtempSync(resolve(tmpdir(), "roku-density-fallback-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = ["icon.png", "icon@1x.png", "icon@2x.png"].map((name) => resolve(dir, name));
+  const high = await image(8, 12, "blue"),
+    low = await image(4, 6, "red");
+  writeFileSync(files[0], high);
+  writeFileSync(files[1], low);
+  writeFileSync(files[2], high);
+  const options = { root: dir, generatedDirectory: resolve(dir, "out"), scale: 1 };
+  for (const paths of [files, [files[1], files[0], files[2]]]) {
+    const data = {
+      type: "png",
+      name: "icon",
+      files: paths,
+      scales: [1, 1, 2],
+      width: 8,
+      height: 12,
+    };
+    const result = await packageRokuMetroAsset(data, options);
+    assert.deepEqual(result.rokuSource, {
+      uri: `pkg:/images/asset-${sha(low)}.png`,
+      width: 4,
+      height: 6,
+    });
+    await createRokuImageAssets(options).restoreMetroAssets([result]);
+  }
+  const output = await build({
+    stdin: {
+      contents: 'import icon from "./icon.png";console.log(icon)',
+      resolveDir: dir,
+      sourcefile: "main.js",
+    },
+    write: false,
+    bundle: true,
+    plugins: [createRokuImageAssets(options).esbuildPlugin()],
+  });
+  assert.ok(output.outputFiles[0].text.includes(sha(low)));
+});

@@ -1,12 +1,11 @@
+import { registry } from "./registry.mjs";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, relative } from "node:path";
 import ts from "@typescript/typescript6";
 import { createHash } from "node:crypto";
 import { cacheKey, stableJson } from "./buildCache.mjs";
 
-export const compatibility = JSON.parse(
-  readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
-);
+export const compatibility = registry;
 /**
  * TypeScript names a well-known symbol property `__@iterator@213`: the number is an internal
  * symbol id that changes whenever the program changes (a new file, a different dependency
@@ -303,7 +302,8 @@ export function auditCompatibility({
       ) {
         const value = node.arguments[0];
         if (value && ts.isStringLiteralLike(value)) {
-          const parent = node.parent;
+          // An awaited import can bind a specific export just like a synchronous require.
+          const parent = ts.isAwaitExpression(node.parent) ? node.parent.parent : node.parent;
           const names =
             ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name)
               ? parent.name.elements.map((item) => {

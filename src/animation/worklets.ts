@@ -60,16 +60,12 @@ export function scheduleOnRN<TArgs extends unknown[]>(
   work: (...args: TArgs) => unknown,
   ...args: TArgs
 ): void {
-  try {
-    void Promise.resolve(work(...args)).catch(warnTaskFailure);
-  } catch {
-    warnTaskFailure();
-  }
+  later(() => work(...args));
 }
 export function runOnJS<TArgs extends unknown[], TResult>(
   work: Work<TArgs, TResult>,
-): Work<TArgs, TResult> {
-  return work;
+): Work<TArgs, void> {
+  return (...args) => scheduleOnRN(work, ...args);
 }
 /** Runs `work` a turn later, as the library runs it on the UI thread. */
 export function scheduleOnUI<TArgs extends unknown[]>(
