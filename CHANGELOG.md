@@ -86,7 +86,7 @@
   one companion one at a time, and move one back. The build lists the kept libraries, warns when
   an entry changes nothing, and warns when a kept library's setup in the companion does not run.
   A name without a built-in adapter stops the build. See
-  [library support](docs/library-support.md#keeping-a-library-on-its-adapter).
+  [the 0.88.2-rc.1 guide](https://github.com/react-native-roku/react-native-roku/blob/v0.88.2-rc.1/docs/library-support.md#keeping-a-library-on-its-adapter).
 - Include the built-in native modules only for libraries the app installs. The Roku halves of
   `@amplitude/analytics-react-native`, `@segment/analytics-react-native`,
   `@segment/sovran-react-native`, `react-native-encrypted-storage`, `react-native-fs`,
@@ -100,7 +100,7 @@
   names the package that includes it. A name an installed library or companion declares wins.
   `NativeModules` itself now holds only `RokuCapabilities`, and an app that mounts without the
   generated entry registers what it needs with `registerNativeModule`. See
-  [library support](docs/library-support.md#built-in-native-modules).
+  [the 0.88.2-rc.1 guide](https://github.com/react-native-roku/react-native-roku/blob/v0.88.2-rc.1/docs/library-support.md#built-in-native-modules).
 - Let an installed library supply its own Roku native module by name, experimental.
   A library lists modules under `"react-native-roku": { "nativeModules": { ... } }` in its
   package.json, each pointing at a file whose default export builds the module from a
