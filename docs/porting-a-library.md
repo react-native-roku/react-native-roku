@@ -7,7 +7,7 @@ saves a caption language, reads it back and shows the result on screen.
 **Which version should I use?** The native module example below works with
 `react-native-roku@0.88.4-rc.0`. Use a separate test app if your existing app
 depends on the bundled adapters in 0.88.3. The [prototype features](#when-the-javascript-entry-itself-needs-to-change)
-at the end require a newer development build.
+at the end require the 0.88.4-rc.1 development build.
 
 ## How the renderer finds your code
 
@@ -112,7 +112,7 @@ writing `null` removes it, and a storage failure rejects the caller's promise.
   "version": "1.0.0",
   "main": "./index.ts",
   "files": ["index.ts", "roku"],
-  "peerDependencies": { "react-native-roku": "0.88.4-rc.0" },
+  "peerDependencies": { "react-native-roku": "0.88.4-rc.0 || 0.88.4-rc.1" },
   "peerDependenciesMeta": { "react-native-roku": { "optional": true } },
   "react-native-roku": {
     "nativeModules": { "RNCaptionPreference": "./roku/RNCaptionPreference.ts" }
@@ -154,7 +154,7 @@ match the target's import name. The path resolves inside the companion.
   "files": ["roku"],
   "peerDependencies": {
     "rn-caption-preference": "1.0.0",
-    "react-native-roku": "0.88.4-rc.0"
+    "react-native-roku": "0.88.4-rc.0 || 0.88.4-rc.1"
   },
   "react-native-roku": {
     "libraries": {

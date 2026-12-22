@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## [0.88.4-rc.1] - 2026-12-22
+
+- Let an explicitly trusted companion provide an installed library's entry
+  points and subpaths. Build hooks also need selection in `buildPlugins`.
+  See [the library guide](docs/porting-a-library.md) for an example.
+- Add optional host operation checks for Zustand, AsyncStorage and Video.
+  A successful first draw alone cannot establish that an API works.
+- Packages pinned to renderer 0.88.4-rc.0 require a compatible release
+  before upgrading. Keep the existing renderer and lockfile together for rollback.
+
 ## [0.88.4-rc.0] - 2026-12-21
 
 - Use this preview to test independently packaged adapters. Stable 0.88.3

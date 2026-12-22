@@ -187,7 +187,7 @@ restore your previous renderer, dependencies and lockfile together.
 
 ### Try the preview from source
 
-From the preview checkout, run `node scripts/adapter-preview/run.mjs` to build
+From the `v0.88.4-rc.0` checkout, run `node scripts/adapter-preview/run.mjs` to build
 25 ports from the pinned public forks and test fresh React Native and TV apps.
 See the [source review instructions](https://github.com/react-native-roku/react-native-roku/blob/review/adapter-migration/scripts/adapter-preview/README.md)
 for prerequisites and the local dependency policy. These ports require
@@ -555,7 +555,7 @@ Missing records and device verification are separate from these counts.
 
 ### Companion entry points and build hooks
 
-These two companion features require the development renderer. The published
+These two companion features require the 0.88.4-rc.1 development renderer. The published
 0.88.4-rc.0 preview supports the [native module example](porting-a-library.md)
 without them.
 

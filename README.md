@@ -19,7 +19,8 @@ them. The platform archive registers React Native and discovers Roku bindings
 from installed dependencies. See [migration](docs/library-support.md#ownership-and-migration)
 before upgrading a project that uses bundled adapters.
 
-The commands below select the preview. Stay on `react-native-roku@0.88.3`
+This branch prepares 0.88.4-rc.1 with trusted companion entries and build hooks.
+The commands below still select the published 0.88.4-rc.0 preview. Stay on `react-native-roku@0.88.3`
 for bundled adapters until your dependencies ship compatible Roku versions.
 Test the migration in a separate app or branch and keep the previous lockfile.
 
