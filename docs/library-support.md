@@ -183,6 +183,14 @@ The source repository retains historical adapters for regression tests.
 The archive rejects `keepAdapters` and `legacyAdapters: true`. To roll back,
 restore your previous renderer, dependencies and lockfile together.
 
+### Try the preview from source
+
+From the preview checkout, run `node scripts/adapter-preview/run.mjs` to build
+25 ports from the pinned public forks and test fresh React Native and TV apps.
+See the [source review instructions](https://github.com/react-native-roku/react-native-roku/blob/review/adapter-migration/scripts/adapter-preview/README.md)
+for prerequisites and the local dependency policy. These ports require
+0.88.4-rc.0. Stable 0.88.3 applications should keep their bundled adapters.
+
 ### Public primitives
 
 - `react-native-roku/motion` exposes the frame clock, reactive values,

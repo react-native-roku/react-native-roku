@@ -1,0 +1,215 @@
+{
+  "react-native-gesture-handler": {
+    "commit": "83f755b948b33c2c233cfd4f3ab290730f5fa639",
+    "tree": "470b3be7e52f0ffe95966637d98b969b40ffbc75",
+    "base": "fb1089bb392feb9d4f9d16abd41578e232f938e5",
+    "packages": [
+      {
+        "name": "react-native-gesture-handler",
+        "directory": "packages/react-native-gesture-handler",
+        "version": "3.1.0",
+        "manifestVersion": "2.29.0"
+      }
+    ]
+  },
+  "react-native-screens": {
+    "commit": "b3f1a1f1cf0bd9302c8cdc298328413e63744bfe",
+    "tree": "f1611acb8d81edda2dee83e68d1b4de2ec2ca9c7",
+    "base": "9d7da8f17e40143c8be83f218ab2968b4c4fd1e4",
+    "packages": [
+      {
+        "name": "react-native-screens",
+        "directory": ".",
+        "version": "4.30.1",
+        "manifestVersion": "4.30.1"
+      }
+    ]
+  },
+  "expo": {
+    "commit": "db66a83d059bf6b82d494db0c37e32df436c483e",
+    "tree": "9b31fd10f767353908d6ea3caf392a228a3782bd",
+    "base": "19106b0dc66402581ae8df1a9bd267606cd50f59",
+    "packages": [
+      {
+        "name": "expo-asset",
+        "directory": "packages/expo-asset",
+        "version": "58.0.21",
+        "manifestVersion": "58.0.21"
+      },
+      {
+        "name": "expo-font",
+        "directory": "packages/expo-font",
+        "version": "58.0.12",
+        "manifestVersion": "58.0.12"
+      },
+      {
+        "name": "expo-splash-screen",
+        "directory": "packages/expo-splash-screen",
+        "version": "58.0.15",
+        "manifestVersion": "58.0.15"
+      },
+      {
+        "name": "expo-web-browser",
+        "directory": "packages/expo-web-browser",
+        "version": "58.1.0",
+        "manifestVersion": "58.1.0"
+      },
+      {
+        "name": "expo",
+        "directory": "packages/expo",
+        "version": "58.1.1",
+        "manifestVersion": "58.1.1"
+      },
+      {
+        "name": "expo-modules-core",
+        "directory": "packages/expo-modules-core",
+        "version": "58.2.1",
+        "manifestVersion": "58.2.1"
+      },
+      {
+        "name": "expo-constants",
+        "directory": "packages/expo-constants",
+        "version": "58.0.16",
+        "manifestVersion": "58.0.16"
+      },
+      {
+        "name": "expo-crypto",
+        "directory": "packages/expo-crypto",
+        "version": "58.0.9",
+        "manifestVersion": "58.0.9"
+      },
+      {
+        "name": "expo-document-picker",
+        "directory": "packages/expo-document-picker",
+        "version": "58.0.5",
+        "manifestVersion": "58.0.5"
+      },
+      {
+        "name": "expo-file-system",
+        "directory": "packages/expo-file-system",
+        "version": "58.0.16",
+        "manifestVersion": "58.0.16"
+      },
+      {
+        "name": "expo-image",
+        "directory": "packages/expo-image",
+        "version": "58.0.19",
+        "manifestVersion": "58.0.19"
+      },
+      {
+        "name": "expo-linear-gradient",
+        "directory": "packages/expo-linear-gradient",
+        "version": "58.0.4",
+        "manifestVersion": "58.0.4"
+      },
+      {
+        "name": "expo-linking",
+        "directory": "packages/expo-linking",
+        "version": "58.0.17",
+        "manifestVersion": "58.0.17"
+      },
+      {
+        "name": "expo-router",
+        "directory": "packages/expo-router",
+        "version": "58.0.34",
+        "manifestVersion": "58.0.34"
+      },
+      {
+        "name": "expo-secure-store",
+        "directory": "packages/expo-secure-store",
+        "version": "58.0.3",
+        "manifestVersion": "58.0.3"
+      },
+      {
+        "name": "expo-status-bar",
+        "directory": "packages/expo-status-bar",
+        "version": "58.0.5",
+        "manifestVersion": "58.0.5"
+      }
+    ]
+  },
+  "react-native-video": {
+    "commit": "5d77b33f93aad1fb4a8a052c1959ae5f3f2b12d8",
+    "tree": "1bdc2249c8b9eb165da542586994d9008401070e",
+    "base": "cb579dd4aed9d9d4e5f47c3ab7ddd6b9c079b550",
+    "packages": [
+      {
+        "name": "react-native-video",
+        "directory": ".",
+        "version": "6.20.0",
+        "manifestVersion": "6.20.0-roku.1"
+      }
+    ]
+  },
+  "async-storage": {
+    "commit": "92b244709b0c43bbc4cb65cff0835e42f8959dca",
+    "tree": "19e5b416f5b308ac3689a6dba3c7dd5f586330ff",
+    "base": "3c9560c8874cabb1200b5121815f932b397cf89e",
+    "packages": [
+      {
+        "name": "@react-native-async-storage/async-storage",
+        "directory": "packages/default-storage",
+        "version": "2.2.0",
+        "manifestVersion": "2.2.0-roku.1"
+      }
+    ]
+  },
+  "react-native-safe-area-context": {
+    "commit": "183e9e8d5d25be65f6d86b379554f8062d40ae80",
+    "tree": "0aabb3855e8cec508406c729d7d387e59b2c8187",
+    "base": "3d08f365c80ba1a1ab9c9ca922dcdfa21ef61df6",
+    "packages": [
+      {
+        "name": "react-native-safe-area-context",
+        "directory": ".",
+        "version": "5.11.1",
+        "manifestVersion": "5.11.1"
+      }
+    ]
+  },
+  "react-native-reanimated": {
+    "commit": "5aa7f31fd698348c2df3ab4d1701dfcc22178921",
+    "tree": "7c4793eef2ba22a4ba6c125c134b961d8317879e",
+    "base": "5fd93c32624c64c4020fb089171afde88a511d92",
+    "packages": [
+      {
+        "name": "react-native-reanimated",
+        "directory": "packages/react-native-reanimated",
+        "version": "4.7.1",
+        "manifestVersion": "4.7.1"
+      },
+      {
+        "name": "react-native-worklets",
+        "directory": "packages/react-native-worklets",
+        "version": "0.13.0",
+        "manifestVersion": "0.13.0-main"
+      }
+    ]
+  },
+  "react-native-svg": {
+    "commit": "76b4e0273cf93c3d0e7f7a0fc88bd64e843f5f29",
+    "tree": "be33d7d33563a7200b6b5337228dc0d2d997e37a",
+    "base": "876509108002caa993da27d76eacf32b2c050411",
+    "packages": [
+      {
+        "name": "react-native-svg",
+        "directory": ".",
+        "version": "15.16.0",
+        "manifestVersion": "15.16.0"
+      }
+    ]
+  },
+  "nativewind": {
+    "commit": "db6cf634cadf86a6ba6bac3575174ffb323258eb",
+    "tree": "550099630638ff6e1d426e0956d5fd2755e7326b",
+    "base": "35e054a9f328b7dee995a8e7f54456c7cfe7911c",
+    "packages": [
+      {
+        "name": "react-native-css-interop",
+        "directory": "packages/react-native-css-interop",
+        "version": "0.2.7",
+        "manifestVersion": "0.2.7"
+      }
+    ]
+  }
+}
