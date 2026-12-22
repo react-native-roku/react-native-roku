@@ -135,6 +135,23 @@ describe("durable Roku device storage", () => {
       });
       expect(await storage.getItem("connection")).toBe("server");
       expect(await secure.getItemAsync("credential")).toBe("token");
+      for (const options of [
+        { keychainService: "A" },
+        { keychainService: "B" },
+        { keychainService: "" },
+        { accessGroup: "shared" },
+      ]) {
+        await expect(secure.getItemAsync("credential", options)).rejects.toThrow(
+          /C21_SECRET_POLICY/,
+        );
+        await expect(secure.setItemAsync("credential", "wrong", options)).rejects.toThrow(
+          /C21_SECRET_POLICY/,
+        );
+        await expect(secure.deleteItemAsync("credential", options)).rejects.toThrow(
+          /C21_SECRET_POLICY/,
+        );
+        expect(await secure.getItemAsync("credential")).toBe("token");
+      }
       for (const keychainAccessible of [
         secure.WHEN_UNLOCKED,
         secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,

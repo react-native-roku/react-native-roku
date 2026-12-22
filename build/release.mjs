@@ -87,12 +87,52 @@ export function inspectPublicApi(root) {
 export const deviceEvidencePath = "release-evidence/device.json";
 
 /** True when `device` is qualified device evidence for the commit `head`. */
-export function deviceEvidenceAccepted(device, head) {
+export function deviceEvidenceAccepted(evidence, head, version = evidence?.version) {
+  const digest = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  const text = (value) => typeof value === "string" && value.trim().length > 0;
+  const { smoke, journeys, clipping } = evidence?.receipts ?? {};
   return (
-    device?.deviceQualified === true &&
+    evidence?.schema === "react-native-roku-device-evidence/v1" &&
+    evidence.deviceQualified === true &&
+    text(version) &&
+    evidence.version === version &&
     typeof head === "string" &&
-    device.sourceCommit === head &&
-    /^[a-f0-9]{64}$/.test(device.artifactSha256 ?? "")
+    /^[a-f0-9]{40}$/.test(head) &&
+    evidence.sourceCommit === head &&
+    digest(evidence.artifactSha256) &&
+    text(evidence.device?.model) &&
+    text(evidence.device?.firmware) &&
+    text(evidence.recordedAt) &&
+    Number.isFinite(Date.parse(evidence.recordedAt)) &&
+    digest(smoke?.receiptSha256) &&
+    digest(smoke?.zipSha256) &&
+    Array.isArray(journeys) &&
+    journeys.length > 0 &&
+    journeys.every(
+      (j) =>
+        digest(j?.resultSha256) &&
+        digest(j?.zipSha256) &&
+        ["summary.json", "direction-score.json"].includes(j.result),
+    ) &&
+    digest(clipping?.receiptSha256) &&
+    digest(clipping?.fixtureSha256) &&
+    Number.isSafeInteger(clipping.frames) &&
+    clipping.frames > 0
+  );
+}
+
+/** Match the reviewed evidence to the separately checked physical clipping measurements. */
+export function matchesClipping(evidence, receipt) {
+  const clipping = evidence?.receipts?.clipping;
+  return (
+    !!clipping &&
+    receipt?.archiveSha256 === evidence.artifactSha256 &&
+    receipt.model === evidence.device.model &&
+    receipt.firmware === evidence.device.firmware &&
+    receipt.fixtureSha256 === clipping.fixtureSha256 &&
+    receipt.frames?.length === clipping.frames &&
+    clipping.measurementsSha256 ===
+      createHash("sha256").update(JSON.stringify(receipt)).digest("hex")
   );
 }
 
@@ -136,7 +176,7 @@ export function inspectRelease(root, { git, tag, workflowRepository } = {}) {
     try {
       device = JSON.parse(readFileSync(resolve(root, deviceEvidencePath)));
     } catch {}
-    if (policy.phase !== "qualified" || !deviceEvidenceAccepted(device, git.head))
+    if (policy.phase !== "qualified" || !deviceEvidenceAccepted(device, git.head, manifest.version))
       blockers.push(
         "Stable release requires explicit qualified policy and source/artifact-attested device evidence",
       );
@@ -198,7 +238,7 @@ export function reviewedReactNativeLine(root) {
 
 /**
  * Every npm dist-tag the version belongs under: the tag npm publishes with
- * (`releaseDistTag`) and, for a version of a React Native line, the tag of that
+ * (`releaseDistTag`) and, for a stable version of a React Native line, the tag of that
  * line (`rn-0.86`; npm rejects a tag that parses as a version range, so not `0.86`).
  * Only the first is set when staging; the others are added with `npm dist-tag add`
  * once the staged version is approved.
@@ -206,7 +246,9 @@ export function reviewedReactNativeLine(root) {
 export function releaseDistTags(version, policy) {
   const line = releaseLine(version);
   const primary = releaseDistTag(version, policy);
-  return line && primary !== `rn-${line}` ? [primary, `rn-${line}`] : [primary];
+  return !version.includes("-") && line && primary !== `rn-${line}`
+    ? [primary, `rn-${line}`]
+    : [primary];
 }
 
 /** A stable version, or any version from 1.0, needs device evidence; a prerelease of a line does not. */
@@ -283,6 +325,21 @@ export function verifyArchive(archive, { commit, mode, version } = {}) {
     return result.stdout;
   };
   const listing = new Set(tar(["-tzf", archive]).split("\n").filter(Boolean));
+  const license = "src/services/vendor/intlEnglish/LICENSE.md";
+  if (
+    [...listing].some(
+      (entry) =>
+        entry.startsWith("package/src/services/vendor/intlEnglish/") && entry.endsWith(".js"),
+    )
+  ) {
+    const file = "package/" + license;
+    if (
+      !listing.has(file) ||
+      tar(["-xzOf", archive, file]) !==
+        readFileSync(new URL("../" + license, import.meta.url), "utf8")
+    )
+      throw Error("Missing or incorrect FormatJS license in " + archive);
+  }
   const read = (path) => {
     if (!listing.has(`package/${path}`)) throw Error(`${archive} does not contain ${path}`);
     return JSON.parse(tar(["-xzOf", archive, `package/${path}`]));

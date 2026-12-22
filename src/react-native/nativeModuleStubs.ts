@@ -4,27 +4,7 @@ import { warnOnce } from "./devWarning";
 
 declare const __DEV__: boolean;
 
-/**
- * Warning stubs for native modules Roku does not have. A React Native library
- * that asks for its Android or iOS module at import time (for example
- * `TurboModuleRegistry.getEnforcing("RNFoo")`) must still load, so the module
- * comes back as an object whose methods do nothing, warn once in development,
- * and give back the neutral result:
- *
- * - `getConstants()` returns `{}`.
- * - `addListener` / `removeListeners` (the NativeEventEmitter protocol) are
- *   silent no-ops.
- * - A method that is conventionally asynchronous returns a promise resolved
- *   with `undefined`. That is deliberately narrow: a name ending in `Async`
- *   (the Expo convention) or starting with `request`, `fetch`, `authenticate`
- *   or `prompt` followed by a capital letter or nothing. Every other method
- *   returns `undefined`.
- * - Protection methods reject (asynchronous) or throw (synchronous).
- * - Names written in CAPITAL_LETTERS are constants and read as `undefined`.
- * - Symbols, `then` and the usual interop probes (`default`, `__esModule`,
- *   `toJSON`, names starting with `_`) read as `undefined`, so a stub is never
- *   mistaken for a promise, an ES module or serialisable data.
- */
+// Only reviewed import-time shims are exposed. Unknown native operations must fail.
 const emptyConstants = Object.freeze({});
 const asyncMethod = /(?:Async|^(?:request|fetch|authenticate|prompt)(?:[A-Z].*)?)$/;
 const constantName = /^[A-Z][A-Z0-9_]*$/;
@@ -42,7 +22,7 @@ const stubs = new Map<string, object>();
  * `getString()`). The answer is what the library gets on a platform without the
  * feature: an empty clipboard, a splash screen that is already gone. A neutral
  * value of the right shape lets the library load; the module's own methods
- * still do nothing, and the first call says so once in development.
+ * throw for unsupported operations, and the first call says so once in development.
  */
 const resolved = (value: unknown) => () => Promise.resolve(value);
 const loadTimeResults: Record<string, Record<string, () => unknown>> = {
@@ -54,7 +34,7 @@ const loadTimeResults: Record<string, Record<string, () => unknown>> = {
       NSCachesDirectory: "",
     }),
   },
-  // @react-native-clipboard/clipboard: the clipboard is empty and setting it does nothing.
+  // @react-native-clipboard/clipboard: the clipboard is empty and writes fail.
   RNCClipboard: {
     getString: resolved(""),
     getStrings: () => Promise.resolve([]),
@@ -66,7 +46,7 @@ const loadTimeResults: Record<string, Record<string, () => unknown>> = {
     hasURL: resolved(false),
     hasNumber: resolved(false),
     hasWebURL: resolved(false),
-    setImage: resolved(undefined),
+    setListener: () => undefined,
   },
   // react-native-bootsplash: no native splash is showing.
   RNBootSplash: { hide: resolved(undefined), isVisible: () => false },
@@ -76,31 +56,9 @@ const knownConstants: Record<string, object> = {
   RNBootSplash: Object.freeze({ darkModeEnabled: false }),
 };
 
-// Only development-guarded calls use these, so a production bundle drops the text.
-const callMessage = (name: string, method: string) =>
-  `${name}.${method}() does nothing on Roku: the native module ${name} is not available, so the feature that uses it is unavailable.`;
-/**
- * The library each built-in native module serves: the first package of its entry in
- * build/builtInNativeModules.mjs. The build registers the module when that library is
- * installed (see docs/library-support.md), so a stub for one of these names means the
- * library is not installed in this build.
- */
-const builtInLibraries: Readonly<Record<string, string>> = {
-  AmplitudeReactNative: "@amplitude/analytics-react-native",
-  AmplitudeReactNativeConnectivity: "@amplitude/analytics-react-native",
-  AnalyticsReactNative: "@segment/analytics-react-native",
-  RNEncryptedStorage: "react-native-encrypted-storage",
-  RNFSManager: "react-native-fs",
-  RNKeychainManager: "react-native-keychain",
-  RNPurchases: "react-native-purchases",
-  RNVectorIcons: "react-native-vector-icons",
-  Sovran: "@segment/sovran-react-native",
-  TrackPlayerModule: "react-native-track-player",
-};
-const unavailableMessage = (name: string) =>
-  Object.hasOwn(builtInLibraries, name)
-    ? `The native module ${name} is part of react-native-roku's support for ${builtInLibraries[name]} and is included when that package is installed. It is not in this build, so the feature that uses it is unavailable and its methods do nothing.`
-    : `The native module "${name}" is not available on Roku, so the feature that uses it is unavailable and its methods do nothing. To give Roku a real version, map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.`;
+export function reviewedNativeShim(name: string) {
+  return Object.hasOwn(loadTimeResults, name) ? nativeModuleStub(name) : undefined;
+}
 
 /** Whether a method name is treated as returning a promise. */
 export const isAsyncMethodName = (name: string): boolean => asyncMethod.test(name);
@@ -129,14 +87,14 @@ export function nativeModuleStub(name: string): object {
         if (returnsPromise) return Promise.reject(error);
         throw error;
       }
-      // The literal __DEV__ test lets a production bundle drop the message.
-      if (typeof __DEV__ !== "undefined" && __DEV__ && !quietListenerMethods.has(property))
-        warnOnce(
-          `native-module-call:${name}`,
-          "RNR_NATIVE_MODULE_CALL",
-          callMessage(name, property),
-        );
-      return result ? result() : returnsPromise ? Promise.resolve(undefined) : undefined;
+      if (result) return result();
+      if (quietListenerMethods.has(property)) return undefined;
+      const error = new RokuHostError(
+        "C03_NATIVE_MODULE",
+        name + "." + property + " is unavailable on Roku",
+      );
+      if (returnsPromise) return Promise.reject(error);
+      throw error;
     };
     methods.set(property, made);
     return made;
@@ -150,21 +108,25 @@ export function nativeModuleStub(name: string): object {
       return method(property);
     },
     // A stub has no state of its own.
-    set: () => true,
+    set: () => false,
     has: () => false,
     ownKeys: () => [],
     getOwnPropertyDescriptor: () => undefined,
   });
   stubs.set(name, stub);
-  if (typeof __DEV__ !== "undefined" && __DEV__)
-    warnOnce(`native-module:${name}`, "RNR_NATIVE_MODULE_UNAVAILABLE", unavailableMessage(name));
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    warnOnce("native-module:" + name, "RNR_NATIVE_MODULE_UNAVAILABLE", unavailableMessage(name));
+  }
   return stub;
 }
+
+const unavailableMessage = (name: string) =>
+  name + " is not available on Roku. Only its documented compatibility helpers are active.";
 
 const refuseChange = () => false;
 /**
  * A module table whose known entries (Roku's own modules) win, and whose other
- * string names come back as stubs. `known` must hold only real modules. A module
+ * string names need an explicitly reviewed shim. `known` must hold only real modules. A module
  * an installed library registered is answered before either.
  */
 export function withNativeModuleStubs<T extends object>(known: T): T {
@@ -189,7 +151,7 @@ export function withNativeModuleStubs<T extends object>(known: T): T {
       )
         return null;
       if (probes.has(property) || property.startsWith("_")) return undefined;
-      return nativeModuleStub(property);
+      return reviewedNativeShim(property);
     },
   });
 }

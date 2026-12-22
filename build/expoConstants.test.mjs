@@ -68,3 +68,59 @@ test("Expo Constants loads the same public app config in both Roku bundlers", as
   );
   await check(filePath);
 });
+
+test("static Expo config excludes private fields before code generation", async (t) => {
+  const { expoAppConfig } = await import("./expoConstants.mjs");
+  const root = mkdtempSync(resolve(tmpdir(), "roku-public-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const secret = "private-marker";
+  writeFileSync(
+    resolve(root, "app.json"),
+    JSON.stringify({
+      expo: {
+        name: "App",
+        extra: { public: true },
+        _internal: secret,
+        mods: secret,
+        hooks: secret,
+        ios: { config: secret, bundleIdentifier: "id" },
+        android: { config: secret },
+        updates: {
+          url: "https://example.org",
+          codeSigningCertificate: secret,
+          codeSigningMetadata: secret,
+        },
+      },
+    }),
+  );
+  assert.deepEqual(expoAppConfig(root), {
+    name: "App",
+    extra: { public: true },
+    ios: { bundleIdentifier: "id" },
+    android: {},
+    updates: { url: "https://example.org" },
+  });
+});
+
+test("the static Expo fallback filters both shapes and rejects unevaluated dynamic config", async (t) => {
+  const { expoAppConfig } = await import("./expoConstants.mjs");
+  const root = mkdtempSync(resolve(tmpdir(), "roku-static-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (json) => writeFileSync(resolve(root, "app.json"), JSON.stringify(json));
+  write({ name: "Native", displayName: "Native" });
+  assert.equal(expoAppConfig(root), undefined);
+  const data = {
+    name: "Demo",
+    slug: "demo",
+    extra: { theme: "dark" },
+    ios: { config: { marker: "private" } },
+  };
+  for (const input of [data, { expo: data }]) {
+    write(input);
+    const config = expoAppConfig(root);
+    assert.equal(config.extra.theme, "dark");
+    assert.equal(config.ios.config, undefined);
+  }
+  writeFileSync(resolve(root, "app.config.js"), "module.exports={};");
+  assert.throws(() => expoAppConfig(root), /@expo\/config/);
+});

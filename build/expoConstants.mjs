@@ -28,7 +28,9 @@ export function expoAppConfig(root) {
   const appJson = resolve(root, "app.json");
   // Evaluate dynamic Expo config and strip internal fields. Native prebuild
   // plugins require iOS or Android build inputs that a Roku bundle does not use.
-  // Without Expo tooling, the static Expo section still holds public metadata.
+  // Never expose the full native config when the public loader is absent.
+  if (!loader && expoConfigFiles.slice(1).some((file) => existsSync(resolve(root, file))))
+    throw new Error("Install @expo/config to evaluate dynamic Expo configuration for Roku.");
   return loader
     ? createRequire(import.meta.url)(loader).getConfig(root, {
         isPublicConfig: true,
@@ -36,7 +38,7 @@ export function expoAppConfig(root) {
         skipSDKVersionRequirement: true,
       }).exp
     : existsSync(appJson)
-      ? JSON.parse(readFileSync(appJson, "utf8")).expo
+      ? staticManifest(JSON.parse(readFileSync(appJson, "utf8")))
       : undefined;
 }
 
@@ -63,4 +65,23 @@ export function writeExpoConstantsModule(root) {
   mkdirSync(dirname(path), { recursive: true });
   if (!existsSync(path) || readFileSync(path, "utf8") !== source) writeFileSync(path, source);
   return path;
+}
+
+function staticManifest(json) {
+  if (!json || typeof json !== "object") return undefined;
+  if (Object.hasOwn(json, "expo")) return publicStaticConfig(json.expo);
+  // A plain React Native app.json usually contains only name and displayName.
+  if (typeof json.slug !== "string" || !json.slug.trim() || typeof json.name !== "string")
+    return undefined;
+  return publicStaticConfig(json);
+}
+
+// Keep the static fallback aligned with Expo's public config boundary.
+function publicStaticConfig(config) {
+  if (!config || typeof config !== "object" || Array.isArray(config)) return undefined;
+  for (const key of ["_internal", "hooks", "mods"]) delete config[key];
+  for (const platform of ["ios", "android"]) delete config[platform]?.config;
+  delete config.updates?.codeSigningCertificate;
+  delete config.updates?.codeSigningMetadata;
+  return config;
 }

@@ -1,12 +1,69 @@
 # Upgrading react-native-roku
 
+## Security changes after 0.88.2
+
+Before upgrading react-native-config users, set `"dotenvImports": ["API_URL"]`
+in roku.config.json, using your actual public key names. An env file with
+values requires an explicit list. Keep only public configuration in builds. Review previously generated
+bundles, maps and ZIPs privately. Rotate any credentials found there.
+See the existing app dependency checks below before installing.
+Review library setup, public manifest requests and file changes before
+adding exact provider versions to [trustedLibraries](library-support.md#review-startup-and-library-access).
+If MMKV cannot read a store, recover the original key before writing. Do not
+initialize defaults or discard existing records on startup.
+Use default SecureStore keys only. Named services and access groups now
+fail before accessing data. Verify ownership of existing keys before reuse.
+Use optional native module lookup for feature detection. Missing required
+modules and unsupported operations now fail explicitly. Import each library
+in a startup test before releasing, including libraries behind lazy routes.
+If a top-level required lookup fails, supply a Roku implementation or a
+platform-specific entry. For dynamic Expo configuration install @expo/config.
+
+## Existing app dependency checks
+
+The SDK's build tools can install affected versions of parse5, uuid, glob and
+minimatch. Run the package manager's audit after installation. For a standalone
+npm or pnpm app without an existing policy, `add` supplies scoped overrides.
+For an existing policy or monorepo, review and merge the relevant entries at
+the workspace root. Rebuild and test other tools using the same dependencies.
+Yarn and Bun projects need their own reviewed resolutions and lockfile checks.
+
+For npm, merge into package.json.
+
+```json
+{
+  "overrides": {
+    "@roku-sdk/dev-tools": {
+      "parse5": "8.1.1",
+      "uuid": "11.1.1",
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    }
+  }
+}
+```
+
+For pnpm, merge into pnpm-workspace.yaml.
+
+```yaml
+overrides:
+  "babel-plugin-jsx-dom-expressions>parse5": 8.1.1
+  "jest-junit>uuid": 11.1.1
+  "test-exclude>glob": 14.0.6
+  "jest-runtime>glob": 14.0.6
+  "jest-config>glob": 14.0.6
+  "@jest/reporters>glob": 14.0.6
+  "test-exclude>minimatch": 11.0.10
+  "glob@14.0.6>minimatch": 11.0.10
+```
+
 ## React Native 0.88
 
 Install `react-native-roku@rn-0.88` for a React Native 0.88 app. The
 reviewed sources are React Native 0.88.1 and react-native-tvos 0.88.1-0. The
 renderer uses React 19.3. If your app uses another React minor, `doctor`
 and `build` warn that the Roku bundle will use the renderer's React. Published
-0.88 builds use `rn-0.88` and prereleases also use `next`.
+0.88 builds use `rn-0.88` and prereleases use only `next`.
 
 Roku's remote delivers focus and Select observations. A custom host can supply
 the pointer and touch observations supported by `TVFocusGuideView`. Use a

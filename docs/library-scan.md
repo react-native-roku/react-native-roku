@@ -116,20 +116,11 @@ bar for any other.
 
 ## Stubs and the `native-at-import` rule
 
-Failure policy rule 1 means `TurboModuleRegistry.getEnforcing` returns a warning stub and
-`requireNativeComponent` and `codegenNativeComponent` draw their children. A library that calls them
-while it loads therefore no longer throws, so the scan stops calling it `fails-resolution`
-(`native-at-import`). The scan reads the packed runtime to decide, not a date: the stub is present when
-`src/react-native/nativeModules.ts` calls `nativeModuleStub` and `nativeModuleStubs.ts` ships, and the
-view fallback when `requireNativeComponent` returns `unknownNativeComponent` and
-`nativeComponentFallback.ts` ships (`detectFallbacks`; the result is in `results.json` as
-`meta.rnr.fallbacks`). Calls the detected fallbacks answer make the library `builds-degraded` with
-reason `native-stubbed-at-import`, and the render step confirms that it loads. A scan of an older
-archive without the fallbacks reports them as failures, as before. Expo's `requireNativeModule` is
-answered the same way when the runtime's `expo-modules-core` adapter ships a stub table
-(`expoNativeModule`), and Nitro's `createHybridObject` when it has a `react-native-nitro-modules`
-adapter that stubs unknown objects (`nitroHybridObject`); without those adapters both stay
-`native-at-import`. A stubbed Expo or Nitro module is a degraded build, and the render step judges it.
+An unknown required module now throws during enforced lookup. Review top-level
+native calls before relying on a successful bundle. The scan reads each
+archive to detect older generic module stubs, view fallbacks, Expo modules
+and Nitro objects. A detected fallback is a degraded build. A successful
+host mount does not verify a feature on hardware.
 
 ## TV relevance and the headline
 

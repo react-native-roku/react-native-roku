@@ -39,7 +39,7 @@ and [Roku certification](roku-certification.md) separately.
 ## Stage and verify
 
 - [ ] Supply the preparation run ID, both digests, clipping receipt and device
-      evidence to the staging workflow on the same tag. Keep device evidence
+      evidence with its detached signature to the staging workflow on the same tag. Keep device evidence
       private. Stop on any missing or failed requirement.
 - [ ] Compare the staged download with the reviewed archive before owner
       approval. Verify registry bytes, install a clean consumer and check
@@ -56,3 +56,13 @@ shows the scope of that release. Its results cannot qualify a different build.
 
 [Historical 1.0 candidate measurements](https://github.com/react-native-roku/react-native-roku/blob/c021cd45af48723591dc70a4c5bc6afce54612b6/docs/stable-release.md#historical-10-candidate-evidence)
 remain available for comparisons.
+
+## Repository controls
+
+Before staging, protect release tags, the workflow and the npm-release
+environment. Set RELEASE_SIGNING_PUBLIC_KEY in that environment to the reviewed
+ASCII-armored OpenPGP public key. Staging verifies both signatures in an empty
+keyring. Never put private signing material in CI. Restrict approval to release
+maintainers. Confirm private vulnerability reporting is enabled. Remove the
+bootstrap token when trusted publishing supports the staging operation.
+Keep prereleases on next only. Never move a stable line tag to a candidate.

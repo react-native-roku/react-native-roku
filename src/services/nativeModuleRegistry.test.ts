@@ -53,14 +53,11 @@ it("leaves lookups of unregistered names exactly as they were", () => {
   expect(registeredNativeModules.find).toBeUndefined();
   expect(TurboModuleRegistry.get("RNLibraryNobodyRegistered")).toBeNull();
   expect(warn).not.toHaveBeenCalled();
-  const stub = TurboModuleRegistry.getEnforcing("RNLibraryNobodyRegistered") as {
-    getConstants(): object;
-  };
-  expect(stub.getConstants()).toEqual({});
-  expect(NativeModules.RNLibraryNobodyRegistered).toBe(stub);
-  expect(warn.mock.calls.map((call: unknown[]) => call[0])).toEqual([
-    "RNR_NATIVE_MODULE_UNAVAILABLE",
-  ]);
+  expect(NativeModules.RNLibraryNobodyRegistered).toBeUndefined();
+  expect(() => TurboModuleRegistry.getEnforcing("RNLibraryNobodyRegistered")).toThrow(
+    "could not be found",
+  );
+  expect(warn).not.toHaveBeenCalled();
 });
 
 it("keeps the NativeModules table read-only", () => {

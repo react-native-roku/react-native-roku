@@ -10,14 +10,8 @@ name: Device smoke
 #   ROKU_SMOKE_REFERENCE  reference screenshot to compare against
 #   ROKU_ROLLBACK_ZIP     ZIP that is normally installed; reinstalled after the smoke
 on:
-  schedule:
-    - cron: "17 7 * * *"
   workflow_dispatch:
     inputs:
-      reference:
-        description: Reference screenshot path on the lab machine (blank uses ROKU_SMOKE_REFERENCE)
-        type: string
-        required: false
       write_reference:
         description: Save this run's screenshot as the reference instead of comparing
         type: boolean
@@ -29,14 +23,18 @@ concurrency:
   cancel-in-progress: false
 jobs:
   smoke:
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: roku-lab
     runs-on: [self-hosted, roku-lab]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.23.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - name: Build hello-roku from the packed archive
@@ -57,7 +55,7 @@ jobs:
           ROKU_DEV_PASSWORD: ${{ secrets.ROKU_DEV_PASSWORD }}
           ROKU_LEASE_DIR: ${{ vars.ROKU_LEASE_DIR }}
           ROKU_ROLLBACK_ZIP: ${{ vars.ROKU_ROLLBACK_ZIP }}
-          REFERENCE: ${{ inputs.reference || vars.ROKU_SMOKE_REFERENCE }}
+          REFERENCE: ${{ vars.ROKU_SMOKE_REFERENCE }}
           WRITE_REFERENCE: ${{ inputs.write_reference }}
         run: |
           work="$RUNNER_TEMP/device-smoke"
@@ -73,7 +71,7 @@ jobs:
           if [[ -n "$ROKU_ROLLBACK_ZIP" ]]; then args+=(--rollback="$ROKU_ROLLBACK_ZIP"); fi
           node scripts/device-smoke.mjs "${args[@]}"
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: device-smoke
           path: ${{ runner.temp }}/device-smoke/result/

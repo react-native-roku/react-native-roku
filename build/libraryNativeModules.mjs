@@ -222,6 +222,21 @@ function libraryHasFile(root, key) {
  */
 export function libraryNativeModules(root) {
   const keep = appKeptAdapters(root);
+  const config = resolve(root, "roku.config.json");
+  const approved = existsSync(config)
+    ? JSON.parse(readFileSync(config, "utf8")).trustedLibraries
+    : undefined;
+  if (
+    approved !== undefined &&
+    (!Array.isArray(approved) ||
+      approved.some(
+        (item) => typeof item !== "string" || !/^(@[\w.-]+\/)?[\w.-]+@[\w.+-]+$/.test(item),
+      ))
+  )
+    throw new RokuUserError(
+      "roku.config.json trustedLibraries must list exact package@version strings.",
+    );
+  const access = [];
   const kept = [];
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
@@ -246,6 +261,7 @@ export function libraryNativeModules(root) {
         byText(a.package, b.package) || byText(a.library, b.library) || byText(a.key, b.key),
     ),
     wantsAppManifest,
+    access: access.sort((a, b) => byText(a.provider, b.provider) || byText(a.target, b.target)),
     warnings,
     kept: kept.sort((a, b) => byText(a.library, b.library) || byText(a.package, b.package)),
   });
@@ -413,6 +429,35 @@ export function libraryNativeModules(root) {
             version: manifest.version,
           });
         }
+      }
+      const crossPackage =
+        library !== undefined &&
+        name !== library &&
+        (spec.files !== undefined || spec.nativeFiles === false);
+      if (
+        spec.setup !== undefined ||
+        spec.appManifest ||
+        spec.files !== undefined ||
+        crossPackage
+      ) {
+        const record = {
+          provider: label,
+          target: library ?? name,
+          targetVersion: (serves ?? manifest).version ?? null,
+          setup: spec.setup ?? null,
+          appManifest: spec.appManifest === true,
+          nativeFiles: spec.nativeFiles !== false,
+          files: Object.entries(spec.files ?? {}).sort(([a], [b]) => byText(a, b)),
+        };
+        const restricted = spec.setup !== undefined || spec.appManifest || crossPackage;
+        if (restricted && (!manifest.version || !approved?.includes(label))) {
+          throw new RokuUserError(
+            "Unapproved Roku library access " +
+              JSON.stringify(record) +
+              ". Review the installed code and list the exact package@version in roku.config.json trustedLibraries.",
+          );
+        }
+        access.push(record);
       }
       if (contributes) packages.add(name);
     }

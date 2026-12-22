@@ -9,10 +9,21 @@ ask the platform for by name, for example
 `TurboModuleRegistry.get("RNCAsyncStorage")`. Roku has no such module, so the
 build normally either replaces the whole library with its own version (an
 adapter, see [compatibility](compatibility.md)) or leaves the library's native
-part as a stub that does nothing.
+part unavailable.
 
 A library can instead keep its own JavaScript and bring its Roku native module
 with it. This page is for the library's author.
+
+## Review startup and library access
+
+Before building, review each dependency that runs a setup file, requests
+the public app manifest, replaces another library's files or changes that
+library's native file selection. In roku.config.json list each approved
+provider at its exact installed version, for example
+`"trustedLibraries": ["my-provider@1.2.3"]`. An unapproved request stops
+the build. Review the reported files and lockfile integrity on each update.
+Approval covers the entire provider version. Code runs together in the app
+and the manifest is shared once included. Never put secrets in it.
 
 ## Declare the module
 
@@ -150,10 +161,7 @@ carries none of that library's module code, even if it reads `NativeModules`.
   lookup.
 - A name that an installed library or companion declares wins over the built-in
   module, with no message. The build does not list built-in modules.
-- When the library is not installed, the name reads as the usual warning stub,
-  and the one-time development warning says which package includes it, for
-  example "RNFSManager is part of react-native-roku's support for
-  react-native-fs and is included when that package is installed."
+- Without the library, optional lookup returns null and enforced lookup throws.
 - An app that does not use the generated entry (a hand-written launcher, or your
   own unit tests) gets no built-in modules. Register what you need with
   `registerNativeModule` before the code that reads it.
@@ -417,8 +425,7 @@ name given as `null` says that the name is known and not present on Roku:
 false), `TurboModuleRegistry.get("EXDevLauncher")` returns `null`, and
 `TurboModuleRegistry.getEnforcing("EXDevLauncher")` throws React Native's own
 error, "TurboModuleRegistry.getEnforcing(...): 'EXDevLauncher' could not be
-found." No warning is printed, where an unknown name would warn and return a
-stub. If any package, or a built-in module, supplies a real module of that
+found." Unknown required modules also throw. If any package, or a built-in module, supplies a real module of that
 name, the real one wins and the `null` is dropped without a message. Two
 packages may both declare the same name absent. A hand-written launcher states
 the same with `declareNativeModuleAbsent(name)` from `react-native-roku/native`.

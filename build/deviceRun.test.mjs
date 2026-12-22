@@ -655,3 +655,16 @@ test("run gives its build a credential-free environment", async (t) => {
   );
   assert.equal(Object.hasOwn(env, "ROKU_DEV_PASSWORD"), true);
 });
+
+test("installer reads only data even for no-build and watch", async (t) => {
+  const { root } = project(t, { buildPlugins: ["fixture-hooks"], device: { host: "127.0.0.1" } });
+  const dir = resolve(root, "node_modules/fixture-hooks");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    resolve(dir, "package.json"),
+    JSON.stringify({ "react-native-roku": { buildPlugin: "./index.cjs" } }),
+  );
+  writeFileSync(resolve(dir, "index.cjs"), 'throw new Error("plugin loaded in installer")');
+  for (const args of [[], ["--no-build"], ["--watch"]])
+    await assert.rejects(runRokuDeviceCommand(args, { root, env: {} }), /Set ROKU_DEV_PASSWORD/);
+});

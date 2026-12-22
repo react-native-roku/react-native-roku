@@ -45,7 +45,8 @@ test("reads env files as react-native-config does", () => {
 test("bundles the app's env file for import Config from 'react-native-config'", async (t) => {
   const root = project(t, {
     "package.json": '{"name":"app","private":true}',
-    ".env": "API_URL=https://dev.example.invalid\n",
+    "roku.config.json": JSON.stringify({ dotenvImports: ["API_URL"] }),
+    ".env": "API_URL=https://dev.example.invalid\nPRIVATE=private-marker\n",
     ".env.production": "API_URL=https://prod.example.invalid\n",
     "entry.js":
       'import Config, { Config as Named } from "react-native-config";\nglobalThis.result = [Config.API_URL, Named.API_URL, Object.isFrozen(Config)];\n',
@@ -59,6 +60,7 @@ test("bundles the app's env file for import Config from 'react-native-config'", 
       format: "iife",
       plugins: [rokuPlugin({ root })],
     });
+    assert.doesNotMatch(output.outputFiles[0].text, /private-marker/);
     const scope = {};
     new Function("globalThis", output.outputFiles[0].text)(scope);
     return scope.result;
@@ -138,4 +140,11 @@ test("both frontends export only the app's declared public @env names", async (t
 test("dotenv imports reject duplicate names and JavaScript source in a name", () => {
   for (const value of ["A", [1], ["A", "A"], ["A; export default 1"], ["A-B"]])
     assert.throws(() => validateDotenvImports(value), /distinct environment variable names/);
+});
+
+test("react-native-config requires public keys before generating a module", (t) => {
+  const root = project(t, { ".env": "PRIVATE=never-include" });
+  assert.throws(() => envConfigSource(root, {}), /dotenvImports/);
+  writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ dotenvImports: ["PUBLIC"] }));
+  assert.doesNotMatch(readFileSync(writeEnvConfigModule(root, {}), "utf8"), /never-include/);
 });

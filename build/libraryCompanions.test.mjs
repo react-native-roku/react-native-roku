@@ -44,6 +44,15 @@ function app(t, files, dependencies = {}) {
     "package.json": JSON.stringify({ name: "app", private: true, dependencies }),
     ...files,
   };
+  const config = JSON.parse(all["roku.config.json"] ?? "{}");
+  config.trustedLibraries ??= [
+    "companion-x@0.1.0",
+    "companion-y@0.1.0",
+    "own-lib@0.1.0",
+    "z-companion@0.1.0",
+    "b-companion@0.1.0",
+  ];
+  all["roku.config.json"] = JSON.stringify(config);
   for (const [path, contents] of Object.entries(all)) {
     const target = resolve(root, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -1356,4 +1365,32 @@ test("Metro resolves the adapter for a kept library and the companion for the ot
     resolveIn(root, "expo-linear-gradient"),
     resolve(root, "node_modules/companion-x/roku/Gradient.ts"),
   );
+});
+
+test("startup, manifest reads and cross-package changes require explicit version approval", (t) => {
+  for (const spec of [
+    { setup: "./roku/setup.ts" },
+    { appManifest: true, nativeModules: { X: "./roku/Module.ts" } },
+    { for: "lib-gradient", files: { "build/NativeGradient": "./roku/Gradient.ts" } },
+  ]) {
+    const root = app(
+      t,
+      {
+        ...gradientLibrary(),
+        ...companionPackage(spec),
+        "roku.config.json": JSON.stringify({ trustedLibraries: ["companion-x@0.0.9"] }),
+      },
+      { "companion-x": "1" },
+    );
+    assert.throws(() => read(root), /Unapproved Roku library access.*companion-x@0.1.0/);
+    writeFileSync(
+      resolve(root, "roku.config.json"),
+      JSON.stringify({ trustedLibraries: ["companion-x@0.1.0"] }),
+    );
+    const [entry] = read(root).access;
+    assert.equal(entry.provider, "companion-x@0.1.0");
+    assert.equal(entry.appManifest, !!spec.appManifest);
+    assert.equal(entry.setup, spec.setup ?? null);
+    assert.deepEqual(entry.files, Object.entries(spec.files ?? {}));
+  }
 });

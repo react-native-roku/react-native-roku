@@ -101,7 +101,7 @@ export function nativeDeviceServices(): DeviceServices {
 /**
  * Roku's own module table. A module an installed library or companion registered, and
  * the built-in modules for libraries the app installs (build/builtInNativeModules.mjs),
- * are answered from the registry first; any other name reads as a warning stub (see
+ * are answered from the registry first; only reviewed names have shims (see
  * nativeModuleStubs).
  */
 export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({

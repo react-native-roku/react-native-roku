@@ -36,6 +36,8 @@ type RokuPlatform = {
 const SECTION = "secure";
 
 interface SecureStoreOptions {
+  keychainService?: string;
+  accessGroup?: string;
   keychainAccessible?: number;
   requireAuthentication?: boolean;
 }
@@ -51,6 +53,11 @@ const accessibility = {
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
 } as const;
 
+function checkNamespace(options?: SecureStoreOptions) {
+  if (options?.keychainService !== undefined || options?.accessGroup !== undefined)
+    throw new UnavailabilityError("expo-secure-store", "keychainService or accessGroup");
+}
+
 function refuseAuthentication(options: SecureStoreOptions | undefined, member: string): void {
   if (options?.requireAuthentication)
     throw new UnavailabilityError("expo-secure-store", `${member} with requireAuthentication`);
@@ -64,6 +71,7 @@ export default function createExpoSecureStore(platform: RokuPlatform) {
       key: string,
       options?: SecureStoreOptions,
     ): Promise<string | null> => {
+      checkNamespace(options);
       const value = await store.read(key);
       if (value !== null) refuseAuthentication(options, "getValueWithKeyAsync");
       return value;
@@ -73,11 +81,13 @@ export default function createExpoSecureStore(platform: RokuPlatform) {
       key: string,
       options?: SecureStoreOptions,
     ): Promise<boolean> => {
+      checkNamespace(options);
       refuseAuthentication(options, "setValueWithKeyAsync");
       await store.write(key, value);
       return true;
     },
     deleteValueWithKeyAsync: async (key: string, _options?: SecureStoreOptions): Promise<void> => {
+      checkNamespace(_options);
       await store.write(key, null);
     },
     getValueWithKeySync: (_key: string, _options?: SecureStoreOptions): never => {

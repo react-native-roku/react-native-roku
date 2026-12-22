@@ -1,5 +1,7 @@
 # react-native-roku
 
+Independent SceneGraph renderer for React Native on Roku. This project has no affiliation with Roku, Inc., Meta Platforms, Inc., or the React Foundation.
+
 Build a TV app in React and TypeScript. Render React Native components as Roku
 SceneGraph nodes, try a screen in the browser, then sideload a ZIP on your TV.
 
@@ -106,9 +108,12 @@ for the install and scripts. Yarn projects need the `node-modules` linker.
 See [installing with Expo's React version](docs/getting-started.md#installing-with-expos-react-version)
 for the Expo templates and the renderer's React selection.
 
-`add` writes `roku.config.json` for your app entry, adds `react-native-roku` and
-`esbuild`, and sets up the Roku scripts and build output ignores. It leaves
-installation to you. `npm run roku:build` writes the channel ZIP without a
+`add` writes `roku.config.json` for your app entry, adds missing
+`react-native-roku`, `esbuild` and `@types/react` dependencies, and sets up the Roku scripts and build output ignores. It leaves
+installation to you. Standalone npm and pnpm projects without dependency
+policies also receive [scoped SDK overrides](docs/upgrading.md#existing-app-dependency-checks).
+Review the changes before installing and audit the lockfile.
+`npm run roku:build` writes the channel ZIP without a
 device. `roku:run` builds, sideloads and launches the channel. Run `roku:dev`
 and open the URL it prints for a browser preview that reloads as you edit.
 
@@ -173,7 +178,7 @@ camera, Bluetooth, biometrics, push notifications, a web view or GPU drawing
 
 <!-- compatibility:status:start -->
 
-Runs React Native 0.88 apps on Roku. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) pass on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
+Runs React Native 0.88 apps on Roku. Release 0.88.1 results. All 14 of our [open-source test apps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md) passed on a Roku Ultra and a Roku Streaming Stick. 87 of 102 core React Native APIs work, most with limits; 13 are accepted and do nothing, and 2 throw a clear error. All 66 covered libraries import and build. 25 work, most with limits; 39 work except for APIs that throw a clear error when used; 2 are unavailable. 26 of the 66 have been checked on a Roku Ultra, the others only in host tests. [See what works](#what-works-on-a-roku).
 <!-- compatibility:status:end -->
 
 The [compatibility matrix](docs/compatibility.md) lists supported React Native
@@ -269,7 +274,7 @@ Generated from [`compatibility/registry.json`](compatibility/registry.json) and 
 
 - **React Native** 0.88.1, with the TV additions of react-native-tvos 0.88.1-0.
 - **Verified on a Roku** means the library check ran on a Roku Ultra 4850X with Roku OS 16.1.4, from release 0.88.1 ([device record](compatibility/device-records/0.88.1.json)). The other libraries have host tests only.
-- **Test apps:** 14 of 14 open-source apps pass on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
+- **Test apps (release 0.88.1)** 14 of 14 open-source apps passed on a Roku Ultra and a Roku Streaming Stick with Roku OS 16.
 
 **Core React Native APIs: 102 exports**
 

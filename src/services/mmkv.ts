@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { warnOnce } from "../host/degrade";
+import { enforceStrictFallback, warnOnce } from "../host/degrade";
 import { nativeDeviceServices } from "../react-native/environment";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorageSync } from "./DeviceServices";
@@ -25,7 +25,7 @@ import { MMKVCipher } from "./mmkvCipher";
  *
  * An app-supplied key protects values with AES-GCM. An older plaintext value
  * still reads and is encrypted when written. Several instances with one id
- * share one store. `path` and `mode` are ignored.
+ * share one store. A path scopes the id. Mode does not change registry access.
  */
 export type Mode = "single-process" | "multi-process";
 export type EncryptionType = "AES-128" | "AES-256";
@@ -38,6 +38,7 @@ export interface Configuration {
   mode?: Mode;
   readOnly?: boolean;
   compareBeforeSet?: boolean;
+  /** Neither native recovery strategy permits destroying unreadable Roku records. */
   recoveryStrategy?: RecoveryStrategy;
 }
 export type MMKVConfiguration = Configuration;
@@ -86,12 +87,13 @@ class Store {
     return true;
   }
   warnUnreadable(): void {
+    enforceStrictFallback("C21_MMKV_ENCRYPTION");
     if (this.warnedUnreadable) return;
     this.warnedUnreadable = true;
     try {
       console.warn(
         "C21_MMKV_ENCRYPTION",
-        "MMKV could not open an encrypted store with the supplied key. Reads are empty until a matching key is supplied or a write starts fresh.",
+        "MMKV could not open an encrypted store with the supplied key. Reads are empty and changes are blocked until a matching key is supplied.",
       );
     } catch {
       // Logging cannot prevent an app from opening an empty store.
@@ -107,15 +109,6 @@ class Store {
     }
     this.applyChanges(changes);
     this.cipher = cipher;
-  }
-  restart(key: string, value: string, cipher: MMKVCipher | undefined): void {
-    const changes = new Map<string, string | null>();
-    for (const previous of this.values.keys()) changes.set(previous, null);
-    changes.set(key, value);
-    this.applyChanges(changes);
-    this.cipher = cipher;
-    this.opened = true;
-    this.notify(key);
   }
   private applyChanges(changes: ReadonlyMap<string, string | null>): void {
     const applied: [string, string | null][] = [];
@@ -249,17 +242,20 @@ export class MMKV {
     store.warnUnreadable();
     return undefined;
   }
-  #write(key: string, value: string | null): void {
+  #writable(): Store {
     if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
     const store = this.#data;
-    const readable = this.#readable();
-    if (value === null) {
-      readable?.put(key, null);
-      return;
-    }
-    const raw = this.#cipher?.seal(store.prefix + key, value) ?? value;
-    if (readable) store.put(key, raw, this.#cipher);
-    else store.restart(key, raw, this.#cipher);
+    if (!store.authorize(this.#cipher))
+      throw new RokuHostError(
+        "C21_MMKV_ENCRYPTION",
+        "Cannot change an unreadable MMKV store. Supply its original key.",
+      );
+    return store;
+  }
+  #write(key: string, value: string | null): void {
+    const store = this.#writable();
+    const raw = value === null ? null : (this.#cipher?.seal(store.prefix + key, value) ?? value);
+    store.put(key, raw, this.#cipher);
   }
   #read(key: string): string | undefined {
     const store = this.#readable();
@@ -268,9 +264,9 @@ export class MMKV {
     return raw === undefined ? undefined : (this.#cipher?.open(store.prefix + key, raw) ?? raw);
   }
   #changeCipher(cipher: MMKVCipher | undefined): void {
+    const store = this.#writable();
     if (!cipher && !this.#cipher) return;
-    if (this.isReadOnly) throw new Error(`MMKV instance "${this.id}" is read-only`);
-    this.#readable()?.recrypt(cipher);
+    store.recrypt(cipher);
     this.#cipher = cipher;
   }
   get length(): number {
@@ -316,7 +312,7 @@ export class MMKV {
   }
   /** Version 4's name for `delete`; resolves whether the key existed. */
   remove(key: string): boolean {
-    const had = this.contains(key);
+    const had = this.#writable().values.has(key);
     if (had) this.#write(key, null);
     return had;
   }
@@ -329,7 +325,7 @@ export class MMKV {
     return store ? [...store.values.keys()] : [];
   }
   clearAll(): void {
-    for (const key of this.getAllKeys()) this.#write(key, null);
+    for (const key of [...this.#writable().values.keys()]) this.#write(key, null);
   }
   recrypt(key: string | undefined): void {
     this.#changeCipher(

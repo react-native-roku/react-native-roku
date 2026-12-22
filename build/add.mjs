@@ -49,7 +49,7 @@ const appCandidates = [
 const sourceExtensions = [".tsx", ".ts", ".jsx", ".js"];
 const identifier = /^[A-Za-z][A-Za-z0-9_]*$/;
 /** The optional build peer is installed at the app; the runtime owns its SDK and default font. */
-const toolPackages = ["esbuild"];
+const toolPackages = ["esbuild", "@types/react"];
 export const rokuScripts = Object.freeze({
   "roku:dev": "react-native-roku dev",
   "roku:build": "react-native-roku build",
@@ -315,6 +315,52 @@ function enclosingWorkspace(root) {
   }
 }
 
+// Only standalone apps without a dependency policy get automatic fixes.
+// Keep the selectors below limited to the SDK and the affected tool packages.
+const npmFixes = {
+  "@roku-sdk/dev-tools": { parse5: "8.1.1", uuid: "11.1.1", glob: "14.0.6", minimatch: "11.0.10" },
+};
+const pnpmFixes =
+  'overrides:\n  "babel-plugin-jsx-dom-expressions>parse5": 8.1.1\n  "jest-junit>uuid": 11.1.1\n  "test-exclude>glob": 14.0.6\n  "jest-runtime>glob": 14.0.6\n  "jest-config>glob": 14.0.6\n  "@jest/reporters>glob": 14.0.6\n  "test-exclude>minimatch": 11.0.10\n  "glob@14.0.6>minimatch": 11.0.10\n';
+
+function applyToolFixes(root, manifest, plan) {
+  const { manager, notes } = plan;
+  const manual =
+    "Check the Roku SDK dependency overrides in docs/upgrading.md at the workspace root and audit the installed lockfile.";
+  if (manager !== "npm" && manager !== "pnpm") {
+    notes.push(manual);
+    return;
+  }
+  const path = resolve(root, "pnpm-workspace.yaml");
+  const yaml = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (
+    manifest.workspaces ||
+    enclosingWorkspace(root) ||
+    /^(?:packages|overrides)\s*:/m.test(yaml) ||
+    manifest.overrides ||
+    manifest.pnpm?.overrides
+  ) {
+    notes.push(manual);
+    return;
+  }
+  for (let directory = dirname(resolve(root)); ; directory = dirname(directory)) {
+    const parent = resolve(directory, "package.json");
+    if (existsSync(parent)) {
+      notes.push(manual);
+      return;
+    }
+    if (dirname(directory) === directory) break;
+  }
+  if (manager === "npm") manifest.overrides = npmFixes;
+  else if (yaml.trim()) {
+    notes.push(manual);
+    return;
+  } else writeFileSync(path, pnpmFixes);
+  notes.push(
+    "Added scoped Roku tooling overrides. Review the changes before installing, then audit the lockfile.",
+  );
+}
+
 /** Applies a plan from {@link planRokuAddition}. */
 export function addRokuToProject(root = process.cwd(), options = {}) {
   const plan = planRokuAddition(root, options);
@@ -322,6 +368,7 @@ export function addRokuToProject(root = process.cwd(), options = {}) {
   const manifestPath = resolve(root, "package.json");
   const text = readFileSync(manifestPath, "utf8");
   const manifest = JSON.parse(text);
+  applyToolFixes(root, manifest, plan);
   const indent = /^[ \t]+/m.exec(text)?.[0] ?? "  ";
   for (const field of ["dependencies", "devDependencies", "scripts"])
     if (Object.keys(plan[field]).length) manifest[field] = { ...manifest[field], ...plan[field] };

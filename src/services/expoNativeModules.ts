@@ -29,8 +29,7 @@ import { NativeModule, SharedObject, UnavailabilityError } from "./expoModuleCla
  *   a recording, an authentication, a written file)
  *   rejects with an `ERR_UNAVAILABLE` error, never a made-up answer;
  * - a listener is accepted and never called;
- * - any other method that ends in `Async` resolves `undefined`, the others
- *   return `undefined`.
+ * - any other unimplemented action rejects or throws.
  *
  * The first call into a module says so once in development (Rule 1,
  * docs/failure-policy.md). Modules in `known` get exact answers; any other name
@@ -66,7 +65,9 @@ function fallbackMethod(module: string, property: string) {
     warnUnavailable(module, property);
     if (/Permissions?Async$/.test(property)) return Promise.resolve(denied());
     if (/^(?:is|has|supports)[A-Z]\w*Async$/.test(property)) return Promise.resolve(false);
-    return /Async$/.test(property) ? Promise.resolve(undefined) : undefined;
+    const error = new UnavailabilityError(module, property);
+    if (property.endsWith("Async")) return Promise.reject(error);
+    throw error;
   };
   return answer;
 }

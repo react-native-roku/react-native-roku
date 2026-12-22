@@ -393,6 +393,7 @@ test("channel policy compiles selected fallback codes into its production SDK pr
     "C04_RASTER_SIZE",
     "C05_LIST_VIEWABILITY_PAIRS",
     "C21_MMKV_ENCRYPTION",
+    "C03_NATIVE_COMPONENT",
   ];
   const { build } = await import("esbuild");
   const { runInNewContext } = await import("node:vm");

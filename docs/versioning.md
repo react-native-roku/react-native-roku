@@ -62,7 +62,7 @@ lines instead of minors.
   - `latest`: the newest stable version of the line the owner designates as
     recommended (normally the newest line that has device evidence).
   - `next`: the newest prerelease of any line.
-  - `rn-0.86`, `rn-0.88`: the newest version of each line, so an application can
+  - `rn-0.86`, `rn-0.88`: the newest stable version of each line, so an application can
     install `react-native-roku@rn-0.86` or `react-native-roku@rn-0.88`. npm
     requires a dist-tag that does not parse as a semver range.
   - Stable preparation selects the RN line tag. Pass `--latest` only when the owner designates it as recommended.
@@ -78,7 +78,7 @@ lines instead of minors.
    (`react-native` module version and the contracts' `reactNativeReference`),
    `@react-native/normalize-colors`, and the coordinated toolchain cohort the RN
    minor needs. Run the full check and the device lanes.
-4. Release `0.<new>.0-rc.1` under `next` and `rn-<new>`, collect device evidence
+4. Release `0.<new>.0-rc.1` under `next` only, collect device evidence
    with `pnpm release:device-evidence` on that archive, release `0.<new>.0` and move
    `latest` when the owner agrees.
 5. The previous line keeps getting patch releases for as long as the owner

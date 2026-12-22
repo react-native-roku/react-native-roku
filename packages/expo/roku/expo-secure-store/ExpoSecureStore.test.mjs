@@ -98,3 +98,20 @@ test("prints the library's Roku health number", () => {
     count,
   );
 });
+
+test("named services cannot read or mutate default records", async () => {
+  const api = createExpoSecureStore(platform());
+  await api.setValueWithKeyAsync("default", "session");
+  for (const opts of [
+    { keychainService: "A" },
+    { keychainService: "B" },
+    { accessGroup: "shared" },
+  ]) {
+    await assert.rejects(api.getValueWithKeyAsync("session", opts), { code: "ERR_UNAVAILABLE" });
+    await assert.rejects(api.setValueWithKeyAsync("changed", "session", opts), {
+      code: "ERR_UNAVAILABLE",
+    });
+    await assert.rejects(api.deleteValueWithKeyAsync("session", opts), { code: "ERR_UNAVAILABLE" });
+  }
+  assert.equal(await api.getValueWithKeyAsync("session"), "default");
+});

@@ -205,8 +205,11 @@ describe("expo-modules-core and expo on Roku", () => {
       canAskAgain: false,
       expires: "never",
     });
-    expect(await stub.doSomethingAsync()).toBeUndefined();
-    expect(stub.doSomething()).toBeUndefined();
+    await expect(stub.doSomethingAsync()).rejects.toMatchObject({ code: "ERR_UNAVAILABLE" });
+    await expect(stub.setItemAsync("key", "value")).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    expect(() => stub.doSomething()).toThrow();
     expect(stub.SOME_CONSTANT).toBeUndefined();
     expect(stub.then).toBeUndefined();
     expect(stub.addListener("x", () => {}).remove).toBeTypeOf("function");
@@ -793,16 +796,18 @@ it("refuses protection actions from an unavailable Expo module", async () => {
   }
 });
 
-it("lets a missing Expo auth module answer questions and finish cleanup", async () => {
+it("answers Expo status probes and refuses unavailable actions", async () => {
   const { root, core } = await load();
   try {
     const auth = core.requireNativeModule<Record<string, () => unknown>>("ExpoAuthFixture");
-    expect(auth.signIn()).toBeUndefined();
-    expect(auth.signOut()).toBeUndefined();
+    expect(() => auth.signIn()).toThrow();
+    expect(() => auth.signOut()).toThrow();
     await expect(auth.hasValidCredentialsAsync()).resolves.toBe(false);
     await expect(auth.isAuthenticatedAsync()).resolves.toBe(false);
-    await expect(auth.cancelAuthenticationAsync()).resolves.toBeUndefined();
-    expect(auth.removeCredentials()).toBeUndefined();
+    await expect(auth.cancelAuthenticationAsync()).rejects.toMatchObject({
+      code: "ERR_UNAVAILABLE",
+    });
+    expect(() => auth.removeCredentials()).toThrow();
     expect(() => auth.signMessage()).toThrow();
   } finally {
     root.unmount();

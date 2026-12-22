@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## [0.88.3] - 2026-12-21
+
+- Preserve unreadable MMKV records and reject changes until the right key is supplied.
+- Apply scoped SDK fixes in standalone npm and pnpm apps without existing policies.
+  Review the workspace override examples in docs/upgrading.md for other apps.
+- Approve library setup, manifest access and cross-package file changes with
+  trustedLibraries. Enable C03_NATIVE_COMPONENT to fail on missing native views.
+- Filter private Expo settings in static configuration. For react-native-config,
+  list public keys in dotenvImports in roku.config.json before upgrading.
+- Isolate installer credentials from builds. Reject unsupported SecureStore
+  namespaces before accessing default records. Keep default keys readable.
+- Throw on missing required native modules and unsupported native operations.
+  Use optional lookup to detect unavailable features.
+- Include notices in channel ZIPs and reserve line tags for stable releases.
+
 ## [0.88.2] - 2026-12-20
 
 - Authenticate with the developer installer before uploading the ZIP. This

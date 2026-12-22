@@ -478,7 +478,7 @@ it("opens legacy data synchronously and encrypts a value on its next write", asy
 });
 
 it.each(["wrong-fixture", undefined])(
-  "restarts encrypted storage on the first write with key %s",
+  "preserves encrypted storage on every mutation with key %s",
   async (encryptionKey) => {
     const registry = new Registry();
     const originalKey = "original-fixture";
@@ -508,25 +508,39 @@ it.each(["wrong-fixture", undefined])(
 
       const original = opened.mmkv.createMMKV({ encryptionKey: originalKey });
       expect(original.getString("secret")).toBe("fixture only");
-      registry.refuse.add("12:mmkv.default|replacement");
-      expect(() => storage.set("replacement", "fresh")).toThrow(/C21_STORAGE_WRITE/);
+      for (const change of [
+        () => storage.set("replacement", "fresh"),
+        () => storage.remove("counter"),
+        () => storage.clearAll(),
+        () => storage.decrypt(),
+        () => storage.recrypt("next"),
+        () =>
+          opened.mmkv
+            .createMMKV({ encryptionKey, recoveryStrategy: "discard-on-error" })
+            .set("secret", "new"),
+      ])
+        expect(change).toThrow(/C21_MMKV_ENCRYPTION/);
       expect(registry.buffered).toEqual(before);
-      registry.refuse.clear();
-
-      storage.set("replacement", "fresh");
-      expect(storage.getAllKeys()).toEqual(["replacement"]);
-      expect(original.getString("secret")).toBeUndefined();
-      expect(registry.buffered.size).toBe(1);
+      vi.stubGlobal("__RNR_STRICT_FALLBACK_CODES__", ["C21_MMKV_ENCRYPTION"]);
+      try {
+        expect(() => storage.getString("secret")).toThrow(/C21_MMKV_ENCRYPTION/);
+        expect(() => storage.length).toThrow(/C21_MMKV_ENCRYPTION/);
+        expect(() => storage.set("counter", 0)).toThrow(/C21_MMKV_ENCRYPTION/);
+      } finally {
+        vi.unstubAllGlobals();
+      }
       await settle();
     } finally {
       opened.root.unmount();
     }
     const restarted = await mount(registry, options);
     try {
-      const storage = restarted.mmkv.createMMKV({ encryptionKey });
-      expect(storage.getAllKeys()).toEqual(["replacement"]);
-      expect(storage.getString("replacement")).toBe("fresh");
-      expect(storage.isEncrypted).toBe(encryptionKey !== undefined);
+      const recovered = restarted.mmkv.createMMKV({ encryptionKey: originalKey });
+      expect(recovered.getString("secret")).toBe("fixture only");
+      expect(recovered.getNumber("counter")).toBe(3);
+      expect(registry.durable).toEqual(before);
+      expect(restarted.mmkv.deleteMMKV("mmkv.default")).toBe(true);
+      expect(recovered.length).toBe(0);
     } finally {
       restarted.root.unmount();
     }

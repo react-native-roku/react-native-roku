@@ -72,7 +72,18 @@ export function parseEnvFile(text) {
 export function envConfigSource(root, env = process.env) {
   const path = envConfigPath(root, env);
   const values = existsSync(path) ? parseEnvFile(readFileSync(path, "utf8")) : {};
-  const config = JSON.stringify(values, null, 2);
+  const names = appDotenvImports(root);
+  if (Object.keys(values).length && !names.length)
+    throw new RokuUserError(
+      "List public react-native-config keys in roku.config.json dotenvImports before bundling an env file.",
+    );
+  const config = JSON.stringify(
+    Object.fromEntries(
+      names.filter((name) => Object.hasOwn(values, name)).map((name) => [name, values[name]]),
+    ),
+    null,
+    2,
+  );
   return [
     `// Generated from ${existsSync(path) ? path.split(/[\\/]/).pop() : "no env file"} for react-native-config on Roku.`,
     `const Config = Object.freeze(${config});`,
