@@ -91,3 +91,30 @@ test("validate every selected plugin renderer peer before loading any plugin", (
     );
   }
 });
+
+test("companion build code needs both its own explicit selection and the exact trusted version", (t) => {
+  const root = app(t);
+  const dir = resolve(root, "node_modules/provider");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    resolve(dir, "package.json"),
+    JSON.stringify({
+      name: "provider",
+      version: "1.0.0",
+      "react-native-roku": {
+        libraries: { widget: { entry: "./index.ts" } },
+        buildPlugin: "./plugin.cjs",
+      },
+    }),
+  );
+  writeFileSync(resolve(dir, "plugin.cjs"), "exports.entry='widget'");
+  const buildPlugins = ["provider"];
+  const trustedLibraries = ["provider@1.0.0"];
+  assert.deepEqual(projectPlugins(root, { buildPlugins: [], trustedLibraries }).plugins, []);
+  assert.throws(() => projectPlugins(root, { buildPlugins }), /trustedLibraries/);
+  assert.throws(
+    () => projectPlugins(root, { buildPlugins, trustedLibraries: ["provider@1.1.0"] }),
+    /trustedLibraries/,
+  );
+  assert.equal(projectPlugins(root, { buildPlugins, trustedLibraries }).provider.entry, "widget");
+});

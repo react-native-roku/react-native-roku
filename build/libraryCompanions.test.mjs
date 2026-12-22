@@ -268,7 +268,7 @@ test("a section with none of the keys, or with an unknown key, stops the build a
   };
   assert.throws(
     failing({ libraries: { "lib-gradient": {} } }),
-    /"react-native-roku\.libraries\.lib-gradient" declares nothing\. Add at least one of "nativeModules", "nativeComponents", "setup", "files", "nativeFiles", "appManifest"\./,
+    /"react-native-roku\.libraries\.lib-gradient" declares nothing\. Add at least one of "nativeModules", "nativeComponents", "setup", "files", "nativeFiles", "appManifest", "entry", "subpaths"\./,
   );
   // The section is checked even when its library is not installed.
   assert.throws(
@@ -277,7 +277,7 @@ test("a section with none of the keys, or with an unknown key, stops the build a
   );
   assert.throws(
     failing({ libraries: { "lib-gradient": { nativeModule: { A: "./roku/Module.ts" } } } }),
-    /"react-native-roku\.libraries\.lib-gradient" has the unknown key "nativeModule"\. The keys are "nativeModules", "nativeComponents", "setup", "files", "nativeFiles", "appManifest"\. A package written for a newer react-native-roku may use keys this version does not know\./,
+    /"react-native-roku\.libraries\.lib-gradient" has the unknown key "nativeModule"\. The keys are "nativeModules", "nativeComponents", "setup", "files", "nativeFiles", "appManifest", "entry", "subpaths"\. A package written for a newer react-native-roku may use keys this version does not know\./,
   );
   assert.throws(
     failing({ for: "lib-gradient", nativeModules: { A: "./roku/Module.ts" }, setups: "./x.ts" }),
@@ -293,7 +293,7 @@ test("a section with none of the keys, or with an unknown key, stops the build a
   );
   assert.throws(
     failing({ for: "lib-gradient" }),
-    /"react-native-roku\.for" names lib-gradient, but the package declares no "nativeModules" or "nativeComponents" \(nor "setup", "files", "nativeFiles", "appManifest"\)\. Declare at least one of them\./,
+    /"react-native-roku\.for" names lib-gradient, but the package declares no "nativeModules" or "nativeComponents" \(nor "setup", "files", "nativeFiles", "appManifest", "entry", "subpaths"\)\. Declare at least one of them\./,
   );
   for (const bad of [[], {}, "lib", null])
     assert.throws(
@@ -1408,4 +1408,79 @@ test("nested setup, manifest reads and cross-package changes require explicit ap
     assert.equal(entry.setup, spec.setup ?? null);
     assert.deepEqual(entry.files, Object.entries(spec.files ?? {}));
   }
+});
+
+test("companion entries belong to the target and require provider approval", (t) => {
+  const spec = { entry: "./roku/Gradient.ts", subpaths: { "ui/icon": "./roku/Module.ts" } };
+  const files = {
+    ...gradientLibrary(),
+    ...companionPackage({ libraries: { "lib-gradient": spec } }),
+  };
+  const create = (extra = {}) => app(t, { ...files, ...extra }, installedGradient);
+  const root = create();
+  const result = read(root);
+  assert.equal(
+    result.entries.get("lib-gradient"),
+    resolve(root, "node_modules/companion-x/roku/Gradient.ts"),
+  );
+  assert.equal(
+    result.entries.get("lib-gradient/ui/icon"),
+    resolve(root, "node_modules/companion-x/roku/Module.ts"),
+  );
+  assert.equal(result.entries.has("companion-x"), false);
+  assert.equal(result.access[0].provider, "companion-x@0.1.0");
+  assert.equal(result.access[0].entry, spec.entry);
+  assert.deepEqual(result.access[0].subpaths, Object.entries(spec.subpaths));
+  assert.throws(
+    () =>
+      read(
+        create({ "roku.config.json": JSON.stringify({ trustedLibraries: ["companion-x@0.2.0"] }) }),
+      ),
+    /Unapproved Roku library access/,
+  );
+  assert.throws(
+    () =>
+      read(
+        create({
+          "node_modules/lib-gradient/package.json": JSON.stringify({
+            name: "lib-gradient",
+            "react-native-roku": { entry: "./build/index.js" },
+          }),
+        }),
+      ),
+    /Multiple providers for Roku import lib-gradient/,
+  );
+  const unused = app(t, companionPackage({ for: "lib-gradient", ...spec }), { "companion-x": "1" });
+  assert.equal(read(unused).entries.size, 0);
+});
+
+test("companion subpaths require approval and cannot escape the provider", (t) => {
+  const create = (subpaths, config = {}) =>
+    app(
+      t,
+      {
+        ...gradientLibrary(),
+        ...companionPackage({ for: "lib-gradient", subpaths }),
+        "roku.config.json": JSON.stringify(config),
+      },
+      installedGradient,
+    );
+  assert.throws(
+    () => read(create({ icon: "./roku/Module.ts" }, { trustedLibraries: [] })),
+    /Unapproved Roku library access/,
+  );
+  assert.throws(() => read(create({ "package.json": "./roku/Module.ts" })), /Invalid Roku subpath/);
+  assert.throws(
+    () => read(create({ icon: "./../lib-gradient/build/index.js" })),
+    /inside the package/,
+  );
+  const core = app(
+    t,
+    {
+      ...gradientLibrary("react-native"),
+      ...companionPackage({ for: "react-native", entry: "./roku/Module.ts" }),
+    },
+    { "companion-x": "1" },
+  );
+  assert.throws(() => read(core), /cannot replace react-native/);
 });

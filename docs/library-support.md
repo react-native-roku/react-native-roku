@@ -401,10 +401,9 @@ lists one section for each library under `libraries`, instead of `for`:
 `libraries` together stops the build. A library that declares Roku code for
 itself, with no `for` and no `libraries`, can also use these keys and can specify its own `entry`.
 
-A section has any of five keys, and at least one: `nativeModules` and
-`nativeComponents` as above, and the three below. A section with none of them,
-or with a key that is not one of these five (a typo, for example
-`nativeModule`), stops the build, and the message names the key.
+Each section needs at least one declaration. It may use `nativeModules`,
+`nativeComponents`, `setup`, `appManifest`, `files`, `nativeFiles`, `entry` and
+`subpaths`. Unknown keys stop the build.
 
 - A section applies only when its library is installed (found from the app's
   directory, as above). Then that library is supplied: its adapter is skipped
@@ -551,3 +550,32 @@ with one source folder per package. This command imports the coverage files.
 Use only sources you trust. The report lists the target version, counts for
 each category and the number of file replacements. Add `--json` for JSON.
 Missing records and device verification are separate from these counts.
+
+### Companion entry points and build hooks
+
+A trusted companion can supply an installed library's root import with
+`entry` and individual imports with `subpaths`. Both forms use files inside
+the companion. An absent target contributes nothing. Unlisted imports retain
+normal resolution. A second provider for an import stops the build. The
+renderer and React Native cannot be replaced this way.
+
+```json
+{
+  "react-native-roku": {
+    "libraries": {
+      "example-ui": {
+        "entry": "./roku/index.ts",
+        "subpaths": { "icons": "./roku/icons.ts" }
+      }
+    },
+    "buildPlugin": "./roku/project.mjs"
+  }
+}
+```
+
+Approve the exact companion version in `trustedLibraries`. The optional
+top-level build hook also requires naming the companion itself in
+`buildPlugins`. Selecting the target library never selects its companion's
+hook. Only enable a reviewed hook when its target is installed. These
+runtime entries leave the standard TypeScript declarations alone. Put
+Roku-specific type mappings in the Roku consumer configuration only.

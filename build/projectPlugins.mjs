@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { installedManifest, validateRendererPeer } from "./dependencyGraph.mjs";
-import { packageFile } from "./libraryNativeModules.mjs";
+import { packageFile, validateTrustedLibraries } from "./libraryNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { fixtureMode } from "./registry.mjs";
 
@@ -20,7 +20,7 @@ function names(value, key) {
 export function fixtureHooks() {
   return fixtureMode ? load("../legacy/bundlers.mjs") : undefined;
 }
-export function pluginFile(root, name) {
+export function pluginFile(root, name, trustedLibraries) {
   const manifest = installedManifest(root, name);
   if (!manifest)
     throw new RokuUserError(
@@ -33,12 +33,23 @@ export function pluginFile(root, name) {
     throw new RokuUserError(
       `Installed ${name} does not declare a Roku build plugin. Install a Roku-enabled ${name} release or configure a component entry.`,
     );
+  // A companion hook is selected by its own package name, never the target's.
+  if (spec.libraries !== undefined || spec.for !== undefined) {
+    validateTrustedLibraries(trustedLibraries);
+    const provider = name + "@" + pkg.version;
+    if (!pkg.version || !Array.isArray(trustedLibraries) || !trustedLibraries.includes(provider))
+      throw new RokuUserError(
+        "Review companion build plugin " + provider + " and add it to trustedLibraries.",
+      );
+  }
   return packageFile(manifest, "buildPlugin", spec.buildPlugin, dirname(manifest));
 }
 export function projectPlugins(root, value) {
   const file = resolve(root, "roku.config.json");
   value ??= existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  const files = names(value, "buildPlugins").map((name) => pluginFile(root, name));
+  const files = names(value, "buildPlugins").map((name) =>
+    pluginFile(root, name, value.trustedLibraries),
+  );
   if (files.length && process.env.ROKU_DEV_PASSWORD !== undefined)
     throw new RokuUserError("Run build plugins in a separate process without ROKU_DEV_PASSWORD.");
   const plugins = files.map((file) => load(file));

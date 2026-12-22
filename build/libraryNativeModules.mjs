@@ -106,6 +106,8 @@ const sectionKeys = [
   "files",
   "nativeFiles",
   "appManifest",
+  "entry",
+  "subpaths",
 ];
 const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -138,7 +140,7 @@ function readSections(path, field) {
       );
     checkKeys(
       field,
-      ["libraries"],
+      ["libraries", "buildPlugin"],
       '"react-native-roku"',
       'Put it inside a section of "libraries".',
     );
@@ -232,6 +234,19 @@ export function libraryRequest(plan, overrides, request, directory) {
   return { entry, supplied, fallback: !own && !supplied && usesAdapter(plan, request) };
 }
 
+export function validateTrustedLibraries(approved) {
+  if (
+    approved !== undefined &&
+    (!Array.isArray(approved) ||
+      approved.some(
+        (item) => typeof item !== "string" || !/^(@[\w.-]+\/)?[\w.-]+@[\w.+-]+$/.test(item),
+      ))
+  )
+    throw new RokuUserError(
+      "roku.config.json trustedLibraries must list exact package@version strings.",
+    );
+}
+
 export function usesAdapter(plan, request) {
   const name = packageNameOf(request);
   return name === "react-native" || plan.legacyAdapters || plan.keep?.has(name);
@@ -259,21 +274,19 @@ export function libraryNativeModules(root, additionalDependencies = []) {
   const approved = existsSync(config)
     ? JSON.parse(readFileSync(config, "utf8")).trustedLibraries
     : undefined;
-  if (
-    approved !== undefined &&
-    (!Array.isArray(approved) ||
-      approved.some(
-        (item) => typeof item !== "string" || !/^(@[\w.-]+\/)?[\w.-]+@[\w.+-]+$/.test(item),
-      ))
-  )
-    throw new RokuUserError(
-      "roku.config.json trustedLibraries must list exact package@version strings.",
-    );
+  validateTrustedLibraries(approved);
   const access = [];
   const kept = [];
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
   const entries = new Map();
+  function registerEntry(request, file) {
+    if (entries.has(request))
+      throw new RokuUserError(
+        "Multiple providers for Roku import " + request + ". Keep one entry per import.",
+      );
+    entries.set(request, file);
+  }
   const manifests = new Map();
   const roots = new Map();
   // Entry points, overlays and native names must all refer to one installation.
@@ -383,8 +396,15 @@ export function libraryNativeModules(root, additionalDependencies = []) {
           );
       }
       let contributes = false;
+      const targetName = library ?? name;
+      const replacesEntry =
+        library !== undefined && (spec.entry !== undefined || spec.subpaths !== undefined);
+      if (replacesEntry && ["react-native", "react-native-roku", name].includes(library))
+        throw new RokuUserError(
+          "A companion cannot replace " + library + ". Choose a separate library.",
+        );
       if (spec.entry !== undefined) {
-        entries.set(name, packageFile(path, at("entry"), spec.entry, directory));
+        registerEntry(targetName, packageFile(path, at("entry"), spec.entry, directory));
         contributes = true;
       }
       if (spec.subpaths !== undefined) {
@@ -396,7 +416,10 @@ export function libraryNativeModules(root, additionalDependencies = []) {
             key === "package.json"
           )
             throw new RokuUserError(`${path}: Invalid Roku subpath ${JSON.stringify(key)}.`);
-          entries.set(name + "/" + key, packageFile(path, at("subpaths"), target, directory));
+          registerEntry(
+            targetName + "/" + key,
+            packageFile(path, at("subpaths"), target, directory),
+          );
         }
         contributes = true;
       }
@@ -459,7 +482,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
         plainFiles.add(library ?? name);
       }
       if (spec.files !== undefined) {
-        const targetName = library ?? name;
         libraryRoot ??= directory;
         if (!isObject(spec.files))
           throw new RokuUserError(
@@ -501,7 +523,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
       const crossPackage =
         library !== undefined &&
         name !== library &&
-        (spec.files !== undefined || spec.nativeFiles === false);
+        (replacesEntry || spec.files !== undefined || spec.nativeFiles === false);
       if (
         spec.setup !== undefined ||
         spec.appManifest ||
@@ -512,6 +534,12 @@ export function libraryNativeModules(root, additionalDependencies = []) {
           provider: label,
           target: library ?? name,
           targetVersion: (serves ?? manifest).version ?? null,
+          ...(replacesEntry
+            ? {
+                entry: spec.entry ?? null,
+                subpaths: Object.entries(spec.subpaths ?? {}).sort(([a], [b]) => byText(a, b)),
+              }
+            : {}),
           setup: spec.setup ?? null,
           appManifest: spec.appManifest === true,
           nativeFiles: spec.nativeFiles !== false,
