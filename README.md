@@ -6,7 +6,7 @@ or the React Foundation. See [notices](NOTICE.md).
 Build a TV app in React and TypeScript. Render React Native components as Roku
 SceneGraph nodes, try a screen in the browser, then sideload a ZIP on your TV.
 
-**Experimental · Roku OS 16+** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
+**Experimental · Roku OS 16 or later · Sideload only** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
 allows development and sideloading. Streaming Store submission is unavailable during the beta.
 
 ## Library support
@@ -15,22 +15,19 @@ allows development and sideloading. Streaming Store submission is unavailable du
 Start with the original package. If an operation needs a device binding, a
 companion can provide it without changing the library or its release process.
 
-The 0.88.4-rc.0 prerelease moves third-party APIs into the libraries that implement
-them. The platform archive registers React Native and discovers Roku bindings
-from installed dependencies. See [migration](docs/library-support.md#ownership-and-migration)
-before upgrading a project that uses bundled adapters.
-
-This branch prepares 0.88.4-rc.1 with trusted companion entries and build hooks.
-The commands below still select the published 0.88.4-rc.0 preview. Stay on `react-native-roku@0.88.3`
-for bundled adapters until you have verified compatible providers.
-Test the migration in a separate app or branch and keep the previous lockfile.
+**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.1 (`next`), replace scoped
+ports with the original packages and add `@react-native-roku/adapters@0.1.0-rc.0`
+to the app's dependencies. Keep the scoped CSS Interop alias.
+See the [release notes](CHANGELOG.md) and [migration guide](docs/library-support.md#ownership-and-migration)
+before updating. Test on a branch and keep your previous lockfile.
+If you still need bundled adapters, stay on `react-native-roku@0.88.3`.
 
 ## Start a new Roku app
 
 Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 init my-roku-app
+npx --yes react-native-roku@0.88.4-rc.1 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -114,7 +111,7 @@ You need Node 24.18.1 or later and a Roku in
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 add
+npx --yes react-native-roku@0.88.4-rc.1 add
 npm install
 npm run roku:doctor
 npm run roku:build

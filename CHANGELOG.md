@@ -2,15 +2,32 @@
 
 ## Unreleased
 
-## [0.88.4-rc.1] - 2026-12-22
+## [0.88.4-rc.1] - 2026-12-23
 
-- Let an explicitly trusted companion provide an installed library's entry
-  points and subpaths. Build hooks also need selection in `buildPlugins`.
-  See [the library guide](docs/porting-a-library.md) for an example.
-- Add optional host operation checks for Zustand, AsyncStorage and Video.
-  A successful first draw alone cannot establish that an API works.
-- Packages pinned to renderer 0.88.4-rc.0 require a compatible release
-  before upgrading. Keep the existing renderer and lockfile together for rollback.
+**Moving from rc.0.** Replace scoped aliases and overrides with the original
+libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
+as `react-native-css-interop`. Its old renderer peer can trigger a warning.
+Expo Status Bar needs only the original package. Install the preview pair
+on the `next` channel as direct dependencies.
+
+```sh
+pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.1.0-rc.0
+```
+
+- Keep normal library imports. Import Roku-specific Video extensions from
+  `@react-native-roku/adapters/video`. Expo Router uses the Roku entry.
+  For file-based routing or Expo Font, select `@react-native-roku/adapters`
+  once in `buildPlugins`. Plugins run on the build machine.
+- Review your dependencies. Direct dependencies can now run setup, read the
+  app manifest and replace library files without a `trustedLibraries` entry.
+  For transitive providers that need these permissions, specify a name or range.
+- Binding level 1 is the default. Unsupported levels stop the build.
+  Renderer peer mismatches warn. For each native name, an app override wins,
+  followed by the library's own binding, then a companion's binding.
+- Review build warnings and the [library guide](docs/library-support.md).
+  Test the operations you use on a Roku running OS 16 or later. The beta SDK
+  allows sideloading only. To roll back, restore your previous dependencies,
+  renderer, configuration and lockfile together.
 
 ## [0.88.4-rc.0] - 2026-12-21
 
