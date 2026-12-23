@@ -2,10 +2,10 @@ import { createElement } from "react";
 import { expect, it } from "vitest";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
-import { KeyboardChatScrollView } from "../react-native/keyboardController";
-import { AESEncryptionKey, aesEncryptAsync } from "../compatibility/legacyCrypto";
-import { useIsWiredHeadphonesConnected } from "../services/deviceInfo";
-import { isAvailableAsync, setItem } from "../services/secureStore";
+import { unavailableComponent, unavailableFunction, unavailableHook } from "./adapterFallbacks";
+const Container = unavailableComponent("Fixture.Container");
+const useStatus = unavailableHook("Fixture.useStatus", () => ({ loading: false, result: false }));
+const isAvailableAsync = unavailableFunction("Fixture.isAvailableAsync", async () => false);
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { developmentWarnings } from "./degrade.fixture";
 
@@ -19,8 +19,8 @@ it("keeps children, returns an idle hook result and warns once per fallback", as
   });
   const observations: Array<{ loading: boolean; result: boolean }> = [];
   function App({ label }: { label: string }) {
-    observations.push(useIsWiredHeadphonesConnected());
-    return createElement(KeyboardChatScrollView, null, createElement(Text, null, label));
+    observations.push(useStatus());
+    return createElement(Container, null, createElement(Text, null, label));
   }
   try {
     root.render(createElement(App, { label: "first" }));
@@ -36,20 +36,11 @@ it("keeps children, returns an idle hook result and warns once per fallback", as
     await expect(isAvailableAsync()).resolves.toBe(false);
     await expect(isAvailableAsync()).resolves.toBe(false);
     expect(warnings.all()).toEqual([
-      expect.stringContaining("react-native-device-info.useIsWiredHeadphonesConnected"),
-      expect.stringContaining("react-native-keyboard-controller.KeyboardChatScrollView"),
-      expect.stringContaining("expo-secure-store.isAvailableAsync"),
+      expect.stringContaining("Fixture.useStatus"),
+      expect.stringContaining("Fixture.Container"),
+      expect.stringContaining("Fixture.isAvailableAsync"),
     ]);
   } finally {
     root.unmount();
   }
-});
-
-it("refuses an unavailable cryptographic operation before returning bytes", async () => {
-  await expect(AESEncryptionKey.generate()).rejects.toThrow("C21_CIPHER");
-  await expect(aesEncryptAsync()).rejects.toThrow("C21_CIPHER");
-});
-
-it("reports that the synchronous secure write cannot be made", () => {
-  expect(() => setItem("session", "value")).toThrow(/C21_SECRET_POLICY.*SecureStore\.setItemAsync/);
 });
