@@ -44,9 +44,6 @@ function app(t, files, dependencies = {}) {
     "package.json": JSON.stringify({ name: "app", private: true, dependencies }),
     ...files,
   };
-  const config = JSON.parse(all["roku.config.json"] ?? "{}");
-  config.trustedLibraries ??= ["companion-x@0.1.0", "companion-y@0.1.0"];
-  all["roku.config.json"] = JSON.stringify(config);
   for (const [path, contents] of Object.entries(all)) {
     const target = resolve(root, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -1398,10 +1395,20 @@ test("nested setup, manifest reads and cross-package changes require explicit ap
       { parent: "1" },
     );
     assert.throws(() => read(root), /Unapproved Roku library access.*companion-x@0.1.0/);
-    writeFileSync(
-      resolve(root, "roku.config.json"),
-      JSON.stringify({ trustedLibraries: ["companion-x@0.1.0"] }),
-    );
+    for (const rule of [
+      "companion-x",
+      "companion-x@0.1.0",
+      "companion-x@~0.1.0",
+      "companion-x@>=0.1.0 <1",
+    ]) {
+      writeFileSync(
+        resolve(root, "roku.config.json"),
+        JSON.stringify({ trustedLibraries: [rule] }),
+      );
+      assert.equal(read(root).access.length, 1);
+    }
+    const direct = app(t, { ...gradientLibrary(), ...companionPackage(spec) }, installedGradient);
+    assert.deepEqual(read(direct).access, read(root).access);
     const [entry] = read(root).access;
     assert.equal(entry.provider, "companion-x@0.1.0");
     assert.equal(entry.appManifest, !!spec.appManifest);
@@ -1410,7 +1417,7 @@ test("nested setup, manifest reads and cross-package changes require explicit ap
   }
 });
 
-test("companion entries belong to the target and require provider approval", (t) => {
+test("direct companion entries belong to the target without extra approval", (t) => {
   const spec = { entry: "./roku/Gradient.ts", subpaths: { "ui/icon": "./roku/Module.ts" } };
   const files = {
     ...gradientLibrary(),
@@ -1434,13 +1441,6 @@ test("companion entries belong to the target and require provider approval", (t)
   assert.throws(
     () =>
       read(
-        create({ "roku.config.json": JSON.stringify({ trustedLibraries: ["companion-x@0.2.0"] }) }),
-      ),
-    /Unapproved Roku library access/,
-  );
-  assert.throws(
-    () =>
-      read(
         create({
           "node_modules/lib-gradient/package.json": JSON.stringify({
             name: "lib-gradient",
@@ -1454,7 +1454,7 @@ test("companion entries belong to the target and require provider approval", (t)
   assert.equal(read(unused).entries.size, 0);
 });
 
-test("companion subpaths require approval and cannot escape the provider", (t) => {
+test("direct companion subpaths stay inside the provider", (t) => {
   const create = (subpaths, config = {}) =>
     app(
       t,
@@ -1465,10 +1465,15 @@ test("companion subpaths require approval and cannot escape the provider", (t) =
       },
       installedGradient,
     );
-  assert.throws(
-    () => read(create({ icon: "./roku/Module.ts" }, { trustedLibraries: [] })),
-    /Unapproved Roku library access/,
+  assert.equal(
+    read(create({ icon: "./roku/Module.ts" }, { trustedLibraries: [] })).entries.size,
+    1,
   );
+  for (const rule of ["companion-x@", "companion-x@ || 1", "companion-x@invalid", true])
+    assert.throws(
+      () => read(create({ icon: "./roku/Module.ts" }, { trustedLibraries: [rule] })),
+      /package@range/,
+    );
   assert.throws(() => read(create({ "package.json": "./roku/Module.ts" })), /Invalid Roku subpath/);
   assert.throws(
     () => read(create({ icon: "./../lib-gradient/build/index.js" })),
