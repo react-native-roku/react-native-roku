@@ -26,7 +26,19 @@ test("lists observed operations from a packed companion and a library's own bind
       name: "companion-family",
       version: "0.2.0",
       peerDependencies: { "@scope/lib-one": "~1.0.0", "lib-b": "~2.1.0" },
-      "react-native-roku": { binding: 1, libraries: { "@scope/lib-one": {}, "lib-b": {} } },
+      "react-native-roku": {
+        binding: 1,
+        libraries: { "@scope/lib-one": {}, "lib-b": { files: { "src/search": "./search.ts" } } },
+      },
+    },
+    "family/roku-inventory.json": {
+      "@scope/lib-one": { class: "binding", lines: 32, tested: "1.0.0", privateImports: [] },
+      "lib-b": {
+        class: "replacement",
+        lines: 9,
+        tested: "2.1.1",
+        privateImports: ["lib-b/src/api"],
+      },
     },
     "family/roku-support.json": {
       "@scope/lib-one": {
@@ -61,6 +73,10 @@ test("lists observed operations from a packed companion and a library's own bind
   const table = formatHealth(rows);
   assert.equal(rows[0].cost, "Stick +1 MiB | Ultra +2 MiB");
   assert.match(table, /Measured cost/);
+  assert.ok(table.includes("| @scope/lib-one | binding | 32 | 1.0.0 |"));
+  assert.ok(table.includes("| lib-b | replacement | 9 | 2.1.1 |"));
+  assert.ok(table.includes("lib-b/src/api"));
+  assert.equal(rows[3].class, "binding");
   assert.match(table, /Stick \+1 MiB &#124; Ultra \+2 MiB/);
   assert.match(table, /4850X \(Roku OS 16\.0\.4\), 3840R/);
   assert.match(table, /ERR_UNAVAILABLE &#124; pick/);
