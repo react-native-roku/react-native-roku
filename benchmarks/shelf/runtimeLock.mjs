@@ -35,6 +35,10 @@ export function pinRuntimeArchive(lock, archivePath) {
     if (!snapshot?.includes("\n      " + (key.startsWith("@") ? "'" + key + "'" : key) + ": "))
       throw Error("Refresh " + fixture + " for renderer dependency " + key);
   }
+  // Older releases still need this dependency. Keep its frozen resolution
+  // available without installing the removed adapter's dependency on 0.88.4.
+  if (snapshot && !Object.hasOwn(dependencies, "@noble/ciphers"))
+    lock = lock.replace(snapshot, snapshot.replace("\n      '@noble/ciphers': 1.3.0", ""));
   const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
   return lock.replace(entry, (_, head, tail) => `${head}${integrity}${tail}${version}`);
 }
