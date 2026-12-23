@@ -1,7 +1,7 @@
 import { warnOnce } from "../host/degrade";
 
 /** JS turn scheduling only; these callbacks never acknowledge native presentation. */
-const normalizedDisposers = new WeakSet<Function>();
+const normalizedTimers = new WeakSet<Function>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
 let intervalSequence = 0;
 
@@ -68,6 +68,14 @@ function invokeFallbackTimerCallback(callback: () => void, code: string, name: s
 
 export function installNativeAnimationFrames(): void {
   installPerformanceClock();
+  const nativeTimeout = globalThis.setTimeout;
+  if (typeof nativeTimeout === "function" && !normalizedTimers.has(nativeTimeout)) {
+    // The SDK binding requires a delay argument even for a next-turn callback.
+    const schedule = (callback: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) =>
+      nativeTimeout(callback, delay, ...args);
+    normalizedTimers.add(schedule);
+    globalThis.setTimeout = schedule as typeof setTimeout;
+  }
   if (typeof Promise.allSettled !== "function")
     Object.defineProperty(Promise, "allSettled", {
       configurable: true,
@@ -159,13 +167,13 @@ export function installNativeAnimationFrames(): void {
   }
   for (const name of ["clearTimeout", "clearInterval"] as const) {
     const native = globalThis[name];
-    if (typeof native !== "function" || normalizedDisposers.has(native)) continue;
+    if (typeof native !== "function" || normalizedTimers.has(native)) continue;
     // Browser/RN callers routinely clear an optional timer. Bare Hermes and
     // firmware bindings accept a numeric handle and may throw for undefined.
     const dispose = (handle: Parameters<typeof clearTimeout>[0]) => {
       if (!retireFallbackInterval(handle) && handle != null) native(handle);
     };
-    normalizedDisposers.add(dispose);
+    normalizedTimers.add(dispose);
     globalThis[name] = dispose as typeof native;
   }
   if (typeof globalThis.requestAnimationFrame !== "function") {

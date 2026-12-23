@@ -180,3 +180,36 @@ it("retires a fallback interval when the timer rejects rearming and keeps future
   expect(tick).toHaveBeenCalledTimes(2);
   expect(pending).toEqual([]);
 });
+
+it("passes a numeric zero for omitted timeout delays on strict native hosts", () => {
+  const schedule = vi.fn(
+    (callback: (...args: unknown[]) => void, delay: number, ...args: unknown[]) => {
+      if (typeof delay !== "number") throw new TypeError("Numeric delay expected");
+      return pending.push(() => callback(...args));
+    },
+  );
+  const pending: (() => void)[] = [];
+  const cancel = vi.fn();
+  vi.stubGlobal("setTimeout", schedule);
+  vi.stubGlobal("clearTimeout", cancel);
+  installNativeAnimationFrames();
+  const installed = globalThis.setTimeout;
+  installNativeAnimationFrames();
+  expect(globalThis.setTimeout).toBe(installed);
+  const callback = vi.fn();
+  const payload = { value: 3 };
+  const handle = setTimeout(callback);
+  expect(handle).toBe(1);
+  clearTimeout(handle);
+  expect(cancel).toHaveBeenCalledWith(1);
+  setTimeout(callback, undefined, payload, undefined, "last");
+  setTimeout(callback, 25, 42);
+  expect(schedule.mock.calls).toEqual([
+    [callback, 0],
+    [callback, 0, payload, undefined, "last"],
+    [callback, 25, 42],
+  ]);
+  expect(callback).not.toHaveBeenCalled();
+  pending[1]!();
+  expect(callback).toHaveBeenCalledWith(payload, undefined, "last");
+});
