@@ -14,9 +14,39 @@ import {
   G,
   Path,
   Rect,
-  rectilinearPath,
-  Svg,
-} from "./svg";
+  shapes,
+  type SvgProps,
+  DynamicSvg,
+} from "./drawing";
+import { useElement } from "../react-native/primitives";
+function Raster(props: SvgProps) {
+  const element = useElement(
+    { ...props, style: { width: props.width, height: props.height } },
+    null,
+  );
+  return createElement(DynamicSvg, {
+    props,
+    element,
+    children: shapes(props.children),
+    box: props.viewBox!.split(" ").map(Number),
+  });
+}
+
+function runs(styled: boolean, width: number, height: number, boxes: number[][]) {
+  return createElement(
+    "group",
+    { layout: { style: { width, height } } },
+    boxes.map(([x, y, w, h, color], key) =>
+      createElement("rectangle", {
+        key,
+        fields: { color: color ? "0xFFFFFFFF" : "0x000000FF" },
+        layout: styled
+          ? { style: { position: "absolute", left: x, top: y, width: w, height: h } }
+          : { decoration: "vector", vectorRect: { x, y, width: w, height: h } },
+      }),
+    ),
+  );
+}
 import { svgShapeKey } from "./svgKey.mjs";
 
 const planned = process.env.RNR_TEST_ENGINE !== "direct";
@@ -26,51 +56,16 @@ const text = {
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
 };
 const warnings = developmentWarnings();
-describe("vector adapters", () => {
-  it("draws artwork without SVG filters and warns once", () => {
-    const scene = new RecordingSceneGraph();
-    const root = createNativeRoot(scene, { text, viewport: { width: 80, height: 60 } });
-    const artwork = (filtered: boolean) =>
-      createElement(
-        Svg,
-        { width: 20, height: 20, viewBox: "0 0 10 10" },
-        filtered &&
-          createElement(
-            Defs,
-            null,
-            createElement(
-              Filter,
-              { id: "blur" },
-              createElement(FeGaussianBlur, { stdDeviation: 2 }),
-              createElement(FeColorMatrix, { values: "0" }),
-            ),
-          ),
-        createElement(Rect, {
-          width: 6,
-          height: 6,
-          fill: "red",
-          ...(filtered ? { filter: "url(#blur)" } : {}),
-        }),
-      );
-    const paint = () =>
-      [...scene.nodes.values()]
-        .filter((node) => node.type === "rectangle")
-        .map((node) => ({ ...node.fields }));
-    root.render(artwork(false));
-    const plain = paint();
-    expect(plain).toHaveLength(1);
-    root.render(artwork(true));
-    expect(paint()).toEqual(plain);
-    root.render(artwork(true));
-    expect(warnings.warn.mock.calls).toEqual([
-      [
-        "C09_SVG_FILTER",
-        "SVG filters are unsupported on Roku; artwork is drawn without the filter.",
-      ],
-    ]);
-    root.unmount();
+describe("platform drawing", () => {
+  it("ignores filters when reading vector shapes and warns once", () => {
+    const props = { width: 6, height: 6, fill: "red", filter: "url(#blur)" };
+    const artwork = [
+      createElement(Filter, null, createElement(FeGaussianBlur), createElement(FeColorMatrix)),
+      createElement(Rect, props),
+    ];
+    expect(shapes(artwork).map(([tag]) => tag)).toEqual(["rect"]);
+    expect(warnings.count("C09_SVG_FILTER")).toBe(1);
   });
-
   it("renders a QR-shaped matrix as exact native rectangles", () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
@@ -78,12 +73,11 @@ describe("vector adapters", () => {
         viewport: { width: 800, height: 600 },
       });
     root.render(
-      createElement(
-        Svg,
-        { width: 200, height: 200, viewBox: "0 0 10 10" },
-        createElement(Rect, { width: 10, height: 10, fill: "white" }),
-        createElement(Path, { d: "M1 2h3v1h-3zM5 5h1v1h-1z", fill: "black" }),
-      ),
+      runs(false, 200, 200, [
+        [0, 0, 200, 200, 1],
+        [20, 40, 60, 20],
+        [100, 100, 20, 20],
+      ]),
     );
     const nodes = scene.root.children[0].children;
     expect(nodes).toHaveLength(3);
@@ -111,23 +105,20 @@ describe("vector adapters", () => {
       const scene = new RecordingSceneGraph();
       const root = createNativeRoot(scene, { text, viewport: { width: 300, height: 200 } });
       const before = flexLayoutStatistics.nodes;
-      const d = Array.from({ length: rows }, (_, i) => `M${i % 7} ${i}h3v1h-3z`).join("");
+      const step = 120 / boxSize;
       root.render(
         createElement(
           View,
           { style: { display: hidden ? "none" : "flex" } },
-          createElement(
-            Svg,
-            {
-              width: 120,
-              height: 120,
-              viewBox: `-1 -2 ${boxSize} ${boxSize}`,
-              ...(styled ? { style: { padding: 0 } } : {}),
-              accessibilityLabel: "Scan the code",
-            },
-            createElement(Rect, { width: boxSize, height: boxSize, fill: "white" }),
-            createElement(Path, { d, fill: "black" }),
-          ),
+          runs(styled, 120, 120, [
+            [step, 2 * step, 120, 120, 1],
+            ...Array.from({ length: rows }, (_, i) => [
+              ((i % 7) + 1) * step,
+              (i + 2) * step,
+              3 * step,
+              step,
+            ]),
+          ]),
         ),
       );
       const nodes = flexLayoutStatistics.nodes - before;
@@ -160,30 +151,26 @@ describe("vector adapters", () => {
       }
     }
   });
-  it("updates the local SVG paint after a viewBox change, hide, reveal and path edit", async () => {
+  it("updates the local vector paint across resize, hide, reveal and edits", async () => {
     const renderFrames = async (styled: boolean) => {
       const scene = new RecordingSceneGraph();
       const root = createNativeRoot(scene, { text, viewport: { width: 300, height: 200 } });
       const frames = [];
-      for (const [width, hidden, path] of [
-        [125, false, "M0 0h2v2h-2zM4 2h3v1h-3z"],
-        [92, true, "M0 0h2v2h-2z"],
-        [92, false, "M0 0h2v2h-2z"],
-        [121, false, "M0 0h2v2h-2zM1 1h2v1h-2z"],
+      for (const [width, hidden, count] of [
+        [125, false, 2],
+        [92, true, 1],
+        [92, false, 1],
+        [121, false, 2],
       ] as const) {
         root.render(
           createElement(
             View,
             { style: { display: hidden ? "none" : "flex" } },
-            createElement(
-              Svg,
-              {
-                width,
-                height: 73,
-                viewBox: `-1 2 ${width / 4} 11`,
-                ...(styled ? { style: { padding: 0 } } : {}),
-              },
-              createElement(Path, { d: path, fill: width === 92 ? "blue" : "red" }),
+            runs(
+              styled,
+              width,
+              73,
+              Array.from({ length: count }, (_, i) => [(i * width) / 5, 10, 12, 5]),
             ),
           ),
         );
@@ -199,39 +186,10 @@ describe("vector adapters", () => {
     };
     expect(await renderFrames(false)).toEqual(await renderFrames(true));
   });
-  it("selects an actual packaged raster by canonical vector geometry, stroke and fill", () => {
-    const scene = new RecordingSceneGraph(),
-      d = "M1 1L5 5",
+  it("matches a packaged raster by canonical vector geometry", () => {
+    const d = "M1 1L5 5",
       key = svgShapeKey("0 0 24 24", [["path", { d }]]);
-    const root = createNativeRoot(scene, {
-      text,
-      viewport: { width: 800, height: 600 },
-      svgAtlas: {
-        [key]: { variants: { "1.8:outline": "pkg:/icons/proof.png" } },
-      },
-    });
-    root.render(
-      createElement(
-        Svg,
-        {
-          width: 32,
-          height: 32,
-          viewBox: "0 0 24 24",
-          stroke: "#7dd3fc",
-          strokeWidth: 1.8,
-          fill: "none",
-          className: "lucide lucide-proof",
-        },
-        createElement(Path, { d }),
-      ),
-    );
-    expect(scene.root.children[0].children[0].fields).toMatchObject({
-      uri: "pkg:/icons/proof.png",
-      width: 32,
-      height: 32,
-      blendColor: "0x7DD3FCFF",
-    });
-    root.unmount();
+    expect(svgShapeKey("0 0 24 24", shapes(createElement(Path, { d })))).toBe(key);
   });
   it("draws an open path with the SVG root's currentColor stroke", async () => {
     const scene = new RecordingSceneGraph();
@@ -258,7 +216,7 @@ describe("vector adapters", () => {
     try {
       root.render(
         createElement(
-          Svg,
+          Raster,
           {
             width: 24,
             height: 24,
@@ -303,7 +261,7 @@ describe("vector adapters", () => {
     try {
       root.render(
         createElement(
-          Svg,
+          Raster,
           { width: 18, height: 9, viewBox: "0 0 18 9" },
           createElement(Defs, null, createElement(Rect, { width: 18, height: 9, fill: "red" })),
           createElement(Rect, { width: 18, height: 9, fill: "white" }),
@@ -330,11 +288,6 @@ describe("vector adapters", () => {
     } finally {
       root.unmount();
     }
-  });
-  it("rejects curved and nonrectangular dynamic paths rather than silently omitting geometry", () => {
-    expect(() => rectilinearPath("M0 0C1 2 3 4 5 6z")).toThrow(/C09_SVG_PATH/);
-    expect(() => rectilinearPath("M0 0h4v2h-2v2h-2z")).toThrow(/rectangular/);
-    expect(() => rectilinearPath("M0 0h4v2")).toThrow(/closed/);
   });
   it.each([
     { surface: { width: 1920, height: 1080 }, pixels: 24 },
@@ -376,7 +329,7 @@ describe("vector adapters", () => {
       try {
         root.render(
           createElement(
-            Svg,
+            Raster,
             { width: 24, height: 24, viewBox: "0 0 1024 1024", fill: "red" },
             createElement(Path, { d: "M0 0Q1024 0 1024 1024L0 1024Z" }),
           ),

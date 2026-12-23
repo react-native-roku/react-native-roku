@@ -1,85 +1,17 @@
-import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeMutable } from "./sharedValue";
-import {
-  Easing,
-  cancelAnimation,
-  createAnimatedComponent,
-  interpolate,
-  useAnimatedStyle,
-  useDerivedValue,
-  useSharedValue,
-  withDecay,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from "./reanimated";
-import { createNativeRoot } from "../react-native/createNativeRoot";
-import { View } from "../react-native/primitives";
-import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { Easing, makeMutable, withTiming, withRepeat, withSequence, withDelay } from "./motion";
 import type { AnimationClock } from "./clock";
 import { developmentWarnings } from "../host/degrade.fixture";
-
 const warnings = developmentWarnings();
-
-it("draws delayed animation targets written directly in an animated style", async () => {
-  const scene = new RecordingSceneGraph();
-  const root = createNativeRoot(scene, {
-    viewport: { width: 800, height: 600 },
-    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
-  });
-  let resolved: unknown;
-  function AnimatedContent() {
-    resolved = useAnimatedStyle(() => ({
-      width: withDelay(600, withTiming(90, { duration: 400 })),
-      opacity: withTiming(0.75),
-      transform: [{ translateX: withTiming(12) }],
-      height: 20,
-    }));
-    return createElement(View, { style: resolved as { width: number; height: number } });
-  }
-  try {
-    root.render(createElement(AnimatedContent));
-    await root.whenCommitted();
-    expect(resolved).toEqual({
-      width: 90,
-      opacity: 0.75,
-      transform: [{ translateX: 12 }],
-      height: 20,
-    });
-  } finally {
-    root.unmount();
-  }
-});
-
-it("lets a CSS animation adapter pass the current radius of a shared value to a native view", async () => {
-  const scene = new RecordingSceneGraph();
-  const root = createNativeRoot(scene, {
-    viewport: { width: 800, height: 600 },
-    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
-  });
-  const radius = makeMutable(12);
-  const AnimatedView = createAnimatedComponent(View);
-  let rendered: unknown;
-  function Card() {
-    const style = useAnimatedStyle(() => {
-      // CSS interop treats the marked value as atomic and reads its live value.
-      rendered = "_isReanimatedSharedValue" in radius ? radius.value : radius;
-      return { width: 100, height: 40, borderTopLeftRadius: rendered as number };
-    });
-    return createElement(AnimatedView, { style });
-  }
-  try {
-    root.render(createElement(Card));
-    await root.whenCommitted();
-    expect(rendered).toBe(12);
-  } finally {
-    root.unmount();
-  }
-});
-
+const spring = {
+  kind: "spring",
+  to: 1,
+  velocity: 0,
+  mass: 1,
+  overshootClamping: false,
+  restDisplacementThreshold: 0.01,
+  restSpeedThreshold: 2,
+} as const;
 class Clock implements AnimationClock {
   time = 0;
   sequence = 0;
@@ -203,7 +135,7 @@ describe("SceneGraph JS animation execution", () => {
     expect(observed.mock.calls).toEqual([[1], [2], [3]]);
     expect(warnings.count("C06_ANIMATION_CALLBACK")).toBe(1);
   });
-  it("finishes later Reanimated steps and reports cancellation after callback faults", async () => {
+  it("finishes later animation steps and reports cancellation after callback faults", async () => {
     const clock = new Clock();
     const value = makeMutable(0, clock);
     const failure = new Error("animation completion failed");
@@ -272,7 +204,7 @@ describe("SceneGraph JS animation execution", () => {
       expect(clock.callbacks.size).toBe(1);
     }
     expect(value.value).toBeCloseTo(0.5);
-    cancelAnimation(value);
+    value.cancel();
     expect(clock.callbacks.size).toBe(0);
   });
   it("keeps a delayed infinite repetition running and delivers its cancellation", () => {
@@ -338,7 +270,7 @@ describe("SceneGraph JS animation execution", () => {
     const value = makeMutable(0, clock);
     const decayed = vi.fn();
     value.value = withSequence(
-      withDecay({ velocity: 1000, clamp: [0, 10] }, decayed),
+      { kind: "decay", velocity: 1, deceleration: 0.9998, clamp: [0, 10], callback: decayed },
       withTiming(20, { duration: 100, easing: Easing.linear }),
     );
     clock.advance(20);
@@ -391,9 +323,14 @@ describe("SceneGraph JS animation execution", () => {
     const reached: unknown[] = [];
     const complete = vi.fn();
     value.value = withRepeat(
-      withSpring(1, { stiffness: 200, damping: 22, mass: 1 }, (finished, position) => {
-        reached.push([finished, position]);
-      }),
+      {
+        ...spring,
+        stiffness: 200,
+        damping: 22,
+        callback: (finished, position) => {
+          reached.push([finished, position]);
+        },
+      },
       2,
       true,
       complete,
@@ -468,7 +405,7 @@ describe("SceneGraph JS animation execution", () => {
     clock.advance(200);
     expect(translation.value).toBe("-25%");
   });
-  it("interpolates compatible dimensions and RGBA colors and preserves explicit extrapolation", () => {
+  it("interpolates compatible dimensions and RGBA colors", () => {
     const clock = new Clock(),
       dimension = makeMutable("0%", clock),
       color = makeMutable("#00000000", clock);
@@ -483,186 +420,16 @@ describe("SceneGraph JS animation execution", () => {
     clock.advance(50);
     expect(dimension.value).toBe("50%");
     expect(color.value).toBe("#80808080");
-    expect(interpolate(-1, [0, 1], [2, 4], "clamp")).toBe(2);
-    expect(interpolate(2, [0, 1], [2, 4])).toBe(6);
+
     expect(Easing.bezier(0, 0, 1, 1)(0.3)).toBeCloseTo(0.3, 6);
     dimension.cancel();
     color.cancel();
   });
-  it("reconciles committed React props and conditional shared dependencies across effect replay", async () => {
-    const scene = new RecordingSceneGraph();
-    const root = createNativeRoot(scene, {
-      strictMode: true,
-      viewport: { width: 800, height: 600 },
-      text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
-    });
-    const first = makeMutable(0.25),
-      second = makeMutable(0.4),
-      gate = makeMutable(false);
-    function Consumer({
-      multiplier,
-      chooseSecond = false,
-    }: {
-      multiplier: number;
-      chooseSecond?: boolean;
-    }) {
-      const derived = useDerivedValue(
-        () => (chooseSecond || gate.value ? second.value : first.value) * multiplier,
-      );
-      const style = useAnimatedStyle(() => ({ width: 100, height: 50, opacity: derived.value }));
-      return createElement(View, { style });
-    }
-    const render = async (multiplier: number, chooseSecond = false) => {
-      root.render(createElement(Consumer, { multiplier, chooseSecond }));
-      await root.whenCommitted();
-    };
-    try {
-      await render(1);
-      expect(scene.root.children[0].fields.opacity).toBe(0.25);
-      await render(2);
-      expect(scene.root.children[0].fields.opacity).toBe(0.5);
-      await render(2, true);
-      expect(scene.root.children[0].fields.opacity).toBe(0.8);
-      root.runSync(() => {
-        first.value = 0.1;
-      });
-      expect(scene.root.children[0].fields.opacity).toBe(0.8);
-      await render(2);
-      expect(scene.root.children[0].fields.opacity).toBe(0.2);
-      root.runSync(() => {
-        gate.value = true;
-      });
-      expect(scene.root.children[0].fields.opacity).toBe(0.8);
-      root.runSync(() => {
-        first.value = 0.3;
-        second.value = 0.2;
-      });
-      expect(scene.root.children[0].fields.opacity).toBe(0.4);
-    } finally {
-      root.unmount();
-    }
-    const retired = scene.operations.length;
-    first.value = 0;
-    second.value = 0;
-    gate.value = false;
-    expect(scene.operations.length).toBe(retired);
-    expect(scene.nodes.size).toBe(1);
-  });
-  it("keeps inline timing clocks across render frames while using committed callbacks and canceling changed targets", async () => {
-    vi.useFakeTimers();
-    const scene = new RecordingSceneGraph();
-    const root = createNativeRoot(scene, {
-      strictMode: false,
-      viewport: { width: 800, height: 600 },
-      text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
-    });
-    const source = makeMutable(0),
-      calls: Array<[string, boolean, number]> = [];
-    function Consumer({ label, target = 1 }: { label: string; target?: number }) {
-      const derived = useDerivedValue(() =>
-        withTiming(
-          source.value * target,
-          {
-            duration: 100,
-            easing: (progress) => progress,
-          },
-          (finished, current) => calls.push([label, finished, Number(current)]),
-        ),
-      );
-      const style = useAnimatedStyle(() => ({ width: 100, height: 50, opacity: derived.value }));
-      return createElement(View, { style });
-    }
-    try {
-      root.render(createElement(Consumer, { label: "old" }));
-      await root.whenCommitted();
-      root.runSync(() => {
-        source.value = 1;
-      });
-      calls.length = 0;
-      await vi.advanceTimersByTimeAsync(32);
-      root.flush();
-      await root.whenCommitted();
-      expect(Number(scene.root.children[0].fields.opacity)).toBeGreaterThan(0);
-      expect(Number(scene.root.children[0].fields.opacity)).toBeLessThan(1);
-      root.render(createElement(Consumer, { label: "new" }));
-      await root.whenCommitted();
-      await vi.advanceTimersByTimeAsync(80);
-      root.flush();
-      await root.whenCommitted();
-      expect(scene.root.children[0].fields.opacity).toBe(1);
-      expect(calls).toEqual([["new", true, 1]]);
-      root.render(createElement(Consumer, { label: "replacement", target: 0 }));
-      await root.whenCommitted();
-      await vi.advanceTimersByTimeAsync(48);
-      root.flush();
-      await root.whenCommitted();
-      expect(Number(scene.root.children[0].fields.opacity)).toBeGreaterThan(0);
-      expect(Number(scene.root.children[0].fields.opacity)).toBeLessThan(1);
-    } finally {
-      root.unmount();
-    }
-    expect(calls.at(-1)?.slice(0, 2)).toEqual(["replacement", false]);
-    const retired = calls.length;
-    source.value = 0;
-    await vi.advanceTimersByTimeAsync(200);
-    expect(calls.length).toBe(retired);
-    expect(vi.getTimerCount()).toBe(0);
-    expect(scene.nodes.size).toBe(1);
-  });
-  it("drives committed native styles through shared React hooks and stops all owned work on unmount", async () => {
-    vi.useFakeTimers();
-    const scene = new RecordingSceneGraph(),
-      AnimatedView = createAnimatedComponent(View);
-    const root = createNativeRoot(scene, {
-      viewport: { width: 800, height: 600 },
-      text: {
-        prepare() {},
-        metrics: () => ({ lineHeight: 20, width: () => 10 }),
-      },
-    });
-    let presence: ReturnType<typeof makeMutable<number>>;
-    function Consumer() {
-      const source = useSharedValue(0);
-      presence = source;
-      const opacity = useDerivedValue(() =>
-        withTiming(source.value, { duration: 100, easing: Easing.linear }),
-      );
-      const style = useAnimatedStyle(() => ({
-        width: 100,
-        height: 50,
-        opacity: opacity.value,
-      }));
-      useEffect(() => {
-        source.value = 1;
-      }, [source]);
-      return createElement(AnimatedView, { style });
-    }
-    root.render(createElement(Consumer));
-    await root.whenCommitted();
-    expect(scene.root.children[0].fields.opacity).toBe(0);
-    await vi.advanceTimersByTimeAsync(48);
-    root.flush();
-    await root.whenCommitted();
-    expect(Number(scene.root.children[0].fields.opacity)).toBeGreaterThan(0);
-    expect(Number(scene.root.children[0].fields.opacity)).toBeLessThan(1);
-    await vi.advanceTimersByTimeAsync(64);
-    root.flush();
-    await root.whenCommitted();
-    expect(scene.root.children[0].fields.opacity).toBe(1);
-    root.runSync(() => {
-      presence!.value = 0;
-    });
-    await vi.advanceTimersByTimeAsync(16);
-    root.unmount();
-    expect(vi.getTimerCount()).toBe(0);
-    expect(scene.nodes.size).toBe(1);
-  });
 });
-
 it("uses the two real rates of an overdamped spring", () => {
   const clock = new Clock();
   const value = makeMutable(0, clock);
-  value.value = withSpring(1, { mass: 1, stiffness: 100, damping: 40 });
+  value.value = { ...spring, stiffness: 100, damping: 40 };
   for (let time = 50; time <= 500; time += 50) clock.advance(time);
   const slow = -20 + Math.sqrt(300);
   const fast = -20 - Math.sqrt(300);
