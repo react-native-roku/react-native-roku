@@ -70,6 +70,11 @@ for (const file of tracked) {
   visit(ast);
 }
 const registry = JSON.parse(readFileSync(resolve(root, "compatibility/registry.json")));
+assert.deepEqual(
+  Object.keys(registry.modules),
+  ["react-native"],
+  "Keep third-party entries out of the renderer. Test the original package first.",
+);
 const coverage = Object.entries(registry.modules).flatMap(([name, module]) =>
   Object.entries(module.exports).map(([api, details]) => {
     const contracts = details.contracts ?? module.contracts;

@@ -2,9 +2,10 @@
 
 **Start without asking the library author to change anything.** Try one operation through the
 ordinary import. If it works, keep a test in your app. If a native call is
-missing, the Roku integration maintainer can [supply a companion](#option-b-create-a-companion-package)
-and own device tests, version checks and releases. No upstream fork, SDK,
-workflow or release step is required for that path.
+missing, an app or community maintainer can [supply a companion](#option-b-create-a-companion-package)
+and own device tests, version checks and releases. An app can keep a binding
+private. Upstream authors can keep their dependencies, CI and release process
+unchanged. No central registration is required.
 
 Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
@@ -143,7 +144,7 @@ example package name is local. It saves a preference for this channel and
 does not change system captions. Choose **one** way to supply the module.
 
 - **Default.** Use a [companion package](#option-b-create-a-companion-package).
-  The Roku maintainer tests the binding against the installed library.
+  Its maintainer tests the binding against the installed library.
 - **If the library author wants to own the binding.** Ship the factory in
   the original library with an optional peer. Keep mobile installs unchanged.
 

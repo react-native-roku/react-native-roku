@@ -97,9 +97,15 @@ and keep the example as a regression test. A reusable device service belongs
 here when its inputs and observations make sense without a particular
 library or app.
 
-Reuse existing support. For missing bindings, maintain a companion here in
-the Roku ecosystem unless the library owner volunteers to ship the code.
-Keep library API translation out of the renderer.
+Run the original import through the operation and cleanup first. When it
+works, keep the test and leave the library alone. The renderer's public
+registry contains React Native only. Keep third-party names, version checks
+and API translation with the integration owner.
+
+An app or community maintainer can supply the smallest missing binding
+in a separate package. The library author can opt in. Without a maintainer,
+document the unsupported operation. Adding a test or finding a new release
+does not commit this project to supplying a port.
 For example, the host reports playback position and releases its surface.
 The Video binding converts that observation to the library's event format.
 The app chooses when to show controls. Keep historical adapters as migration

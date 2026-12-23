@@ -18,8 +18,9 @@ focus topology, server behavior and feature composition out of this package.
 Native code owns mechanics; applications own their product decisions.
 
 Start with zero changes to other projects. Show the failing operation with the
-original package. A shared React Native failure belongs here. Keep library
-bindings and their version checks in the companion. For a necessary upstream
+original package. A shared React Native failure belongs here. An app or
+community maintainer can provide a separate binding and its version checks.
+Leave unowned operations unsupported. For a necessary upstream
 fix, explain each changed file and why a local binding cannot solve it.
 Keep platform-specific code opt-in for that project's maintainers.
 
