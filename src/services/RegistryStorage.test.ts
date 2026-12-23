@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RegistryStorage, type RegistryPort, type RegistrySectionPort } from "./RegistryStorage";
 import { decodeUtf8, encodeUtf8, fromHex, toHex } from "./utf8";
 import { createNativeRoot } from "../react-native/createNativeRoot";

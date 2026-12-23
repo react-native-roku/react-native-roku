@@ -1,12 +1,9 @@
-import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
 import { AccessibilityInfo, Appearance, AppState, bindNativeEnvironment } from "./environment";
 import { createNativeRoot } from "./createNativeRoot";
-
-import { View } from "./primitives";
 
 const text = {
   prepare() {},
