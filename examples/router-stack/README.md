@@ -4,8 +4,8 @@ An [Expo Router](https://docs.expo.dev/router/introduction/) app on a Roku, with
 route files written as they are for a phone: `app/_layout.tsx` is a `Stack`,
 `app/index.tsx` is the first screen, `app/detail/[id].tsx` takes a parameter and
 `app/(tabs)` is a group with a `Tabs` layout. There is no `roku.config.json` entry:
-with no `src/App.tsx` and an `app` folder, the build treats the folder as the app's
-routes.
+the adapters package selected in `buildPlugins` discovers the `app` folder when
+there is no `src/App.tsx`.
 
 ```sh
 cp package.template.json package.json
