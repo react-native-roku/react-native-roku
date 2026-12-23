@@ -245,8 +245,9 @@ A library can expose a Node module through `react-native-roku.buildPlugin` in it
 manifest. This module runs during the build only when the application explicitly
 lists the package in `roku.config.json`. Treat this like any other trusted build
 script. Installation alone only supplies declarative bindings.
-All selected plugin paths and declared renderer peer ranges are checked before
-the first plugin loads, including plugins installed as development dependencies.
+Before loading any selected plugin, the build checks all selected paths and
+binding levels, including those of development dependencies. A mismatched
+renderer peer produces a warning.
 A plugin can export a synchronous `buildWarnings({ metafile, root, fonts, bundledFontFamily })`
 hook returning an array of warning strings after bundling. For example,
 `expo-font` uses it to check literal font names.
