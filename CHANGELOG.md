@@ -17,6 +17,8 @@ on the `next` channel as direct dependencies.
 pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
 ```
 
+- Binding level 1 now documents its stable imports. Use the selected video,
+  gradient and device operations from `react-native-roku/primitives`.
 - Keep normal library imports. Import Roku-specific Video extensions from
   `@react-native-roku/adapters/video`. Use Expo Router's own API. Replace
   custom RouterStore and RokuRouterProvider integrations with Expo Router.

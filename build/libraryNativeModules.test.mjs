@@ -1563,3 +1563,37 @@ test("the author check recommends optional target peers on the tested minor", (t
   writeFileSync(file, JSON.stringify(pkg));
   assert.doesNotMatch(report(), /optional peer with a tilde range/);
 });
+
+test("a binding warns once for each renderer import outside its stable contract", (t) => {
+  const root = app(
+    t,
+    {
+      "node_modules/captions/package.json": JSON.stringify({
+        name: "captions",
+        version: "1.0.0",
+        "react-native-roku": {
+          nativeModules: { Caption: "./module.js" },
+          nativeComponents: { CaptionView: "./view.js" },
+          setup: "./setup.js",
+        },
+      }),
+      "node_modules/captions/module.js":
+        'import "react-native-roku/native"; export * from "./helper";',
+      "node_modules/captions/helper.ts":
+        'import "./module"; import type { T } from "react-native-roku/media";',
+      "node_modules/captions/view.js": 'require("react-native-roku/crypto");',
+      "node_modules/captions/setup.js": 'import("react-native-roku/crypto");',
+      "node_modules/captions/not-used.js": 'import "react-native-roku/services";',
+    },
+    { captions: "1" },
+  );
+  const plan = libraryNativeModules(root);
+  assert.equal(plan.modules.length, 1);
+  const warnings = plan.warnings.filter((line) => line.includes("outside the binding"));
+  assert.equal(warnings.length, 2);
+  assert.match(
+    warnings.join("\n"),
+    /helper.ts.*react-native-roku\/media.*docs\/library-support.md/,
+  );
+  assert.match(warnings.join("\n"), /setup.js.*react-native-roku\/crypto/);
+});

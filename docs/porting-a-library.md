@@ -1,6 +1,11 @@
 # Add Roku support to an existing React Native library
 
-**Start without asking the library author to change anything.** Try one operation through the
+A library can ship bindings declared by native name or `.roku` platform
+files alongside its JavaScript. Use the second form when its JavaScript
+cannot run, just as a library might ship a separate web implementation.
+A companion can supply bindings without a change upstream.
+
+Try one operation through the
 ordinary import. If it works, keep a test in your app. If a native call is
 missing, keep the library's JavaScript and bind the exact native operation.
 Prefer an optional factory in the library when its maintainer opts in.
@@ -160,7 +165,8 @@ configuration. Keep that working set available while consumers migrate.
 
 ## Save a caption preference
 
-Use a scratch directory with sibling folders `library/` and `app/`. The
+Use an empty scratch directory. Create `library/` and, for option B,
+`companion/`. The CLI will create `app/` later. The
 example package name is local. It saves a preference for this channel and
 does not change system captions. Choose **one** way to supply the module.
 
@@ -288,22 +294,26 @@ target with a tilde range on its tested minor. Retest before updating the range.
 
 ## Try it in a fresh app
 
-Use Node 24.18.1 and pnpm 11.23.0. From the scratch directory, pack the
-library and create a [test app](getting-started.md#create-and-run).
+Use Node 24.18.1 or later with npm. Start in your scratch directory. For
+an unpublished build, set `ROKU_ARCHIVE` to the absolute path of the
+renderer tarball before running this block.
 
 ```sh
 (cd library && npm pack --ignore-scripts)
-npx --yes react-native-roku@0.88.4-rc.1 init app
+if [ -n "${ROKU_ARCHIVE:-}" ]; then
+  npx --yes --package="file:$ROKU_ARCHIVE" react-native-roku init app --package="file:$ROKU_ARCHIVE"
+else
+  npx --yes react-native-roku@0.88.4-rc.1 init app
+fi
 cd app
-pnpm install
-pnpm add ../library/rn-caption-preference-1.0.0.tgz
+npm install ../library/rn-caption-preference-1.0.0.tgz
 ```
 
 For **option B only**, run these two additional commands from `app/`.
 
 ```sh
 (cd ../companion && npm pack --ignore-scripts)
-pnpm add ../companion/rn-caption-preference-roku-1.0.0.tgz
+npm install ../companion/rn-caption-preference-roku-1.0.0.tgz
 ```
 
 Install runtime packages in `dependencies`. Discovery ignores development-only
@@ -344,12 +354,12 @@ export default function Preference() {
 }
 ```
 
-Run `pnpm typecheck`, then `pnpm dev`. Press Enter on the highlighted button.
+Run `npm run typecheck`, then `npm run dev`. Press Enter on the highlighted button.
 The default browser preview supplies no device storage, so
 expect **Storage unavailable**. This exercises the error path. A missing
 registration would fail earlier when the library calls `getEnforcing`.
 
-Stop the preview and run `pnpm build` to check channel packaging. On a host
+Stop the preview and run `npm run build` to check channel packaging. On a host
 with storage, press OK and expect **Saved es**. The renderer repository's
 `build/libraryGuide.test.mjs` uses an in-memory storage service to exercise
 this path without a device.
@@ -469,8 +479,10 @@ These are the capabilities:
   the supplied warning helpers.
 - `react-native-roku/drawing` exposes vector shapes, atlas keys and the
   dynamic raster path. Keep package-specific components and props in the library.
-- `react-native-roku/media` exposes SceneGraph audio and video nodes.
-  The library translates observations to its callback and ref contract.
+- `react-native-roku/primitives` also exports `SceneGraphVideo` and its
+  `SceneGraphVideoRef` type, `LinearGradient`, `getRandomBytes`,
+  `getRandomValues`, `randomUUID`, `digest` and `digestStringAsync`.
+  Import only the operations your binding uses.
 
 ## Supplying a native view
 
@@ -569,7 +581,6 @@ method for each one the library's JavaScript calls on its ref instead.
 
 ### What the file may import
 
-A library's Roku files are bundled with the app. They may import `react`,
-`react-native` and the public `react-native-roku/*` entries, for example
-`react-native-roku/media` for audio and video, and `react-native-roku/native`
-for the types above. They must not import Android or iOS code.
+Use `react`, `react-native` and the [stable binding imports](library-support.md#binding-imports).
+For example, import `RokuPlatform` from `react-native-roku/native`. Keep
+Android and iOS code out of the Roku bundle.

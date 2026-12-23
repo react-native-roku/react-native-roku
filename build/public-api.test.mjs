@@ -1,4 +1,5 @@
 import test from "node:test";
+import bindingImports from "./bindingImports.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -148,4 +149,14 @@ test("TypeScript exports resolve generated declarations before their source", ()
       manifest.exports["./media"] = { ...rest, types };
     }).failures.some((value) => value.startsWith("Export ./media must map types")),
   );
+});
+
+test("binding level 1 only admits documented stable renderer entries", () => {
+  const entries = catalog();
+  const page = readFileSync(resolve(packageRoot, "docs/library-support.md"), "utf8");
+  const section = page.split("## Binding imports")[1].split("\n## ")[0];
+  const listed = [...section.matchAll(/`(react-native-roku\/[^\s`]+)`/g)].map((match) => match[1]);
+  assert.deepEqual(listed.sort(), bindingImports);
+  for (const name of bindingImports)
+    assert.equal(entries[name.replace("react-native-roku", ".")]?.stability, "stable", name);
 });
