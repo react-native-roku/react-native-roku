@@ -12,6 +12,8 @@ function observation(result, path) {
   if (!record(result) || !["tv", "host", "unsupported"].includes(result.status))
     throw Error(path + ": expected tv, host or unsupported");
   const { status, devices, reason } = result;
+  if (result.cost !== undefined && !text(result.cost))
+    throw Error(path + ": expected measured cost");
   if (status === "tv") {
     if (
       !Array.isArray(devices) ||
@@ -60,6 +62,7 @@ export async function libraryHealth(packagesRoot) {
           library,
           operation,
           ...observation(operations[operation], file + ": " + library + " " + operation),
+          cost: operations[operation].cost,
           range:
             library === manifest.name ? manifest.version : manifest.peerDependencies?.[library],
           provider: manifest.name,
@@ -74,8 +77,8 @@ export async function libraryHealth(packagesRoot) {
 export function formatHealth(rows) {
   const cell = (s) => s.replaceAll("|", "&#124;").replace(/[\r\n]+/g, " ");
   const lines = [
-    "| Library | Version range | Operation | Support | Device or error |",
-    "| --- | --- | --- | --- | --- |",
+    "| Library | Version range | Operation | Support | Device or error | Measured cost |",
+    "| --- | --- | --- | --- | --- | --- |",
   ];
   for (const row of rows) {
     const detail =
@@ -84,7 +87,9 @@ export function formatHealth(rows) {
       "";
     lines.push(
       "| " +
-        [row.library, row.range ?? "", row.operation, row.status, detail].map(cell).join(" | ") +
+        [row.library, row.range ?? "", row.operation, row.status, detail, row.cost ?? "—"]
+          .map(cell)
+          .join(" | ") +
         " |",
     );
   }

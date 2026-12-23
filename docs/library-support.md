@@ -89,3 +89,6 @@ the renderer checkout run `pnpm library:health --packages=/path/to/unpacked-prov
 It reads `roku-support.json`. **tv** means the operation ran on the listed
 Roku model and OS. **host** means recording host only. **unsupported** means
 the operation rejects with the documented error. Never simulate success.
+The cost column records measured differences against the named comparison.
+A dash means there is no measurement. Keep a functioning library entry
+even when it costs more memory or launch time.

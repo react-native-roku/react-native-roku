@@ -29,7 +29,10 @@ test("lists observed operations from a packed companion and a library's own bind
       "react-native-roku": { binding: 1, libraries: { "@scope/lib-one": {}, "lib-b": {} } },
     },
     "family/roku-support.json": {
-      "@scope/lib-one": { read: { status: "tv", devices }, write: { status: "host" } },
+      "@scope/lib-one": {
+        read: { status: "tv", devices, cost: "Stick +1 MiB | Ultra +2 MiB" },
+        write: { status: "host" },
+      },
       "lib-b": { pick: { status: "unsupported", reason: "ERR_UNAVAILABLE | pick" } },
     },
     "own/package.json": {
@@ -56,6 +59,9 @@ test("lists observed operations from a packed companion and a library's own bind
   assert.equal(rows[3].range, "1.2.3");
   assert.deepEqual(await libraryHealth(resolve(root, "own")), [rows[3]]);
   const table = formatHealth(rows);
+  assert.equal(rows[0].cost, "Stick +1 MiB | Ultra +2 MiB");
+  assert.match(table, /Measured cost/);
+  assert.match(table, /Stick \+1 MiB &#124; Ultra \+2 MiB/);
   assert.match(table, /4850X \(Roku OS 16\.0\.4\), 3840R/);
   assert.match(table, /ERR_UNAVAILABLE &#124; pick/);
   assert.doesNotMatch(table, /works|partial|old-library/i);
@@ -73,5 +79,6 @@ test("requires evidence for the named operation", async (t) => {
   await check({ status: "tv", devices: [{ model: "4850X" }] }, /model and OS/);
   await check({ status: "works" }, /tv, host or unsupported/);
   await check({ status: "unsupported" }, /documented error/);
+  await check({ status: "host", cost: 0 }, /measured cost/);
   await check({ status: "host" }, /undeclared library/, "other");
 });
