@@ -10,8 +10,8 @@
 **Moving from rc.0.** Replace scoped aliases and overrides with the original
 libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
 as `react-native-css-interop`. Its old renderer peer can trigger a warning.
-Expo Status Bar needs only the original package. Install the preview pair
-on the `next` channel as direct dependencies.
+Expo Status Bar, Reanimated 4.7.1 and Worklets 0.13.0 need only the original
+packages. Install the preview pair on the `next` channel as direct dependencies.
 
 ```sh
 pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
@@ -24,8 +24,10 @@ pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.
   custom RouterStore and RokuRouterProvider integrations with Expo Router.
   Against the retired Roku entry, Expo Router added 11.5 MiB on the Stick
   and 11.4 MiB on the Ultra. Ultra console launch rose by 1.49 seconds.
-  The full reference app used 12.8 MiB more on the Stick and 12.7 MiB more
-  on the Ultra than the same screens on 0.88.3.
+  Before we removed the Reanimated and Worklets bindings, the full reference
+  app used 12.8 MiB more on the Stick and 12.7 MiB more on the Ultra than
+  the same screens on 0.88.3. Switching to the original Reanimated and
+  Worklets packages added 43,101 bytes of SDK JavaScript to that app.
   For file-based routing or Expo Font, select `@react-native-roku/adapters`
   once in `buildPlugins`. Plugins run on the build machine.
 - Review your dependencies. Direct dependencies can now run setup, read the
