@@ -24,8 +24,8 @@ with `node bin/react-native-roku.mjs check-library /path/to/library`.
 react-native-roku check-library .
 ```
 
-The command reads local source and checks the declared native module and view
-files. It also lists declared entry, subpath and file replacements. For each,
+The command checks the files declared for native modules, views, startup
+code and build plugins. It also lists entry, subpath and file replacements. For each,
 try the operation with that replacement disabled and record why it is needed. It runs no library code and needs no app, install step or device. Use
 `--json` for a machine-readable report. A missing file or malformed native
 declaration fails the check. A possible native call is a hint, even if it

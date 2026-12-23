@@ -406,6 +406,15 @@ test("check-library reads local bindings without running package code", (t) => {
     { library: "captions", kind: "files", name: "src/view" },
   ]);
   assert.match(check().stdout, /Disable each replacement/);
+  manifest({ buildPlugin: "./index.js", libraries: { captions: { setup: file } } });
+  assert.deepEqual(JSON.parse(check("--json").stdout).declarations, [
+    { library: "example", kind: "buildPlugin", name: "./index.js", absent: false },
+    { library: "captions", kind: "setup", name: file, absent: false },
+  ]);
+  for (const key of ["setup", "buildPlugin"]) {
+    manifest({ [key]: "./missing.ts" });
+    assert.match(check().stderr, /not a file inside the package/);
+  }
   manifest({ for: "captions", files: { "src/view": "./missing.ts" } });
   assert.match(check().stderr, /not a file inside the package/);
   manifest({ nativeModules: { Caption: "./../outside.ts" } });

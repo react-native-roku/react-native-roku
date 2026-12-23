@@ -23,8 +23,21 @@ export function checkLibrary(directory) {
 
   const declarations = [];
   const replacements = [];
+  if (field?.buildPlugin !== undefined) {
+    packageFile(path, '"react-native-roku.buildPlugin"', field.buildPlugin, directory);
+    declarations.push({
+      library: name,
+      kind: "buildPlugin",
+      name: field.buildPlugin,
+      absent: false,
+    });
+  }
   for (const section of readSections(path, field)) {
     const { spec, at, library = name } = section;
+    if (spec.setup !== undefined) {
+      packageFile(path, at("setup"), spec.setup, directory);
+      declarations.push({ library, kind: "setup", name: spec.setup, absent: false });
+    }
     if (spec.entry !== undefined) {
       packageFile(path, at("entry"), spec.entry, directory);
       replacements.push({ library, kind: "entry", name: library });
