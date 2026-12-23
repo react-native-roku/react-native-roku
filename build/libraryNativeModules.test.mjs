@@ -942,10 +942,14 @@ const versionWarnings = (t, installed, peerDependencies) =>
 
 test("a library outside the companion's peer range gives one warning, and others none", (t) => {
   assert.deepEqual(versionWarnings(t, "3.0.0", { [storage]: "^2.1.0" }), [
-    `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.0.0 is installed. Its Roku support may be incomplete.`,
+    `${companionName}@0.1.0 was tested with ${storage} ^2.1.0, and 3.0.0 is installed. Its Roku support may be incomplete.`,
   ]);
   assert.deepEqual(versionWarnings(t, "2.0.0", { [storage]: "^2.1.0" }).length, 1);
   assert.deepEqual(versionWarnings(t, "2.2.0", { [storage]: "^2.1.0" }), []);
+  assert.deepEqual(versionWarnings(t, "2.2.9", { [storage]: "~2.2.0" }), []);
+  assert.deepEqual(versionWarnings(t, "2.3.0", { [storage]: "~2.2.0" }), [
+    `${companionName}@0.1.0 was tested with ${storage} ~2.2.0, and 2.3.0 is installed. Its Roku support may be incomplete.`,
+  ]);
   // A prerelease of a matching version satisfies the range.
   assert.deepEqual(versionWarnings(t, "2.2.0-rc.1", { [storage]: "^2.1.0" }), []);
   // No range for the library, a range for something else, or a range that is not semver.
@@ -1071,9 +1075,9 @@ test("the build warns once when the library is outside the companion's range", a
     bothInstalled,
   );
   assert.deepEqual(
-    result.warnings.filter((text) => text.includes("was written for")),
+    result.warnings.filter((text) => text.includes("was tested with")),
     [
-      `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.1.0 is installed. Its Roku support may be incomplete.`,
+      `${companionName}@0.1.0 was tested with ${storage} ^2.1.0, and 3.1.0 is installed. Its Roku support may be incomplete.`,
     ],
   );
 });
@@ -1545,4 +1549,17 @@ test("the app can choose a companion over a library for one name in either disco
     select("missing");
     assert.throws(() => libraryNativeModules(root), /does not supply this name/);
   }
+});
+
+test("the author check recommends optional target peers on the tested minor", (t) => {
+  const root = app(t, companion(serves));
+  const directory = resolve(root, "node_modules", companionName);
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  const report = () => renderLibraryCheck(checkLibrary(directory));
+  assert.match(report(), /optional peer with a tilde range/);
+  pkg.peerDependencies = { [storage]: "~2.2.0" };
+  pkg.peerDependenciesMeta = { [storage]: { optional: true } };
+  writeFileSync(file, JSON.stringify(pkg));
+  assert.doesNotMatch(report(), /optional peer with a tilde range/);
 });

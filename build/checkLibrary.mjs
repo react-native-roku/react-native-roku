@@ -25,6 +25,7 @@ export function checkLibrary(directory) {
   const rendererPeer = field && inspectRendererPeer(path, name, manifest);
   const declarations = [];
   const replacements = [];
+  const steps = [];
   if (field?.buildPlugin !== undefined) {
     packageFile(path, '"react-native-roku.buildPlugin"', field.buildPlugin, directory);
     declarations.push({
@@ -36,6 +37,12 @@ export function checkLibrary(directory) {
   }
   for (const section of readSections(path, field)) {
     const { spec, at, library = name } = section;
+    if (
+      section.library &&
+      (!/^~\d+\.\d+/.test(manifest.peerDependencies?.[library]) ||
+        manifest.peerDependenciesMeta?.[library]?.optional !== true)
+    )
+      steps.push(`Declare ${library} as an optional peer with a tilde range on the tested minor.`);
     if (spec.setup !== undefined) {
       packageFile(path, at("setup"), spec.setup, directory);
       declarations.push({ library, kind: "setup", name: spec.setup, absent: false });
@@ -73,7 +80,6 @@ export function checkLibrary(directory) {
     );
   const modules = review("nativeModules");
   const views = review("nativeComponents");
-  const steps = [];
   if (rendererPeer?.range === null)
     steps.push(
       "Declare the tested react-native-roku versions in peerDependencies before sharing a binding.",

@@ -225,7 +225,7 @@ test("the peer range is checked for each installed library, with today's text", 
     { "lib-a": "1", "lib-b": "1", "companion-x": "1" },
   );
   assert.deepEqual(read(root).warnings, [
-    "companion-x@0.1.0 was written for lib-b ^3.0.0, and 4.0.0 is installed. Its Roku support may be incomplete.",
+    "companion-x@0.1.0 was tested with lib-b ^3.0.0, and 4.0.0 is installed. Its Roku support may be incomplete.",
   ]);
 });
 

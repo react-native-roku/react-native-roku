@@ -434,7 +434,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
           satisfiesRange(installed, range) === false
         )
           warnings.push(
-            `${label} was written for ${library} ${range}, and ${installed} is installed. Its Roku support may be incomplete.`,
+            `${label} was tested with ${library} ${range}, and ${installed} is installed. Its Roku support may be incomplete.`,
           );
       }
       let contributes = false;
