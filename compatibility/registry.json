@@ -819,7 +819,6 @@
             "clearMemoryCache",
             "getSize",
             "getSizeWithHeaders",
-            "loadAsync",
             "prefetch",
             "prefetchWithMetadata",
             "queryCache",
