@@ -170,10 +170,13 @@ The library's Roku file is only evaluated when its name is first looked up.
 
 ## Ownership and migration
 
-Installing a dependency by itself never registers a native module. A library or
-companion must declare each factory. The historical analytics, keychain,
-purchases, filesystem, player and icon test factories are outside the published
-package. An application that relied on one needs a library implementation or
+Test the operation with the original package first. Keep ordinary JavaScript
+when it works. For a missing device operation, a library or companion can
+declare a factory. See [how to maintain the binding](porting-a-library.md#maintaining-support-as-the-library-changes)
+when the library adds features or takes over a companion's implementation.
+
+The historical analytics, keychain, purchases, filesystem, player and icon test
+factories are outside the published package. An application that relied on one needs a library implementation or
 an explicit replacement before upgrading.
 
 The platform archive contains React Native core, host primitives and the

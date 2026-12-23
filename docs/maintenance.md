@@ -89,6 +89,24 @@ libraries and records whether it builds for Roku and whether the app loads and d
 `pnpm north-star` builds unmodified open-source TV apps with this checkout.
 See [`compatibility/north-star/README.md`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md).
 
+## Deciding whether a fix belongs in the renderer
+
+Start with the smallest failing operation. If a React Native example without
+the third-party package has the same failure, fix the shared behavior here
+and keep the example as a regression test. A reusable device service belongs
+here when its inputs and observations make sense without a particular
+library or app.
+
+Keep library API translation in the library or its optional companion.
+For example, the host reports playback position and releases its surface.
+The Video binding converts that observation to the library's event format.
+The app chooses when to show controls. Keep historical adapters as migration
+fixtures and avoid adding new package-specific behavior to those copies.
+
+See [maintaining library support](porting-a-library.md#maintaining-support-as-the-library-changes)
+for upstream changes and [the adapters strategy](https://github.com/react-native-roku/adapters/blob/main/ARCHITECTURE.md)
+for reviewing a replacement.
+
 ## Compatibility register
 
 `compatibility/registry.json` records the adapter aliases, the reviewed upstream
@@ -228,8 +246,9 @@ file, regenerating the derived one, and passing `yogaAssemblyInlined.test.ts`
 method set, the other methods' answers, and the caps on code run when Yoga
 loads and on the scopes around its functions; `node scripts/yogaFirstCalls.mjs`
 prints the numbers), the layout property tests and the core UI parity lane.
-Dependabot proposes grouped upgrades; review them, never auto-merge, and update
-templates, adapters and the compatibility register in the same change.
+Review grouped Dependabot upgrades manually. Update affected renderer
+templates, tests and register entries together. Verify external bindings
+against the packed renderer in their owning projects.
 `babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
 every esbuild build runs the React Compiler on the application's source; take a
 new compiler version only after rebuilding and re-measuring the shelf fixture

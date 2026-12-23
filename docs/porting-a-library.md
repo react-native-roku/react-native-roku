@@ -47,6 +47,39 @@ events and cleanup. Map it to [the available platform services](library-support.
 A library that uses a synchronous getter needs a deliberate design if Roku
 can only provide that value asynchronously.
 
+## Maintaining support as the library changes
+
+Keep the ordinary public import. The library can continue shipping JavaScript
+features on its usual schedule. Start by running the operation in a clean app.
+Check which implementation the bundler selected and what happens on the
+first use, on failure and after unmount.
+
+| What changed                                                     | Who needs to act?                                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| JavaScript reuses existing React Native APIs and native calls    | Run the relevant tests. When the operation passes, no Roku change is needed.                                                                     |
+| A feature needs a new native command or event                    | The owner of the Roku factory or view checks the payload, timing, errors and cleanup. If the feature is optional, report when it is unavailable. |
+| A standard React Native call fails without the library installed | Give the renderer a small reproduction using React Native alone.                                                                                 |
+| The app needs a different screen, focus order or fallback        | Keep that decision in the app. Expose the capability or event the app needs.                                                                     |
+
+For the caption example below, adding a menu of languages uses the same
+`write` and `read` calls. A reset button can use `write(null)`. The factory
+stays unchanged. If the library starts listening for system caption changes,
+that is a new device contract. Check whether the device supplies the event,
+test subscription and disposal, and report when it is unavailable.
+
+### Moving a factory into the original library
+
+A companion can supply the factory while the library stays unchanged. If
+you take over that factory, ship its declaration and tests with your library.
+Keep Roku dependencies optional for mobile users. Verify an ordinary Android
+and iOS import without the renderer installed.
+
+Test the new package with a companion version that omits the overlapping
+registration. Keep the bindings for other libraries. Check both bundlers
+and verify that one provider handles the call. For stored data, read a value
+written by the old version and try restoring the previous packages and
+configuration. Keep that working set available while consumers migrate.
+
 ## Save a caption preference
 
 Use a scratch directory with sibling folders `library/` and `app/`. The
@@ -280,7 +313,7 @@ The published 0.88.4-rc.0 cannot use these companion entry overrides.
 
 In the development pilot the app still imports `Video` from
 `react-native-video`. The companion's `entry` selects a wrapper on Roku.
-The wrapper imports the original component through `react-native-video/src/Video`,
+The wrapper loads the installed React Native entry through `react-native-video/src/index`,
 so upstream still processes props and translates events. The companion also
 supplies the `RCTVideo` native view and the `VideoManager` module.
 
@@ -294,7 +327,7 @@ upgrade. A working import alone cannot establish that video playback works.
 | Symptom                                 | First check                                                                                                                           |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | A required native module is missing     | Match the lookup string, including case. Check the packed files and the app's runtime dependencies.                                   |
-| Two providers claim the same name       | Keep one registration. Remove the companion if the upstream library now provides that module.                                         |
+| Two providers claim the same name       | Use a compatible companion that omits the duplicate binding. Keep other registrations.                                                |
 | The build reports unapproved access     | Review the provider, version and requested access. Trust only that exact version if appropriate.                                      |
 | TypeScript passes but pressing OK fails | Exercise the real method, its rejection path and any device requirements. Check the active implementation in both bundlers.           |
 | A dependency update breaks an adapter   | Compare the old and new native names, methods, events and exported subpaths. Restore the last working lockfile while you investigate. |
