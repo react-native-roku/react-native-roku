@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { requireNativeModule } from "react-native-roku/expo-modules-core";
+import { nativeDeviceServices } from "../../../src/react-native/environment";
 import App from "../src/App";
 import { soakRows, soakSeed } from "./data";
 
-import { countTemporaryFiles, type TemporaryFiles } from "./temporaryFiles";
+import { countTemporaryFiles } from "./temporaryFiles";
 
 export default function SoakEntry() {
   const [cycle, setCycle] = useState(0);
@@ -18,7 +18,8 @@ export default function SoakEntry() {
   }, [cycle, catalog]);
   useEffect(() => {
     if (!started) return;
-    const files = requireNativeModule<TemporaryFiles>("ExponentFileSystem");
+    const files = nativeDeviceServices().files;
+    if (!files) throw Error("Temporary file sampling requires the device file service");
     let sequence = 0;
     let pending = false;
     let active = true;
