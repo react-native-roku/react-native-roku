@@ -213,12 +213,10 @@ function primitiveStyle(
   props: Pick<NativeElementProps, "className">,
   nativeStyle: NativeStyle,
 ): LayoutStyle {
-  // React Native itself ignores className. NativeWind turns it into style
-  // before it gets here, so seeing it means the interop plugin is not running.
   if (props.className)
     degraded(
       "C05_NATIVEWIND",
-      `className "${props.className}" reached a primitive without style interop and is ignored; check that the NativeWind plugin is configured.`,
+      `className "${props.className}" reached a primitive without style interop and is ignored. Check your styling plugin or use the style prop. See docs/library-support.md.`,
     );
   const style = flattenStyle(nativeStyle);
   RNR_DIRECT: if (

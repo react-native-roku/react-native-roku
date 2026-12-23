@@ -1,5 +1,5 @@
 let resolveComponent: ((component: unknown) => unknown) | undefined;
-/** Installed by the pinned style engine after its environment is mounted. */
+/** Installed by a style engine after its environment is mounted. */
 export function installStyleInterop(resolve: (component: unknown) => unknown): void {
   resolveComponent = resolve;
 }
