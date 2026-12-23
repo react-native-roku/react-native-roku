@@ -41,7 +41,7 @@ it("draws the children of a native component that has no Roku view manager, with
     const warned = warn.mock.calls.filter((call: unknown[]) => call[0] === "C03_NATIVE_COMPONENT");
     expect(warned).toHaveLength(1);
     expect(String(warned[0]![1])).toContain("RNCWebView");
-    expect(String(warned[0]![1])).toContain("roku.config.json");
+    expect(String(warned[0]![1])).toContain("docs/library-support.md");
   } finally {
     root.unmount();
   }

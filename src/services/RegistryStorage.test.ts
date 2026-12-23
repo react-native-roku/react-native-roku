@@ -48,6 +48,26 @@ const fixtureCodec = {
   decode: async (value: string) => decodeUtf8(fromHex(value.slice(15))),
 };
 describe("durable Roku device storage", () => {
+  it("serializes encrypted document updates independently of secure values and other namespaces", async () => {
+    const registry = new Registry(),
+      storage = new RegistryStorage(registry, fixtureCodec);
+    const { credentials } = storage;
+    await Promise.all([
+      credentials.update("session", () => "first"),
+      credentials.update("session", (prior) => prior + "-next"),
+      credentials.update("other", () => "second"),
+      storage.write("secure", "session", "separate"),
+    ]);
+    expect(await credentials.read("session")).toBe("first-next");
+    for (const entry of registry.durable.values()) expect(entry).toMatch(/^fixture-cipher:/);
+    await credentials.update("session", () => null);
+    expect(await credentials.read("session")).toBeNull();
+    expect(await credentials.read("other")).toBe("second");
+    expect(await storage.read("secure", "session")).toBe("separate");
+    await expect(credentials.update("bad.namespace", () => "ignored")).rejects.toThrow(
+      "C21_STORAGE_SECTION",
+    );
+  });
   it("serializes overlapping writes and does not resolve a write before its flush", async () => {
     const registry = new Registry(),
       service = new RegistryStorage(registry);
