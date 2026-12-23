@@ -119,7 +119,7 @@ const quoted = (names) => names.map((name) => `"${name}"`).join(", ");
  * `spec` its keys and `at(key)` the text that names a key in a message. The shape is checked
  * here whether or not the libraries are installed.
  */
-function readSections(path, field) {
+export function readSections(path, field) {
   if (!isObject(field)) return [];
   const { for: serves, libraries } = field;
   if (serves !== undefined && libraries !== undefined)
@@ -178,6 +178,27 @@ function readSections(path, field) {
     `A package that declares Roku code for itself may list ${quoted(ownKeys)}. To supply another library, add "for" or "libraries".`,
   );
   return [{ library: undefined, spec: field, at: (key) => `"react-native-roku.${key}"` }];
+}
+
+/** Validate native names and files the same way in the app and the author CLI. */
+export function* nativeDeclarations(path, { spec, at }) {
+  for (const [key, { noun, example, file: exampleFile }] of Object.entries(kinds)) {
+    const declared = spec[key];
+    if (declared === undefined) continue;
+    if (!declared || typeof declared !== "object" || Array.isArray(declared))
+      throw new RokuUserError(
+        `${path}: ${at(key)} must map ${noun} names to files in the package, for example {"${example}": "./roku/${exampleFile}"}.`,
+      );
+    for (const [itemName, target] of Object.entries(declared)) {
+      if (!itemName) throw new RokuUserError(`${path}: ${at(key)} has an empty ${noun} name.`);
+      const itemLabel = `"${at(key).slice(1, -1)}.${itemName}"`;
+      const file =
+        key === "nativeModules" && target === null
+          ? null
+          : packageFile(path, itemLabel, target, dirname(path));
+      yield { key, noun, itemName, file };
+    }
+  }
 }
 
 /** The file `target` names inside the package at `directory`, or an error that names `label`. */
@@ -423,44 +444,32 @@ export function libraryNativeModules(root, additionalDependencies = []) {
         }
         contributes = true;
       }
-      for (const [key, { noun, example, file: exampleFile }] of Object.entries(kinds)) {
-        const declared = spec[key];
-        if (declared === undefined) continue;
-        if (!declared || typeof declared !== "object" || Array.isArray(declared))
-          throw new RokuUserError(
-            `${path}: ${at(key)} must map ${noun} names to files in the package, for example {"${example}": "./roku/${exampleFile}"}.`,
-          );
-        for (const [itemName, target] of Object.entries(declared)) {
-          if (!itemName) throw new RokuUserError(`${path}: ${at(key)} has an empty ${noun} name.`);
-          const itemLabel = `"${at(key).slice(1, -1)}.${itemName}"`;
-          // A native module given as null is declared absent: the name is known and not there.
-          if (key === "nativeModules" && target === null) {
-            if (!absent.has(itemName))
-              absent.set(itemName, {
-                name: itemName,
-                absent: true,
-                package: name,
-                version: manifest.version,
-                for: serves,
-              });
-            continue;
-          }
-          const file = packageFile(path, itemLabel, target, directory);
-          const other = owners[key].get(itemName);
-          if (other)
-            throw new RokuUserError(
-              `The ${noun} ${JSON.stringify(itemName)} is declared ${other === name ? `twice by ${name}` : `by both ${other} and ${name}`}. Only one installed library can supply a ${noun} of one name.`,
-            );
-          owners[key].set(itemName, name);
-          contributes = true;
-          found[key].push({
-            name: itemName,
-            file,
-            package: name,
-            version: manifest.version,
-            for: serves,
-          });
+      for (const { key, noun, itemName, file } of nativeDeclarations(path, { spec, at })) {
+        if (file === null) {
+          if (!absent.has(itemName))
+            absent.set(itemName, {
+              name: itemName,
+              absent: true,
+              package: name,
+              version: manifest.version,
+              for: serves,
+            });
+          continue;
         }
+        const other = owners[key].get(itemName);
+        if (other)
+          throw new RokuUserError(
+            `The ${noun} ${JSON.stringify(itemName)} is declared ${other === name ? `twice by ${name}` : `by both ${other} and ${name}`}. Only one installed library can supply a ${noun} of one name.`,
+          );
+        owners[key].set(itemName, name);
+        contributes = true;
+        found[key].push({
+          name: itemName,
+          file,
+          package: name,
+          version: manifest.version,
+          for: serves,
+        });
       }
       if (spec.setup !== undefined) {
         const file = packageFile(path, at("setup"), spec.setup, directory);

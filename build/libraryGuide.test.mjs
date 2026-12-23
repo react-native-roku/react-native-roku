@@ -7,6 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
+import { checkLibrary } from "./checkLibrary.mjs";
 import { packageRoot } from "./index.mjs";
 import { prepareRokuProject } from "./project.mjs";
 
@@ -41,7 +42,14 @@ for (const companion of [false, true]) {
       write(library + "/index.ts", example("library/index.ts"));
       const provider = companion ? install(example("companion/package.json")) : library;
       const file = "roku/RNCaptionPreference.ts";
+      assert.throws(() => checkLibrary(resolve(root, provider)), /not a file inside/);
       write(provider + "/" + file, example(file));
+      const report = checkLibrary(resolve(root, library));
+      assert.deepEqual(report.nativeModules, ["RNCaptionPreference"]);
+      assert.deepEqual(report.review.nativeModules, companion ? ["RNCaptionPreference"] : []);
+      assert.deepEqual(checkLibrary(resolve(root, provider)).declarations, [
+        { library: report.name, kind: "nativeModules", name: "RNCaptionPreference", absent: false },
+      ]);
       write("package.json", JSON.stringify({ name: "guide", private: true, dependencies }));
       write("roku.config.json", JSON.stringify({ name: "Guide", entry: "src/Preference.tsx" }));
       write("src/Preference.tsx", example("app/src/Preference.tsx"));

@@ -1048,3 +1048,35 @@ test("migration: a nested project adopts a hoisted video fork only when its own 
     resolve(parent, "node_modules/react-native-video-roku/index.roku.js"),
   );
 });
+
+test("a library can isolate a phone SDK with one TV or Roku file and no registration", async (t) => {
+  const guide = readFileSync(resolve(packageRoot, "docs/porting-a-library.md"), "utf8");
+  const example = guide.split("**`picker.roku.js`**\n\n```js\n")[1].split("\n```")[0];
+  for (const platform of ["tv", "roku"]) {
+    const sibling = "picker." + platform + ".js";
+    const files = pkg(
+      "example-picker",
+      { main: "index.js" },
+      {
+        "index.js": 'export * from "./picker";',
+        "picker.js": 'import "missing-phone-sdk";',
+        "picker.tv.js": 'throw Error("Roku variant should win");',
+        [sibling]: example,
+      },
+    );
+    const result = await run(files, 'export * from "example-picker";');
+    assert.equal(result.exports.canPick(), false);
+    await assert.rejects(result.exports.pick(), { code: "ERR_UNAVAILABLE" });
+    const root = fixture({
+      ...files,
+      "package.json": '{"name":"app","dependencies":{"example-picker":"1"}}',
+    });
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const entry = resolve(root, "node_modules/example-picker/index.js");
+    const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+    assert.equal(
+      metro({ originModulePath: entry }, "./picker", "roku").filePath,
+      resolve(dirname(entry), sibling),
+    );
+  }
+});

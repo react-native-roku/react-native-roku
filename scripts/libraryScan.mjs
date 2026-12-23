@@ -1,8 +1,9 @@
 // Pure logic of the library compatibility scan: static inspection of a
 // downloaded package, classification of one library's build, and the report.
 // Nothing here runs a package's code: packages are read as text and parsed.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { calleeName, nativeTrigger, sourceFile } from "../build/packageInspection.mjs";
+export { inspectPackage, packageHasNativeCode } from "../build/packageInspection.mjs";
 import ts from "@typescript/typescript6";
 
 export const classes = Object.freeze([
@@ -34,163 +35,6 @@ export const fixes = Object.freeze({
   "build-support": "bundler support needed (resolution or syntax)",
   investigate: "investigate",
 });
-
-const nativeNamePatterns = [
-  /NativeModules\s*\.\s*([A-Za-z_$][\w$]*)/g,
-  /NativeModules\s*\[\s*["']([^"']+)["']\s*\]/g,
-  /TurboModuleRegistry\s*\.\s*(?:getEnforcing|get)\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireNativeModule\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireOptionalNativeModule\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /createHybridObject\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-];
-const nativeComponentPatterns = [
-  /requireNativeComponent\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /codegenNativeComponent\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireNativeViewManager\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-];
-const nativeTrigger =
-  /getEnforcing|requireNativeComponent|codegenNativeComponent|requireNativeModule|requireOptionalNativeModule|requireNativeViewManager|NativeModules|createHybridObject/;
-const sourceFile = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const skippedDirectories = new Set([
-  "node_modules",
-  "android",
-  "ios",
-  "macos",
-  "windows",
-  "cpp",
-  "harmony",
-  "example",
-  "examples",
-  "docs",
-  "__tests__",
-  "__mocks__",
-  "test",
-  "tests",
-  ".git",
-]);
-const platformSuffix = /^(.*)\.(ios|android|native|web)\.([cm]?[jt]sx?)$/;
-// The Roku build tries .roku, then .tv, then the plain file; .web and .native are not tried.
-const portableSuffixes = ["", ".roku", ".tv"];
-
-function walk(root, visit, budget = { files: 4000 }) {
-  const stack = [root];
-  while (stack.length && budget.files > 0) {
-    const directory = stack.pop();
-    let entries;
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!skippedDirectories.has(entry.name)) stack.push(path);
-      } else if (entry.isFile()) {
-        budget.files -= 1;
-        visit(path);
-      }
-    }
-  }
-}
-
-/** Android or iOS code that React Native links at build time. */
-export function packageHasNativeCode(packageRoot, manifest = readManifest(packageRoot)) {
-  if (manifest?.codegenConfig) return true;
-  if (
-    existsSync(join(packageRoot, "android", "build.gradle")) ||
-    existsSync(join(packageRoot, "android", "build.gradle.kts")) ||
-    existsSync(join(packageRoot, "expo-module.config.json"))
-  )
-    return true;
-  try {
-    return readdirSync(packageRoot).some((entry) => entry.endsWith(".podspec"));
-  } catch {
-    return false;
-  }
-}
-
-function readManifest(packageRoot) {
-  try {
-    return JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-function collect(patterns, text, into) {
-  for (const pattern of patterns) {
-    pattern.lastIndex = 0;
-    for (const match of text.matchAll(pattern)) into.add(match[1]);
-  }
-}
-
-/**
- * Static facts about an installed package, read from its files as text:
- * platform-only source files, native code, native module and view names, and
- * whether it publishes a React Native entry that a bundler without the
- * `react-native` field or condition will not take.
- */
-export function inspectPackage(packageRoot) {
-  const manifest = readManifest(packageRoot) ?? {};
-  const files = new Set();
-  const platformFiles = [];
-  const nativeModules = new Set();
-  const nativeComponents = new Set();
-  const textFiles = [];
-  walk(packageRoot, (path) => {
-    const name = relative(packageRoot, path).split(sep).join("/");
-    files.add(name);
-    if (!sourceFile.test(name) || name.endsWith(".d.ts") || /\.(?:test|spec)\./.test(name)) return;
-    if (platformSuffix.test(name)) platformFiles.push(name);
-    textFiles.push(path);
-  });
-  // A platform file is "only" when no portable sibling of the same stem exists:
-  // the Roku build looks for .roku, .tv, then the plain file.
-  const platformOnly = [];
-  for (const name of platformFiles) {
-    const stem = name.replace(platformSuffix, "$1");
-    const sibling = portableSuffixes.some(
-      (suffix) =>
-        files.has(stem + suffix) ||
-        ["js", "jsx", "ts", "tsx", "mjs", "cjs"].some((ext) =>
-          files.has(`${stem}${suffix}.${ext}`),
-        ),
-    );
-    const index = ["js", "jsx", "ts", "tsx", "mjs", "cjs"].some((ext) =>
-      files.has(`${stem}/index.${ext}`),
-    );
-    if (!sibling && !index) platformOnly.push(name);
-  }
-  for (const path of textFiles) {
-    let size;
-    try {
-      size = statSync(path).size;
-    } catch {
-      continue;
-    }
-    if (size > 2_000_000) continue;
-    const text = readFileSync(path, "utf8");
-    if (!nativeTrigger.test(text)) continue;
-    collect(nativeNamePatterns, text, nativeModules);
-    collect(nativeComponentPatterns, text, nativeComponents);
-  }
-  const exportsField = JSON.stringify(manifest.exports ?? null);
-  return {
-    version: manifest.version ?? null,
-    hasNativeCode: packageHasNativeCode(packageRoot, manifest),
-    platformFiles: platformFiles.sort(),
-    platformOnlyFiles: platformOnly.sort(),
-    nativeModules: [...nativeModules].sort(),
-    nativeComponents: [...nativeComponents].sort(),
-    reactNativeEntry:
-      typeof manifest["react-native"] === "string" ||
-      /"react-native"\s*:/.test(exportsField) ||
-      Boolean(manifest.codegenConfig),
-    browserEntry: typeof manifest.browser === "string" || /"browser"\s*:/.test(exportsField),
-    peerDependencies: Object.keys(manifest.peerDependencies ?? {}).sort(),
-  };
-}
 
 const functionKinds = new Set([
   ts.SyntaxKind.FunctionDeclaration,
@@ -256,18 +100,6 @@ export function stubbedKinds(fallbacks) {
     ...(fallbacks?.expoNativeModule ? ["requireNativeModule"] : []),
     ...(fallbacks?.nitroHybridObject ? ["createHybridObject"] : []),
   ]);
-}
-
-function calleeName(expression) {
-  let node = expression;
-  while (ts.isParenthesizedExpression(node)) node = node.expression;
-  // Babel's `(0, _module.name)(...)`.
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken)
-    return calleeName(node.right);
-  if (ts.isIdentifier(node)) return { name: node.text, owner: "" };
-  if (ts.isPropertyAccessExpression(node))
-    return { name: node.name.text, owner: node.expression.getText().replace(/\s+/g, "") };
-  return null;
 }
 
 /**

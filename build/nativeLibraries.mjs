@@ -1,5 +1,6 @@
 import { registry } from "./registry.mjs";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { hasNativeCode } from "./packageInspection.mjs";
+export { hasNativeCode };
 import { relative, resolve, sep } from "node:path";
 
 const nativeLibrarySupport = registry.nativeLibrarySupport ?? {};
@@ -25,26 +26,6 @@ function packageOf(path) {
   const name = scoped ? `${parts[index + 1]}/${parts[index + 2]}` : parts[index + 1];
   const root = parts.slice(0, index + (scoped ? 3 : 2)).join(sep);
   return { name, root };
-}
-
-/** Android or iOS code that React Native would link at build time. */
-export function hasNativeCode(packageRoot) {
-  try {
-    const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"));
-    if (manifest.codegenConfig) return true;
-  } catch {
-    return false;
-  }
-  if (
-    existsSync(resolve(packageRoot, "android", "build.gradle")) ||
-    existsSync(resolve(packageRoot, "android", "build.gradle.kts"))
-  )
-    return true;
-  try {
-    return readdirSync(packageRoot).some((entry) => entry.endsWith(".podspec"));
-  } catch {
-    return false;
-  }
 }
 
 const ignored = new Set(["react", "react-native", "react-native-roku", "react-dom", "scheduler"]);

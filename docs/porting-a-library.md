@@ -9,6 +9,29 @@ saves a caption language, reads it back and shows the result on screen.
 depends on the bundled adapters in 0.88.3. The [prototype features](#when-the-javascript-entry-itself-needs-to-change)
 at the end require the 0.88.4-rc.1 development build.
 
+## Check an existing package
+
+With the development CLI on your path, run this in the library directory.
+The command is new in this checkout. You can also run it from a renderer clone
+with `node bin/react-native-roku.mjs check-library /path/to/library`.
+
+```sh
+react-native-roku check-library .
+```
+
+The command reads local source and checks the declared native module and view
+files. It runs no library code and needs no app, install step or device. Use
+`--json` for a machine-readable report. A missing file or malformed native
+declaration fails the check. A possible native call is a hint, even if it
+appears only in a mobile variant. Computed names, aliases and dependencies can
+hide calls. A clean scan gives no runtime guarantee.
+
+- Try one operation through the usual import. If it works, keep the test.
+- If it reaches a missing module, use that exact name in the factory example
+  below. Check the actual call first. Several names can be alternatives.
+- Check a companion in its own directory. The app build verifies which provider
+  it selects and whether its package includes the required files.
+
 ## How the renderer finds your code
 
 The renderer turns React Native views into a Roku SceneGraph. A library can
@@ -46,6 +69,33 @@ implementation to learn the contract, including missing values, errors,
 events and cleanup. Map it to [the available platform services](library-support.md#what-platform-offers).
 A library that uses a synchronous getter needs a deliberate design if Roku
 can only provide that value asynchronously.
+
+## Try a single platform file
+
+Suppose your library already imports `./picker` and exposes a capability check.
+Its `picker.js` loads a phone SDK. Keep the shared entry and all callers. If
+every TV needs the same behavior, ship `picker.tv.js`. If only Roku differs,
+ship the following sibling instead.
+
+**`picker.roku.js`**
+
+```js
+export function canPick() {
+  return false;
+}
+
+export async function pick() {
+  throw Object.assign(new Error("Picking documents is unavailable"), { code: "ERR_UNAVAILABLE" });
+}
+```
+
+Use your library's own unavailable result or error. For an extensionless
+relative import, Roku tries the Roku file, then the TV file, then the plain
+file by default. Include the sibling in your published package and make sure
+your build preserves the relative import. A prebundled phone implementation
+cannot switch files later. This approach needs no Roku dependency, manifest
+field, companion or separate release. Test the public import, the capability
+check and a direct call to the unavailable operation.
 
 ## Maintaining support as the library changes
 

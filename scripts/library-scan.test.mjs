@@ -129,7 +129,7 @@ test("scan consumers never resolve packages from the checkout enclosing the work
   ])
     copyFileSync(new URL(script, import.meta.url), join(checkout, "scripts", script));
   mkdirSync(join(checkout, "build"));
-  for (const file of ["applicationGlobals.mjs", "rokuGlobals.json"])
+  for (const file of ["applicationGlobals.mjs", "rokuGlobals.json", "packageInspection.mjs"])
     copyFileSync(new URL(`../build/${file}`, import.meta.url), join(checkout, "build", file));
   mkdirSync(join(root, "node_modules/@typescript"), { recursive: true });
   symlinkSync(
