@@ -358,12 +358,15 @@ read the saved value on the next launch **before** writing it again.
 
 ## When the JavaScript entry itself needs to change
 
-Try the original import first. If it fails to load, try isolating one
-file or subpath. Replace the entry only if that smaller fix fails or if
-measurements on the Roku Streaming Stick in the reference app show the
-ordinary entry adds more than 150 ms to cold launch or more than 3 MiB to
-settled memory. Compare the same screen on both entries. Record the numbers
-or the failing import and the smaller fixes tried with each exception.
+Keep the library's own JavaScript whenever it runs, including a working
+fallback. A crash or an out-of-memory exit on a Streaming Stick counts as
+a failure. Isolate the failing import or behavior and try a smaller fix
+before replacing a file, subpath or entry. Record the failure and why a
+smaller fix could not address it. Prefer one file to an entire entry.
+
+Measure and report launch and memory costs. A slow launch, large bundle
+or high memory use alone never justifies replacing third-party JavaScript.
+Performance fixes for a library belong in that library.
 
 For example, this field goes in a companion's manifest.
 

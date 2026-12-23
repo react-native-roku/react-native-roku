@@ -15,7 +15,12 @@ pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.1.0-rc.0
 ```
 
 - Keep normal library imports. Import Roku-specific Video extensions from
-  `@react-native-roku/adapters/video`. Expo Router uses the Roku entry.
+  `@react-native-roku/adapters/video`. Use Expo Router's own API. Replace
+  custom RouterStore and RokuRouterProvider integrations with Expo Router.
+  Against the retired Roku entry, Expo Router added 11.5 MiB on the Stick
+  and 11.4 MiB on the Ultra. Ultra console launch rose by 1.49 seconds.
+  The full reference app used 12.8 MiB more on the Stick and 12.7 MiB more
+  on the Ultra than the same screens on 0.88.3.
   For file-based routing or Expo Font, select `@react-native-roku/adapters`
   once in `buildPlugins`. Plugins run on the build machine.
 - Review your dependencies. Direct dependencies can now run setup, read the
