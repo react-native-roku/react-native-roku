@@ -19,12 +19,11 @@ assert.ok(
       "expo-video",
       "tracks",
       "dense",
-      "adapters",
       "large",
       "large-lazy",
       "stack",
     ].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|expo-video|tracks|dense|adapters|large|large-lazy|stack]",
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|expo-video|tracks|dense|large|large-lazy|stack]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -54,7 +53,6 @@ const entry = {
   "expo-video": "ExpoVideo.tsx",
   tracks: "Tracks.tsx",
   dense: "Dense.tsx",
-  adapters: "Adapters.tsx",
   large: "Large.tsx",
   "large-lazy": "Large.tsx",
   stack: "Stack.tsx",

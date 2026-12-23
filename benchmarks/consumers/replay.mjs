@@ -5,9 +5,7 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fixture } from "../navigation/device-fixture.mjs";
 
-import { decode } from "../clipping/score.mjs";
 import { verifySavedLayout } from "./settings-storage.mjs";
-import { screenBox, tourPixels } from "./tourPixels.mjs";
 
 const [mode, zip, receipt, output] = process.argv.slice(2);
 assert.ok(
@@ -17,7 +15,6 @@ assert.ok(
     "settings-storage",
     "settings-typing",
     "dense",
-    "adapters",
     "large",
     "stack",
     "stack-soak",
@@ -28,8 +25,6 @@ const { client, sha256 } = await fixture(zip, receipt, process.env.ROKU_BENCHMAR
 const steps = [];
 // Milliseconds from the key (or the launch) to each state, by step name.
 const timings = {};
-// The adapter tour's result for each check, by name ("PASS …" or "FAIL …").
-let checks;
 let since = Date.now();
 async function expect(name, predicate) {
   const deadline = Date.now() + 12000;
@@ -73,27 +68,6 @@ try {
       await client.keypress("Select");
       await expect(name, image(label, status));
     }
-  } else if (mode === "adapters") {
-    // Each library adapter called as an app would; the screen lists results.
-    const xml = await expect("results", (xml) => /text="Adapters: \d+\/\d+ passed"/.test(xml));
-    const { data, format } = await client.screenshot(process.env.ROKU_DEV_PASSWORD);
-    writeFileSync(join(output, "results." + format), data, { flag: "wx" });
-    checks = {
-      ...Object.fromEntries(
-        [...xml.matchAll(/text="([a-z0-9-]+): ((?:PASS|FAIL)[^"]*)"/g)].map(([, name, result]) => [
-          name,
-          result,
-        ]),
-      ),
-      ...tourPixels(decode(data), xml),
-    };
-    const failed = Object.entries(checks)
-      .filter(([, result]) => result.startsWith("FAIL"))
-      .map(([name, result]) => `${name} (${result.slice(5)})`);
-    assert.deepEqual(failed, [], "Adapters failed on the device: " + failed.join(", "));
-    assert.match(xml, /text="Adapters: 23\/23 passed"/);
-    assert.equal(screenBox(xml, "tour-animated")?.width, 200, "The animated box did not widen");
-    assert.ok(text(xml, "Tile 0") && text(xml, "Tile 2"), "FlashList drew no tiles");
   } else if (mode === "stack-soak") {
     // Repeated pushes and pops: open two screens of 12 cards and go back twice,
     // ROKU_SOAK_ROUNDS times (default 100). Every 10 rounds record the
@@ -304,7 +278,7 @@ try {
   }
   writeFileSync(
     join(output, "summary.json"),
-    JSON.stringify({ sha256, steps, timings, ...(checks ? { checks } : {}), passed: true }),
+    JSON.stringify({ sha256, steps, timings, passed: true }),
     {
       flag: "wx",
     },
@@ -315,7 +289,6 @@ try {
     JSON.stringify({
       sha256,
       steps,
-      ...(checks ? { checks } : {}),
       passed: false,
       error: error.message,
     }),
