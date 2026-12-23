@@ -112,3 +112,33 @@ test("companion build code needs explicit selection by its own name", (t) => {
   assert.deepEqual(projectPlugins(root, { buildPlugins: [], trustedLibraries }).plugins, []);
   assert.equal(projectPlugins(root, { buildPlugins }).provider.entry, "widget");
 });
+
+test("file-based routes use the selected build plugin and respect an explicit component entry", async (t) => {
+  const { readRokuConfig } = await import("./project.mjs");
+  const root = app(t),
+    dir = resolve(root, "node_modules/routes");
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(resolve(root, "app"));
+  writeFileSync(
+    resolve(dir, "package.json"),
+    JSON.stringify({
+      name: "routes",
+      "react-native-roku": { binding: 1, buildPlugin: "./plugin.cjs" },
+    }),
+  );
+  writeFileSync(
+    resolve(dir, "plugin.cjs"),
+    'exports.entry="routes/entry"; exports.findRoutesDirectory = root => require("node:path").join(root,"app")',
+  );
+  const configure = (fields) =>
+    writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ name: "Routes", ...fields }));
+  configure({});
+  assert.throws(() => readRokuConfig(root), /buildPlugins/);
+  configure({ buildPlugins: ["routes"] });
+  const routed = readRokuConfig(root);
+  assert.equal(routed.entry, "routes/entry");
+  assert.equal(routed.routes, resolve(root, "app"));
+  writeFileSync(resolve(root, "Home.tsx"), "export default () => null");
+  configure({ buildPlugins: ["routes"], entry: "Home.tsx" });
+  assert.equal(readRokuConfig(root).entry, "Home.tsx");
+});

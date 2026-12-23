@@ -843,3 +843,26 @@ test("a library can isolate a phone SDK with one TV or Roku file and no registra
     );
   }
 });
+
+test("consumer TypeScript resolves the roku export and .roku sibling first", (t) => {
+  const ts = require("@typescript/typescript6");
+  const root = fixture({
+    "app.ts": "",
+    "node_modules/widget/package.json": JSON.stringify({
+      name: "widget",
+      exports: { roku: "./entry.ts", default: "./other.ts" },
+    }),
+    "node_modules/widget/entry.ts": "export * from './view'",
+    "node_modules/widget/other.ts": "",
+    "node_modules/widget/view.roku.ts": "",
+    "node_modules/widget/view.ts": "",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const config = JSON.parse(readFileSync(resolve(packageRoot, "tsconfig.consumer.json"), "utf8"));
+  const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, packageRoot);
+  const file = (name, from) =>
+    ts.resolveModuleName(name, from, options, ts.sys).resolvedModule?.resolvedFileName;
+  const entry = resolve(root, "node_modules/widget/entry.ts");
+  assert.equal(file("widget", resolve(root, "app.ts")), entry);
+  assert.equal(file("./view", entry), resolve(root, "node_modules/widget/view.roku.ts"));
+});
