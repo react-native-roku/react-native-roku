@@ -8,7 +8,7 @@ import { dirname, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
-import { prepareRokuProject } from "./project.mjs";
+
 import {
   browserRemap,
   entryByPreference,
@@ -19,7 +19,6 @@ import {
 } from "./packageResolution.mjs";
 import { isPromisePolyfill, nodeBuiltinName, nodeShimFile, standInFile } from "./nodeBuiltins.mjs";
 import { hasFlowPragma, stripFlow } from "./flowStrip.mjs";
-import { iconFontAssets, iconFontsIn, iconSetNamesImported } from "./iconFonts.mjs";
 const require = createRequire(import.meta.url);
 const { withRoku } = require("./metro.cjs");
 const { packageRokuMetroAsset } = require("./assets.cjs");
@@ -632,95 +631,6 @@ test("Node module and stand-in names", () => {
   assert.equal(nodeShimFile("fs"), null);
 });
 
-test("icon sets name the font a bundle needs, and only the sets in the bundle", () => {
-  const expo = `import createIconSet from './createIconSet';
-import font from './vendor/Fonts/Ionicons.ttf';
-import glyphMap from './glyphmaps/Ionicons.json';
-export default createIconSet(glyphMap, 'ionicons', font);`;
-  const vectorIcons = `import createIconSet from './lib/create-icon-set';
-const iconSet = createIconSet(glyphMap, 'Ionicons', 'Ionicons.ttf');`;
-  const compiled = `const font_1 = require("./vendor/Fonts/Feather.ttf");
-exports.default = (0, createIconSet_1.default)(glyphMap, 'feather', font_1);`;
-  const root = fixture({
-    "node_modules/@expo/vector-icons/build/Ionicons.js": expo,
-    "node_modules/@expo/vector-icons/build/Feather.js": compiled,
-    "node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf": "ionicons",
-    "node_modules/@expo/vector-icons/build/vendor/Fonts/Feather.ttf": "feather",
-    "node_modules/react-native-vector-icons/Ionicons.js": vectorIcons,
-    "node_modules/react-native-vector-icons/Fonts/Ionicons.ttf": "Ionicons",
-    "node_modules/other/Icons.js": expo,
-  });
-  try {
-    const at = (path) => resolve(root, "node_modules", path);
-    const packageDirectory = at("@expo/vector-icons");
-    assert.deepEqual(
-      iconFontsIn(expo, at("@expo/vector-icons/build/Ionicons.js"), packageDirectory),
-      [{ family: "ionicons", file: at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf") }],
-    );
-    const files = [
-      at("@expo/vector-icons/build/Ionicons.js"),
-      at("@expo/vector-icons/build/Feather.js"),
-      at("react-native-vector-icons/Ionicons.js"),
-      at("other/Icons.js"),
-      at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf"),
-    ];
-    assert.deepEqual(Object.keys(iconFontAssets(files)).sort(), [
-      "Ionicons",
-      "feather",
-      "ionicons",
-    ]);
-    // A bundler that cannot drop unused sets packages the ones the app imports.
-    assert.deepEqual(Object.keys(iconFontAssets(files, { only: new Set(["Feather"]) })), [
-      "feather",
-    ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-  assert.deepEqual(
-    [
-      ...iconSetNamesImported(
-        `import {Ionicons, MaterialIcons as MI} from "@expo/vector-icons";
-import Feather from "@expo/vector-icons/build/Feather";
-const Fa = require("react-native-vector-icons/FontAwesome");
-import {Other} from "somewhere-else";`,
-      ),
-    ].sort(),
-    ["Feather", "FontAwesome", "Ionicons", "MaterialIcons"],
-  );
-});
-
-test("FontAwesome multi-style sets package the families their React Native components request", (t) => {
-  const packageName = "node_modules/react-native-vector-icons";
-  const root = fixture({
-    [`${packageName}/FontAwesome5.js`]: "export default createFA5iconSet(map, metadata, false);",
-    [`${packageName}/FontAwesome6.js`]: "export default createFA6iconSet(map, metadata, false);",
-    [`${packageName}/FontAwesome6Pro.js`]: "export default createFA6iconSet(map, metadata, true);",
-    [`${packageName}/Fonts/FontAwesome5_Brands.ttf`]: "brands 5",
-    [`${packageName}/Fonts/FontAwesome5_Regular.ttf`]: "regular 5",
-    [`${packageName}/Fonts/FontAwesome5_Solid.ttf`]: "solid 5",
-    [`${packageName}/Fonts/FontAwesome6_Brands.ttf`]: "brands 6",
-    [`${packageName}/Fonts/FontAwesome6_Regular.ttf`]: "regular 6",
-    [`${packageName}/Fonts/FontAwesome6_Solid.ttf`]: "solid 6",
-    [`${packageName}/Fonts/FontAwesome6_Pro_Thin.ttf`]: "thin 6",
-    [`${packageName}/Fonts/FontAwesome6_Pro_Sharp_Solid.ttf`]: "sharp 6",
-  });
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const at = (path) => resolve(root, packageName, path);
-  const files = ["FontAwesome5.js", "FontAwesome6.js", "FontAwesome6Pro.js"].map(at);
-  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome5"]) }), {
-    "FontAwesome5Brands-Regular": at("Fonts/FontAwesome5_Brands.ttf"),
-    "FontAwesome5Free-Regular": at("Fonts/FontAwesome5_Regular.ttf"),
-    "FontAwesome5Free-Solid": at("Fonts/FontAwesome5_Solid.ttf"),
-  });
-  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome6", "FontAwesome6Pro"]) }), {
-    "FontAwesome6Brands-Regular": at("Fonts/FontAwesome6_Brands.ttf"),
-    "FontAwesome6Free-Regular": at("Fonts/FontAwesome6_Regular.ttf"),
-    "FontAwesome6Free-Solid": at("Fonts/FontAwesome6_Solid.ttf"),
-    "FontAwesome6Pro-Thin": at("Fonts/FontAwesome6_Pro_Thin.ttf"),
-    "FontAwesome6Sharp-Solid": at("Fonts/FontAwesome6_Pro_Sharp_Solid.ttf"),
-  });
-});
-
 test("esbuild: a .ttf import is a small description of the file", async () => {
   const { exports } = await run({
     "fonts/Face.ttf": "not really a font",
@@ -827,80 +737,6 @@ test("Metro: font files become a description, and image preparation is unchanged
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-});
-
-test("a build packages the icon fonts its bundle uses, and roku.config.json fonts win by name", async (t) => {
-  const parent = resolve(packageRoot, ".local");
-  mkdirSync(parent, { recursive: true });
-  const root = mkdtempSync(resolve(parent, "icon-fonts-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const write = (path, text) => {
-    mkdirSync(resolve(root, path, ".."), { recursive: true });
-    writeFileSync(resolve(root, path), text);
-  };
-  const set = (name, family) =>
-    write(
-      `node_modules/@expo/vector-icons/build/${name}.js`,
-      `import createIconSet from "./createIconSet";
-import font from "./vendor/Fonts/${name}.ttf";
-const glyphMap = { home: 1 };
-export default createIconSet(glyphMap, "${family}", font);`,
-    );
-  write(
-    "node_modules/@expo/vector-icons/package.json",
-    '{"name":"@expo/vector-icons","sideEffects":false,"main":"build/Icons.js"}',
-  );
-  write(
-    "node_modules/@expo/vector-icons/build/createIconSet.js",
-    `import { Text } from "react-native";
-import { createElement } from "react";
-export default (glyphMap, fontFamily, font) => (props) =>
-  createElement(Text, { style: { fontFamily } }, String.fromCodePoint(glyphMap[props.name]));`,
-  );
-  write(
-    "node_modules/@expo/vector-icons/build/Icons.js",
-    `export { default as Ionicons } from "./Ionicons";
-export { default as Feather } from "./Feather";
-export { default as Entypo } from "./Entypo";`,
-  );
-  set("Ionicons", "ionicons");
-  set("Feather", "feather");
-  set("Entypo", "entypo");
-  for (const name of ["Ionicons", "Feather", "Entypo"])
-    write(`node_modules/@expo/vector-icons/build/vendor/Fonts/${name}.ttf`, name + " bytes");
-  write("assets/Mine.ttf", "my own bytes");
-  write(
-    "roku.config.json",
-    JSON.stringify({
-      name: "IconApp",
-      entry: "src/App.tsx",
-      fonts: {
-        defaultFamily: "Mine",
-        assets: { Mine: "./assets/Mine.ttf", feather: "./assets/Mine.ttf" },
-      },
-    }),
-  );
-  write(
-    "src/App.tsx",
-    `import { Ionicons, Feather } from "@expo/vector-icons";
-export default function App() { return <><Ionicons name="home" /><Feather name="home" /></>; }`,
-  );
-  const result = await prepareRokuProject(root);
-  // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
-  // Feather's family is already named in roku.config.json, which wins.
-  const importedIonicons =
-    "rnr-font:node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf";
-  assert.deepEqual(Object.keys(result.fonts.assets).sort(), [
-    "Mine",
-    "feather",
-    "ionicons",
-    importedIonicons,
-  ]);
-  assert.equal(result.fonts.assets[importedIonicons], result.fonts.assets.ionicons);
-  assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
-  assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
-  const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");
-  assert.match(source, /"ionicons":font\d/);
 });
 
 test("esbuild: the plain file beats a .native file, a lone .native file is used, and .roku beats both", async () => {

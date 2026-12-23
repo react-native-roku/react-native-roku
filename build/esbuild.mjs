@@ -167,8 +167,7 @@ export function rokuPlugin({
           ? expanded
           : { loader: "jsx", contents: lowered, watchDirs: expanded?.watchDirs };
       });
-      // Font files: the module is a small description, and the build packages the fonts
-      // that icon libraries load (build/iconFonts.mjs).
+      // The build packages imported fonts after collecting the used assets.
       builder.onLoad({ filter: /\.(?:ttf|otf)$/i, namespace: "file" }, (args) => ({
         loader: "json",
         contents: JSON.stringify({

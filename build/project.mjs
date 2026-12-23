@@ -1,4 +1,3 @@
-import { svgComponentsPlugin } from "./svgComponents.mjs";
 import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
@@ -47,7 +46,6 @@ import { sharedRuntimeModules } from "./sharedRuntimeModules.mjs";
 import { lightTextDefaultsPlugin } from "./textColorDefaults.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
-import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
 import {
   libraryFilesMessages,
@@ -687,30 +685,6 @@ export function generateSdkEntry({
     mainSource: rokuMainSource(scene),
   };
 }
-/** The icon fonts the bundle used, minus any family roku.config.json already names. */
-function iconFontsToPackage(metafile, usedSources, root, config) {
-  if (!metafile) return {};
-  const files = [...usedSources].map((path) => resolve(root, path));
-  // Metro includes every module a package requires, so it packages only the sets the
-  // app's own files import. esbuild drops the sets nothing uses.
-  let only;
-  if (config.bundler === "metro") {
-    only = new Set();
-    for (const file of files) {
-      if (file.split(/[\\/]/).includes("node_modules") || !/\.[cm]?[jt]sx?$/.test(file)) continue;
-      try {
-        for (const name of iconSetNamesImported(readFileSync(file, "utf8"))) only.add(name);
-      } catch {}
-    }
-  }
-  const named = new Set([
-    ...Object.keys(config.fonts.assets),
-    ...Object.keys(config.fonts.families ?? {}),
-  ]);
-  return Object.fromEntries(
-    Object.entries(iconFontAssets(files, { only })).filter(([family]) => !named.has(family)),
-  );
-}
 function refuseProductionTestStore(...directories) {
   if (directories.some((directory) => existsSync(resolve(directory, "csfake"))))
     throw new RokuUserError(
@@ -913,7 +887,6 @@ export async function prepareRokuProject(
         plugins: [
           ...(sdkLink ? [sharedRuntimeModules()] : []),
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
-          svgComponentsPlugin(root, compilation.development),
           images.esbuildPlugin(),
           ...plugins.map((plugin) => plugin.esbuildPlugin?.(root)).filter(Boolean),
           ...(config.reactCompiler
@@ -946,15 +919,9 @@ export async function prepareRokuProject(
         .map(([path]) => path),
     ),
   );
-  // Icon fonts (@expo/vector-icons, react-native-vector-icons) the bundle reached are
-  // packaged beside the fonts roku.config.json names, which win by name.
-  const iconFonts = iconFontsToPackage(imageMetafile, usedImageSources, root, config);
-  const automaticFonts = { ...iconFonts };
+  const automaticFonts = {};
   const byFile = new Map(
-    Object.entries({ ...configuredFonts, ...iconFonts }).map(([family, path]) => [
-      realpathSync(path),
-      family,
-    ]),
+    Object.entries(configuredFonts).map(([family, path]) => [realpathSync(path), family]),
   );
   const aliases = new Map();
   for (const uri of usedImageSources) {
@@ -968,9 +935,6 @@ export async function prepareRokuProject(
       aliases.set(name, previous);
       continue;
     }
-    // Metro registers all of an icon package's sets. Keep its existing
-    // selection of the sets the app imports.
-    if (config.bundler === "metro" && iconPackageOf(path)) continue;
     const bytes = readExternalProjectFont(file);
     if (!bytes) {
       frontendWarnings.push(`Font asset ${JSON.stringify(uri)} is not a valid standalone font.`);

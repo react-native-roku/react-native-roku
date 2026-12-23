@@ -470,8 +470,7 @@ exports.packageRokuMetroAsset = async function packageRokuMetroAsset(data, optio
       ...data,
       rokuSource: packageMedia(data.files[0], type, normalized.root, normalized.generatedDirectory),
     };
-  // A font file is not packaged here: the build packages the fonts icon libraries use
-  // (build/iconFonts.mjs). The module describes the file, as the esbuild loader does.
+  // The build packages imported fonts after collecting the used assets.
   if (/^(?:ttf|otf)$/i.test(data.type) && Array.isArray(data.files) && data.files.length)
     return {
       ...data,
