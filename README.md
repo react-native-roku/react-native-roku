@@ -12,7 +12,8 @@ allows development and sideloading. Streaming Store submission is unavailable du
 ## Library support
 
 [Add Roku support to an existing React Native library](docs/porting-a-library.md).
-The example covers a library you maintain and a companion for an unchanged dependency.
+Start with the original package. If an operation needs a device binding, a
+companion can provide it without changing the library or its release process.
 
 The 0.88.4-rc.0 prerelease moves third-party APIs into the libraries that implement
 them. The platform archive registers React Native and discovers Roku bindings
@@ -21,7 +22,7 @@ before upgrading a project that uses bundled adapters.
 
 This branch prepares 0.88.4-rc.1 with trusted companion entries and build hooks.
 The commands below still select the published 0.88.4-rc.0 preview. Stay on `react-native-roku@0.88.3`
-for bundled adapters until your dependencies ship compatible Roku versions.
+for bundled adapters until you have verified compatible providers.
 Test the migration in a separate app or branch and keep the previous lockfile.
 
 ## Start a new Roku app
@@ -168,11 +169,9 @@ and remains available as a rollback in 0.88. The next release removes it. Existi
 
 ## Libraries
 
-Many JavaScript-only libraries work unchanged. Libraries that need native code
-can ship their own [Roku implementation](docs/library-support.md). Generated
-apps discover declarations in the installed dependency graph. Keep the
-usual imports. A package that needs a native module must supply its Roku
-implementation or have a companion that does. See
+Many JavaScript-only libraries work unchanged. Test the operation first.
+For native calls, reuse an existing binding or supply a [companion](docs/library-support.md).
+Apps discover installed declarations and keep their usual imports. See
 [library registration and migration](docs/library-support.md#ownership-and-migration)
 before upgrading an application that relied on automatic replacement.
 

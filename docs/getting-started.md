@@ -1042,9 +1042,9 @@ What differs:
   `FlatList`; `VirtualizedList` is not lazy and section headers do not stick.
 - `react-native-roku run --logs` streams the device console. An uncaught error
   shows an error screen with Reload instead of a blank channel.
-- Install a Roku-enabled version of `react-native-video` to keep its normal
-  imports. Check its props, playback formats and ref methods in that package.
-  Gradient and image packages also own their Roku implementations.
+- Check the [provider and version](library-support.md#ownership-and-migration)
+  for Video, Gradient and Image. A library or a separate companion can supply
+  the native implementation. Verify the operations you use on a device.
 - When the bundle includes another library with Android or iOS code, `build`
   and `run` print a warning that names it, the file that imports it and, for
   well-known ones, what to use on Roku. If such a library ships source only

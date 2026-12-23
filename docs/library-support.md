@@ -9,8 +9,10 @@ alongside its usual JavaScript. The generated entry registers factories before
 loading the app. The first lookup of a native name loads its implementation.
 Use the public `RokuPlatform` services and keep OS-specific code in the factory.
 
-Prefer a declaration in the library itself. Separate companion packages and
-file overlays remain experimental. See [registration and rollback](compatibility.md#library-registration).
+Reuse a working declaration if one exists. Otherwise the Roku integration
+maintainer should try a companion before proposing changes to the library.
+Keep the original library's test and release process intact. Separate
+companion packages and file overlays remain experimental. See [registration and rollback](compatibility.md#library-registration).
 
 Both bundlers associate a declaration with the installed package directory,
 including the real directory behind a workspace symlink. A companion and a

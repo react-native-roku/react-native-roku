@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RokuUserError } from "./errors.mjs";
 import { inspectPackage } from "./packageInspection.mjs";
-import { nativeDeclarations, readSections } from "./libraryNativeModules.mjs";
+import { nativeDeclarations, packageFile, readSections } from "./libraryNativeModules.mjs";
 
 /** Local source hints. Only the app build can tell which files and providers win. */
 export function checkLibrary(directory) {
@@ -22,7 +22,23 @@ export function checkLibrary(directory) {
     throw new RokuUserError(`${path}: "react-native-roku" must be an object.`);
 
   const declarations = [];
+  const replacements = [];
   for (const section of readSections(path, field)) {
+    const { spec, at, library = name } = section;
+    if (spec.entry !== undefined) {
+      packageFile(path, at("entry"), spec.entry, directory);
+      replacements.push({ library, kind: "entry", name: library });
+    }
+    for (const kind of ["subpaths", "files"]) {
+      const map = spec[kind];
+      if (map === undefined) continue;
+      if (!map || typeof map !== "object" || Array.isArray(map))
+        throw new RokuUserError(`${path}: ${at(kind)} must map names to files.`);
+      for (const [key, target] of Object.entries(map)) {
+        packageFile(path, at(kind), target, directory);
+        replacements.push({ library, kind, name: key });
+      }
+    }
     for (const { key, itemName, file } of nativeDeclarations(path, section))
       declarations.push({
         library: section.library ?? name,
@@ -59,7 +75,15 @@ export function checkLibrary(directory) {
     (scan.hasNativeCode && !scan.nativeComponents.length && !scan.nativeModules.length)
   )
     steps.push("Inspect the operation manually for native calls the scan could not identify.");
-  if (declarations.length)
+  if (replacements.length)
+    steps.push(
+      "Disable each replacement in a test app. Keep only those with a failing operation and a removal test.",
+    );
+  if (modules.length || views.length || scan.platformOnlyFiles.length)
+    steps.push(
+      "Try a companion before asking the original library to change. Keep device checks with the Roku provider.",
+    );
+  if (declarations.length || replacements.length)
     steps.push(
       "Verify the packed provider in a consumer. Exercise success, unavailable behavior and cleanup.",
     );
@@ -71,6 +95,7 @@ export function checkLibrary(directory) {
     name,
     ...scan,
     declarations,
+    replacements,
     review: { nativeModules: modules, nativeComponents: views },
     steps,
   };
@@ -92,6 +117,10 @@ export function renderLibraryCheck(report) {
   for (const { library, kind, name, absent } of report.declarations)
     lines.push(
       `${JSON.stringify(library)} ${kind} ${JSON.stringify(name)} — ${absent ? "declared absent" : "file found"}`,
+    );
+  for (const { library, kind, name } of report.replacements)
+    lines.push(
+      `Review replacement in ${JSON.stringify(library)} — ${kind} ${JSON.stringify(name)}`,
     );
   if (report.incomplete) lines.push("Some files were unreadable or exceeded scan limits.");
   if (report.dynamic) lines.push("Some native names are computed at runtime.");

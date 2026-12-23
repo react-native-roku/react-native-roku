@@ -1,7 +1,12 @@
 # Add Roku support to an existing React Native library
 
-Start with one operation your app needs. Keep the library's public imports and
-implement the part that depends on the device. In this walkthrough pressing OK
+**Start without asking the library author to change anything.** Try one operation through the
+ordinary import. If it works, keep a test in your app. If a native call is
+missing, the Roku integration maintainer can [supply a companion](#option-b-create-a-companion-package)
+and own device tests, version checks and releases. No upstream fork, SDK,
+workflow or release step is required for that path.
+
+Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
 
 **Which version should I use?** The native module example below works with
@@ -20,7 +25,8 @@ react-native-roku check-library .
 ```
 
 The command reads local source and checks the declared native module and view
-files. It runs no library code and needs no app, install step or device. Use
+files. It also lists declared entry, subpath and file replacements. For each,
+try the operation with that replacement disabled and record why it is needed. It runs no library code and needs no app, install step or device. Use
 `--json` for a machine-readable report. A missing file or malformed native
 declaration fails the check. A possible native call is a hint, even if it
 appears only in a mobile variant. Computed names, aliases and dependencies can
@@ -136,11 +142,10 @@ Use a scratch directory with sibling folders `library/` and `app/`. The
 example package name is local. It saves a preference for this channel and
 does not change system captions. Choose **one** way to supply the module.
 
-- **You maintain the library.** Add the factory and its declaration to the
-  library. Other platforms continue using their existing implementations.
-- **Someone else maintains it.** Put the same factory in a separate
-  [companion package](#option-b-create-a-companion-package). You can publish
-  and version that package separately while the app keeps its usual imports.
+- **Default.** Use a [companion package](#option-b-create-a-companion-package).
+  The Roku maintainer tests the binding against the installed library.
+- **If the library author wants to own the binding.** Ship the factory in
+  the original library with an optional peer. Keep mobile installs unchanged.
 
 ### The existing library API
 
@@ -361,16 +366,14 @@ The published 0.88.4-rc.0 cannot use these companion entry overrides.
 
 ### How this works for a video library
 
-In the development pilot the app still imports `Video` from
-`react-native-video`. The companion's `entry` selects a wrapper on Roku.
-The wrapper loads the installed React Native entry through `react-native-video/src/index`,
-so upstream still processes props and translates events. The companion also
-supplies the `RCTVideo` native view and the `VideoManager` module.
+Keep the standard `react-native-video` import. The development companion
+provides the `RCTVideo` view and `VideoManager` module. Video continues to
+process props, translate events and expose its standard ref methods.
 
-That source path is an extra dependency on upstream internals. Prefer a
-public subpath when available. If you need an internal path, pin the tested
-version and check that path, the view's events and the ref methods on every
-upgrade. A working import alone cannot establish that video playback works.
+Some apps also need downloaded ranges or a loader that tracks imperative
+source changes. Put those additions behind an explicit import from the
+companion. This keeps the ordinary entry and types unchanged. Test source
+changes, seek, events and disposal on both paths before testing on a device.
 
 ## Troubleshoot and ship
 

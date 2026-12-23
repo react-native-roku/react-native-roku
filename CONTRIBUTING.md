@@ -17,6 +17,12 @@ Mark unsupported operations explicitly. Keep product routes, data/query policy,
 focus topology, server behavior and feature composition out of this package.
 Native code owns mechanics; applications own their product decisions.
 
+Start with zero changes to other projects. Show the failing operation with the
+original package. A shared React Native failure belongs here. Keep library
+bindings and their version checks in the companion. For a necessary upstream
+fix, explain each changed file and why a local binding cannot solve it.
+Keep platform-specific code opt-in for that project's maintainers.
+
 The public alias manifest owns resolution; the public TypeScript config is
 checked against it. Keep generic compatibility transforms in the package's build
 plugin. Do not repair consumers by editing installed dependencies or creating

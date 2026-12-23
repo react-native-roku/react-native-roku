@@ -394,6 +394,20 @@ test("check-library reads local bindings without running package code", (t) => {
   assert.deepEqual(report.review, { nativeModules: ["Caption"], nativeComponents: [] });
   assert.equal(report.dynamic, true);
   assert.equal(report.declarations[0].absent, true);
+  manifest();
+  assert.match(check().stdout, /Try a companion/);
+  const file = "./views.ts";
+  manifest({
+    libraries: { captions: { entry: file, subpaths: { ui: file }, files: { "src/view": file } } },
+  });
+  assert.deepEqual(JSON.parse(check("--json").stdout).replacements, [
+    { library: "captions", kind: "entry", name: "captions" },
+    { library: "captions", kind: "subpaths", name: "ui" },
+    { library: "captions", kind: "files", name: "src/view" },
+  ]);
+  assert.match(check().stdout, /Disable each replacement/);
+  manifest({ for: "captions", files: { "src/view": "./missing.ts" } });
+  assert.match(check().stderr, /not a file inside the package/);
   manifest({ nativeModules: { Caption: "./../outside.ts" } });
   assert.match(check().stderr, /not a file inside the package/);
   assert.deepEqual(readdirSync(root).sort(), ["index.js", "package.json", "views.ts"]);
