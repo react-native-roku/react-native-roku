@@ -49,6 +49,7 @@ const bindings: Environment[] = [],
   listeners = new Set<(event: { window: ScaledSize; screen: ScaledSize }) => void>();
 let defaultSystem: NativeSystemState | undefined;
 const systemListeners = new Set<(event: SystemEvent) => void>();
+const preferenceListeners = new Set<(event?: SystemEvent) => void>();
 let releaseSystem: (() => void) | undefined;
 const system = () =>
   bindings[bindings.length - 1]?.system ?? (defaultSystem ??= new NativeSystemState());
@@ -125,6 +126,8 @@ function notifyEnvironmentListener<T>(listener: (event: T) => void, event: T): v
 
 function publishSystemEvent(event: SystemEvent): void {
   for (const listener of [...systemListeners]) notifyEnvironmentListener(listener, event);
+  if (event.type === "reduceMotion" || event.type === "screenReader")
+    for (const listener of [...preferenceListeners]) notifyEnvironmentListener(listener, event);
 }
 
 export function bindNativeEnvironment(environment: Environment): () => void {
@@ -153,6 +156,7 @@ export function bindNativeEnvironment(environment: Environment): () => void {
   bindings.push(token);
   if (!releaseSystem) {
     releaseSystem = system().subscribe(publishSystemEvent);
+    for (const sync of preferenceListeners) sync();
     // Listeners added before the first root learn the network facts the
     // device reported before it mounted.
     const network = system().getSnapshot().network;
@@ -362,18 +366,30 @@ export const AccessibilityInfo = /* @__PURE__ */ Object.freeze({
     type: "reduceMotionChanged" | "screenReaderChanged",
     listener: (enabled: boolean) => void,
   ) {
-    const callback = (event: SystemEvent) => {
-      if (
-        ((type === "reduceMotionChanged" && event.type === "reduceMotion") ||
-          (type === "screenReaderChanged" && event.type === "screenReader")) &&
-        typeof event.value === "boolean"
-      )
-        return listener(event.value);
+    if (type !== "reduceMotionChanged" && type !== "screenReaderChanged") return { remove() {} };
+    const key = type === "reduceMotionChanged" ? "reduceMotion" : "screenReader";
+    let pending = false;
+    const callback = (event?: SystemEvent) => {
+      if (event) {
+        if (!pending && event.type === key && typeof event.value === "boolean")
+          return listener(event.value);
+        return;
+      }
+      // Let an import-time preference promise settle before delivering the first
+      // root's current value, including any change made while mounting.
+      const subscription = releaseSystem;
+      pending = true;
+      void Promise.resolve().then(() => {
+        if (subscription !== releaseSystem || !preferenceListeners.has(callback)) return;
+        pending = false;
+        const value = system().getSnapshot()[key];
+        if (value !== undefined) notifyEnvironmentListener(listener, value);
+      });
     };
-    systemListeners.add(callback);
+    preferenceListeners.add(callback);
     return {
       remove: () => {
-        systemListeners.delete(callback);
+        preferenceListeners.delete(callback);
       },
     };
   },

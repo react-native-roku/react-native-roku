@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { NativeSystemState } from "./NativeSystemState";
-import { AccessibilityInfo, Appearance, AppState } from "./environment";
+import { AccessibilityInfo, Appearance, AppState, bindNativeEnvironment } from "./environment";
 import { createNativeRoot } from "./createNativeRoot";
 import { SafeAreaListener, SafeAreaProvider, SafeAreaView, useSafeAreaFrame } from "./safeArea";
 import { View } from "./primitives";
@@ -17,6 +17,68 @@ const text = {
 };
 const warnings = developmentWarnings();
 describe("host system facts and safe-area geometry", () => {
+  it.each([false, true])(
+    "updates import-time defaults after a root mounts (delayed %s)",
+    async (delayed) => {
+      const motion: boolean[] = [],
+        reader: boolean[] = [];
+      void AccessibilityInfo.isReduceMotionEnabled().then((value) => motion.push(value));
+      void AccessibilityInfo.isScreenReaderEnabled().then((value) => reader.push(value));
+      const motionSubscription = AccessibilityInfo.addEventListener(
+        "reduceMotionChanged",
+        (value) => motion.push(value),
+      );
+      const readerSubscription = AccessibilityInfo.addEventListener(
+        "screenReaderChanged",
+        (value) => reader.push(value),
+      );
+      if (delayed) await Promise.resolve();
+      const system = new NativeSystemState({ reduceMotion: false, screenReader: true });
+      const unmount = bindNativeEnvironment({ system, viewport: { width: 800, height: 600 } });
+      try {
+        await Promise.resolve();
+        expect(motion).toEqual([true, false]);
+        expect(reader).toEqual([false, true]);
+        system.publish({ reduceMotion: true, screenReader: false });
+        expect(motion).toEqual([true, false, true]);
+        expect(reader).toEqual([false, true, false]);
+      } finally {
+        motionSubscription.remove();
+        readerSubscription.remove();
+        unmount();
+      }
+    },
+  );
+
+  it("syncs only still-subscribed listeners with the latest mounted preferences", async () => {
+    const events: string[] = [];
+    const listen = (name: string) =>
+      AccessibilityInfo.addEventListener("reduceMotionChanged", (value) =>
+        events.push(name + "=" + value),
+      );
+    const system = new NativeSystemState({ reduceMotion: false });
+    const mount = () => bindNativeEnvironment({ system, viewport: { width: 800, height: 600 } });
+    const active = listen("active");
+    const removed = listen("removed");
+    const dispose = mount();
+    dispose();
+    await Promise.resolve();
+    expect(events).toEqual([]);
+    const unmount = mount();
+    removed.remove();
+    const late = listen("late");
+    try {
+      system.publish({ reduceMotion: true });
+      await Promise.resolve();
+      expect(events).toEqual(["late=true", "active=true"]);
+    } finally {
+      late.remove();
+      active.remove();
+      unmount();
+    }
+    expect(system.listenerCount).toBe(0);
+  });
+
   it("uses safe AccessibilityInfo defaults and forwards actual system changes with cleanup", async () => {
     const announcements: string[] = [],
       events: unknown[] = [];
