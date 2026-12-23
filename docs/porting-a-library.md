@@ -2,10 +2,11 @@
 
 **Start without asking the library author to change anything.** Try one operation through the
 ordinary import. If it works, keep a test in your app. If a native call is
-missing, an app or community maintainer can [supply a companion](#option-b-create-a-companion-package)
-and own device tests, version checks and releases. An app can keep a binding
-private. Upstream authors can keep their dependencies, CI and release process
-unchanged. No central registration is required.
+missing, keep the library's JavaScript and bind the exact native operation.
+Prefer an optional factory in the library when its maintainer opts in.
+A Roku maintainer can test that change in a temporary fork and own device
+checks separately. Keep an exit plan for the fork. No central registration
+or new upstream CI job is required.
 
 Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
@@ -150,7 +151,7 @@ test subscription and disposal, and report when it is unavailable.
 ### Moving a factory into the original library
 
 A companion can supply the factory while the library stays unchanged. If
-you take over that factory, ship its declaration and tests with your library.
+you take over that factory, ship its declaration and agree on who tests it.
 Keep Roku dependencies optional for mobile users. Verify an ordinary Android
 and iOS import without the renderer installed.
 
@@ -166,10 +167,10 @@ Use a scratch directory with sibling folders `library/` and `app/`. The
 example package name is local. It saves a preference for this channel and
 does not change system captions. Choose **one** way to supply the module.
 
-- **Default.** Use a [companion package](#option-b-create-a-companion-package).
+- **For a library you maintain**, [ship the factory in your package](#option-a-ship-the-factory-in-your-library)
+  with an optional renderer peer. Keep mobile installs unchanged.
+- **For an independent implementation**, use a [companion package](#option-b-create-a-companion-package).
   Its maintainer tests the binding against the installed library.
-- **If the library author wants to own the binding.** Ship the factory in
-  the original library with an optional peer. Keep mobile installs unchanged.
 
 ### The existing library API
 

@@ -104,7 +104,7 @@ export function checkLibrary(directory) {
     );
   if (modules.length || views.length || scan.platformOnlyFiles.length)
     steps.push(
-      "Try a companion before asking the original library to change. Keep device checks with the Roku provider.",
+      "For a required native call, prefer an optional factory in the library. A separate maintainer can supply a companion.",
     );
   if (declarations.length || replacements.length)
     steps.push(

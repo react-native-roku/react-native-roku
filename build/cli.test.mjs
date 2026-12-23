@@ -395,7 +395,7 @@ test("check-library reads local bindings without running package code", (t) => {
   assert.equal(report.dynamic, true);
   assert.equal(report.declarations[0].absent, true);
   manifest();
-  assert.match(check().stdout, /Try a companion/);
+  assert.match(check().stdout, /optional factory in the library/);
   const file = "./views.ts";
   manifest({
     libraries: { captions: { entry: file, subpaths: { ui: file }, files: { "src/view": file } } },
