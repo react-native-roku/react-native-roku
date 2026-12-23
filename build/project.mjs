@@ -161,6 +161,7 @@ export const rokuConfigKeys = Object.freeze([
   "displayName",
   "entry",
   "buildPlugins",
+  "nativeProviders",
   "trustedLibraries",
   "sharedPackages",
   "entryMode",

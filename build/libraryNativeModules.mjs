@@ -293,9 +293,18 @@ export function usesAdapter(plan, request) {
 export function libraryNativeModules(root, additionalDependencies = []) {
   const keep = appKeptAdapters(root);
   const config = resolve(root, "roku.config.json");
-  const approved = existsSync(config)
-    ? JSON.parse(readFileSync(config, "utf8")).trustedLibraries
-    : undefined;
+  const { trustedLibraries: approved, nativeProviders = {} } = existsSync(config)
+    ? JSON.parse(readFileSync(config, "utf8"))
+    : {};
+  if (
+    !isObject(nativeProviders) ||
+    Object.keys(nativeProviders).some(
+      (key) => !Object.hasOwn(kinds, key) || !isObject(nativeProviders[key]),
+    )
+  )
+    throw new RokuUserError(
+      `${config}: nativeProviders must map nativeModules or nativeComponents names to package names.`,
+    );
   validateTrustedLibraries(approved);
   const access = [];
   const kept = [];
@@ -461,20 +470,22 @@ export function libraryNativeModules(root, additionalDependencies = []) {
             });
           continue;
         }
-        const other = owners[key].get(itemName);
+        const claims = owners[key].get(itemName) ?? {};
+        const rank = serves ? "companion" : "library";
+        const other = claims[rank]?.package;
         if (other)
           throw new RokuUserError(
             `The ${noun} ${JSON.stringify(itemName)} is declared ${other === name ? `twice by ${name}` : `by both ${other} and ${name}`}. Only one installed library can supply a ${noun} of one name.`,
           );
-        owners[key].set(itemName, name);
-        contributes = true;
-        found[key].push({
+        claims[rank] = {
           name: itemName,
           file,
           package: name,
           version: manifest.version,
           for: serves,
-        });
+        };
+        owners[key].set(itemName, claims);
+        contributes = true;
       }
       if (spec.setup !== undefined) {
         const file = packageFile(path, at("setup"), spec.setup, directory);
@@ -573,6 +584,31 @@ export function libraryNativeModules(root, additionalDependencies = []) {
       if (contributes) {
         bind(name, path);
       }
+    }
+  }
+  for (const [key, names] of Object.entries(owners)) {
+    const choices = new Map(Object.entries(nativeProviders[key] ?? {}));
+    for (const [name, provider] of choices) {
+      const claims = names.get(name);
+      if (
+        typeof provider !== "string" ||
+        !claims ||
+        !Object.values(claims).some((item) => item.package === provider)
+      )
+        throw new RokuUserError(
+          `${config}: nativeProviders.${key}.${name} selects ${JSON.stringify(provider)}, which does not supply this name.`,
+        );
+    }
+    for (const [name, { library, companion }] of names) {
+      const winner =
+        choices.has(name) && choices.get(name) === companion?.package
+          ? companion
+          : (library ?? companion);
+      found[key].push(winner);
+      if (library && companion)
+        warnings.push(
+          `Selected ${winner.package} for ${kinds[key].noun} ${name} (${choices.has(name) ? "roku.config.json" : "library declaration"}) over ${winner === library ? companion.package : library.package}.`,
+        );
     }
   }
   const real = new Set(owners.nativeModules.keys());

@@ -1512,3 +1512,37 @@ test("linked providers select native siblings in both frontends without affectin
     assert.equal(from(nested), resolve(nested, "impl.js"));
   }
 });
+
+test("the app can choose a companion over a library for one name in either discovery order", (t) => {
+  const spec = { nativeModules: declared, nativeComponents: declared };
+  for (const dependencies of [bothInstalled, { [companionName]: "1", [storage]: "2" }]) {
+    const root = app(
+      t,
+      {
+        ...library(storage, declared),
+        [`node_modules/${storage}/package.json`]: JSON.stringify({
+          name: storage,
+          "react-native-roku": spec,
+        }),
+        ...companion({ binding: 1, libraries: { [storage]: spec } }),
+      },
+      dependencies,
+    );
+    const initial = libraryNativeModules(root);
+    assert.equal(initial.modules[0].package, storage);
+    assert.equal(initial.components[0].package, storage);
+    assert.ok(initial.warnings[0].includes("Selected " + storage));
+    const select = (provider) =>
+      writeFileSync(
+        resolve(root, "roku.config.json"),
+        JSON.stringify({ nativeProviders: { nativeModules: { RNCAsyncStorage: provider } } }),
+      );
+    select(companionName);
+    const result = libraryNativeModules(root);
+    assert.equal(result.modules[0].package, companionName);
+    assert.equal(result.components[0].package, storage);
+    assert.ok(result.warnings[0].includes("Selected " + companionName));
+    select("missing");
+    assert.throws(() => libraryNativeModules(root), /does not supply this name/);
+  }
+});

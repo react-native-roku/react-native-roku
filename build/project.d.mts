@@ -21,6 +21,10 @@ export interface RokuProjectConfig {
   name: string;
   /** Packages explicitly trusted to run build-time hooks. */
   buildPlugins?: string[];
+  nativeProviders?: {
+    nativeModules?: Record<string, string>;
+    nativeComponents?: Record<string, string>;
+  };
   trustedLibraries?: string[];
   /** Resolve duplicate React context packages with matching versions from the app. */
   sharedPackages?: string[];
