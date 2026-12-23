@@ -185,15 +185,6 @@
       ],
       "scope": "Failed renderer preparation releases ready and late sibling raster leases without publishing partial fields; committed predecessors and newer cohorts keep their ownership until replacement/unmount. Started font/raster promises remain observed after a later synchronous build/walk failure, preserving the original error and existing latched-flush contract. Public packed consumer uses the actual 80,000-byte bounded cache for failure, released-entry eviction, recovery and full retirement. Native font metrics, mask/write output and firmware timing remain device-pending. FontResources fault-port checks preserve synchronous initialization and asynchronous readiness errors, maintain the existing failed-identity budget, fence retired readiness/metrics, and retain retryable disposal authority without duplicate reentrant removal. All font cleanup is attempted before reporting its first failure; changed native source compiles through the packed SDK lane, without claiming observed firmware exception behavior. Public native-root retirement preserves the earliest render/cleanup error and attempts every remaining owner, retaining failed provider/lease cleanup for retry without replaying successful work or reviving host authority. Actual bounded cache/transport-disposal failure, service unbinding, reentrant retirement and latched-error cases have source and independent installed public-consumer evidence; native physical cleanup remains unqualified. Pinned SDK call-boundary fixtures preserve the first SDK-host shutdown failure across later errors, and keep raster dispose-request submission and owned-observer detachment independently retryable. Pending/current requests retire before cleanup, successful steps are not replayed, and the changed native source compiles from the installed archive. Native task execution and physical cleanup remain pending. Font/raster owners snapshot physical asset maps at construction, keeping prepared/in-flight native URI metadata and later-size resources consistent after caller edits or deletions. Source font checks and independent installed Node/Hermes raster-request identity checks cover this configuration boundary; measured native font fidelity remains pending. Raster reservations publish before draw/eviction callbacks, so reentrant same-key callers share one pending result within budget while distinct keys remain separately accounted. Callback retirement fences bitmap writes and prevents restored entries or negative accounting; throwing draws preserve their error. Source counterexamples and an independent installed public-cache consumer use synthetic file ports, without native file-completion claims."
     },
-    "nativewind-input-state-events": {
-      "tests": [
-        "build/nativewind.test.mjs",
-        "build/metro.test.mjs",
-        "examples/metro/src/App.tsx",
-        "examples/metro/src/qualify.ts"
-      ],
-      "scope": "Pinned 0.2.6 NativeWind state-event preparation omits only the synthetic no-op press handler for TextInput without an authored onPress. Focus/blur and authored callbacks remain preserved; Text/View state handling remains intact and source drift fails. Roku Metro/esbuild share the guarded transform, while non-Roku Metro arguments retain identity. Independent installed Metro production/development Node and explicit Hermes execution plus SDK compilation exercise a focus-styled field mounting and retiring. No new TextInput press API or native focus/style qualification."
-    },
     "accessibility-description-relationships": {
       "tests": [
         "src/react-native/accessibilityDescriptions.test.ts",
@@ -314,7 +305,6 @@
       "scope": "The 0.88 status ledger records the behavior of React Native exports on Roku. Android, iOS and internal APIs whose imports resolve may provide a fallback and warn once in development. The ledger identifies which calls throw and which do nothing. Animated.Color and TVTextScrollView remain host tested. See compatibility/react-native/0.88/status.json."
     }
   },
-
   "modules": {
     "react-native": {
       "adapter": "react-native-roku/react-native",
@@ -333,7 +323,6 @@
         "flat-list-separators",
         "image-preparation-lifetimes",
         "text-preparation-failure",
-        "nativewind-input-state-events",
         "accessibility-description-relationships",
         "collection-geometry-replay",
         "flat-list-boundary-styles",

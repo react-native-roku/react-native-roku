@@ -17,8 +17,6 @@ updates:
           ]
       roku-sdk:
         patterns: ["@roku-sdk/*"]
-      nativewind:
-        patterns: ["nativewind", "react-native-css-interop", "tailwindcss"]
       layout:
         patterns: ["yoga-layout-prebuilt"]
   - package-ecosystem: github-actions
