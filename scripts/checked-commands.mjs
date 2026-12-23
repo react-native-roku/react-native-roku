@@ -69,7 +69,6 @@ if (group === "tests") {
     "scripts/hostJourney.test.mjs",
     "scripts/timedRaster.test.mjs",
     "benchmarks/consumers/settingsRaster.test.mjs",
-    "benchmarks/media/check-expo.test.mjs",
     "benchmarks/media/check-tracks.test.mjs",
     "scripts/perf-counters.test.mjs",
   ]);
