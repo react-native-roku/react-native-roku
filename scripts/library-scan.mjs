@@ -830,6 +830,7 @@ function scanLibrary(library) {
       .slice(0, 3),
     bundle: build?.ok
       ? {
+          ...(probing ? { bundler: build.bundler } : {}),
           implementation: observation.adapter
             ? "adapter"
             : observation.bundledPackage
