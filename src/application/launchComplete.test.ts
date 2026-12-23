@@ -68,7 +68,7 @@ it("warns when a held launch is never released, and a new launch starts clear", 
   launchCommitted(signal);
   vi.advanceTimersByTime(launchHoldWarningMs);
   expect(signal).not.toHaveBeenCalled();
-  expect(warn.mock.calls[0]?.[0]).toMatch(/SplashScreen\.hideAsync\(\)/);
+  expect(warn.mock.calls[0]?.[0]).toMatch(/releaseLaunchComplete\(\)/);
   beginLaunch();
   const next = vi.fn();
   launchCommitted(next);

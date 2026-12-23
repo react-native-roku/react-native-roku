@@ -42,7 +42,15 @@ function runs(styled: boolean, width: number, height: number, boxes: number[][])
         fields: { color: color ? "0xFFFFFFFF" : "0x000000FF" },
         layout: styled
           ? { style: { position: "absolute", left: x, top: y, width: w, height: h } }
-          : { decoration: "vector", vectorRect: { x, y, width: w, height: h } },
+          : {
+              decoration: "vector",
+              vectorRect: {
+                x: Math.fround(x),
+                y: Math.fround(y),
+                width: Math.fround(w),
+                height: Math.fround(h),
+              },
+            },
       }),
     ),
   );
