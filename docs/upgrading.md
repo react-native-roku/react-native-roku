@@ -2,18 +2,22 @@
 
 ## Migrating to the platform-only candidate
 
-Save your manifest and lockfile first. For an isolated trial, use
-`react-native-roku@0.88.4-rc.0`. Apps that depend on bundled adapters
-should stay on 0.88.3 until their replacement packages are available.
-The [source preview](https://github.com/react-native-roku/react-native-roku/tree/v0.88.4-rc.0/scripts/adapter-preview)
-builds private test archives and does not install published forks.
+Version 0.88.4 removes the library adapters bundled in 0.88.3. This is a
+[beta exception](versioning.md#beta-exception-in-0884) to patch compatibility.
+Save your dependencies, configuration and lockfile together for rollback.
 
-Install [Roku-enabled libraries](library-support.md#ownership-and-migration)
-for the third-party imports your app uses. Enable trusted build plugins
-explicitly in `buildPlugins`, including `expo-font` for font diagnostics.
-Remove retired adapter flags. Replace `react-native-config` with named public
-`@env` imports and `dotenvImports` or supply your own implementation.
-Restore the previous lockfile and renderer together to roll back.
+Install the original libraries your app uses. Replace rc.0 scoped aliases and
+overrides except for the CSS Interop alias. To use the maintained companion,
+install both packages directly in the app.
+
+```sh
+npm install --save-exact react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
+```
+
+Review [the library contract](library-support.md). Remove retired adapter
+flags. If you need the companion’s build plugin, include
+`@react-native-roku/adapters` in `buildPlugins`. Keep normal library imports.
+Retest each operation before moving the rest of your apps.
 
 ## Security changes after 0.88.2
 

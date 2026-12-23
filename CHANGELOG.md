@@ -4,6 +4,9 @@
 
 ## [0.88.4-rc.1] - 2026-12-23
 
+**Beta exception in 0.88.4.** This patch removes the adapters bundled in
+0.88.3. Install the original libraries and their Roku bindings before upgrading.
+
 **Moving from rc.0.** Replace scoped aliases and overrides with the original
 libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
 as `react-native-css-interop`. Its old renderer peer can trigger a warning.
@@ -11,7 +14,7 @@ Expo Status Bar needs only the original package. Install the preview pair
 on the `next` channel as direct dependencies.
 
 ```sh
-pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.1.0-rc.0
+pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
 ```
 
 - Keep normal library imports. Import Roku-specific Video extensions from

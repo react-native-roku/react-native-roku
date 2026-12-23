@@ -16,7 +16,7 @@ Start with the original package. If an operation needs a device binding, a
 companion can provide it without changing the library or its release process.
 
 **Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.1 (`next`), replace scoped
-ports with the original packages and add `@react-native-roku/adapters@0.1.0-rc.0`
+ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.0`
 to the app's dependencies. Keep the scoped CSS Interop alias.
 See the [release notes](CHANGELOG.md) and [migration guide](docs/library-support.md#ownership-and-migration)
 before updating. Test on a branch and keep your previous lockfile.

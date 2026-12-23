@@ -52,6 +52,18 @@ What each part may change, replacing "semver from 1.0" in
 The deprecation steps stay (deprecate, keep for a line, then remove), counted in
 lines instead of minors.
 
+## Beta exception in 0.88.4
+
+This patch makes one breaking change during the beta. Libraries that used
+the adapters bundled in 0.88.3 now need their own Roku implementation or
+a companion. Follow the [upgrade steps](upgrading.md). The patch rule above
+still applies to subsequent releases.
+
+`@react-native-roku/adapters` also follows the React Native minor. Its patch
+counter is independent, starting at `0.88.0-rc.0` for the 0.88 line. Its
+optional renderer peer starts at the 0.88.4 candidates and stays within
+0.88. Binding compatibility is checked separately by level.
+
 ## Branches, tags and dist-tags
 
 - A release branch names the exact package version, for example
