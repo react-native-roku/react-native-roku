@@ -1230,12 +1230,12 @@ test("bounded native implementations keep the historical class and describe supp
 
 test("registered views and modules use the installed library without hiding unrelated native lookups", () => {
   const sample = built({
-    build: { registrations: { video: { modules: ["Manager"], views: ["Player"], overlays: [] } } },
+    build: { registrations: { video: { modules: ["Manager"], views: ["VideoSurface"], overlays: [] } } },
     rest: {
       name: "video",
       importTime: [
         { kind: "getEnforcing", name: "Manager", strong: true },
-        { kind: "requireNativeComponent", name: "Player", strong: true },
+        { kind: "requireNativeComponent", name: "VideoSurface", strong: true },
       ],
     },
   });
