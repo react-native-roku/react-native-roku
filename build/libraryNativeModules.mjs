@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { bindingImportWarnings } from "./bindingImports.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { resolveRuntime } from "./index.mjs";
 import { platformFileSuffixes, sourceExtensions } from "./resolution.mjs";
@@ -354,6 +355,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
       continue;
     }
     const directory = dirname(path);
+    const files = new Set();
     for (const { library, spec, at } of sections) {
       let serves;
       let libraryRoot;
@@ -537,8 +539,27 @@ export function libraryNativeModules(root, additionalDependencies = []) {
       }
       if (contributes) {
         bind(name, path);
+        for (const item of [
+          spec.entry,
+          spec.setup,
+          ...Object.values(spec.subpaths ?? {}),
+          ...Object.values(spec.files ?? {}),
+          ...Object.values(spec.nativeModules ?? {}),
+          ...Object.values(spec.nativeComponents ?? {}),
+        ]) {
+          if (item) files.add(resolve(directory, item));
+        }
       }
     }
+    if (files.size)
+      warnings.push(
+        ...bindingImportWarnings(
+          directory,
+          label,
+          files,
+          plainFiles.has(name) ? undefined : packages,
+        ),
+      );
   }
   for (const [key, names] of Object.entries(owners)) {
     const choices = new Map(Object.entries(nativeProviders[key] ?? {}));

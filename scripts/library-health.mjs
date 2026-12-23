@@ -49,10 +49,26 @@ export async function libraryHealth(packagesRoot) {
       : field
         ? [field.for ?? manifest.name]
         : [];
+    const inventoryFile = resolve(directory, "roku-inventory.json");
+    const inventory = existsSync(inventoryFile) ? read(inventoryFile) : undefined;
     const support = read(file);
     if (!record(support)) throw Error(file + ": expected a map of libraries");
     for (const library of Object.keys(support).sort()) {
       if (!libraries.includes(library)) throw Error(file + ": undeclared library " + library);
+      const spec = field.libraries?.[library] ?? field;
+      const kind = spec.entry || spec.files || spec.subpaths ? "replacement" : "binding";
+      const details = inventory?.[library];
+      if (
+        inventory !== undefined &&
+        (!record(details) ||
+          details.class !== kind ||
+          !Number.isInteger(details.lines) ||
+          details.lines < 1 ||
+          !text(details.tested) ||
+          !Array.isArray(details.privateImports) ||
+          !details.privateImports.every(text))
+      )
+        throw Error(inventoryFile + ": invalid " + kind + " inventory for " + library);
       const operations = support[library];
       if (!record(operations) || !Object.keys(operations).length)
         throw Error(file + ": expected operations for " + library);
@@ -61,6 +77,10 @@ export async function libraryHealth(packagesRoot) {
         rows.push({
           library,
           operation,
+          class: kind,
+          lines: details?.lines,
+          tested: details?.tested ?? (library === manifest.name ? manifest.version : undefined),
+          privateImports: details?.privateImports,
           ...observation(operations[operation], file + ": " + library + " " + operation),
           cost: operations[operation].cost,
           range:
@@ -77,8 +97,8 @@ export async function libraryHealth(packagesRoot) {
 export function formatHealth(rows) {
   const cell = (s) => s.replaceAll("|", "&#124;").replace(/[\r\n]+/g, " ");
   const lines = [
-    "| Library | Version range | Operation | Support | Device or error | Measured cost |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Library | Class | Lines | Tested | Version range | Operation | Support | Device or error | Measured cost | Private imports |",
+    "| --- | --- | ---: | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const row of rows) {
     const detail =
@@ -87,7 +107,18 @@ export function formatHealth(rows) {
       "";
     lines.push(
       "| " +
-        [row.library, row.range ?? "", row.operation, row.status, detail, row.cost ?? "—"]
+        [
+          row.library,
+          row.class,
+          String(row.lines ?? "—"),
+          row.tested ?? "—",
+          row.range ?? "",
+          row.operation,
+          row.status,
+          detail,
+          row.cost ?? "—",
+          row.privateImports?.join(", ") || "—",
+        ]
           .map(cell)
           .join(" | ") +
         " |",

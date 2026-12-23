@@ -231,7 +231,7 @@ export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
     throw new Error(
       "TurboModuleRegistry.getEnforcing(...): '" +
         name +
-        "' could not be found. Verify that a module by this name is registered in the native binary.",
+        "' could not be found. Check the native module name and Roku binding in docs/library-support.md.",
     );
   },
 });

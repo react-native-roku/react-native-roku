@@ -13,3 +13,8 @@ export {
 } from "../host/adapterFallbacks";
 export { installStyleInterop } from "../react-native/styleInterop";
 export type { NativePressableProps } from "../react-native/primitives";
+// Binding level 1 exposes only the device operations and views required by
+// native factories. The broader service modules have their own stability policy.
+export { LinearGradient } from "../react-native/linearGradient";
+export { SceneGraphVideo, type SceneGraphVideoRef } from "../media/SceneGraphVideo";
+export { getRandomBytes, getRandomValues, randomUUID, digest, digestStringAsync } from "./crypto";

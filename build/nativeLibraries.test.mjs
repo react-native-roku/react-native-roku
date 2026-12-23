@@ -20,12 +20,11 @@ function fixture(t, files) {
   return root;
 }
 
-test("names bundled packages with Android or iOS code, their importer and a Roku alternative", (t) => {
+test("names bundled packages with Android or iOS code, and their importer", (t) => {
   const root = fixture(t, {
-    "node_modules/react-native-orientation-locker/package.json":
-      '{"name":"react-native-orientation-locker"}',
-    "node_modules/react-native-orientation-locker/android/build.gradle": "",
-    "node_modules/react-native-orientation-locker/dist/index.js": "",
+    "node_modules/native-axis/package.json": '{"name":"native-axis"}',
+    "node_modules/native-axis/android/build.gradle": "",
+    "node_modules/native-axis/dist/index.js": "",
     "node_modules/@scope/codegen/package.json": '{"name":"@scope/codegen","codegenConfig":{}}',
     "node_modules/@scope/codegen/index.js": "",
     "node_modules/pods/package.json": '{"name":"pods"}',
@@ -33,16 +32,16 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
     "node_modules/pods/index.js": "",
     "node_modules/plain/package.json": '{"name":"plain"}',
     "node_modules/plain/index.js": "",
-    "node_modules/react-native-video/package.json": '{"name":"react-native-video"}',
-    "node_modules/react-native-video/android/build.gradle": "",
-    "node_modules/react-native-video/index.js": "",
+    "node_modules/unbound/package.json": '{"name":"unbound"}',
+    "node_modules/unbound/android/build.gradle": "",
+    "node_modules/unbound/index.js": "",
   });
   const metafile = {
     inputs: {
       "src/App.tsx": {
         imports: [
           { path: "node_modules/plain/index.js" },
-          { path: "node_modules/react-native-orientation-locker/dist/index.js" },
+          { path: "node_modules/native-axis/dist/index.js" },
         ],
       },
       "node_modules/plain/index.js": {
@@ -54,12 +53,12 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
         inputs: {
           "src/App.tsx": { bytesInOutput: 40 },
           "node_modules/plain/index.js": { bytesInOutput: 10 },
-          "node_modules/react-native-orientation-locker/dist/index.js": { bytesInOutput: 10 },
+          "node_modules/native-axis/dist/index.js": { bytesInOutput: 10 },
           "node_modules/@scope/codegen/index.js": { bytesInOutput: 10 },
           // Left out by tree shaking, so it never runs.
           "node_modules/pods/index.js": { bytesInOutput: 0 },
           // An installed package without a declaration still needs review.
-          "node_modules/react-native-video/index.js": { bytesInOutput: 10 },
+          "node_modules/unbound/index.js": { bytesInOutput: 10 },
         },
       },
     },
@@ -68,20 +67,16 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
   assert.deepEqual(found, [
     { name: "@scope/codegen" },
     {
-      name: "react-native-orientation-locker",
+      name: "native-axis",
       importer: "src/App.tsx",
-      alternative: "nothing: a TV does not rotate",
     },
-    { name: "react-native-video" },
+    { name: "unbound" },
   ]);
   assert.match(
     nativeLibraryWarning(found[1]),
-    /^react-native-orientation-locker \(imported by src\/App\.tsx\) contains Android or iOS code, which Roku cannot load\. .*C03_NATIVE_COMPONENT.* On Roku use nothing: a TV does not rotate, for example in a \.roku\.tsx file/,
+    /^native-axis \(imported by src\/App\.tsx\).*docs\/library-support\.md/,
   );
-  assert.match(
-    nativeLibraryWarning(found[0]),
-    /Give Roku its own version: map ".*" to a file in roku\.config\.json "modules"/,
-  );
+  assert.match(nativeLibraryWarning(found[0]), /^@scope\/codegen .*docs\/library-support\.md/);
   assert.equal(hasNativeCode(resolve(root, "node_modules/pods")), true);
   assert.equal(hasNativeCode(resolve(root, "node_modules/plain")), false);
   assert.equal(hasNativeCode(resolve(root, "node_modules/missing")), false);
@@ -90,20 +85,20 @@ test("names bundled packages with Android or iOS code, their importer and a Roku
 
 test("explains a bundler failure inside a native library and leaves other failures alone", (t) => {
   const root = fixture(t, {
-    "node_modules/react-native-splash-screen/package.json": '{"name":"react-native-splash-screen"}',
-    "node_modules/react-native-splash-screen/android/build.gradle": "",
+    "node_modules/native-startup/package.json": '{"name":"native-startup"}',
+    "node_modules/native-startup/android/build.gradle": "",
     "node_modules/flow-lib/package.json": '{"name":"flow-lib"}',
   });
   const failure = (file) =>
     Object.assign(new Error(`Build failed with 1 error:\n${file}:8:36: ERROR: Expected "}"`), {
       errors: [{ text: 'Expected "}" but found "Props"', location: { file, line: 8, column: 36 } }],
     });
-  const native = failure("node_modules/react-native-splash-screen/index.ios.js");
+  const native = failure("node_modules/native-startup/index.ios.js");
   const explained = explainNativeBuildFailure(native, root);
   assert.equal(explained.cause, native);
   assert.match(
     explained.message,
-    /^The Roku build stopped inside a native library\.\nreact-native-splash-screen contains Android or iOS code, .*React Native's own bundler\. On Roku use nothing: Roku shows roku\.config\.json's background color while it starts, .*\n\nBuild failed with 1 error/,
+    /^The Roku build stopped inside a native library\.\nnative-startup .*docs\/library-support\.md.*\n\nBuild failed with 1 error/,
   );
   assert.equal(
     explainNativeBuildFailure(failure("node_modules/flow-lib/index.js"), root),

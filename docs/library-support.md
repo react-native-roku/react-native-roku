@@ -3,7 +3,9 @@
 Keep the library's normal import and JavaScript. Try one real operation.
 If it needs a missing native service or view, look for a binding in the
 library or install a companion such as `@react-native-roku/adapters` beside
-it in the app's `dependencies`. The renderer supplies React Native primitives,
+it in the app's `dependencies`. Any author can publish a companion.
+The maintained package has no special priority or permissions.
+The renderer supplies React Native primitives,
 device services and native registration. See the [author guide](porting-a-library.md)
 for a runnable example of each packaging option.
 
@@ -33,9 +35,28 @@ lookup loads the factory once.
 
 Omitting `binding` means level 1. The build rejects unsupported levels.
 Import `supportedBindingLevels` from `react-native-roku/build` to inspect them.
-Only a breaking change to `RokuPlatform` or factory signatures raises the
-level. Adding a service keeps it unchanged. Use an optional renderer peer
-range. A mismatch warns and the build continues.
+Level 1 covers the declaration keys below, the factory signatures, the
+[`RokuPlatform` services](porting-a-library.md#what-platform-offers) and the
+listed imports. Breaking this contract requires a new binding level. Adding
+a service keeps the level unchanged. Use an optional renderer peer range.
+A mismatch warns and the build continues.
+
+## Binding imports
+
+Use React, React Native and these stable renderer entries in a binding.
+The build warns about other renderer imports in declared files and local
+helpers. A computed import can evade this check.
+
+- `react-native-roku/native` for platform types and native registration
+- `react-native-roku/react-native` for React Native types and components
+- `react-native-roku/primitives` for host hooks, device operations and views
+- `react-native-roku/drawing` for vector drawing
+- `react-native-roku/image` for images
+- `react-native-roku/motion` for animation
+- `react-native-roku/scene` for scene types and host errors
+
+A package cannot supply its own SceneGraph nodes or BrightScript. If a
+library needs a new native capability, it must wait for a renderer release.
 
 ## Choosing a factory
 
@@ -89,6 +110,9 @@ the renderer checkout run `pnpm library:health --packages=/path/to/unpacked-prov
 It reads `roku-support.json`. **tv** means the operation ran on the listed
 Roku model and OS. **host** means recording host only. **unsupported** means
 the operation rejects with the documented error. Never simulate success.
-The cost column records measured differences against the named comparison.
+The class is **binding** for native code only or **replacement** for an
+entry, subpath or file override. A provider may include `roku-inventory.json`
+keyed by library, with `class`, `lines`, `tested` (exact version) and
+`privateImports` (paths). The cost column records measured differences against the named comparison.
 A dash means there is no measurement. Keep a functioning library entry
 even when it costs more memory or launch time.

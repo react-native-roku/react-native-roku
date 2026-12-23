@@ -47,7 +47,7 @@ it("reads a name declared absent as not there, in all three routes, with no warn
   }
   expect(failure).toBeInstanceOf(Error);
   expect((failure as Error).message).toBe(
-    "TurboModuleRegistry.getEnforcing(...): 'EXDevLauncher' could not be found. Verify that a module by this name is registered in the native binary.",
+    "TurboModuleRegistry.getEnforcing(...): 'EXDevLauncher' could not be found. Check the native module name and Roku binding in docs/library-support.md.",
   );
   expect(warn).not.toHaveBeenCalled();
 });
