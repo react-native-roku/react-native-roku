@@ -90,6 +90,11 @@ test("scan consumers never resolve packages from the checkout enclosing the work
         if (error.code !== "MODULE_NOT_FOUND") throw error;
       }
       fs.cpSync(process.env.SCAN_FIXTURE_RUNTIME, "node_modules/react-native-roku", { recursive: true });
+      if (requireFromConsumer("./package.json").dependencies?.["fixture-library"] === "file:./subject.tgz") {
+        const json = require("node:child_process").execFileSync("tar", ["-xOzf", "subject.tgz", "package/package.json"]);
+        fs.mkdirSync("node_modules/fixture-library", {recursive:true});
+        fs.writeFileSync("node_modules/fixture-library/package.json", json);
+      }
       fs.appendFileSync(process.env.SCAN_FIXTURE_INSTALLS, process.cwd() + "\\n");`,
   });
   const checkout = join(root, "checkout");
@@ -191,6 +196,27 @@ test("scan consumers never resolve packages from the checkout enclosing the work
   scan(work, "--resume");
   assert.equal(readFileSync(installs, "utf8"), firstInstalls);
   assert.ok(existsSync(join(consumer, "scan-build.json")));
+
+  const candidate = join(root, "candidate.tgz");
+  writeFileSync(
+    join(root, "package/package.json"),
+    JSON.stringify({ name: library, version: "2.0.0" }),
+  );
+  assert.equal(spawnSync("tar", ["-czf", candidate, "-C", root, "package/package.json"]).status, 0);
+  scan(work, `--library-archive=${candidate}`);
+  const local = JSON.parse(readFileSync(join(work, "only/results.json")));
+  assert.equal(local.results[0].version, "2.0.0");
+  assert.deepEqual(local.meta.libraryArchive, {
+    name: library,
+    version: "2.0.0",
+    sha256: createHash("sha256").update(readFileSync(candidate)).digest("hex"),
+  });
+  assert.throws(() => scan(work, `--library-archive=${archive}`), /must match --only/);
+  assert.throws(() => scan(work, `--library-archive=${candidate}`, "--resume"), /fresh scan/);
+  assert.throws(
+    () => scan(work, `--library-archive=${candidate}`, "--library-archive=other"),
+    /fresh scan/,
+  );
 });
 
 test("a top-level getEnforcing or requireNativeComponent call is an import-time call", () => {

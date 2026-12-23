@@ -13,6 +13,23 @@ screen** on the host test runtime. What it does not prove: that the library work
 render step runs on Node with a recording scene graph, a failing app fetch transport and no remote
 input. It does not install anything on a device.
 
+## Test a library before publishing
+
+Use a reviewed local npm archive with one catalog library. The renderer
+archive and library archive are separate inputs. This example exercises the
+library's own storage binding without installing a companion.
+
+```sh
+pnpm scan:libraries --archive=runtime.tgz --only=@react-native-async-storage/async-storage --library-archive=storage.tgz --operations
+```
+
+Repeat with `--bundler=metro`. Check the version and digest under
+`meta.libraryArchive` and the provider in the result. For a self-supplied
+binding the provider must be the library itself. Omit `--operations` for
+catalog libraries that only have a build and first-draw example. Use fresh
+results. A library archive cannot be combined with a pair or a resumed run.
+Even with lifecycle scripts disabled the host executes the bundled code.
+
 ## Check actual operations
 
 Use a reviewed development pair containing `verified.json`, `renderer.tgz` and

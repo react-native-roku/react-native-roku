@@ -14,6 +14,7 @@ import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { build } from "esbuild";
 import { rokuPlugin } from "./esbuild.mjs";
+import { checkLibrary, renderLibraryCheck } from "./checkLibrary.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
   libraryNativeModules,
@@ -1338,6 +1339,33 @@ test("workspace, transitive, optional and peer links use their own manifests exa
     suppliesImport(plan, "worklets", resolve(root, "packages/ui/node_modules/animation")),
     true,
   );
+});
+
+test("an optional renderer peer is checked before registration and in the author CLI", (t) => {
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+  const root = app(t, library("example", declared), { example: "*" });
+  const directory = resolve(root, "node_modules/example");
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  const legacy = checkLibrary(directory);
+  assert.equal(legacy.rendererPeer.range, null);
+  assert.match(renderLibraryCheck(legacy), /no peer declared/);
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  pkg.peerDependenciesMeta = { "react-native-roku": { optional: true } };
+  const setRange = (range) => {
+    pkg.peerDependencies = { "react-native-roku": range };
+    writeFileSync(file, JSON.stringify(pkg));
+  };
+  for (const range of ["999.0.0", "invalid"]) {
+    setRange(range);
+    assert.throws(() => checkLibrary(directory), /requires react-native-roku/);
+    assert.throws(() => libraryNativeModules(root), /requires react-native-roku/);
+  }
+  setRange(version);
+  const checked = checkLibrary(directory);
+  assert.deepEqual(checked.rendererPeer, { version, range: version, optional: true });
+  assert.match(renderLibraryCheck(checked), /optional peer/);
+  assert.equal(libraryNativeModules(root).modules.length, 1);
 });
 
 test("incompatible peers and duplicate native providers stop registration", (t) => {

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { validateRendererPeer } from "./dependencyGraph.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { inspectPackage } from "./packageInspection.mjs";
 import { nativeDeclarations, packageFile, readSections } from "./libraryNativeModules.mjs";
@@ -21,6 +22,7 @@ export function checkLibrary(directory) {
   if (field !== undefined && (!field || typeof field !== "object" || Array.isArray(field)))
     throw new RokuUserError(`${path}: "react-native-roku" must be an object.`);
 
+  const rendererPeer = field && validateRendererPeer(path, name, manifest);
   const declarations = [];
   const replacements = [];
   if (field?.buildPlugin !== undefined) {
@@ -72,6 +74,14 @@ export function checkLibrary(directory) {
   const modules = review("nativeModules");
   const views = review("nativeComponents");
   const steps = [];
+  if (rendererPeer?.range === null)
+    steps.push(
+      "Declare the tested react-native-roku versions in peerDependencies before sharing a binding.",
+    );
+  else if (rendererPeer && !rendererPeer.optional)
+    steps.push(
+      "If this package also ships on mobile, mark the react-native-roku peer optional in peerDependenciesMeta.",
+    );
   if (modules.length)
     steps.push(
       "Check which module calls the operation reaches. Supply a nativeModules factory only for a missing service.",
@@ -107,6 +117,7 @@ export function checkLibrary(directory) {
   return {
     name,
     ...scan,
+    ...(rendererPeer && { rendererPeer }),
     declarations,
     replacements,
     review: { nativeModules: modules, nativeComponents: views },
@@ -116,6 +127,14 @@ export function checkLibrary(directory) {
 
 export function renderLibraryCheck(report) {
   const lines = [`Roku source check for ${JSON.stringify(report.name)}`];
+  if (report.rendererPeer) {
+    const { version, range, optional } = report.rendererPeer;
+    const requirement =
+      range === null
+        ? "no peer declared"
+        : (optional ? "optional peer " : "peer ") + JSON.stringify(range);
+    lines.push(`Renderer ${version} — ${requirement}`);
+  }
   for (const [label, values] of [
     ["Modules to review", report.review.nativeModules],
     ["Views to review", report.review.nativeComponents],

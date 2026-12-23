@@ -81,6 +81,8 @@ export function* dependencyGraph(root, additionalDependencies) {
   }
 }
 
+// Optional means a mobile install can omit the renderer. A Roku build and
+// check-library must still agree on the declared range.
 export function validateRendererPeer(file, name, manifest) {
   const range = manifest.peerDependencies?.["react-native-roku"];
   if (
@@ -97,4 +99,9 @@ export function validateRendererPeer(file, name, manifest) {
         platform +
         ".",
     );
+  return {
+    version: platform,
+    range: range ?? null,
+    optional: manifest.peerDependenciesMeta?.["react-native-roku"]?.optional === true,
+  };
 }

@@ -20,6 +20,44 @@ library declaration for the same name must target the same physical copy.
 If the build reports conflicting copies, align dependency versions and deduplicate
 the installation before rebuilding.
 
+## Versioned binding contract
+
+For a library that opts in, the smallest change is a factory and a manifest
+entry. Keep the public JavaScript, types and mobile entry points. The
+[working example](porting-a-library.md#option-a-ship-the-factory-in-your-library)
+shows the complete package. An app using that library needs no separate
+registration or build plugin for these two declarations.
+
+| Manifest key under `react-native-roku`         | Default export of the declared file                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [`nativeModules`](#declare-the-module)         | A function receiving `RokuPlatform` and returning the library's native methods.                                    |
+| [`nativeComponents`](#supplying-a-native-view) | A function receiving `RokuPlatform` and returning a React component that handles the view's props, events and ref. |
+
+Map the exact native name to a published file inside the package. Each
+registry caches its first lookup. Wait until a method runs or a view mounts
+to use device services. Preserve the library's error behavior and release
+subscriptions and resources when their owner goes away. A new JavaScript
+feature needs binding changes only if it requires a different native operation.
+
+**Version the binding with the existing renderer peer.** Set
+`peerDependencies["react-native-roku"]` to the tested renderer range. In
+multiplatform packages, mark it optional in `peerDependenciesMeta` so a
+mobile install can omit the renderer. Roku still checks the range before
+registration. An incompatible or unreadable range stops the build. Older
+providers without a renderer peer still load without a version check.
+
+- During prereleases list exact tested versions, such as `0.88.4-rc.1`.
+  Combine additional tested versions with `||`. Broad ranges can include
+  prereleases in the renderer's range check.
+- For stable APIs follow the [renderer release line](versioning.md). Retest
+  the native operation and cleanup before extending support to another line.
+  A companion's peer range for its target library is a separate
+  [compatibility warning](#roku-support-for-a-library-you-do-not-own).
+- Use the documented [platform services](#what-platform-offers). Check the
+  [API classification](api-stability.md) before depending on another export.
+  Media surfaces, JavaScript replacements and build hooks need separate
+  compatibility tests. A matching peer alone cannot prove device behavior.
+
 ## Review library access
 
 The application must approve transitive startup code, access to the
@@ -54,9 +92,7 @@ dependencies, optional dependencies and peers, including linked workspaces.
 They ignore development-only dependencies. A second argument can add roots
 for a custom launcher. No package list is required for a standard workspace.
 Two physical copies declaring bindings for one dependency fail the build.
-A declared renderer peer must match the building renderer. For a package
-that also works on other platforms, mark the peer optional in
-`peerDependenciesMeta`. For example, these local ports use `0.88.4-rc.0`.
+The [renderer peer](#versioned-binding-contract) applies to both bundlers.
 The launcher helper remains experimental.
 
 The public native entry also exposes `observeScrollOffset`, `styleComponent`

@@ -48,6 +48,7 @@ const checkout = resolve(here, "..");
 const GIB = 1024 ** 3;
 const usage = `Usage: pnpm scan:libraries [options]
   --operations       Exercise Zustand, AsyncStorage and Video after their first host commit
+  --library-archive=TGZ  Test a local package in place of one --only library
   --pair=DIR         With --operations, compare without/with a reviewed local companion pair
   --rnr=DIR          Pack this react-native-roku checkout and scan it (default: this checkout)
   --archive=TGZ      Scan this packed react-native-roku archive instead
@@ -87,6 +88,7 @@ for (const value of args) {
     ![
       "operations",
       "pair",
+      "library-archive",
       "rnr",
       "archive",
       "only",
@@ -150,6 +152,37 @@ const only =
   option("only")?.split(",").filter(Boolean) ?? (probing ? Object.keys(probes.operations) : null);
 if (probing && (!only.length || only.some((name) => !Object.hasOwn(probes.operations, name))))
   throw Error("Choose a library with an operation probe");
+// A local library is an explicit input. Keep its bytes separate from catalog runs.
+const subjectArgs = args.filter((arg) => arg.split("=")[0] === "--library-archive");
+let localLibrary;
+if (subjectArgs.length) {
+  if (
+    subjectArgs.length !== 1 ||
+    !option("library-archive") ||
+    only?.length !== 1 ||
+    pair ||
+    flag("resume") ||
+    flag("refresh-data") ||
+    flag("report-only")
+  )
+    throw Error(
+      "Use --library-archive=TGZ with a single --only name and a fresh scan without --pair.",
+    );
+  const bytes = readFileSync(option("library-archive"));
+  const result = spawnSync("tar", ["-xOzf", "-", "package/package.json"], {
+    input: bytes,
+    encoding: "utf8",
+  });
+  if (result.status !== 0)
+    throw Error("Cannot read package/package.json from the library archive.");
+  const { name, version } = JSON.parse(result.stdout);
+  if (name !== only[0] || typeof version !== "string" || !version)
+    throw Error("Library archive must match --only and have a version.");
+  localLibrary = {
+    bytes,
+    identity: { name, version, sha256: createHash("sha256").update(bytes).digest("hex") },
+  };
+}
 const top = option("top") ? Number(option("top")) : null;
 if (top !== null && !(Number.isInteger(top) && top > 0)) {
   console.error(`--top is a positive whole number\n\n${usage}`);
@@ -388,6 +421,7 @@ const recordsDirectory = resolve(
   work,
   "records",
   probing ? "operations-v1" : "isolated-v1",
+  localLibrary?.identity.sha256 ?? "",
   `${archiveSha256}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}${offlineRender ? "-offline-render" : ""}`,
 );
 mkdirSync(recordsDirectory, { recursive: true });
@@ -429,6 +463,10 @@ function createConsumer(directory, library) {
   // The Metro frontend needs its tool cohort, as `react-native-roku init --bundler=metro` installs it.
   if (metroRun) Object.assign(dependencies, metroCohort);
   for (const name of library.packages) dependencies[name] = library.versions?.[name] ?? "latest";
+  if (localLibrary && library.name === localLibrary.identity.name) {
+    writeFileSync(resolve(directory, "subject.tgz"), localLibrary.bytes);
+    dependencies[library.name] = "file:./subject.tgz";
+  }
   writeFileSync(
     resolve(directory, "package.json"),
     JSON.stringify(
@@ -680,6 +718,8 @@ function scanLibrary(library) {
   if (installed.status === 0) {
     const libraryRoot = resolve(directory, "node_modules", library.name);
     inspection = existsSync(libraryRoot) ? inspectPackage(libraryRoot) : null;
+    if (localLibrary && inspection?.version !== localLibrary.identity.version)
+      throw Error("Installed library version differs from the supplied archive.");
     const buildOut = resolve(directory, "scan-build.json");
     const harness = resolve(directory, ".scan", "harness.mjs");
     started = Date.now();
@@ -985,6 +1025,7 @@ for (const record of results) {
 const complete = results.length === selected.length;
 const storeBytes = directorySize(store);
 const meta = {
+  ...(localLibrary ? { libraryArchive: localLibrary.identity } : {}),
   scannedAt: new Date().toISOString().slice(0, 10),
   node: process.versions.node,
   ...(probing ? { operations: true, device: "unverified", pair: pair?.receipt ?? null } : {}),

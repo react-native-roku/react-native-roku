@@ -34,7 +34,7 @@ instead) or unknown (not classified yet). It does not run the app.
                     Also exit 1 for an API, prop or member that is not classified yet.`;
 const usages = {
   "check-library":
-    "Usage: react-native-roku check-library [directory] [--json]\nRead local library source and check declared native files without running the library.",
+    "Usage: react-native-roku check-library [directory] [--json]\nRead library source and check declared files and the renderer peer without running the library.",
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
   add: addUsage,
   devices:

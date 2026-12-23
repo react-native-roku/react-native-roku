@@ -39,6 +39,29 @@ hide calls. A clean scan gives no runtime guarantee.
 - Check a companion in its own directory. The app build verifies which provider
   it selects and whether its package includes the required files.
 
+### Check the package you will ship
+
+For a package with a Roku declaration, the CLI checks the
+[renderer peer](library-support.md#versioned-binding-contract) against its
+own version using the app build's rules. The JSON report includes
+`rendererPeer.version`, `range` and `optional`. A missing range is `null`.
+An incompatible range fails even when the peer is optional.
+
+Run this from your library directory after preparing any generated files.
+Use the development CLI on your path. The second check catches a binding
+that exists locally but was left out of the npm archive.
+
+```sh
+react-native-roku check-library .
+out=$(mktemp -d)
+npm pack --ignore-scripts --pack-destination "$out"
+tar -xzf "$out"/*.tgz -C "$out"
+react-native-roku check-library "$out/package" --json
+```
+
+Use the actual release archive if a packaging script creates the binding.
+Verify its imports, behavior and cleanup in a [fresh app](#try-it-in-a-fresh-app).
+
 ## How the renderer finds your code
 
 The renderer turns React Native views into a Roku SceneGraph. A library can
