@@ -1489,3 +1489,17 @@ test("direct companion subpaths stay inside the provider", (t) => {
   );
   assert.throws(() => read(core), /cannot replace react-native/);
 });
+
+test("optional dependencies are discovered but need approval for setup", (t) => {
+  const name = "@scope/provider";
+  const root = app(t, {
+    "package.json": JSON.stringify({ optionalDependencies: { [name]: "*" } }),
+    ...companionPackage({ setup: "./roku/setup.ts" }, { name }),
+  });
+  assert.throws(() => read(root), /Unapproved Roku library access/);
+  writeFileSync(
+    resolve(root, "roku.config.json"),
+    JSON.stringify({ trustedLibraries: [name + "@~0.1.0"] }),
+  );
+  assert.equal(read(root).setups[0].package, name);
+});

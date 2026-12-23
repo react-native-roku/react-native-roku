@@ -20,8 +20,9 @@ Restore the previous lockfile and renderer together to roll back.
 Keep only public configuration in builds. Review previously generated
 bundles, maps and ZIPs privately. Rotate any credentials found there.
 Review [existing app dependency checks](#existing-app-dependency-checks).
-Review library setup, public manifest requests and file changes before
-adding exact provider versions to [trustedLibraries](library-support.md#review-library-access).
+Review setup, manifest requests and file changes when updating dependencies.
+For providers outside the app's `dependencies`, approve that access by name
+or range in [trustedLibraries](library-support.md#review-library-access).
 If MMKV cannot read a store, recover the original key before writing. Do not
 initialize defaults or discard existing records on startup.
 Use default SecureStore keys only. Named services and access groups now

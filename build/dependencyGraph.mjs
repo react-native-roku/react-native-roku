@@ -73,10 +73,7 @@ export function* dependencyGraph(root, additionalDependencies) {
         path,
         manifest,
         peer: rendererPeer(real, name, manifest),
-        direct:
-          parent === start &&
-          (Object.hasOwn(pkg.dependencies ?? {}, name) ||
-            Object.hasOwn(pkg.optionalDependencies ?? {}, name)),
+        direct: parent === start && Object.hasOwn(pkg.dependencies ?? {}, name),
       };
     }
   }

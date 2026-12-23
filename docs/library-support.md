@@ -74,7 +74,7 @@ with the section fields beside it is equivalent.
 
 ## Review library access
 
-Direct runtime dependencies need no further approval. For transitive setup,
+Packages in the app's `dependencies` need no further approval. For other providers' setup,
 manifest access or cross-package changes, review the provider and add its
 name or range to `roku.config.json`, for example
 `"trustedLibraries": ["@scope/provider@~1.2.0"]`. Check the provider and
