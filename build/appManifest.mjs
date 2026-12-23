@@ -3,11 +3,10 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
 export const expoConfigFiles = ["app.json", "app.config.js", "app.config.ts"];
-const specifier = "expo-constants";
 
 function installedLoader(root) {
   const fromApp = createRequire(resolve(root, "package.json"));
-  for (const owner of [null, "expo", specifier]) {
+  for (const owner of [null, "expo"]) {
     try {
       const require = owner ? createRequire(fromApp.resolve(owner + "/package.json")) : fromApp;
       return require.resolve("@expo/config");

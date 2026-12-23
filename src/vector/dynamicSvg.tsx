@@ -22,7 +22,7 @@ const number = (value: unknown, fallback = 0) => {
   }
   return parsed;
 };
-/** react-native-svg draws what it can and leaves out the rest; so does this. */
+/** Keep supported geometry when the drawing includes an unavailable shape. */
 const skipped = (tag: string, why: string, code: string): Draw[] => {
   degraded(code, `SVG ${tag} ${why}; it is left out of the drawing.`, `${code}:${tag}`);
   return [];

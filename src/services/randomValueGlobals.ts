@@ -1,20 +1,7 @@
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { getRandomBytes } from "./crypto";
 
-/**
- * `react-native-get-random-values` on Roku. Importing it installs
- * `crypto.getRandomValues` (and `crypto.randomUUID`) on the global `crypto`,
- * which `uuid`, `nanoid` and many other packages call and which Hermes does
- * not have.
- *
- * The bytes are cryptographically strong: they come from `expo-crypto`'s
- * source (`getRandomBytes` in `crypto.ts`), the Roku runtime's
- * `crypto.getRandomBytes`, which is OpenSSL's `RAND_bytes` on the device.
- * Nothing falls back to `Math.random`: the real package does that when it
- * cannot reach its native module, but on Roku a failure to reach the host
- * throws, because a weak token or a repeated UUID would make the app act
- * wrongly. `Math.random` is never used.
- */
+/** Install missing Web Crypto functions using the host random source. */
 class TypeMismatchError extends Error {
   override name = "TypeMismatchError";
 }

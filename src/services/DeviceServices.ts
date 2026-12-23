@@ -1,5 +1,5 @@
 /**
- * Synchronous access for libraries whose API is synchronous (react-native-mmkv).
+ * Synchronous access for libraries whose API is synchronous.
  * The registry port is synchronous; only its durable flush is not. Plain
  * sections only: a credential needs the asynchronous device encryption.
  */

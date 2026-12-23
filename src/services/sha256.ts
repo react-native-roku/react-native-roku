@@ -59,7 +59,7 @@ export function createSha256(): ShaDigest {
   );
 }
 
-/** SHA-256 of `data`, for `expo-crypto`'s digest functions (PKCE challenges, request signatures). */
+/** SHA-256 of `data`, for the platform digest functions (PKCE challenges, request signatures). */
 export function sha256(data: Uint8Array): Uint8Array {
   const digest = createSha256();
   digest.update(data);

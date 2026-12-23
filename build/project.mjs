@@ -462,13 +462,12 @@ export function readRokuConfig(root = process.cwd()) {
   const { provider } = projectPlugins(root, value);
   if (
     !provider &&
-    (value.entry === "expo-router/entry" ||
-      (!value.entry &&
-        !existsSync(resolve(root, "src/App.tsx")) &&
-        (existsSync(resolve(root, "app")) || existsSync(resolve(root, "src/app")))))
+    !value.entry &&
+    !existsSync(resolve(root, "src/App.tsx")) &&
+    (existsSync(resolve(root, "app")) || existsSync(resolve(root, "src/app")))
   )
     throw new RokuUserError(
-      'For file-based routing, install an Expo Router version with Roku support and add "buildPlugins": ["expo-router"] to roku.config.json, or set "entry" to a component file.',
+      'For file-based routing, select the provider in "buildPlugins" in roku.config.json, or set "entry" to a component file.',
     );
   const routesDirectory = provider?.findRoutesDirectory?.(root, value.routes);
   const routed =
