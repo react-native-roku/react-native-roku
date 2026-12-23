@@ -242,18 +242,10 @@ test("esbuild bundles the real library, not its adapter, when it supplies native
   assert.match(code, /library-subpath/);
 });
 
-test("migration: esbuild replaces an ordinary library only with explicit legacy opt-in", async (t) => {
+test("esbuild preserves an ordinary library import", async (t) => {
   // The same installed package, but the app does not depend on it by name in package.json.
   const root = app(t, adaptedFiles, {});
   assert.match(await bundle(root, useStorage), /library-javascript/);
-  writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ keepAdapters: [storage] }));
-  const code = await bundle(root, `import storage from "${storage}"; console.log(storage);`);
-  assert.match(code, /C21_STORAGE_HOST/);
-  assert.doesNotMatch(code, /library-javascript/);
-  await assert.rejects(
-    bundle(root, `import "${storage}/jest/mock";`),
-    /is part of @react-native-async-storage\/async-storage, which the Roku build replaces/,
-  );
 });
 
 /** A library with a web file and a React Native file of the same name, as many libraries have. */
@@ -298,7 +290,7 @@ test("a library that supplies native modules runs its .native files, and no othe
   );
 });
 
-test("migration: Metro takes the real library, not its adapter, when it supplies native modules", (t) => {
+test("Metro takes the real library, not its adapter, when it supplies native modules", (t) => {
   const own = app(t, adaptedFiles, { [storage]: "1" });
   const other = app(t, adaptedFiles, {});
   const origin = (root) => resolve(root, "App.tsx");
@@ -323,9 +315,6 @@ test("migration: Metro takes the real library, not its adapter, when it supplies
     resolver(other)(storage).filePath,
     resolve(other, "node_modules", storage, "index.js"),
   );
-  writeFileSync(resolve(other, "roku.config.json"), JSON.stringify({ keepAdapters: [storage] }));
-  assert.match(resolver(other)(storage).filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
-  assert.throws(() => resolver(other)(`${storage}/jest/mock`), /which the Roku build replaces/);
 });
 
 test("a package that supplies native modules gets no native-code warning", () => {
@@ -1014,24 +1003,6 @@ test("esbuild and Metro take the real library when a companion serves it", async
   assert.doesNotThrow(() => resolveAs(`${storage}/jest/mock`));
 });
 
-test("migration: without the library, Metro uses an explicitly requested adapter", (t) => {
-  const root = app(t, companion(serves), { [companionName]: "0.1.0" });
-  writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ keepAdapters: [storage] }));
-  const config = withRoku({ projectRoot: root, resolver: {} }, { root });
-  const resolved = config.resolver.resolveRequest(
-    {
-      originModulePath: resolve(root, "App.tsx"),
-      resolveRequest: (_context, request) => ({
-        type: "sourceFile",
-        filePath: resolve(root, "node_modules", request, "index.js"),
-      }),
-    },
-    storage,
-    "roku",
-  );
-  assert.match(resolved.filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
-});
-
 test("the build registers a companion's files and bundles them with the library's own", async (t) => {
   const { root, result } = await project(
     t,
@@ -1197,15 +1168,7 @@ test("a package owns its Roku entry without changing the app or other platforms"
   writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ legacyAdapters: true }));
   assert.throws(() => libraryNativeModules(root), /retired/);
 });
-test("migration: explicit keepAdapters selects the former storage implementation", async (t) => {
-  const { root, source, context } = await ownedEntry(t);
-  writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ keepAdapters: [storage] }));
-  assert.match(await bundle(root, source), /C21_STORAGE_HOST/);
-  assert.match(
-    withRoku({ projectRoot: root }).resolver.resolveRequest(context, storage, "roku").filePath,
-    /asyncStorage\.ts$/,
-  );
-});
+
 test("package-owned Roku entries must stay in the declaring package", (t) => {
   for (const entry of ["../outside.ts", "./missing.ts", 42]) {
     const root = app(
@@ -1406,40 +1369,34 @@ test("duplicate native providers stop registration even with mismatched peers", 
   assert.throws(() => libraryNativeModules(root), /Multiple installed copies.*other/);
 });
 
-test("migration: both bundlers honor library declarations ahead of config fallback", async (t) => {
+test("both bundlers honor package declarations without including local environment files", async (t) => {
   const root = app(
     t,
     {
-      "node_modules/react-native-config/package.json": JSON.stringify({
-        name: "react-native-config",
+      "node_modules/fixture-config/package.json": JSON.stringify({
+        name: "fixture-config",
         "react-native-roku": { entry: "./roku.js" },
       }),
-      "node_modules/react-native-config/roku.js": 'export default "declared-entry";',
+      "node_modules/fixture-config/roku.js": 'export default "declared-entry";',
       ".env": "SAMPLE=must-not-bundle",
-      "App.js": 'import config from "react-native-config";globalThis.result = config;',
+      "App.js": 'import config from "fixture-config";globalThis.result = config;',
     },
-    { "react-native-config": "*" },
+    { "fixture-config": "*" },
   );
-  for (const legacyAdapters of [false, true]) {
-    writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ legacyAdapters }));
-    const metro = withRoku({ projectRoot: root, resolver: {} }).resolver;
-    assert.equal(
-      metro.resolveRequest(
-        { originModulePath: resolve(root, "App.js") },
-        "react-native-config",
-        "roku",
-      ).filePath,
-      resolve(root, "node_modules/react-native-config/roku.js"),
-    );
-    const output = await build({
-      entryPoints: [resolve(root, "App.js")],
-      write: false,
-      bundle: true,
-      plugins: [rokuPlugin({ root })],
-    });
-    assert.match(output.outputFiles[0].text, /declared-entry/);
-    assert.doesNotMatch(output.outputFiles[0].text, /must-not-bundle/);
-  }
+  const metro = withRoku({ projectRoot: root, resolver: {} }).resolver;
+  assert.equal(
+    metro.resolveRequest({ originModulePath: resolve(root, "App.js") }, "fixture-config", "roku")
+      .filePath,
+    resolve(root, "node_modules/fixture-config/roku.js"),
+  );
+  const output = await build({
+    entryPoints: [resolve(root, "App.js")],
+    write: false,
+    bundle: true,
+    plugins: [rokuPlugin({ root })],
+  });
+  assert.match(output.outputFiles[0].text, /declared-entry/);
+  assert.doesNotMatch(output.outputFiles[0].text, /must-not-bundle/);
 });
 
 test("a companion cannot reassign a different installed copy's entry in either dependency order", (t) => {

@@ -1,5 +1,4 @@
-// Build the published tree from the runtime graph. Source-only adapter fixtures
-// stay available to migration tests without becoming public imports.
+// Build the published tree from the runtime graph.
 import {
   cpSync,
   existsSync,

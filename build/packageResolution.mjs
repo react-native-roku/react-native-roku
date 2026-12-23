@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 /**
  * How a Roku build chooses a package's entry file. It follows React Native and
@@ -182,21 +182,6 @@ export function metroSharedContextChoice(root, require) {
       return undefined;
     }
   };
-}
-
-const versionManifests = new Set([
-  "expo/package.json",
-  "expo-router/package.json",
-  "@shopify/react-native-skia/package.json",
-]);
-
-/** These published manifests expose installed versions without loading mobile code. */
-export function installedVersionManifest(specifier, fromDirectory) {
-  if (!versionManifests.has(specifier)) return;
-  try {
-    const file = createRequire(resolve(fromDirectory, "package.json")).resolve(specifier);
-    if (basename(file) === "package.json") return file;
-  } catch {}
 }
 
 /**

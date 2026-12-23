@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import { installedManifest, rendererPeer } from "./dependencyGraph.mjs";
 import { packageFile } from "./libraryNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
-import { fixtureMode } from "./registry.mjs";
 
 const load = createRequire(import.meta.url);
 function names(value, key) {
@@ -17,9 +16,6 @@ function names(value, key) {
   return [...new Set(list)];
 }
 // A package declaration alone never grants permission to execute build code.
-export function fixtureHooks() {
-  return fixtureMode ? load("../legacy/bundlers.mjs") : undefined;
-}
 export function pluginFile(root, name, warnings = []) {
   const manifest = installedManifest(root, name);
   if (!manifest)
@@ -44,7 +40,6 @@ export function projectPlugins(root, value) {
   if (files.length && process.env.ROKU_DEV_PASSWORD !== undefined)
     throw new RokuUserError("Run build plugins in a separate process without ROKU_DEV_PASSWORD.");
   const plugins = files.map((file) => load(file));
-  if (fixtureMode && value.buildPlugins === undefined) plugins.push(load("../legacy/project.mjs"));
   let observer;
   if (value.labFocus === "spatial-navigation") {
     const script = "../scripts/lab/spatialNavigation.mjs";

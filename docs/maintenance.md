@@ -108,8 +108,7 @@ document the unsupported operation. Adding a test or finding a new release
 does not commit this project to supplying a port.
 For example, the host reports playback position and releases its surface.
 The Video binding converts that observation to the library's event format.
-The app chooses when to show controls. Keep historical adapters as migration
-fixtures and avoid adding new package-specific behavior to those copies.
+The app chooses when to show controls. Exercise platform behavior with small fixtures. Maintain library code outside the renderer.
 
 See [maintaining library support](porting-a-library.md#maintaining-support-as-the-library-changes)
 for upstream changes and [the adapters strategy](https://github.com/react-native-roku/adapters/blob/main/ARCHITECTURE.md)
@@ -396,13 +395,11 @@ Use `pnpm test:device-smoke` for the automated smoke test and the
 Supply device credentials through the environment and keep receipts outside
 the checkout.
 
-### Renderer and migration checks
+### Renderer checks
 
-`pnpm test` exercises the current renderer with its published registry. The
-separate `pnpm test:migration` command runs historical adapter cases and
-performance comparisons with the checkout-only fixtures. Prefix those Node
-test names with `migration: `. Both commands run in `pnpm check:fast`.
+`pnpm test` exercises the renderer with the same registry the package ships.
+`pnpm check:fast` also runs the planned and direct performance comparisons.
 
 The installed consumer compares the entire shipped implementation against the
 unpacked tarball and verifies the hashes of shipped sources against the
-checkout. The archive deliberately omits migration-only sources and scripts.
+checkout.

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { RokuUserError } from "./errors.mjs";
-import { adapterModules, resolveRuntime } from "./index.mjs";
+import { resolveRuntime } from "./index.mjs";
 import { platformFileSuffixes, sourceExtensions } from "./resolution.mjs";
 import { satisfiesRange } from "./semverRange.mjs";
 
@@ -36,32 +36,6 @@ import { satisfiesRange } from "./semverRange.mjs";
  * `appManifest: true` (its Roku code reads the app's config). A native module name given as
  * `null` is declared absent. See docs/library-support.md.
  */
-
-/**
- * The libraries the app keeps on react-native-roku's built-in adapter even when a package that
- * supplies Roku code for them is installed (`"keepAdapters"` in roku.config.json), as a set of
- * package names. Each name must be a package this version has an adapter for.
- */
-export function readKeptAdapters(value, path = "roku.config.json") {
-  if (value === undefined) return new Set();
-  if (!Array.isArray(value) || value.some((name) => typeof name !== "string" || !name))
-    throw new RokuUserError(
-      `${path}: "keepAdapters" must be a list of library names, for example ["expo-secure-store"]; got ${JSON.stringify(value)}.`,
-    );
-  for (const name of value)
-    if (packageNameOf(name) !== name || !adapterModules[name])
-      throw new RokuUserError(
-        `${path}: "keepAdapters" names ${JSON.stringify(name)}, which has no built-in adapter in this version of react-native-roku, so it cannot stay on one. List package names from the compatibility table, for example "expo-secure-store".`,
-      );
-  return new Set(value);
-}
-
-/** The app's `"keepAdapters"`, checked, or an empty set when roku.config.json has none. */
-export function appKeptAdapters(root) {
-  const path = resolve(root, "roku.config.json");
-  if (!existsSync(path)) return new Set();
-  return readKeptAdapters(JSON.parse(readFileSync(path, "utf8")).keepAdapters, path);
-}
 
 import { dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
 
@@ -235,12 +209,6 @@ function libraryHasFile(root, key) {
   return false;
 }
 
-/** Legacy behavior is deliberately scoped to the consuming project. */
-export function legacyAdaptersEnabled(root) {
-  const path = resolve(root, "roku.config.json");
-  return existsSync(path) && JSON.parse(readFileSync(path, "utf8")).legacyAdapters === true;
-}
-
 // Both frontends use this order before considering any optional fallback.
 export function libraryRequest(plan, overrides, request, directory) {
   // Never let an ancestor installation supply a missing platform subpath.
@@ -253,7 +221,7 @@ export function libraryRequest(plan, overrides, request, directory) {
   const own = overrides.get(request);
   const supplied = suppliesImport(plan, request, directory);
   const entry = own ?? (supplied ? plan.entries.get(request) : undefined);
-  return { entry, supplied, fallback: !own && !supplied && usesAdapter(plan, request) };
+  return { entry, supplied, fallback: !own && !supplied && request === "react-native" };
 }
 
 function readTrustedLibraries(approved = []) {
@@ -276,11 +244,6 @@ function readTrustedLibraries(approved = []) {
   });
 }
 
-export function usesAdapter(plan, request) {
-  const name = packageNameOf(request);
-  return name === "react-native" || plan.legacyAdapters || plan.keep?.has(name);
-}
-
 /**
  * Reads what the app's dependencies declare. Nothing in a dependency runs: only
  * package.json files are read. Returns `modules` and `components`, each a list of
@@ -293,16 +256,10 @@ export function usesAdapter(plan, request) {
  * `overlays` lists `{ libraryRoot, key, file, package, library, version }`: library files a
  * companion replaces. `wantsAppManifest` says an applied declaration has `appManifest: true`.
  * `warnings` are about companions (see above).
- * `kept` lists, as `{ library, package, version }`, each installed library that the app keeps on
- * its built-in adapter (`"keepAdapters"`) although a package supplies Roku code for it: that
- * package's declarations for the library are not applied, as if it did not serve the library.
  */
 export function libraryNativeModules(root, additionalDependencies = []) {
-  const keep = appKeptAdapters(root);
   const config = resolve(root, "roku.config.json");
-  const { trustedLibraries: approved, nativeProviders = {} } = existsSync(config)
-    ? JSON.parse(readFileSync(config, "utf8"))
-    : {};
+  const settings = existsSync(config) ? JSON.parse(readFileSync(config, "utf8")) : {};
   if (
     !isObject(nativeProviders) ||
     Object.keys(nativeProviders).some(
@@ -312,9 +269,11 @@ export function libraryNativeModules(root, additionalDependencies = []) {
     throw new RokuUserError(
       `${config}: nativeProviders must map nativeModules or nativeComponents names to package names.`,
     );
+  if (settings.legacyAdapters || settings.keepAdapters?.length)
+    throw new RokuUserError("Legacy adapters were retired. See docs/library-support.md.");
+  const { trustedLibraries: approved, nativeProviders = {} } = settings;
   const trusted = readTrustedLibraries(approved);
   const access = [];
-  const kept = [];
   const found = { nativeModules: [], nativeComponents: [] };
   const packages = new Set();
   const entries = new Map();
@@ -345,11 +304,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
   }
   const plainFiles = new Set();
   const warnings = [];
-  const legacyAdapters = legacyAdaptersEnabled(root);
-  if ((legacyAdapters || keep.size) && !adapterModules["expo-router"])
-    throw new RokuUserError(
-      "Legacy adapters were retired. Install the library’s Roku implementation or use the previous renderer release.",
-    );
   const absent = new Map();
   const setups = [];
   const overlays = [];
@@ -357,8 +311,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
   const result = () => ({
     modules: found.nativeModules.sort((a, b) => a.name.localeCompare(b.name)),
     components: found.nativeComponents.sort((a, b) => a.name.localeCompare(b.name)),
-    legacyAdapters,
-    keep,
     packages,
     entries,
     manifests,
@@ -374,7 +326,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
     wantsAppManifest,
     access: access.sort((a, b) => byText(a.provider, b.provider) || byText(a.target, b.target)),
     warnings,
-    kept: kept.sort((a, b) => byText(a.library, b.library) || byText(a.package, b.package)),
   });
   const owners = { nativeModules: new Map(), nativeComponents: new Map() };
   const overlayOwners = new Map();
@@ -406,17 +357,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
     for (const { library, spec, at } of sections) {
       let serves;
       let libraryRoot;
-      // The app keeps this library on its built-in adapter: the declaration is not applied.
-      if (keep.has(library ?? name)) {
-        if (library === undefined || installedPaths.get(library)) {
-          kept.push({ library: library ?? name, package: name, version: manifest.version });
-          if (spec.setup !== undefined && library !== undefined)
-            warnings.push(
-              `${library} stays on its built-in adapter (roku.config.json "keepAdapters"), so the setup that ${label} supplies for it does not run. Its other libraries that rely on that setup may not work.`,
-            );
-        }
-        continue;
-      }
       if (library !== undefined) {
         const libraryPath = installedPaths.get(library);
         if (!libraryPath) continue;
@@ -626,12 +566,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
     }
   }
   const real = new Set(owners.nativeModules.keys());
-  const keptLibraries = new Set(kept.map(({ library }) => library));
-  for (const library of [...keep].sort())
-    if (!keptLibraries.has(library))
-      warnings.push(
-        `roku.config.json keeps ${library} on its built-in adapter ("keepAdapters"), but no installed package declares Roku code for it. The legacy adapter will handle its imports.`,
-      );
   // A real declaration of a name, in a library or companion, wins over "absent".
   for (const [name, entry] of absent) if (!real.has(name)) found.nativeModules.push(entry);
   return result();
@@ -722,20 +656,6 @@ export function nativeModulesMessage(modules, components = []) {
   return `Native ${what} from installed libraries: ${[...byPackage]
     .map(([library, names]) => `${names.join(", ")} (${library})`)
     .join("; ")}.`;
-}
-
-/**
- * The build message that names the libraries kept on their built-in adapter although a package
- * supplies Roku code for them, or undefined.
- */
-export function keptAdaptersMessage(kept) {
-  if (!kept.length) return;
-  return `Built-in adapters kept by roku.config.json "keepAdapters": ${kept
-    .map(
-      ({ library, package: owner, version }) =>
-        `${library} (not ${owner}${version ? `@${version}` : ""})`,
-    )
-    .join(", ")}.`;
 }
 
 /**

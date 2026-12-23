@@ -78,8 +78,8 @@ const pkg = (name, manifest, files) => ({
   ),
 });
 
-test("migration: workspace query hooks share the app provider across React peer variants of the same version", async () => {
-  const name = "@tanstack/react-query";
+test("workspace query hooks share the app provider across React peer variants of the same version", async () => {
+  const name = "fixture-context";
   const main = "index.mjs";
   const query = (version) =>
     pkg(
@@ -99,6 +99,7 @@ test("migration: workspace query hooks share the app provider across React peer 
       Object.entries(query(version)).map(([path, source]) => ["workspace/" + path, source]),
     );
   const shared = {
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...query("5.102.8"),
     "entry.js": `import { QueryClientProvider } from "${name}";
       import { client } from "./workspace/hooks.js";
@@ -127,8 +128,8 @@ test("migration: workspace query hooks share the app provider across React peer 
   assert.equal(explicit.exports.current, "app");
 });
 
-test("migration: Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
-  const name = "@tanstack/react-query";
+test("Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
+  const name = "fixture-context";
   const query = pkg(
     name,
     { version: "5.102.8", main: "index.js", peerDependencies: { react: "^19" } },
@@ -136,6 +137,7 @@ test("migration: Metro resolves the app and workspace QueryClientProvider from t
   );
   const directory = fixture({
     "package.json": '{"name":"app"}',
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...query,
     ...Object.fromEntries(
       Object.entries(query).map(([path, source]) => ["workspace/" + path, source]),
@@ -156,8 +158,8 @@ test("migration: Metro resolves the app and workspace QueryClientProvider from t
   );
 });
 
-test("migration: esbuild honors Metro's require condition for a declared Query singleton", async () => {
-  const name = "@tanstack/react-query";
+test("esbuild honors Metro's require condition for a declared Query singleton", async () => {
+  const name = "fixture-context";
   const appQuery = pkg(
     name,
     { version: "4.43.0", exports: { ".": { import: "./index.mjs", default: "./index.cjs" } } },
@@ -175,6 +177,7 @@ test("migration: esbuild honors Metro's require condition for a declared Query s
     },
   );
   const result = await run({
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...appQuery,
     ...Object.fromEntries(
       Object.entries(workspaceQuery).map(([path, source]) => ["workspace/" + path, source]),
@@ -940,53 +943,6 @@ test("esbuild: require() takes the require condition and import takes import", a
   assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), ["cjs", "esm"]);
 });
 
-test("migration: both video imports select the installed fork's Roku entry in esbuild and Metro", async () => {
-  const files = pkg(
-    "react-native-video-roku",
-    { roku: "src/index.roku.js", main: "plain.js" },
-    {
-      "src/index.roku.js": 'export default {source:"roku-video"};',
-      "plain.js": 'throw Error("unexpected generic entry");',
-    },
-  );
-  files["roku.config.json"] = '{"legacyAdapters":true}';
-  const compiled = await run(
-    files,
-    'import a from "react-native-video"; import b from "react-native-video-roku"; export const same = a === b && b.source === "roku-video";',
-  );
-  assert.equal(compiled.exports.same, true);
-  const root = fixture(files);
-  try {
-    const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
-    for (const name of ["react-native-video", "react-native-video-roku"])
-      assert.equal(
-        metro({ originModulePath: resolve(root, "entry.js") }, name, "roku").filePath,
-        resolve(root, "node_modules/react-native-video-roku/src/index.roku.js"),
-      );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("migration: a missing fork or invalid Roku entry leaves the built-in video adapter available", () => {
-  for (const entry of [undefined, "", "../outside.js", "missing.js"]) {
-    const root = fixture({
-      "roku.config.json": '{"legacyAdapters":true}',
-      ...(entry === undefined ? {} : pkg("react-native-video-roku", { roku: entry }, {})),
-    });
-    try {
-      const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
-      assert.match(
-        metro({ originModulePath: resolve(root, "entry.js") }, "react-native-video", "roku")
-          .filePath,
-        /reactNativeVideo\.ts$/,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-});
-
 test("a package selects a native leaf without enabling native files for other modules", async (t) => {
   const base = "src/components/TouchableRipple/TouchableRipple";
   const files = pkg(
@@ -1017,35 +973,6 @@ test("a package selects a native leaf without enabling native files for other mo
   assert.equal(
     metro({ originModulePath: entry }, "./" + base, "roku").filePath,
     resolve(dirname(entry), base + ".native.js"),
-  );
-});
-
-test("migration: a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
-  const parent = fixture({
-    ...pkg(
-      "react-native-video-roku",
-      { roku: "index.roku.js" },
-      { "index.roku.js": "export default 1;" },
-    ),
-    "nested/roku.config.json": '{"legacyAdapters":true}',
-    "nested/package.json": '{"name":"replacement"}',
-  });
-  t.after(() => rmSync(parent, { recursive: true, force: true }));
-  const root = resolve(parent, "nested");
-  const context = { originModulePath: resolve(root, "entry.js") };
-  const resolveVideo = () =>
-    withRoku({ projectRoot: root }).resolver.resolveRequest(context, "react-native-video", "roku");
-  assert.match(resolveVideo().filePath, /reactNativeVideo\.ts$/);
-  writeFileSync(
-    resolve(root, "package.json"),
-    JSON.stringify({
-      name: "replacement",
-      dependencies: { "react-native-video-roku": "6.19.2-roku.1" },
-    }),
-  );
-  assert.equal(
-    resolveVideo().filePath,
-    resolve(parent, "node_modules/react-native-video-roku/index.roku.js"),
   );
 });
 

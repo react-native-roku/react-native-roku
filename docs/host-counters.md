@@ -8,8 +8,7 @@ There are no device, network, browser, or firmware dependencies.
 
 The workload opens a detail route twice and sends Back to the exact opener each
 time. It measures startup and a single focus move as separate steps. TV Reference
-starts on its profile picker and includes entering Home. The file-based router
-and React Navigation native-stack use their own checked-in journeys. The title
+starts on its profile picker and includes entering Home. The title
 fixture reproduces the one Down from On Deck to My List before a first title open
 and keeps Home mounted under the title.
 

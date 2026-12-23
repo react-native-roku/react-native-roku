@@ -6,7 +6,6 @@ export type LibraryBindings = {
   library: {
     readonly packages: ReadonlySet<string>;
     readonly entries: ReadonlyMap<string, string>;
-    readonly legacyAdapters: boolean;
   };
   code: string;
   warnings: string[];

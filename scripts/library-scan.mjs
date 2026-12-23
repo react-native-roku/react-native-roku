@@ -661,7 +661,7 @@ function scanLibrary(library) {
   const observation = {
     name: library.name,
     adapter: adapted.has(library.name),
-    nativeLibrarySupport: registry.nativeLibrarySupport?.[library.name],
+
     fallbacks,
   };
   const timings = {};

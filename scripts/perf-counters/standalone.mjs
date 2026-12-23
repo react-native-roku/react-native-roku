@@ -26,26 +26,6 @@ import {
 const root = resolve(import.meta.dirname, "../..");
 const title = "player-like-title";
 
-function routerJourney(name, fixture, openIndex) {
-  const { journeys } = JSON.parse(readFileSync(join(root, "examples", name, "journeys.json")));
-  const journey = Object.values(journeys)[0];
-  const approach = journey.steps.slice(0, openIndex - 1);
-  const [move, open, back] = journey.steps.slice(openIndex - 1, openIndex + 2);
-  const step = ({ key, expect }, label) => ({ label, key, expect });
-  return {
-    fixture,
-    start: journey.start,
-    steps: [
-      ...approach.map((edge) => step(edge)),
-      step(move, "focus-move"),
-      step(open, "first-open"),
-      step(back, "back"),
-      step(open, "warm-open"),
-      step(back, "warm-back"),
-    ],
-  };
-}
-
 const workloads = {
   "tv-reference": {
     fixture: "tv-reference/src/App.tsx",
@@ -59,8 +39,7 @@ const workloads = {
       { key: "Back", expect: "card:0:1", label: "warm-back" },
     ],
   },
-  "router-stack": routerJourney("router-stack", null, 1),
-  "native-stack": routerJourney("native-stack", "native-stack/App.tsx", 4),
+
   [title]: {
     fixture: "title-counter/App.tsx",
     start: "card-0-0",
@@ -146,22 +125,7 @@ async function bundle(
       load(runtime, file),
     ),
   );
-  // Archived benchmarks exercise the historical adapters to keep their baselines comparable.
-  const { libraryNativeModules } = await load(runtime, "build/libraryNativeModules.mjs");
-  const library = { ...libraryNativeModules(runtime), legacyAdapters: true };
-  const fixtureRoot = join(root, "examples", name);
-  let application = workload.fixture && join(root, "examples", workload.fixture);
-  let routerNavigation;
-  if (!application) {
-    const { routerAppSource, routerNavigationSource } = await load(
-      runtime,
-      "legacy/expoRoutes.mjs",
-    );
-    application = join(directory, "router-app.js");
-    routerNavigation = join(directory, "router-navigation.js");
-    writeFileSync(application, routerAppSource(join(fixtureRoot, "app")));
-    writeFileSync(routerNavigation, routerNavigationSource(runtime));
-  }
+  const application = join(root, "examples", workload.fixture);
   const entry = join(directory, name + ".entry.ts");
   const output = join(directory, name + ".mjs");
   const source = (file) => js(join(runtime, "src", file));
@@ -265,7 +229,7 @@ async function bundle(
             );
           },
         },
-        rokuPlugin({ root: runtime, generatedDirectory: directory, routerNavigation, library }),
+        rokuPlugin({ root: runtime, generatedDirectory: directory }),
       ],
     },
     { partition: false },
@@ -488,15 +452,7 @@ async function replay(
   try {
     await step("startup", async () => {
       const api = await import(url);
-      port = host(
-        api,
-        counters,
-        name !== "native-stack" && name !== "router-stack",
-        nativeCosts,
-        replies,
-        payloadMeter,
-        payloadResolution,
-      );
+      port = host(api, counters, true, nativeCosts, replies, payloadMeter, payloadResolution);
       port.mount();
       if (journeys) {
         phases = referenceJourneyPhases(workload, api.journeyDataDelays.details, delayMs);

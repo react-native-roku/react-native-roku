@@ -448,18 +448,6 @@ export function classify(observation) {
     };
   }
   const nativeLibraries = build.nativeLibraries ?? [];
-  const partial = observation.nativeLibrarySupport;
-  if (
-    partial &&
-    (stubbed.length || nativeLibraries.length || importTime.some((item) => !item.guarded))
-  ) {
-    return {
-      class: "builds-degraded",
-      reasonCode: "native-partially-adapted",
-      reason: partial.supported,
-      limitations: partial.limitations,
-    };
-  }
   if (stubbed.length) {
     const first = stubbed[0];
     return {
@@ -509,8 +497,6 @@ const firstLine = (value) =>
  */
 export function suggestFix(result, outlook) {
   const state = result.class;
-  if (result.reasonCode === "native-partially-adapted")
-    return { fix: "bounded-adapter", note: result.limitations };
   if (state === "builds-adapted" || state === "builds-pure-js") return { fix: "none", note: "" };
   const alternative = outlook?.alternative ? ` ${outlook.alternative}` : "";
   if (outlook?.roku === "none")

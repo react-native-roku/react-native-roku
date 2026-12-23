@@ -44,37 +44,6 @@ test("Metro adapter selects Roku only for its target and preserves other native 
   assert.deepEqual(config.resolver.platforms, ["android", "ios", "roku"]);
 });
 
-test("migration: Metro takes the .native and .android files of react-native-drawer-layout for Roku only", (t) => {
-  const config = withRoku({
-    projectRoot: packageRoot,
-    resolver: {
-      platforms: ["android", "ios"],
-      resolveRequest: () => ({ type: "sourceFile", filePath: "native-original" }),
-    },
-  });
-  const root = mkdtempSync(resolve(tmpdir(), "roku-metro-drawer-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const views = resolve(root, "node_modules/react-native-drawer-layout/lib/module/views");
-  mkdirSync(views, { recursive: true });
-  for (const name of [
-    "Drawer.js",
-    "Drawer.native.js",
-    "GestureHandler.js",
-    "GestureHandler.android.js",
-  ])
-    writeFileSync(resolve(views, name), "");
-  const context = { originModulePath: resolve(views, "../index.js") };
-  const resolveFor = (name, platform) =>
-    config.resolver.resolveRequest(context, name, platform).filePath;
-  assert.equal(resolveFor("./views/Drawer", "roku"), resolve(views, "Drawer.native.js"));
-  const inside = { originModulePath: resolve(views, "Drawer.native.js") };
-  assert.equal(
-    config.resolver.resolveRequest(inside, "./GestureHandler", "roku").filePath,
-    resolve(views, "GestureHandler.android.js"),
-  );
-  assert.equal(resolveFor("./views/Drawer", "android"), "native-original");
-});
-
 test("Metro preserves upstream transform behavior", async () => {
   // The Yoga build the layout code loads is an ordinary module: Hermes cannot run
   // local eval or the Function constructor, and Metro passes it through unchanged.
@@ -116,21 +85,16 @@ test("Metro preserves upstream transform behavior", async () => {
   }
 });
 
-test("Metro leaves CSS interop source to the installed library on all platforms", () => {
+test("Metro leaves installed dependency source unchanged across platforms", () => {
   const transformer = withRokuBabelTransformer(
     { transform: (args) => args },
     { root: packageRoot },
   );
-  for (const file of ["api", "appearance-observables", "native-interop"]) {
-    const filename = require.resolve(
-      "react-native-css-interop/dist/runtime/native/" + file + ".js",
-    );
-    for (const platform of ["roku", "android", "ios", "web"]) {
-      for (const src of [readFileSync(filename, "utf8"), "/* newer upstream implementation */"]) {
-        const args = { filename, src, options: { projectRoot: packageRoot, platform } };
-        assert.equal(transformer.transform(args).src, src);
-      }
-    }
+  const filename = resolve(packageRoot, "node_modules", "fixture", "index.js");
+  for (const platform of ["roku", "android", "ios", "web"]) {
+    const src = "export const state = new Map();";
+    const args = { filename, src, options: { projectRoot: packageRoot, platform } };
+    assert.equal(transformer.transform(args).src, src);
   }
 });
 

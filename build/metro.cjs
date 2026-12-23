@@ -1,6 +1,6 @@
 const { nativeRootEngineModule } = require("./nativeRootEngine.mjs");
 const { dirname, resolve } = require("node:path");
-const { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } = require("./index.mjs");
+const { resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
 const {
   appPlatformFileOrder,
@@ -8,7 +8,7 @@ const {
   resolveRokuAppAlias,
   resolveRokuRelative,
 } = require("./resolution.mjs");
-const { projectPlugins, fixtureHooks } = require("./projectPlugins.mjs");
+const { projectPlugins } = require("./projectPlugins.mjs");
 const { reactResolver } = require("./rendererReact.mjs");
 const { appDotenvImports, writeDotenvImportsModule } = require("./envConfig.mjs");
 const { appModules } = require("./appModules.mjs");
@@ -19,8 +19,6 @@ const {
   resolveBrowserApiSibling,
 } = require("./platformFallback.mjs");
 const {
-  installedVersionManifest,
-
   preferredEntryFile,
   preferredConditions,
   sharedContextFromApp,
@@ -55,7 +53,6 @@ exports.withRoku = function withRoku(
   const dotenvModule = dotenvNames.length ? writeDotenvImportsModule(root, dotenvNames) : undefined;
   const fileOrder = appPlatformFileOrder(root);
   const { shared, resolveLibrary, observer } = projectPlugins(root);
-  const hooks = fixtureHooks()?.bundler(root, library, ownModules, true);
   const previous = config.resolver?.resolveRequest;
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
@@ -94,8 +91,6 @@ exports.withRoku = function withRoku(
             context.originModulePath && dirname(context.originModulePath),
           );
           if (entry) return { type: "sourceFile", filePath: entry };
-          const fixture = hooks?.resolve(name, context.originModulePath, fallback);
-          if (fixture) return { type: "sourceFile", filePath: fixture.path };
           if (observer && name === observer.specifier) {
             const actual = resolveFor(context, name, platform);
             return actual.type === "sourceFile"
@@ -121,10 +116,7 @@ exports.withRoku = function withRoku(
           if (privateAdapter) return { type: "sourceFile", filePath: privateAdapter };
           if (name.startsWith("react-native/") || name.startsWith("@roku-sdk/"))
             throw Error(`Unadapted native import in Roku frontend: ${name}`);
-          const manifest = installedVersionManifest(name, dirname(context.originModulePath));
-          if (manifest) return { type: "sourceFile", filePath: manifest };
-          const adapted = fallback ? adaptedPackageOf(name) : null;
-          if (adapted) throw Error(adaptedSubpathMessage(name, adapted, context.originModulePath));
+
           const choice = resolveLibrary(
             name,
             context.originModulePath,

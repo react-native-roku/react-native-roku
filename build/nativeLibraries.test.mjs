@@ -112,19 +112,3 @@ test("explains a bundler failure inside a native library and leaves other failur
   assert.equal(explainNativeBuildFailure(failure("src/App.tsx"), root), undefined);
   assert.equal(explainNativeBuildFailure(new Error("other"), root), undefined);
 });
-
-test("migration: names the bounded native implementation in consumer-facing build diagnostics", () => {
-  const message = nativeLibraryWarning({ name: "expo-av", importer: "src/Sound.tsx" });
-  assert.match(message, /src\/Sound\.tsx/);
-  assert.match(message, /ExponentAV plays Sound and Video/);
-  assert.match(message, /Audio recording and input selection are unavailable/);
-  assert.doesNotMatch(message, /modules do nothing/);
-  const credentials = nativeLibraryWarning({
-    name: "react-native-encrypted-storage",
-    importer: "src/SignIn.tsx",
-  });
-  assert.match(credentials, /^react-native-encrypted-storage \(imported by src\/SignIn\.tsx\)/);
-  assert.doesNotMatch(credentials, /encrypted Roku registry document/);
-  assert.match(credentials, /native modules do nothing/);
-  assert.match(credentials, /C03_NATIVE_COMPONENT/);
-});

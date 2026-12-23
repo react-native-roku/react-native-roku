@@ -175,7 +175,6 @@
   ],
   "scripts": {
     "test": "node scripts/checked-commands.mjs tests",
-    "test:migration": "node scripts/checked-commands.mjs migration",
     "test:direct": "node scripts/direct-test-matrix.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sdk.json",
     "build:types": "node scripts/declarations.mjs",

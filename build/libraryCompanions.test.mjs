@@ -18,13 +18,11 @@ import { rokuPlugin } from "./esbuild.mjs";
 import { inlineExpoOs } from "./expoPlatformName.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
-  keptAdaptersMessage,
   libraryFilesMessages,
   libraryNativeModules,
   nativeModuleRegistrations,
   nativeModulesMessage,
   nativeSetupRegistrations,
-  readKeptAdapters,
 } from "./libraryNativeModules.mjs";
 import { prepareRokuProject } from "./project.mjs";
 import { libraryFileOverlay, resolveRokuRelative } from "./resolution.mjs";
@@ -891,26 +889,26 @@ test("Metro resolves the companion's file for a relative import and for a subpat
   assert.equal(plain.resolver.resolveRequest.length, 3);
 });
 
-test("migration: a supplied expo-constants is the real library in both bundlers, not the generated module", async (t) => {
-  const library = "node_modules/expo-constants/build/Constants.js";
+test("both bundlers keep the target entry when a companion supplies only a module", async (t) => {
+  const library = "node_modules/fixture-constants/build/Constants.js";
   const files = {
-    "node_modules/expo-constants/package.json": JSON.stringify({
-      name: "expo-constants",
+    "node_modules/fixture-constants/package.json": JSON.stringify({
+      name: "fixture-constants",
       version: "58.0.0",
       main: "build/Constants.js",
     }),
-    [library]: `export default "real-expo-constants";\n`,
+    [library]: `export default "real-fixture-constants";\n`,
     "app.json": JSON.stringify({ expo: { name: "Demo" } }),
   };
-  const section = { nativeModules: { ExponentConstants: "./roku/Module.ts" } };
+  const section = { nativeModules: { FixtureConstants: "./roku/Module.ts" } };
   const root = app(
     t,
-    { ...files, ...companionPackage({ libraries: { "expo-constants": section } }) },
-    { "expo-constants": "1", "companion-x": "1" },
+    { ...files, ...companionPackage({ libraries: { "fixture-constants": section } }) },
+    { "fixture-constants": "1", "companion-x": "1" },
   );
   assert.match(
-    await bundle(root, `import Constants from "expo-constants"; console.log(Constants);`),
-    /real-expo-constants/,
+    await bundle(root, `import Constants from "fixture-constants"; console.log(Constants);`),
+    /real-fixture-constants/,
   );
   const metro = (appRoot) =>
     withRoku({ projectRoot: appRoot, resolver: {} }, { root: appRoot }).resolver.resolveRequest(
@@ -918,18 +916,10 @@ test("migration: a supplied expo-constants is the real library in both bundlers,
         originModulePath: resolve(appRoot, "App.tsx"),
         resolveRequest: () => ({ type: "sourceFile", filePath: resolve(appRoot, library) }),
       },
-      "expo-constants",
+      "fixture-constants",
       "roku",
     ).filePath;
   assert.equal(metro(root), resolve(root, library));
-  // The installed entry is the default. Request the old generated config explicitly.
-  const plain = app(t, files, { "expo-constants": "1" });
-  assert.equal(metro(plain), resolve(plain, library));
-  writeFileSync(
-    resolve(plain, "roku.config.json"),
-    JSON.stringify({ keepAdapters: ["expo-constants"] }),
-  );
-  assert.notEqual(metro(plain), resolve(plain, library));
 });
 
 // Platform name for Expo's libraries.
@@ -1143,236 +1133,6 @@ test("an app config is in the entry only when a declaration says appManifest: tr
     installedGradient,
   );
   assert.match(noConfig.entry, /provideAppManifest\(\(\) => null\);/);
-});
-
-// "keepAdapters" in roku.config.json: a library stays on the built-in adapter even when a
-// companion for it is installed, so an app can move one library of a family at a time.
-
-/** Two libraries with built-in adapters, served by one companion. */
-function expoFamily(keepAdapters) {
-  const library = (name) => ({
-    [`node_modules/${name}/package.json`]: JSON.stringify({
-      name,
-      version: "58.0.0",
-      main: "build/index.js",
-    }),
-    [`node_modules/${name}/build/index.js`]: `export default "real-${name}";\n`,
-  });
-  return {
-    ...library("expo-secure-store"),
-    ...library("expo-linear-gradient"),
-    ...companionPackage({
-      libraries: {
-        "expo-secure-store": { nativeModules: { ExpoSecureStore: "./roku/Module.ts" } },
-        "expo-linear-gradient": {
-          nativeComponents: { ViewManagerAdapter_ExpoLinearGradient: "./roku/Gradient.ts" },
-          files: { "build/index": "./roku/Gradient.ts" },
-        },
-      },
-    }),
-    ...(keepAdapters === undefined ? {} : { "roku.config.json": JSON.stringify({ keepAdapters }) }),
-  };
-}
-const installedFamily = {
-  "expo-secure-store": "1",
-  "expo-linear-gradient": "1",
-  "companion-x": "1",
-};
-
-test("migration: keepAdapters leaves a library on its adapter and applies the companion's other sections", (t) => {
-  const all = read(app(t, expoFamily(), installedFamily));
-  assert.deepEqual(all.kept, []);
-  assert.ok(all.packages.has("expo-secure-store"));
-
-  const root = app(t, expoFamily(["expo-secure-store"]), installedFamily);
-  const result = read(root);
-  assert.deepEqual(modulesOf(result), []);
-  assert.deepEqual(
-    result.components.map(({ name }) => name),
-    ["ViewManagerAdapter_ExpoLinearGradient"],
-  );
-  assert.deepEqual(
-    result.overlays.map(({ library }) => library),
-    ["expo-linear-gradient"],
-  );
-  assert.deepEqual([...result.packages].sort(), ["companion-x", "expo-linear-gradient"]);
-  assert.deepEqual(result.kept, [
-    { library: "expo-secure-store", package: "companion-x", version: "0.1.0" },
-  ]);
-  assert.deepEqual(result.warnings, []);
-  assert.equal(
-    keptAdaptersMessage(result.kept),
-    'Built-in adapters kept by roku.config.json "keepAdapters": expo-secure-store (not companion-x@0.1.0).',
-  );
-  assert.equal(keptAdaptersMessage([]), undefined);
-
-  // Keeping every library the companion serves applies nothing of it.
-  const both = read(
-    app(t, expoFamily(["expo-secure-store", "expo-linear-gradient"]), installedFamily),
-  );
-  assert.equal(both.packages.size, 0);
-  assert.deepEqual(both.components, []);
-  assert.deepEqual(both.overlays, []);
-  assert.deepEqual(
-    both.kept.map(({ library }) => library),
-    ["expo-linear-gradient", "expo-secure-store"],
-  );
-});
-
-test("migration: keepAdapters for a package that declares Roku code for itself skips its declaration", (t) => {
-  const root = app(
-    t,
-    {
-      "node_modules/expo-secure-store/package.json": JSON.stringify({
-        name: "expo-secure-store",
-        version: "58.0.0",
-        "react-native-roku": { nativeModules: { ExpoSecureStore: "./roku/Module.ts" } },
-      }),
-      "node_modules/expo-secure-store/roku/Module.ts": "export default () => ({});\n",
-      "roku.config.json": JSON.stringify({ keepAdapters: ["expo-secure-store"] }),
-    },
-    { "expo-secure-store": "1" },
-  );
-  const result = read(root);
-  assert.deepEqual(result.modules, []);
-  assert.equal(result.packages.size, 0);
-  assert.deepEqual(result.kept, [
-    { library: "expo-secure-store", package: "expo-secure-store", version: "58.0.0" },
-  ]);
-});
-
-test("migration: keepAdapters warns when it changes nothing, and when a kept library's setup does not run", (t) => {
-  const unused = read(app(t, expoFamily(["expo-secure-store", "expo-font"]), installedFamily));
-  assert.deepEqual(unused.warnings, [
-    'roku.config.json keeps expo-font on its built-in adapter ("keepAdapters"), but no installed package declares Roku code for it. The legacy adapter will handle its imports.',
-  ]);
-
-  const withSetup = app(
-    t,
-    {
-      ...gradientLibrary("expo-modules-core"),
-      ...gradientLibrary("expo-crypto"),
-      ...companionPackage({
-        libraries: {
-          "expo-modules-core": { setup: "./roku/setup.ts" },
-          "expo-crypto": { nativeModules: { ExpoCrypto: "./roku/Module.ts" } },
-        },
-      }),
-      "roku.config.json": JSON.stringify({ keepAdapters: ["expo-modules-core"] }),
-    },
-    { "expo-modules-core": "1", "expo-crypto": "1", "companion-x": "1" },
-  );
-  const result = read(withSetup);
-  assert.deepEqual(result.setups, []);
-  assert.deepEqual(
-    modulesOf(result).map(({ name }) => name),
-    ["ExpoCrypto"],
-  );
-  assert.deepEqual(result.warnings, [
-    'expo-modules-core stays on its built-in adapter (roku.config.json "keepAdapters"), so the setup that companion-x@0.1.0 supplies for it does not run. Its other libraries that rely on that setup may not work.',
-  ]);
-});
-
-test("migration: keepAdapters must list package names that have a built-in adapter", async (t) => {
-  const { readRokuConfig, rokuConfigKeys } = await import("./project.mjs");
-  assert.ok(rokuConfigKeys.includes("keepAdapters"));
-  assert.deepEqual([...readKeptAdapters(undefined)], []);
-  assert.deepEqual([...readKeptAdapters(["expo-secure-store"])], ["expo-secure-store"]);
-  for (const [value, pattern] of [
-    ["expo-secure-store", /"keepAdapters" must be a list of library names/],
-    [[""], /"keepAdapters" must be a list of library names/],
-    [[3], /"keepAdapters" must be a list of library names/],
-    [["lib-gradient"], /names "lib-gradient", which has no built-in adapter/],
-    [["expo-router/stack"], /names "expo-router\/stack", which has no built-in adapter/],
-  ]) {
-    assert.throws(() => readKeptAdapters(value), pattern);
-    const root = app(
-      t,
-      {
-        ...expoFamily(),
-        "roku.config.json": JSON.stringify({ name: "Demo", keepAdapters: value }),
-        "src/App.tsx": "export default function App() { return null; }\n",
-      },
-      installedFamily,
-    );
-    assert.throws(() => read(root), pattern);
-    assert.throws(() => readRokuConfig(root), pattern);
-  }
-});
-
-/** Bundles like `bundle`, with react-native-roku's own sources read as one marker line each. */
-async function bundleMarkingAdapters(root, source) {
-  const runtime = resolve(dirname(require.resolve("react-native-roku/package.json")), "src");
-  const result = await build({
-    stdin: { contents: source, resolveDir: root, loader: "ts" },
-    absWorkingDir: root,
-    bundle: true,
-    write: false,
-    format: "esm",
-    logLevel: "silent",
-    define: { __DEV__: "false" },
-    plugins: [
-      {
-        name: "mark-adapters",
-        setup(builder) {
-          builder.onLoad({ filter: /.*/ }, (args) =>
-            args.path.startsWith(runtime + "/")
-              ? {
-                  contents: `export default ${JSON.stringify(`adapter:${args.path.slice(runtime.length + 1)}`)};\n`,
-                  loader: "js",
-                }
-              : undefined,
-          );
-        },
-      },
-      rokuPlugin({ root, generatedDirectory: resolve(root, ".generated") }),
-    ],
-  });
-  return result.outputFiles[0].text;
-}
-const useFamily = `import store from "expo-secure-store"; import * as gradient from "expo-linear-gradient"; console.log(store, gradient);`;
-
-test("migration: esbuild bundles the adapter for a kept library and the companion for the others", async (t) => {
-  const all = await bundleMarkingAdapters(app(t, expoFamily(), installedFamily), useFamily);
-  assert.match(all, /real-expo-secure-store/);
-  assert.match(all, /companion-gradient/);
-  assert.doesNotMatch(all, /adapter:/);
-
-  const kept = await bundleMarkingAdapters(
-    app(t, expoFamily(["expo-secure-store"]), installedFamily),
-    useFamily,
-  );
-  assert.match(kept, /adapter:services\/secureStore\.ts/);
-  assert.doesNotMatch(kept, /real-expo-secure-store/);
-  assert.match(kept, /companion-gradient/);
-  assert.doesNotMatch(kept, /adapter:react-native\/linearGradient/);
-});
-
-test("migration: Metro resolves the adapter for a kept library and the companion for the others", (t) => {
-  const resolveIn = (root, name) =>
-    withRoku({ projectRoot: root, resolver: {} }, { root }).resolver.resolveRequest(
-      {
-        originModulePath: resolve(root, "App.tsx"),
-        resolveRequest: (_context, request) => ({
-          type: "sourceFile",
-          filePath: resolve(root, "node_modules", request, "build/index.js"),
-        }),
-      },
-      name,
-      "roku",
-    ).filePath;
-  const adapter = require("./index.mjs").resolveRuntime("secure-store");
-  const all = app(t, expoFamily(), installedFamily);
-  assert.equal(
-    resolveIn(all, "expo-secure-store"),
-    resolve(all, "node_modules/expo-secure-store/build/index.js"),
-  );
-  const root = app(t, expoFamily(["expo-secure-store"]), installedFamily);
-  assert.equal(resolveIn(root, "expo-secure-store"), adapter);
-  assert.equal(
-    resolveIn(root, "expo-linear-gradient"),
-    resolve(root, "node_modules/companion-x/roku/Gradient.ts"),
-  );
 });
 
 test("nested setup, manifest reads and cross-package changes require explicit approval", (t) => {

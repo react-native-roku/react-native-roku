@@ -314,7 +314,7 @@
       "scope": "The 0.88 status ledger records the behavior of React Native exports on Roku. Android, iOS and internal APIs whose imports resolve may provide a fallback and warn once in development. The ledger identifies which calls throw and which do nothing. Animated.Color and TVTextScrollView remain host tested. See compatibility/react-native/0.88/status.json."
     }
   },
-  "nativeLibrarySupport": {},
+
   "modules": {
     "react-native": {
       "adapter": "react-native-roku/react-native",

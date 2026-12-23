@@ -1,5 +1,4 @@
 const { prepareLibraryGenerators, typeScriptSource } = require("./libraryGenerators.cjs");
-const { legacyAdaptersEnabled } = require("./libraryNativeModules.mjs");
 const { createHash } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
@@ -38,8 +37,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     lightTextDefaults,
   } = {},
 ) {
-  const legacyAdapters = legacyAdaptersEnabled(root);
-  const hooks = legacyAdapters && require("./projectPlugins.mjs").fixtureHooks();
   const brand = Symbol.for("react-native-roku.metro-transformer");
   const inherited = upstream?.[brand];
   if (inherited) {
@@ -74,7 +71,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
       }
       if (/@formatjs[/\\]intl-collator[/\\](?:index|polyfill(?:-force)?)\.js$/.test(path))
         src = prepareIntlDataModules(path, generatedDirectory, { source: src }).contents;
-      else if (hooks) src = hooks.transform(path, src);
       if (typeScriptSource.test(path) || path.includes(sep + "node_modules" + sep))
         src = prepareLibraryGenerators(path, src) ?? src;
       src = inlineExpoOs(src);
@@ -104,7 +100,6 @@ exports.withRokuBabelTransformer = function withRokuBabelTransformer(
     },
     getCacheKey(...args) {
       const hash = createHash("sha256");
-      hash.update(String(legacyAdapters));
       hash.update(upstream.getCacheKey?.apply(upstream, args) ?? "");
       hash.update(JSON.stringify(transformerInputs()));
       hash.update(process.versions.node);

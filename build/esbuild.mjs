@@ -18,16 +18,15 @@ import { createRequire } from "node:module";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import { adaptedPackageOf, adaptedSubpathMessage, resolveAdapter } from "./index.mjs";
+import { resolveAdapter } from "./index.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { resolvePrivateImport } from "./privateImports.mjs";
 import { appDotenvImports, dotenvImportsSource, envConfigPath } from "./envConfig.mjs";
-import { projectPlugins, fixtureHooks } from "./projectPlugins.mjs";
+import { projectPlugins } from "./projectPlugins.mjs";
 import { prepareLibraryGenerators, typeScriptSource } from "./libraryGenerators.cjs";
 import { prepareMixedModule } from "./mixedModules.mjs";
 import {
   browserRemap,
-  installedVersionManifest,
   metroSharedContextChoice,
   preferredEntryFile,
   sharedContextFromApp,
@@ -71,13 +70,11 @@ export function rokuPlugin({
   const dotenvNames = appDotenvImports(root);
   const fileOrder = appPlatformFileOrder(root);
   const { shared, resolveLibrary, observer } = projectPlugins(root);
-  const hooks = fixtureHooks()?.bundler(root, library, ownModules, false);
   const fallbackPlatforms = appFallbackPlatforms(root);
   const fallbackReporter = createFallbackReporter(root);
   return {
     name: "react-native-roku",
     setup(builder) {
-      hooks?.setup(builder);
       let warnedPlugin = false;
       if (overlay) {
         // A file that a companion replaces is found after the bundler picked it, whether it
@@ -255,8 +252,6 @@ export function rokuPlugin({
         if (args.pluginData === builtinResolution) return;
         const { entry, fallback } = libraryRequest(library, ownModules, args.path, args.resolveDir);
         if (entry) return { path: entry };
-        const fixture = hooks?.resolve(args.path, args.importer, fallback);
-        if (fixture) return fixture;
         if (observer && args.path === observer.specifier) {
           const actual = await builder.resolve(args.path, {
             resolveDir: args.resolveDir,
@@ -318,11 +313,7 @@ export function rokuPlugin({
               },
             ],
           };
-        const manifest = installedVersionManifest(args.path, args.resolveDir || root);
-        if (manifest) return { path: manifest };
-        const adapted = fallback ? adaptedPackageOf(args.path) : null;
-        if (adapted)
-          return { errors: [{ text: adaptedSubpathMessage(args.path, adapted, args.importer) }] };
+
         if (args.path.startsWith("@roku-sdk/"))
           return {
             errors: [
