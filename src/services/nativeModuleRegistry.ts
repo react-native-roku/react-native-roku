@@ -9,7 +9,7 @@ import {
   subscribeNativeSystem,
 } from "../react-native/environment";
 import { registeredNativeComponents } from "../react-native/nativeComponentFallback";
-import { registeredNativeModules } from "../react-native/nativeModuleStubs";
+import { registeredNativeModules } from "../react-native/nativeModuleTable";
 import {
   aliasNativeViewHandle,
   unaliasNativeViewHandle,

@@ -4,7 +4,7 @@ import {
   bindNativeEnvironment,
   NativeModules as platformModules,
 } from "../react-native/environment";
-import { registeredNativeModules, resetNativeModuleStubs } from "../react-native/nativeModuleStubs";
+import { registeredNativeModules } from "../react-native/nativeModuleTable";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorage } from "./DeviceServices";
@@ -16,7 +16,6 @@ const dev = globalThis as { __DEV__?: boolean };
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   resetDevWarnings();
-  resetNativeModuleStubs();
   dev.__DEV__ = true;
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 });

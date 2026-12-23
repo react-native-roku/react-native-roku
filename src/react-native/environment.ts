@@ -2,7 +2,7 @@ import { degraded } from "../host/degrade";
 import { useSyncExternalStore } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { warnOnce } from "./devWarning";
-import { withNativeModuleStubs } from "./nativeModuleStubs";
+import { withNativeModules } from "./nativeModuleTable";
 import type { NativeInput, TVEvent } from "./NativeInput";
 import { useNativeHost } from "./nativeHostContext";
 import { useEffect, useRef } from "react";
@@ -99,11 +99,7 @@ export function nativeDeviceServices(): DeviceServices {
     );
   return services;
 }
-/**
- * Installed libraries register their own modules. Unknown modules receive a warning stub (see
- * nativeModuleStubs).
- */
-export const NativeModules = /* @__PURE__ */ withNativeModuleStubs({
+export const NativeModules = /* @__PURE__ */ withNativeModules({
   get RokuCapabilities() {
     return bindings[bindings.length - 1]?.services?.nativeCapabilities;
   },
