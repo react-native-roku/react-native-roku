@@ -6,7 +6,6 @@ import { createNativeRoot } from "./createNativeRoot";
 import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
-import { ScreenStack } from "./screens";
 
 const textProvider = (scene: RecordingSceneGraph) => ({
   prepare() {},
@@ -293,7 +292,7 @@ it("keeps hidden controls out of focus and gives them back when shown", async ()
   }
 });
 
-it("keeps a screen under a pushed one in a ScreenStack at no cost, and uncovers it on pop", async () => {
+it("keeps a screen under a pushed one at no cost, and uncovers it on pop", async () => {
   const homeScreen = h(
     View,
     { key: "home", nativeID: "home-screen", style: { flex: 1 } },
@@ -306,7 +305,13 @@ it("keeps a screen under a pushed one in a ScreenStack at no cost, and uncovers 
     h(
       View,
       { style: { width: 1920, height: 1080 } },
-      h(ScreenStack, { style: { flex: 1 } }, items),
+      items.map((item, index) =>
+        h(
+          View,
+          { key: index, style: { flex: 1, display: index === items.length - 1 ? "flex" : "none" } },
+          item,
+        ),
+      ),
     );
   const f = mount();
   try {

@@ -10,7 +10,7 @@ import { ActivityIndicator } from "./activityIndicator";
 import { Image, ImageBackground } from "./image";
 import { Switch } from "./switch";
 import { TextInput } from "./textInput";
-import { SafeAreaView } from "./safeArea";
+import { SafeAreaView } from "./index";
 import { UIManager } from "./nativeModules";
 import { ScrollView } from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";

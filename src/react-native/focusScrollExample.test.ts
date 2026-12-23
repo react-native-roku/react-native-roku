@@ -1,7 +1,78 @@
 /// <reference types="vite/client" />
 import { createElement, type ComponentType } from "react";
 import { expect, it } from "vitest";
-import { mount } from "../navigation/expoRouterFixture";
+import { createNativeRoot } from "./createNativeRoot";
+import { recordingRasters } from "./incrementalCommit.fixture";
+import { NativeInput } from "./NativeInput";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+/** The text provider of a device host, so the root keeps its field plan between
+ * commits and a covered screen can stay as it was. */
+const textProvider = (scene: RecordingSceneGraph) => ({
+  prepare() {},
+  metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
+  fontAsset: () => "fixture:/regular.ttf",
+  preparedFieldFont: () => scene.root,
+  readRetainedFontLineHeight: () => 20,
+});
+const settleRoot = async (root: ReturnType<typeof createNativeRoot>) => {
+  for (let index = 0; index < 6; index++) {
+    await root.whenCommitted();
+    root.flush();
+  }
+};
+
+/** Mounts an element in a native root over a recording scene, with helpers to read
+ * what is shown and to press controls the way the remote does. */
+async function mount(
+  element: () => ReturnType<typeof createElement> | Promise<ReturnType<typeof createElement>>,
+) {
+  const scene = new RecordingSceneGraph(),
+    input = new NativeInput(),
+    errors: Error[] = [];
+  const rasters = recordingRasters();
+  const root = createNativeRoot(scene, {
+    input,
+
+    viewport: { width: 800, height: 600 },
+    graphics: { effects: true, composedMasks: true },
+    textRaster: rasters.provider,
+    text: textProvider(scene),
+    onError: (error: Error) => {
+      errors.push(error);
+    },
+  });
+  root.render((await element()) as never);
+  const settle = () => settleRoot(root);
+  await settle();
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
+  const visible = (id: string) => {
+    if (!node(id)) return false;
+    for (let entry = node(id)?.parent; entry; entry = entry.parent)
+      if (entry.fields.visible === false) return false;
+    return true;
+  };
+  const focusable = (id: string) => visible(id) && node(id)?.fields.focusable === true;
+  /** The device reports the control as focused, then Select goes down and up. */
+  const press = async (id: string) => {
+    input.observeFocus(id, true);
+    await settle();
+    input.dispatch({ key: "select", phase: "down" });
+    input.dispatch({ key: "select", phase: "up" });
+    await settle();
+  };
+  return {
+    input,
+    errors,
+    node,
+    focusable,
+    press,
+    settle,
+    unmount() {
+      root.unmount();
+      input.dispose();
+    },
+  };
+}
 
 const [load] = Object.values(
   import.meta.glob<{ default: ComponentType }>("../../examples/focus-scroll/App.tsx"),

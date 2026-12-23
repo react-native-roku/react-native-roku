@@ -11,7 +11,7 @@ import { Modal } from "./modal";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { DrawerLayoutAndroid, ProgressBarAndroid } from "./platformOnly";
 import { RefreshControl } from "./refreshControl";
-import { SafeAreaView, SafeAreaProvider } from "./safeArea";
+import { SafeAreaView } from "./index";
 import { ScrollView, type ScrollViewHandle } from "./scrollView";
 import { SectionList } from "./sectionList";
 import { Switch } from "./switch";
@@ -69,16 +69,7 @@ function fixture(component: ElementType) {
           null,
           h(Text, { nativeID: "caption" }, "Wireless"),
           h(Text, { nativeID: "cast" }, "Casting"),
-          h(
-            SafeAreaProvider,
-            {
-              initialMetrics: {
-                insets: { top: 5, bottom: 3, left: 0, right: 0 },
-                frame: { x: 0, y: 0, width: 500, height: 300 },
-              },
-            },
-            h(component, { nativeID: "subject", style: size, ...props }, inside),
-          ),
+          h(component, { nativeID: "subject", style: size, ...props }, inside),
           h(Pressable, { nativeID: "sibling", style: size }),
         ),
       ),
@@ -289,9 +280,15 @@ for (const [name, component] of [
     },
   );
 }
-it("SafeAreaView forwards all four directional native tags and retains inset padding", async () => {
+it("SafeAreaView forwards all four directional native tags and uses the authored padding", async () => {
   const f = fixture(SafeAreaView);
-  await f.render({ nextFocusUp: 18, nextFocusRight: 20, nextFocusDown: 22, nextFocusLeft: 24 });
+  await f.render({
+    style: { ...size, paddingTop: 5 },
+    nextFocusUp: 18,
+    nextFocusRight: 20,
+    nextFocusDown: 22,
+    nextFocusLeft: 24,
+  });
   expect(f.p()?.focusTargets).toEqual({ up: 18, right: 20, down: 22, left: 24 });
   expect(f.p("child")?.local.y).toBe(5);
 });

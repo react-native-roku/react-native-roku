@@ -4,8 +4,7 @@ import { NativeInput } from "./NativeInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { View, Pressable } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { RouterStore } from "../navigation/RouterStore";
-import { RokuRouterProvider, useRouter } from "../navigation/expoRouter";
+import { ScreenFixture } from "./screen.fixture";
 
 const target = () => ({ enabled: () => true, focus: vi.fn(), pressed: vi.fn(), activate: vi.fn() });
 
@@ -63,7 +62,7 @@ for (const phase of ["pressed", "blur"] as const) {
 it("does not acknowledge a replacement route from an observation of its retired same-ID target", async () => {
   const scene = new RecordingSceneGraph(),
     input = new NativeInput(),
-    store = new RouterStore("/origin"),
+    store = new ScreenFixture("/origin"),
     calls: string[] = [];
   const root = createNativeRoot(scene, {
     input,
@@ -71,7 +70,6 @@ it("does not acknowledge a replacement route from an observation of its retired 
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
   });
   function Route({ path }: { path: string }) {
-    const router = useRouter();
     useLayoutEffect(
       () => () => {
         calls.push(path + ":cleanup");
@@ -85,7 +83,7 @@ it("does not acknowledge a replacement route from an observation of its retired 
         ? createElement(Pressable, {
             nativeID: "first",
             onBlur() {
-              router.replace("/successor");
+              store.replace("/successor");
               root.flush();
             },
           })
@@ -95,10 +93,7 @@ it("does not acknowledge a replacement route from an observation of its retired 
   }
   function App() {
     const route = useSyncExternalStore(store.subscribe, store.getSnapshot);
-    return createElement(RokuRouterProvider, {
-      store,
-      children: createElement(Route, { key: route.key, path: route.pathname }),
-    });
+    return createElement(Route, { key: route, path: route });
   }
   try {
     root.render(createElement(App));
@@ -108,7 +103,7 @@ it("does not acknowledge a replacement route from an observation of its retired 
     scene.emit(first, "focusedChild", "first");
     scene.emit(old, "focusedChild", "second");
     await root.whenCommitted();
-    expect(store.getSnapshot().pathname).toBe("/successor");
+    expect(store.getSnapshot()).toBe("/successor");
     expect(calls).toContain("/origin:cleanup");
     expect(calls.filter((call) => call.endsWith(":focus"))).toEqual([]);
     expect(input.focusedID).toBeNull();
@@ -119,7 +114,6 @@ it("does not acknowledge a replacement route from an observation of its retired 
   } finally {
     root.unmount();
     input.dispose();
-    store.dispose();
   }
   expect(scene.nodes.size).toBe(1);
   expect(scene.listenerCount).toBe(0);

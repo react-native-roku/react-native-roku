@@ -144,7 +144,7 @@ it("Animated.FlatList and Animated.SectionList draw their items, as react-native
     },
   });
   const { Text } = await import("../react-native/primitives");
-  const { default: Reanimated } = await import("./reanimated");
+
   const label = (item: string) => createElement(Text, null, item);
   root.render(
     createElement(
@@ -162,17 +162,11 @@ it("Animated.FlatList and Animated.SectionList draw their items, as react-native
         renderItem: ({ item }: { item: unknown }) => label(String(item)),
         style: { height: 100 },
       }),
-      createElement(Reanimated.FlatList, {
-        data: ["four"],
-        keyExtractor: (item: unknown) => String(item),
-        renderItem: ({ item }: { item: unknown }) => label(String(item)),
-        style: { height: 100 },
-      }),
     ) as never,
   );
   await root.whenCommitted();
   const texts = [...scene.nodes.values()].map((node) => node.fields.text).filter(Boolean);
-  expect(texts).toEqual(expect.arrayContaining(["one", "two", "three", "four"]));
+  expect(texts).toEqual(expect.arrayContaining(["one", "two", "three"]));
   root.unmount();
 });
 

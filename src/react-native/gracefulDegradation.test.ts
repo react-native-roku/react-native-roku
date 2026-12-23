@@ -21,24 +21,20 @@ import { Share } from "./nativeModules";
 import { Pressable, Text, View } from "./primitives";
 import { PlatformColor, processColor } from "./processColor";
 import { ScrollView } from "./scrollView";
-import { SearchBar } from "./screens";
+
 import { rokuColor } from "./styleSheet";
 import { FlatList } from "./flatList";
 import { SectionList } from "./sectionList";
 import { VirtualizedList } from "./virtualizedList";
 import { LinearGradient } from "./linearGradient";
-import { FlashList } from "./shopifyFlashList";
+
 import codegenNativeComponentShim from "./privateImports/codegenNativeComponent";
 import resolveAssetSourceShim from "./privateImports/resolveAssetSource";
 import PlatformShim from "./privateImports/Platform";
 import processColorShim from "./privateImports/processColor";
 import ViewShim from "./privateImports/ViewNativeComponent";
 import { Animated } from "../animation/legacyAnimated";
-import { dispatchCommand } from "../animation/reanimated";
-import { openAppLanguageSettings } from "../services/localize";
-import * as Application from "../services/expoApplication";
-import * as Font from "../services/expoFont";
-import * as WebBrowser from "../services/expoWebBrowser";
+
 import { createPortableFetch } from "../services/webRuntime";
 
 /**
@@ -186,18 +182,6 @@ describe("fonts", () => {
     expect(fontFaceFamily("Inter", { fontStyle: "oblique" }, assets, {}, "Inter")).toBe("Inter");
     expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
     expect(warnings.count("C04_FONT_STYLE")).toBe(1);
-  });
-  it("expo-font loads a font the build did not package, and says so once", async () => {
-    // Which fonts are packaged is known once a root mounts.
-    const f = await mount(h(View, null), { text: { ...text, hasFont: () => false } });
-    try {
-      await expect(Font.loadAsync({ NotPackaged: 1 })).resolves.toBeUndefined();
-      await expect(Font.loadAsync({ NotPackaged: 1 })).resolves.toBeUndefined();
-      expect(warnings.count("C04_FONT_ASSET")).toBe(1);
-      expect(warnings.all()[0]).toContain("NotPackaged");
-    } finally {
-      f.root.unmount();
-    }
   });
 });
 
@@ -388,29 +372,6 @@ describe("controls", () => {
     expect(warnings.count("C03_ALERT")).toBe(1);
     clearAlerts();
   });
-  it("SearchBar draws nothing", () => {
-    expect(SearchBar()).toBeNull();
-    expect(SearchBar()).toBeNull();
-    expect(warnings.count("C09_SCREENS_SEARCH_BAR")).toBe(1);
-  });
-  it("a masonry FlashList draws a grid", async () => {
-    const f = await mount(
-      h(FlashList, {
-        data: [1, 2, 3],
-        masonry: true,
-        numColumns: 2,
-        renderItem: ({ item }: { item: number }) => h(View, { nativeID: `i${item}` }),
-        keyExtractor: (item: number) => String(item),
-        style: { width: 200, height: 200 },
-      } as never),
-    );
-    try {
-      expect(f.byId("i1")).toBeDefined();
-      expect(warnings.count("C03_FLASH_LIST")).toBe(1);
-    } finally {
-      f.root.unmount();
-    }
-  });
 });
 
 describe("scrolling and lists", () => {
@@ -512,19 +473,6 @@ describe("events and platform answers", () => {
     expect(warnings.count("C09_EXTERNAL_URL")).toBe(1);
     expect(warnings.count("C21_SHARE")).toBe(1);
   });
-  it("expo-web-browser resolves cancel, and expo-localization opens nothing", async () => {
-    await expect(WebBrowser.openBrowserAsync("https://example.com")).resolves.toEqual({
-      type: "cancel",
-    });
-    await expect(openAppLanguageSettings()).resolves.toBeUndefined();
-    expect(warnings.count("C21_WEB_BROWSER")).toBe(1);
-    expect(warnings.count("C03_LOCALIZE_SETTINGS")).toBe(1);
-  });
-  it("expo-application answers empty strings outside Android", async () => {
-    expect(Application.getAndroidId()).toBe("");
-    await expect(Application.getInstallReferrerAsync()).resolves.toBe("");
-    expect(warnings.count("C03_EXPO_APPLICATION")).toBe(2);
-  });
   it("fetch with credentials include sends the request without cookies", async () => {
     const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "ok" }));
     const fetch = createPortableFetch(transport);
@@ -574,11 +522,6 @@ describe("animation", () => {
     const value = Animated.divide(new Animated.Value(1), new Animated.Value(0));
     expect((value as unknown as { __getValue(): number }).__getValue()).toBe(0);
     expect(warnings.count("C06_ANIMATION_VALUE")).toBe(1);
-  });
-  it("a native command the target lacks is not sent", () => {
-    expect(() => dispatchCommand({ current: {} } as never, "scrollTo", [0])).not.toThrow();
-    expect(() => dispatchCommand({ current: null } as never, "scrollTo", [0])).not.toThrow();
-    expect(warnings.count("C06_COMMAND")).toBe(1);
   });
 });
 

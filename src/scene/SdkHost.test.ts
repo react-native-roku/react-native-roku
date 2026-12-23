@@ -142,8 +142,7 @@ vi.mock("../graphics/TextRasterCache", () => ({
   },
 }));
 import { createRokuHost } from "./createRokuHost";
-import * as ExpoSplashScreen from "../services/expoSplashScreen";
-import { SplashScreen as ExpoRouterSplashScreen } from "../navigation/expoRouter";
+import { holdLaunchComplete, releaseLaunchComplete } from "../application/launchComplete";
 
 afterEach(async () => {
   for (const cleanup of sdk.cleanups) cleanup();
@@ -523,7 +522,7 @@ it("holds AppLaunchComplete while the app keeps its splash screen, until it hide
   // An Expo app calls preventAutoHideAsync while its modules load, then
   // hideAsync once its fonts or data are ready.
   const state = boot(Promise.resolve(), {
-    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+    onMount: () => void holdLaunchComplete(),
   });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
   expect(beacon.signal).not.toHaveBeenCalled();
@@ -532,12 +531,12 @@ it("holds AppLaunchComplete while the app keeps its splash screen, until it hide
       ([, field, value]) => field === "color" && value === "0x00000001",
     );
   expect(tints()).toHaveLength(0);
-  await ExpoRouterSplashScreen.hideAsync();
+  await releaseLaunchComplete();
   expect(beacon.signal.mock.calls).toEqual([["AppLaunchComplete"]]);
   // Roku completes the beacon on the next render pass; the host makes one happen.
   expect(tints()).toHaveLength(1);
-  ExpoSplashScreen.hide();
-  expect(await ExpoSplashScreen.preventAutoHideAsync()).toBe(false);
+  releaseLaunchComplete();
+  expect(await holdLaunchComplete()).toBe(false);
   expect(beacon.signal).toHaveBeenCalledOnce();
 });
 it("retires the native tasks before waiting for open sockets to close", async () => {
@@ -759,10 +758,10 @@ it("reports lifecycle publication and acknowledgement failures while later lifec
 
 it("reports a failure restoring the held launch beacon's temporary frame", async () => {
   const state = boot(Promise.resolve(), {
-    onMount: () => void ExpoSplashScreen.preventAutoHideAsync(),
+    onMount: () => void holdLaunchComplete(),
   });
   await vi.waitFor(() => expect(state.ready).toHaveBeenCalledOnce());
-  await ExpoSplashScreen.hideAsync();
+  await releaseLaunchComplete();
   const failure = new Error("launch frame write failed");
   sdk.setProperty.mockImplementationOnce(() => {
     throw failure;
