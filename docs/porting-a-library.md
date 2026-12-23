@@ -11,10 +11,8 @@ or new upstream CI job is required.
 Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
 
-**Which version should I use?** The native module example below works with
-`react-native-roku@0.88.4-rc.0`. Use a separate test app if your existing app
-depends on the bundled adapters in 0.88.3. The [prototype features](#when-the-javascript-entry-itself-needs-to-change)
-at the end require the 0.88.4-rc.1 development build.
+Use a separate app with the 0.88.4-rc.1 renderer for this walkthrough.
+See the [binding contract](library-support.md) for app configuration.
 
 ## Check an existing package
 
@@ -42,11 +40,10 @@ hide calls. A clean scan gives no runtime guarantee.
 
 ### Check the package you will ship
 
-For a package with a Roku declaration, the CLI checks the
-[renderer peer](library-support.md#versioned-binding-contract) against its
-own version using the app build's rules. The JSON report includes
-`rendererPeer.version`, `range` and `optional`. A missing range is `null`.
-An incompatible range fails even when the peer is optional.
+The CLI checks the [binding level](library-support.md#versioned-binding-contract)
+and the renderer peer. The JSON report includes `rendererPeer.binding`,
+`version`, `range` and `optional`. A missing range is `null`. A mismatch adds
+a warning. An unsupported level stops both the check and the app build.
 
 Run this from your library directory after preparing any generated files.
 Use the development CLI on your path. The second check catches a binding
@@ -87,17 +84,17 @@ Try your library's usual import in a Roku app and exercise the feature. Check
 the library's JavaScript for the following calls. A successful import alone
 can miss a native lookup that happens on the first button press.
 
-| What you find                                                                       | What to do                                                                                                                                                       |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JavaScript using supported React Native APIs                                        | Keep the existing package. Test rendering, input and cleanup.                                                                                                    |
-| `TurboModuleRegistry.getEnforcing("RNExample")`, `get` or `NativeModules.RNExample` | Implement the exact native name and methods with a `nativeModules` factory. Follow the example below.                                                            |
-| `requireNativeComponent("RNExampleView")` or a codegen native view                  | Register `nativeComponents`. Translate its props, refs, commands and events using [the view example](library-support.md#supplying-a-native-view).                |
-| A file imports a mobile-only SDK or accesses `window` on load                       | Isolate the platform code in a `.roku.ts` or `.roku.tsx` file, or use a [file replacement](library-support.md#files-a-library-file-that-the-companion-replaces). |
-| The feature requires missing hardware or a service Roku cannot provide              | Expose a capability check or reject the operation through the library's documented error path. Never return a fabricated success.                                |
+| What you find                                                                       | What to do                                                                                                                                          |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript using supported React Native APIs                                        | Keep the existing package. Test rendering, input and cleanup.                                                                                       |
+| `TurboModuleRegistry.getEnforcing("RNExample")`, `get` or `NativeModules.RNExample` | Implement the exact native name and methods with a `nativeModules` factory. Follow the example below.                                               |
+| `requireNativeComponent("RNExampleView")` or a codegen native view                  | Register `nativeComponents`. Translate its props, refs, commands and events using [the view example](#supplying-a-native-view).                     |
+| A file imports a mobile-only SDK or accesses `window` on load                       | Isolate the platform code in a `.roku.ts` or `.roku.tsx` file, or use a [file replacement](library-support.md#one-companion-for-several-libraries). |
+| The feature requires missing hardware or a service Roku cannot provide              | Expose a capability check or reject the operation through the library's documented error path. Never return a fabricated success.                   |
 
 Roku cannot run a library's Kotlin, Swift or Objective-C code. Read the native
 implementation to learn the contract, including missing values, errors,
-events and cleanup. Map it to [the available platform services](library-support.md#what-platform-offers).
+events and cleanup. Map it to [the available platform services](#what-platform-offers).
 A library that uses a synchronous getter needs a deliberate design if Roku
 can only provide that value asynchronously.
 
@@ -155,8 +152,8 @@ you take over that factory, ship its declaration and agree on who tests it.
 Keep Roku dependencies optional for mobile users. Verify an ordinary Android
 and iOS import without the renderer installed.
 
-Test the new package with a companion version that omits the overlapping
-registration. Keep the bindings for other libraries. Check both bundlers
+Test the new package with the existing companion installed. The library's
+own declaration now takes priority. Keep the other registrations. Check both bundlers
 and verify that one provider handles the call. For stored data, read a value
 written by the old version and try restoring the previous packages and
 configuration. Keep that working set available while consumers migrate.
@@ -225,9 +222,10 @@ writing `null` removes it, and a storage failure rejects the caller's promise.
   "version": "1.0.0",
   "main": "./index.ts",
   "files": ["index.ts", "roku"],
-  "peerDependencies": { "react-native-roku": "0.88.4-rc.0 || 0.88.4-rc.1" },
+  "peerDependencies": { "react-native-roku": "^0.88.4-rc.1" },
   "peerDependenciesMeta": { "react-native-roku": { "optional": true } },
   "react-native-roku": {
+    "binding": 1,
     "nativeModules": { "RNCaptionPreference": "./roku/RNCaptionPreference.ts" }
   }
 }
@@ -266,10 +264,15 @@ match the target's import name. The path resolves inside the companion.
   "version": "1.0.0",
   "files": ["roku"],
   "peerDependencies": {
-    "rn-caption-preference": "1.0.0",
-    "react-native-roku": "0.88.4-rc.0 || 0.88.4-rc.1"
+    "rn-caption-preference": "~1.0.0",
+    "react-native-roku": "^0.88.4-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "rn-caption-preference": { "optional": true },
+    "react-native-roku": { "optional": true }
   },
   "react-native-roku": {
+    "binding": 1,
     "libraries": {
       "rn-caption-preference": {
         "nativeModules": { "RNCaptionPreference": "./roku/RNCaptionPreference.ts" }
@@ -281,8 +284,7 @@ match the target's import name. The path resolves inside the companion.
 
 One companion can have several `libraries` entries. A target that isn't
 installed contributes no registrations. Use an optional peer for each
-optional target so the package manager can leave it out. Start with tested
-versions and widen the ranges after testing additional releases.
+target with a tilde range on its tested minor. Retest before updating the range.
 
 ## Try it in a fresh app
 
@@ -291,7 +293,7 @@ library and create a [test app](getting-started.md#create-and-run).
 
 ```sh
 (cd library && npm pack --ignore-scripts)
-npx --yes react-native-roku@0.88.4-rc.0 init app
+npx --yes react-native-roku@0.88.4-rc.1 init app
 cd app
 pnpm install
 pnpm add ../library/rn-caption-preference-1.0.0.tgz
@@ -343,7 +345,7 @@ export default function Preference() {
 ```
 
 Run `pnpm typecheck`, then `pnpm dev`. Press Enter on the highlighted button.
-The default browser preview in 0.88.4-rc.0 supplies no device storage, so
+The default browser preview supplies no device storage, so
 expect **Storage unavailable**. This exercises the error path. A missing
 registration would fail earlier when the library calls `getEnforcing`.
 
@@ -356,17 +358,19 @@ read the saved value on the next launch **before** writing it again.
 
 ## When the JavaScript entry itself needs to change
 
-If you own the library, the experimental `entry` and `subpaths` keys in
-0.88.4-rc.0 can select your own Roku files. See [package entries](library-support.md#supply-a-roku-entry).
-Use these only when the normal JavaScript cannot load or run on Roku.
+Try the original import first. If it fails to load, try isolating one
+file or subpath. Replace the entry only if that smaller fix fails or if
+measurements on the Roku Streaming Stick in the reference app show the
+ordinary entry adds more than 150 ms to cold launch or more than 3 MiB to
+settled memory. Compare the same screen on both entries. Record the numbers
+or the failing import and the smaller fixes tried with each exception.
 
-**Development prototype only.** A companion can also replace another
-library's root import or specific subpaths on the renderer review branch.
 For example, this field goes in a companion's manifest.
 
 ```json
 {
   "react-native-roku": {
+    "binding": 1,
     "libraries": {
       "example-ui": {
         "entry": "./roku/index.ts",
@@ -382,12 +386,9 @@ Unlisted subpaths keep their usual resolution. Avoid importing the replaced
 root from its own replacement. That creates a cycle. Keep alternate types
 in the Roku TypeScript configuration and test the ordinary configuration too.
 
-After reviewing the companion's code and locking its integrity, add its
-exact name and version to the app's `trustedLibraries`, for example
-`["example-ui-roku@1.0.0"]`. A companion build hook additionally requires
-selecting the companion by name in `buildPlugins`. Build hooks execute on
-the build machine. See [companion permissions](library-support.md#companion-entry-points-and-build-hooks).
-The published 0.88.4-rc.0 cannot use these companion entry overrides.
+List the companion in the app's dependencies. A build hook also requires
+selecting its package in `buildPlugins`. Review the
+[access rules](library-support.md#review-library-access) before enabling one.
 
 ### How this works for a video library
 
@@ -405,8 +406,8 @@ changes, seek, events and disposal on both paths before testing on a device.
 | Symptom                                 | First check                                                                                                                           |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | A required native module is missing     | Match the lookup string, including case. Check the packed files and the app's runtime dependencies.                                   |
-| Two providers claim the same name       | Use a compatible companion that omits the duplicate binding. Keep other registrations.                                                |
-| The build reports unapproved access     | Review the provider, version and requested access. Trust only that exact version if appropriate.                                      |
+| Two providers claim the same name       | Check the selected factory. Remove duplicate claims by two libraries or two companions.                                               |
+| The build reports unapproved access     | Review the provider, version and requested access. Limit transitive approval to the reviewed range.                                   |
 | TypeScript passes but pressing OK fails | Exercise the real method, its rejection path and any device requirements. Check the active implementation in both bundlers.           |
 | A dependency update breaks an adapter   | Compare the old and new native names, methods, events and exported subpaths. Restore the last working lockfile while you investigate. |
 
@@ -416,3 +417,156 @@ and esbuild if you advertise both. Keep regression tests for missing data,
 errors, listener cleanup and unsupported operations. Document which versions,
 hosts and devices you actually tested. Check that existing Android and iOS
 consumers can still import the package without installing the Roku renderer.
+
+## What `platform` offers
+
+These are the capabilities:
+
+- `storage(section)` returns `{ keys(), read(key), write(key, value) }` over
+  the channel's persistent storage in a section you name. Values are strings,
+  and `write(key, null)` removes the key. `keys()` rejects with
+  `C21_STORAGE_HOST` when the host cannot list keys.
+
+- `viewHandle(root, methods)` makes the ref handle of a native view. See
+  [Supplying a native view](#supplying-a-native-view).
+
+- `appManifest` is the app's evaluated Expo or app config (`app.json`,
+  `app.config.js`) as an object, or `null` when the app has none. The build
+  includes the config only when the package that reads it says so with
+  `"appManifest": true` in its declaration (in its section, for a companion),
+  so an app whose libraries never read it carries none of it. Without that key
+  the value is `null` and a development build warns once. The config is parsed
+  on first use.
+
+- `linking` is `{ current(), subscribe(listener) }`. `current()` returns the
+  link that opened the channel, or the latest link after it, as a string, or
+  `null`. It is `null` until the first screen is mounted, which is after
+  `setup` runs. `subscribe(listener)` calls `listener(url)` for each later link
+  (also before the first screen is mounted) and returns the function that stops
+  it.
+
+- `launch` is `{ hold(), release() }`: the way a splash screen keeps Roku's
+  launch-complete signal back until the app is ready. `hold()` has no effect
+  once the signal has gone. `release()` lets it go as soon as the first screen
+  is committed.
+
+- `fonts` is `{ registerPackaged(family, face), has(family) }` over the fonts the
+  channel packaged when it was built (`roku.config.json` "fonts").
+  `registerPackaged` makes the packaged font `face` answer to `family`. `has`
+  says whether a family or face of that name was packaged. Both need the first
+  screen to be mounted: before that `registerPackaged` does nothing and `has`
+  is `false`, so use them when a method is called, not in `setup`.
+
+### Public primitives
+
+- `react-native-roku/motion` exposes the frame clock, reactive values,
+  timing curves and subscriptions shared with core Animated.
+- `react-native-roku/primitives` exposes host and element hooks, native styles,
+  linking and launch lifetime operations. Diagnose unsupported features with
+  the supplied warning helpers.
+- `react-native-roku/drawing` exposes vector shapes, atlas keys and the
+  dynamic raster path. Keep package-specific components and props in the library.
+- `react-native-roku/media` exposes SceneGraph audio and video nodes.
+  The library translates observations to its callback and ref contract.
+
+## Supplying a native view
+
+Many libraries draw with a native view they ask for by name, for example
+`requireNativeComponent("RCTVideo")`. A library can supply that view in the same
+way as a module: with a Roku file whose component draws the view out of what Roku
+has.
+
+### Declare the view
+
+Add `nativeComponents` next to, or instead of, `nativeModules`. The keys are
+native component names; each value is a file inside the package, starting with
+`./`:
+
+```json
+{
+  "name": "some-library",
+  "react-native-roku": {
+    "binding": 1,
+    "nativeModules": { "RNSomeModule": "./roku/RNSomeModule.ts" },
+    "nativeComponents": { "RCTSomeView": "./roku/RCTSomeView.tsx" }
+  }
+}
+```
+
+A module and a view may share a name,
+because they are looked up in separate tables. Two installed libraries that
+declare the same view name stop the build, and the message names both. Calling
+`registerNativeComponent` twice with one name throws `C03_NATIVE_REGISTRY`.
+
+### Write the file
+
+The file's default export is a function that receives the platform and returns
+the component. The platform calls it once, the first time the name is looked up,
+and keeps the result. The component receives the props the library passes, and
+the ref:
+
+```tsx
+import { forwardRef, useImperativeHandle, useRef } from "react";
+import { View } from "react-native";
+import type { RokuPlatform } from "react-native-roku/native";
+
+export default function createView(platform: RokuPlatform) {
+  return forwardRef<object, { label?: string }>(function SomeView(props, ref) {
+    const root = useRef<View>(null);
+    useImperativeHandle(
+      ref,
+      () =>
+        platform.viewHandle(root, {
+          setNativeProps(next: Record<string, unknown>) {
+            // Apply the props your view understands.
+          },
+        }),
+      [],
+    );
+    return <View ref={root} />;
+  });
+}
+```
+
+The name is found by `requireNativeComponent(name)` from `react-native` and from
+`react-native/Libraries/ReactNative/requireNativeComponent`, by
+`codegenNativeComponent(name)` from `react-native` and from
+`react-native/Libraries/Utilities/codegenNativeComponent`, and by
+`NativeComponentRegistry.get(name, ...)`. The library gets back the component
+your function returned. A name nobody registered behaves as it did before: the
+view draws its children and says once in development that it has no Roku view
+manager.
+
+### The ref handle
+
+`platform.viewHandle(root, methods)` makes the handle that `useImperativeHandle`
+gives the library. `root` is a ref to the `View` your component renders as its
+outermost view. The handle:
+
+- has the same node handle as that view, so `findNodeHandle(handle)` returns the
+  view's number while the view is mounted and `null` otherwise;
+- has the view's `measure`, `measureInWindow`, `measureLayout`, `requestTVFocus`
+  and `focus`, which do nothing when the view is not mounted (a measure callback
+  is then not called) and never throw;
+- has your own `methods`, which win over the view's. Pass your own
+  `setNativeProps` there when the library's JavaScript sends props that way.
+
+### Events and commands
+
+An event is a callback prop that your component calls with a `{ nativeEvent }`
+object, as the native view would send it:
+
+```tsx
+props.onProgress?.({ nativeEvent: { currentTime: 12.5 } });
+```
+
+A command the library sends through `UIManager` or a `codegenNativeCommands`
+helper still has no native view to receive it. Give your component's handle a
+method for each one the library's JavaScript calls on its ref instead.
+
+### What the file may import
+
+A library's Roku files are bundled with the app. They may import `react`,
+`react-native` and the public `react-native-roku/*` entries, for example
+`react-native-roku/media` for audio and video, and `react-native-roku/native`
+for the types above. They must not import Android or iOS code.
