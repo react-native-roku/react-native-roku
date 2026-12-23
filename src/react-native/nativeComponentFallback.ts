@@ -8,7 +8,7 @@ import { View } from "./primitives";
  * Used in the one development warning the fallbacks below give.
  */
 export const nativeLibraryAdvice =
-  'It belongs to a library with Android or iOS code and no Roku adapter. Give Roku its own version: map the library to a file in roku.config.json "modules", or use a .roku.tsx file next to the importing file.';
+  "Check the native view name and Roku binding in docs/library-support.md.";
 
 /**
  * The component `requireNativeComponent`, `codegenNativeComponent` and
