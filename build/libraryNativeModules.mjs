@@ -121,7 +121,8 @@ const quoted = (names) => names.map((name) => `"${name}"`).join(", ");
  */
 export function readSections(path, field) {
   if (!isObject(field)) return [];
-  const { for: serves, libraries } = field;
+  const { binding, ...declaration } = field;
+  const { for: serves, libraries } = declaration;
   if (serves !== undefined && libraries !== undefined)
     throw new RokuUserError(
       `${path}: "react-native-roku" has both "for" and "libraries". Use "for" for one library, or "libraries" with one section for each library, not both.`,
@@ -139,7 +140,7 @@ export function readSections(path, field) {
         `${path}: "react-native-roku.libraries" must map library names to a section each, for example {"some-library": {"nativeModules": {"RNSomeModule": "./roku/RNSomeModule.ts"}}}.`,
       );
     checkKeys(
-      field,
+      declaration,
       ["libraries", "buildPlugin"],
       '"react-native-roku"',
       'Put it inside a section of "libraries".',
@@ -163,7 +164,7 @@ export function readSections(path, field) {
       throw new RokuUserError(
         `${path}: "react-native-roku.for" must be the name of the library the package gives Roku support to, for example "@react-native-async-storage/async-storage"; got ${JSON.stringify(serves)}.`,
       );
-    const { for: _, ...spec } = field;
+    const { for: _, ...spec } = declaration;
     checkKeys(spec, sectionKeys, '"react-native-roku"');
     if (!sectionKeys.some((key) => spec[key] !== undefined))
       throw new RokuUserError(
@@ -172,7 +173,7 @@ export function readSections(path, field) {
     return [{ library: serves, spec, at: (key) => `"react-native-roku.${key}"` }];
   }
   checkKeys(
-    field,
+    declaration,
     ownKeys,
     '"react-native-roku"',
     `A package that declares Roku code for itself may list ${quoted(ownKeys)}. To supply another library, add "for" or "libraries".`,
@@ -361,8 +362,12 @@ export function libraryNativeModules(root, additionalDependencies = []) {
   });
   const owners = { nativeModules: new Map(), nativeComponents: new Map() };
   const overlayOwners = new Map();
-  for (const { name, path, manifest, direct } of dependencyGraph(root, additionalDependencies)) {
+  for (const { name, path, manifest, direct, peer } of dependencyGraph(
+    root,
+    additionalDependencies,
+  )) {
     // A companion's declarations count only when the library it serves is installed.
+    if (peer.warning) warnings.push(peer.warning);
     const sections = readSections(path, manifest?.["react-native-roku"]);
     const label = `${name}${manifest.version ? `@${manifest.version}` : ""}`;
     const libraries = sections.filter(({ library }) => library !== undefined);

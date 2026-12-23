@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validateRendererPeer } from "./dependencyGraph.mjs";
+import { rendererPeer as inspectRendererPeer } from "./dependencyGraph.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { inspectPackage } from "./packageInspection.mjs";
 import { nativeDeclarations, packageFile, readSections } from "./libraryNativeModules.mjs";
@@ -22,7 +22,7 @@ export function checkLibrary(directory) {
   if (field !== undefined && (!field || typeof field !== "object" || Array.isArray(field)))
     throw new RokuUserError(`${path}: "react-native-roku" must be an object.`);
 
-  const rendererPeer = field && validateRendererPeer(path, name, manifest);
+  const rendererPeer = field && inspectRendererPeer(path, name, manifest);
   const declarations = [];
   const replacements = [];
   if (field?.buildPlugin !== undefined) {
@@ -128,12 +128,13 @@ export function checkLibrary(directory) {
 export function renderLibraryCheck(report) {
   const lines = [`Roku source check for ${JSON.stringify(report.name)}`];
   if (report.rendererPeer) {
-    const { version, range, optional } = report.rendererPeer;
+    const { version, range, optional, warning, binding } = report.rendererPeer;
     const requirement =
       range === null
         ? "no peer declared"
         : (optional ? "optional peer " : "peer ") + JSON.stringify(range);
-    lines.push(`Renderer ${version} — ${requirement}`);
+    lines.push(`Renderer ${version} — ${requirement}, binding level ${binding}`);
+    if (warning) lines.push("Warning: " + warning);
   }
   for (const [label, values] of [
     ["Modules to review", report.review.nativeModules],

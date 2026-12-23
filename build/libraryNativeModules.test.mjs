@@ -1356,19 +1356,32 @@ test("an optional renderer peer is checked before registration and in the author
     pkg.peerDependencies = { "react-native-roku": range };
     writeFileSync(file, JSON.stringify(pkg));
   };
-  for (const range of ["999.0.0", "invalid"]) {
+  for (const range of ["0.88.4-rc.0", "invalid"]) {
     setRange(range);
-    assert.throws(() => checkLibrary(directory), /requires react-native-roku/);
-    assert.throws(() => libraryNativeModules(root), /requires react-native-roku/);
+    assert.match(
+      renderLibraryCheck(checkLibrary(directory)),
+      /Warning: example declares react-native-roku peer/,
+    );
+    const result = libraryNativeModules(root);
+    assert.equal(result.modules.length, 1);
+    assert.deepEqual(result.warnings, [checkLibrary(directory).rendererPeer.warning]);
+    assert.ok(result.warnings[0].includes(range));
   }
+  pkg["react-native-roku"].binding = 1;
   setRange(version);
   const checked = checkLibrary(directory);
-  assert.deepEqual(checked.rendererPeer, { version, range: version, optional: true });
+  assert.deepEqual(checked.rendererPeer, { binding: 1, version, range: version, optional: true });
   assert.match(renderLibraryCheck(checked), /optional peer/);
   assert.equal(libraryNativeModules(root).modules.length, 1);
+  for (const level of [2, null, "1"]) {
+    pkg["react-native-roku"].binding = level;
+    setRange(version);
+    assert.throws(() => checkLibrary(directory), /unsupported Roku binding level/);
+    assert.throws(() => libraryNativeModules(root), /unsupported Roku binding level/);
+  }
 });
 
-test("incompatible peers and duplicate native providers stop registration", (t) => {
+test("duplicate native providers stop registration even with mismatched peers", (t) => {
   const pkg = (range) =>
     JSON.stringify({
       name: "other",
@@ -1386,8 +1399,6 @@ test("incompatible peers and duplicate native providers stop registration", (t) 
     },
     { other: "*", ui: "*" },
   );
-  assert.throws(() => libraryNativeModules(root), /requires react-native-roku/);
-  writeFileSync(resolve(root, "node_modules/other/package.json"), pkg("*"));
   assert.throws(() => libraryNativeModules(root), /Multiple installed copies.*other/);
 });
 

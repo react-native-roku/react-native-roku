@@ -1,3 +1,4 @@
+export declare const supportedBindingLevels: readonly number[];
 export declare const packageRoot: string;
 export declare const adapterModules: Readonly<Record<string, string>>;
 export declare const adapterSubpaths: Readonly<Record<string, string>>;

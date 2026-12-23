@@ -65,7 +65,7 @@ test("context sharing is opt-in and preserves differing versions", (t) => {
   assert.equal(sharedContextFromApp("different", other, root, shared), false);
 });
 
-test("validate every selected plugin renderer peer before loading any plugin", (t) => {
+test("validate every selected plugin binding level before loading any plugin", (t) => {
   const root = app(t);
   for (const name of ["first", "incompatible"]) {
     const dir = resolve(root, "node_modules", name);
@@ -74,8 +74,7 @@ test("validate every selected plugin renderer peer before loading any plugin", (
       resolve(dir, "package.json"),
       JSON.stringify({
         name,
-        peerDependencies: { "react-native-roku": name === "first" ? "*" : "^0.90.0" },
-        "react-native-roku": { buildPlugin: "./plugin.cjs" },
+        "react-native-roku": { binding: name === "first" ? 1 : 2, buildPlugin: "./plugin.cjs" },
       }),
     );
     writeFileSync(resolve(dir, "plugin.cjs"), 'throw Error("plugin executed before validation")');
@@ -87,7 +86,7 @@ test("validate every selected plugin renderer peer before loading any plugin", (
     );
     assert.throws(
       () => projectPlugins(root, { buildPlugins: ["first", "incompatible"] }),
-      /incompatible requires react-native-roku/,
+      /incompatible declares unsupported Roku binding level 2/,
     );
   }
 });

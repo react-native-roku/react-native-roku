@@ -67,11 +67,12 @@ export function* dependencyGraph(root, additionalDependencies) {
             ". Deduplicate before building.",
         );
       providers.set(name, real);
-      validateRendererPeer(real, name, manifest);
+
       yield {
         name,
         path,
         manifest,
+        peer: rendererPeer(real, name, manifest),
         direct:
           parent === start &&
           (Object.hasOwn(pkg.dependencies ?? {}, name) ||
@@ -81,27 +82,24 @@ export function* dependencyGraph(root, additionalDependencies) {
   }
 }
 
-// Optional means a mobile install can omit the renderer. A Roku build and
-// check-library must still agree on the declared range.
-export function validateRendererPeer(file, name, manifest) {
-  const range = manifest.peerDependencies?.["react-native-roku"];
-  if (
-    range !== undefined &&
-    (typeof range !== "string" || satisfiesRange(platform, range) !== true)
-  )
+export const supportedBindingLevels = Object.freeze([1]);
+
+// The binding level governs compatibility. A peer records what the author tested.
+export function rendererPeer(file, name, manifest) {
+  const { binding = 1 } = manifest["react-native-roku"] ?? {};
+  if (!supportedBindingLevels.includes(binding))
     throw new RokuUserError(
-      file +
-        ": " +
-        name +
-        " requires react-native-roku " +
-        range +
-        ", building with " +
-        platform +
-        ".",
+      `${file}: ${name} declares unsupported Roku binding level ${JSON.stringify(binding)}. react-native-roku ${platform} supports levels ${supportedBindingLevels.join(", ")}.`,
     );
+  const range = manifest.peerDependencies?.["react-native-roku"];
+  const mismatch = range !== undefined && satisfiesRange(platform, range) !== true;
   return {
+    binding,
     version: platform,
     range: range ?? null,
     optional: manifest.peerDependenciesMeta?.["react-native-roku"]?.optional === true,
+    ...(mismatch && {
+      warning: `${name} declares react-native-roku peer ${JSON.stringify(range)}, building with ${platform} at binding level ${binding}.`,
+    }),
   };
 }

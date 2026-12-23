@@ -814,7 +814,7 @@ export async function prepareRokuProject(
   const library = libraryNativeModules(root);
   let entryFile = resolve(root, config.entry),
     routerNavigation;
-  const { plugins } = projectPlugins(root);
+  const { plugins, warnings: pluginWarnings } = projectPlugins(root);
   if (config.routes) {
     const provider = plugins.find((p) => p.entry === config.entry);
     const result = provider.prepareEntry({
@@ -1106,7 +1106,7 @@ export async function prepareRokuProject(
       ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
       ...libraryFilesMessages(library.overlays),
       ...[keptAdaptersMessage(library.kept)].filter(Boolean),
-      ...library.warnings,
+      ...new Set([...library.warnings, ...pluginWarnings]),
       ...library.access.map((record) => "Roku library access " + JSON.stringify(record)),
       ...plugins.flatMap(
         (plugin) =>

@@ -1,3 +1,4 @@
+export { supportedBindingLevels } from "./dependencyGraph.mjs";
 import { registry, fixtureExports } from "./registry.mjs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";

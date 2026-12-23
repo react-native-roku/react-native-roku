@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { installedManifest, validateRendererPeer } from "./dependencyGraph.mjs";
+import { installedManifest, rendererPeer } from "./dependencyGraph.mjs";
 import { packageFile, validateTrustedLibraries } from "./libraryNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { fixtureMode } from "./registry.mjs";
@@ -20,14 +20,15 @@ function names(value, key) {
 export function fixtureHooks() {
   return fixtureMode ? load("../legacy/bundlers.mjs") : undefined;
 }
-export function pluginFile(root, name, trustedLibraries) {
+export function pluginFile(root, name, trustedLibraries, warnings = []) {
   const manifest = installedManifest(root, name);
   if (!manifest)
     throw new RokuUserError(
       `Build plugin ${name} is not installed. Install a Roku-enabled version or configure a component entry.`,
     );
   const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-  validateRendererPeer(manifest, name, pkg);
+  const peer = rendererPeer(manifest, name, pkg);
+  if (peer.warning) warnings.push(peer.warning);
   const spec = pkg["react-native-roku"];
   if (!spec?.buildPlugin)
     throw new RokuUserError(
@@ -47,8 +48,9 @@ export function pluginFile(root, name, trustedLibraries) {
 export function projectPlugins(root, value) {
   const file = resolve(root, "roku.config.json");
   value ??= existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const warnings = [];
   const files = names(value, "buildPlugins").map((name) =>
-    pluginFile(root, name, value.trustedLibraries),
+    pluginFile(root, name, value.trustedLibraries, warnings),
   );
   if (files.length && process.env.ROKU_DEV_PASSWORD !== undefined)
     throw new RokuUserError("Run build plugins in a separate process without ROKU_DEV_PASSWORD.");
@@ -69,6 +71,7 @@ export function projectPlugins(root, value) {
   const require = createRequire(resolve(root, "package.json"));
   return {
     plugins,
+    warnings,
     observer,
     shared,
     provider: plugins.find((p) => p.entry && (!value.entry || value.entry === p.entry)),
