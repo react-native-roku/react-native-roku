@@ -261,6 +261,7 @@ function readTrustedLibraries(approved = []) {
 export function libraryNativeModules(root, additionalDependencies = []) {
   const config = resolve(root, "roku.config.json");
   const settings = existsSync(config) ? JSON.parse(readFileSync(config, "utf8")) : {};
+  const { trustedLibraries: approved, nativeProviders = {} } = settings;
   if (
     !isObject(nativeProviders) ||
     Object.keys(nativeProviders).some(
@@ -272,7 +273,6 @@ export function libraryNativeModules(root, additionalDependencies = []) {
     );
   if (settings.legacyAdapters || settings.keepAdapters?.length)
     throw new RokuUserError("Legacy adapters were retired. See docs/library-support.md.");
-  const { trustedLibraries: approved, nativeProviders = {} } = settings;
   const trusted = readTrustedLibraries(approved);
   const access = [];
   const found = { nativeModules: [], nativeComponents: [] };
