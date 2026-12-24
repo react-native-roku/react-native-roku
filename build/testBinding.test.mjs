@@ -62,21 +62,26 @@ test("the binding guide's factory, package fields and Node test work together", 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const guide = readFileSync(resolve(packageRoot, "docs/add-roku-support.md"), "utf8");
   const snippets = Object.fromEntries(
-    [...guide.matchAll(/^```(ts|js|json)\n([\s\S]*?)^```/gm)].map(([, language, text]) => [
+    [...guide.matchAll(/^```(tsx|js|json)\n([\s\S]*?)^```/gm)].map(([, language, text]) => [
       language,
       text,
     ]),
   );
   const manifest = JSON.parse(snippets.json);
-  const file = Object.values(manifest["react-native-roku"].nativeModules)[0];
+  const file = Object.values(manifest["react-native-roku"].nativeComponents)[0];
   mkdirSync(resolve(root, "roku"));
   mkdirSync(resolve(root, "node_modules"));
+  symlinkSync(
+    resolve(packageRoot, "node_modules/react"),
+    resolve(root, "node_modules/react"),
+    "junction",
+  );
   symlinkSync(packageRoot, resolve(root, "node_modules/react-native-roku"), "junction");
   writeFileSync(
     resolve(root, "package.json"),
     JSON.stringify({ ...manifest, name: "guide", version: "1.0.0" }),
   );
-  writeFileSync(resolve(root, file), snippets.ts);
+  writeFileSync(resolve(root, file), snippets.tsx);
   writeFileSync(resolve(root, "roku.test.mjs"), snippets.js);
   execFileSync(process.execPath, ["--test", "roku.test.mjs"], { cwd: root });
 });

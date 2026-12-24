@@ -52,6 +52,7 @@ export function loadBinding(directory = process.cwd()) {
       platform: "node",
       format: "cjs",
       outfile,
+      jsx: "automatic",
       tsconfigRaw: {},
       alias: {
         "react-native": resolveAdapter("react-native"),
