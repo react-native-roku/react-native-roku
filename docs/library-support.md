@@ -55,7 +55,7 @@ packages, see the [working example](add-roku-support.md).
 [Binding API 1.0.0](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
-compares the generated declarations and the [release notes](../compatibility/binding-releases.json).
+compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/compatibility/binding-releases.json).
 When changing the contract, review the diff, then run
 `pnpm bindings:record VERSION "NOTE"` with a new API version.
 
