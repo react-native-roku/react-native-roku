@@ -19,7 +19,7 @@ the renderer. It disables automatic peer installation. For Screens,
 Gesture Handler and Expo Image, install their peers too.
 
 ```sh
-pnpm add -E @react-native-roku/adapters@0.88.0-rc.0 \
+pnpm add -E @react-native-roku/adapters@0.88.0-rc.1 \
   react-native@0.88.1 react-native-screens@4.30.1 react-native-gesture-handler@3.1.0 \
   expo@58.1.1 expo-modules-core@58.2.1 expo-image@58.0.19
 ```
@@ -51,7 +51,7 @@ companion binding.
 Test the rendered view as well as its completion callback. Synchronous
 UI dispatch through `runOnUISync` is unavailable on this single runtime.
 
-## What changed in 0.88.4-rc.1
+## What changed in 0.88.4-rc.2
 
 Screens, Gesture Handler, Expo Image and Expo File System now run their
 own JavaScript entries. Screens keeps covered views mounted and out of
@@ -59,8 +59,8 @@ remote focus. Gesture handlers can attach but receive no touch events.
 Expo Image draws through the native poster view. User file access still
 rejects with `ERR_UNAVAILABLE`. Expo's object picker can return cancellation.
 
-We compared two implementations of the same 21 libraries while developing
-`@react-native-roku/adapters@0.88.0-rc.0`. A platform file fills a choice
+We compared two implementations of the same 21 libraries during the library
+conversions. A platform file fills a choice
 the library already makes per platform. A replacement takes over code
 shared with other platforms.
 
@@ -145,7 +145,7 @@ and fields they use.
 [Binding API 1.6.0](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
-compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/compatibility/binding-releases.json).
+compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.2/compatibility/binding-releases.json).
 When changing the contract, review the diff, then run
 `pnpm bindings:record VERSION "NOTE"` with a new API version.
 

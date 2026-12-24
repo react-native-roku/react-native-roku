@@ -19,7 +19,7 @@ or new upstream CI job is required.
 Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
 
-Use a separate app with the 0.88.4-rc.1 renderer for this walkthrough.
+Use a separate app with the 0.88.4-rc.2 renderer for this walkthrough.
 See the [binding contract](library-support.md) for app configuration.
 
 ## Check an existing package
@@ -231,7 +231,7 @@ writing `null` removes it, and a storage failure rejects the caller's promise.
   "version": "1.0.0",
   "main": "./index.ts",
   "files": ["index.ts", "roku"],
-  "peerDependencies": { "react-native-roku": "^0.88.4-rc.1" },
+  "peerDependencies": { "react-native-roku": "^0.88.4-rc.2" },
   "peerDependenciesMeta": { "react-native-roku": { "optional": true } },
   "react-native-roku": {
     "binding": 1,
@@ -274,7 +274,7 @@ match the target's import name. The path resolves inside the companion.
   "files": ["roku"],
   "peerDependencies": {
     "rn-caption-preference": "~1.0.0",
-    "react-native-roku": "^0.88.4-rc.1"
+    "react-native-roku": "^0.88.4-rc.2"
   },
   "peerDependenciesMeta": {
     "rn-caption-preference": { "optional": true },
@@ -306,7 +306,7 @@ renderer tarball before running this block.
 if [ -n "${ROKU_ARCHIVE:-}" ]; then
   npx --yes --package="file:$ROKU_ARCHIVE" react-native-roku init app --package="file:$ROKU_ARCHIVE"
 else
-  npx --yes react-native-roku@0.88.4-rc.1 init app
+  npx --yes react-native-roku@0.88.4-rc.2 init app
 fi
 cd app
 npm install ../library/rn-caption-preference-1.0.0.tgz

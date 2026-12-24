@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.88.4-rc.2] - 2026-12-24
 
 - Observe one descendant video through `SceneVideoObserver` in the stable
   primitives entry. See [migration](docs/upgrading.md#moving-video-integrations-from-the-preview)
@@ -10,8 +10,9 @@
   for units and limitations.
 - Check referenced types and new member introductions in the binding report.
   Explicit binding levels also set a lower bound on declared peers.
+- Export the `ViewProps` type so wrappers inherit `View` styles.
 
-## [0.88.4-rc.1] - 2026-12-24
+### Changes since the public rc.0 preview
 
 **Beta exception in 0.88.4.** This patch removes the adapters bundled in
 0.88.3. Install the original libraries and their Roku bindings before upgrading.
@@ -26,12 +27,12 @@ needs React Native Web or a Roku binding. Install the preview pair as
 direct dependencies.
 
 ```sh
-pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
+pnpm add -E react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
 ```
 
 - Views now apply transform arrays passed to `setNativeProps`, including
   translation combined with opacity.
-- Binding API 1.0.0 records the types and first renderer release of each
+- Binding API 1.6.0 records the types and first renderer release of each
   stable import. A declared renderer range that admits versions missing a
   required name fails the build. Use the selected video, gradient and
   device operations from `react-native-roku/primitives`.
@@ -72,7 +73,7 @@ per-platform choices (53 lines).
 On a Streaming Stick, the four library screens used 1.449, 5.175, 0.188 and
 0.265 MiB more anonymous memory respectively. All 371 same-device screenshot
 comparisons matched byte for byte across eight builds on the Stick and Ultra.
-See the [measurements and remaining limitations](docs/library-support.md#what-changed-in-0884-rc1).
+See the [measurements and remaining limitations](docs/library-support.md#what-changed-in-0884-rc2).
 
 ## [0.88.4-rc.0] - 2026-12-21
 

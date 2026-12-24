@@ -17,11 +17,11 @@ Start with the original package. If an operation needs a device binding, a
 companion can provide it without changing the library or its release process.
 
 Screens, Gesture Handler, Expo Image and Expo File System run their own
-JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc1)
+JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc2)
 and the measured memory costs before switching.
 
-**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.1 (`next`), replace scoped
-ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.0`
+**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2 (`next`), replace scoped
+ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.1`
 to the app's dependencies. Keep the scoped CSS Interop alias.
 For animation, install `react-native-reanimated@4.7.1` and
 `react-native-worklets@0.13.0`. Roku selects the native style helper
@@ -36,7 +36,7 @@ If you still need bundled adapters, stay on `react-native-roku@0.88.3`.
 Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 init my-roku-app
+npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -120,7 +120,7 @@ You need Node 24.18.1 or later and a Roku in
 root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 add
+npx --yes react-native-roku@0.88.4-rc.2 add
 npm install
 npm run roku:doctor
 npm run roku:build

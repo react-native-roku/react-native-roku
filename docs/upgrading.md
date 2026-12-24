@@ -2,26 +2,30 @@
 
 ## Inherited view styles
 
-Starting with the next renderer release (provisionally 0.88.4-rc.2),
+Starting with 0.88.4-rc.2,
 `import type { ViewProps } from "react-native"` gives wrappers the same
 `style` type as `View`. Remove local declarations that supplied this missing
 type. The export adds no runtime code.
 
 ## Moving video integrations from the preview
 
-Keep the original library component and ref. The preview companion's
-`/video` entry and extension props are removed. For native fields, wrap a
-single view with [`SceneVideoObserver`](compatibility.md#observing-a-video-view)
+Remove the `@react-native-roku/react-native-video-roku` alias and any
+override for it. Install `react-native-video@6.20.0` alongside the pair below.
+Import `Video` and the `VideoRef` type from `react-native-video`.
+The preview companion's `/video` entry and extension props are removed.
+For native fields, wrap a single view with [`SceneVideoObserver`](compatibility.md#observing-a-video-view)
 from `react-native-roku/primitives`. Move `hasActiveSource()` and
 `getDownloadedTimeRanges()` to its ref. Use its `onObservation`, `onLoad`
-and `onBufferingProgress` callbacks alongside the library's standard progress
-event. The load now contains a native snapshot and optional requested
+and `onBufferingProgress` callbacks in place of `onRokuVideoObservation`,
+`onRokuLoad` and `onRokuBufferingProgress`. Replace `onRokuProgress` with
+`onProgress` and read ranges from the observer. Remove `rokuHandle`.
+The load now contains a native snapshot and optional requested
 `startPosition` in seconds. Read bounded error fields on `snapshot.error`.
 Track imperative replacements in the app when rendering a custom loader.
 
 Require a renderer peer covering all [binding names and fields](library-support.md#binding-imports)
 you use. Explicit binding level 1 requires at least 0.88.4-rc.1. New video
-fields require a newer release. A package omitting the level retains the
+fields require 0.88.4-rc.2. A package omitting the level retains the
 compatibility floor of its actual imports.
 
 ## Migrating to the platform-only candidate
@@ -35,7 +39,7 @@ overrides except for the CSS Interop alias. To use the maintained companion,
 install both packages directly in the app.
 
 ```sh
-npm install --save-exact react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
+npm install --save-exact react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
 ```
 
 For Reanimated, remove the scoped ports and install the original packages.
@@ -49,7 +53,7 @@ Neither animation library requires a companion binding. Remove
 `react-native-web` from the Roku app if you installed it only for
 Reanimated. Keep it for web builds that use it.
 
-Check the [per-library memory changes](library-support.md#what-changed-in-0884-rc1)
+Check the [per-library memory changes](library-support.md#what-changed-in-0884-rc2)
 on your lowest-memory TV. Gesture Handler registers handlers but has no
 touch input on a TV. File and Directory now load from Expo File System
 itself. User file access is still unavailable. Handle rejection and picker

@@ -99,7 +99,7 @@ project, skip install scripts if pnpm 11 reports blocked dependency builds.
 A device build needs the SDK setup in [Getting started](getting-started.md).
 
 ```sh
-pnpm add --ignore-scripts -D react-native-roku@0.88.4-rc.1 esbuild@0.28.1
+pnpm add --ignore-scripts -D react-native-roku@0.88.4-rc.2 esbuild@0.28.1
 node --test roku.test.mjs
 ```
 

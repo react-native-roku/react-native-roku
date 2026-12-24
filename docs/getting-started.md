@@ -5,9 +5,9 @@ and Bun projects work too). The 0.88 cohort uses React 19.3.0,
 reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
-These examples target the 0.88.4-rc.1 preview. The starter runs by itself.
+These examples target the 0.88.4-rc.2 preview. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
-install `@react-native-roku/adapters@0.88.0-rc.0` and the original packages as
+install `@react-native-roku/adapters@0.88.0-rc.1` and the original packages as
 direct dependencies. Keep the stable renderer if your dependencies still rely
 on bundled implementations.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
@@ -18,7 +18,7 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 init my-roku-app
+npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -29,7 +29,7 @@ pnpm dev
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
 terminal running while you edit the app. Use the `entry` in `roku.config.json`
 to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
-0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/docs/examples.md) for other entry points.
+0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.2/docs/examples.md) for other entry points.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -45,7 +45,7 @@ directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 
 ```sh
-npm pack react-native-roku@0.88.4-rc.1
+npm pack react-native-roku@0.88.4-rc.2
 ```
 
 Set `archive` to the absolute path of that file:
@@ -397,7 +397,7 @@ as `url` events. An opaque media ID needs an app-specific mapping.
 
 Press Select to open item 2. Press Back and check focus on the original
 button. Screens keeps the covered view mounted and excludes it from
-remote focus. Check the [current limits](library-support.md#what-changed-in-0884-rc1)
+remote focus. Check the [current limits](library-support.md#what-changed-in-0884-rc2)
 before adding tabs, headers or custom transitions.
 
 Migrating a custom shell from a previous preview requires a code change.
@@ -798,11 +798,11 @@ the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components. Check third-party support separately with the installed libraries.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.4-rc.1 audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@0.88.4-rc.1 audit --json                # for scripts
-npx --yes react-native-roku@0.88.4-rc.1 audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@0.88.4-rc.1 audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@0.88.4-rc.2 audit                       # in the app's directory
+npx --yes react-native-roku@0.88.4-rc.2 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@0.88.4-rc.2 audit --json                # for scripts
+npx --yes react-native-roku@0.88.4-rc.2 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@0.88.4-rc.2 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 To audit with a specific archive, set `archive` to its absolute path and run
@@ -828,7 +828,7 @@ The full list, with limits, tests and device evidence, is the
 In the root of a React Native or react-native-tvos app, run:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 add
+npx --yes react-native-roku@0.88.4-rc.2 add
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
@@ -1124,7 +1124,7 @@ with esbuild for the VM; SDK builds consume the separate bounded modules.
 For an independent Metro application, initialize with:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.1 init ../my-metro-app --bundler=metro
+npx --yes react-native-roku@0.88.4-rc.2 init ../my-metro-app --bundler=metro
 cd ../my-metro-app
 pnpm install
 pnpm run doctor

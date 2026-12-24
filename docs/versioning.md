@@ -60,9 +60,9 @@ a companion. Follow the [upgrade steps](upgrading.md). The patch rule above
 still applies to subsequent releases.
 
 `@react-native-roku/adapters` also follows the React Native minor. Its patch
-counter is independent, starting at `0.88.0-rc.0` for the 0.88 line. Its
-optional renderer peer starts at the 0.88.4 candidates and stays within
-0.88. Binding compatibility is checked separately by level.
+counter is independent, with `0.88.0-rc.1` targeting the 0.88 line. Its
+optional renderer peer is `>=0.88.4-rc.2 <0.89.0-0`. Binding compatibility
+is checked separately by level.
 
 ## Branches, tags and dist-tags
 
