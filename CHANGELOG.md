@@ -10,13 +10,17 @@
 **Moving from rc.0.** Replace scoped aliases and overrides with the original
 libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
 as `react-native-css-interop`. Its old renderer peer can trigger a warning.
-Expo Status Bar, Reanimated 4.7.1 and Worklets 0.13.0 need only the original
-packages. Install the preview pair on the `next` channel as direct dependencies.
+Use Expo Status Bar directly. For Reanimated, install the original
+`react-native-reanimated@4.7.1` and `react-native-worklets@0.13.0` with
+`react-native-web@0.21.4` for the style helpers. Neither animation library
+needs a Roku binding. Install the preview pair as direct dependencies.
 
 ```sh
 pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
 ```
 
+- Views now apply transform arrays passed to `setNativeProps`, including
+  translation combined with opacity.
 - Binding level 1 now documents its stable imports. Use the selected video,
   gradient and device operations from `react-native-roku/primitives`.
 - Keep normal library imports. Import Roku-specific Video extensions from

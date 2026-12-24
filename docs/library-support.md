@@ -17,6 +17,12 @@ lockfile and build messages, then retest the operations the app calls.
 The published renderer no longer bundles legacy adapters. To roll back,
 restore the renderer, dependencies, app configuration and lockfile together.
 
+For example, use `react-native-reanimated@4.7.1` and
+`react-native-worklets@0.13.0` directly. Add `react-native-web@0.21.4`
+for Reanimated's style helpers. Neither needs a companion binding.
+Test the rendered view as well as its completion callback. Synchronous
+UI dispatch through `runOnUISync` is unavailable on this single runtime.
+
 ## Versioned binding contract
 
 A library declares native names in its `package.json`. Each file stays inside

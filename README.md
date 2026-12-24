@@ -18,6 +18,10 @@ companion can provide it without changing the library or its release process.
 **Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.1 (`next`), replace scoped
 ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.0`
 to the app's dependencies. Keep the scoped CSS Interop alias.
+For Reanimated, install `react-native-reanimated@4.7.1`,
+`react-native-worklets@0.13.0` and `react-native-web@0.21.4` together.
+Reanimated imports React Native Web style helpers. Neither animation
+library needs a companion binding.
 See the [release notes](CHANGELOG.md) and [migration guide](docs/library-support.md#ownership-and-migration)
 before updating. Test on a branch and keep your previous lockfile.
 If you still need bundled adapters, stay on `react-native-roku@0.88.3`.

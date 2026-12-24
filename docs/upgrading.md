@@ -14,6 +14,16 @@ install both packages directly in the app.
 npm install --save-exact react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
 ```
 
+For Reanimated, remove the scoped ports and install the original packages
+with React Native Web. Reanimated imports its style helpers on Roku.
+
+```sh
+npm install --save-exact react-native-reanimated@4.7.1 react-native-worklets@0.13.0 react-native-web@0.21.4
+```
+
+Neither animation library requires a companion binding. Worklets alone
+does not require React Native Web.
+
 Review [the library contract](library-support.md). Remove retired adapter
 flags. If you need the companion’s build plugin, include
 `@react-native-roku/adapters` in `buildPlugins`. Keep normal library imports.
