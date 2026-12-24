@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -80,6 +80,7 @@ const unpacked = resolve(temporary, "unpacked");
 mkdirSync(unpacked);
 const extraction = spawnSync("tar", ["-xzf", archive, "-C", unpacked], { encoding: "utf8" });
 assert.equal(extraction.status, 0, extraction.stderr);
+assert.ok(!existsSync(resolve(unpacked, "package/build/device-lock-fixture.mjs")));
 const original = await import(pathToFileURL(resolve(unpacked, "package/build/index.mjs")));
 const inputs = helpers.runtimeInputs();
 assert.deepEqual(inputs, original.runtimeInputs());

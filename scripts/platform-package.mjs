@@ -76,7 +76,10 @@ export function preparePlatformPackage(root) {
     if (existsSync(resolve(root, file)))
       copy(
         file,
-        (path) => !/[.](?:test|spec)[.]/.test(path) && path !== resolve(root, "build/brand"),
+        (path) =>
+          !/[.](?:test|spec)[.]/.test(path) &&
+          path !== resolve(root, "build/brand") &&
+          path !== resolve(root, "build/device-lock-fixture.mjs"),
       );
   }
   for (const file of live) {
