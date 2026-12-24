@@ -25,6 +25,12 @@ Neither animation library requires a companion binding. Remove
 `react-native-web` from the Roku app if you installed it only for
 Reanimated. Keep it for web builds that use it.
 
+Check the [per-library memory changes](library-support.md#what-changed-in-0884-rc1)
+on your lowest-memory TV. Gesture Handler registers handlers but has no
+touch input on a TV. File and Directory now load from Expo File System
+itself. User file access is still unavailable. Handle rejection and picker
+cancellation explicitly.
+
 Library authors should check the [binding API](library-support.md#binding-imports).
 If your package declares a renderer peer, its range must exclude releases
 that lack any stable name your binding imports.

@@ -52,6 +52,19 @@ pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.
   allows sideloading only. To roll back, restore your previous dependencies,
   renderer, configuration and lockfile together.
 
+### More libraries run their own JavaScript
+
+Screens, Gesture Handler, Expo Image and Expo File System now use their
+original entries. Across the companion's 21 libraries, replaced entries
+fell from five to one. Three shared-file replacements remain. Replacements
+shrank from 1,497 to 621 lines. Four platform files still fill existing
+per-platform choices (53 lines).
+
+On a Streaming Stick, the four library screens used 1.449, 5.175, 0.188 and
+0.265 MiB more anonymous memory respectively. All 371 same-device screenshot
+comparisons matched byte for byte across eight builds on the Stick and Ultra.
+See the [measurements and remaining limitations](docs/library-support.md#what-changed-in-0884-rc1).
+
 ## [0.88.4-rc.0] - 2026-12-21
 
 - Use this preview to test independently packaged adapters. Stable 0.88.3

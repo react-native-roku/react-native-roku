@@ -16,6 +16,10 @@ test the native stack view from React Native Screens in Node.
 Start with the original package. If an operation needs a device binding, a
 companion can provide it without changing the library or its release process.
 
+Screens, Gesture Handler, Expo Image and Expo File System run their own
+JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc1)
+and the measured memory costs before switching.
+
 **Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.1 (`next`), replace scoped
 ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.0`
 to the app's dependencies. Keep the scoped CSS Interop alias.

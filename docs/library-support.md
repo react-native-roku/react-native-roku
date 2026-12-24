@@ -24,6 +24,64 @@ companion binding.
 Test the rendered view as well as its completion callback. Synchronous
 UI dispatch through `runOnUISync` is unavailable on this single runtime.
 
+## What changed in 0.88.4-rc.1
+
+Screens, Gesture Handler, Expo Image and Expo File System now run their
+own JavaScript entries. Screens keeps covered views mounted and out of
+remote focus. Gesture handlers can attach but receive no touch events.
+Expo Image draws through the native poster view. User file access still
+rejects with `ERR_UNAVAILABLE`. Expo's object picker can return cancellation.
+
+We compared two implementations of the same 21 libraries while developing
+`@react-native-roku/adapters@0.88.0-rc.0`. A platform file fills a choice
+the library already makes per platform. A replacement takes over code
+shared with other platforms.
+
+| Code supplied by the companion            | Before | After |
+| ----------------------------------------- | -----: | ----: |
+| Replaced entries                          |      5 |     1 |
+| Replaced shared files                     |      3 |     3 |
+| Lines in replacements, including subpaths |  1,497 |   621 |
+| Platform files                            |      4 |     4 |
+| Lines in platform files                   |     53 |    53 |
+
+We captured 27 pictures on a Streaming Stick 3840R and 26 on an Ultra
+4850X, both on Roku OS 16.0.4. Across eight distinct reference ZIPs,
+**all 371 comparisons** with the first build on the same device matched
+byte for byte. This covers the scenes in the library example. It cannot
+establish support for every operation. The original reference ZIP had
+SHA-256 `7f22bbd7d85fdb9d6a3c097c1f841c6f93defe5079b1b5b08fd380b6f602f65f`.
+After all four conversions and review fixes it was
+`b8ba2463d4cbd519874d01105c9d2f08bfcd2b9568a385c7a290c0de4680b877`.
+Each of the eight Ultra Details pictures had SHA-256
+`1eff57d21773141f643aea3d6c5b0ab9f9998e420d219492838f221dd2094ad1`.
+
+On the Stick we measured each library screen once before and once after
+its conversion. Numbers are MiB. Peak used memory covers the entire
+reference journey. Avoid adding changes measured on different screens.
+
+| Library          | Anonymous before | Anonymous after | Change | Peak used before → after |
+| ---------------- | ---------------: | --------------: | -----: | -----------------------: |
+| Screens          |           49.176 |          50.625 | +1.449 |          70.328 → 71.543 |
+| Gesture Handler  |           49.852 |          55.027 | +5.175 |          71.543 → 75.922 |
+| Expo Image       |           53.750 |          53.938 | +0.188 |          75.922 → 76.027 |
+| Expo File System |           53.680 |          53.945 | +0.265 |          76.027 → 76.961 |
+
+### What still needs a replacement
+
+- SVG needs its entry and CSS subpath. A mounted SVG can draw nothing.
+  A native drawing tree needs to preserve order, transforms and inherited
+  paint. Check the pixels, clipping and removal on both TVs.
+- Expo Router needs a shared ExperimentalStackView file. Test split views,
+  covered focus, Back and unmount before removing it. Its FontProcessor
+  platform file needs a separate check with both bundlers and on a TV.
+- Expo Modules Core's shared declarations import four runtime names from
+  empty files. Retest when upstream emits type-only imports.
+- Expo Font uses the server hook without a browser window. Keep the hook
+  replacement and the loader platform file until the original hook takes
+  a named face from unloaded to registered. The two other platform files
+  are Expo's development socket and Linear Gradient's native view.
+
 ## Versioned binding contract
 
 A library declares native names in its `package.json`. Each file stays inside
@@ -50,6 +108,11 @@ A peer mismatch produces a warning. A declared range that includes
 releases missing an imported stable name fails the build. For library
 packages, see the [working example](add-roku-support.md).
 
+If you explicitly write `"binding": 1`, require at least
+`0.88.4-rc.1` even when all your imports are older. The companion
+calculates this minimum. A handwritten peer can pass the checks for
+imported names yet allow an older renderer that cannot read the field.
+
 ## Binding imports
 
 [Binding API 1.0.0](../build/bindingAPI.json) lists names, type signatures
@@ -58,6 +121,9 @@ report is independent of the manifest's binding level. `pnpm bindings:check`
 compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/compatibility/binding-releases.json).
 When changing the contract, review the diff, then run
 `pnpm bindings:record VERSION "NOTE"` with a new API version.
+
+Review the base types behind exported declarations too. A change inside a
+referenced type can leave the exported signature unchanged.
 
 Use React, React Native and these stable renderer entries in a binding.
 The build warns about other renderer imports in declared files and local
