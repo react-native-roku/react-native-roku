@@ -46,3 +46,38 @@ export function rendererImports(path, text) {
   visit(file);
   return names;
 }
+
+// An object can be built in a different local helper and spread into JSX.
+// Collect static member names across the binding graph, including reads,
+// writes, destructuring, type lookups and string-literal computed keys.
+export function bindingMembers(path, text) {
+  const names = new Set();
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  function visit(node) {
+    if (ts.isElementAccessExpression(node)) {
+      if (ts.isStringLiteralLike(node.argumentExpression)) names.add(node.argumentExpression.text);
+    } else if (ts.isIndexedAccessTypeNode(node)) {
+      if (ts.isLiteralTypeNode(node.indexType) && ts.isStringLiteralLike(node.indexType.literal))
+        names.add(node.indexType.literal.text);
+    } else if (
+      ts.isPropertyAccessExpression(node) ||
+      ts.isPropertyAssignment(node) ||
+      ts.isShorthandPropertyAssignment(node) ||
+      ts.isJsxAttribute(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node) ||
+      ts.isSetAccessorDeclaration(node) ||
+      ts.isBindingElement(node) ||
+      ts.isPropertySignature(node) ||
+      ts.isPropertyDeclaration(node)
+    ) {
+      const name = node.propertyName ?? node.name;
+      const key = ts.isComputedPropertyName(name) ? name.expression : name;
+      if (ts.isStringLiteralLike(key) || (key === name && ts.isIdentifier(key)))
+        names.add(key.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return names;
+}

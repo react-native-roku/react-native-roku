@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { rendererPeer as inspectRendererPeer } from "./dependencyGraph.mjs";
+import { checkBindingLevel, rendererPeer as inspectRendererPeer } from "./dependencyGraph.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { inspectPackage } from "./packageInspection.mjs";
 import { nativeDeclarations, packageFile, readSections } from "./libraryNativeModules.mjs";
@@ -23,6 +23,7 @@ export function checkLibrary(directory) {
     throw new RokuUserError(`${path}: "react-native-roku" must be an object.`);
 
   const rendererPeer = field && inspectRendererPeer(path, name, manifest);
+  checkBindingLevel(name, manifest);
   const declarations = [];
   const replacements = [];
   const steps = [];

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { installedManifest, rendererPeer } from "./dependencyGraph.mjs";
+import { checkBindingLevel, installedManifest, rendererPeer } from "./dependencyGraph.mjs";
 import { packageFile } from "./libraryNativeModules.mjs";
 import { RokuUserError } from "./errors.mjs";
 
@@ -24,6 +24,7 @@ export function pluginFile(root, name, warnings = []) {
     );
   const pkg = JSON.parse(readFileSync(manifest, "utf8"));
   const peer = rendererPeer(manifest, name, pkg);
+  checkBindingLevel(name, pkg);
   if (peer.warning) warnings.push(peer.warning);
   const spec = pkg["react-native-roku"];
   if (!spec?.buildPlugin)

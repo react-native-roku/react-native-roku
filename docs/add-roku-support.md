@@ -133,7 +133,7 @@ Prefer the [stable binding imports](library-support.md#binding-imports).
 Use an optional renderer peer. The explicit `"binding": 1` key requires
 0.88.4-rc.1 or later, even if you import no renderer names. For this
 example use `>=0.88.4-rc.1 <0.89.0-0` on the React Native 0.88 line.
-Raise the lower bound for names introduced in later releases.
+Raise the lower bound for names or fields introduced in later releases.
 Try a clean consumer of the packed library with both esbuild and Metro.
 On hardware, push Details, cycle focus, and press Back. Check that Home
 keeps its state and regains focus only after Back. Save the model, OS,

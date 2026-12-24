@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { RokuUserError } from "./errors.mjs";
-import { satisfiesRange } from "./semverRange.mjs";
+import api from "./bindingAPI.json" with { type: "json" };
+import { rangeAllowsEarlier, satisfiesRange } from "./semverRange.mjs";
 
 const platform = JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version;
 const packageName = /^(?:@[a-zA-Z0-9_.-]+\/)?[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/;
@@ -99,4 +100,17 @@ export function rendererPeer(file, name, manifest) {
       warning: `${name} declares react-native-roku peer ${JSON.stringify(range)}, building with ${platform} at binding level ${binding}.`,
     }),
   };
+}
+
+// Omitting the key preserves legacy packages. Writing even level 1 requires
+// the first renderer that can parse it. Prefer a specific import error first.
+export function checkBindingLevel(name, manifest) {
+  const level = manifest["react-native-roku"]?.binding;
+  const range = manifest.peerDependencies?.["react-native-roku"];
+  if (level === undefined) return;
+  const since = api.levels[level];
+  if (rangeAllowsEarlier(range, since))
+    throw new RokuUserError(
+      `${name} declares binding level ${level}, first available in ${since}. Its renderer peer "${range}" allows an earlier version. Raise the lower bound.`,
+    );
 }

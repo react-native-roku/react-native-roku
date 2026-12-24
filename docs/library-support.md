@@ -133,21 +133,31 @@ releases missing an imported stable name fails the build. For library
 packages, see the [working example](add-roku-support.md).
 
 If you explicitly write `"binding": 1`, require at least
-`0.88.4-rc.1` even when all your imports are older. The companion
-calculates this minimum. A handwritten peer can pass the checks for
-imported names yet allow an older renderer that cannot read the field.
+`0.88.4-rc.1` even when all your imports are older. The build checks this lower bound for handwritten
+and generated peers. Packages omitting the key keep the floors of the names
+and fields they use.
 
 ## Binding imports
 
-[Binding API 1.0.0](../build/bindingAPI.json) lists names, type signatures
+[Binding API 1.1.0](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
 compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/compatibility/binding-releases.json).
 When changing the contract, review the diff, then run
 `pnpm bindings:record VERSION "NOTE"` with a new API version.
 
-Review the base types behind exported declarations too. A change inside a
-referenced type can leave the exported signature unchanged.
+The report follows local declarations through aliases, parameter types and
+base interfaces. A change to a referenced type also requires a version note.
+For an unreleased change, set `RNR_BINDING_RENDERER` to the intended first
+renderer version when recording the report. Keep the existing floor of an
+export when adding an optional field. The report records newer fields separately.
+
+A declared peer must cover each newer field the binding uses. The build checks
+static member spellings in the binding and its relative helpers against the
+imported exports, including JSX, object literals and string-literal keys. It
+can flag a same-named member on another object in that graph. Keep renderer
+options explicit. Computed names and data supplied from outside the binding
+need manual review.
 
 Use React, React Native and these stable renderer entries in a binding.
 The build warns about other renderer imports in declared files and local

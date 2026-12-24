@@ -4,5 +4,11 @@
     "renderer": "0.88.4-rc.1",
     "note": "Record binding level 1, the seven stable entries, and the new gradient, video and device operations.",
     "sha256": "de261be07c506ff32746708c80963c069c9fb96fccbdd1b00e035410d4e33140"
+  },
+  {
+    "version": "1.1.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Include reachable declaration bodies and track new fields, including those inherited through aliases. Enforce the explicit level floor.",
+    "sha256": "dbfd0ea09926b6fb61a31ddef424305a844642b6df8c3850dd4262c252a73bb9"
   }
 ]

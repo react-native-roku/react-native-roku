@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { relative, sep } from "node:path";
 import ts from "@typescript/typescript6";
-import { rendererImports } from "./bindingNames.mjs";
+import { bindingMembers, rendererImports } from "./bindingNames.mjs";
 import { rangeAllowsEarlier } from "./semverRange.mjs";
 import { RokuUserError } from "./errors.mjs";
 import api from "./bindingAPI.json" with { type: "json" };
@@ -14,6 +14,8 @@ export function bindingImportWarnings(directory, label, files, nativeFirst, peer
   const root = realpathSync(directory);
   const seen = new Set();
   const warnings = new Map();
+  const sources = new Map();
+  const newer = new Map();
   for (const path of files) {
     const file = realpathSync(path);
     const local = relative(root, file);
@@ -26,7 +28,8 @@ export function bindingImportWarnings(directory, label, files, nativeFirst, peer
       continue;
     seen.add(file);
     const source = readFileSync(file, "utf8");
-    if (peer && source.includes("react-native-roku")) {
+    if (typeof peer === "string") sources.set(local, source);
+    if (typeof peer === "string" && source.includes("react-native-roku")) {
       for (const key of rendererImports(local, source)) {
         const [entry, name] = key.split("#");
         if (!Object.hasOwn(api.entries, entry)) continue;
@@ -36,7 +39,9 @@ export function bindingImportWarnings(directory, label, files, nativeFirst, peer
             throw new RokuUserError(
               `${label} (${local}) imports unknown binding name ${item} from ${entry}.`,
             );
-          const { since } = table[item];
+          const { since, fields } = table[item];
+          for (const [field, version] of Object.entries(fields ?? {}))
+            if (rangeAllowsEarlier(peer, version)) newer.set(field, { item, entry, version });
           if (rangeAllowsEarlier(peer, since))
             throw new RokuUserError(
               `${label} (${local}) imports ${item} from ${entry}, first available in ${since}. Its renderer peer "${peer}" allows an earlier version. Raise the lower bound.`,
@@ -54,6 +59,17 @@ export function bindingImportWarnings(directory, label, files, nativeFirst, peer
       } else if (fileName.startsWith(".")) {
         const next = resolveRokuRelative(path, fileName, undefined, nativeFirst);
         if (next) files.add(next);
+      }
+    }
+  }
+  if (newer.size) {
+    for (const [local, source] of sources) {
+      for (const field of bindingMembers(local, source)) {
+        const match = newer.get(field);
+        if (match)
+          throw new RokuUserError(
+            `${label} (${local}) uses ${match.item} field ${field} from ${match.entry}, first available in ${match.version}. Its renderer peer "${peer}" allows an earlier version. Raise the lower bound.`,
+          );
       }
     }
   }

@@ -1581,3 +1581,25 @@ test("the renderer peer must cover the first version of a name imported through 
   writeFileSync(resolve(root, file), manifest(">=0.88.4-rc.1 <0.89.0-0"));
   assert.equal(libraryNativeModules(root).modules.length, 1);
 });
+
+test("only an explicit binding key sets the minimum for providers with older imports", (t) => {
+  const root = app(t, library("example", declared), { example: "*" });
+  const directory = resolve(root, "node_modules/example");
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  function setPeer(range) {
+    pkg.peerDependencies = { "react-native-roku": range };
+    writeFileSync(file, JSON.stringify(pkg));
+  }
+  setPeer(">=0.88.4-rc.0 <0.89.0-0");
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  pkg["react-native-roku"].binding = 1;
+  for (const range of [">=0.88.4-rc.0 <0.89.0-0", "0.88.4-rc.0 || >=0.88.4-rc.1", "*", ""]) {
+    setPeer(range);
+    for (const check of [() => libraryNativeModules(root), () => checkLibrary(directory)])
+      assert.throws(check, /binding level 1.*0.88.4-rc.1.*earlier/);
+  }
+  setPeer(">=0.88.4-rc.1 <0.89.0-0");
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  assert.equal(checkLibrary(directory).rendererPeer.binding, 1);
+});

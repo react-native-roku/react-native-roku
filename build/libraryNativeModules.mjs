@@ -38,7 +38,7 @@ import { satisfiesRange } from "./semverRange.mjs";
  * `null` is declared absent. See docs/library-support.md.
  */
 
-import { dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
+import { checkBindingLevel, dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
 
 /** The package name of an import specifier: `@scope/name` or `name`, without a subpath. */
 export function packageNameOf(specifier) {
@@ -346,6 +346,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
       ]),
     );
     if (libraries.length && ![...installedPaths.values()].some(Boolean)) {
+      checkBindingLevel(name, manifest);
       const names = libraries.map(({ library }) => library);
       warnings.push(
         names.length === 1
@@ -561,6 +562,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
           manifest.peerDependencies?.["react-native-roku"],
         ),
       );
+    checkBindingLevel(name, manifest);
   }
   for (const [key, names] of Object.entries(owners)) {
     const choices = new Map(Object.entries(nativeProviders[key] ?? {}));
