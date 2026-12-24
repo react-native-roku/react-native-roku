@@ -22,6 +22,11 @@ const adapters = Object.freeze({
   "react-native/Libraries/StyleSheet/processColor": "processColor.ts",
   "react-native/Libraries/StyleSheet/flattenStyle": "flattenStyle.ts",
   "react-native/Libraries/Utilities/Platform": "Platform.ts",
+  // Metro generates color attributes for react-native-screens. expo-router reads fontFamily.
+  "react-native/Libraries/Components/View/ReactNativeStyleAttributes":
+    "ReactNativeStyleAttributes.ts",
+  // Metro generates command dispatch for react-native-screens SearchBar and stack headers.
+  "react-native/Libraries/ReactNative/RendererProxy": "RendererProxy.ts",
   "react-native/Libraries/Components/View/ViewNativeComponent": "ViewNativeComponent.ts",
   "react-native/Libraries/Text/TextNativeComponent": "TextNativeComponent.ts",
   "react-native/Libraries/Utilities/binaryToBase64": "binaryToBase64.ts",
