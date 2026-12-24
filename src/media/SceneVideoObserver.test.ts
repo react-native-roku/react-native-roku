@@ -153,3 +153,31 @@ it("never mixes two views, even with the same source in independent roots", asyn
     b.root.unmount();
   }
 });
+
+it("delivers every observation synchronously to the scope and then to the direct view", async () => {
+  const { root, scene, render, events, video } = fixture();
+  try {
+    const node = await render("pkg:/one.m3u8");
+    function check(field: string, value: unknown, ...kinds: string[]) {
+      scene.emit(node, field, value);
+      // Inspect before yielding. A deferred callback would miss the current native sample.
+      expect(events.splice(0)).toEqual(kinds.flatMap((kind) => ["scope:" + kind, "view:" + kind]));
+    }
+    check("state", "buffering", "state");
+    check("duration", 20, "duration");
+    video.current?.seek(9);
+    check("position", 9, "progress");
+    scene.emit(node, "positionInfo", { epoch: 0, video: 9 });
+    expect(events.splice(0)).toEqual([
+      "scope:frame",
+      "view:frame",
+      "load",
+      "scope:seek",
+      "view:seek",
+    ]);
+    check("state", "error", "error");
+    check("errorCode", -3, "error-details");
+  } finally {
+    root.unmount();
+  }
+});

@@ -9,6 +9,9 @@ The renderer supplies React Native primitives,
 device services and native registration. See the [author guide](porting-a-library.md)
 for a runnable example of each packaging option.
 
+When a library mounts a video, [the scoped observer](compatibility.md#observing-a-video-view)
+receives each observation synchronously before the view’s own handler.
+
 ## Try three libraries in the starter
 
 The [starter](getting-started.md#test-a-specific-archive) already includes

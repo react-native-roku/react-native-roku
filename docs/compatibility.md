@@ -1280,8 +1280,9 @@ including a paused one. Calling Stop detaches it immediately. Resuming
 reattaches it. Switching sources clears the old ranges and starts a new
 sequence. A range is a pair of seconds. An absent list means unknown.
 
-The scope receives each `VideoObservation` before the view callback on the
-same turn. After that callback, `onLoad` reports the first playing or paused
+For each `VideoObservation`, the scope’s `onObservation` runs synchronously
+before the view’s `onObservation` on the same turn, so the view can rely on
+the recorded frame when it acknowledges a seek. After that callback, `onLoad` reports the first playing or paused
 state or the first frame, whichever arrives first. Its optional
 `startPosition` is the requested time in seconds. Duration can arrive later.
 Keep a loading view until `frame`. A `progress` sample alone cannot establish
