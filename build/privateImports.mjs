@@ -15,6 +15,8 @@ const adapters = Object.freeze({
   "react-native/tvos-types.d.ts": "tvosTypes.ts",
   "react-native/Libraries/Utilities/codegenNativeComponent": "codegenNativeComponent.ts",
   "react-native/Libraries/Utilities/codegenNativeCommands": "codegenNativeCommands.ts",
+  // react-native-screens DebugContainer imports the root view, tag context and optional wrapper.
+  "react-native/Libraries/ReactNative/AppContainer": "AppContainer.ts",
   "react-native/Libraries/ReactNative/requireNativeComponent": "requireNativeComponent.ts",
   "react-native/Libraries/Image/resolveAssetSource": "resolveAssetSource.ts",
   "react-native/Libraries/StyleSheet/processColor": "processColor.ts",
