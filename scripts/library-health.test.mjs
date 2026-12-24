@@ -98,3 +98,27 @@ test("requires evidence for the named operation", async (t) => {
   await check({ status: "host", cost: 0 }, /measured cost/);
   await check({ status: "host" }, /undeclared library/, "other");
 });
+
+test("distinguishes a platform file from a replacement of shared code", async (t) => {
+  const inventory = {
+    class: "platform file",
+    lines: 12,
+    tested: "2.0.0",
+    privateImports: [],
+    platformFiles: { "src/Button": "src/Button.roku.tsx" },
+  };
+  const root = packages(t, {
+    "views/package.json": {
+      name: "views",
+      "react-native-roku": { libraries: { buttons: { files: { "src/Button": "./Button.tsx" } } } },
+    },
+    "views/roku-support.json": { buttons: { render: { status: "host" } } },
+    "views/roku-inventory.json": { buttons: inventory },
+  });
+  assert.equal((await libraryHealth(root))[0].class, "platform file");
+  writeFileSync(
+    resolve(root, "views/roku-inventory.json"),
+    JSON.stringify({ buttons: { ...inventory, platformFiles: { other: "other.roku.ts" } } }),
+  );
+  await assert.rejects(libraryHealth(root), /invalid platform file/);
+});

@@ -56,8 +56,23 @@ export async function libraryHealth(packagesRoot) {
     for (const library of Object.keys(support).sort()) {
       if (!libraries.includes(library)) throw Error(file + ": undeclared library " + library);
       const spec = field.libraries?.[library] ?? field;
-      const kind = spec.entry || spec.files || spec.subpaths ? "replacement" : "binding";
       const details = inventory?.[library];
+      const files = Object.keys(spec.files ?? {});
+      const platform = details?.platformFiles ?? {};
+      if (
+        !record(platform) ||
+        Object.entries(platform).some(
+          ([key, path]) =>
+            !files.includes(key) || !text(path) || !/\.roku\.[cm]?[jt]sx?$/.test(path),
+        )
+      )
+        throw Error(inventoryFile + ": invalid platform file for " + library);
+      const kind =
+        spec.entry || spec.subpaths || files.some((key) => !Object.hasOwn(platform, key))
+          ? "replacement"
+          : files.length
+            ? "platform file"
+            : "binding";
       if (
         inventory !== undefined &&
         (!record(details) ||
