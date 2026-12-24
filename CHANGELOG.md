@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## [0.88.4-rc.2] - 2026-12-24
 
 - Observe one descendant video through `SceneVideoObserver` in the stable
