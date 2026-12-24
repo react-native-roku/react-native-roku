@@ -18,8 +18,9 @@ The published renderer no longer bundles legacy adapters. To roll back,
 restore the renderer, dependencies, app configuration and lockfile together.
 
 For example, use `react-native-reanimated@4.7.1` and
-`react-native-worklets@0.13.0` directly. Add `react-native-web@0.21.4`
-for Reanimated's style helpers. Neither needs a companion binding.
+`react-native-worklets@0.13.0` directly. The Roku resolver selects
+Reanimated's native style helper. Neither needs React Native Web or a
+companion binding.
 Test the rendered view as well as its completion callback. Synchronous
 UI dispatch through `runOnUISync` is unavailable on this single runtime.
 
@@ -45,9 +46,20 @@ Level 1 covers the declaration keys below, the factory signatures, the
 [`RokuPlatform` services](porting-a-library.md#what-platform-offers) and the
 listed imports. Breaking this contract requires a new binding level. Adding
 a service keeps the level unchanged. Use an optional renderer peer range.
-A mismatch warns and the build continues.
+A peer mismatch produces a warning. A declared range that includes
+releases missing an imported stable name fails the build. For library
+packages, see the [working example](add-roku-support.md).
 
 ## Binding imports
+
+[Binding API 1.0.0](../build/bindingAPI.json) lists names, type signatures
+and the first renderer release providing each name. The version of the API
+report is independent of the manifest's binding level. `pnpm bindings:check`
+compares the generated declarations and the [release notes](../compatibility/binding-releases.json).
+When changing the contract, review the diff, then run
+`pnpm bindings:record VERSION "NOTE"` with a new API version. The Node
+test helper `react-native-roku/testing/binding` runs in the library's
+test process. Keep it out of channel code.
 
 Use React, React Native and these stable renderer entries in a binding.
 The build warns about other renderer imports in declared files and local
@@ -116,9 +128,12 @@ the renderer checkout run `pnpm library:health --packages=/path/to/unpacked-prov
 It reads `roku-support.json`. **tv** means the operation ran on the listed
 Roku model and OS. **host** means recording host only. **unsupported** means
 the operation rejects with the documented error. Never simulate success.
-The class is **binding** for native code only or **replacement** for an
-entry, subpath or file override. A provider may include `roku-inventory.json`
-keyed by library, with `class`, `lines`, `tested` (exact version) and
-`privateImports` (paths). The cost column records measured differences against the named comparison.
+A **binding** provides the native name the library uses. A **platform file**
+fills a choice the library already makes by platform. A **replacement**
+takes over shared code in an entry, subpath or file. When a library has both
+kinds of files, count them separately and flag the library as a replacement.
+A provider may include `roku-inventory.json` keyed by library, with `class`,
+`lines`, `platformFiles`, `platformLines`, `replacementFiles`,
+`replacementLines`, `tested` (exact version) and `privateImports` (paths). The cost column records measured differences against the named comparison.
 A dash means there is no measurement. Keep a functioning library entry
 even when it costs more memory or launch time.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## [0.88.4-rc.1] - 2026-12-23
+## [0.88.4-rc.1] - 2026-12-24
 
 **Beta exception in 0.88.4.** This patch removes the adapters bundled in
 0.88.3. Install the original libraries and their Roku bindings before upgrading.
@@ -11,9 +11,10 @@
 libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
 as `react-native-css-interop`. Its old renderer peer can trigger a warning.
 Use Expo Status Bar directly. For Reanimated, install the original
-`react-native-reanimated@4.7.1` and `react-native-worklets@0.13.0` with
-`react-native-web@0.21.4` for the style helpers. Neither animation library
-needs a Roku binding. Install the preview pair as direct dependencies.
+`react-native-reanimated@4.7.1` and `react-native-worklets@0.13.0`.
+Roku selects Reanimated's native style helper. Neither animation library
+needs React Native Web or a Roku binding. Install the preview pair as
+direct dependencies.
 
 ```sh
 pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.0
@@ -21,8 +22,14 @@ pnpm add -E react-native-roku@0.88.4-rc.1 @react-native-roku/adapters@0.88.0-rc.
 
 - Views now apply transform arrays passed to `setNativeProps`, including
   translation combined with opacity.
-- Binding level 1 now documents its stable imports. Use the selected video,
-  gradient and device operations from `react-native-roku/primitives`.
+- Binding API 1.0.0 records the types and first renderer release of each
+  stable import. A declared renderer range that admits versions missing a
+  required name fails the build. Use the selected video, gradient and
+  device operations from `react-native-roku/primitives`.
+- Use `loadBinding` from `react-native-roku/testing/binding` to run a
+  library's factories in Node. [Try the Screens view](docs/add-roku-support.md).
+  The companion now supplies just the native stack view for Screens.
+  Private React Native dependencies are tracked in the version intake report.
 - Keep normal library imports. Import Roku-specific Video extensions from
   `@react-native-roku/adapters/video`. Use Expo Router's own API. Replace
   custom RouterStore and RokuRouterProvider integrations with Expo Router.

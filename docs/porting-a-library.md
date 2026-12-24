@@ -1,5 +1,8 @@
 # Add Roku support to an existing React Native library
 
+For a short example with a runnable test, start with
+[Add Roku support to your library](add-roku-support.md).
+
 A library can ship bindings declared by native name or `.roku` platform
 files alongside its JavaScript. Use the second form when its JavaScript
 cannot run, just as a library might ship a separate web implementation.
