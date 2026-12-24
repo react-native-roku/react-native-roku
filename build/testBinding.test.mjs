@@ -83,5 +83,7 @@ test("the binding guide's factory, package fields and Node test work together", 
   );
   writeFileSync(resolve(root, file), snippets.tsx);
   writeFileSync(resolve(root, "roku.test.mjs"), snippets.js);
-  execFileSync(process.execPath, ["--test", "roku.test.mjs"], { cwd: root });
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  execFileSync(process.execPath, ["--test", "roku.test.mjs"], { cwd: root, env });
 });
