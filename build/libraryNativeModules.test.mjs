@@ -1554,3 +1554,30 @@ test("a binding warns once for each renderer import outside its stable contract"
   );
   assert.match(warnings.join("\n"), /setup.js.*react-native-roku\/crypto/);
 });
+
+test("the renderer peer must cover the first version of a name imported through a binding helper", (t) => {
+  const manifest = (range) =>
+    JSON.stringify({
+      name: "captions",
+      version: "1.0.0",
+      peerDependencies: { "react-native-roku": range },
+      "react-native-roku": { binding: 1, nativeModules: { Caption: "./module.ts" } },
+    });
+  const file = "node_modules/captions/package.json";
+  const root = app(
+    t,
+    {
+      [file]: manifest(">=0.88.4-rc.0 <0.89.0-0"),
+      "node_modules/captions/module.ts": 'export { default } from "./helper";',
+      "node_modules/captions/helper.ts":
+        'import type {SceneGraphVideoRef as Ref} from "react-native-roku/primitives"; export default () => ({});',
+    },
+    { captions: "1" },
+  );
+  assert.throws(
+    () => libraryNativeModules(root),
+    /helper.ts.*SceneGraphVideoRef.*first available in 0.88.4-rc.1.*earlier/,
+  );
+  writeFileSync(resolve(root, file), manifest(">=0.88.4-rc.1 <0.89.0-0"));
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+});

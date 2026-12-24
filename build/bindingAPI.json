@@ -1,0 +1,1457 @@
+{
+  "version": "1.0.0",
+  "levels": {
+    "1": "0.88.4-rc.1"
+  },
+  "entries": {
+    "react-native-roku/drawing": {
+      "Circle": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Circle: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "ClipPath": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "ClipPath: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Defs": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Defs: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "DynamicSvg": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function DynamicSvg({ props, element, children, box, }: {\n    props: SvgProps;\n    element: ReturnType<typeof useElement>;\n    children: readonly Shape[];\n    box: readonly number[];\n}): import(\"react\").ReactElement<{\n    fields: {\n        id: string;\n    };\n    layout: {\n        id?: string;\n        nativeTag?: number | null;\n        view?: import(\"../react-native\").NativeViewHandle;\n        style?: import(\"..\").LayoutStyle;\n        focusable?: boolean;\n        focusEvents?: import(\"../react-native/focusEvents\").NativeFocusBinding;\n        focusTargets?: import(\"../react-native/nativeHostContext\").NativePlacement[\"focusTargets\"];\n        focusPresentation?: import(\"../react-native\").TVFocusPresentation;\n        accessibilityLabel?: string;\n        accessibility?: import(\"../react-native/accessibility\").AccessibilitySemantics;\n        importantForAccessibility?: string;\n        accessibilityElementsHidden?: boolean;\n        accessible?: boolean;\n        pointerEvents?: string;\n        testID?: string;\n        scrollTranslation?: readonly [\n            number,\n            number\n        ];\n        focusScroll?: import(\"../react-native/nativeLayout\").FocusScrollSource;\n        layoutOnlyCell?: boolean;\n        layoutOnlyPadding?: true;\n        layoutOnlyRoundedClip?: true;\n        onLayout(event: unknown): void;\n    };\n}, string | import(\"react\").JSXElementConstructor<any>>;"
+      },
+      "Ellipse": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Ellipse: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "FeBlend": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeColorMatrix": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeComponentTransfer": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeComposite": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeConvolveMatrix": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeDiffuseLighting": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeDisplacementMap": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeDistantLight": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeDropShadow": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeFlood": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeFuncA": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeFuncB": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeFuncG": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeFuncR": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeGaussianBlur": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeImage": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeMerge": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeMergeNode": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeMorphology": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeOffset": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FePointLight": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeSpecularLighting": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeSpotLight": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeTile": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "FeTurbulence": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "Filter": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "declare function ignoreFilter(_props: ShapeProps): null;"
+      },
+      "G": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "G: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Image": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Image: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Line": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Line: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "LinearGradient": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "LinearGradient: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Mask": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Mask: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Path": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Path: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Pattern": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Pattern: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Polygon": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Polygon: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Polyline": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Polyline: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "RadialGradient": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "RadialGradient: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Rect": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Rect: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Shape": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export type Shape = readonly [\n    string,\n    ShapeProps\n];"
+      },
+      "ShapeProps": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface ShapeProps {\n    readonly children?: ReactNode;\n    readonly [key: string]: unknown;\n}"
+      },
+      "Stop": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Stop: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "SvgProps": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface SvgProps extends NativeElementProps {\n    readonly width?: number | string;\n    readonly height?: number | string;\n    readonly viewBox?: string;\n    readonly stroke?: string;\n    readonly fill?: string;\n    readonly color?: string;\n    readonly strokeWidth?: number | string;\n    readonly opacity?: number;\n    readonly filter?: string;\n    readonly strokeLinecap?: string;\n    readonly strokeLinejoin?: string;\n}"
+      },
+      "Symbol": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Symbol: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "TSpan": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "TSpan: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Text": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Text: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "Use": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Use: ((_props: ShapeProps) => never) & {\n    svgTag: string;\n}"
+      },
+      "shapes": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function shapes(children: ReactNode): Shape[];"
+      },
+      "svgShapeKey": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function svgShapeKey(viewBox: string, nodes: readonly (readonly [\n    string,\n    Readonly<Record<string, unknown>>\n])[]): string;"
+      },
+      "warnSvgFilter": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function warnSvgFilter(): void;"
+      }
+    },
+    "react-native-roku/image": {
+      "Image": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Image: import(\"react\").ForwardRefExoticComponent<ImageProps & import(\"react\").RefAttributes<NativeViewHandle>> & {\n    [nativeImage]: boolean;\n    getSize(url: string, success?: SizeSuccess, failure?: (error: unknown) => void): Promise<ImageSize> | void;\n    getSizeWithHeaders(url: string, headers?: Readonly<Record<string, string>>, success?: SizeSuccess, failure?: (error: unknown) => void): Promise<ImageSize> | void;\n    prefetch: typeof prefetch;\n    prefetchWithMetadata: (url: string, _queryRootName?: string, _rootTag?: number) => Promise<boolean>;\n    queryCache: (_urls: readonly string[]) => Promise<Record<string, \"memory\" | \"disk\" | \"disk/memory\">>;\n    resolveAssetSource: typeof resolveAssetSource;\n    clearMemoryCache: () => Promise<boolean>;\n    clearDiskCache: () => Promise<boolean>;\n}"
+      },
+      "ImageBackground": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "ImageBackground: import(\"react\").ForwardRefExoticComponent<ImageProps & {\n    readonly imageRef?: Ref<NativeViewHandle>;\n    readonly imageStyle?: ImageProps[\"style\"];\n} & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "ImageErrorEvent": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface ImageErrorEvent {\n    readonly error: string;\n    readonly nativeEvent: {\n        readonly error: string;\n    };\n}"
+      },
+      "ImageLoadEvent": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ImageLoadEvent {\n    readonly source: {\n        readonly url: string;\n        readonly uri: string;\n        readonly width: number;\n        readonly height: number;\n    };\n    readonly nativeEvent: {\n        readonly source: {\n            readonly uri: string;\n            readonly width: number;\n            readonly height: number;\n        };\n    };\n}"
+      },
+      "ImageProps": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ImageProps extends NativeElementProps {\n    readonly source?: ImageSourcePropType;\n    readonly src?: string;\n    readonly srcSet?: string;\n    readonly width?: number;\n    readonly height?: number;\n    readonly alt?: string;\n    readonly contentFit?: \"cover\" | \"contain\" | \"fill\" | \"none\" | \"scale-down\";\n    readonly resizeMode?: \"cover\" | \"contain\" | \"stretch\" | \"center\" | \"repeat\";\n    readonly contentPosition?: string | object;\n    readonly blurRadius?: number;\n    readonly tintColor?: string | number;\n    readonly transition?: number;\n    readonly recyclingKey?: string | null;\n    readonly placeholder?: ImageSourcePropType;\n    readonly defaultSource?: ImageSourcePropType;\n    readonly loadingIndicatorSource?: ImageSourcePropType;\n    readonly placeholderContentFit?: string;\n    readonly cachePolicy?: \"none\" | \"disk\" | \"memory\" | \"memory-disk\";\n    readonly priority?: \"low\" | \"normal\" | \"high\";\n    readonly fadeDuration?: number;\n    readonly progressiveRenderingEnabled?: boolean;\n    readonly crossOrigin?: \"anonymous\" | \"use-credentials\";\n    readonly referrerPolicy?: string;\n    readonly enforceEarlyResizing?: boolean;\n    readonly allowDownscaling?: boolean;\n    readonly resizeMethod?: \"auto\" | \"resize\" | \"scale\" | \"none\";\n    readonly resizeMultiplier?: number;\n    readonly onLoadStart?: () => void;\n    readonly onLoad?: (event: ImageLoadEvent) => void;\n    readonly onDisplay?: () => void;\n    readonly onLoadEnd?: () => void;\n    readonly onError?: (event: ImageErrorEvent) => void;\n    readonly onProgress?: (event: {\n        readonly nativeEvent: {\n            readonly loaded: number;\n            readonly total: number;\n        };\n    }) => void;\n}"
+      },
+      "ImageResolvedAssetSource": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface ImageResolvedAssetSource {\n    readonly uri: string;\n    readonly width: number;\n    readonly height: number;\n    readonly scale: number;\n}"
+      },
+      "ImageSize": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface ImageSize {\n    readonly width: number;\n    readonly height: number;\n}"
+      },
+      "ImageSource": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ImageSource {\n    readonly uri?: string;\n    readonly width?: number;\n    readonly height?: number;\n    readonly scale?: number;\n    readonly headers?: Readonly<Record<string, string>>;\n    readonly bundle?: string;\n    readonly method?: string;\n    readonly body?: string;\n    readonly cache?: \"default\" | \"reload\" | \"force-cache\" | \"only-if-cached\";\n}"
+      },
+      "ImageSourcePropType": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type ImageSourcePropType = ImageSource | readonly ImageSource[] | string | number | null;"
+      },
+      "registerPackagedImage": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function registerPackagedImage(source: string, target: string): string;"
+      }
+    },
+    "react-native-roku/motion": {
+      "Animatable": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export type Animatable = number | string;"
+      },
+      "Animation": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export type Animation = SpringAnimation | DecayAnimation | {\n    readonly kind: \"timing\";\n    readonly to: Animatable;\n    readonly duration: number;\n    readonly easing: (value: number) => number;\n    readonly callback?: (finished: boolean, value: Animatable) => void;\n} | {\n    readonly kind: \"delay\";\n    readonly duration: number;\n    readonly animation: Animation;\n} | {\n    readonly kind: \"sequence\";\n    readonly animations: readonly Animation[];\n} | {\n    readonly kind: \"repeat\";\n    readonly animation: Animation;\n    readonly count: number;\n    readonly reverse: boolean;\n    readonly callback?: (finished: boolean) => void;\n};"
+      },
+      "AnimationClock": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface AnimationClock {\n    now(): number;\n    request(callback: () => void): unknown;\n    cancel(handle: unknown): void;\n}"
+      },
+      "Easing": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "Easing: Readonly<{\n    step0: (value: number) => 0 | 1;\n    step1: (value: number) => 0 | 1;\n    linear: (value: number) => number;\n    ease: EasingFunction;\n    quad: (value: number) => number;\n    cubic: (value: number) => number;\n    poly: (n: number) => (value: number) => number;\n    sin: (value: number) => number;\n    circle: (value: number) => number;\n    exp: (value: number) => number;\n    elastic: (bounciness?: number) => (value: number) => number;\n    back: (overshoot?: number) => (value: number) => number;\n    bounce(value: number): number;\n    bezier: typeof bezier;\n    in: (easing: EasingFunction) => EasingFunction;\n    out: (easing: EasingFunction) => (value: number) => number;\n    inOut: (easing: EasingFunction) => (value: number) => number;\n}>"
+      },
+      "MutableValue": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface MutableValue<T> extends SharedValue<T> {\n    readonly version: number;\n    subscribe(listener: () => void): () => void;\n    cancel(): void;\n}"
+      },
+      "SharedValue": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface SharedValue<T> {\n    get value(): T;\n    set value(value: T | Animation);\n    get(): T;\n    set(value: T | Animation | ((previous: T) => T | Animation)): void;\n    modify(modifier?: (value: T) => T): void;\n    addListener(id: number, listener: (value: T) => void): void;\n    removeListener(id: number): void;\n}"
+      },
+      "animationClock": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "animationClock: AnimationClock"
+      },
+      "collectValues": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function collectValues<T>(work: () => T): {\n    value: T;\n    dependencies: Set<MutableValue<unknown>>;\n};"
+      },
+      "isAnimation": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function isAnimation(value: unknown): value is Animation;"
+      },
+      "makeMutable": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function makeMutable<T>(initial: T, clock?: AnimationClock): MutableValue<T>;"
+      },
+      "useReactive": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function useReactive<T>(updater: () => T): T;"
+      },
+      "useSharedValue": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function useSharedValue<T>(initial: T): MutableValue<T>;"
+      },
+      "withDelay": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function withDelay(duration: number, animation: Animation): Animation;"
+      },
+      "withRepeat": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function withRepeat(animation: Animation, count?: number, reverse?: boolean, callback?: (finished: boolean) => void): Animation;"
+      },
+      "withSequence": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function withSequence(...animations: Animation[]): Animation;"
+      },
+      "withTiming": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function withTiming(to: Animatable, options?: {\n    duration?: number;\n    easing?: (value: number) => number;\n    reduceMotion?: unknown;\n}, callback?: (finished: boolean, current: Animatable) => void): Animation;"
+      }
+    },
+    "react-native-roku/native": {
+      "RokuFonts": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export interface RokuFonts {\n    registerPackaged(family: string, face: string): void;\n    has(family: string): boolean;\n}"
+      },
+      "RokuLaunch": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export interface RokuLaunch {\n    hold(): void;\n    release(): void;\n}"
+      },
+      "RokuLinking": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export interface RokuLinking {\n    current(): string | null;\n    subscribe(listener: (url: string) => void): () => void;\n}"
+      },
+      "RokuNativeComponentFactory": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export type RokuNativeComponentFactory = (platform: RokuPlatform) => ComponentType<any>;"
+      },
+      "RokuNativeModuleFactory": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export type RokuNativeModuleFactory = (platform: RokuPlatform) => object;"
+      },
+      "RokuPlatform": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export interface RokuPlatform {\n    storage(section: string): RokuStorageSection;\n    readonly appManifest: Record<string, unknown> | null;\n    readonly linking: RokuLinking;\n    readonly launch: RokuLaunch;\n    readonly fonts: RokuFonts;\n    viewHandle<T extends object>(root: {\n        readonly current: unknown;\n    }, methods: T): T & RokuViewHandle;\n}"
+      },
+      "RokuSetup": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export type RokuSetup = (platform: RokuPlatform) => void;"
+      },
+      "RokuStorageSection": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export interface RokuStorageSection {\n    keys(): Promise<string[]>;\n    read(key: string): Promise<string | null>;\n    write(key: string, value: string | null): Promise<void>;\n}"
+      },
+      "RokuViewHandle": {
+        "since": "0.88.2-rc.1",
+        "value": false,
+        "type": "export type RokuViewHandle = NativeViewHandle;"
+      },
+      "declareNativeModuleAbsent": {
+        "since": "0.88.2-rc.1",
+        "value": true,
+        "type": "export declare function declareNativeModuleAbsent(name: string): void;"
+      },
+      "degraded": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function degraded(code: string, did: string, kind?: string): void;"
+      },
+      "observeScrollOffset": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function observeScrollOffset(target: unknown, listener: (offset: number) => void): (() => void) | undefined;"
+      },
+      "provideAppManifest": {
+        "since": "0.88.2-rc.1",
+        "value": true,
+        "type": "export declare function provideAppManifest(source: () => Record<string, unknown> | null): void;"
+      },
+      "registerNativeComponent": {
+        "since": "0.88.2-rc.1",
+        "value": true,
+        "type": "export declare function registerNativeComponent(name: string, factory: RokuNativeComponentFactory): void;"
+      },
+      "registerNativeModule": {
+        "since": "0.88.2-rc.1",
+        "value": true,
+        "type": "export declare function registerNativeModule(name: string, factory: RokuNativeModuleFactory): void;"
+      },
+      "rokuColor": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function rokuColor(value: unknown): string;"
+      },
+      "runNativeSetup": {
+        "since": "0.88.2-rc.1",
+        "value": true,
+        "type": "export declare function runNativeSetup(owner: string, load: () => RokuSetup): void;"
+      },
+      "styleComponent": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function styleComponent<T>(component: T): T;"
+      },
+      "warnOnce": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function warnOnce(key: string, code: string, message: string): void;"
+      }
+    },
+    "react-native-roku/primitives": {
+      "LinearGradient": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "LinearGradient: import(\"react\").ForwardRefExoticComponent<LinearGradientProps & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "NativeElementProps": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface NativeElementProps extends NativeFocusHandlers, AccessibilityProps {\n    readonly children?: ReactNode;\n    readonly style?: NativeStyle;\n    readonly className?: string;\n    readonly onLayout?: (event: unknown) => void;\n    readonly nativeID?: string;\n    readonly testID?: string;\n    readonly focusable?: boolean;\n    readonly accessible?: boolean;\n    readonly accessibilityLabel?: string;\n    readonly accessibilityRole?: string;\n    readonly pointerEvents?: string;\n    readonly importantForAccessibility?: string;\n    readonly accessibilityElementsHidden?: boolean;\n    readonly \"aria-hidden\"?: boolean;\n    readonly nextFocusUp?: number | null;\n    readonly nextFocusRight?: number | null;\n    readonly nextFocusDown?: number | null;\n    readonly nextFocusLeft?: number | null;\n}"
+      },
+      "NativePressableProps": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface NativePressableProps extends Omit<NativeElementProps, \"style\" | \"children\">, NativeRemotePressHandlers {\n    readonly tvFocusPresentation?: TVFocusPresentation;\n    readonly unstable_tvFocusPresentation?: TVFocusPresentation;\n    readonly style?: NativeStyle | ((state: PressableState) => NativeStyle);\n    readonly children?: ReactNode | ((state: PressableState) => ReactNode);\n    readonly disabled?: boolean;\n    readonly hasTVPreferredFocus?: boolean;\n    readonly delayLongPress?: number;\n    readonly onPress?: (event: PressableEvent) => void;\n    readonly onLongPress?: (event: PressableEvent) => void;\n}"
+      },
+      "NativeStyle": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export type NativeStyle = LayoutStyle | readonly NativeStyle[] | null | undefined | false | \"\" | 0;"
+      },
+      "NativeViewHandle": {
+        "since": "0.88.4-rc.0",
+        "value": false,
+        "type": "export interface NativeViewHandle {\n    readonly nativeID: string;\n    measure(callback: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void): void;\n    measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;\n    measureLayout(relative: NativeViewHandle, success: (x: number, y: number, width: number, height: number) => void, failure?: () => void): void;\n    requestTVFocus(): void;\n    focus(): void;\n    setNativeProps(props: Readonly<Record<string, unknown>>): void;\n}"
+      },
+      "SceneGraphVideo": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "SceneGraphVideo: import(\"react\").ForwardRefExoticComponent<SceneGraphVideoProps & import(\"react\").RefAttributes<SceneGraphVideoRef>>"
+      },
+      "SceneGraphVideoRef": {
+        "since": "0.88.4-rc.1",
+        "value": false,
+        "type": "export interface SceneGraphVideoRef {\n    seek(time: number): void;\n    pause(): void;\n    resume(): void;\n    stop(): void;\n    setMuted(muted: boolean): void;\n    getCurrentPosition(): Promise<number>;\n    getDownloadedTimeRanges(): DownloadedVideoRanges | undefined;\n}"
+      },
+      "digest": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "export declare function digest(algorithm: CryptoDigestAlgorithm | string, data: ArrayBuffer | ArrayBufferView): Promise<ArrayBuffer>;"
+      },
+      "digestStringAsync": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "export declare function digestStringAsync(algorithm: CryptoDigestAlgorithm | string, data: string, options?: CryptoDigestOptions): Promise<string>;"
+      },
+      "flattenStyle": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function flattenStyle(style: NativeStyle): LayoutStyle | undefined;"
+      },
+      "getRandomBytes": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "export declare function getRandomBytes(length: number): Uint8Array;"
+      },
+      "getRandomValues": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "export declare function getRandomValues<T extends IntegerArray>(array: T): T;"
+      },
+      "holdLaunchComplete": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function holdLaunchComplete(): boolean;"
+      },
+      "installStyleInterop": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function installStyleInterop(resolve: (component: unknown) => unknown): void;"
+      },
+      "nativeLinkingSystem": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function nativeLinkingSystem(): NativeSystemState | undefined;"
+      },
+      "randomUUID": {
+        "since": "0.88.4-rc.1",
+        "value": true,
+        "type": "randomUUID: () => string"
+      },
+      "releaseLaunchComplete": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function releaseLaunchComplete(): void;"
+      },
+      "unavailableClass": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function unavailableClass<T extends object>(name: string, idle: () => T): {\n    new (...args: unknown[]): T;\n};"
+      },
+      "unavailableComponent": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function unavailableComponent(name: string, keepChildren?: boolean): (props: {\n    readonly children?: ReactNode;\n    readonly [prop: string]: unknown;\n}) => ReactNode;"
+      },
+      "unavailableFunction": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function unavailableFunction<T>(name: string, idle: () => T): (..._args: unknown[]) => T;"
+      },
+      "unavailableHook": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function unavailableHook<T>(name: string, idle: () => T): (..._args: unknown[]) => T;"
+      },
+      "useElement": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>): {\n    id: string;\n    nativeTag: number | null;\n    style: Readonly<Record<string, unknown>>;\n    layout: NativeViewLayout;\n    fields: {\n        id: string;\n    };\n};"
+      },
+      "useNativeHost": {
+        "since": "0.88.4-rc.0",
+        "value": true,
+        "type": "export declare function useNativeHost(): NativeHostContextValue;"
+      }
+    },
+    "react-native-roku/react-native": {
+      "AccessibilityInfo": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "AccessibilityInfo: Readonly<{\n    announceForAccessibilityWithOptions(message: string, options: {\n        queue?: boolean;\n        priority?: \"default\" | \"low\" | \"high\";\n    }): void;\n    getRecommendedTimeoutMillis: (originalTimeout: number) => Promise<number>;\n    isAccessibilityServiceEnabled: typeof screenReaderEnabled;\n    isBoldTextEnabled: () => Promise<boolean>;\n    isDarkerSystemColorsEnabled: () => Promise<boolean>;\n    isGrayscaleEnabled: () => Promise<boolean>;\n    isHighTextContrastEnabled: () => Promise<boolean>;\n    isInvertColorsEnabled: () => Promise<boolean>;\n    isReduceTransparencyEnabled: () => Promise<boolean>;\n    prefersCrossFadeTransitions: () => Promise<boolean>;\n    setAccessibilityFocus(tag: number): void;\n    sendAccessibilityEvent(handle: NativeViewHandle, eventType: \"focus\"): void;\n    isReduceMotionEnabled: () => Promise<boolean>;\n    isScreenReaderEnabled: typeof screenReaderEnabled;\n    announceForAccessibility: (message: string) => void;\n    addEventListener(type: \"reduceMotionChanged\" | \"screenReaderChanged\", listener: (enabled: boolean) => void): {\n        remove(): void;\n    };\n}>"
+      },
+      "ActionSheetIOS": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ActionSheetIOS: Readonly<{\n    dismissActionSheet: typeof sheet;\n    showActionSheetWithOptions: typeof sheet;\n    showShareActionSheetWithOptions: typeof sheet;\n}>"
+      },
+      "ActivityIndicator": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function ActivityIndicator({ animating, hidesWhenStopped, color, size, style, ...props }: ActivityIndicatorProps): import(\"react\").FunctionComponentElement<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<NativeViewHandle>>;"
+      },
+      "Alert": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Alert: Readonly<{\n    alert: typeof alert;\n    prompt(_title?: string | null, ..._options: unknown[]): void;\n}>"
+      },
+      "AlertButton": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface AlertButton {\n    readonly text?: string;\n    readonly onPress?: (value?: string) => void;\n    readonly style?: \"default\" | \"cancel\" | \"destructive\";\n    readonly isPreferred?: boolean;\n}"
+      },
+      "AlertOptions": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface AlertOptions {\n    readonly cancelable?: boolean;\n    readonly userInterfaceStyle?: \"unspecified\" | \"light\" | \"dark\";\n    readonly onDismiss?: () => void;\n}"
+      },
+      "Animated": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Animated: Readonly<{\n    Node: typeof AnimatedNode;\n    Interpolation: typeof AnimatedInterpolation;\n    Event: typeof AnimatedEvent;\n    forkEvent: typeof forkEvent;\n    unforkEvent(source: EventListener | AnimatedEvent | null | undefined, listener: EventListener): void;\n    modulo: (a: AnimatedNode, modulus: number) => AnimatedNode<number>;\n    diffClamp: typeof diffClamp;\n    Value: typeof Value;\n    ValueXY: typeof ValueXY;\n    Color: typeof Color;\n    createAnimatedComponent: typeof createAnimatedComponent;\n    View: import(\"react\").ForwardRefExoticComponent<Omit<import(\"../react-native/primitives\").NativeElementProps & import(\"../react-native/primitives\").NativeRemotePressHandlers & {\n        readonly collapsable?: boolean;\n    } & import(\"react\").RefAttributes<import(\"../react-native\").NativeViewHandle> & {\n        style?: unknown;\n    }, \"ref\"> & import(\"react\").RefAttributes<unknown>>;\n    Text: import(\"react\").ForwardRefExoticComponent<Omit<import(\"../react-native/primitives\").NativeTextProps & import(\"react\").RefAttributes<import(\"../react-native\").NativeViewHandle> & {\n        style?: unknown;\n    }, \"ref\"> & import(\"react\").RefAttributes<unknown>>;\n    Image: import(\"react\").ForwardRefExoticComponent<Omit<import(\"../react-native/image\").ImageProps & import(\"react\").RefAttributes<import(\"../react-native\").NativeViewHandle> & {\n        style?: unknown;\n    }, \"ref\"> & import(\"react\").RefAttributes<unknown>>;\n    ScrollView: import(\"react\").ForwardRefExoticComponent<Omit<import(\"../react-native/scrollView\").ScrollViewProps & import(\"react\").RefAttributes<import(\"../react-native/scrollView\").ScrollViewHandle> & {\n        style?: unknown;\n    }, \"ref\"> & import(\"react\").RefAttributes<unknown>>;\n    FlatList: typeof FlatList;\n    SectionList: typeof SectionList;\n    timing: typeof timing;\n    parallel: typeof parallel;\n    sequence: typeof sequence;\n    event: typeof event;\n    attachNativeEvent: typeof attachNativeEvent;\n    add: (a: AnimatedNode | number, b: AnimatedNode | number) => AnimatedNode<number>;\n    subtract: typeof subtract;\n    multiply: typeof multiply;\n    divide: (a: AnimatedNode | number, b: AnimatedNode | number) => AnimatedNode<number>;\n    spring: typeof spring;\n    decay: typeof decay;\n    loop: typeof loop;\n    delay: typeof delay;\n    stagger: typeof stagger;\n}>"
+      },
+      "AppRegistry": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "AppRegistry: Readonly<{\n    registerComponent: typeof registerComponent;\n    registerRunnable: typeof registerRunnable;\n    registerConfig(config: readonly {\n        appKey: string;\n        component?: Provider;\n        run?: Runnable;\n        section?: boolean;\n    }[]): void;\n    registerSection(key: string, provider: Provider): void;\n    getSectionKeys: () => string[];\n    getSections: () => {\n        [k: string]: Registered;\n    };\n    getRegistry: () => {\n        sections: string[];\n        runnables: {\n            [k: string]: Registered;\n        };\n    };\n    getAppKeys: () => string[];\n    getRunnable: (key: string) => Registered | undefined;\n    unregisterComponent: (key: string) => boolean;\n    runApplication(key: string, parameters: Props, displayMode?: number): void;\n    registerHeadlessTask: (_key: string, _provider: unknown) => void;\n    registerCancellableHeadlessTask: (_key: string, _provider: unknown, _cancel: unknown) => void;\n    cancelHeadlessTask: (_id: number, _key: string) => void;\n    startHeadlessTask(_id: number, _key: string, _data: unknown): never;\n    setSurfaceProps: (_key: string, _params: Props, _mode?: number) => never;\n    unmountApplicationComponentAtRootTag: (_tag: number) => never;\n    setComponentProviderInstrumentationHook(hook: (provider: Provider) => ComponentType<Props>): void;\n    setWrapperComponentProvider(provider: (parameters: Props) => ComponentType<Props> | null): void;\n    setRootViewStyleProvider(_provider: unknown): void;\n}>"
+      },
+      "AppState": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "AppState: Readonly<{\n    readonly isAvailable: boolean;\n    readonly currentState: AppStateStatus | null;\n    addEventListener: typeof addAppStateListener;\n}>"
+      },
+      "Appearance": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Appearance: Readonly<{\n    getColorScheme: () => ColorSchemeName;\n    setColorScheme(scheme: ColorSchemeOverride): void;\n    addChangeListener(listener: (event: {\n        colorScheme: ColorSchemeName;\n    }) => void): {\n        remove: () => void;\n    };\n}>"
+      },
+      "AssetDestPathResolver": {
+        "since": "0.88.0",
+        "value": false,
+        "type": "export type AssetDestPathResolver = \"android\" | \"generic\";"
+      },
+      "AssetRegistry": {
+        "since": "0.88.0",
+        "value": true,
+        "type": "AssetRegistry: {\n    registerAsset(asset: PackagerAsset): number;\n    getAssetByID(assetId: number): PackagerAsset | undefined;\n}\nexport type AssetRegistry = typeof AssetRegistry;"
+      },
+      "BackHandler": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "BackHandler: Readonly<{\n    addEventListener(type: \"hardwareBackPress\", handler: () => boolean): {\n        remove: () => void;\n    };\n    exitApp(): void;\n}>"
+      },
+      "Button": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Button: import(\"react\").ForwardRefExoticComponent<ButtonProps & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "ButtonProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface ButtonProps extends Pick<NativePressableProps, \"disabled\" | \"hasTVPreferredFocus\" | \"nextFocusUp\" | \"nextFocusDown\" | \"nextFocusLeft\" | \"nextFocusRight\" | \"testID\" | \"accessible\" | \"accessibilityLabel\" | \"accessibilityHint\" | \"accessibilityState\" | \"aria-label\" | \"aria-busy\" | \"aria-checked\" | \"aria-disabled\" | \"aria-expanded\" | \"aria-selected\" | \"importantForAccessibility\"> {\n    readonly title: string;\n    readonly onPress?: (event: PressEvent) => unknown;\n    readonly color?: string | number | null;\n    readonly touchSoundDisabled?: boolean | null;\n}"
+      },
+      "Clipboard": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Clipboard: Readonly<{\n    getString: () => Promise<string>;\n    setString: (_content?: string) => void;\n}>"
+      },
+      "ColorPropType": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ColorPropType: PropTypeValidator"
+      },
+      "DevMenu": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "DevMenu: Readonly<{\n    show: () => void;\n}>"
+      },
+      "DevSettings": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "DevSettings: Readonly<{\n    addMenuItem: (title: string, handler: () => unknown) => void;\n    onFastRefresh: () => void;\n    reload: (reason?: string) => void;\n}>"
+      },
+      "DeviceEventEmitter": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "DeviceEventEmitter: EventEmitter"
+      },
+      "DeviceInfo": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "DeviceInfo: Readonly<{\n    getConstants(): {\n        Dimensions: {\n            window: import(\"./environment\").ScaledSize;\n            screen: import(\"./environment\").ScaledSize;\n        };\n    };\n}>"
+      },
+      "Dimensions": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Dimensions: Readonly<{\n    set(_dimensions: object): void;\n    get(name: \"window\" | \"screen\"): ScaledSize;\n    addEventListener(type: \"change\", listener: (event: {\n        window: ScaledSize;\n        screen: ScaledSize;\n    }) => void): {\n        remove: () => void;\n    };\n}>"
+      },
+      "DrawerLayoutAndroid": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function DrawerLayoutAndroid({ children, style, ...press }: PlatformFallbackPressProps & {\n    readonly children?: ReactNode;\n    readonly style?: object;\n}): import(\"react\").FunctionComponentElement<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>;\nexport declare namespace DrawerLayoutAndroid {\n    var displayName: string;\n}"
+      },
+      "DynamicColorIOS": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function DynamicColorIOS(tuple?: {\n    light: unknown;\n    dark: unknown;\n}): unknown;"
+      },
+      "Easing": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Easing: Readonly<{\n    step0: (value: number) => 0 | 1;\n    step1: (value: number) => 0 | 1;\n    linear: (value: number) => number;\n    ease: EasingFunction;\n    quad: (value: number) => number;\n    cubic: (value: number) => number;\n    poly: (n: number) => (value: number) => number;\n    sin: (value: number) => number;\n    circle: (value: number) => number;\n    exp: (value: number) => number;\n    elastic: (bounciness?: number) => (value: number) => number;\n    back: (overshoot?: number) => (value: number) => number;\n    bounce(value: number): number;\n    bezier: typeof bezier;\n    in: (easing: EasingFunction) => EasingFunction;\n    out: (easing: EasingFunction) => (value: number) => number;\n    inOut: (easing: EasingFunction) => (value: number) => number;\n}>"
+      },
+      "EdgeInsetsPropType": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "EdgeInsetsPropType: PropTypeValidator"
+      },
+      "EventEmitter": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare class EventEmitter {\n    private readonly listeners;\n    constructor();\n    addListener(name: string, listener: Listener): {\n        remove: () => void;\n    };\n    emit(name: string, ...values: unknown[]): void;\n    removeAllListeners(name?: string): void;\n    listenerCount(name: string): number;\n}"
+      },
+      "FlatList": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "FlatList: <T>(props: FlatListProps<T> & RefAttributes<FlatListHandle>) => ReactElement"
+      },
+      "FlatListHandle": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface FlatListHandle {\n    scrollToIndex(options: {\n        index: number;\n        animated?: boolean;\n        viewOffset?: number;\n        viewPosition?: number;\n    }): void;\n    scrollToOffset(options: {\n        offset: number;\n        animated?: boolean;\n    }): void;\n    scrollToEnd(options?: {\n        animated?: boolean;\n    }): void;\n    scrollToItem(options: {\n        item: unknown;\n        animated?: boolean;\n        viewPosition?: number;\n        viewOffset?: number;\n    }): void;\n    getNativeScrollRef(): ScrollViewInstance | null;\n    getScrollRef(): ScrollViewInstance | null;\n    getScrollResponder(): ScrollViewHandle | null;\n    getScrollableNode(): number | null;\n    readonly state: {\n        readonly cellsAroundViewport: {\n            readonly first: number;\n            readonly last: number;\n        };\n    };\n    hasMore(): boolean;\n    unstable_onScroll(event: ScrollEvent): void;\n    unstable_onScrollBeginDrag(event: ScrollEvent): void;\n    unstable_onScrollEndDrag(event: ScrollEvent): void;\n    unstable_onMomentumScrollBegin(event: ScrollEvent): void;\n    unstable_onMomentumScrollEnd(event: ScrollEvent): void;\n    measureLayoutRelativeToContainingList(): void;\n    setState(...args: unknown[]): never;\n    setNativeProps(props: Readonly<Record<string, unknown>>): void;\n    flashScrollIndicators(): void;\n    recordInteraction(): void;\n}"
+      },
+      "FlatListProps": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface FlatListProps<T> extends NativeElementProps, NativeRemotePressHandlers {\n    readonly refreshing?: boolean | null;\n    readonly onRefresh?: (() => void) | null;\n    readonly refreshControl?: ReactNode;\n    readonly data?: readonly T[] | null;\n    readonly keyExtractor?: (item: T, index: number) => string;\n    readonly renderItem: (info: FlatListRenderItemInfo<T>) => ReactElement | null;\n    readonly getItemLayout?: (data: readonly T[] | null | undefined, index: number) => {\n        length: number;\n        offset: number;\n        index?: number;\n    };\n    readonly ListHeaderComponent?: Boundary;\n    readonly ListHeaderComponentStyle?: NativeStyle;\n    readonly ListFooterComponent?: Boundary;\n    readonly ListFooterComponentStyle?: NativeStyle;\n    readonly ListEmptyComponent?: Boundary;\n    readonly ItemSeparatorComponent?: ReactElement | ComponentType<any> | null;\n    readonly extraData?: unknown;\n    readonly viewabilityConfig?: ViewabilityConfig;\n    readonly onViewableItemsChanged?: (info: ViewabilityInfo<T>) => void;\n    readonly onEndReached?: ((info: {\n        distanceFromEnd: number;\n    }) => void) | null;\n    readonly onEndReachedThreshold?: number | null;\n    readonly onStartReached?: ((info: {\n        distanceFromStart: number;\n    }) => void) | null;\n    readonly onStartReachedThreshold?: number | null;\n    readonly removeClippedSubviews?: boolean;\n    readonly contentContainerStyle?: NativeStyle;\n    readonly initialNumToRender?: number;\n    readonly initialScrollIndex?: number;\n    readonly windowSize?: number;\n    readonly maxToRenderPerBatch?: number;\n    readonly updateCellsBatchingPeriod?: number;\n    readonly renderScrollComponent?: (props: ScrollViewProps) => ReactElement;\n    readonly showsVerticalScrollIndicator?: boolean;\n    readonly showsHorizontalScrollIndicator?: boolean;\n    readonly scrollEventThrottle?: number;\n    readonly contentInset?: ScrollViewProps[\"contentInset\"];\n    readonly snapToInterval?: ScrollViewProps[\"snapToInterval\"];\n    readonly snapToAlignment?: ScrollViewProps[\"snapToAlignment\"];\n    readonly snapToOffsets?: ScrollViewProps[\"snapToOffsets\"];\n    readonly tvFocusScrollPlan?: ScrollViewProps[\"tvFocusScrollPlan\"];\n    readonly onScroll?: (event: ScrollEvent) => void;\n    readonly onScrollBeginDrag?: (event: ScrollEvent) => void;\n    readonly onScrollEndDrag?: (event: ScrollEvent) => void;\n    readonly onMomentumScrollBegin?: (event: ScrollEvent) => void;\n    readonly onMomentumScrollEnd?: (event: ScrollEvent) => void;\n    readonly onContentSizeChange?: (width: number, height: number) => void;\n    readonly onScrollToIndexFailed?: (info: {\n        averageItemLength: number;\n        index: number;\n        highestMeasuredFrameIndex: number;\n    }) => void;\n    readonly maintainVisibleContentPosition?: {\n        minIndexForVisible?: number;\n    };\n    readonly horizontal?: boolean;\n    readonly scrollEnabled?: boolean;\n    readonly numColumns?: number;\n    readonly columnWrapperStyle?: NativeStyle;\n}"
+      },
+      "FlatListRenderItemInfo": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface FlatListRenderItemInfo<T> {\n    readonly item: T;\n    readonly index: number;\n    readonly separators: FlatListSeparators;\n}"
+      },
+      "FlatListSeparators": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface FlatListSeparators {\n    highlight(): void;\n    unhighlight(): void;\n    updateProps(select: \"leading\" | \"trailing\", newProps: Readonly<Record<string, unknown>>): void;\n}"
+      },
+      "I18nManager": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "I18nManager: Readonly<{\n    isRTL: false;\n    doLeftAndRightSwapInRTL: true;\n    allowRTL: (allowRTL: boolean) => void;\n    forceRTL: (forceRTL: boolean) => void;\n    swapLeftAndRightInRTL: (flipStyles: boolean) => void;\n    getConstants: () => I18nManagerConstants;\n}>"
+      },
+      "Image": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Image: import(\"react\").ForwardRefExoticComponent<ImageProps & import(\"react\").RefAttributes<NativeViewHandle>> & {\n    [nativeImage]: boolean;\n    getSize(url: string, success?: SizeSuccess, failure?: (error: unknown) => void): Promise<ImageSize> | void;\n    getSizeWithHeaders(url: string, headers?: Readonly<Record<string, string>>, success?: SizeSuccess, failure?: (error: unknown) => void): Promise<ImageSize> | void;\n    prefetch: typeof prefetch;\n    prefetchWithMetadata: (url: string, _queryRootName?: string, _rootTag?: number) => Promise<boolean>;\n    queryCache: (_urls: readonly string[]) => Promise<Record<string, \"memory\" | \"disk\" | \"disk/memory\">>;\n    resolveAssetSource: typeof resolveAssetSource;\n    clearMemoryCache: () => Promise<boolean>;\n    clearDiskCache: () => Promise<boolean>;\n}"
+      },
+      "ImageBackground": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "ImageBackground: import(\"react\").ForwardRefExoticComponent<ImageProps & {\n    readonly imageRef?: Ref<NativeViewHandle>;\n    readonly imageStyle?: ImageProps[\"style\"];\n} & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "ImagePropTypes": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ImagePropTypes: Readonly<Record<string, PropTypeValidator>>"
+      },
+      "InputAccessoryView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function InputAccessoryView(_props: {\n    readonly children?: ReactNode;\n    readonly nativeID?: string;\n}): null;\nexport declare namespace InputAccessoryView {\n    var displayName: string;\n}"
+      },
+      "InteractionManager": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "InteractionManager: Readonly<{\n    Events: Readonly<{\n        readonly interactionStart: \"interactionStart\";\n        readonly interactionComplete: \"interactionComplete\";\n    }>;\n    addListener(type: string, listener: (...args: unknown[]) => unknown, context?: unknown): {\n        remove: () => void;\n    };\n    setDeadline(value: number): void;\n    createInteractionHandle(): number;\n    clearInteractionHandle(handle: number): void;\n    runAfterInteractions(task?: Task): {\n        then: <TResult1 = void, TResult2 = never>(onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | null | undefined, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null | undefined) => Promise<TResult1 | TResult2>;\n        done: (resolve?: () => void, reject?: (error: unknown) => void) => void;\n        cancel(): void;\n    };\n}>"
+      },
+      "Keyboard": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Keyboard: Readonly<{\n    addListener(name: KeyboardEventName, listener: (event: KeyboardEvent) => void): {\n        remove: () => void;\n    };\n    removeAllListeners(name?: KeyboardEventName): void;\n    dismiss(): void;\n    isVisible: () => boolean;\n    metrics: () => undefined;\n    scheduleLayoutAnimation(): void;\n}>"
+      },
+      "KeyboardAvoidingView": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "KeyboardAvoidingView: import(\"react\").ForwardRefExoticComponent<KeyboardAvoidingViewProps & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "KeyboardAvoidingViewProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface KeyboardAvoidingViewProps extends NativeElementProps, NativeRemotePressHandlers {\n    readonly behavior?: \"height\" | \"position\" | \"padding\";\n    readonly contentContainerStyle?: NativeStyle;\n    readonly keyboardVerticalOffset?: number;\n    readonly enabled?: boolean;\n}"
+      },
+      "LayoutAnimation": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "LayoutAnimation: Readonly<{\n    configureNext: typeof configureNext;\n    create: typeof create;\n    Types: Readonly<{\n        readonly spring: \"spring\";\n        readonly linear: \"linear\";\n        readonly easeInEaseOut: \"easeInEaseOut\";\n        readonly easeIn: \"easeIn\";\n        readonly easeOut: \"easeOut\";\n        readonly keyboard: \"keyboard\";\n    }>;\n    Properties: Readonly<{\n        readonly opacity: \"opacity\";\n        readonly scaleX: \"scaleX\";\n        readonly scaleY: \"scaleY\";\n        readonly scaleXY: \"scaleXY\";\n    }>;\n    checkConfig: (..._args: unknown[]) => void;\n    readonly Presets: Readonly<Record<\"easeInEaseOut\" | \"linear\" | \"spring\", LayoutAnimationConfig>>;\n    easeInEaseOut: (onAnimationDidEnd?: Callback) => void;\n    linear: (onAnimationDidEnd?: Callback) => void;\n    spring: (onAnimationDidEnd?: Callback) => void;\n    setEnabled: (_value: boolean) => void;\n}>"
+      },
+      "LayoutAnimationAnim": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface LayoutAnimationAnim {\n    readonly duration?: number;\n    readonly delay?: number;\n    readonly springDamping?: number;\n    readonly initialVelocity?: number;\n    readonly type?: LayoutAnimationType;\n    readonly property?: LayoutAnimationProperty;\n}"
+      },
+      "LayoutAnimationConfig": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface LayoutAnimationConfig {\n    readonly duration: number;\n    readonly create?: LayoutAnimationAnim;\n    readonly update?: LayoutAnimationAnim;\n    readonly delete?: LayoutAnimationAnim;\n}"
+      },
+      "LayoutAnimationProperty": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type LayoutAnimationProperty = \"opacity\" | \"scaleX\" | \"scaleY\" | \"scaleXY\";"
+      },
+      "LayoutAnimationType": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type LayoutAnimationType = \"spring\" | \"linear\" | \"easeInEaseOut\" | \"easeIn\" | \"easeOut\" | \"keyboard\";"
+      },
+      "LayoutConformanceProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface LayoutConformanceProps {\n    readonly mode?: \"strict\" | \"compatibility\";\n    readonly children?: ReactNode;\n}"
+      },
+      "Linking": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Linking: Readonly<{\n    openURL: (url: string) => Promise<never>;\n    canOpenURL: (url: string) => Promise<boolean>;\n    getInitialURL: () => Promise<string | null>;\n    addEventListener(type: \"url\", handler: (event: {\n        url: string;\n    }) => void): LinkingSubscription;\n    addListener: typeof listen;\n    listenerCount: (type: \"url\") => number;\n    removeAllListeners(type?: \"url\" | null): void;\n    emit: (type: \"url\", event: {\n        url: string;\n    }) => void;\n    sendIntent(_action: string, _extras?: readonly unknown[]): Promise<void>;\n    openSettings: () => Promise<void>;\n}>"
+      },
+      "LinkingSubscription": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface LinkingSubscription {\n    remove(): void;\n}"
+      },
+      "LogBox": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "LogBox: Readonly<{\n    addConsoleLog: (level: \"warn\" | \"error\", ...args: unknown[]) => void;\n    addException: (error: unknown) => void;\n    addLog: (log: unknown) => void;\n    clearAllLogs: typeof noop;\n    isInstalled: () => false;\n    ignoreLogs: (patterns: ReadonlyArray<string | RegExp>) => void;\n    ignoreAllLogs: (ignore?: boolean) => void;\n    install: typeof noop;\n    uninstall: typeof noop;\n}>"
+      },
+      "Modal": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function Modal({ children, visible, transparent, animationType: requestedAnimation, onShow, onRequestClose, onDismiss, backdropColor, style, onFocusCapture, ...accessibility }: ModalProps): ReactNode;"
+      },
+      "NativeAppEventEmitter": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "NativeAppEventEmitter: import(\"./nativeModules\").EventEmitter"
+      },
+      "NativeComponentRegistry": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "NativeComponentRegistry: Readonly<{\n    get: (name?: string, _viewConfigProvider?: unknown) => ForwardRefExoticComponent<{\n        readonly children?: import(\"react\").ReactNode;\n        readonly style?: unknown;\n    } & RefAttributes<NativeViewHandle>>;\n    getWithFallback_DEPRECATED: (name?: string, _viewConfigProvider?: unknown) => ForwardRefExoticComponent<{\n        readonly children?: import(\"react\").ReactNode;\n        readonly style?: unknown;\n    } & RefAttributes<NativeViewHandle>>;\n    setRuntimeConfigProvider: (_provider?: unknown) => void;\n    unstable_hasStaticViewConfig: (_name?: string) => boolean;\n}>"
+      },
+      "NativeDialogManagerAndroid": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "NativeDialogManagerAndroid: null"
+      },
+      "NativeEventEmitter": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare class NativeEventEmitter {\n    private readonly native?;\n    constructor(native?: {\n        addListener?(name: string): void;\n        removeListeners?(count: number): void;\n    } | null | undefined);\n    addListener(name: string, listener: Listener): {\n        remove: () => void;\n    };\n    emit(name: string, ...values: unknown[]): void;\n    listenerCount(name: string): number;\n    removeAllListeners(name: string): void;\n    private removeNativeListeners;\n}"
+      },
+      "NativeModules": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "NativeModules: {\n    readonly RokuCapabilities: {\n        probe(request: Readonly<Record<string, unknown>>): Promise<unknown>;\n        addListener(name: string, listener: (event: Readonly<Record<string, unknown>>) => void): {\n            remove(): void;\n        };\n    } | undefined;\n}"
+      },
+      "NativeStyle": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export type NativeStyle = LayoutStyle | readonly NativeStyle[] | null | undefined | false | \"\" | 0;"
+      },
+      "NativeViewHandle": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface NativeViewHandle {\n    readonly nativeID: string;\n    measure(callback: (x: number, y: number, width: number, height: number, pageX: number, pageY: number) => void): void;\n    measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;\n    measureLayout(relative: NativeViewHandle, success: (x: number, y: number, width: number, height: number) => void, failure?: () => void): void;\n    requestTVFocus(): void;\n    focus(): void;\n    setNativeProps(props: Readonly<Record<string, unknown>>): void;\n}"
+      },
+      "Networking": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Networking: Readonly<{\n    abortRequest: (_requestId?: number) => void;\n    addListener: (_event?: string, _callback?: unknown) => {\n        remove: () => undefined;\n    };\n    clearCookies: (callback?: (cleared: boolean) => void) => void;\n    sendRequest: Failing;\n}>"
+      },
+      "PackagerAsset": {
+        "since": "0.88.0",
+        "value": false,
+        "type": "export interface PackagerAsset {\n    readonly fileSystemLocation: string;\n    readonly httpServerLocation: string;\n    readonly width: number | undefined;\n    readonly height: number | undefined;\n    readonly scales: number[];\n    readonly hash: string;\n    readonly name: string;\n    readonly type: string;\n    readonly resolver?: AssetDestPathResolver;\n}"
+      },
+      "PanResponder": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "PanResponder: Readonly<{\n    create(config: Config): {\n        panHandlers: Record<string, (event: Event) => unknown>;\n    };\n}>"
+      },
+      "PermissionsAndroid": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "PermissionsAndroid: Readonly<{\n    PERMISSIONS: Readonly<{\n        READ_CALENDAR: \"android.permission.READ_CALENDAR\";\n        WRITE_CALENDAR: \"android.permission.WRITE_CALENDAR\";\n        CAMERA: \"android.permission.CAMERA\";\n        READ_CONTACTS: \"android.permission.READ_CONTACTS\";\n        WRITE_CONTACTS: \"android.permission.WRITE_CONTACTS\";\n        GET_ACCOUNTS: \"android.permission.GET_ACCOUNTS\";\n        ACCESS_FINE_LOCATION: \"android.permission.ACCESS_FINE_LOCATION\";\n        ACCESS_COARSE_LOCATION: \"android.permission.ACCESS_COARSE_LOCATION\";\n        ACCESS_BACKGROUND_LOCATION: \"android.permission.ACCESS_BACKGROUND_LOCATION\";\n        RECORD_AUDIO: \"android.permission.RECORD_AUDIO\";\n        READ_PHONE_STATE: \"android.permission.READ_PHONE_STATE\";\n        CALL_PHONE: \"android.permission.CALL_PHONE\";\n        READ_CALL_LOG: \"android.permission.READ_CALL_LOG\";\n        WRITE_CALL_LOG: \"android.permission.WRITE_CALL_LOG\";\n        ADD_VOICEMAIL: \"com.android.voicemail.permission.ADD_VOICEMAIL\";\n        READ_VOICEMAIL: \"com.android.voicemail.permission.READ_VOICEMAIL\";\n        WRITE_VOICEMAIL: \"com.android.voicemail.permission.WRITE_VOICEMAIL\";\n        USE_SIP: \"android.permission.USE_SIP\";\n        PROCESS_OUTGOING_CALLS: \"android.permission.PROCESS_OUTGOING_CALLS\";\n        BODY_SENSORS: \"android.permission.BODY_SENSORS\";\n        BODY_SENSORS_BACKGROUND: \"android.permission.BODY_SENSORS_BACKGROUND\";\n        SEND_SMS: \"android.permission.SEND_SMS\";\n        RECEIVE_SMS: \"android.permission.RECEIVE_SMS\";\n        READ_SMS: \"android.permission.READ_SMS\";\n        RECEIVE_WAP_PUSH: \"android.permission.RECEIVE_WAP_PUSH\";\n        RECEIVE_MMS: \"android.permission.RECEIVE_MMS\";\n        READ_EXTERNAL_STORAGE: \"android.permission.READ_EXTERNAL_STORAGE\";\n        READ_MEDIA_IMAGES: \"android.permission.READ_MEDIA_IMAGES\";\n        READ_MEDIA_VIDEO: \"android.permission.READ_MEDIA_VIDEO\";\n        READ_MEDIA_AUDIO: \"android.permission.READ_MEDIA_AUDIO\";\n        READ_MEDIA_VISUAL_USER_SELECTED: \"android.permission.READ_MEDIA_VISUAL_USER_SELECTED\";\n        WRITE_EXTERNAL_STORAGE: \"android.permission.WRITE_EXTERNAL_STORAGE\";\n        BLUETOOTH_CONNECT: \"android.permission.BLUETOOTH_CONNECT\";\n        BLUETOOTH_SCAN: \"android.permission.BLUETOOTH_SCAN\";\n        BLUETOOTH_ADVERTISE: \"android.permission.BLUETOOTH_ADVERTISE\";\n        ACCESS_MEDIA_LOCATION: \"android.permission.ACCESS_MEDIA_LOCATION\";\n        ACCEPT_HANDOVER: \"android.permission.ACCEPT_HANDOVER\";\n        ACTIVITY_RECOGNITION: \"android.permission.ACTIVITY_RECOGNITION\";\n        ANSWER_PHONE_CALLS: \"android.permission.ANSWER_PHONE_CALLS\";\n        READ_PHONE_NUMBERS: \"android.permission.READ_PHONE_NUMBERS\";\n        UWB_RANGING: \"android.permission.UWB_RANGING\";\n        POST_NOTIFICATIONS: \"android.permission.POST_NOTIFICATIONS\";\n        NEARBY_WIFI_DEVICES: \"android.permission.NEARBY_WIFI_DEVICES\";\n        ACCESS_LOCAL_NETWORK: \"android.permission.ACCESS_LOCAL_NETWORK\";\n    }>;\n    RESULTS: Readonly<{\n        readonly DENIED: \"denied\";\n        readonly GRANTED: \"granted\";\n        readonly NEVER_ASK_AGAIN: \"never_ask_again\";\n    }>;\n    check: (_permission?: string) => Promise<boolean>;\n    checkPermission: (_permission?: string) => Promise<boolean>;\n    request: (_permission?: string, _rationale?: unknown) => Promise<\"denied\">;\n    requestPermission: (_permission?: string, _rationale?: unknown) => Promise<boolean>;\n    requestMultiple: (_permissions?: readonly string[]) => Promise<Record<string, never>>;\n}>"
+      },
+      "PixelRatio": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "PixelRatio: Readonly<{\n    startDetecting(): void;\n    get: () => number;\n    getFontScale: () => number;\n    getPixelSizeForLayoutSize: (size: number) => number;\n    roundToNearestPixel: (size: number) => number;\n}>"
+      },
+      "Platform": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Platform: Readonly<{\n    OS: \"roku\";\n    isTV: true;\n    isTVOS: false;\n    isVision: false;\n    isTesting: false;\n    isDisableAnimations: false;\n    isPad: false;\n    readonly constants: PlatformConstants;\n    readonly Version: string | number;\n    select<T>(specifics: {\n        roku?: T;\n        native?: T;\n        default?: T;\n        android?: T;\n        ios?: T;\n    }): T | undefined;\n}>"
+      },
+      "PlatformColor": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function PlatformColor(...names: (string | {\n    fallback: string;\n})[]): string;"
+      },
+      "PointPropType": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "PointPropType: PropTypeValidator"
+      },
+      "Pressable": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function Pressable(props: PressableProps): ReactElement<unknown, string | import(\"react\").JSXElementConstructor<any>>;\nexport declare namespace Pressable {\n    var displayName: string;\n}"
+      },
+      "PressableStateCallbackType": {
+        "since": "0.88.0",
+        "value": false,
+        "type": "export interface PressableStateCallbackType {\n    readonly pressed: boolean;\n    readonly focused: boolean;\n}"
+      },
+      "ProgressBarAndroid": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function ProgressBarAndroid({ indeterminate, color, style, ...press }: PlatformFallbackPressProps & {\n    readonly indeterminate?: boolean;\n    readonly color?: string;\n    readonly style?: object;\n}): import(\"react\").FunctionComponentElement<import(\"./activityIndicator\").ActivityIndicatorProps> | null;\nexport declare namespace ProgressBarAndroid {\n    var displayName: string;\n}"
+      },
+      "PushNotificationIOS": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "PushNotificationIOS: typeof PushNotificationIOSNotification & {\n    FetchResult: Readonly<{\n        readonly NewData: \"UIBackgroundFetchResultNewData\";\n        readonly NoData: \"UIBackgroundFetchResultNoData\";\n        readonly ResultFailed: \"UIBackgroundFetchResultFailed\";\n    }>;\n    abandonPermissions: typeof push;\n    addEventListener: typeof push;\n    cancelAllLocalNotifications: typeof push;\n    cancelLocalNotifications: typeof push;\n    checkPermissions: (callback?: ((value: {\n        readonly alert: false;\n        readonly badge: false;\n        readonly sound: false;\n    }) => void) | undefined) => void;\n    getApplicationIconBadgeNumber: (callback?: ((value: number) => void) | undefined) => void;\n    getAuthorizationStatus: (callback?: ((value: number) => void) | undefined) => void;\n    getDeliveredNotifications: (callback?: ((value: unknown[]) => void) | undefined) => void;\n    getInitialNotification: () => Promise<null>;\n    getScheduledLocalNotifications: (callback?: ((value: unknown[]) => void) | undefined) => void;\n    presentLocalNotification: typeof push;\n    removeAllDeliveredNotifications: typeof push;\n    removeDeliveredNotifications: typeof push;\n    removeEventListener: typeof push;\n    requestPermissions: (_permissions?: object) => Promise<typeof none>;\n    scheduleLocalNotification: typeof push;\n    setApplicationIconBadgeNumber: typeof push;\n}"
+      },
+      "ReactNativeVersion": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ReactNativeVersion: Readonly<{\n    major: 0;\n    minor: 88;\n    patch: 1;\n    prerelease: string | null;\n    getVersionString(): string;\n}>"
+      },
+      "RefreshControl": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function RefreshControl(_props: RefreshControlProps): null;\nexport declare namespace RefreshControl {\n    var displayName: string;\n}"
+      },
+      "RefreshControlProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface RefreshControlProps extends NativeRemotePressHandlers {\n    readonly refreshing?: boolean;\n    readonly onRefresh?: (() => void) | null;\n    readonly [prop: string]: unknown;\n}"
+      },
+      "RootTagContext": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "RootTagContext: import(\"react\").Context<number>"
+      },
+      "SafeAreaView": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>>"
+      },
+      "ScrollView": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "ScrollView: import(\"react\").ForwardRefExoticComponent<ScrollViewProps & import(\"react\").RefAttributes<ScrollViewHandle>> & {\n    Context: import(\"react\").Context<Readonly<{\n        horizontal: boolean;\n    }> | null>;\n}"
+      },
+      "ScrollViewInstance": {
+        "since": "0.88.0",
+        "value": false,
+        "type": "export type ScrollViewInstance = ScrollViewHandle;"
+      },
+      "SectionBase": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SectionBase<ItemT, SectionT = DefaultSectionT> {\n    readonly data: readonly ItemT[];\n    readonly key?: string;\n    readonly renderItem?: SectionListRenderItem<ItemT, SectionT>;\n    readonly ItemSeparatorComponent?: SeparatorComponent;\n    readonly keyExtractor?: (item: ItemT, index: number) => string;\n}"
+      },
+      "SectionList": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "SectionList: <ItemT, SectionT = DefaultSectionT>(props: SectionListProps<ItemT, SectionT> & RefAttributes<SectionListHandle>) => ReactElement"
+      },
+      "SectionListData": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type SectionListData<ItemT, SectionT = DefaultSectionT> = SectionBase<ItemT, SectionT> & SectionT;"
+      },
+      "SectionListHandle": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SectionListHandle {\n    readonly props: Readonly<{\n        sections: readonly unknown[];\n    }>;\n    scrollToLocation(params: {\n        sectionIndex: number;\n        itemIndex: number;\n        animated?: boolean;\n        viewOffset?: number;\n        viewPosition?: number;\n    }): void;\n    recordInteraction(): void;\n    getScrollResponder(): ScrollViewHandle | null;\n    getScrollableNode(): number | null;\n    flashScrollIndicators(): void;\n    setNativeProps(props: Readonly<Record<string, unknown>>): void;\n    getNativeScrollRef(): ScrollViewHandle | null;\n}"
+      },
+      "SectionListProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SectionListProps<ItemT, SectionT = DefaultSectionT> extends Omit<FlatListProps<unknown>, \"data\" | \"renderItem\" | \"keyExtractor\" | \"getItemLayout\" | \"ItemSeparatorComponent\" | \"numColumns\" | \"columnWrapperStyle\" | \"onViewableItemsChanged\"> {\n    readonly sections?: readonly SectionListData<ItemT, SectionT>[] | null;\n    readonly renderItem?: SectionListRenderItem<ItemT, SectionT>;\n    readonly renderSectionHeader?: ((info: {\n        section: SectionListData<ItemT, SectionT>;\n    }) => ReactElement | null) | null;\n    readonly renderSectionFooter?: ((info: {\n        section: SectionListData<ItemT, SectionT>;\n    }) => ReactElement | null) | null;\n    readonly ItemSeparatorComponent?: SeparatorComponent;\n    readonly SectionSeparatorComponent?: SeparatorComponent;\n    readonly keyExtractor?: (item: ItemT, index: number) => string;\n    readonly getItemLayout?: (data: readonly SectionListData<ItemT, SectionT>[] | null, index: number) => {\n        length: number;\n        offset: number;\n        index?: number;\n    };\n    readonly onViewableItemsChanged?: ((info: {\n        viewableItems: SectionViewToken<ItemT, SectionT>[];\n        changed: SectionViewToken<ItemT, SectionT>[];\n    }) => void) | null;\n    readonly viewabilityConfigCallbackPairs?: readonly {\n        readonly viewabilityConfig?: FlatListProps<unknown>[\"viewabilityConfig\"];\n        readonly onViewableItemsChanged?: SectionListProps<ItemT, SectionT>[\"onViewableItemsChanged\"];\n    }[] | null;\n    readonly stickySectionHeadersEnabled?: boolean;\n    readonly refreshing?: boolean | null;\n    readonly onRefresh?: (() => void) | null;\n    readonly inverted?: boolean | null;\n}"
+      },
+      "SectionListRenderItem": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type SectionListRenderItem<ItemT, SectionT = DefaultSectionT> = (info: SectionListRenderItemInfo<ItemT, SectionT>) => ReactElement | null;"
+      },
+      "SectionListRenderItemInfo": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SectionListRenderItemInfo<ItemT, SectionT = DefaultSectionT> {\n    readonly item: ItemT;\n    readonly index: number;\n    readonly section: SectionListData<ItemT, SectionT>;\n    readonly separators: FlatListSeparators;\n}"
+      },
+      "SectionViewToken": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SectionViewToken<ItemT, SectionT = DefaultSectionT> {\n    readonly item: ItemT | SectionListData<ItemT, SectionT>;\n    readonly key: string;\n    readonly index: number | null;\n    readonly isViewable: boolean;\n    readonly section: SectionListData<ItemT, SectionT>;\n}"
+      },
+      "Settings": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Settings: Readonly<{\n    get: (_key?: string) => null;\n    set: (_settings?: object) => void;\n    watchKeys: (_keys?: unknown, _callback?: unknown) => number;\n    clearWatch: (_watchId?: number) => void;\n}>"
+      },
+      "Share": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Share: Readonly<{\n    sharedAction: \"sharedAction\";\n    dismissedAction: \"dismissedAction\";\n    share: () => Promise<{\n        action: \"dismissedAction\";\n        activityType?: null;\n    }>;\n}>"
+      },
+      "StatusBar": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "StatusBar: typeof StatusBarComponent & {\n    currentHeight: number | undefined;\n    setHidden: (hidden: boolean, animation?: StatusBarAnimation) => void;\n    setBarStyle: (style: StatusBarStyle, animated?: boolean) => void;\n    setNetworkActivityIndicatorVisible: (visible: boolean) => void;\n    setBackgroundColor: (color: string | number, animated?: boolean) => void;\n    setTranslucent: (translucent: boolean) => void;\n    pushStackEntry(props: StatusBarProps): StatusBarProps;\n    popStackEntry: (entry: StatusBarProps) => void;\n    replaceStackEntry(_entry: StatusBarProps, props: StatusBarProps): StatusBarProps;\n}"
+      },
+      "StatusBarAnimation": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type StatusBarAnimation = \"none\" | \"fade\" | \"slide\";"
+      },
+      "StatusBarProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface StatusBarProps {\n    readonly animated?: boolean;\n    readonly barStyle?: null | StatusBarStyle;\n    readonly hidden?: boolean;\n    readonly networkActivityIndicatorVisible?: boolean;\n    readonly showHideTransition?: null | StatusBarAnimation;\n    readonly backgroundColor?: string | number;\n    readonly translucent?: boolean;\n}"
+      },
+      "StatusBarStyle": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type StatusBarStyle = \"auto\" | \"default\" | \"light-content\" | \"dark-content\";"
+      },
+      "StyleSheet": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "StyleSheet: {\n    setStyleAttributePreprocessor<T>(_property: string, _process: (value: T) => unknown): void;\n    create<T extends Record<string, LayoutStyle>>(styles: T): T;\n    flatten: typeof flattenStyle;\n    compose(first: NativeStyle, second: NativeStyle): NativeStyle;\n    absoluteFill: Readonly<{\n        position: \"absolute\";\n        top: 0;\n        right: 0;\n        bottom: 0;\n        left: 0;\n    }>;\n    absoluteFillObject: Readonly<{\n        position: \"absolute\";\n        top: 0;\n        right: 0;\n        bottom: 0;\n        left: 0;\n    }>;\n    hairlineWidth: number;\n}"
+      },
+      "Switch": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Switch: import(\"react\").ForwardRefExoticComponent<SwitchProps & import(\"react\").RefAttributes<NativeViewHandle>>"
+      },
+      "SwitchChangeEvent": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SwitchChangeEvent {\n    readonly nativeEvent: {\n        readonly target: number | undefined;\n        readonly value: boolean;\n        readonly timestamp: number;\n    };\n}"
+      },
+      "SwitchProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface SwitchProps extends Omit<NativePressableProps, \"style\" | \"children\" | \"onPress\" | \"onLongPress\" | \"delayLongPress\"> {\n    readonly children?: import(\"react\").ReactNode;\n    readonly onTintColor?: Color;\n    readonly tintColor?: Color;\n    readonly thumbTintColor?: Color;\n    readonly removeClippedSubviews?: boolean;\n    readonly value?: boolean | null;\n    readonly onValueChange?: ((value: boolean) => unknown) | null;\n    readonly onChange?: ((event: SwitchChangeEvent) => unknown) | null;\n    readonly trackColor?: {\n        readonly false?: Color;\n        readonly true?: Color;\n    } | null;\n    readonly thumbColor?: Color;\n    readonly ios_backgroundColor?: Color;\n    readonly style?: NativeStyle;\n}"
+      },
+      "Systrace": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Systrace: Readonly<{\n    isEnabled: () => boolean;\n    setEnabled: (enabled: boolean) => void;\n    beginEvent: (profileName?: string | (() => string), args?: unknown) => void;\n    endEvent: (args?: unknown) => void;\n    beginAsyncEvent: (_profileName?: string | (() => string), _args?: unknown) => number;\n    endAsyncEvent: (profileName?: string | (() => string), cookie?: number, args?: unknown) => void;\n    counterEvent: (profileName?: string | (() => string), value?: number) => void;\n}>"
+      },
+      "TVEventControl": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TVEventControl: Readonly<{\n    enableTVMenuKey: typeof noop;\n    disableTVMenuKey: typeof noop;\n    enableTVPanGesture: typeof noop;\n    disableTVPanGesture: typeof noop;\n    enableGestureHandlersCancelTouches: typeof noop;\n    disableGestureHandlersCancelTouches: typeof noop;\n}>"
+      },
+      "TVEventHandler": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "TVEventHandler: Readonly<{\n    addListener(handler: (event: TVEvent) => void): {\n        remove: () => void;\n    };\n}>"
+      },
+      "TVFocusGuideView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TVFocusGuideView: import(\"react\").ForwardRefExoticComponent<TVFocusGuideViewProps & import(\"react\").RefAttributes<TVFocusGuideViewHandle>>"
+      },
+      "TVFocusGuideViewHandle": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVFocusGuideViewHandle extends NativeViewHandle {\n    setDestinations(destinations: readonly Destination[]): void;\n}"
+      },
+      "TVFocusGuideViewProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVFocusGuideViewProps extends Omit<NativeElementProps, \"onLayout\">, NativeRemotePressHandlers, NativeGuideInputHandlers {\n    readonly children?: ReactNode;\n    readonly onLayout?: (event: NativeGuideLayoutEvent) => void;\n    readonly enabled?: boolean;\n    readonly destinations?: readonly Destination[];\n    readonly autoFocus?: boolean;\n    readonly trapFocusUp?: boolean;\n    readonly trapFocusDown?: boolean;\n    readonly trapFocusLeft?: boolean;\n    readonly trapFocusRight?: boolean;\n    readonly safePadding?: \"vertical\" | \"horizontal\" | \"both\" | null;\n}"
+      },
+      "TVFocusPresence": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVFocusPresence {\n    readonly nativeID: string;\n    readonly opacity?: {\n        readonly focused: number;\n        readonly resting: number;\n    };\n    readonly visible?: {\n        readonly focused: boolean;\n        readonly resting: boolean;\n    };\n}"
+      },
+      "TVFocusPresentation": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type TVFocusPresentation = {\n    readonly label?: TVFocusPresentationLabel;\n    readonly presence?: TVFocusPresence | readonly TVFocusPresence[];\n    readonly focusedColor?: undefined;\n    readonly restingColor?: undefined;\n} | {\n    readonly label?: TVFocusPresentationLabel;\n    readonly presence?: TVFocusPresence | readonly TVFocusPresence[];\n    readonly focusedColor: string | number;\n    readonly restingColor: string | number;\n};"
+      },
+      "TVFocusPresentationLabel": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVFocusPresentationLabel {\n    readonly nativeID: string;\n    readonly text: string;\n}"
+      },
+      "TVFocusScrollTarget": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVFocusScrollTarget {\n    readonly horizontal: boolean;\n    readonly start: number;\n    readonly size: number;\n    readonly viewport: number;\n    readonly content: number;\n    readonly offset: number;\n}"
+      },
+      "TVMenuControl": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TVMenuControl: Readonly<{\n    enableTVMenuKey: typeof noop;\n    disableTVMenuKey: typeof noop;\n}>"
+      },
+      "TVTextScrollView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TVTextScrollView: import(\"react\").ForwardRefExoticComponent<TVTextScrollViewProps & import(\"react\").RefAttributes<ScrollViewHandle>>"
+      },
+      "TVTextScrollViewProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface TVTextScrollViewProps extends Omit<ScrollViewProps, \"onFocus\" | \"onBlur\"> {\n    readonly scrollDuration?: number;\n    readonly pageSize?: number;\n    readonly snapToStart?: boolean;\n    readonly snapToEnd?: boolean;\n    readonly hasTVPreferredFocus?: boolean;\n    readonly isTVSelectable?: boolean;\n    readonly removeClippedSubviews?: boolean;\n    readonly maintainVisibleContentPosition?: {\n        readonly minIndexForVisible: number;\n        readonly autoscrollToTopThreshold?: number;\n    };\n    readonly onScrollAnimationEnd?: () => void;\n    readonly onPressIn?: NativePressableProps[\"onPressIn\"];\n    readonly onPressOut?: NativePressableProps[\"onPressOut\"];\n    readonly onFocus?: (event: TVTextScrollFocusEvent<\"focus\">) => void;\n    readonly onBlur?: (event: TVTextScrollFocusEvent<\"blur\">) => void;\n}"
+      },
+      "Text": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "Text: ForwardRefExoticComponent<NativeTextProps & RefAttributes<NativeViewHandle>>"
+      },
+      "TextInput": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "TextInput: import(\"react\").ForwardRefExoticComponent<NativeTextInputProps & import(\"react\").RefAttributes<NativeTextInputHandle>> & {\n    State: Readonly<{\n        currentlyFocusedInput: () => NativeTextInputHandle | null;\n        focusTextInput: (input?: NativeTextInputHandle | null) => void;\n        blurTextInput: (input?: NativeTextInputHandle | null) => void;\n    }>;\n}"
+      },
+      "TextPropTypes": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TextPropTypes: Readonly<Record<string, PropTypeValidator>>"
+      },
+      "ToastAndroid": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ToastAndroid: Readonly<{\n    SHORT: 0;\n    LONG: 1;\n    TOP: 49;\n    BOTTOM: 81;\n    CENTER: 17;\n    show: typeof toast;\n    showWithGravity: typeof toast;\n    showWithGravityAndOffset: typeof toast;\n}>"
+      },
+      "Touchable": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Touchable: Readonly<{\n    readonly Mixin: Readonly<Record<string, never>>;\n    renderDebugView: (_options?: unknown) => null;\n}>"
+      },
+      "TouchableHighlight": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function TouchableHighlight(props: TouchableHighlightProps): import(\"react\").FunctionComponentElement<NativePressableProps & import(\"react\").RefAttributes<NativeViewHandle>>;\nexport declare namespace TouchableHighlight {\n    var displayName: string;\n}"
+      },
+      "TouchableHighlightProps": {
+        "since": "0.3.0-alpha.0",
+        "value": false,
+        "type": "export interface TouchableHighlightProps extends TouchableProps {\n    readonly style?: NativeStyle;\n    readonly children?: ReactElement<{\n        style?: NativeStyle;\n    }>;\n    readonly activeOpacity?: number;\n    readonly underlayColor?: string | number;\n    readonly onShowUnderlay?: () => void;\n    readonly onHideUnderlay?: () => void;\n}"
+      },
+      "TouchableNativeFeedback": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "TouchableNativeFeedback: typeof TouchableNativeFeedbackComponent & {\n    displayName: string;\n    SelectableBackground: (_rippleRadius?: number | null) => {\n        type: string;\n        attribute: string;\n    };\n    SelectableBackgroundBorderless: (_rippleRadius?: number | null) => {\n        type: string;\n        attribute: string;\n    };\n    Ripple: (color: string, borderless: boolean, rippleRadius?: number | null) => {\n        type: string;\n        color: string;\n        borderless: boolean;\n        rippleRadius: number | null | undefined;\n    };\n    canUseNativeForeground: () => boolean;\n}"
+      },
+      "TouchableOpacity": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function TouchableOpacity(props: TouchableOpacityProps): import(\"react\").FunctionComponentElement<NativePressableProps & import(\"react\").RefAttributes<NativeViewHandle>>;\nexport declare namespace TouchableOpacity {\n    var displayName: string;\n}"
+      },
+      "TouchableOpacityProps": {
+        "since": "0.3.0-alpha.0",
+        "value": false,
+        "type": "export interface TouchableOpacityProps extends TouchableProps {\n    readonly style?: NativeStyle;\n    readonly children?: ReactNode;\n    readonly activeOpacity?: number;\n}"
+      },
+      "TouchableWithoutFeedback": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function TouchableWithoutFeedback(props: TouchableWithoutFeedbackProps): import(\"react\").FunctionComponentElement<NativePressableProps & import(\"react\").RefAttributes<NativeViewHandle>>;\nexport declare namespace TouchableWithoutFeedback {\n    var displayName: string;\n}"
+      },
+      "TouchableWithoutFeedbackProps": {
+        "since": "0.3.0-alpha.0",
+        "value": false,
+        "type": "export interface TouchableWithoutFeedbackProps extends Omit<TouchableProps, \"ref\" | \"className\"> {\n    readonly children?: ReactElement;\n}"
+      },
+      "TurboModuleRegistry": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "TurboModuleRegistry: Readonly<{\n    get(name: string): object | null;\n    getEnforcing(name: string): object;\n}>"
+      },
+      "UIManager": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "UIManager: Readonly<{\n    getConstants: () => {};\n    getConstantsForViewManager: (_name: string) => undefined;\n    hasViewManagerConfig: (_name: string) => false;\n    lazilyLoadView: (_name: string) => null;\n    getDefaultEventTypes: () => string[];\n    focus: (tag: number) => void | undefined;\n    blur: (_tag: number) => void;\n    setChildren: (..._args: unknown[]) => never;\n    manageChildren: (..._args: unknown[]) => never;\n    createView: (..._args: unknown[]) => never;\n    updateView: (tag: number, _name: string, props: Readonly<Record<string, unknown>>) => void | undefined;\n    findSubviewIn(_tag: number, _point: number[], _callback: (...values: number[]) => void): never;\n    setJSResponder: (_tag: number, _blockNativeResponder: boolean) => void;\n    clearJSResponder: typeof noTouchResponder;\n    configureNextLayoutAnimation: (_config?: import(\"./layoutAnimation\").LayoutAnimationConfig, onAnimationDidEnd?: () => void, _onAnimationDidFail?: () => void) => void;\n    setLayoutAnimationEnabledExperimental(_enabled: boolean): void;\n    measure: (tag: number, callback: Parameters<NativeViewHandle[\"measure\"]>[0]) => void | undefined;\n    measureInWindow: (tag: number, callback: Parameters<NativeViewHandle[\"measureInWindow\"]>[0]) => void | undefined;\n    measureLayout(tag: number, ancestor: number, failure: (reason: Error) => void, success: Parameters<NativeViewHandle[\"measureLayout\"]>[1]): void;\n    measureLayoutRelativeToParent(tag: number, failure: (reason: Error) => void, success: Parameters<NativeViewHandle[\"measureLayout\"]>[1]): void;\n    viewIsDescendantOf: (tag: number, ancestor: number, callback: (result: boolean[]) => void) => void;\n    sendAccessibilityEvent(tag: number, type: number): void;\n    getViewManagerConfig: (_name: string) => null;\n    dispatchViewManagerCommand(): void;\n}>"
+      },
+      "UTFSequence": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "UTFSequence: Readonly<{\n    BOM: \"﻿\";\n    BULLET: \"•\";\n    BULLET_SP: \" • \";\n    MDASH: \"—\";\n    MDASH_SP: \" — \";\n    MIDDOT: \"·\";\n    MIDDOT_KATAKANA: \"・\";\n    MIDDOT_SP: \" · \";\n    NBSP: \" \";\n    NDASH: \"–\";\n    NDASH_SP: \" – \";\n    NEWLINE: \"\\n\";\n    PIZZA: \"🍕\";\n    TRIANGLE_LEFT: \"◀\";\n    TRIANGLE_RIGHT: \"▶\";\n}>"
+      },
+      "Vibration": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "Vibration: Readonly<{\n    vibrate(_pattern?: number | number[], _repeat?: boolean): void;\n    cancel: typeof noop;\n}>"
+      },
+      "View": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "View: ForwardRefExoticComponent<ViewProps & RefAttributes<NativeViewHandle>>"
+      },
+      "ViewPropTypes": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "ViewPropTypes: Readonly<Record<string, PropTypeValidator>>"
+      },
+      "ViewToken": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ViewToken<T = unknown> {\n    readonly item: T;\n    readonly key: string;\n    readonly index: number;\n    readonly isViewable: boolean;\n}"
+      },
+      "ViewabilityConfig": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ViewabilityConfig {\n    readonly minimumViewTime?: number;\n    readonly viewAreaCoveragePercentThreshold?: number;\n    readonly itemVisiblePercentThreshold?: number;\n    readonly waitForInteraction?: boolean;\n}"
+      },
+      "ViewabilityInfo": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface ViewabilityInfo<T> {\n    readonly viewableItems: ViewToken<T>[];\n    readonly changed: ViewToken<T>[];\n}"
+      },
+      "VirtualViewMode": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "VirtualViewMode: Readonly<{\n    Visible: 0;\n    Prerender: 1;\n    Hidden: 2;\n    cast(value: unknown): ModeValue | undefined;\n    getName(value: ModeValue): ModeName | undefined;\n    isValid(value: unknown): value is ModeValue;\n    members(): IterableIterator<ModeValue>;\n}>"
+      },
+      "VirtualizedList": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "VirtualizedList: (<T = unknown, D = unknown>(props: VirtualizedListProps<T, D> & RefAttributes<VirtualizedListHandle>) => ReactElement) & {\n    contextType: import(\"react\").Context<null>;\n    getDerivedStateFromProps(_props: unknown, _previous: unknown): never;\n}"
+      },
+      "VirtualizedListHandle": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export type VirtualizedListHandle = FlatListHandle;"
+      },
+      "VirtualizedListProps": {
+        "since": "0.86.0-rc.5",
+        "value": false,
+        "type": "export interface VirtualizedListProps<T, D = unknown> extends Omit<FlatListProps<T>, \"data\" | \"getItemLayout\" | \"numColumns\" | \"columnWrapperStyle\"> {\n    readonly data?: D;\n    readonly getItem: (data: D, index: number) => T;\n    readonly getItemCount: (data: D) => number;\n    readonly getItemLayout?: (data: D | null | undefined, index: number) => {\n        length: number;\n        offset: number;\n        index?: number;\n    };\n    readonly inverted?: boolean | null;\n}"
+      },
+      "VirtualizedSectionList": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "SectionList: <ItemT, SectionT = DefaultSectionT>(props: SectionListProps<ItemT, SectionT> & RefAttributes<SectionListHandle>) => ReactElement"
+      },
+      "codegenNativeCommands": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function codegenNativeCommands<T extends object>(options?: {\n    readonly supportedCommands?: readonly string[];\n}): {\n    readonly [K in keyof T]: (...args: unknown[]) => void;\n};"
+      },
+      "codegenNativeComponent": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function codegenNativeComponent<Props extends object = ComponentPropsWithoutRef<ReturnType<typeof unknownNativeComponent>>>(name?: string, options?: object): ForwardRefExoticComponent<PropsWithoutRef<Props> & RefAttributes<NativeViewHandle>>;"
+      },
+      "experimental_LayoutConformance": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function experimental_LayoutConformance(props: LayoutConformanceProps): ReactNode;"
+      },
+      "findNodeHandle": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function findNodeHandle(instance: unknown): number | null;"
+      },
+      "processColor": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function processColor(color?: number | string | null): number | null | undefined;"
+      },
+      "registerCallableModule": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function registerCallableModule(name?: string, _module?: unknown): void;"
+      },
+      "requireNativeComponent": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function requireNativeComponent(name: string): import(\"react\").ForwardRefExoticComponent<{\n    readonly children?: import(\"react\").ReactNode;\n    readonly style?: unknown;\n} & import(\"react\").RefAttributes<NativeViewHandle>>;"
+      },
+      "unstable_DEFAULT_INITIAL_NUM_TO_RENDER": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_DEFAULT_INITIAL_NUM_TO_RENDER = 7"
+      },
+      "unstable_NativeText": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_NativeText: import(\"react\").ForwardRefExoticComponent<import(\"./primitives\").NativeTextProps & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>"
+      },
+      "unstable_NativeView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_NativeView: import(\"react\").ForwardRefExoticComponent<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>"
+      },
+      "unstable_TextAncestorContext": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_TextAncestorContext: import(\"react\").Context<boolean>"
+      },
+      "unstable_VirtualArray": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare class unstable_VirtualArray {\n    #private;\n    constructor(input?: ArrayLike<unknown>);\n    at(index: number): unknown;\n    get size(): number;\n}"
+      },
+      "unstable_VirtualColumn": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_VirtualColumn: (props: {\n    readonly children?: ReactNode;\n    readonly style?: object;\n}) => import(\"react\").FunctionComponentElement<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>"
+      },
+      "unstable_VirtualColumnGenerator": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_VirtualColumnGenerator: Readonly<{\n    initial: Readonly<{\n        itemCount: 0;\n    }>;\n    next: Failing;\n}>"
+      },
+      "unstable_VirtualRow": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_VirtualRow: (props: {\n    readonly children?: ReactNode;\n    readonly style?: object;\n}) => import(\"react\").FunctionComponentElement<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>"
+      },
+      "unstable_VirtualView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_VirtualView: (props: {\n    readonly children?: ReactNode;\n    readonly style?: object;\n}) => import(\"react\").FunctionComponentElement<NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n} & import(\"react\").RefAttributes<import(\"./nativeViewHandle\").NativeViewHandle>>"
+      },
+      "unstable_batchedUpdates": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function unstable_batchedUpdates<T>(fn: (bookkeeping: T) => void, bookkeeping: T): void;"
+      },
+      "unstable_createVirtualCollectionView": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_createVirtualCollectionView: Failing"
+      },
+      "unstable_getScrollParent": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "unstable_getScrollParent: (_node?: unknown) => null"
+      },
+      "useAnimatedColor": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function useAnimatedColor(initialValue?: ColorInput, config?: {\n    useNativeDriver?: boolean;\n}): Color;"
+      },
+      "useAnimatedValue": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function useAnimatedValue(initialValue: number, config?: {\n    useNativeDriver?: boolean;\n}): Value;"
+      },
+      "useAnimatedValueXY": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function useAnimatedValueXY(initialValue: {\n    x: number;\n    y: number;\n}, config?: {\n    useNativeDriver?: boolean;\n}): ValueXY;"
+      },
+      "useColorScheme": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function useColorScheme(): ColorSchemeName;"
+      },
+      "usePressability": {
+        "since": "0.86.0-rc.5",
+        "value": true,
+        "type": "export declare function usePressability(config?: PressabilityConfig | null): PressabilityEventHandlers;"
+      },
+      "useTVEventHandler": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function useTVEventHandler(handler: (event: TVEvent) => void): void;"
+      },
+      "useWindowDimensions": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare function useWindowDimensions(): ScaledSize;"
+      }
+    },
+    "react-native-roku/scene": {
+      "RokuHostError": {
+        "since": "0.2.0-preview.1",
+        "value": true,
+        "type": "export declare class RokuHostError extends Error {\n    readonly code: string;\n    constructor(code: string, message: string);\n}"
+      },
+      "SceneFieldListener": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export type SceneFieldListener = (value: unknown) => void;"
+      },
+      "SceneFields": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export type SceneFields = Readonly<Record<string, SceneValue>>;"
+      },
+      "SceneGraphPort": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface SceneGraphPort {\n    readonly root: SceneNodeRef;\n    startSpinner?(node: SceneNodeRef, id: string, durationSeconds: number, center: readonly [\n        number,\n        number\n    ]): () => void;\n    create(type: string): SceneNodeRef;\n    createBitmapLabel?(): SceneNodeRef;\n    set(node: SceneNodeRef, field: string, value: SceneValue): void;\n    requestMaskRepaint?(isVisible: () => boolean): void;\n    setPausedAudioSeek?(node: SceneNodeRef, seconds: number): void;\n    insert(parent: SceneNodeRef, child: SceneNodeRef, before?: SceneNodeRef): void;\n    remove(parent: SceneNodeRef, child: SceneNodeRef): void;\n    subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void;\n    batch(work: () => void): void;\n    sampleFocus?(nodes: readonly SceneNodeRef[], receive: (node: SceneNodeRef) => void): void;\n    publishFocusTable?(table: string): void;\n}"
+      },
+      "SceneNodeRef": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export interface SceneNodeRef {\n    readonly id: number;\n    readonly type: string;\n}"
+      },
+      "SceneValue": {
+        "since": "0.2.0-preview.1",
+        "value": false,
+        "type": "export type SceneValue = null | boolean | number | string | SceneNodeRef | readonly unknown[] | Readonly<Record<string, unknown>>;"
+      }
+    }
+  }
+}

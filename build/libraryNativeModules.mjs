@@ -558,6 +558,7 @@ export function libraryNativeModules(root, additionalDependencies = []) {
           label,
           files,
           plainFiles.has(name) ? undefined : packages,
+          manifest.peerDependencies?.["react-native-roku"],
         ),
       );
   }

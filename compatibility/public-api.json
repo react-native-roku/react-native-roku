@@ -63,6 +63,12 @@
       "contract": "docs/compatibility.md",
       "summary": "RecordingSceneGraph for application tests without a device."
     },
+    "./testing/binding": {
+      "stability": "stable",
+      "audience": "testing",
+      "contract": "docs/add-roku-support.md",
+      "summary": "Load a library's native factories in Node."
+    },
     "./testing/node": {
       "stability": "stable",
       "audience": "testing",

@@ -59,6 +59,7 @@ test("the stable set changes only by an explicit review", () => {
     "./sdk-host",
     "./system",
     "./testing",
+    "./testing/binding",
     "./testing/node",
     "./tsconfig",
   ]);

@@ -80,6 +80,7 @@ if (group === "tests") {
     "typecheck",
     "test",
     "check:package",
+    "bindings:check",
     "check:compatibility",
     "check:rn-surface",
     "check:compat-readme",

@@ -182,6 +182,7 @@ your project does not declare its own `typescript`.
 - `./react-native` The supported React Native subset that applications import as react-native. tvFocusPresentation.presence and tvFocusScrollPlan are experimental.
 - `./scene` SceneGraph port types for custom hosts; the common ones are also exported from the package entry.
 - `./testing` RecordingSceneGraph for application tests without a device.
+- `./testing/binding` Load a library's native factories in Node.
 - `./testing/node` Node text, HTTP and image-source adapters for tests.
 - `./preview` CanvasSceneGraph for browser and Node previews.
 - `./system` NativeSystemState, the store of system facts that hosts publish.

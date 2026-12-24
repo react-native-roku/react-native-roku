@@ -45,6 +45,7 @@
       "types": "./dist/types/testing/RecordingSceneGraph.d.ts",
       "default": "./src/testing/RecordingSceneGraph.ts"
     },
+    "./testing/binding": "./build/testing/binding.mjs",
     "./testing/node": "./build/testing/node.mjs",
     "./preview": {
       "types": "./dist/types/testing/CanvasSceneGraph.d.ts",
@@ -193,6 +194,8 @@
     "perf:memory": "node benchmarks/memory/gate.mjs",
     "check:fast": "node scripts/checked-commands.mjs fast",
     "library:health": "node scripts/library-health.mjs",
+    "bindings:check": "node scripts/bindingAPI.mjs --check",
+    "bindings:record": "node scripts/bindingAPI.mjs --record",
     "check:compatibility": "node scripts/check-compatibility.mjs",
     "check:rn-surface": "node scripts/check-rn-surface.mjs",
     "compat:surface": "node scripts/generate-rn-surface.mjs",
@@ -316,6 +319,7 @@
     "tsconfig.consumer.json",
     "docs/getting-started.md",
     "docs/porting-a-library.md",
+    "docs/add-roku-support.md",
     "docs/library-support.md",
     "CONTRIBUTING.md",
     "bin",
