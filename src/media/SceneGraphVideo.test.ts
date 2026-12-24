@@ -608,3 +608,33 @@ it("sets only the named caption and adaptive bitrate fields for one content gene
     root.unmount();
   }
 });
+
+it("sets only native license fields and never carries them into clear content", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const source = { format: "dash" as const, uri: "https://fixture.invalid/start.mpd" };
+  const licenseServerURL = "https://fixture.invalid/license?id=7";
+  try {
+    for (const keySystem of ["widevine", "playready"] as const) {
+      const drmParams = {
+        keySystem,
+        licenseServerURL,
+        headers: { Authorization: "extra" },
+        licenseRenewURL: "private",
+      };
+      root.render(createElement(SceneGraphVideo, { source: { ...source, drmParams } }));
+      await root.whenCommitted();
+      const node = [...scene.nodes.values()].find((n) => n.type === "contentNode")!;
+      expect(node.fields.drmParams).toEqual({ keySystem, licenseServerURL });
+      expect(node.fields.httpHeaders).toEqual([]);
+      expect(JSON.stringify(node.fields)).not.toMatch(/extra|private/);
+    }
+    root.render(createElement(SceneGraphVideo, { source }));
+    await root.whenCommitted();
+    const nodes = [...scene.nodes.values()].filter((n) => n.type === "contentNode");
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]!.fields).not.toHaveProperty("drmParams");
+  } finally {
+    root.unmount();
+  }
+});

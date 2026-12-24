@@ -38,3 +38,24 @@ it("accepts file and remote subtitle addresses without including rejected input 
     expect(error?.message).not.toContain("private");
   }
 });
+
+it("accepts only native key systems and HTTP(S) license endpoints", () => {
+  for (const invalid of [
+    null,
+    {},
+    { keySystem: "fairplay", licenseServerURL: "https://fixture.invalid" },
+    ...[
+      "",
+      "pkg:/key",
+      "file:///key",
+      "https://",
+      "https://a\0b/key",
+      "/relative",
+      "https://x\nprivate",
+    ].map((licenseServerURL) => ({ keySystem: "widevine", licenseServerURL })),
+  ]) {
+    const problem = videoContentError({ ...base, drmParams: invalid as never });
+    expect(problem?.code).toBe("C30_VIDEO_DRM");
+    expect(problem?.message).not.toMatch(/key\/|private|fixture/);
+  }
+});

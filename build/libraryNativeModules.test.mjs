@@ -1626,6 +1626,7 @@ test("a new field raises the peer only for bindings using the field, including s
   );
   assert.equal(libraryNativeModules(root).components.length, 1);
   for (const [key, source] of [
+    ["drmParams", 'export const src = {drmParams: {keySystem:"widevine"}}'],
     ["maxBandwidth", "export const src = {maxBandwidth: 512}"],
     ["minBandwidth", "const minBandwidth = 1; export const src = {minBandwidth}"],
     ["subtitleTracks", 'export const src = {["subtitleTracks"]: []}'],

@@ -139,7 +139,7 @@ and fields they use.
 
 ## Binding imports
 
-[Binding API 1.3.0](../build/bindingAPI.json) lists names, type signatures
+[Binding API 1.4.0](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
 compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/compatibility/binding-releases.json).

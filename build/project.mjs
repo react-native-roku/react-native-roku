@@ -174,6 +174,7 @@ export const rokuConfigKeys = Object.freeze([
   "perfTrace",
   "strictFallbackCodes",
   "instantResume",
+  "widevine",
   "inputLaunch",
   "storageNamespace",
   "mountOptions",
@@ -321,6 +322,7 @@ function rokuManifestEntries(config) {
     // Off unless asked for: Home during the first seconds of a launch suspends a channel
     // that has not finished loading, and Roku OS 16 then never finishes resuming it.
     ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),
+    ...(config.widevine ? { requires_widevine_drm: 1, requires_widevine_version: "1.0" } : {}),
     splash_color: `0x${config.background.slice(1)}FF`,
     splash_min_time: 0,
     ...Object.fromEntries(config.channelArtwork.map(({ key, file }) => [key, `pkg:/${file}`])),
@@ -412,6 +414,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "reactCompiler" must be a boolean (true or false); got ${show(value.reactCompiler)}.`,
     );
+  if (value.widevine !== undefined && typeof value.widevine !== "boolean")
+    throw new RokuUserError(`${path}: "widevine" must be a boolean (true or false).`);
   if (value.instantResume !== undefined && typeof value.instantResume !== "boolean")
     throw new RokuUserError(
       `${path}: "instantResume" must be a boolean (true or false); got ${show(value.instantResume)}.`,

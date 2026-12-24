@@ -713,6 +713,21 @@ test("both build paths write the same manifest entries, including the configured
   assert.equal((await generatedManifest()).ui_resolutions, "fhd");
   writeConfig({ ...config, nativeUiResolution: "yes" });
   await assert.rejects(generatedManifest(), /"nativeUiResolution" must be a boolean/);
+  writeConfig({ ...config, widevine: true });
+  const protectedChannel = {
+    ...expected,
+    requires_widevine_drm: 1,
+    requires_widevine_version: "1.0",
+  };
+  assert.deepEqual(await generatedManifest(), protectedChannel);
+  assert.deepEqual(
+    createRokuSdkConfiguration(root, preBuild).app.manifestEntries,
+    protectedChannel,
+  );
+  writeConfig({ ...config, widevine: false });
+  assert.deepEqual(await generatedManifest(), expected);
+  writeConfig({ ...config, widevine: "yes" });
+  await assert.rejects(generatedManifest(), /"widevine" must be a boolean/);
   writeConfig({ ...config, instantResume: true });
   assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });
   writeConfig({ ...config, instantResume: "yes" });

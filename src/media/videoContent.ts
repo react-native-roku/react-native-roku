@@ -9,6 +9,12 @@ export interface SceneSubtitleTrack {
   readonly TrackName: string;
 }
 
+/** The native license agent handles both the challenge and the response. */
+export interface SceneDrmParams {
+  readonly keySystem: "widevine" | "playready";
+  readonly licenseServerURL: string;
+}
+
 export function videoAddress(value: unknown): value is string {
   return (
     typeof value === "string" && /^(?:https?:\/\/[^/?#\s\0]+|pkg:\/[^/\s\0])[^\s\0]*$/i.test(value)
@@ -17,6 +23,19 @@ export function videoAddress(value: unknown): value is string {
 
 export function videoContentError(source: SceneVideoSource): RokuHostError | undefined {
   const { subtitleTracks, minBandwidth, maxBandwidth } = source;
+  const drm = source.drmParams;
+  if (
+    drm !== undefined &&
+    (!drm ||
+      (drm.keySystem !== "widevine" && drm.keySystem !== "playready") ||
+      !videoAddress(drm.licenseServerURL) ||
+      !/^https?:\/\//i.test(drm.licenseServerURL))
+  ) {
+    return new RokuHostError(
+      "C30_VIDEO_DRM",
+      "Expected a supported key system and an HTTP(S) license server",
+    );
+  }
   const invalidBandwidth = (value: number | undefined) =>
     value !== undefined && (!Number.isInteger(value) || value < 1 || value > 2147483647);
   if (
@@ -50,6 +69,14 @@ export function videoContentError(source: SceneVideoSource): RokuHostError | und
 export function videoContentFields(source: SceneVideoSource) {
   const { subtitleTracks, minBandwidth, maxBandwidth } = source;
   return {
+    ...(source.drmParams
+      ? {
+          drmParams: {
+            keySystem: source.drmParams.keySystem,
+            licenseServerURL: source.drmParams.licenseServerURL,
+          },
+        }
+      : {}),
     ...(subtitleTracks?.length
       ? {
           subtitleTracks: subtitleTracks.map(({ Language, Description, TrackName }) => ({

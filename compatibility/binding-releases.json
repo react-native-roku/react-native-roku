@@ -22,5 +22,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Expose a scoped video observer, validated prebuffer status, source checks, native track IDs and shared observation helpers.",
     "sha256": "3f04ea71bf43bd370f5fb3d3987a6ebe4340a6b279d2f6fd301934227f98b8f1"
+  },
+  {
+    "version": "1.4.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Accept a typed drmParams field for native video license acquisition.",
+    "sha256": "8cfa5f8a8756924e58565684b37e72c3f1e7a003af2a5f5a418a4dd0e560e67f"
   }
 ]

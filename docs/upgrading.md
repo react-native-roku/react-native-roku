@@ -1,5 +1,22 @@
 # Upgrading react-native-roku
 
+## Moving video integrations from the preview
+
+Keep the original library component and ref. The preview companion's
+`/video` entry and extension props are removed. For native fields, wrap a
+single view with [`SceneVideoObserver`](compatibility.md#observing-a-video-view)
+from `react-native-roku/primitives`. Move `hasActiveSource()` and
+`getDownloadedTimeRanges()` to its ref. Use its `onObservation`, `onLoad`
+and `onBufferingProgress` callbacks alongside the library's standard progress
+event. The load now contains a native snapshot and optional requested
+`startPosition` in seconds. Read bounded error fields on `snapshot.error`.
+Track imperative replacements in the app when rendering a custom loader.
+
+Require a renderer peer covering all [binding names and fields](library-support.md#binding-imports)
+you use. Explicit binding level 1 requires at least 0.88.4-rc.1. New video
+fields require a newer release. A package omitting the level retains the
+compatibility floor of its actual imports.
+
 ## Migrating to the platform-only candidate
 
 Version 0.88.4 removes the library adapters bundled in 0.88.3. This is a

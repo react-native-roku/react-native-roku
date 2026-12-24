@@ -1233,6 +1233,24 @@ These are [content metadata](https://developer.roku.com/dev/docs/content-metadat
 for adaptive sources. A field write cannot confirm the selected variant.
 Changing these source fields replaces the mounted content.
 
+## Native video protection
+
+`SceneVideoSource.drmParams` accepts a `keySystem` of `widevine` or
+`playready` and an HTTP(S) `licenseServerURL`. Prefer HTTPS. Roku handles
+the license request. These options do not configure custom license headers
+or return a challenge to JavaScript. Keep credentials out of logs. Media
+headers are separate. Removing the field on replacement starts clear content
+without retaining the prior configuration.
+
+For Widevine, set `"widevine": true` in `roku.config.json` and rebuild the
+channel. This adds `requires_widevine_drm=1` and `requires_widevine_version=1.0`
+to both SDK and CLI manifests. The default is off. Roku deprecates PlayReady
+and restricts it to UK Streaming Store apps. A successful field write cannot
+establish entitlement, decryption or playback. Review Roku's
+[content metadata](https://developer.roku.com/dev/docs/content-metadata),
+[manifest requirements](https://developer.roku.com/dev/docs/playing-videos)
+and [content protection rules](https://developer.roku.com/dev/docs/content-protection).
+
 ## Observing a video view
 
 Use the binding level 1 entry `react-native-roku/primitives`. A

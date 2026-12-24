@@ -34,7 +34,7 @@ export {
   type SceneBufferingStatus,
 } from "../media/videoReports";
 export { resolveVideoFormat } from "../media/videoFormat";
-export type { SceneSubtitleTrack } from "../media/videoContent";
+export type { SceneDrmParams, SceneSubtitleTrack } from "../media/videoContent";
 export {
   SceneGraphVideo,
   videoSourceError,

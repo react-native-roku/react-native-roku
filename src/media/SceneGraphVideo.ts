@@ -4,6 +4,7 @@ import {
   videoAddress,
   videoContentError,
   videoContentFields,
+  type SceneDrmParams,
   type SceneSubtitleTrack,
 } from "./videoContent";
 import { notifyMediaObserver } from "./mediaObserver";
@@ -34,6 +35,7 @@ export interface SceneVideoSource {
   readonly format: "hls" | "dash" | "mp4" | "mkv" | "ism";
   readonly headers?: Readonly<Record<string, string>>;
   readonly startPosition?: number;
+  readonly drmParams?: SceneDrmParams;
   readonly subtitleTracks?: readonly SceneSubtitleTrack[];
   /** Variant selection bounds in kilobits per second. */
   readonly minBandwidth?: number;

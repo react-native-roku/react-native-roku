@@ -84,6 +84,8 @@ export interface RokuProjectConfig {
    * leaves a resumed channel that never finishes starting.
    */
   instantResume?: boolean;
+  /** Declare Widevine support in the channel manifest. Defaults to false. */
+  widevine?: boolean;
   /** Receive links in a running channel. Defaults to true for file-based route entry points. */
   inputLaunch?: boolean;
   storageNamespace?: string;

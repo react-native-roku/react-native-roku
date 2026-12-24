@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Observe one descendant video through `SceneVideoObserver` in the stable
+  primitives entry. See [migration](docs/upgrading.md#moving-video-integrations-from-the-preview)
+  for the removed companion wrapper.
+- Add sidecar captions, bandwidth limits, native DRM parameters, optional
+  Widevine manifest entries and prebuffer status. See [video fields](docs/compatibility.md#video-content-fields)
+  for units and limitations.
+- Check referenced types and new member introductions in the binding report.
+  Explicit binding levels also set a lower bound on declared peers.
+
 ## [0.88.4-rc.1] - 2026-12-24
 
 **Beta exception in 0.88.4.** This patch removes the adapters bundled in
