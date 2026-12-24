@@ -275,7 +275,7 @@ export function createNativeRoot(
       const ref = placement?.handle.nativeRef;
       const opacity = change.opacity;
       if (ref && opacity !== undefined) scene.batch(() => scene.set(ref, "opacity", opacity));
-      if (ref && (opacity !== undefined || change.presentation || change.dimensions))
+      if (ref && (opacity !== undefined || change.presentation || change.geometry))
         root.refreshNative();
     },
     videoCommand(id, fields) {

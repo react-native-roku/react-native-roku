@@ -357,7 +357,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       if (change.opacityOnly && change.opacity !== undefined && !scene.underCover(node)) {
         setStyle(node);
         port.batch(() => write(node, "opacity", change.opacity!));
-      } else if (change.dimensions || change.presentation || change.opacity !== undefined) {
+      } else if (change.geometry || change.presentation || change.opacity !== undefined) {
         scene.mark(node, FIELDS | STYLE);
         if (node.flags && !scene.commitPending && !scene.issuing) root.refreshNative();
       }
