@@ -1,3 +1,4 @@
+import { registerHostViews } from "../react-native/nativeViewHandle";
 import { createContext, version, type ReactNode } from "react";
 import Reconciler from "react-reconciler";
 import {
@@ -9,7 +10,7 @@ import {
 import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
 import { reconcilerError, reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
-import { type Element, type TextChild, FIELDS, STYLE } from "./node";
+import { type Element, type TextChild, FIELDS, STYLE, nodeForHandle } from "./node";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectScene } from "./scene";
 import type { NativeReconcilerRoot } from "./engine.types";
@@ -196,6 +197,7 @@ const config: HostConfig = {
   supportsHydration: false,
 };
 const reconciler = Reconciler(config);
+registerHostViews(reconciler, nodeForHandle);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
   whenCommitted(nativeOnly: true): Promise<void>;
 } {

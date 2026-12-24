@@ -1,3 +1,4 @@
+import { registerHostViews } from "../react-native/nativeViewHandle";
 declare const __RNR_PERF_TRACE__: boolean;
 import { performanceTrace, traceFocus } from "../scene/performanceTrace";
 import { createContext, version as reactVersion, type ReactNode } from "react";
@@ -1195,6 +1196,7 @@ const configuration: HostConfig = {
 };
 
 const reconciler = Reconciler(configuration);
+registerHostViews(reconciler, elementsByHandle);
 if (typeof __DEV__ !== "undefined" && __DEV__) {
   reconciler.injectIntoDevTools();
 }
