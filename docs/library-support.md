@@ -154,10 +154,10 @@ export when adding an optional field. The report records newer fields separately
 
 A declared peer must cover each newer field the binding uses. The build checks
 static member spellings in the binding and its relative helpers against the
-imported exports, including JSX, object literals and string-literal keys. It
-can flag a same-named member on another object in that graph. Keep renderer
-options explicit. Computed names and data supplied from outside the binding
-need manual review.
+imported exports, including JSX, object literals, literal keys and file-local
+`const` aliases for string keys. A same-named member on another object or a
+shadowed constant may also match. Keep renderer options explicit. Dynamic keys
+and data supplied from outside the binding need manual review.
 
 Use React, React Native and these stable renderer entries in a binding.
 The build warns about other renderer imports in declared files and local

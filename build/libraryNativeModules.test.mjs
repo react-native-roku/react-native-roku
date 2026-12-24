@@ -1620,7 +1620,7 @@ test("a new field raises the peer only for bindings using the field, including s
       "node_modules/fixture/view.tsx":
         'import {SceneGraphVideo as Movie} from "react-native-roku/primitives"; import {src} from "./source"; export default () => <Movie source={{...src}}/>;',
       "node_modules/fixture/source.ts":
-        'export const src = {uri: "pkg:/maxBandwidth.mp4",format:"mp4"}; // subtitleTracks',
+        'const title = "drmParams"; export const src = {uri: "pkg:/maxBandwidth.mp4",format:"mp4",title}; // subtitleTracks',
     },
     { fixture: "*" },
   );
@@ -1631,6 +1631,9 @@ test("a new field raises the peer only for bindings using the field, including s
     ["minBandwidth", "const minBandwidth = 1; export const src = {minBandwidth}"],
     ["subtitleTracks", 'export const src = {["subtitleTracks"]: []}'],
     ["maxBandwidth", 'const src={}; src["maxBandwidth"] = 1; export {src}'],
+    ["maxBandwidth", 'const src={}; src[("maxBandwidth" as const)] = 1; export {src}'],
+    ["drmParams", 'const key="drmParams" as const, alias=key; export const src = {[alias]:value}'],
+    ["minBandwidth", 'const key="minBandwidth"; export const src={}; src[key] = 1;'],
     ["minBandwidth", "const src={}; src.minBandwidth = 1; export {src}"],
     ["subtitleTracks", "const {subtitleTracks: tracks} = options; export const src = {}"],
   ]) {

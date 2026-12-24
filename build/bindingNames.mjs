@@ -53,9 +53,31 @@ export function rendererImports(path, text) {
 export function bindingMembers(path, text) {
   const names = new Set();
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  // Only follow constants actually used as keys. A label or URL containing
+  // the name of a newer field does not use it. Never evaluate user code.
+  const keys = new Set();
+  const initializers = new Map();
+  function computed(node) {
+    while (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    )
+      node = node.expression;
+    if (ts.isStringLiteralLike(node)) names.add(node.text);
+    else if (ts.isIdentifier(node)) keys.add(node.text);
+  }
   function visit(node) {
-    if (ts.isElementAccessExpression(node)) {
-      if (ts.isStringLiteralLike(node.argumentExpression)) names.add(node.argumentExpression.text);
+    if (ts.isVariableDeclarationList(node) && node.flags & ts.NodeFlags.Const) {
+      for (const { name, initializer } of node.declarations) {
+        if (!ts.isIdentifier(name) || !initializer) continue;
+        if (!initializers.has(name.text)) initializers.set(name.text, []);
+        initializers.get(name.text).push(initializer);
+      }
+    } else if (ts.isElementAccessExpression(node)) {
+      computed(node.argumentExpression);
     } else if (ts.isIndexedAccessTypeNode(node)) {
       if (ts.isLiteralTypeNode(node.indexType) && ts.isStringLiteralLike(node.indexType.literal))
         names.add(node.indexType.literal.text);
@@ -72,12 +94,13 @@ export function bindingMembers(path, text) {
       ts.isPropertyDeclaration(node)
     ) {
       const name = node.propertyName ?? node.name;
-      const key = ts.isComputedPropertyName(name) ? name.expression : name;
-      if (ts.isStringLiteralLike(key) || (key === name && ts.isIdentifier(key)))
-        names.add(key.text);
+      if (ts.isComputedPropertyName(name)) computed(name.expression);
+      else if (ts.isStringLiteralLike(name) || ts.isIdentifier(name)) names.add(name.text);
     }
     ts.forEachChild(node, visit);
   }
   visit(source);
+  // Iterating a Set also visits newly discovered aliases, once per name.
+  for (const key of keys) for (const value of initializers.get(key) ?? []) computed(value);
   return names;
 }
