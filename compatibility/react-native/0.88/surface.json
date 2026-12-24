@@ -52,6 +52,10 @@
         "sha256": "9669433c50ef8764203f165f72f48956311e685590b56e946ce53fcba516ebed"
       },
       "react-native/Libraries/NewAppScreen": null,
+      "react-native/Libraries/Pressability/PressabilityDebug": {
+        "file": "Libraries/Pressability/PressabilityDebug.js",
+        "sha256": "0aceb83613bf560070831417d6b35a788c94872016a7ab20746899223e5dd81e"
+      },
       "react-native/Libraries/Promise": {
         "file": "Libraries/Promise.js",
         "sha256": "b19798088e783e0abe9bc137201e8a89b93117c5a83457d69a44e62ba9d6d04d"
@@ -60,6 +64,10 @@
         "file": "Libraries/ReactNative/AppContainer.js",
         "sha256": "4e7d28af39d8ce9822f0aec351ff63b82f3076e589a19f85c0f17f066b461bb8"
       },
+      "react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance": {
+        "file": "Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance.js",
+        "sha256": "703b4e2426855e5689b0e004a1ab1f4f49ea5045161883d67c33df82381872a0"
+      },
       "react-native/Libraries/ReactNative/RendererProxy": {
         "file": "Libraries/ReactNative/RendererProxy.js",
         "sha256": "33dfc5685f3dda6917214c23146f0a291b38968e8512198eed5a167633a2b96c"
@@ -67,6 +75,14 @@
       "react-native/Libraries/ReactNative/requireNativeComponent": {
         "file": "Libraries/ReactNative/requireNativeComponent.js",
         "sha256": "524d53cc0a1f18fb4549edb68d64b1ac4c857511320c8c6049b039a9d0cbaabd"
+      },
+      "react-native/Libraries/Renderer/shims/ReactFabric": {
+        "file": "Libraries/Renderer/shims/ReactFabric.js",
+        "sha256": "4076ffc7c5edd67977281b91361cffe1997da7d5e3a2f45d3e9e55468f20980b"
+      },
+      "react-native/Libraries/Renderer/shims/ReactNativeViewConfigRegistry": {
+        "file": "Libraries/Renderer/shims/ReactNativeViewConfigRegistry.js",
+        "sha256": "816494cf365fbb7318c274e5406856df41e96426efaad5a74141fc863372331b"
       },
       "react-native/Libraries/StyleSheet/flattenStyle": {
         "file": "Libraries/StyleSheet/flattenStyle.js",
@@ -165,6 +181,10 @@
         "sha256": "9669433c50ef8764203f165f72f48956311e685590b56e946ce53fcba516ebed"
       },
       "react-native/Libraries/NewAppScreen": null,
+      "react-native/Libraries/Pressability/PressabilityDebug": {
+        "file": "Libraries/Pressability/PressabilityDebug.js",
+        "sha256": "0aceb83613bf560070831417d6b35a788c94872016a7ab20746899223e5dd81e"
+      },
       "react-native/Libraries/Promise": {
         "file": "Libraries/Promise.js",
         "sha256": "b19798088e783e0abe9bc137201e8a89b93117c5a83457d69a44e62ba9d6d04d"
@@ -173,6 +193,10 @@
         "file": "Libraries/ReactNative/AppContainer.js",
         "sha256": "4e7d28af39d8ce9822f0aec351ff63b82f3076e589a19f85c0f17f066b461bb8"
       },
+      "react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance": {
+        "file": "Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance.js",
+        "sha256": "703b4e2426855e5689b0e004a1ab1f4f49ea5045161883d67c33df82381872a0"
+      },
       "react-native/Libraries/ReactNative/RendererProxy": {
         "file": "Libraries/ReactNative/RendererProxy.js",
         "sha256": "33dfc5685f3dda6917214c23146f0a291b38968e8512198eed5a167633a2b96c"
@@ -180,6 +204,14 @@
       "react-native/Libraries/ReactNative/requireNativeComponent": {
         "file": "Libraries/ReactNative/requireNativeComponent.js",
         "sha256": "524d53cc0a1f18fb4549edb68d64b1ac4c857511320c8c6049b039a9d0cbaabd"
+      },
+      "react-native/Libraries/Renderer/shims/ReactFabric": {
+        "file": "Libraries/Renderer/shims/ReactFabric.js",
+        "sha256": "4076ffc7c5edd67977281b91361cffe1997da7d5e3a2f45d3e9e55468f20980b"
+      },
+      "react-native/Libraries/Renderer/shims/ReactNativeViewConfigRegistry": {
+        "file": "Libraries/Renderer/shims/ReactNativeViewConfigRegistry.js",
+        "sha256": "816494cf365fbb7318c274e5406856df41e96426efaad5a74141fc863372331b"
       },
       "react-native/Libraries/StyleSheet/flattenStyle": {
         "file": "Libraries/StyleSheet/flattenStyle.js",
