@@ -28,5 +28,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Accept a typed drmParams field for native video license acquisition.",
     "sha256": "8cfa5f8a8756924e58565684b37e72c3f1e7a003af2a5f5a418a4dd0e560e67f"
+  },
+  {
+    "version": "1.5.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Track video state changes per source and isolate media listeners.",
+    "sha256": "5d0e0bf947cda2ff1e3720a99ef0e0f7d0d7df0088ae3423c06721ad5ccf2407"
   }
 ]

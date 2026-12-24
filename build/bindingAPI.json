@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -739,6 +739,12 @@
         "type": "export declare function createVideoFailureReporter(report: (details: NativeVideoErrorDetails | undefined) => void, defer?: (run: () => void) => void): {\n    observe(event: VideoObservation): void;\n    retire(): void;\n};",
         "declaration": "media/videoReports.d.ts#createVideoFailureReporter"
       },
+      "createVideoStateTracker": {
+        "since": "0.88.4-rc.2",
+        "value": true,
+        "type": "export declare function createVideoStateTracker(): (state: VideoState) => {\n    playing: boolean;\n    buffering: boolean;\n    playingChanged: boolean;\n    bufferingChanged: boolean;\n    finished: boolean;\n};",
+        "declaration": "media/videoReports.d.ts#createVideoStateTracker"
+      },
       "digest": {
         "since": "0.88.4-rc.1",
         "value": true,
@@ -750,6 +756,12 @@
         "value": true,
         "type": "export declare function digestStringAsync(algorithm: CryptoDigestAlgorithm | string, data: string, options?: CryptoDigestOptions): Promise<string>;",
         "declaration": "services/crypto.d.ts#digestStringAsync"
+      },
+      "dispatchMediaEvent": {
+        "since": "0.88.4-rc.2",
+        "value": true,
+        "type": "export declare function dispatchMediaEvent<Args extends unknown[]>(observer: ((...args: Args) => unknown) | undefined, onFailure: () => void, ...args: Args): void;",
+        "declaration": "media/mediaObserver.d.ts#dispatchMediaEvent"
       },
       "flattenStyle": {
         "since": "0.88.4-rc.0",
@@ -2740,6 +2752,9 @@
     "media/downloadedVideoRanges.d.ts#DownloadedVideoRanges": {
       "type": "export type DownloadedVideoRanges = ReadonlyArray<readonly [\n    number,\n    number\n]>;"
     },
+    "media/mediaObserver.d.ts#dispatchMediaEvent": {
+      "type": "export declare function dispatchMediaEvent<Args extends unknown[]>(observer: ((...args: Args) => unknown) | undefined, onFailure: () => void, ...args: Args): void;"
+    },
     "media/videoContent.d.ts#SceneDrmParams": {
       "type": "export interface SceneDrmParams {\n    readonly keySystem: \"widevine\" | \"playready\";\n    readonly licenseServerURL: string;\n}",
       "members": ["keySystem", "licenseServerURL"]
@@ -2775,6 +2790,11 @@
         "media/videoSession.d.ts#VideoObservation"
       ],
       "members": ["observe", "retire"]
+    },
+    "media/videoReports.d.ts#createVideoStateTracker": {
+      "type": "export declare function createVideoStateTracker(): (state: VideoState) => {\n    playing: boolean;\n    buffering: boolean;\n    playingChanged: boolean;\n    bufferingChanged: boolean;\n    finished: boolean;\n};",
+      "references": ["media/videoSession.d.ts#VideoState"],
+      "members": ["buffering", "bufferingChanged", "finished", "playing", "playingChanged"]
     },
     "media/videoReports.d.ts#videoEndedBeforePlayback": {
       "type": "export declare function videoEndedBeforePlayback(snapshot: VideoSnapshot): boolean;",

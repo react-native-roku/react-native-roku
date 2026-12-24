@@ -1,5 +1,22 @@
-import type { VideoObservation, VideoSnapshot } from "./videoSession";
+import type { VideoObservation, VideoSnapshot, VideoState } from "./videoSession";
 import type { NativeVideoErrorDetails } from "./videoErrorDetails";
+
+/** Derive state changes for one source. This never filters the raw observation stream. */
+export function createVideoStateTracker() {
+  let previous: VideoState = "none";
+  let ended = false;
+  return (state: VideoState) => {
+    const playing = state === "playing";
+    const buffering = state === "buffering";
+    const playingChanged = playing !== (previous === "playing");
+    const bufferingChanged = buffering !== (previous === "buffering");
+    const finished = state === "finished" && !ended;
+    if (playing) ended = false;
+    else if (finished) ended = true;
+    previous = state;
+    return { playing, buffering, playingChanged, bufferingChanged, finished };
+  };
+}
 
 export interface SceneVideoTrack {
   readonly id: string;

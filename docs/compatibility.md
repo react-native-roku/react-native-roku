@@ -1302,6 +1302,14 @@ needs a single terminal error, create one `createVideoFailureReporter(report)`
 per source, pass each event to `observe(event)` and call `retire()` on removal.
 It collects details for one turn. Use the raw stream for later updates.
 
+Allocate one `createVideoStateTracker()` per source when deriving playback events.
+Call it with each state, including `"error"` on native failure. The result gives
+`playing`, `buffering`, their `playingChanged` and `bufferingChanged` flags, and
+`finished` for the first finish since play. It leaves the raw stream intact.
+`dispatchMediaEvent(listener, onFailure, ...args)` calls one listener in the
+current turn and directs thrown errors and rejected promises to the binding's
+diagnostic callback. The binding controls subscriber order, retirement and payloads.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well

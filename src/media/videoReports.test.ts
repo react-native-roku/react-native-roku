@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   createVideoFailureReporter,
+  createVideoStateTracker,
   videoTracks,
   videoEndedBeforePlayback,
   videoReady,
@@ -72,4 +73,34 @@ it("reports one terminal error after the native fields settle, unless retired", 
   expect(report).not.toHaveBeenCalled();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(report.mock.calls).toEqual([[{ nativeCode: -3, category: "http", internalCode: 404 }]]);
+});
+
+it("isolates state edges per source and rearms finish only on play", () => {
+  const update = createVideoStateTracker();
+  expect(update("none")).toEqual({
+    playing: false,
+    buffering: false,
+    playingChanged: false,
+    bufferingChanged: false,
+    finished: false,
+  });
+  expect(update("buffering")).toMatchObject({ buffering: true, bufferingChanged: true });
+  expect(update("buffering").bufferingChanged).toBe(false);
+  expect(update("playing")).toMatchObject({
+    playing: true,
+    playingChanged: true,
+    bufferingChanged: true,
+  });
+  expect(update("playing").playingChanged).toBe(false);
+  expect(update("paused").playingChanged).toBe(true);
+  expect(update("playing").playingChanged).toBe(true);
+  expect(update("finished")).toMatchObject({ playingChanged: true, finished: true });
+  expect(update("finished").finished).toBe(false);
+  expect(createVideoStateTracker()("finished").finished).toBe(true);
+  update("stopped");
+  expect(update("finished").finished).toBe(false);
+  update("playing");
+  expect(update("finished").finished).toBe(true);
+  expect(update("buffering").bufferingChanged).toBe(true);
+  expect(update("error").bufferingChanged).toBe(true);
 });

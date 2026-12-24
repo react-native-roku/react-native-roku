@@ -30,9 +30,11 @@ export {
   videoEndedBeforePlayback,
   videoTracks,
   createVideoFailureReporter,
+  createVideoStateTracker,
   type SceneVideoTrack,
   type SceneBufferingStatus,
 } from "../media/videoReports";
+export { dispatchMediaEvent } from "../media/mediaObserver";
 export { resolveVideoFormat } from "../media/videoFormat";
 export type { SceneDrmParams, SceneSubtitleTrack } from "../media/videoContent";
 export {

@@ -13,10 +13,19 @@ export function notifyMediaObserver<Args extends unknown[]>(
   observer: ((...args: Args) => void) | undefined,
   ...args: Args
 ): void {
+  dispatchMediaEvent(observer, warnObserverFailure, ...args);
+}
+
+/** Invoke one listener synchronously, isolating both throws and rejected promises. */
+export function dispatchMediaEvent<Args extends unknown[]>(
+  observer: ((...args: Args) => unknown) | undefined,
+  onFailure: () => void,
+  ...args: Args
+): void {
   if (!observer) return;
   try {
-    void Promise.resolve(observer(...args)).catch(warnObserverFailure);
+    void Promise.resolve(observer(...args)).catch(onFailure);
   } catch {
-    warnObserverFailure();
+    onFailure();
   }
 }
