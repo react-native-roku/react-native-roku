@@ -9,6 +9,30 @@ The renderer supplies React Native primitives,
 device services and native registration. See the [author guide](porting-a-library.md)
 for a runnable example of each packaging option.
 
+## Try three libraries in the starter
+
+The [starter](getting-started.md#test-a-specific-archive) already includes
+the renderer. It disables automatic peer installation. For Screens,
+Gesture Handler and Expo Image, install their peers too.
+
+```sh
+pnpm add -E @react-native-roku/adapters@0.88.0-rc.0 \
+  react-native@0.88.1 react-native-screens@4.30.1 react-native-gesture-handler@3.1.0 \
+  expo@58.1.1 expo-modules-core@58.2.1 expo-image@58.0.19
+```
+
+For an archive trial, replace the companion package specifier above with
+`@react-native-roku/adapters@file:/absolute/path/to/adapters.tgz`.
+In `tsconfig.react.json`, change `extends` to
+`"@react-native-roku/adapters/tsconfig.json"`. Keep `include` unchanged.
+Set the new screen as `entry` in `roku.config.json`.
+These three operations need no build plugin. Try a `GestureHandlerRootView`
+containing a `ScreenStack` and render the starter’s `catalog-cover.png`
+with `Image` from `expo-image`. Put layout styles on a React Native
+`View` if TypeScript rejects `style` on the stack or gesture root.
+Run `pnpm typecheck` and `pnpm build`, then check the image and Back
+navigation on the device.
+
 ## Ownership and migration
 
 From the rc.0 preview, replace scoped aliases covered by the companion with

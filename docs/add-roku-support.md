@@ -93,10 +93,13 @@ test("Back uncovers Home under the same key", () => {
 });
 ```
 
-Install the tools alongside your library's React dependency, then run the test.
+Install the tools alongside your library’s React dependency. Use the
+repository’s package manager. For a Node-only check in a fresh pnpm
+project, skip install scripts if pnpm 11 reports blocked dependency builds.
+A device build needs the SDK setup in [Getting started](getting-started.md).
 
 ```sh
-pnpm add -D react-native-roku@0.88.4-rc.1 esbuild@0.28.1
+pnpm add --ignore-scripts -D react-native-roku@0.88.4-rc.1 esbuild@0.28.1
 node --test roku.test.mjs
 ```
 
@@ -105,6 +108,15 @@ executes trusted local source. It returns `modules`, `components` and
 `warnings`. Each module or component is a factory. Pass a small object with
 the platform methods your factory uses, then test a successful call, failure
 and cleanup. A host check cannot prove painting, focus or device I/O.
+
+For a module, use `nativeModules` instead of `nativeComponents`. For
+example, if the package requests `RNCGeolocation`, map that name to
+`"./roku/RNCGeolocation.ts"`. In the test, call
+`loadBinding().modules.RNCGeolocation()` to get the native object when
+its factory needs no services. Exercise the documented error callback
+for an unavailable position and verify that clearing a watch cancels
+pending work. This tests the factory directly. A consumer test must
+also exercise the public import and platform file selection.
 
 ## Choose what to ship
 
@@ -118,8 +130,10 @@ and cleanup. A host check cannot prove painting, focus or device I/O.
   replacement in a companion. An upstream contribution should remove it.
 
 Prefer the [stable binding imports](library-support.md#binding-imports).
-Use an optional renderer peer if you import renderer names. Its lower
-bound must include the first renderer version that ships every name you use.
+Use an optional renderer peer. The explicit `"binding": 1` key requires
+0.88.4-rc.1 or later, even if you import no renderer names. For this
+example use `>=0.88.4-rc.1 <0.89.0-0` on the React Native 0.88 line.
+Raise the lower bound for names introduced in later releases.
 Try a clean consumer of the packed library with both esbuild and Metro.
 On hardware, push Details, cycle focus, and press Back. Check that Home
 keeps its state and regains focus only after Back. Save the model, OS,

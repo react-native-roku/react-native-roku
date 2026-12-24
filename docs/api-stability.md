@@ -49,8 +49,8 @@ changelog lists it.
 moving. They include the video and audio surface and lower-level helpers
 for custom hosts and build pipelines. An experimental export can change
 in a minor release. Every such change is listed in the changelog. Third-party
-libraries own their APIs and types. Install the Roku-enabled library and
-import it by its ordinary package name.
+libraries own their APIs and types. Use their normal imports and install a
+[companion](library-support.md) if the library needs a binding.
 
 **Internal** exports exist so that the package's own CLI, build helpers and
 generated SDK code can reach each other through normal package resolution. They
@@ -251,18 +251,19 @@ binding levels, including those of development dependencies. A mismatched
 renderer peer produces a warning.
 A plugin can export a synchronous `buildWarnings({ metafile, root, fonts, bundledFontFamily })`
 hook returning an array of warning strings after bundling. For example,
-`expo-font` uses it to check literal font names.
+the companion uses it to check literal font names requested through `expo-font`.
 
 ```json
 {
   "name": "Catalog",
   "entry": "expo-router/entry",
-  "buildPlugins": ["expo-router", "react-native-css-interop"],
+  "buildPlugins": ["@react-native-roku/adapters", "react-native-css-interop"],
   "sharedPackages": ["@tanstack/react-query"]
 }
 ```
 
-The router fork owns route discovery, entry generation and navigation imports.
+The companion discovers routes and creates the entry for Expo Router.
+Expo Router owns navigation.
 CSS Interop supplies the esbuild transform for NativeWind 4 projects. Metro uses
 the application's own Metro setup. Omit plugins you do not use. A context library
 can opt into deduplication through the app's `sharedPackages` list. Automatic

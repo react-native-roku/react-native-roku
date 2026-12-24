@@ -5,9 +5,11 @@ and Bun projects work too). The 0.88 cohort uses React 19.3.0,
 reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
-These examples target the 0.88.4-rc.0 preview. It requires separate
-[Roku adapters](library-support.md#ownership-and-migration). Keep the stable
-renderer if your dependencies still rely on bundled implementations.
+These examples target the 0.88.4-rc.1 preview. The starter runs by itself.
+For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
+install `@react-native-roku/adapters@0.88.0-rc.0` and the original packages as
+direct dependencies. Keep the stable renderer if your dependencies still rely
+on bundled implementations.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 `react-native-roku@rn-0.86` for React Native 0.86.
 
@@ -16,7 +18,7 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 init my-roku-app
+npx --yes react-native-roku@0.88.4-rc.1 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -27,7 +29,7 @@ pnpm dev
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
 terminal running while you edit the app. Use the `entry` in `roku.config.json`
 to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
-0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.0/docs/examples.md) for other entry points.
+0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.1/docs/examples.md) for other entry points.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -43,7 +45,7 @@ directory. Compare its SHA-256 with the release record, then use the same steps
 as for an archive supplied for review.
 
 ```sh
-npm pack react-native-roku@0.88.4-rc.0
+npm pack react-native-roku@0.88.4-rc.1
 ```
 
 Set `archive` to the absolute path of that file:
@@ -66,7 +68,8 @@ pnpm build
 The generator refuses an existing destination. It does not install dependencies,
 commit, publish or deploy. The CLI's `--package` option selects the renderer
 dependency for `init` and `add`. The generated `src/App.tsx` shows a counter and
-font samples. Set `entry` to that file to try this minimal component.
+font samples. To try the minimal component below, replace the contents
+of `src/App.tsx` and set `entry` to `"src/App.tsx"` in `roku.config.json`.
 
 ```tsx
 import { View, Text } from "react-native";
@@ -293,10 +296,11 @@ How this works:
 
 ### Expo Router
 
-Install a version of `expo-router` that declares a Roku build plugin. The
-standard Expo package alone cannot generate a Roku route context. The
-`react-native-roku add` command checks for the plugin before changing a
-file-based app. A custom launcher can select a component file instead.
+Install the original `expo-router` and `@react-native-roku/adapters`.
+The companion's build plugin creates the route context. The `add` command
+looks for an AppRegistry entry or an App component. If an existing app
+only has a routes folder, start with the Roku starter and copy your routes
+and their dependencies. Keep the original Expo Router imports.
 
 For file-based routing, trust the installed plugin explicitly in
 `roku.config.json`. This opt-in lets that package run code during builds.
@@ -305,41 +309,76 @@ For file-based routing, trust the installed plugin explicitly in
 {
   "name": "Catalog",
   "entry": "expo-router/entry",
-  "buildPlugins": ["expo-router"]
+  "buildPlugins": ["@react-native-roku/adapters"]
 }
 ```
 
-Use a separate TypeScript configuration for the Roku target extending
-`react-native-roku/tsconfig`. It selects the `roku` type condition and
-`.roku` file suffix. Keep your existing configuration on other platforms.
+Extend `@react-native-roku/adapters/tsconfig.json` in the Roku TypeScript
+project. This includes the renderer settings and the companion’s type
+mappings. In the starter, edit `tsconfig.react.json`, the file selected
+by `pnpm typecheck`. Keep other platforms’ configurations unchanged.
 
 Expo Router entry points receive deep links while the channel is running by default.
 For a React Navigation or custom entry point, set `"inputLaunch": true` in
 `roku.config.json` to enable delivery to the running channel. Set it to `false`
 to disable warm links. Cold launch links still work.
 
-An Expo Router app keeps its route files. Put them in `app` (or `src/app`), with
-`_layout` files that render `Stack`, `Tabs` or `Slot`, as for a phone:
+Keep the route files in `app` or `src/app`. Here is a small Stack that
+opens a detail screen. Save the three files separately.
 
 ```tsx
 // app/_layout.tsx
 import { Stack } from "expo-router";
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "none",
+        contentStyle: { backgroundColor: "#101925" },
+      }}
+    />
+  );
 }
+```
 
+```tsx
 // app/index.tsx
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pressable, Text } from "react-native";
+
 export default function Home() {
   const router = useRouter();
   return (
-    <>
-      <Pressable hasTVPreferredFocus onPress={() => router.push("/detail/2")}>
-        <Text>Open item 2</Text>
-      </Pressable>
-      <Link href="/feed">Open the tabs</Link>
-    </>
+    <Pressable
+      nativeID="home"
+      hasTVPreferredFocus
+      style={({ focused }) => ({ padding: 24, backgroundColor: focused ? "#165c99" : "#172a40" })}
+      onPress={() => router.push("/detail/2")}
+    >
+      <Text style={{ color: "white", fontSize: 30 }}>Open item 2</Text>
+    </Pressable>
+  );
+}
+```
+
+```tsx
+// app/detail/[id].tsx
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Pressable, Text } from "react-native";
+
+export default function Details() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  return (
+    <Pressable
+      nativeID="details"
+      hasTVPreferredFocus
+      style={({ focused }) => ({ padding: 24, backgroundColor: focused ? "#165c99" : "#172a40" })}
+      onPress={() => router.back()}
+    >
+      <Text style={{ color: "white", fontSize: 30 }}>Item {id}. Back to Home</Text>
+    </Pressable>
   );
 }
 ```
@@ -356,89 +395,15 @@ Navigation applies the app's existing `linking.prefixes` and `linking.config`.
 A plain launch has a null initial URL. Subsequent URL launches reach listeners
 as `url` events. An opaque media ID needs an app-specific mapping.
 
-On a TV:
+Press Select to open item 2. Press Back and check focus on the original
+button. Screens keeps the covered view mounted and excludes it from
+remote focus. Check the [current limits](library-support.md#what-changed-in-0884-rc1)
+before adding tabs, headers or custom transitions.
 
-- A push covers the screen below, which stays mounted and hidden. Back on the
-  remote goes back in the router, reveals that screen as it was and gives focus
-  to the control that had it. Give the first control of each screen
-  `hasTVPreferredFocus`; use `useFocusEffect` (with a `useCallback`) to choose
-  another when a screen is revealed.
-- `Tabs` draws a bar of focusable buttons (move down from a screen to reach it)
-  and keeps every tab that was shown with its state. Back leaves a tab for the
-  first one, then closes the app.
-- No header is drawn, and there are no transitions. See
-  [Expo Router in the compatibility notes](compatibility.md#expo-router) for what
-  is supported and what is not.
-
-An app that draws its own shell can still use the location history without
-routes: create a `RouterStore` (from `expo-router`), mount
-`RokuRouterProvider` and connect Back yourself. The hooks, `router` and
-`Redirect` work on it; `Stack`, `Tabs` and `Slot` need file-based routes.
-
-```tsx
-import { useEffect } from "react";
-import { BackHandler, Pressable, Text, View } from "react-native";
-import { RouterStore } from "expo-router";
-import { RokuRouterProvider, useLocalSearchParams, usePathname, useRouter } from "expo-router";
-
-const store = new RouterStore("/");
-
-export default function App() {
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!store.canGoBack()) return false;
-      store.back();
-      return true;
-    });
-    return () => subscription.remove();
-  }, []);
-  return (
-    <RokuRouterProvider store={store}>
-      <View style={{ width: 1920, height: 1080, padding: 100, backgroundColor: "#101014" }}>
-        <Screen />
-      </View>
-    </RokuRouterProvider>
-  );
-}
-
-function Screen() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  return pathname === "/detail" ? (
-    <>
-      <Text style={{ fontSize: 44, color: "white" }}>Item {id}</Text>
-      <Pressable hasTVPreferredFocus onPress={() => router.back()} style={{ height: 80 }}>
-        <Text style={{ fontSize: 32, color: "white" }}>Back</Text>
-      </Pressable>
-    </>
-  ) : (
-    <Pressable
-      hasTVPreferredFocus
-      onPress={() => router.push("/detail?id=2")}
-      style={{ height: 80 }}
-    >
-      <Text style={{ fontSize: 32, color: "white" }}>Open item 2</Text>
-    </Pressable>
-  );
-}
-```
-
-Supported on a hand-built store:
-
-- `RouterStore` (from `expo-router`) holds the history, and
-  `RokuRouterProvider` binds it to your tree.
-- `useRouter()`, the module-level `router`, `usePathname()`, `useSegments()`,
-  `useLocalSearchParams()`, `useGlobalSearchParams()` and `Redirect`, with
-  `push`, `replace`, `navigate`, `back`, `canGoBack`, `dismiss`, `dismissTo`,
-  `dismissAll` and `setParams`.
-- Absolute hrefs (`"/detail?id=2"` or `{ pathname, params }`). Relative hrefs are
-  not supported.
-
-`SplashScreen` holds Roku's launch beacon (see [Launch beacon](#launch-beacon)).
-On a hand-built store, `Stack`, `Tabs` and `Slot` throw `C09_ROUTER_SURFACE`
-when rendered, and the store does not listen to the remote: wire Back to it as
-shown. Device behavior for this adapter is still unqualified.
+Migrating a custom shell from a previous preview requires a code change.
+The original Expo Router package does not provide the old `RouterStore`
+or `RokuRouterProvider`. Move to Expo Router's files and hooks, or keep
+your own navigation in a component entry and handle Back in the app.
 
 ### React Navigation
 
@@ -734,7 +699,7 @@ behavior, where a render error during startup throws.
 Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
 host signals it once your first React commit is on screen. If your first
 screen is a placeholder (a splash or a loading view while data arrives), hold
-it with a Roku-enabled version of `expo-splash-screen` that supports the beacon.
+it with `expo-splash-screen` and the companion installed together.
 
 ```tsx
 import * as SplashScreen from "expo-splash-screen";
@@ -833,11 +798,11 @@ the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components. Check third-party support separately with the installed libraries.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.4-rc.0 audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@0.88.4-rc.0 audit --json                # for scripts
-npx --yes react-native-roku@0.88.4-rc.0 audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@0.88.4-rc.0 audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@0.88.4-rc.1 audit                       # in the app's directory
+npx --yes react-native-roku@0.88.4-rc.1 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@0.88.4-rc.1 audit --json                # for scripts
+npx --yes react-native-roku@0.88.4-rc.1 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@0.88.4-rc.1 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 To audit with a specific archive, set `archive` to its absolute path and run
@@ -863,7 +828,7 @@ The full list, with limits, tests and device evidence, is the
 In the root of a React Native or react-native-tvos app, run:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 add
+npx --yes react-native-roku@0.88.4-rc.1 add
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
@@ -912,7 +877,7 @@ starting with a letter. React Native's own templates already use such names.
 
 ### Expo apps
 
-Install the Roku-enabled variants of the Expo packages you use and keep
+Install the original Expo packages you use with the companion and keep
 the normal imports. Check the supported subset in each library. Apps using
 `Image.loadAsync` or the Expo cache helpers should import `Image` from
 `expo-image`. The renderer's `/image` entry provides React Native image
@@ -923,8 +888,8 @@ Three things change on a TV:
   `useFonts` or `loadAsync` call names under `fonts.assets` in
   `roku.config.json`, with the same name. `useFonts` then reports them loaded;
   a name that is missing fails at runtime. For build warnings about literal
-  font names, include `"expo-font"` in `buildPlugins` alongside any existing
-  plugins and install a version that declares the font plugin.
+  font names, include `"@react-native-roku/adapters"` in `buildPlugins`.
+  List it only once if you also use Expo Router.
 - **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
   keeps Roku from recording the launch as complete until
   `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see
@@ -1032,7 +997,7 @@ What differs:
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
-  `fonts` to match your design. If using a Roku-enabled `expo-font`, list
+  `fonts` to match your design. If using `expo-font` with the companion, list
   the same files in `fonts.assets` under the names your code uses.
 - Libraries that call native APIs need a Roku implementation. Check JavaScript
   dependencies for unsupported APIs too. `useNativeDriver` is accepted and
@@ -1159,7 +1124,7 @@ with esbuild for the VM; SDK builds consume the separate bounded modules.
 For an independent Metro application, initialize with:
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.0 init ../my-metro-app --bundler=metro
+npx --yes react-native-roku@0.88.4-rc.1 init ../my-metro-app --bundler=metro
 cd ../my-metro-app
 pnpm install
 pnpm run doctor

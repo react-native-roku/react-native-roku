@@ -5,7 +5,8 @@ a general claim of React Native or third-party library compatibility, and what
 counts as stable is set in [API stability](api-stability.md). Supported versions are pinned in the
 manifest and lockfile. The registry covers React Native.
 Third-party adapter descriptions and device records below refer to earlier
-releases. For this candidate, install libraries with their own Roku support.
+releases. For this candidate, start with the original libraries and add
+[a companion](library-support.md) when a library needs a binding.
 See [library registration](#library-registration) before porting an app.
 
 The implemented surface includes View/Text/Pressable, the Touchable
@@ -16,7 +17,8 @@ geometry/raster adapters, navigation, device services, network/web primitives,
 and SceneGraph video execution. External packages own third-party APIs including Expo,
 Reanimated and Worklets. Historical third-party results in this document
 refer to earlier releases. Verify your installed packages independently.
-Private React Native imports are unsupported.
+Only selected private React Native imports resolve for compatibility.
+Use the [stable binding imports](library-support.md#binding-imports) for new code.
 An established React Native app that adds Roku should just work, so react-native-roku
 follows Rule 1 of the [failure policy](failure-policy.md): it never crashes on
 something React Native apps normally do. A cosmetic or approximate feature does
@@ -533,9 +535,9 @@ document earlier releases. They do not qualify external implementations.
 
 ## Video through react-native-video
 
-Install a Roku-enabled version of `react-native-video` and import it by its
-ordinary package name. Check the installed package for supported props. The
-following table records the historical v6 adapter behavior.
+Install `react-native-video` and the companion. Keep the ordinary import for
+standard v6 calls. Use `@react-native-roku/adapters/video` for Roku extensions.
+The following table records the historical v6 adapter behavior.
 
 | What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -643,7 +645,8 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 
 ## Fonts through expo-font
 
-Install a Roku-enabled `expo-font`. Its optional build plugin checks literal font requests. A Roku channel packages
+Install `expo-font` and the companion. The companion's build plugin checks
+literal font requests. The table describes the previous adapter. A Roku channel packages
 its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
 at run time:
 
@@ -1765,7 +1768,10 @@ Physical focus restoration, masking and firmware behavior remain device-pending.
 
 ## Navigation history
 
-The Expo Router adapter owns a JavaScript location history when an app builds its
+Use [Expo Router's own entry and hooks](getting-started.md#expo-router) today.
+The next two paragraphs describe the previous provider.
+
+The old Expo Router adapter owns a JavaScript location history when an app builds its
 own shell with `RouterStore` and `RokuRouterProvider` (file-based routes are in
 [Expo Router](#expo-router) below). `dismissTo` returns
 to the most recent identical normalized href, preserving that entry's identity;
@@ -1808,6 +1814,16 @@ arrival or native event-order guarantees.
 
 ## Expo Router
 
+Use the [companion's build plugin](getting-started.md#expo-router) to
+generate the route context and load the original Expo Router. A Stack
+with hidden headers and no transition animation passed push and Back
+on the Ultra and Stick. The earlier provider and store are unavailable.
+
+### Historical behavior of the bundled router
+
+The following route and subpath descriptions apply to the previous
+implementation. Check any other behavior against your installed library.
+
 An app with an `app` (or `src/app`) folder keeps its route files and its
 layouts: `_layout` files with `Stack`, `Tabs` or `Slot`, `index`, `[id]`,
 `[...rest]`, `(group)` folders, `+not-found`, `Redirect`, `Link`, `useRouter`,
@@ -1816,7 +1832,6 @@ lists. The adapter implements these on its own navigation state. It does not run
 Expo Router or React Navigation underneath, so an app still depends on neither
 at run time; see the registry for each export's status and limits.
 
-For the current renderer, enable the [Router plugin](getting-started.md#expo-router).
 The following description covers how earlier releases found routes. Expo Router's entry gets its routes from
 `require.context`, which neither the esbuild nor the Metro build provides on a
 Roku. The build instead lists the files of the routes folder (`app`, then
@@ -1905,6 +1920,8 @@ What does not, or differs:
   resolve to it. The Metro build has not been run on the host or a device.
 
 ### Expo Router subpaths
+
+These are historical results for the bundled router.
 
 `expo-router/react-navigation` resolves to the router's own answers for the
 names Expo Router re-exports from React Navigation: `useNavigation`, `useRoute`,
