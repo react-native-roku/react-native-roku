@@ -27,6 +27,14 @@ const adapters = Object.freeze({
     "ReactNativeStyleAttributes.ts",
   // Metro generates command dispatch for react-native-screens SearchBar and stack headers.
   "react-native/Libraries/ReactNative/RendererProxy": "RendererProxy.ts",
+  // react-native-gesture-handler registers direct events and imports a touch debug overlay.
+  "react-native/Libraries/Renderer/shims/ReactNativeViewConfigRegistry":
+    "ReactNativeViewConfigRegistry.ts",
+  "react-native/Libraries/Pressability/PressabilityDebug": "PressabilityDebug.ts",
+  // Its optional Fabric view-flattening check resolves a host ref and reads the Fabric handle.
+  "react-native/Libraries/Renderer/shims/ReactFabric": "ReactFabric.ts",
+  "react-native/Libraries/ReactNative/ReactFabricPublicInstance/ReactFabricPublicInstance":
+    "ReactFabricPublicInstance.ts",
   "react-native/Libraries/Components/View/ViewNativeComponent": "ViewNativeComponent.ts",
   "react-native/Libraries/Text/TextNativeComponent": "TextNativeComponent.ts",
   "react-native/Libraries/Utilities/binaryToBase64": "binaryToBase64.ts",
