@@ -461,3 +461,39 @@ test(
     },
   ),
 );
+
+test(
+  "both bundlers use the native sibling of a dependency importing a web renderer subpath",
+  withRoot(
+    {
+      "node_modules/control/package.json": '{"name":"control","main":"index.js"}',
+      "node_modules/control/index.js": 'export {default as Control} from "./style";',
+      "node_modules/control/style.js":
+        'import * as dom from "react-native-web/dist/styles.js"; export default dom.create();',
+      "node_modules/control/style.native.js": 'export default "native-style";',
+      "node_modules/control/portable.ts":
+        'import type {Style} from "react-native-web/dist/styles.js"; export const color: Style = {};',
+      "node_modules/control/portable.native.ts": 'export const color = "native";',
+    },
+    async (root) => {
+      const { createRequire } = await import("node:module");
+      const { withRoku } = createRequire(import.meta.url)("./metro.cjs");
+      const originModulePath = resolve(root, "node_modules/control/index.js");
+      const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+      assert.ok(
+        metro({ originModulePath }, "./style", "roku").filePath.endsWith("/style.native.js"),
+      );
+      assert.ok(
+        metro({ originModulePath }, "./portable", "roku").filePath.endsWith("/portable.ts"),
+      );
+      const { text } = await bundle(root, 'import {Control} from "control"; console.log(Control);');
+      assert.match(text, /native-style/);
+      writeFileSync(
+        resolve(root, "roku.config.json"),
+        JSON.stringify({ platformFileOrder: { dependencies: ["roku", "tv", "default"] } }),
+      );
+      const configured = withRoku({ projectRoot: root }).resolver.resolveRequest;
+      assert.ok(configured({ originModulePath }, "./style", "roku").filePath.endsWith("/style.js"));
+    },
+  ),
+);
