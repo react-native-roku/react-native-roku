@@ -1,3 +1,4 @@
+import { videoContentError, videoContentFields, type SceneSubtitleTrack } from "./videoContent";
 import { notifyMediaObserver } from "./mediaObserver";
 import { validMediaHeader } from "./mediaRequest";
 import { warnOnce } from "../host/degrade";
@@ -25,6 +26,10 @@ export interface SceneVideoSource {
   readonly format: "hls" | "dash" | "mp4" | "mkv" | "ism";
   readonly headers?: Readonly<Record<string, string>>;
   readonly startPosition?: number;
+  readonly subtitleTracks?: readonly SceneSubtitleTrack[];
+  /** Variant selection bounds in kilobits per second. */
+  readonly minBandwidth?: number;
+  readonly maxBandwidth?: number;
   /** Roku trick-play thumbnail indexes by display resolution. */
   readonly bif?: Readonly<Partial<Record<"sd" | "hd" | "fhd", string>>>;
 }
@@ -288,8 +293,8 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       (!Number.isFinite(source.startPosition) || source.startPosition < 0)
     )
       throw new RokuHostError("C30_VIDEO_START", "Invalid source start position");
-    const headerError = videoHeaderError(source.headers);
-    if (headerError) throw headerError;
+    const sourceError = videoHeaderError(source.headers) ?? videoContentError(source);
+    if (sourceError) throw sourceError;
     const headers = Object.entries(source.headers ?? {}).map(([key, value]) => `${key}: ${value}`);
     const thumbnails: Record<string, string> = {};
     for (const [resolution, field] of Object.entries(bifFields)) {
@@ -387,6 +392,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
           httpHeaders: headers,
           ...(source.startPosition === undefined ? {} : { playStart: source.startPosition }),
           ...thumbnails,
+          ...videoContentFields(source),
         },
       }),
     );

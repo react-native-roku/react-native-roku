@@ -571,3 +571,40 @@ it("settles a deferred native video command when the media error observer reject
     root.unmount();
   }
 });
+
+it("sets only the named caption and adaptive bitrate fields for one content generation", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const track = {
+    Language: "eng",
+    Description: "English",
+    TrackName: "pkg:/captions.srt",
+    extra: "ignored",
+  };
+  const source = { uri: "https://fixture.invalid/clip.m3u8", format: "hls" as const };
+  const draw = async (options: Partial<import("./SceneGraphVideo").SceneVideoSource>) => {
+    root.render(createElement(SceneGraphVideo, { source: { ...source, ...options } }));
+    await root.whenCommitted();
+    const nodes = [...scene.nodes.values()];
+    const content = nodes.find((n) => n.type === "contentNode")!;
+    expect(nodes.find((n) => n.type === "video")!.fields.content).toBe(content);
+    return content;
+  };
+  try {
+    const first = await draw({ subtitleTracks: [track], minBandwidth: 64, maxBandwidth: 2500 });
+    expect(first.fields.subtitleTracks).toEqual([
+      { Language: "eng", Description: "English", TrackName: "pkg:/captions.srt" },
+    ]);
+    expect(first.fields).toMatchObject({ minBandwidth: 64, maxBandwidth: 2500 });
+    const second = await draw({ maxBandwidth: 4800 });
+    expect(second.id).not.toBe(first.id);
+    expect(second.fields.maxBandwidth).toBe(4800);
+    expect(second.fields).not.toHaveProperty("minBandwidth");
+    expect(second.fields).not.toHaveProperty("subtitleTracks");
+    const last = await draw({ subtitleTracks: [] });
+    expect(last.fields).not.toHaveProperty("maxBandwidth");
+    expect(last.fields).not.toHaveProperty("subtitleTracks");
+  } finally {
+    root.unmount();
+  }
+});

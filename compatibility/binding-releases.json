@@ -10,5 +10,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Include reachable declaration bodies and track new fields, including those inherited through aliases. Enforce the explicit level floor.",
     "sha256": "dbfd0ea09926b6fb61a31ddef424305a844642b6df8c3850dd4262c252a73bb9"
+  },
+  {
+    "version": "1.2.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Accept sideloaded subtitle tracks and minimum and maximum variant bandwidth in kbps.",
+    "sha256": "380e51f839ddd4ca88d8b938ee11dadf424612a7b5df61eb13fe60f2a02ffdff"
   }
 ]

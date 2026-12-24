@@ -1603,3 +1603,42 @@ test("only an explicit binding key sets the minimum for providers with older imp
   assert.equal(libraryNativeModules(root).modules.length, 1);
   assert.equal(checkLibrary(directory).rendererPeer.binding, 1);
 });
+
+test("a new field raises the peer only for bindings using the field, including spread helpers", (t) => {
+  const write = (name, source) =>
+    writeFileSync(resolve(root, "node_modules/fixture", name), source);
+  const manifest = (peer) =>
+    JSON.stringify({
+      name: "fixture",
+      peerDependencies: { "react-native-roku": peer },
+      "react-native-roku": { binding: 1, nativeComponents: { Movie: "./view.tsx" } },
+    });
+  const root = app(
+    t,
+    {
+      "node_modules/fixture/package.json": manifest(">=0.88.4-rc.1"),
+      "node_modules/fixture/view.tsx":
+        'import {SceneGraphVideo as Movie} from "react-native-roku/primitives"; import {src} from "./source"; export default () => <Movie source={{...src}}/>;',
+      "node_modules/fixture/source.ts":
+        'export const src = {uri: "pkg:/maxBandwidth.mp4",format:"mp4"}; // subtitleTracks',
+    },
+    { fixture: "*" },
+  );
+  assert.equal(libraryNativeModules(root).components.length, 1);
+  for (const [key, source] of [
+    ["maxBandwidth", "export const src = {maxBandwidth: 512}"],
+    ["minBandwidth", "const minBandwidth = 1; export const src = {minBandwidth}"],
+    ["subtitleTracks", 'export const src = {["subtitleTracks"]: []}'],
+    ["maxBandwidth", 'const src={}; src["maxBandwidth"] = 1; export {src}'],
+    ["minBandwidth", "const src={}; src.minBandwidth = 1; export {src}"],
+    ["subtitleTracks", "const {subtitleTracks: tracks} = options; export const src = {}"],
+  ]) {
+    write("source.ts", source);
+    assert.throws(
+      () => libraryNativeModules(root),
+      new RegExp("source.ts.*SceneGraphVideo field " + key + ".*first available in 0.88.4-rc.2"),
+    );
+  }
+  write("package.json", manifest(">=0.88.4-rc.2 <0.89.0-0"));
+  assert.equal(libraryNativeModules(root).components.length, 1);
+});

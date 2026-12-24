@@ -1216,6 +1216,22 @@ On a Roku Ultra a screen with `useVideoPlayer` (setup calling `play()`),
 `readyToPlay`, playing, time updates and a 60-second duration, paused and
 resumed.
 
+## Video content fields
+
+`SceneVideoSource` from `react-native-roku/primitives` accepts sidecar files
+in `subtitleTracks`. Each entry needs a three-letter ISO 639-2/B `Language`,
+a nonempty `Description` and a `TrackName` containing a packaged or HTTP(S)
+file address. For example, set
+`[{ Language: "eng", Description: "English", TrackName: "pkg:/captions.srt" }]`.
+Available tracks, current selection and visible captions are separate. Roku's
+caption settings still apply.
+
+`minBandwidth` and `maxBandwidth` are positive integer limits in kbps, with
+the minimum below the maximum if both are present. Omit either for no bound.
+These are [content metadata](https://developer.roku.com/dev/docs/content-metadata)
+for adaptive sources. A field write cannot confirm the selected variant.
+Changing these source fields replaces the mounted content.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well

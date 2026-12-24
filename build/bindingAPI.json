@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -633,13 +633,30 @@
         "since": "0.88.4-rc.1",
         "value": true,
         "type": "SceneGraphVideo: import(\"react\").ForwardRefExoticComponent<SceneGraphVideoProps & import(\"react\").RefAttributes<SceneGraphVideoRef>>",
-        "declaration": "media/SceneGraphVideo.d.ts#SceneGraphVideo"
+        "declaration": "media/SceneGraphVideo.d.ts#SceneGraphVideo",
+        "fields": {
+          "maxBandwidth": "0.88.4-rc.2",
+          "minBandwidth": "0.88.4-rc.2",
+          "subtitleTracks": "0.88.4-rc.2"
+        }
       },
       "SceneGraphVideoRef": {
         "since": "0.88.4-rc.1",
         "value": false,
         "type": "export interface SceneGraphVideoRef {\n    seek(time: number): void;\n    pause(): void;\n    resume(): void;\n    stop(): void;\n    setMuted(muted: boolean): void;\n    getCurrentPosition(): Promise<number>;\n    getDownloadedTimeRanges(): DownloadedVideoRanges | undefined;\n}",
         "declaration": "media/SceneGraphVideo.d.ts#SceneGraphVideoRef"
+      },
+      "SceneSubtitleTrack": {
+        "since": "0.88.4-rc.2",
+        "value": false,
+        "type": "export interface SceneSubtitleTrack {\n    readonly Language: string;\n    readonly Description: string;\n    readonly TrackName: string;\n}",
+        "declaration": "media/videoContent.d.ts#SceneSubtitleTrack"
+      },
+      "SceneVideoSource": {
+        "since": "0.88.4-rc.2",
+        "value": false,
+        "type": "export interface SceneVideoSource {\n    readonly uri: string;\n    readonly format: \"hls\" | \"dash\" | \"mp4\" | \"mkv\" | \"ism\";\n    readonly headers?: Readonly<Record<string, string>>;\n    readonly startPosition?: number;\n    readonly subtitleTracks?: readonly SceneSubtitleTrack[];\n    readonly minBandwidth?: number;\n    readonly maxBandwidth?: number;\n    readonly bif?: Readonly<Partial<Record<\"sd\" | \"hd\" | \"fhd\", string>>>;\n}",
+        "declaration": "media/SceneGraphVideo.d.ts#SceneVideoSource"
       },
       "digest": {
         "since": "0.88.4-rc.1",
@@ -2556,11 +2573,25 @@
       ]
     },
     "media/SceneGraphVideo.d.ts#SceneVideoSource": {
-      "type": "export interface SceneVideoSource {\n    readonly uri: string;\n    readonly format: \"hls\" | \"dash\" | \"mp4\" | \"mkv\" | \"ism\";\n    readonly headers?: Readonly<Record<string, string>>;\n    readonly startPosition?: number;\n    readonly bif?: Readonly<Partial<Record<\"sd\" | \"hd\" | \"fhd\", string>>>;\n}",
-      "members": ["bif", "format", "headers", "startPosition", "uri"]
+      "type": "export interface SceneVideoSource {\n    readonly uri: string;\n    readonly format: \"hls\" | \"dash\" | \"mp4\" | \"mkv\" | \"ism\";\n    readonly headers?: Readonly<Record<string, string>>;\n    readonly startPosition?: number;\n    readonly subtitleTracks?: readonly SceneSubtitleTrack[];\n    readonly minBandwidth?: number;\n    readonly maxBandwidth?: number;\n    readonly bif?: Readonly<Partial<Record<\"sd\" | \"hd\" | \"fhd\", string>>>;\n}",
+      "references": ["media/videoContent.d.ts#SceneSubtitleTrack"],
+      "members": [
+        "bif",
+        "format",
+        "headers",
+        "maxBandwidth",
+        "minBandwidth",
+        "startPosition",
+        "subtitleTracks",
+        "uri"
+      ]
     },
     "media/downloadedVideoRanges.d.ts#DownloadedVideoRanges": {
       "type": "export type DownloadedVideoRanges = ReadonlyArray<readonly [\n    number,\n    number\n]>;"
+    },
+    "media/videoContent.d.ts#SceneSubtitleTrack": {
+      "type": "export interface SceneSubtitleTrack {\n    readonly Language: string;\n    readonly Description: string;\n    readonly TrackName: string;\n}",
+      "members": ["Description", "Language", "TrackName"]
     },
     "media/videoErrorDetails.d.ts#NativeVideoErrorDetails": {
       "type": "export interface NativeVideoErrorDetails {\n    readonly nativeCode?: number;\n    readonly internalCode?: number;\n    readonly drmCode?: number;\n    readonly category?: \"http\" | \"drm\" | \"mediaerror\" | \"mediaplayer\";\n    readonly clipId?: number;\n    readonly ignored?: boolean;\n}",
