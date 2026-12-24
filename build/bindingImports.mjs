@@ -75,3 +75,16 @@ export function bindingImportWarnings(directory, label, files, nativeFirst, peer
   }
   return [...warnings.values()];
 }
+
+// Omitting the key preserves legacy packages. Writing even level 1 requires
+// the first renderer that can parse it. Prefer a specific import error first.
+export function checkBindingLevel(name, manifest) {
+  const level = manifest["react-native-roku"]?.binding;
+  const range = manifest.peerDependencies?.["react-native-roku"];
+  if (level === undefined) return;
+  const since = api.levels[level];
+  if (rangeAllowsEarlier(range, since))
+    throw new RokuUserError(
+      `${name} declares binding level ${level}, first available in ${since}. Its renderer peer "${range}" allows an earlier version. Raise the lower bound.`,
+    );
+}

@@ -1,6 +1,7 @@
+import { checkBindingLevel } from "./bindingImports.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkBindingLevel, rendererPeer as inspectRendererPeer } from "./dependencyGraph.mjs";
+import { rendererPeer as inspectRendererPeer } from "./dependencyGraph.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { inspectPackage } from "./packageInspection.mjs";
 import { nativeDeclarations, packageFile, readSections } from "./libraryNativeModules.mjs";

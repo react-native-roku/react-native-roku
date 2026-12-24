@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { bindingImportWarnings } from "./bindingImports.mjs";
+import { bindingImportWarnings, checkBindingLevel } from "./bindingImports.mjs";
 import { RokuUserError } from "./errors.mjs";
 import { resolveRuntime } from "./index.mjs";
 import { platformFileSuffixes, sourceExtensions } from "./resolution.mjs";
@@ -38,7 +38,7 @@ import { satisfiesRange } from "./semverRange.mjs";
  * `null` is declared absent. See docs/library-support.md.
  */
 
-import { checkBindingLevel, dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
+import { dependencyGraph, installedManifest } from "./dependencyGraph.mjs";
 
 /** The package name of an import specifier: `@scope/name` or `name`, without a subpath. */
 export function packageNameOf(specifier) {
