@@ -652,3 +652,28 @@ test("renderReport totals the ledger, lists unclassified exports by kind and che
     /Nope/,
   );
 });
+
+test("intake records private files and detects a move, edit or removal", async (t) => {
+  const { privateSurface } = await import("../scripts/rnSurface.mjs");
+  const root = temporary("rn-private-");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  write(root, { "Libraries/Host.js": "export default {}" });
+  const name = "react-native/Libraries/Host";
+  const baseline = privateSurface(root, [name]);
+  assert.equal(baseline[name].file, "Libraries/Host.js");
+  const surface = (native) => ({
+    header: { minor: "0.88", reactNative: { typesSource: { kind: "strict-api" } } },
+    privateImports: { native },
+    exports: {},
+    types: [],
+    typeOnlyExports: [],
+  });
+  writeFileSync(join(root, "Libraries/Host.js"), "export default 42");
+  const check = () =>
+    diffSurfaces(surface(baseline), surface(privateSurface(root, [name]))).warnings.join("\n");
+  assert.match(check(), /Review private native import .*Libraries\/Host/);
+  rmSync(join(root, "Libraries/Host.js"));
+  assert.match(check(), /Host.js → absent/);
+  write(root, { "Libraries/Host/index.js": "export default {}" });
+  assert.match(check(), /Host.js → Libraries\/Host\/index.js/);
+});

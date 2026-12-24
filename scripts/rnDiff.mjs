@@ -79,6 +79,19 @@ function affected(ledger, id, side) {
  */
 export function diffSurfaces(before, after, ledgers = {}) {
   const warnings = [];
+  for (const host of ["native", "tvos"]) {
+    const oldPaths = before.privateImports?.[host];
+    const newPaths = after.privateImports?.[host];
+    if (!oldPaths || !newPaths) continue;
+    for (const name of new Set([...Object.keys(oldPaths), ...Object.keys(newPaths)])) {
+      const old = oldPaths[name],
+        next = newPaths[name];
+      if (old?.sha256 !== next?.sha256 || old?.file !== next?.file)
+        warnings.push(
+          `Review private ${host} import ${name}: ${old?.file ?? "absent"} → ${next?.file ?? "absent"}. Check its adapter and tests.`,
+        );
+    }
+  }
   const kinds = [before, after].map((surface) => surface.header.reactNative.typesSource.kind);
   if (kinds[0] !== kinds[1])
     warnings.push(

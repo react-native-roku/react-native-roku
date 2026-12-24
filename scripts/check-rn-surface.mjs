@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
 import { compatibility } from "../build/compatibility.mjs";
+import { privateImportAdapters } from "../build/privateImports.mjs";
 import { checkLedger, knownErrorCodes } from "./rnLedger.mjs";
 import { minorOf, statusPath, surfacePath } from "./rnSurface.mjs";
 
@@ -44,6 +45,20 @@ for (const minor of minors) {
   const surface = read(surfacePath(packageRoot, minor));
   const ledger = read(statusPath(packageRoot, minor));
   if (minor === supportedMinor) {
+    for (const host of ["native", "tvos"]) {
+      const inventory = surface.privateImports?.[host] ?? {};
+      if (
+        JSON.stringify(Object.keys(inventory).sort()) !==
+        JSON.stringify(Object.keys(privateImportAdapters).sort())
+      )
+        problems.push(
+          `${minor}: regenerate the ${host} private import inventory with pnpm compat:surface`,
+        );
+      for (const [name, item] of Object.entries(inventory)) {
+        if (item !== null && (!item.file || !/^[0-9a-f]{64}$/.test(item.sha256)))
+          problems.push(`${minor}: invalid ${host} private import record for ${name}`);
+      }
+    }
     if (registryModule.version !== registryModule.reactNativeTvosVersion)
       problems.push(
         `${minor}: the registry package version must match the installed react-native-tvos alias`,

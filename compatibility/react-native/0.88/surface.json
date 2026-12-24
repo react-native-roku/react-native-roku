@@ -1,5 +1,230 @@
 {
   "schema": "react-native-roku-rn-surface/v1",
+  "privateImports": {
+    "native": {
+      "react-native/Libraries/BatchedBridge/BatchedBridge": {
+        "file": "Libraries/BatchedBridge/BatchedBridge.js",
+        "sha256": "a289ec0a498b48ede4ace7c5fd274453ac2803767aac35fffa55f3439460135e"
+      },
+      "react-native/Libraries/Components/TV/TVEventHandler": null,
+      "react-native/Libraries/Components/TextInput/TextInputState": {
+        "file": "Libraries/Components/TextInput/TextInputState.js",
+        "sha256": "7ce17fbf5d084868b42f08db3912a42affc932460bc6639ee74859e727586367"
+      },
+      "react-native/Libraries/Components/View/ReactNativeStyleAttributes": {
+        "file": "Libraries/Components/View/ReactNativeStyleAttributes.js",
+        "sha256": "bb5412ec77a49018ef7f875736a007dd22b12e1e2cf7d512dbc7e0650a06570f"
+      },
+      "react-native/Libraries/Components/View/ViewNativeComponent": {
+        "file": "Libraries/Components/View/ViewNativeComponent.js",
+        "sha256": "3b412e6e686f0ba5be0cadbe0195caf327554349925dee3d1382fb21ca68d923"
+      },
+      "react-native/Libraries/Core/Devtools/getDevServer": {
+        "file": "Libraries/Core/Devtools/getDevServer.js",
+        "sha256": "f10fecd8c1974bc23eef5bddace7ac5e4555bef249ab4bda816491d2561f1585"
+      },
+      "react-native/Libraries/Core/Devtools/openURLInBrowser": {
+        "file": "Libraries/Core/Devtools/openURLInBrowser.js",
+        "sha256": "ecdd7610ef55a6325d2e5c91e092e643db5ef4f31ed9e7e757ab492393c886b9"
+      },
+      "react-native/Libraries/Core/Devtools/parseErrorStack": {
+        "file": "Libraries/Core/Devtools/parseErrorStack.js",
+        "sha256": "133731594a9b3a34b0c4eedbc4da975651939e38d2c88a708b9e5c3c222ded68"
+      },
+      "react-native/Libraries/Core/Devtools/symbolicateStackTrace": {
+        "file": "Libraries/Core/Devtools/symbolicateStackTrace.js",
+        "sha256": "58565f2395fcd2ba87ffb1b86b3b0f77ddd019b3e29667b1b13ea7186e0fd1c6"
+      },
+      "react-native/Libraries/Core/ExceptionsManager": {
+        "file": "Libraries/Core/ExceptionsManager.js",
+        "sha256": "83dc6599335fbe34b8cd26ae38603a0fb65fe84d035392a06d666f0231a31e41"
+      },
+      "react-native/Libraries/Image/resolveAssetSource": {
+        "file": "Libraries/Image/resolveAssetSource.js",
+        "sha256": "b5c1b27fb9a5b1e9915c8495f8b3235462bcffe745cfe7afaad5fcaa1f3d5930"
+      },
+      "react-native/Libraries/NativeComponent/NativeComponentRegistry": {
+        "file": "Libraries/NativeComponent/NativeComponentRegistry.js",
+        "sha256": "814b755cfa308d019de15944f5179d32a70d75b8c26289b65714be589ef46742"
+      },
+      "react-native/Libraries/NativeComponent/ViewConfigIgnore": {
+        "file": "Libraries/NativeComponent/ViewConfigIgnore.js",
+        "sha256": "9669433c50ef8764203f165f72f48956311e685590b56e946ce53fcba516ebed"
+      },
+      "react-native/Libraries/NewAppScreen": null,
+      "react-native/Libraries/Promise": {
+        "file": "Libraries/Promise.js",
+        "sha256": "b19798088e783e0abe9bc137201e8a89b93117c5a83457d69a44e62ba9d6d04d"
+      },
+      "react-native/Libraries/ReactNative/AppContainer": {
+        "file": "Libraries/ReactNative/AppContainer.js",
+        "sha256": "4e7d28af39d8ce9822f0aec351ff63b82f3076e589a19f85c0f17f066b461bb8"
+      },
+      "react-native/Libraries/ReactNative/RendererProxy": {
+        "file": "Libraries/ReactNative/RendererProxy.js",
+        "sha256": "33dfc5685f3dda6917214c23146f0a291b38968e8512198eed5a167633a2b96c"
+      },
+      "react-native/Libraries/ReactNative/requireNativeComponent": {
+        "file": "Libraries/ReactNative/requireNativeComponent.js",
+        "sha256": "524d53cc0a1f18fb4549edb68d64b1ac4c857511320c8c6049b039a9d0cbaabd"
+      },
+      "react-native/Libraries/StyleSheet/flattenStyle": {
+        "file": "Libraries/StyleSheet/flattenStyle.js",
+        "sha256": "27ca88d04c63b7713de710b4a66c579f61d2e1ede3ca279283097ff50b722cb1"
+      },
+      "react-native/Libraries/StyleSheet/processColor": {
+        "file": "Libraries/StyleSheet/processColor.js",
+        "sha256": "9e081b1b0524bd00c3b0f0fe1a63c6d249fb631893e6f5f2c44b4bc0ac7ce511"
+      },
+      "react-native/Libraries/Text/TextNativeComponent": {
+        "file": "Libraries/Text/TextNativeComponent.js",
+        "sha256": "3e783f0b9fcf2e2905d4be23449c77970d29de39755b966cdd259b2f671d5740"
+      },
+      "react-native/Libraries/Utilities/Platform": {
+        "file": "Libraries/Utilities/Platform.js",
+        "sha256": "2bbb9d262d99f134fa5b641f3632f72b44eafb4d82ac6e65ce57a750a511ba7c"
+      },
+      "react-native/Libraries/Utilities/PolyfillFunctions": {
+        "file": "Libraries/Utilities/PolyfillFunctions.js",
+        "sha256": "c00e1ba8f8f668a7a710688e2c0e5d36b63df18a52fdf4bb8691cd436c9720ca"
+      },
+      "react-native/Libraries/Utilities/binaryToBase64": {
+        "file": "Libraries/Utilities/binaryToBase64.js",
+        "sha256": "8d9fbff1adc86d33cca5295b806fa9fb3c3f956b2dd59d6bfde46667d61d84ad"
+      },
+      "react-native/Libraries/Utilities/codegenNativeCommands": {
+        "file": "Libraries/Utilities/codegenNativeCommands.js",
+        "sha256": "76034d43bf49cd44a710608400a7121b774f2dfee63d59047c1646b8643e2874"
+      },
+      "react-native/Libraries/Utilities/codegenNativeComponent": {
+        "file": "Libraries/Utilities/codegenNativeComponent.js",
+        "sha256": "0135b8085374b6f0126e7b12e617e48309e420668cf573fc4b9667dcfb701e04"
+      },
+      "react-native/Libraries/vendor/emitter/EventEmitter": {
+        "file": "Libraries/vendor/emitter/EventEmitter.js",
+        "sha256": "beb18b5c89ab6d5b779be427ed3b73f10585e2f8770479ed7b5ed8d6f984c133"
+      },
+      "react-native/package.json": {
+        "file": "package.json",
+        "sha256": "3f2bf69ed883e97a295b1de43f5a2d75d112ab45495153360c2fb521023c7f3f"
+      },
+      "react-native/tvos-types.d": null,
+      "react-native/tvos-types.d.ts": null
+    },
+    "tvos": {
+      "react-native/Libraries/BatchedBridge/BatchedBridge": {
+        "file": "Libraries/BatchedBridge/BatchedBridge.js",
+        "sha256": "a289ec0a498b48ede4ace7c5fd274453ac2803767aac35fffa55f3439460135e"
+      },
+      "react-native/Libraries/Components/TV/TVEventHandler": {
+        "file": "Libraries/Components/TV/TVEventHandler.js",
+        "sha256": "614dc58d941ce7e1d4a0e34590597a1fda6fe1a77c0a764f16e7581cfc7b4554"
+      },
+      "react-native/Libraries/Components/TextInput/TextInputState": {
+        "file": "Libraries/Components/TextInput/TextInputState.js",
+        "sha256": "7ce17fbf5d084868b42f08db3912a42affc932460bc6639ee74859e727586367"
+      },
+      "react-native/Libraries/Components/View/ReactNativeStyleAttributes": {
+        "file": "Libraries/Components/View/ReactNativeStyleAttributes.js",
+        "sha256": "bb5412ec77a49018ef7f875736a007dd22b12e1e2cf7d512dbc7e0650a06570f"
+      },
+      "react-native/Libraries/Components/View/ViewNativeComponent": {
+        "file": "Libraries/Components/View/ViewNativeComponent.js",
+        "sha256": "0baf71672117a4c71d51444ac4578eb5ce5aa90a7a0f8b5d0670d090f0e06241"
+      },
+      "react-native/Libraries/Core/Devtools/getDevServer": {
+        "file": "Libraries/Core/Devtools/getDevServer.js",
+        "sha256": "f10fecd8c1974bc23eef5bddace7ac5e4555bef249ab4bda816491d2561f1585"
+      },
+      "react-native/Libraries/Core/Devtools/openURLInBrowser": {
+        "file": "Libraries/Core/Devtools/openURLInBrowser.js",
+        "sha256": "ecdd7610ef55a6325d2e5c91e092e643db5ef4f31ed9e7e757ab492393c886b9"
+      },
+      "react-native/Libraries/Core/Devtools/parseErrorStack": {
+        "file": "Libraries/Core/Devtools/parseErrorStack.js",
+        "sha256": "133731594a9b3a34b0c4eedbc4da975651939e38d2c88a708b9e5c3c222ded68"
+      },
+      "react-native/Libraries/Core/Devtools/symbolicateStackTrace": {
+        "file": "Libraries/Core/Devtools/symbolicateStackTrace.js",
+        "sha256": "58565f2395fcd2ba87ffb1b86b3b0f77ddd019b3e29667b1b13ea7186e0fd1c6"
+      },
+      "react-native/Libraries/Core/ExceptionsManager": {
+        "file": "Libraries/Core/ExceptionsManager.js",
+        "sha256": "83dc6599335fbe34b8cd26ae38603a0fb65fe84d035392a06d666f0231a31e41"
+      },
+      "react-native/Libraries/Image/resolveAssetSource": {
+        "file": "Libraries/Image/resolveAssetSource.js",
+        "sha256": "b5c1b27fb9a5b1e9915c8495f8b3235462bcffe745cfe7afaad5fcaa1f3d5930"
+      },
+      "react-native/Libraries/NativeComponent/NativeComponentRegistry": {
+        "file": "Libraries/NativeComponent/NativeComponentRegistry.js",
+        "sha256": "814b755cfa308d019de15944f5179d32a70d75b8c26289b65714be589ef46742"
+      },
+      "react-native/Libraries/NativeComponent/ViewConfigIgnore": {
+        "file": "Libraries/NativeComponent/ViewConfigIgnore.js",
+        "sha256": "9669433c50ef8764203f165f72f48956311e685590b56e946ce53fcba516ebed"
+      },
+      "react-native/Libraries/NewAppScreen": null,
+      "react-native/Libraries/Promise": {
+        "file": "Libraries/Promise.js",
+        "sha256": "b19798088e783e0abe9bc137201e8a89b93117c5a83457d69a44e62ba9d6d04d"
+      },
+      "react-native/Libraries/ReactNative/AppContainer": {
+        "file": "Libraries/ReactNative/AppContainer.js",
+        "sha256": "4e7d28af39d8ce9822f0aec351ff63b82f3076e589a19f85c0f17f066b461bb8"
+      },
+      "react-native/Libraries/ReactNative/RendererProxy": {
+        "file": "Libraries/ReactNative/RendererProxy.js",
+        "sha256": "33dfc5685f3dda6917214c23146f0a291b38968e8512198eed5a167633a2b96c"
+      },
+      "react-native/Libraries/ReactNative/requireNativeComponent": {
+        "file": "Libraries/ReactNative/requireNativeComponent.js",
+        "sha256": "524d53cc0a1f18fb4549edb68d64b1ac4c857511320c8c6049b039a9d0cbaabd"
+      },
+      "react-native/Libraries/StyleSheet/flattenStyle": {
+        "file": "Libraries/StyleSheet/flattenStyle.js",
+        "sha256": "27ca88d04c63b7713de710b4a66c579f61d2e1ede3ca279283097ff50b722cb1"
+      },
+      "react-native/Libraries/StyleSheet/processColor": {
+        "file": "Libraries/StyleSheet/processColor.js",
+        "sha256": "9e081b1b0524bd00c3b0f0fe1a63c6d249fb631893e6f5f2c44b4bc0ac7ce511"
+      },
+      "react-native/Libraries/Text/TextNativeComponent": {
+        "file": "Libraries/Text/TextNativeComponent.js",
+        "sha256": "3e783f0b9fcf2e2905d4be23449c77970d29de39755b966cdd259b2f671d5740"
+      },
+      "react-native/Libraries/Utilities/Platform": {
+        "file": "Libraries/Utilities/Platform.js",
+        "sha256": "2bbb9d262d99f134fa5b641f3632f72b44eafb4d82ac6e65ce57a750a511ba7c"
+      },
+      "react-native/Libraries/Utilities/PolyfillFunctions": {
+        "file": "Libraries/Utilities/PolyfillFunctions.js",
+        "sha256": "c00e1ba8f8f668a7a710688e2c0e5d36b63df18a52fdf4bb8691cd436c9720ca"
+      },
+      "react-native/Libraries/Utilities/binaryToBase64": {
+        "file": "Libraries/Utilities/binaryToBase64.js",
+        "sha256": "8d9fbff1adc86d33cca5295b806fa9fb3c3f956b2dd59d6bfde46667d61d84ad"
+      },
+      "react-native/Libraries/Utilities/codegenNativeCommands": {
+        "file": "Libraries/Utilities/codegenNativeCommands.js",
+        "sha256": "76034d43bf49cd44a710608400a7121b774f2dfee63d59047c1646b8643e2874"
+      },
+      "react-native/Libraries/Utilities/codegenNativeComponent": {
+        "file": "Libraries/Utilities/codegenNativeComponent.js",
+        "sha256": "0135b8085374b6f0126e7b12e617e48309e420668cf573fc4b9667dcfb701e04"
+      },
+      "react-native/Libraries/vendor/emitter/EventEmitter": {
+        "file": "Libraries/vendor/emitter/EventEmitter.js",
+        "sha256": "beb18b5c89ab6d5b779be427ed3b73f10585e2f8770479ed7b5ed8d6f984c133"
+      },
+      "react-native/package.json": {
+        "file": "package.json",
+        "sha256": "11e21e5b3917b0a880696ff0fa6d7f0e59d371b377a8bb1f2c110129ff594343"
+      },
+      "react-native/tvos-types.d": null,
+      "react-native/tvos-types.d.ts": null
+    }
+  },
   "header": {
     "about": "Generated by `pnpm compat:surface`. Do not edit. Every runtime value export of the react-native entry with its props (inherited ones included, each tagged with the interface that declares it), members and signatures; type-only exports are listed by name. tvos: true marks items that react-native-tvos adds to react-native. A type text is the compiler's rendering and names aliases such as ColorValue without expanding them.",
     "generator": "scripts/rnSurface.mjs",
