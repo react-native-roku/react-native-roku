@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -1636,6 +1636,12 @@
         "value": true,
         "type": "ViewPropTypes: Readonly<Record<string, PropTypeValidator>>",
         "declaration": "react-native/propTypes.d.ts#ViewPropTypes"
+      },
+      "ViewProps": {
+        "since": "0.88.4-rc.2",
+        "value": false,
+        "type": "export type ViewProps = NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n};",
+        "declaration": "react-native/primitives.d.ts#ViewProps"
       },
       "ViewToken": {
         "since": "0.2.0-preview.1",
@@ -5123,7 +5129,7 @@
       ]
     },
     "react-native/primitives.d.ts#ViewProps": {
-      "type": "type ViewProps = NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n};",
+      "type": "export type ViewProps = NativeElementProps & NativeRemotePressHandlers & {\n    readonly collapsable?: boolean;\n};",
       "references": [
         "react-native/primitives.d.ts#NativeElementProps",
         "react-native/primitives.d.ts#NativeRemotePressHandlers"

@@ -1,5 +1,12 @@
 # Upgrading react-native-roku
 
+## Inherited view styles
+
+Starting with the next renderer release (provisionally 0.88.4-rc.2),
+`import type { ViewProps } from "react-native"` gives wrappers the same
+`style` type as `View`. Remove local declarations that supplied this missing
+type. The export adds no runtime code.
+
 ## Moving video integrations from the preview
 
 Keep the original library component and ref. The preview companion's

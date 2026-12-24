@@ -411,7 +411,7 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
 }
 
 // Keep the native group for Views with observable identity or styling.
-type ViewProps = NativeElementProps &
+export type ViewProps = NativeElementProps &
   NativeRemotePressHandlers & { readonly collapsable?: boolean };
 export const ScrollViewLayer = forwardRef<
   NativeViewHandle,

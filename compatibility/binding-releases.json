@@ -34,5 +34,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Track video state changes per source and isolate media listeners.",
     "sha256": "5d0e0bf947cda2ff1e3720a99ef0e0f7d0d7df0088ae3423c06721ad5ccf2407"
+  },
+  {
+    "version": "1.6.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Export ViewProps from the React Native entry so wrappers inherit the existing View style type.",
+    "sha256": "e9878b964b8cd0a159d978c42eebbeb3ecb53cfc4c67d29172f1ebf39defda87"
   }
 ]
