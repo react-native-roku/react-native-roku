@@ -1003,7 +1003,14 @@ export async function prepareRokuProject(
   write(
     resolve(outputDirectory, "roku-config.ts"),
     [
-      'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
+      // SDK 2.19 writes both Widevine entries but omits them from RokuManifestEntries.
+      // Keep excess-property checks for every other manifest field.
+      ...(config.widevine
+        ? [
+            'import type { RokuConfig as SdkConfig } from "@roku-sdk/rsg-ts/roku-config";',
+            'type RokuConfig = SdkConfig & { app: { manifestEntries: { requires_widevine_drm: 1; requires_widevine_version: "1.0" } } };',
+          ]
+        : ['import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";']),
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
       `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(sdkOptions)}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,

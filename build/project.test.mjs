@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
+import ts from "@typescript/typescript6";
 import { packageRoot } from "./index.mjs";
 import { generatedChannel } from "./testing/generatedChannel.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
@@ -720,6 +721,35 @@ test("both build paths write the same manifest entries, including the configured
     requires_widevine_version: "1.0",
   };
   assert.deepEqual(await generatedManifest(), protectedChannel);
+  // Validate the generated object against the actual SDK declarations.
+  // Parsing its JSON alone cannot catch an excess-property error.
+  const modules = resolve(root, "node_modules");
+  mkdirSync(modules, { recursive: true });
+  symlinkSync(
+    resolve(packageRoot, "node_modules/@roku-sdk"),
+    resolve(modules, "@roku-sdk"),
+    "junction",
+  );
+  symlinkSync(packageRoot, resolve(modules, "react-native-roku"), "junction");
+  const input = resolve(
+    (await prepareRokuProject(root, { frontend: false })).directory,
+    "roku-config.ts",
+  );
+  const program = ts.createProgram([input], {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ES2022,
+    strict: true,
+    noEmit: true,
+    types: [],
+    skipLibCheck: true,
+  });
+  assert.deepEqual(
+    ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+    [],
+  );
   assert.deepEqual(
     createRokuSdkConfiguration(root, preBuild).app.manifestEntries,
     protectedChannel,
