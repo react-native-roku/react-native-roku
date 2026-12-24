@@ -16,9 +16,28 @@ export type { NativePressableProps } from "../react-native/primitives";
 // Binding level 1 exposes only the device operations and views required by
 // native factories. The broader service modules have their own stability policy.
 export { LinearGradient } from "../react-native/linearGradient";
+export {
+  SceneVideoObserver,
+  type SceneVideoObserverRef,
+  type SceneVideoObserverProps,
+  type SceneVideoLoad,
+} from "../media/SceneVideoObserver";
+export type { VideoSnapshot, VideoObservation, VideoState } from "../media/videoSession";
+export type { DownloadedVideoRanges } from "../media/downloadedVideoRanges";
+export type { NativeVideoErrorDetails } from "../media/videoErrorDetails";
+export {
+  videoReady,
+  videoEndedBeforePlayback,
+  videoTracks,
+  createVideoFailureReporter,
+  type SceneVideoTrack,
+  type SceneBufferingStatus,
+} from "../media/videoReports";
+export { resolveVideoFormat } from "../media/videoFormat";
 export type { SceneSubtitleTrack } from "../media/videoContent";
 export {
   SceneGraphVideo,
+  videoSourceError,
   type SceneGraphVideoRef,
   type SceneVideoSource,
 } from "../media/SceneGraphVideo";

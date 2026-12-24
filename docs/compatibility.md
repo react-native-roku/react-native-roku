@@ -536,7 +536,8 @@ document earlier releases. They do not qualify external implementations.
 ## Video through react-native-video
 
 Install `react-native-video` and the companion. Keep the ordinary import for
-standard v6 calls. Use `@react-native-roku/adapters/video` for Roku extensions.
+standard v6 calls. Wrap the view with a [scoped observer](#observing-a-video-view)
+for native timing, buffering and download information.
 The following table records the historical v6 adapter behavior.
 
 | What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
@@ -1231,6 +1232,57 @@ the minimum below the maximum if both are present. Omit either for no bound.
 These are [content metadata](https://developer.roku.com/dev/docs/content-metadata)
 for adaptive sources. A field write cannot confirm the selected variant.
 Changing these source fields replaces the mounted content.
+
+## Observing a video view
+
+Use the binding level 1 entry `react-native-roku/primitives`. A
+`SceneVideoObserver` can wrap a direct `SceneGraphVideo` or a component that
+renders one internally. The observer adds no layout node. Use one scope per
+video. A nested scope owns its own view. If two views share the same scope,
+events and range reads are suppressed while the choice is ambiguous.
+
+```tsx
+import { SceneVideoObserver } from "react-native-roku/primitives";
+
+<SceneVideoObserver
+  ref={observer}
+  onObservation={({ kind, snapshot }) => {
+    if (kind === "frame") showFirstFrame(snapshot.renderedPosition);
+  }}
+  onLoad={({ snapshot, startPosition }) => recordStart(snapshot.state, startPosition)}
+  onBufferingProgress={showPercentage}
+>
+  <Movie />
+</SceneVideoObserver>;
+```
+
+The `SceneVideoObserverRef` exposes `hasActiveSource()` and
+`getDownloadedTimeRanges()`. The former checks for a mounted source,
+including a paused one. Calling Stop detaches it immediately. Resuming
+reattaches it. Switching sources clears the old ranges and starts a new
+sequence. A range is a pair of seconds. An absent list means unknown.
+
+The scope receives each `VideoObservation` before the view callback on the
+same turn. After that callback, `onLoad` reports the first playing or paused
+state or the first frame, whichever arrives first. Its optional
+`startPosition` is the requested time in seconds. Duration can arrive later.
+Keep a loading view until `frame`. A `progress` sample alone cannot establish
+presentation. `snapshot.renderedPosition` tracks the last observed VOD sample.
+Use `seek` for confirmation. Live UTC timestamps do not confirm VOD seeks.
+
+A direct view also accepts `onBufferingStatus`. It reports valid percentage
+and boolean `prebufferDone` fields as available, plus a finite nonnegative
+`actualStart` in seconds when prebuffering is complete. Prebuffer completion
+alone does not indicate presentation. See [Video](https://developer.roku.com/dev/docs/video).
+
+For native view bindings, use `resolveVideoFormat(uri, type?, fallback?)` and
+`videoSourceError(source)` before mounting. `videoTracks("audio" | "subtitle", value)`
+reads IDs and display metadata from the available track lists. Map IDs to
+the library's own selection model. `videoReady(event)` and
+`videoEndedBeforePlayback(snapshot)` classify observations. If a consumer
+needs a single terminal error, create one `createVideoFailureReporter(report)`
+per source, pass each event to `observe(event)` and call `retire()` on removal.
+It collects details for one turn. Use the raw stream for later updates.
 
 ## Video error observations
 

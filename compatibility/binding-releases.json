@@ -16,5 +16,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Accept sideloaded subtitle tracks and minimum and maximum variant bandwidth in kbps.",
     "sha256": "380e51f839ddd4ca88d8b938ee11dadf424612a7b5df61eb13fe60f2a02ffdff"
+  },
+  {
+    "version": "1.3.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Expose a scoped video observer, validated prebuffer status, source checks, native track IDs and shared observation helpers.",
+    "sha256": "3f04ea71bf43bd370f5fb3d3987a6ebe4340a6b279d2f6fd301934227f98b8f1"
   }
 ]

@@ -1,10 +1,18 @@
-import { videoContentError, videoContentFields, type SceneSubtitleTrack } from "./videoContent";
+import { SceneVideoContext } from "./SceneVideoObserver";
+import { videoReady, videoBufferingStatus, type SceneBufferingStatus } from "./videoReports";
+import {
+  videoAddress,
+  videoContentError,
+  videoContentFields,
+  type SceneSubtitleTrack,
+} from "./videoContent";
 import { notifyMediaObserver } from "./mediaObserver";
 import { validMediaHeader } from "./mediaRequest";
 import { warnOnce } from "../host/degrade";
 import {
   createElement,
   forwardRef,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -46,6 +54,17 @@ export function videoHeaderError(
       return new RokuHostError("C30_VIDEO_HEADER", "Invalid media request header");
   return undefined;
 }
+/** Run the same checks before rendering when an invalid request must become an event. */
+export function videoSourceError(source: SceneVideoSource): RokuHostError | undefined {
+  if (!videoAddress(source.uri))
+    return new RokuHostError("C30_VIDEO_URI", "Video requires an HTTP or packaged media URI");
+  if (
+    source.startPosition !== undefined &&
+    (!Number.isFinite(source.startPosition) || source.startPosition < 0)
+  )
+    return new RokuHostError("C30_VIDEO_START", "Invalid source start position");
+  return videoHeaderError(source.headers) ?? videoContentError(source);
+}
 export interface SceneGraphVideoRef {
   seek(time: number): void;
   pause(): void;
@@ -68,6 +87,7 @@ export interface SceneGraphVideoProps {
   /** Let the native Video own focus and show its controls in full-screen playback. */
   readonly nativeControls?: boolean;
   readonly onObservation?: (event: VideoObservation) => void;
+  readonly onBufferingStatus?: (status: SceneBufferingStatus) => void;
   readonly onBufferingProgress?: (percentage: number) => void;
   readonly onAudioTracks?: (tracks: unknown) => void;
   readonly onCurrentAudioTrack?: (id: unknown) => void;
@@ -126,6 +146,16 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
     const observe = useRef<(event: VideoObservation) => void>(undefined);
     const session = useMemo(() => createVideoSession((event) => observe.current?.(event)), []);
     const downloaded = useMemo(createDownloadedVideoRanges, []);
+    const scope = useContext(SceneVideoContext);
+    const detach = useRef<(() => void) | undefined>(undefined);
+    const loaded = useRef(false);
+    useLayoutEffect(() => {
+      detach.current = scope?.attach(downloaded);
+      return () => {
+        detach.current?.();
+        detach.current = undefined;
+      };
+    }, [scope, downloaded]);
     const alive = useRef(false);
     const generation = useRef(0);
     // Roku's accurate seek can stall MP4 HEVC streams; they use the default
@@ -190,6 +220,13 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       lastControl.current = control;
       try {
         command({ control });
+        if (control === "stop") {
+          detach.current?.();
+          detach.current = undefined;
+          downloaded.reset();
+        } else if (scope && !detach.current && (control === "play" || control === "resume")) {
+          detach.current = scope.attach(downloaded);
+        }
       } catch (error) {
         lastControl.current = previous;
         throw error;
@@ -230,7 +267,18 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
         )
           pauseDeadline.current = setTimeout(restorePauseAfterSeek, HEVC_SYNC_FRAME_CATCHUP_MS);
       }
+      // The scoped consumer receives the raw sample synchronously. Let the
+      // mounted view report its state before sending the one-shot load.
+      if (scope) notifyMediaObserver(scope.handlers(downloaded)?.onObservation, event);
       notifyMediaObserver(latest.current.onObservation, event);
+      if (scope && !loaded.current && videoReady(event)) {
+        loaded.current = true;
+        const startPosition = latest.current.source.startPosition;
+        notifyMediaObserver(scope.handlers(downloaded)?.onLoad, {
+          snapshot: event.snapshot,
+          ...(startPosition === undefined ? {} : { startPosition }),
+        });
+      }
     };
     useImperativeHandle(ref, () => ({
       seek(time) {
@@ -286,14 +334,7 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
       setPaused(props.paused === true, true);
     }, [props.paused]);
     const source = props.source;
-    if (!/^(https?|pkg):\//.test(source.uri))
-      throw new RokuHostError("C30_VIDEO_URI", "Video requires an HTTP or packaged media URI");
-    if (
-      source.startPosition !== undefined &&
-      (!Number.isFinite(source.startPosition) || source.startPosition < 0)
-    )
-      throw new RokuHostError("C30_VIDEO_START", "Invalid source start position");
-    const sourceError = videoHeaderError(source.headers) ?? videoContentError(source);
+    const sourceError = videoSourceError(source);
     if (sourceError) throw sourceError;
     const headers = Object.entries(source.headers ?? {}).map(([key, value]) => `${key}: ${value}`);
     const thumbnails: Record<string, string> = {};
@@ -340,18 +381,20 @@ const MountedSceneGraphVideo = forwardRef<SceneGraphVideoRef, SceneGraphVideoPro
             session.observe("state", value);
           },
           ...(source.format === "hls" ? { downloadedSegment: downloaded.observe } : {}),
-          ...(props.onBufferingProgress
+          ...(scope || props.onBufferingProgress || props.onBufferingStatus
             ? {
                 bufferingStatus: (value: unknown) => {
-                  const percentage = (value as { percentage?: unknown } | null)?.percentage;
-                  if (
-                    session.snapshot.state === "buffering" &&
-                    typeof percentage === "number" &&
-                    Number.isInteger(percentage) &&
-                    percentage >= 0 &&
-                    percentage <= 100
-                  )
-                    notifyMediaObserver(latest.current.onBufferingProgress, percentage);
+                  const status = videoBufferingStatus(value);
+                  if (!status) return;
+                  notifyMediaObserver(latest.current.onBufferingStatus, status);
+                  if (session.snapshot.state !== "buffering" || status.percentage === undefined)
+                    return;
+                  if (scope)
+                    notifyMediaObserver(
+                      scope.handlers(downloaded)?.onBufferingProgress,
+                      status.percentage,
+                    );
+                  notifyMediaObserver(latest.current.onBufferingProgress, status.percentage);
                 },
               }
             : {}),

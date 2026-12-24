@@ -412,10 +412,11 @@ Keep the standard `react-native-video` import. The development companion
 provides the `RCTVideo` view and `VideoManager` module. Video continues to
 process props, translate events and expose its standard ref methods.
 
-Some apps also need downloaded ranges or a loader that tracks imperative
-source changes. Put those additions behind an explicit import from the
-companion. This keeps the ordinary entry and types unchanged. Test source
-changes, seek, events and disposal on both paths before testing on a device.
+An app can observe the underlying Video node with
+[`SceneVideoObserver`](compatibility.md#observing-a-video-view) from
+`react-native-roku/primitives`. Keep native details off the library's props
+and ref. A loader that depends on imperative source changes belongs to the
+app. Test replacement, seeking, events and disposal before a device run.
 
 ## Troubleshoot and ship
 

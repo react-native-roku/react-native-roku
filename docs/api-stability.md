@@ -46,10 +46,12 @@ Native's behavior more closely is not a breaking change either, and the
 changelog lists it.
 
 **Experimental** exports are documented and usable, but their shape is still
-moving. They include the video and audio surface and lower-level helpers
+moving. They include audio and lower-level helpers
 for custom hosts and build pipelines. An experimental export can change
 in a minor release. Every such change is listed in the changelog. Third-party
-libraries own their APIs and types. Use their normal imports and install a
+libraries own their APIs and types. Video views and observations exported by
+`react-native-roku/primitives` are covered by binding level 1.
+Use normal library imports and install a
 [companion](library-support.md) if the library needs a binding.
 
 **Internal** exports exist so that the package's own CLI, build helpers and
