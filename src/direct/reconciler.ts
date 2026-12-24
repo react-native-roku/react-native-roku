@@ -197,7 +197,12 @@ const config: HostConfig = {
   supportsHydration: false,
 };
 const reconciler = Reconciler(config);
-registerHostViews(reconciler, nodeForHandle);
+// Keep the only method needed for class refs visible to the Direct build.
+// Passing the whole reconciler would retain the unused hydration methods.
+registerHostViews(
+  { findHostInstance: (component) => reconciler.findHostInstance(component) },
+  nodeForHandle,
+);
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
   whenCommitted(nativeOnly: true): Promise<void>;
 } {

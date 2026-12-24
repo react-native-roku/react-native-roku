@@ -57,9 +57,7 @@ and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
 compares the generated declarations and the [release notes](../compatibility/binding-releases.json).
 When changing the contract, review the diff, then run
-`pnpm bindings:record VERSION "NOTE"` with a new API version. The Node
-test helper `react-native-roku/testing/binding` runs in the library's
-test process. Keep it out of channel code.
+`pnpm bindings:record VERSION "NOTE"` with a new API version.
 
 Use React, React Native and these stable renderer entries in a binding.
 The build warns about other renderer imports in declared files and local
@@ -75,6 +73,11 @@ helpers. A computed import can evade this check.
 
 A package cannot supply its own SceneGraph nodes or BrightScript. If a
 library needs a new native capability, it must wait for a renderer release.
+
+## Testing in Node
+
+The [Node test helper](add-roku-support.md) at `react-native-roku/testing/binding`
+runs in the library's test process. Keep it out of channel code.
 
 ## Choosing a factory
 
