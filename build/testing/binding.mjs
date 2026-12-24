@@ -33,7 +33,12 @@ export function loadBinding(directory = process.cwd()) {
       JSON.stringify({ dependencies: { [pkg.name]: pkg.version ?? "*" } }),
     );
     const { library } = prepareLibraryBindings(app);
-    const bindings = [...library.modules, ...library.components];
+    // Discovery follows dependencies and records absent modules too. Only
+    // execute factories supplied by the package the caller asked to test.
+    const own = (record) => record.package === pkg.name && !record.absent;
+    const modules = library.modules.filter(own);
+    const components = library.components.filter(own);
+    const bindings = [...modules, ...components];
     if (!bindings.length) throw new Error("No native factories declared by " + pkg.name);
     const outfile = resolve(app, "factories.cjs");
     const contents = bindings
@@ -46,6 +51,8 @@ export function loadBinding(directory = process.cwd()) {
           ";",
       )
       .join("\n");
+    // A bundled copy of React would have a separate hook dispatcher.
+    const react = dirname(require.resolve("react/package.json"));
     buildSync({
       stdin: { contents, resolveDir: root },
       bundle: true,
@@ -54,9 +61,10 @@ export function loadBinding(directory = process.cwd()) {
       outfile,
       jsx: "automatic",
       tsconfigRaw: {},
+      external: [react],
       alias: {
         "react-native": resolveAdapter("react-native"),
-        react: dirname(require.resolve("react/package.json")),
+        react,
         ...Object.fromEntries(entries.map((entry) => [entry, require.resolve(entry)])),
       },
       define: { __DEV__: "false" },
@@ -73,8 +81,8 @@ export function loadBinding(directory = process.cwd()) {
         }),
       );
     return {
-      modules: factories(library.modules),
-      components: factories(library.components),
+      modules: factories(modules),
+      components: factories(components),
       warnings: library.warnings,
     };
   } finally {
