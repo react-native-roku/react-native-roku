@@ -7,7 +7,9 @@ import { createNativeRoot } from "./createNativeRoot";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { InteractionManager } from "./interactionManager";
 import { NativeInput } from "./NativeInput";
+import type { NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, View } from "./primitives";
+import { TVFocusGuideView } from "./tvFocusGuide";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const button = (id: string, width: number, height: number) =>
@@ -43,6 +45,7 @@ function screen(tree: ReturnType<typeof h>) {
   return {
     moves,
     pass,
+    render: (next: typeof tree) => root.render(next),
     focused: () => input.focusedID,
     async focus(id: string) {
       scene.router.setFocus([...scene.nodes.values()].find((node) => node.fields.id === id));
@@ -65,16 +68,14 @@ function screen(tree: ReturnType<typeof h>) {
 
 const count = 24;
 /** A side menu, and a shelf of cards that scrolls under it. */
-function menuBesideShelf(appScrolls: boolean) {
+function menuBesideShelf(appScrolls: boolean, guided = false) {
   const list = createRef<FlatListHandle>();
+  const style = { width: 100, height: 360 };
+  const menu = ["menu-a", "menu-b", "menu-c", "menu-d"].map((id) => button(id, 80, 90));
   return h(
     View,
     { style: { width: 640, height: 360, flexDirection: "row" } },
-    h(
-      View,
-      { style: { width: 100, height: 360 } },
-      ...["menu-a", "menu-b", "menu-c", "menu-d"].map((id) => button(id, 80, 90)),
-    ),
+    guided ? h(TVFocusGuideView, { autoFocus: true, style }, ...menu) : h(View, { style }, ...menu),
     h(FlatList<number>, {
       ref: list,
       horizontal: true,
@@ -101,28 +102,32 @@ function menuBesideShelf(appScrolls: boolean) {
 it.each([
   { by: "the renderer", appScrolls: false },
   { by: "the app", appScrolls: true },
-])("keeps quick presses along a shelf scrolled by $by out of the menu", async ({ appScrolls }) => {
-  let state = 1;
-  const random = (limit: number) => {
-    state = (state * 1103515245 + 12345) & 0x7fffffff;
-    return Math.floor((state / 0x7fffffff) * limit);
-  };
-  const shelf = screen(menuBesideShelf(appScrolls));
-  try {
-    await shelf.pass(1000);
-    await shelf.focus("card-0");
-    let key = "right";
-    for (let press = 0; press < 240; press++) {
-      if (random(8) === 0) key = key === "right" ? "left" : "right";
-      await shelf.press(key, [0, 0, 0, 10, 20, 50, 130, 400, 1100][random(9)]);
-      if (shelf.focused()?.startsWith("menu")) await shelf.focus("card-0");
+  { by: "the app beside a focus guide", appScrolls: true, guided: true },
+])(
+  "keeps quick presses along a shelf scrolled by $by out of the menu",
+  async ({ appScrolls, guided }) => {
+    let state = 1;
+    const random = (limit: number) => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return Math.floor((state / 0x7fffffff) * limit);
+    };
+    const shelf = screen(menuBesideShelf(appScrolls, guided));
+    try {
+      await shelf.pass(1000);
+      await shelf.focus("card-0");
+      let key = "right";
+      for (let press = 0; press < 240; press++) {
+        if (random(8) === 0) key = key === "right" ? "left" : "right";
+        await shelf.press(key, [0, 0, 0, 10, 20, 50, 130, 400, 1100][random(9)]);
+        if (shelf.focused()?.startsWith("menu")) await shelf.focus("card-0");
+      }
+      const left = shelf.moves.filter((move) => /^card-\d+ > menu/.test(move));
+      expect(left.filter((move) => !/^card-(0|23) /.test(move))).toEqual([]);
+    } finally {
+      shelf.close();
     }
-    const left = shelf.moves.filter((move) => /^card-\d+ > menu/.test(move));
-    expect(left.filter((move) => !/^card-(0|23) /.test(move))).toEqual([]);
-  } finally {
-    shelf.close();
-  }
-});
+  },
+);
 
 it("goes on to a mounted row that lies past a control below the list, and leaves after the last", async () => {
   // The app never releases this handle, so the list never mounts its other rows.
@@ -158,6 +163,51 @@ it("goes on to a mounted row that lies past a control below the list, and leaves
     expect(page.focused()).toBe("below");
   } finally {
     InteractionManager.clearInteractionHandle(handle);
+    page.close();
+  }
+});
+
+it("enters the next row of a list where the guide around that row says", async () => {
+  const targets: Record<number, NativeViewHandle | null> = {};
+  const row = (index: number) =>
+    h(
+      TVFocusGuideView,
+      {
+        destinations: [{ current: targets[index] ?? null }],
+        style: { height: 90, flexDirection: "row" },
+      },
+      button(`row-${index}-a`, 90, 70),
+      h(Pressable, {
+        ref: (handle: NativeViewHandle | null) => void (targets[index] = handle),
+        nativeID: `row-${index}-b`,
+        style: { width: 90, height: 70 },
+      }),
+    );
+  const tree = () =>
+    h(
+      View,
+      { style: { width: 640, height: 360 } },
+      h(FlatList<number>, {
+        onFocusCapture: (event: { preventDefault(): void }) => event.preventDefault(),
+        style: { width: 540, height: 200 },
+        data: [0, 1, 2, 3, 4],
+        extraData: {},
+        keyExtractor: String,
+        getItemLayout: (_: unknown, index: number) => ({ length: 90, offset: 90 * index, index }),
+        renderItem: ({ item }) => row(item),
+      }),
+      h(View, { style: { position: "absolute", top: 200 } }, button("near", 90, 60)),
+    );
+  const page = screen(tree());
+  try {
+    await page.pass(500);
+    // The guides learn their destinations once these are mounted.
+    page.render(tree());
+    await page.pass(500);
+    await page.focus("row-2-a");
+    await page.press("down", 100);
+    expect(page.focused()).toBe("row-3-b");
+  } finally {
     page.close();
   }
 });

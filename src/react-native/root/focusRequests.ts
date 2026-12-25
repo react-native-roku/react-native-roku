@@ -340,15 +340,16 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
 
   /** The virtualized lists around each node, innermost first, kept between commits. */
   let listsAround = new WeakMap<SceneTreeElement, readonly MountedList[]>();
-  /** The nearest control `list` has in a direction, unless it is further away
-   * than one length of the list. */
+  /** Where the nearest control or guide that `list` has in a direction sends
+   * focus, unless it is further away than one length of the list. */
   const nearestInList = (
     from: LayoutRect,
     id: string,
     direction: FocusDirection,
     pool: Iterable<readonly [string, NativePlacement]>,
     { list, space }: MountedList,
-  ): { id: string; item: SceneTreeElement } | undefined => {
+    trace: Trace,
+  ): { id: string | undefined; item: SceneTreeElement } | undefined => {
     const itemOf = (candidate: string) => {
       let at = committed.placements.get(candidate)?.node;
       while (at && at.parent !== list) at = at.parent;
@@ -358,7 +359,10 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       from,
       direction,
       pool,
-      (candidate) => candidate !== id && enabled(candidate) && itemOf(candidate) !== undefined,
+      (candidate) =>
+        candidate !== id &&
+        (enabled(candidate) || (catches(candidate, trace) && !within(id, candidate))) &&
+        itemOf(candidate) !== undefined,
     );
     const item = nearest === undefined ? undefined : itemOf(nearest);
     if (nearest === undefined || !item) return undefined;
@@ -366,7 +370,8 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     const gap = space.horizontal
       ? Math.max(to.x - from.x - from.width, from.x - to.x - to.width)
       : Math.max(to.y - from.y - from.height, from.y - to.y - to.height);
-    return gap <= space.viewport ? { id: nearest, item } : undefined;
+    if (gap > space.viewport) return undefined;
+    return { id: guides.size ? guided(id, direction, nearest, trace) : nearest, item };
   };
   /**
    * Holds a move along a virtualized list in that list for as long as the list
@@ -425,14 +430,13 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       }
       const at = children.indexOf(item);
       const next = forward ? at + 1 : at - 1;
-      if (
-        !found &&
-        children[next] !== undefined &&
-        next !== (forward ? end : start) &&
-        !(target !== undefined && guidesOf(target).some((guide) => !within(id, guide)))
-      ) {
-        const inside = nearestInList(from, id, direction, pool, lists[index]);
+      if (!found && children[next] !== undefined && next !== (forward ? end : start)) {
+        const trace: Trace = { dynamic: false, volatile: false };
+        const inside = nearestInList(from, id, direction, pool, lists[index], trace);
         if (inside) {
+          // What a guide says can change between commits, so it is asked again.
+          if (trace.dynamic || trace.volatile) dynamic = true;
+          if (inside.id === id) return { handled: true, dynamic };
           target = inside.id;
           found = inside.item;
         }
