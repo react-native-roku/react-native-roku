@@ -491,9 +491,11 @@ export class DirectScene {
         if (node.parent && node.attached) this.mark(node, flags);
       }
     if (screen.heldRemovals) {
-      for (const node of screen.heldRemovals)
-        if (!node.parent && node.attached) this.removed.push(node);
+      const older: Element[] = [];
+      for (const node of screen.heldRemovals) if (!node.parent && node.attached) older.push(node);
       screen.heldRemovals = undefined;
+      // This commit may also remove the parent they left while it was hidden.
+      this.removed.unshift(...older);
     }
   }
   private resumeMoved(node: Element, screen: Element) {
@@ -746,15 +748,18 @@ export class DirectScene {
         if (revealOwner) while (owner && owner !== revealOwner) owner = owner.parent;
         if (oldScreen !== owner) {
           this.resumeMoved(child, oldScreen);
-          if (oldScreen.heldRemovals)
+          if (oldScreen.heldRemovals) {
+            const older: Element[] = [];
             for (const removed of oldScreen.heldRemovals) {
               for (let at = removed.nativeParent; at; at = at.nativeParent)
                 if (at === child) {
-                  this.removed.push(removed);
+                  older.push(removed);
                   oldScreen.heldRemovals.delete(removed);
                   break;
                 }
             }
+            this.removed.unshift(...older);
+          }
         }
       }
     }

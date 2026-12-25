@@ -496,3 +496,48 @@ it("delivers a prepared child's public layout event once after reveal", async ()
     vi.useRealTimers();
   }
 });
+
+it("removes a leaf before its parent when the parent goes as the screen is shown again", () => {
+  const port = new RecordingSceneGraph(),
+    scene = new DirectScene(port, { viewport: box, text }),
+    root = createDirectReconciler(scene);
+  const card = (children: ReactNode) =>
+    h("group", { key: "card", fields: { id: "card" }, layout: { style: box } }, children);
+  try {
+    root.render(screen(false, [card(item("leaf", "red")), item("stay", "blue")]));
+    root.render(screen(true, [card(null), item("stay", "blue")]));
+    root.render(screen(false, [item("stay", "blue")]));
+    expect(port.root.children[0].children.map((child) => child.fields.id)).toEqual(["stay"]);
+    expect([...port.nodes.values()].some((node) => node.fields.id === "leaf")).toBe(false);
+  } finally {
+    root.unmount();
+  }
+  expect(port.nodes.size).toBe(1);
+});
+
+it("removes a leaf before its parent when the parent goes as their owner leaves the screen", () => {
+  const port = new RecordingSceneGraph(),
+    scene = new DirectScene(port, { viewport: box, text });
+  const make = (type: string, id: string) =>
+    scene.create(type, { fields: { id }, layout: { style: box } });
+  const [hidden, owner, card, leaf] = ["hidden", "owner", "card", "leaf"].map((id) =>
+    make("group", id),
+  );
+  scene.insert(scene.root, hidden);
+  scene.insert(hidden, owner);
+  scene.insert(owner, card);
+  scene.insert(card, leaf);
+  scene.flush();
+  scene.update(hidden, {
+    fields: { id: "hidden" },
+    layout: { style: { ...box, display: "none" } },
+  });
+  scene.remove(card, leaf);
+  scene.flush();
+  scene.remove(owner, card);
+  scene.insert(scene.root, owner);
+  scene.flush();
+  expect(port.root.children.map((child) => child.fields.id)).toEqual(["hidden", "owner"]);
+  expect(port.root.children[1].children).toEqual([]);
+  expect(port.nodes.size).toBe(3);
+});

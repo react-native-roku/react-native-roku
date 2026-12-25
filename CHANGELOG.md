@@ -16,6 +16,9 @@
 - Draw the children of a rounded, clipped View with square corners after one
   second when its mask bitmap is not made yet. They stayed hidden for up to 30
   seconds while other rasters were ahead of it, such as beside a playing video.
+- Show a screen hidden with `display: "none"` again when the same update removes
+  a view whose own child went away while it was hidden. That stopped the app with
+  `STALE_NODE`.
 
 ## [0.88.4-rc.2] - 2026-12-24
 
