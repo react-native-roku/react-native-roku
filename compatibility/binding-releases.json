@@ -40,5 +40,11 @@
     "renderer": "0.88.4-rc.2",
     "note": "Export ViewProps from the React Native entry so wrappers inherit the existing View style type.",
     "sha256": "e9878b964b8cd0a159d978c42eebbeb3ecb53cfc4c67d29172f1ebf39defda87"
+  },
+  {
+    "version": "1.7.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Add the instantReplay remote key.",
+    "sha256": "6b6546af4d1d7d1eb3dba68f7866a80bba7935faa3659005719a584ab875b689"
   }
 ]

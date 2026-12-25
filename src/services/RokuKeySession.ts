@@ -14,6 +14,7 @@ const keys: Readonly<Record<string, NativeRemoteKey>> = {
   play: "playPause",
   rewind: "rewind",
   fastforward: "fastForward",
+  replay: "instantReplay",
   options: "options",
 };
 /** Firmware reports repeated presses without a separate repeat flag. */

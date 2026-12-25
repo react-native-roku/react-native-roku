@@ -991,9 +991,9 @@ What differs:
 - The remote: arrows, `select`, `playPause`, `rewind` and `fastForward` arrive
   as in react-native-tvos through `useTVEventHandler`. Back is
   `hardwareBackPress` and the event `back` (not tvOS's `menu`); the ✱ key is
-  `options`. A held key also reports `longSelect`, `longUp` and so on once it
-  starts repeating, as on Android TV, and Pressable's `onLongPress` fires after
-  `delayLongPress`.
+  `options` and the Instant Replay key is `instantReplay`. A held key also
+  reports `longSelect`, `longUp` and so on once it starts repeating, as on
+  Android TV, and Pressable's `onLongPress` fires after `delayLongPress`.
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under

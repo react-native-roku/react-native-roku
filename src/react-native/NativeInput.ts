@@ -15,6 +15,7 @@ export type NativeRemoteKey =
   | "playPause"
   | "rewind"
   | "fastForward"
+  | "instantReplay"
   | "options";
 export type NativeFocusRequestOrigin = "imperative" | "directional" | "preferred";
 type NativeDirection = Extract<NativeRemoteKey, "up" | "down" | "left" | "right">;

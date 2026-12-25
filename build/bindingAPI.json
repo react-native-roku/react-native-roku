@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -2938,7 +2938,7 @@
       "members": ["body", "key", "phase", "route", "selectTiming"]
     },
     "react-native/NativeInput.d.ts#NativeRemoteKey": {
-      "type": "export type NativeRemoteKey = \"up\" | \"down\" | \"left\" | \"right\" | \"select\" | \"back\" | \"playPause\" | \"rewind\" | \"fastForward\" | \"options\";"
+      "type": "export type NativeRemoteKey = \"up\" | \"down\" | \"left\" | \"right\" | \"select\" | \"back\" | \"playPause\" | \"rewind\" | \"fastForward\" | \"instantReplay\" | \"options\";"
     },
     "react-native/NativeInput.d.ts#NativeSelectTiming": {
       "type": "export interface NativeSelectTiming {\n    readonly elapsedMs: number;\n    readonly confirm?: (report: (elapsedMs: number) => void) => void;\n}",

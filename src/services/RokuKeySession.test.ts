@@ -15,6 +15,9 @@ describe("firmware key lifecycle", () => {
     keys.handle("OK", false, dispatch);
     keys.handle("play", true, dispatch);
     keys.handle("fastforward", true, dispatch);
+    keys.handle("replay", true, dispatch);
+    keys.handle("replay", true, dispatch);
+    keys.handle("replay", false, dispatch);
     expect(keys.handle("unknown-partner-key", true, dispatch)).toBe(false);
     keys.reset();
     keys.handle("OK", true, dispatch);
@@ -24,6 +27,9 @@ describe("firmware key lifecycle", () => {
       { key: "select", phase: "up" },
       { key: "playPause", phase: "down" },
       { key: "fastForward", phase: "down" },
+      { key: "instantReplay", phase: "down" },
+      { key: "instantReplay", phase: "repeat" },
+      { key: "instantReplay", phase: "up" },
       { key: "select", phase: "down" },
     ]);
   });

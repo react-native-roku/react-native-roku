@@ -10,6 +10,8 @@
 - Keep the children of a `View`, and of a `Pressable` with a border, mounted
   when its `backgroundColor` appears or goes away. React remounted them, which
   restarted a video inside.
+- Report the remote's Instant Replay key as `instantReplay` through
+  `useTVEventHandler` and `TVEventHandler`. It was dropped before.
 
 ## [0.88.4-rc.2] - 2026-12-24
 

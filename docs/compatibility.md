@@ -387,8 +387,8 @@ warning. Remote adjustment is host-tested.
 ## Remote keys
 
 `useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,
-`right`, `select`, `playPause`, `rewind`, `fastForward`, `back` and `options`
-(Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
+`right`, `select`, `playPause`, `rewind`, `fastForward`, `instantReplay`, `back`
+and `options` (Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
 `repeat` while a key is held. `tag` and `target` identify the observed focus
 target when it has a native tag. A `body` is populated only when the host
 supplies one. A held key also reports its long press once,
