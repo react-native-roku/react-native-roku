@@ -32,6 +32,13 @@ export function hasRoundedCorners(style: LayoutStyle): boolean {
   }
   return rounded;
 }
+/** Whether a rounded surface has neither a fill nor a border, from its native
+ * colors. A frame holds about 250 rounded Rectangles on OS 16. Past that the
+ * Roku turns everything drawn earlier in the frame black, and a Rectangle that
+ * paints nothing counts like any other unless it is not visible. */
+export function paintsNothing(fill: string, border: number, borderColor: string): boolean {
+  return fill.endsWith("00") && (border === 0 || borderColor.endsWith("00"));
+}
 export function surfaceRadii(
   style: LayoutStyle,
   width: number,

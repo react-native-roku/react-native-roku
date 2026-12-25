@@ -1,5 +1,5 @@
 import type { LayoutStyle } from "../layout/flexLayout";
-import { surfaceRadii } from "../graphics/surfaces";
+import { paintsNothing, surfaceRadii } from "../graphics/surfaces";
 import type { CompactPaint } from "../react-native/nativeLayout";
 import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
@@ -124,7 +124,11 @@ export class PaintResources {
         const width = Math.max(0, owner.width - 2 * inset),
           height = Math.max(0, owner.height - 2 * inset);
         this.field(1, "translation", [inset, inset]);
-        this.field(1, "visible", width > 0 && height > 0);
+        this.field(
+          1,
+          "visible",
+          width > 0 && height > 0 && !paintsNothing(paint.fill, border, paint.color),
+        );
         this.field(1, "width", width);
         this.field(1, "height", height);
         this.field(1, "color", paint.fill);

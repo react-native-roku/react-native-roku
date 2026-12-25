@@ -785,6 +785,8 @@ export function planFields(
     }
     if (entry.props.layout?.maskReadiness != null)
       native.visible = entry.props.layout.maskReadiness === true;
+    // A rounded surface without paint stays out of the frame.
+    if (decoration === "surface" && entry.props.fields?.visible === false) native.visible = false;
     // pointerEvents controls touch hit testing, not non-touch/TV focus.
     if (!visible && native.focusable === true) native.focusable = false;
     // A retained walk skips unchanged descendants. When this node's own

@@ -39,7 +39,7 @@ import { imageProbeTimeoutMs } from "./imageProbe";
 import { sceneAffine } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
 import { usableEllipsizeMode } from "../layout/textLayout";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
   useNativeHost,
@@ -53,7 +53,12 @@ import {
   type NativeViewHandle,
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
-import { hasRoundedCorners, roundedBorder, type NativeGraphics } from "../graphics/surfaces";
+import {
+  hasRoundedCorners,
+  paintsNothing,
+  roundedBorder,
+  type NativeGraphics,
+} from "../graphics/surfaces";
 import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPressable";
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
@@ -329,6 +334,11 @@ function roundedPaintStyle(style: LayoutStyle): LayoutStyle {
 
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
+/** Keeps a rounded surface that paints nothing mounted, but out of the frame. */
+function roundedSurfaceFields(color: string, border: number, borderColor: string): SceneFields {
+  return paintsNothing(color, border, borderColor) ? { color, visible: false } : { color };
+}
+
 export function background(style: LayoutStyle, graphics?: NativeGraphics): ReactNode[] {
   const result: ReactNode[] = [];
   const rounded = hasRoundedCorners(style);
@@ -343,19 +353,22 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
       __RNR_EXPERIMENT_DIRECT_COMMIT__
     ) {
+      const borderColor = style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor);
       return [
         createElement("rectangle", {
           key: "direct-rounded-surface",
-          fields: {
-            color: style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
-          },
+          fields: roundedSurfaceFields(
+            style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
+            border,
+            borderColor,
+          ),
           layout: {
             decoration: "surface",
             border,
             radiusStyle: roundedPaintStyle(style),
             compactPaint: {
               kind: "border",
-              color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+              color: borderColor,
             },
           },
         } satisfies SceneElementProps & { key: string }),
@@ -367,7 +380,11 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
         "rectangle",
         {
           key: "rounded-surface",
-          fields: { color: rokuColor(style.backgroundColor ?? "transparent") },
+          fields: roundedSurfaceFields(
+            rokuColor(style.backgroundColor ?? "transparent"),
+            border,
+            rokuColor(style.borderColor ?? "black"),
+          ),
           layout: { decoration: "surface", border },
         },
         createElement("effect", {
@@ -497,15 +514,18 @@ export const ScrollViewLayer = forwardRef<
         props.accessible !== true &&
         element.layout.pointerEvents === "none" &&
         !style.transform;
+      const borderColor = style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor);
       return createElement(rectangle ? "rectangle" : "group", {
-        fields: rectangle ? { ...element.fields, color: fill } : element.fields,
+        fields: rectangle
+          ? { ...element.fields, ...roundedSurfaceFields(fill, border, borderColor) }
+          : element.fields,
         layout: {
           ...element.layout,
           border,
           ...(rectangle && { roundedSurfaceRect: true }),
           compactPaint: {
             kind: "surface",
-            color: style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor),
+            color: borderColor,
             fill,
           },
         },
