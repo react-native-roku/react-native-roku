@@ -5,8 +5,9 @@
 - Leave rounded surfaces without a fill or a border out of the frame. A Roku on
   OS 16 draws about 250 rounded Rectangles in one frame and turns everything
   drawn earlier black after that. Unpainted surfaces counted toward it.
-- Keep focus in a virtualized list whose next items are not mounted yet. Quick
-  arrow presses could reach a control outside the list, such as a side menu.
+- Keep focus in a virtualized list whose next items are not mounted yet, or are
+  scrolled out beside a nearer control. Quick arrow presses could reach a
+  control outside the list, such as a side menu.
 - Keep the children of a `View`, and of a `Pressable` with a border, mounted
   when its `backgroundColor` appears or goes away. React remounted them, which
   restarted a video inside.

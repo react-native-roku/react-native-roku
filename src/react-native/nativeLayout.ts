@@ -32,15 +32,18 @@ export const coveredCollectionLayouts = /* @__PURE__ */ new WeakMap<
 
 export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
 export const nativeImage = Symbol("nativeImage");
-/** On the spacer that stands for items a list has not mounted. The value is
- * an `UnmountedItems`. */
-export const unmountedItems = Symbol("unmountedItems");
-/** What a list says about the items a spacer stands for. */
-export interface UnmountedItems {
-  readonly side: "before" | "after";
-  horizontal: boolean;
-  /** The list has yet to mount the items it wants on this side. */
-  filling: boolean;
+/** On the two spacers around a list's mounted items. Its value is the list's
+ * `CollectionSpace`; the spacer before the items comes first. */
+export const collectionSpace = Symbol("collectionSpace");
+/** What a list says about itself to a directional key, as of its last commit. */
+export interface CollectionSpace {
+  readonly horizontal: boolean;
+  /** The length of the visible part along the scrolling axis. */
+  viewport: number;
+  /** Items are not mounted on this side: the list wants no more there for now,
+   * or `"filling"` when it has yet to mount some that it wants. */
+  before: false | "unmounted" | "filling";
+  after: false | "unmounted" | "filling";
 }
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */

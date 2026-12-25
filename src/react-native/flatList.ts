@@ -38,9 +38,9 @@ import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { LayoutStyle } from "../layout/flexLayout";
 import {
   coveredCollectionLayouts,
+  collectionSpace,
   layoutOnlyCollectionCell,
-  unmountedItems,
-  type UnmountedItems,
+  type CollectionSpace,
 } from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
@@ -296,14 +296,6 @@ function FlatListCellContent<T>(props: CellProps<T>) {
  * rows. A shallow comparison of all props is the intended rule. */
 const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
 
-/** The space of items that are not mounted, marked for directional focus. */
-const spacerStyle = (dimension: "width" | "height", size: number, items: UnmountedItems | false) =>
-  ({
-    [dimension]: size,
-    flexShrink: 0,
-    ...(items && { [unmountedItems]: items }),
-  }) as LayoutStyle;
-
 /** How long the window may stay short of its full overscan after the last scroll.
  * It outlasts a held key's repeat and the 240 ms between paced presses, so
  * moves in a run share one catch-up, yet it is short enough that the settled
@@ -321,6 +313,11 @@ function useBatchedWindow(
   batch: number,
   period: number,
   scroll: { readonly current: ScrollViewHandle | null },
+  committed: {
+    readonly window: { current: CollectionWindow };
+    readonly space: CollectionSpace;
+    readonly viewport: number;
+  },
 ) {
   const host = useNativeHost();
   const [retained, setRetained] = useState(target);
@@ -393,6 +390,11 @@ function useBatchedWindow(
   useLayoutEffect(() => {
     committedKeys.current = keys;
     committedVisible.current = measured ? visible : undefined;
+    committed.window.current = window;
+    const { space } = committed;
+    space.viewport = committed.viewport;
+    space.before = first > 0 && (measured && first > target.first ? "filling" : "unmounted");
+    space.after = last < keys.length && (measured && last < target.last ? "filling" : "unmounted");
   });
   useLayoutEffect(() => {
     if (retained.first !== first || retained.last !== last) {
@@ -575,6 +577,13 @@ function FlatListWindow<T>(
   // Callback identity is compared over the last committed window. A scroll
   // commit keeps the same props, so it reuses both caches without callbacks.
   const committedWindow = useRef<CollectionWindow>({ first: 0, last: 0 });
+  // A directional key asks whether this list can still go on in its direction.
+  const space = useRef<CollectionSpace>({
+    horizontal,
+    viewport: 0,
+    before: false,
+    after: false,
+  }).current;
   const keyCache = useRef<CollectionKeys<T> | null>(null);
   const keyState = resolveKeys(
     keyCache.current,
@@ -692,18 +701,8 @@ function FlatListWindow<T>(
     batch,
     period,
     scroll,
+    { window: committedWindow, space, viewport },
   );
-  // A directional key that finds nothing mounted ahead asks whether this list
-  // has yet to mount the items it wants on that side.
-  const [unmounted] = useState((): Record<"before" | "after", UnmountedItems> => ({
-    before: { side: "before", horizontal, filling: false },
-    after: { side: "after", horizontal, filling: false },
-  }));
-  useLayoutEffect(() => {
-    unmounted.before.horizontal = unmounted.after.horizontal = horizontal;
-    unmounted.before.filling = viewportMeasured && first > desiredFirst;
-    unmounted.after.filling = viewportMeasured && last < desiredLast;
-  });
   const mounted = props.data.slice(first, last);
   const before = layout.frames[first]?.offset ?? 0,
     after = Math.max(
@@ -891,9 +890,6 @@ function FlatListWindow<T>(
     for (const key of measurements.current.keys())
       if (!currentKeys.has(key)) measurements.current.delete(key);
   }, [keys]);
-  useLayoutEffect(() => {
-    committedWindow.current = { first, last };
-  }, [first, last]);
   const warnedDuplicates = useRef<readonly string[]>([]);
   useLayoutEffect(() => {
     if (duplicates.length === 0 || warnedDuplicates.current === duplicates) return;
@@ -1177,7 +1173,11 @@ function FlatListWindow<T>(
             {},
             createElement(View, {
               key: "before",
-              style: spacerStyle(dimension, before, first > 0 && unmounted.before),
+              style: {
+                [dimension]: before,
+                flexShrink: 0,
+                [collectionSpace]: space,
+              } as LayoutStyle,
               onLayout(event) {
                 if (props.ListHeaderComponent == null) return;
                 // The following cell's committed origin includes the header's
@@ -1208,7 +1208,7 @@ function FlatListWindow<T>(
             }),
             createElement(View, {
               key: "after",
-              style: spacerStyle(dimension, after, last < props.data.length && unmounted.after),
+              style: { [dimension]: after, flexShrink: 0, [collectionSpace]: space } as LayoutStyle,
             }),
           ),
       props.ListFooterComponent
