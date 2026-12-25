@@ -520,3 +520,67 @@ it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
     }
   },
 );
+
+it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  "shows the clips of one screen together when their masks are late",
+  async () => {
+    const f = fixture();
+    const ids = Array.from({ length: 12 }, (_, index) => `late-${index}`);
+    try {
+      f.root.render(
+        h(
+          View,
+          null,
+          ...ids.map((id, index) =>
+            h(
+              View,
+              {
+                key: id,
+                style: { width: 100 + index, height: 80, borderRadius: 10, overflow: "hidden" },
+              },
+              caption(id, "Poster"),
+            ),
+          ),
+        ),
+      );
+      await f.turns();
+      const batches = f.scene.maskBatches.length;
+      await vi.advanceTimersByTimeAsync(clipRevealMs);
+      await f.turns();
+      expect(ids.filter((id) => !f.scene.drawable(f.node(id)))).toEqual([]);
+      expect(f.scene.maskBatches.length - batches).toBe(1);
+    } finally {
+      f.close();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
+
+it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  "gives a late clip's control the focus it was asked for",
+  async () => {
+    const f = fixture();
+    const inside = createRef<NativeViewHandle>();
+    const button = (id: string, props: object) =>
+      h(Pressable, { nativeID: id, onPress() {}, style: { width: 90, height: 35 }, ...props });
+    try {
+      f.root.render(
+        h(
+          View,
+          null,
+          button("outside", { hasTVPreferredFocus: true }),
+          card(button("inside", { ref: inside })),
+        ),
+      );
+      await f.turns();
+      inside.current!.requestTVFocus();
+      await f.turns();
+      expect(f.input.focusedID).toBe("outside");
+      await vi.advanceTimersByTimeAsync(clipRevealMs);
+      await f.turns();
+      expect(f.input.focusedID).toBe("inside");
+    } finally {
+      f.close();
+    }
+  },
+);

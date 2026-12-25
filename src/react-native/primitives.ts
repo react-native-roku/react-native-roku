@@ -645,6 +645,13 @@ type ComposedDimensions = { width: number; height: number; issued?: () => void }
 /** How long a rounded clip hides its children for a mask bitmap that is not
  * made yet. After that they are drawn with square corners until it is. */
 export const clipRevealMs = 1000;
+/** Clips that began to wait together are shown together, in one commit. */
+interface LateClips {
+  readonly since: number;
+  readonly show: Set<() => void>;
+  readonly timer: ReturnType<typeof setTimeout>;
+}
+let lateClips: LateClips | undefined;
 
 export function SurfaceClip({
   style,
@@ -668,34 +675,17 @@ export function SurfaceClip({
   });
   const load = attempt.phase;
   const displayMask = composed && host.uiResolution !== undefined;
-  // The bitmap waits for its turn behind other rasters, which can take many
-  // seconds on a busy Roku. Once it is issued the deadline below applies.
   const [overdue, setOverdue] = useState(false);
-  const waiting = !!composed && !complete && !overdue;
-  useEffect(() => {
-    if (!waiting || revealed.current) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let active = true;
-    void host.whenCommitted().then(
-      () => {
-        if (!active) return;
-        timer = setTimeout(() => {
-          if (!maskSize.current) setOverdue(true);
-        }, clipRevealMs);
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [host, waiting]);
   // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
   // Clearing and recommitting the address retries that decode without remounting children.
   useEffect(() => {
     if (complete || (!composed && !masks)) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let late: LateClips | undefined;
+    const revealLate = () => {
+      if (!maskSize.current) setOverdue(true);
+    };
     void host.whenCommitted().then(
       () => {
         if (!active) return;
@@ -733,7 +723,23 @@ export function SurfaceClip({
             timer = setTimeout(expire, displayMask ? 1500 : imageProbeTimeoutMs);
           };
           if (maskSize.current) composedDimensions.current.issued();
-          else timer = setTimeout(expire, imageProbeTimeoutMs);
+          else {
+            timer = setTimeout(expire, imageProbeTimeoutMs);
+            // The bitmap waits for its turn behind other rasters, which can
+            // take many seconds on a busy Roku.
+            if (!revealed.current) {
+              const now = Date.now();
+              late = lateClips;
+              if (!late || now < late.since || now - late.since > 50) {
+                const show = new Set<() => void>();
+                const timer = setTimeout(() => {
+                  for (const reveal of show) reveal();
+                }, clipRevealMs);
+                lateClips = late = { since: now, show, timer };
+              }
+              late.show.add(revealLate);
+            }
+          }
           return;
         }
         timer = setTimeout(
@@ -755,6 +761,10 @@ export function SurfaceClip({
     return () => {
       active = false;
       clearTimeout(timer);
+      if (late?.show.delete(revealLate) && !late.show.size) {
+        clearTimeout(late.timer);
+        if (lateClips === late) lateClips = undefined;
+      }
       RNR_DIRECT: if (
         composed &&
         typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
