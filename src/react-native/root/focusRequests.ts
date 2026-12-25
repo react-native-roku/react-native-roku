@@ -147,7 +147,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     covered.delete(id);
     openers.delete(id);
     if (recent[recent.length - 1] === id) return;
-    focusedAt = Date.now();
+    focusedAt = performance.now();
     const index = recent.indexOf(id);
     if (index >= 0) recent.splice(index, 1);
     recent.push(id);
@@ -451,7 +451,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       const skipped =
         (low < start && start < high && space.before) || (low < end && end < high && space.after);
       if (skipped) {
-        if (Date.now() - focusedAt < (skipped === "filling" ? listFillMs : listCatchUpMs))
+        if (performance.now() - focusedAt < (skipped === "filling" ? listFillMs : listCatchUpMs))
           return { handled: true, dynamic: true };
         dynamic = true;
       }
