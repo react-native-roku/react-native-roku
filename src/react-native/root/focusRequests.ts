@@ -388,26 +388,29 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     target: string | undefined,
     dynamic: boolean,
   ): { handled: boolean; target?: string; dynamic: boolean } => {
-    let lists = listsAround.get(origin);
-    if (!lists) {
-      const found: MountedList[] = [];
-      for (
-        let item = origin, list: SceneTreeElement | undefined = item.parent;
-        list;
-        item = list, list = item.parent
-      ) {
-        const { children } = list;
-        for (let index = 0; index < children.length && index < 8; index++) {
-          const child = children[index];
-          const space =
-            child.kind === "element" &&
-            (child.props.layout?.style?.[collectionSpace as never] as CollectionSpace | undefined);
-          if (!space) continue;
-          found.push({ list, item, space, before: child });
-          break;
-        }
+    // Controls share most of their ancestors, so each remembers its own answer.
+    const unknown: SceneTreeElement[] = [];
+    let known: readonly MountedList[] | undefined;
+    for (let at: SceneTreeElement | undefined = origin; at; at = at.parent) {
+      known = listsAround.get(at);
+      if (known) break;
+      unknown.push(at);
+    }
+    let lists: readonly MountedList[] = known ?? [];
+    for (let depth = unknown.length - 1; depth >= 0; depth--) {
+      const item = unknown[depth];
+      const list: SceneTreeElement | undefined = item.parent;
+      const children = list?.children;
+      for (let index = 0; children && index < children.length && index < 8; index++) {
+        const child = children[index];
+        const space =
+          child.kind === "element" &&
+          (child.props.layout?.style?.[collectionSpace as never] as CollectionSpace | undefined);
+        if (!space) continue;
+        lists = [{ list: list!, item, space, before: child }, ...lists];
+        break;
       }
-      listsAround.set(origin, (lists = found));
+      listsAround.set(item, lists);
     }
     const horizontal = direction === "left" || direction === "right";
     const forward = direction === "right" || direction === "down";
