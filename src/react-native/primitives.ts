@@ -334,6 +334,13 @@ function roundedPaintStyle(style: LayoutStyle): LayoutStyle {
 
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
+const hasBorder = (style: LayoutStyle) =>
+  style.borderWidth != null ||
+  style.borderTopWidth != null ||
+  style.borderBottomWidth != null ||
+  style.borderLeftWidth != null ||
+  style.borderRightWidth != null;
+
 /** Keeps a rounded surface that paints nothing mounted, but out of the frame. */
 function roundedSurfaceFields(color: string, border: number, borderColor: string): SceneFields {
   return paintsNothing(color, border, borderColor) ? { color, visible: false } : { color };
@@ -532,7 +539,7 @@ export const ScrollViewLayer = forwardRef<
       } satisfies SceneElementProps);
     }
   }
-  const nativeProps = {
+  const nativeProps: SceneElementProps & { backgroundFields?: SceneFields } = {
     fields: element.fields,
     layout:
       props.scrollTranslation || props.focusScroll || layoutOnlyRoundedClip
@@ -586,7 +593,21 @@ export const ScrollViewLayer = forwardRef<
       imageStyle.height === style.height &&
       Object.keys(imageStyle).length === 2;
   }
-  const paint = omitTransparentPaint ? [] : background(style, host.graphics);
+  // The scene owns a square background. As a React child it would shift the
+  // authored children when it appears or leaves, and React would remount them.
+  const square = !hasRoundedCorners(style);
+  const backgroundFields =
+    square && style.backgroundColor != null
+      ? plainBackgroundFields(style.backgroundColor)
+      : undefined;
+  if (backgroundFields) nativeProps.backgroundFields = backgroundFields;
+  const paint =
+    omitTransparentPaint || (square && !hasBorder(style))
+      ? []
+      : background(
+          backgroundFields ? { ...style, backgroundColor: undefined } : style,
+          host.graphics,
+        );
   const children =
     clips && hasRoundedCorners(style)
       ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
@@ -1599,18 +1620,17 @@ function pressableElement(
   const presentation = presentationProp(props);
   const layout = presentation ? { ...base, focusPresentation: presentation } : base;
   const rounded = hasRoundedCorners(paint);
-  const simplePaint =
-    !rounded &&
-    paint.borderWidth == null &&
-    paint.borderTopWidth == null &&
-    paint.borderBottomWidth == null &&
-    paint.borderLeftWidth == null &&
-    paint.borderRightWidth == null;
   const backgroundFields =
-    simplePaint && paint.backgroundColor != null
+    !rounded && paint.backgroundColor != null
       ? plainBackgroundFields(paint.backgroundColor)
       : undefined;
-  const decorations = simplePaint ? undefined : background(paint, host.graphics);
+  const decorations =
+    !rounded && !hasBorder(paint)
+      ? undefined
+      : background(
+          backgroundFields ? { ...paint, backgroundColor: undefined } : paint,
+          host.graphics,
+        );
   const content = typeof props.children === "function" ? props.children(state) : props.children;
   const child =
     paint.overflow === "hidden" && rounded
@@ -1623,7 +1643,13 @@ function pressableElement(
   if (!decorations?.length)
     return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
   decorations.push(child);
-  return sceneElementWithChildren("group", { fields, layout, events, children: decorations });
+  return sceneElementWithChildren("group", {
+    fields,
+    layout,
+    events,
+    backgroundFields,
+    children: decorations,
+  });
 }
 
 export function Pressable(props: PressableProps) {
