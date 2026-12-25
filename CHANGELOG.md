@@ -12,6 +12,9 @@
   restarted a video inside.
 - Report the remote's Instant Replay key as `instantReplay` through
   `useTVEventHandler` and `TVEventHandler`. It was dropped before.
+- Draw the children of a rounded, clipped View with square corners after one
+  second when its mask bitmap is not made yet. They stayed hidden for up to 30
+  seconds while other rasters were ahead of it, such as beside a playing video.
 
 ## [0.88.4-rc.2] - 2026-12-24
 

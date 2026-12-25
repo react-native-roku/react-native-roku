@@ -47,7 +47,9 @@ export class MaskRepaint {
 
   sync(node: Element) {
     const ownsPaint =
-      node.props.layout?.maskReadiness === true && node.parent?.props.layout?.composedMask === true;
+      node.props.layout?.maskReadiness === true &&
+      !node.props.layout.maskOverdue &&
+      node.parent?.props.layout?.composedMask === true;
     if (!node.maskPaint && !ownsPaint) return;
     const state = stateOf(node);
     const wasHidden = state.hidden;

@@ -46,5 +46,11 @@
     "renderer": "0.88.4-rc.3",
     "note": "Add the instantReplay remote key.",
     "sha256": "6b6546af4d1d7d1eb3dba68f7866a80bba7935faa3659005719a584ab875b689"
+  },
+  {
+    "version": "1.8.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Mark the content of a rounded clip that is shown before its mask.",
+    "sha256": "ffaed9572749483841ef2319d9c0f8dd4047fc339f89364ee99be914cdfd9821"
   }
 ]

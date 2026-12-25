@@ -1,13 +1,13 @@
 import { createElement as h, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
-import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
+import type { SceneGraphPort, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { NativeInput } from "./NativeInput";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { Pressable, Text, View } from "./primitives";
+import { clipRevealMs, Pressable, Text, View } from "./primitives";
 
 type MaskRequest = Parameters<NonNullable<TextRasterProvider["acquirePixels"]>>[0];
 type Bitmap = { uri: string; width: number; height: number };
@@ -79,9 +79,10 @@ class MaskPort extends RecordingSceneGraph {
   }
 }
 
-function fixture(height = 1080) {
+function fixture(height = 1080, requestMaskRepaint?: SceneGraphPort["requestMaskRepaint"]) {
   const density = height / 1080;
   const scene = new MaskPort();
+  if (requestMaskRepaint) Object.assign(scene, { requestMaskRepaint });
   const input = new NativeInput();
   const requests: Pending[] = [];
   const assets = new Map<string, Promise<Bitmap>>();
@@ -480,3 +481,42 @@ it("does not steal focus on mask reveal after a newer request", async () => {
     f.close();
   }
 });
+
+// Planned holds the whole commit for these bitmaps.
+it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  "draws the content of a rounded clip with square corners while its mask is late",
+  async () => {
+    const repaint = vi.fn();
+    const f = fixture(1080, repaint);
+    try {
+      f.root.render(card());
+      await f.turns();
+      const { outer, inner } = f.pair();
+      await vi.advanceTimersByTimeAsync(clipRevealMs - 100);
+      await f.turns();
+      expect(f.scene.drawable(f.node("avatar-name"))).toBe(false);
+      await vi.advanceTimersByTimeAsync(100);
+      await f.turns();
+      expect(f.scene.drawable(f.node("avatar-name"))).toBe(true);
+
+      // The masks still apply when they arrive, and the content never leaves.
+      const name = f.node("avatar-name");
+      outer.reply();
+      inner.reply();
+      await f.root.whenCommitted();
+      await f.turns();
+      expect(f.mask(outer.bitmap)).toBeDefined();
+      expect(f.mask(inner.bitmap)).toBeDefined();
+      expect(f.scene.drawable(name)).toBe(true);
+      repaint.mockClear();
+      await f.decode(outer.bitmap);
+      await f.decode(inner.bitmap);
+      expect(f.scene.drawable(name)).toBe(true);
+      expect(f.node("avatar-name")).toBe(name);
+      // The firmware does not draw a decoded mask by itself.
+      expect(repaint).toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);

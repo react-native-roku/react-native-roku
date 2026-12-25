@@ -642,6 +642,10 @@ View.displayName = "RokuView";
 
 type ComposedDimensions = { width: number; height: number; issued?: () => void };
 
+/** How long a rounded clip hides its children for a mask bitmap that is not
+ * made yet. After that they are drawn with square corners until it is. */
+export const clipRevealMs = 1000;
+
 export function SurfaceClip({
   style,
   children,
@@ -664,6 +668,28 @@ export function SurfaceClip({
   });
   const load = attempt.phase;
   const displayMask = composed && host.uiResolution !== undefined;
+  // The bitmap waits for its turn behind other rasters, which can take many
+  // seconds on a busy Roku. Once it is issued the deadline below applies.
+  const [overdue, setOverdue] = useState(false);
+  const waiting = !!composed && !complete && !overdue;
+  useEffect(() => {
+    if (!waiting || revealed.current) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = true;
+    void host.whenCommitted().then(
+      () => {
+        if (!active) return;
+        timer = setTimeout(() => {
+          if (!maskSize.current) setOverdue(true);
+        }, clipRevealMs);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [host, waiting]);
   // MaskGroup has no loadStatus. Its two positive dimensions acknowledge the bitmap.
   // Clearing and recommitting the address retries that decode without remounting children.
   useEffect(() => {
@@ -751,10 +777,12 @@ export function SurfaceClip({
         setReady((previous) => (previous === "unclipped" ? previous : 15));
       }
     };
+    const masked = revealed.current || maskFailed || ready === 15;
     const gateLayout = {
       decoration: "background" as const,
       paintWrapper: true,
-      maskReadiness: revealed.current || maskFailed || ready === 15,
+      maskReadiness: masked || overdue,
+      ...(overdue && !masked && { maskOverdue: true as const }),
     };
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&

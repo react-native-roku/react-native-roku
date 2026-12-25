@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -25,7 +25,8 @@
         "since": "0.88.4-rc.0",
         "value": true,
         "type": "export declare function DynamicSvg({ props, element, children, box, }: {\n    props: SvgProps;\n    element: ReturnType<typeof useElement>;\n    children: readonly Shape[];\n    box: readonly number[];\n}): import(\"react\").ReactElement<{\n    fields: {\n        id: string;\n    };\n    layout: {\n        id?: string;\n        nativeTag?: number | null;\n        view?: import(\"../react-native\").NativeViewHandle;\n        style?: import(\"..\").LayoutStyle;\n        focusable?: boolean;\n        focusEvents?: import(\"../react-native/focusEvents\").NativeFocusBinding;\n        focusTargets?: import(\"../react-native/nativeHostContext\").NativePlacement[\"focusTargets\"];\n        focusPresentation?: import(\"../react-native\").TVFocusPresentation;\n        accessibilityLabel?: string;\n        accessibility?: import(\"../react-native/accessibility\").AccessibilitySemantics;\n        importantForAccessibility?: string;\n        accessibilityElementsHidden?: boolean;\n        accessible?: boolean;\n        pointerEvents?: string;\n        testID?: string;\n        scrollTranslation?: readonly [\n            number,\n            number\n        ];\n        focusScroll?: import(\"../react-native/nativeLayout\").FocusScrollSource;\n        layoutOnlyCell?: boolean;\n        layoutOnlyPadding?: true;\n        layoutOnlyRoundedClip?: true;\n        onLayout(event: unknown): void;\n    };\n}, string | import(\"react\").JSXElementConstructor<any>>;",
-        "declaration": "vector/dynamicSvg.d.ts#DynamicSvg"
+        "declaration": "vector/dynamicSvg.d.ts#DynamicSvg",
+        "fields": { "maskOverdue": "0.88.4-rc.3" }
       },
       "Ellipse": {
         "since": "0.88.4-rc.0",
@@ -846,13 +847,15 @@
         "since": "0.88.4-rc.0",
         "value": true,
         "type": "export declare function useElement(props: NativeElementProps, ref: ForwardedRef<NativeViewHandle>): {\n    id: string;\n    nativeTag: number | null;\n    style: Readonly<Record<string, unknown>>;\n    layout: NativeViewLayout;\n    fields: {\n        id: string;\n    };\n};",
-        "declaration": "react-native/primitives.d.ts#useElement"
+        "declaration": "react-native/primitives.d.ts#useElement",
+        "fields": { "maskOverdue": "0.88.4-rc.3" }
       },
       "useNativeHost": {
         "since": "0.88.4-rc.0",
         "value": true,
         "type": "export declare function useNativeHost(): NativeHostContextValue;",
-        "declaration": "react-native/nativeHostContext.d.ts#useNativeHost"
+        "declaration": "react-native/nativeHostContext.d.ts#useNativeHost",
+        "fields": { "maskOverdue": "0.88.4-rc.3" }
       },
       "videoEndedBeforePlayback": {
         "since": "0.88.4-rc.2",
@@ -4322,7 +4325,7 @@
       "members": ["content", "extents", "horizontal", "inferred", "plan", "viewport"]
     },
     "react-native/nativeLayout.d.ts#NativeDecorationLayout": {
-      "type": "export interface NativeDecorationLayout {\n    readonly compactPaint?: CompactPaint;\n    readonly roundedSurfaceRect?: true;\n    readonly limitImageDecode?: boolean;\n    readonly decoration?: \"background\" | \"vector\" | \"surface\" | \"Top\" | \"Bottom\" | \"Left\" | \"Right\";\n    readonly vectorRect?: LayoutRect;\n    readonly thickness?: number;\n    readonly border?: number;\n    readonly paintWrapper?: boolean;\n    readonly maskReadiness?: boolean;\n    readonly layoutOnlyMaskGate?: true;\n    readonly composedMask?: boolean;\n    readonly onRasterFailure?: () => void;\n    readonly onRasterSource?: (uri: string) => void;\n    readonly onMaskBitmap?: (width: number, height: number) => void;\n    readonly fillBitmapMask?: boolean;\n    readonly corner?: number;\n    readonly radiusStyle?: LayoutStyle;\n}",
+      "type": "export interface NativeDecorationLayout {\n    readonly compactPaint?: CompactPaint;\n    readonly roundedSurfaceRect?: true;\n    readonly limitImageDecode?: boolean;\n    readonly decoration?: \"background\" | \"vector\" | \"surface\" | \"Top\" | \"Bottom\" | \"Left\" | \"Right\";\n    readonly vectorRect?: LayoutRect;\n    readonly thickness?: number;\n    readonly border?: number;\n    readonly paintWrapper?: boolean;\n    readonly maskReadiness?: boolean;\n    readonly maskOverdue?: true;\n    readonly layoutOnlyMaskGate?: true;\n    readonly composedMask?: boolean;\n    readonly onRasterFailure?: () => void;\n    readonly onRasterSource?: (uri: string) => void;\n    readonly onMaskBitmap?: (width: number, height: number) => void;\n    readonly fillBitmapMask?: boolean;\n    readonly corner?: number;\n    readonly radiusStyle?: LayoutStyle;\n}",
       "references": [
         "layout/flexLayout.d.ts#LayoutRect",
         "layout/flexLayout.d.ts#LayoutStyle",
@@ -4337,6 +4340,7 @@
         "fillBitmapMask",
         "layoutOnlyMaskGate",
         "limitImageDecode",
+        "maskOverdue",
         "maskReadiness",
         "onMaskBitmap",
         "onRasterFailure",
