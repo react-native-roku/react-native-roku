@@ -36,7 +36,12 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { coveredCollectionLayouts, layoutOnlyCollectionCell } from "./nativeLayout";
+import {
+  coveredCollectionLayouts,
+  layoutOnlyCollectionCell,
+  unmountedItems,
+  type UnmountedItems,
+} from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -290,6 +295,14 @@ function FlatListCellContent<T>(props: CellProps<T>) {
  * separator are unchanged, so scroll commits skip renderItem for retained
  * rows. A shallow comparison of all props is the intended rule. */
 const FlatListCell = memo(FlatListCellContent) as typeof FlatListCellContent;
+
+/** The space of items that are not mounted, marked for directional focus. */
+const spacerStyle = (dimension: "width" | "height", size: number, items: UnmountedItems | false) =>
+  ({
+    [dimension]: size,
+    flexShrink: 0,
+    ...(items && { [unmountedItems]: items }),
+  }) as LayoutStyle;
 
 /** How long the window may stay short of its full overscan after the last scroll.
  * It outlasts a held key's repeat and the 240 ms between paced presses, so
@@ -680,6 +693,17 @@ function FlatListWindow<T>(
     period,
     scroll,
   );
+  // A directional key that finds nothing mounted ahead asks whether this list
+  // has yet to mount the items it wants on that side.
+  const [unmounted] = useState((): Record<"before" | "after", UnmountedItems> => ({
+    before: { side: "before", horizontal, filling: false },
+    after: { side: "after", horizontal, filling: false },
+  }));
+  useLayoutEffect(() => {
+    unmounted.before.horizontal = unmounted.after.horizontal = horizontal;
+    unmounted.before.filling = viewportMeasured && first > desiredFirst;
+    unmounted.after.filling = viewportMeasured && last < desiredLast;
+  });
   const mounted = props.data.slice(first, last);
   const before = layout.frames[first]?.offset ?? 0,
     after = Math.max(
@@ -1153,7 +1177,7 @@ function FlatListWindow<T>(
             {},
             createElement(View, {
               key: "before",
-              style: { [dimension]: before, flexShrink: 0 },
+              style: spacerStyle(dimension, before, first > 0 && unmounted.before),
               onLayout(event) {
                 if (props.ListHeaderComponent == null) return;
                 // The following cell's committed origin includes the header's
@@ -1184,7 +1208,7 @@ function FlatListWindow<T>(
             }),
             createElement(View, {
               key: "after",
-              style: { [dimension]: after, flexShrink: 0 },
+              style: spacerStyle(dimension, after, last < props.data.length && unmounted.after),
             }),
           ),
       props.ListFooterComponent

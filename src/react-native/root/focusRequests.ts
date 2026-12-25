@@ -1,3 +1,4 @@
+import { unmountedItems, type UnmountedItems } from "../nativeLayout";
 import { styleTransformFields } from "../../layout/transform";
 import type {
   CommittedGeometry,
@@ -91,6 +92,10 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
 const focusHistory = 32;
 /** One frame for effects from the commit that lost focus to request it again. */
 const recoveryGraceMs = 20;
+/** How long focus rests on a control before it may leave a list past items that
+ * are not mounted. A list hears of a move only once JavaScript, and an app that
+ * scrolls it from a focus handler, have caught up with the render thread. */
+const listCatchUpMs = 1000;
 
 /**
  * Native focus requests. A request is sent only while its target is placed,
@@ -124,10 +129,12 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const covered = new Set<string>();
   /** The control each covered screen or modal was opened from: Back returns focus there. */
   const openers = new Set<string>();
+  let focusedAt = -Infinity;
   const remember = (id: string) => {
     covered.delete(id);
     openers.delete(id);
     if (recent[recent.length - 1] === id) return;
+    focusedAt = Date.now();
     const index = recent.indexOf(id);
     if (index >= 0) recent.splice(index, 1);
     recent.push(id);
@@ -318,6 +325,87 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     return target;
   };
 
+  /** One side of a virtualized list around a node on which items are not mounted. */
+  interface UnmountedEdge {
+    readonly list: SceneTreeElement;
+    readonly items: UnmountedItems;
+    /** Whether a child of the list lies past the unmounted items: its header or footer. */
+    beyond(child: SceneTreeElement): boolean;
+  }
+  const noEdges: readonly UnmountedEdge[] = [];
+  /** The answer for each node, kept between commits. Cards of one list share all
+   * but the first step. */
+  let unmountedEdges = new WeakMap<SceneTreeElement, readonly UnmountedEdge[]>();
+  let spacers = new WeakMap<SceneTreeElement, readonly UnmountedEdge[]>();
+  const forgetSpacers = () => {
+    unmountedEdges = new WeakMap();
+    spacers = new WeakMap();
+  };
+  const spacersIn = (list: SceneTreeElement) => {
+    let found = spacers.get(list);
+    if (!found) {
+      found = noEdges;
+      for (let index = 0; index < list.children.length; index++) {
+        const child = list.children[index];
+        if (child.kind !== "element") continue;
+        const items = child.props.layout?.style?.[unmountedItems as never] as
+          UnmountedItems | undefined;
+        if (!items) continue;
+        const edge: UnmountedEdge = {
+          list,
+          items,
+          beyond(other) {
+            const order = list.children.indexOf(other) - index;
+            return items.side === "before" ? order < 0 : order > 0;
+          },
+        };
+        found = [...found, edge];
+      }
+      spacers.set(list, found);
+    }
+    return found;
+  };
+  /** The lists around a node that have unmounted items, innermost first. */
+  const edgesAround = (
+    node: SceneTreeElement,
+    parents: NonNullable<typeof committed.walk>["parents"],
+  ): readonly UnmountedEdge[] => {
+    let found = unmountedEdges.get(node);
+    if (!found) {
+      const list = parents.get(node)?.parent;
+      found = list ? edgesAround(list, parents) : noEdges;
+      const own = list ? spacersIn(list) : noEdges;
+      if (own.length) found = [...own.filter((edge) => !edge.beyond(node)), ...found];
+      unmountedEdges.set(node, found);
+    }
+    return found;
+  };
+  /** A list around `id` that a move to `target` would leave although it has
+   * unmounted items in that direction. `true` while it may still add items
+   * there, `false` when it wants no more, and undefined without such a list. */
+  const unmountedToward = (id: string, direction: FocusDirection, target: string | undefined) => {
+    const walk = committed.walk;
+    const origin = committed.placements.get(id)?.node;
+    if (!walk || !origin) return undefined;
+    const horizontal = direction === "left" || direction === "right";
+    const side = direction === "up" || direction === "left" ? "before" : "after";
+    let result: boolean | undefined;
+    for (const { list, items, beyond } of edgesAround(origin, walk.parents)) {
+      if (items.horizontal !== horizontal || items.side !== side) continue;
+      // The child of the list the target is in. A move to one of the mounted
+      // items stays in the list. One to its header or footer passes the others.
+      let at = target === undefined ? undefined : committed.placements.get(target)?.node;
+      let child: SceneTreeElement | undefined;
+      while (at && at !== list) {
+        child = at;
+        at = walk.parents.get(at)?.parent;
+      }
+      if (at && child && !beyond(child)) continue;
+      if (items.filling || Date.now() - focusedAt < listCatchUpMs) return true;
+      result = false;
+    }
+    return result;
+  };
   /** The card a directional key would move focus to, and whether the key is
    * handled at all. It requests nothing. `dynamic` is true when the answer reads
    * state that changes without a commit (the descendant a guide returns to), so
@@ -345,7 +433,9 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         !guides.size
       ) {
         const target = context.preparedSpatialFocus(pool, placement.global, direction);
-        return { handled: target !== undefined, target, dynamic: false };
+        const waiting = unmountedToward(id, direction, target);
+        if (waiting) return { handled: true, dynamic: true };
+        return { handled: target !== undefined, target, dynamic: waiting !== undefined };
       }
       // The table's candidate pool already selected the enabled controls.
       // Guides can also enter that pool without an enabled input target.
@@ -376,6 +466,9 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       if (trace.volatile && (search(true) !== target || search(false) !== target))
         trace.dynamic = true;
       if (target === id) return { handled: true, dynamic: trace.dynamic };
+      const waiting = unmountedToward(id, direction, target);
+      if (waiting) return { handled: true, dynamic: true };
+      if (waiting !== undefined) trace.dynamic = true;
       return target
         ? { handled: true, target, dynamic: trace.dynamic }
         : { handled: false, dynamic: trace.dynamic };
@@ -541,6 +634,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
           writes: tableWrites,
           refresh: () => {
             candidates = undefined;
+            forgetSpacers();
             RNR_DIRECT: if (context.focusCandidates)
               candidates = context.focusCandidates(guides, enabled);
           },
@@ -738,6 +832,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     placementsChanged() {
       placementRevision++;
       RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+      forgetSpacers();
     },
     /** A render changed no node, but what the table answers can still be different (a guide's destinations). */
     renderSettled(repairPaint = true) {
@@ -784,6 +879,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
      * wait for the application's layout callbacks. */
     retryDeferred(mayRegisterTargets?: boolean) {
       RNR_DIRECT: if (!engine && context.focusCandidates) candidates = undefined;
+      forgetSpacers();
       // The newest control a commit covers is the one its screen or modal was
       // opened from.
       let opener: string | undefined;

@@ -32,6 +32,16 @@ export const coveredCollectionLayouts = /* @__PURE__ */ new WeakMap<
 
 export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
 export const nativeImage = Symbol("nativeImage");
+/** On the spacer that stands for items a list has not mounted. The value is
+ * an `UnmountedItems`. */
+export const unmountedItems = Symbol("unmountedItems");
+/** What a list says about the items a spacer stands for. */
+export interface UnmountedItems {
+  readonly side: "before" | "after";
+  horizontal: boolean;
+  /** The list has yet to mount the items it wants on this side. */
+  filling: boolean;
+}
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
 export interface NativeViewLayout {

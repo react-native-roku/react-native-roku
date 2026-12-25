@@ -5,6 +5,8 @@
 - Leave rounded surfaces without a fill or a border out of the frame. A Roku on
   OS 16 draws about 250 rounded Rectangles in one frame and turns everything
   drawn earlier black after that. Unpainted surfaces counted toward it.
+- Keep focus in a virtualized list whose next items are not mounted yet. Quick
+  arrow presses could reach a control outside the list, such as a side menu.
 
 ## [0.88.4-rc.2] - 2026-12-24
 
