@@ -118,11 +118,11 @@ export class FocusRouterModel {
       this.nodes = new Map();
       this.found?.clear();
     }
-    for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
     for (const id of table.drop ?? []) {
       this.nodes.delete(id);
       this.found?.delete(id);
     }
+    for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
     this.generation = table.gen;
     this.acknowledged = table.ack;
     if (table.seq < this.sequence) {

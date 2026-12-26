@@ -87,15 +87,17 @@ sub onFocusTable(event as object)
     ' A newly prepared table carries JS scroll positions in its entries.
     ' Keep later native moves on top of a table that has not heard of them yet.
     if table.full = true or (table.prepared = true and table.seq >= m.sequence) then m.scrollPositions = {}
-    for each id in table.nodes
-        m.nodes[id] = table.nodes[id]
-    end for
+    ' These keys ignore case. An ID that changed only its case is dropped under the
+    ' old spelling and added under the new one, so the drops must come first.
     if table.drop <> invalid
         for each id in table.drop
             m.nodes.delete(id)
             m.found.delete(id)
         end for
     end if
+    for each id in table.nodes
+        m.nodes[id] = table.nodes[id]
+    end for
     m.generation = table.gen
     m.acknowledged = table.ack
     ' A commit JavaScript made before it saw this component's latest move paints
