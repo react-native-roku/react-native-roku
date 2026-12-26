@@ -77,6 +77,14 @@ function inputText(value: unknown): string | undefined {
     degraded("C04_INPUT_TEXT", "Ignoring a non-string TextInput value. Pass text as a string.");
 }
 
+function isEditable(input: NativeTextInputProps) {
+  return input.readOnly !== undefined ? !input.readOnly : input.editable !== false;
+}
+
+function allowsKeyboard(input: NativeTextInputProps) {
+  return isEditable(input) && input.showSoftInputOnFocus !== false && input.inputMode !== "none";
+}
+
 function keyboardTitle(input: NativeTextInputProps): string {
   const title =
     inputText(input["aria-label"]) ??
@@ -174,11 +182,12 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const [editCount, setEditCount] = useState(0);
   const controlled = inputText(props.value);
   const value = controlled ?? text;
-  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
+  const editable = isEditable(props);
   const latestValue = useRef(value);
   const mounted = useRef(true);
   const current = useRef(props);
   const session = useRef<TextEntrySession | undefined>(undefined);
+  const editorSecure = useRef(false);
   // A suspended replacement cannot supply the visible field's draft or callbacks.
   useInsertionEffect(() => {
     latestValue.current = value;
@@ -249,6 +258,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const updateEditor = (next: string) => {
     const pending = session.current;
     if (!pending) return;
+    // A ref callback can run before the layout effect retires the old dialog.
+    if (editorSecure.current !== !!current.current.secureTextEntry) return;
     const previous = editorText.current;
     try {
       if (!pending.setText)
@@ -273,8 +284,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     }
   };
   useLayoutEffect(() => {
-    if (!editable) blur();
-  }, [editable]);
+    if (!session.current) return;
+    if (editorSecure.current !== !!props.secureTextEntry) {
+      // setText can replace the draft, but cannot change how the dialog displays it.
+      warnOnce(
+        "text-input-secure-mode",
+        "C07_TEXT_ENTRY",
+        "TextInput ended editing because secureTextEntry changed. Focus it again to continue.",
+      );
+      blur();
+    } else if (!editable) blur();
+  }, [editable, props.secureTextEntry]);
   useLayoutEffect(() => {
     if (controlled === undefined) return;
     try {
@@ -326,13 +346,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             host.runSync(() => setText(""));
           },
           focus() {
-            const input = current.current;
             if (
               !mounted.current ||
               !host.active ||
-              (input.readOnly !== undefined ? input.readOnly : input.editable === false) ||
-              input.showSoftInputOnFocus === false ||
-              input.inputMode === "none" ||
+              !allowsKeyboard(current.current) ||
               session.current ||
               AppState.currentState === "background" ||
               AppState.currentState === "inactive"
@@ -352,6 +369,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             host.cancelInput();
             // Press-out/cancel callbacks may have admitted a newer editor.
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
+            // Blur and press-out handlers may have changed the field and its draft.
+            const input = current.current;
+            if (!allowsKeyboard(input)) return;
+            const secure = !!input.secureTextEntry;
             const epoch = ++requestEpoch.current;
             const domain =
               input.inputMode === undefined
@@ -375,8 +396,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             const pending = port.open({
               title: keyboardTitle(input),
               text: draft,
-              secure: input.secureTextEntry === true,
-              domain: input.secureTextEntry
+              secure,
+              domain: secure
                 ? "password"
                 : domain === "email-address"
                   ? "email"
@@ -385,10 +406,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                     : "generic",
               maxLength: Math.max(1, limit),
             });
-            if (!ownsRequest() || !mounted.current || !host.active) {
+            if (
+              !ownsRequest() ||
+              !mounted.current ||
+              !host.active ||
+              secure !== !!current.current.secureTextEntry
+            ) {
+              void pending.result.catch(() => {});
               pending.close();
               return;
             }
+            editorSecure.current = secure;
             session.current = pending;
             editorText.current = draft;
             if (typeof __DEV__ !== "undefined" && __DEV__) warnKeyboardProps(input, true);
