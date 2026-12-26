@@ -43,6 +43,7 @@ function watchRemovedElements() {
   const nextTurn = setImmediate;
   const refs = new Map<WeakRef<Element>, number>();
   const retiredTags = new Set<number>();
+  let renderer: WeakRef<DirectScene> | undefined;
   const ownership = { placementOwners: 0, placedTags: 0, sharedEffects: 0, effectUsers: 0 };
   let removed = 0;
   let taggedRemovals = 0;
@@ -65,6 +66,7 @@ function watchRemovedElements() {
     ownership.placedTags = this.placedTags.size;
     const node = dirty[0] ?? detached[0];
     if (node) {
+      renderer ??= new WeakRef(node.scene);
       // Repeated users can accumulate even when the effect keys stay fixed.
       const effects = node.scene.paintEffects?.shared;
       ownership.sharedEffects = effects?.size ?? 0;
@@ -75,6 +77,19 @@ function watchRemovedElements() {
   };
   return {
     ownership,
+    pendingInput() {
+      // Sample after the last key-up and focus reports. A publication
+      // itself can happen while the renderer still holds directions.
+      const scene = renderer?.deref();
+      const input = scene?.options.input;
+      if (!scene || !input) throw Error("Expected a live renderer with input");
+      return {
+        queuedKeys: input.queuedDirectionCount,
+        pendingFocus: Number(input.focusRequestPending),
+        unsettledRoute: Number(!input.routeState.quiescent),
+        pendingFocusPaint: Number(!!scene.beforeFlush),
+      };
+    },
     beginLap(index: number) {
       lap = index;
     },
@@ -273,6 +288,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             focusedID,
             counts: {
               ...elements.ownership,
+              ...elements.pendingInput(),
               ...paragraphs.counts(),
               nodes: scene.nodes.size,
               yogaNodes: yoga.live,
