@@ -286,17 +286,57 @@ provider's own package name.
 
 ## Library health
 
-Use the generated operation table as the source of support claims. From
-the renderer checkout run `pnpm library:health --packages=/path/to/unpacked-provider`.
-It reads `roku-support.json`. **tv** means the operation ran on the listed
-Roku model and OS. **host** means recording host only. **unsupported** means
-the operation rejects with the documented error. Never simulate success.
+Check the operation your screen needs. A package can report host coverage
+for reading a value while leaving writes untested. From a renderer
+checkout, point the report at the unpacked provider directory containing
+`package.json` and `roku-support.json`.
+
+```sh
+pnpm library:health --packages=/path/to/unpacked-provider
+pnpm library:health --packages=/path/to/unpacked-provider --json
+```
+
+The [reporter](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/library-health.mjs)
+reads metadata without running provider code. It does not repeat tests.
+Use the table to compare operations. The JSON also identifies the
+provider and its version. A companion's `range` comes from its peer
+declaration. Check `tested` for the exact library version when supplied.
+
+- **tv** records a device result. Each listed device needs a model
+  and OS. Check that the tested operation and device match your use.
+- **host** records a host result. Verify behavior on a Roku separately.
+- **unsupported** requires a `reason` describing the error. Make the
+  unavailable action clear to the viewer.
+
+For example, this `roku-support.json` illustrates two independent
+operations for a fictional provider declaring `example-library`.
+
+```json
+{
+  "example-library": {
+    "read": { "status": "host" },
+    "pick": { "status": "unsupported", "reason": "ERR_UNAVAILABLE" }
+  }
+}
+```
+
+If the table has only headings or the JSON is `[]`, check the directory
+and whether the package shipped its support file. The reporter checks
+that directory or its immediate children. A missing path or an omitted
+operation supplies no evidence. An undeclared library or an empty
+operation map fails validation.
+
+### Reading the implementation class
+
 A **binding** provides the native name the library uses. A **platform file**
 fills a choice the library already makes by platform. A **replacement**
 takes over shared code in an entry, subpath or file. When a library has both
 kinds of files, count them separately and flag the library as a replacement.
-A provider may include `roku-inventory.json` keyed by library, with `class`,
-`lines`, `platformFiles`, `platformLines`, `replacementFiles`,
-`replacementLines`, `tested` (exact version) and `privateImports` (paths). The cost column records measured differences against the named comparison.
+A provider may include `roku-inventory.json` keyed by library. If present,
+each reported library needs a matching `class`, a positive integer
+`lines`, `tested` and a `privateImports` array of paths. Use an empty
+array for no private imports. Each `platformFiles` key must match a
+declared file and its path must have a Roku suffix such as `.roku.ts`.
+The cost column records measured differences against the named comparison.
 A dash means there is no measurement. Keep a functioning library entry
 even when it costs more memory or launch time.
