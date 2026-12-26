@@ -161,12 +161,14 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const changeCount = useRef(0);
   /** React Native's onChange, sent with every onChangeText. */
   const emitChange = (text: string) => {
+    // Count the editor's changes even before an onChange listener is attached.
+    const eventCount = ++changeCount.current;
     const { onChange } = current.current;
     if (onChange)
       notifyTextInput(onChange, {
         nativeEvent: {
           text,
-          eventCount: ++changeCount.current,
+          eventCount,
           target: findNodeHandle(label.current),
         },
       });

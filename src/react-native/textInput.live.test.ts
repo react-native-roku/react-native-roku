@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { Keyboard } from "./keyboard";
+import { findNodeHandle, viewForNativeTag } from "./nativeViewHandle";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryPort } from "../services/DeviceServices";
@@ -175,6 +176,49 @@ it.each([3, 4096])("keeps whole characters at the %i-unit keyboard limit", async
     expect(changes).toEqual([prefix + "d", prefix + "e"]);
     expect(submitted).toEqual([prefix + "e"]);
     expect(warnings.count("C07_TEXT_ENTRY_MAX_LENGTH")).toBe(limit === 4096 ? 1 : 0);
+  } finally {
+    f.root.unmount();
+  }
+});
+
+it("counts edits across a label ID change and reports the new target on the same ref", async () => {
+  const f = fixture();
+  const changes: { eventCount: number; target: number | null; text: string }[] = [];
+  try {
+    f.root.render(createElement(TextInput, { ref: f.ref, nativeID: "initial" }));
+    await f.root.whenCommitted();
+    const field = f.ref.current!;
+    const first = findNodeHandle(field)!;
+    expect(first).toBeTypeOf("number");
+    field.focus();
+    f.editors[0].emit("a");
+    await f.root.whenCommitted();
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        nativeID: "updated",
+        onChange: ({ nativeEvent }) => changes.push(nativeEvent),
+      }),
+    );
+    await f.root.whenCommitted();
+    expect(f.ref.current).toBe(field);
+    expect(field.nativeID).toBe("updated");
+    const target = findNodeHandle(field)!;
+    expect(target).toBeTypeOf("number");
+    expect(target).not.toBe(first);
+    expect(viewForNativeTag(first)).toBeUndefined();
+    expect(field.isFocused()).toBe(true);
+    expect(f.editors).toHaveLength(1);
+    field.setNativeProps({ text: "b" });
+    f.editors[0].emit("bc");
+    await f.root.whenCommitted();
+    f.editors[0].finish("bcd");
+    await Promise.resolve();
+    await f.root.whenCommitted();
+    expect(changes).toEqual([
+      { eventCount: 2, target, text: "bc" },
+      { eventCount: 3, target, text: "bcd" },
+    ]);
   } finally {
     f.root.unmount();
   }
