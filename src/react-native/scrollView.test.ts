@@ -5,6 +5,7 @@ import { flexLayoutStatistics } from "../layout/flexLayout";
 import { createNativeRoot } from "./createNativeRoot";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import {
+  observeScrollOffset,
   readScrollViewExtents,
   ScrollView,
   type ScrollViewHandle,
@@ -444,6 +445,42 @@ describe("native scrolling and keyed windows", () => {
     }
   });
 
+  it("isolates offset observers during subscription, updates and release", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          { ref, style: { width: 100, height: 100 }, showsVerticalScrollIndicator: false },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      const handle = ref.current!;
+      const releaseFault = observeScrollOffset(handle, (value) => {
+        if (value === 0) throw new Error("initial observation failed");
+        return Promise.reject(new Error("update failed"));
+      });
+      const release = observeScrollOffset(handle, (value) => offsets.push(value));
+      handle.scrollTo({ y: 100 });
+      await settle(root);
+      expect(offsets).toEqual([0, 100]);
+      expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
+      release!();
+      releaseFault!();
+      handle.scrollToEnd();
+      await settle(root);
+      expect(offsets).toEqual([0, 100]);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("retires the previous scroll owner when nativeID changes without a new key", async () => {
     const root = createNativeRoot(new RecordingSceneGraph(), {
       text,
@@ -470,6 +507,8 @@ describe("native scrolling and keyed windows", () => {
     };
     try {
       const old = await render("first");
+      const listener = vi.fn();
+      const release = observeScrollOffset(old, listener);
       const tag = old.getScrollableNode();
       expect(tag).toBeTypeOf("number");
       const current = await render("second");
@@ -477,6 +516,7 @@ describe("native scrolling and keyed windows", () => {
       expect(current.getScrollableNode()).toBeTypeOf("number");
       expect(current.getScrollableNode()).not.toBe(tag);
       expect(old.getScrollableNode()).toBeNull();
+      expect(observeScrollOffset(old, listener)).toBeUndefined();
       expect(readScrollViewExtents(old)).toBeUndefined();
       expect(readScrollViewExtents(current)).toEqual({ viewport: 100, content: 400 });
       offsets.length = 0;
@@ -488,6 +528,8 @@ describe("native scrolling and keyed windows", () => {
       current.scrollTo({ y: 70 });
       await settle(root);
       expect(offsets.at(-1)).toBe(70);
+      expect(listener).toHaveBeenCalledTimes(1);
+      release!();
     } finally {
       root.unmount();
     }

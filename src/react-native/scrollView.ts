@@ -105,6 +105,7 @@ const scrollOffsets = new WeakMap<
     x: MutableValue<number>;
     y: MutableValue<number>;
     onFocusScroll?: (offset: number) => void;
+    observers?: Set<() => void>;
     readonly readExtents: () => { viewport: number; content: number } | undefined;
   }
 >();
@@ -129,14 +130,22 @@ export function bindFocusScrollOffset(
 export function observeScrollOffset(target: unknown, listener: (offset: number) => void) {
   const offsets = target && typeof target === "object" ? scrollOffsets.get(target) : undefined;
   if (!offsets) return undefined;
-  const update = () => listener(offsets.x.get() || offsets.y.get());
+  const observers = (offsets.observers ??= new Set());
+  const update = () => {
+    // Shared values may already have copied the listeners for this update.
+    if (!observers.has(release)) return;
+    notifyScrollObserver(listener, offsets.x.get() || offsets.y.get());
+  };
   const releaseX = offsets.x.subscribe(update);
   const releaseY = offsets.y.subscribe(update);
-  update();
-  return () => {
+  const release = () => {
+    observers.delete(release);
     releaseX();
     releaseY();
   };
+  observers.add(release);
+  update();
+  return release;
 }
 const geometry = (event: unknown) =>
   (
@@ -405,7 +414,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     useLayoutEffect(() => {
       const owner = outer.current;
       return () => {
-        if (owner) scrollOffsets.delete(owner);
+        if (!owner) return;
+        const observers = scrollOffsets.get(owner)?.observers;
+        scrollOffsets.delete(owner);
+        if (observers) for (const release of observers) release();
       };
     }, [host, props.nativeID]);
     useLayoutEffect(() => {
