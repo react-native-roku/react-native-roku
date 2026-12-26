@@ -2,6 +2,7 @@ import {
   createElement,
   forwardRef,
   useEffect,
+  useInsertionEffect,
   useMemo,
   useLayoutEffect,
   useImperativeHandle,
@@ -143,10 +144,13 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const value = controlled ?? text;
   const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
   const latestValue = useRef(value);
-  latestValue.current = value;
   const mounted = useRef(true);
   const current = useRef(props);
-  current.current = props;
+  // A suspended replacement cannot supply the visible field's draft or callbacks.
+  useInsertionEffect(() => {
+    latestValue.current = value;
+    current.current = props;
+  });
   const session = useRef<TextEntrySession | undefined>(undefined);
   const requestEpoch = useRef(0);
   const editorText = useRef("");

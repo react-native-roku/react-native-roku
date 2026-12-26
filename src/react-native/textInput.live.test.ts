@@ -1,4 +1,4 @@
-import { createElement, createRef, useState } from "react";
+import { createElement, createRef, startTransition, Suspense, useState } from "react";
 import { expect, it } from "vitest";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
@@ -70,6 +70,49 @@ function fixture(replay?: string) {
   });
   return { scene, ref, root, editors };
 }
+
+it("opens the visible field with its committed value and callbacks during a transition", async () => {
+  const f = fixture();
+  const events: string[] = [];
+  let replace!: () => void;
+  let pending!: () => void;
+  const reachedBarrier = new Promise<void>((resolve) => {
+    pending = resolve;
+  });
+  const suspended = new Promise<never>(() => {});
+  function Barrier(): never {
+    pending();
+    throw suspended;
+  }
+  function Screen() {
+    const [next, setNext] = useState(false);
+    replace = () => setNext(true);
+    const value = next ? "pending" : "visible";
+    return createElement(
+      Suspense,
+      { fallback: null },
+      createElement(TextInput, {
+        ref: f.ref,
+        value,
+        onFocus: () => events.push("focus " + value),
+        onBlur: () => events.push("blur " + value),
+      }),
+      next ? createElement(Barrier) : null,
+    );
+  }
+  try {
+    f.root.render(createElement(Screen));
+    await f.root.whenCommitted();
+    startTransition(replace);
+    await reachedBarrier;
+    f.ref.current!.focus();
+    expect(f.editors[0].text).toBe("visible");
+    f.ref.current!.blur();
+    expect(events).toEqual(["focus visible", "blur visible"]);
+  } finally {
+    f.root.unmount();
+  }
+});
 
 for (const mode of ["format", "reject"] as const) {
   it(`reconciles a controlled ${mode} after each observed draft without fabricating programmatic changes`, async () => {
