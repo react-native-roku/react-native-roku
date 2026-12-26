@@ -99,9 +99,9 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
 
   // A class or an outside interface keeps its name. Readonly, Omit and the like
   // are declared outside too, but what they produce is React Native's own shape.
-  const keepsName = ({ flags } = { flags: 0 }, symbol) =>
-    Boolean(flags & ts.SymbolFlags.Class) ||
-    Boolean(flags & ts.SymbolFlags.Interface && isExternal(symbol));
+  const keepsName = (symbol) =>
+    Boolean(symbol?.flags & ts.SymbolFlags.Class) ||
+    Boolean(symbol?.flags & ts.SymbolFlags.Interface && isExternal(symbol));
 
   function expandObject(type, location, left) {
     const items = () => checker.getTypeArguments(type).map((item) => expand(item, location, left));
@@ -113,7 +113,7 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
       const parts = items().map((item, index) => `${elementFlags[index] ?? 1}:${item}`);
       return `${readonly ? "readonly " : ""}[${parts.join(", ")}]`;
     }
-    if (keepsName(type.symbol, type.symbol)) return written(type);
+    if (keepsName(type.symbol)) return written(type);
     // Overloads stay in declaration order: the first that matches is the one used.
     const calls = type.getCallSignatures().map((value) => signature(value, location, left));
     const constructs = (type.getConstructSignatures?.() ?? []).map(
