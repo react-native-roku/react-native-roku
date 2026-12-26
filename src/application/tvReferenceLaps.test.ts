@@ -326,36 +326,41 @@ for (const grouped of [false, true]) {
       const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
       const port = new LapSceneGraph(() => {});
       const { provider, diagnostics, traffic } = lapRasters();
-      const scene = new DirectScene(port, {
-        viewport,
-        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
-        textRaster: provider,
-      });
-      const root = createDirectReconciler(scene);
-      const render = (key: number, hidden: boolean) => {
-        const mask = createElement("maskGroup", { key, layout });
-        root.render(
-          createElement(
-            "group",
-            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
-            grouped ? createElement("group", { key, layout: { style } }, mask) : mask,
-          ),
-        );
-      };
-      const counts = () => {
-        const screen = scene.root.children[0];
-        if (screen?.kind !== "element") throw Error("Missing cover");
-        return {
-          heldRemovals: screen.heldRemovals?.size ?? 0,
-          nodes: port.nodes.size,
-          ...diagnostics(),
-        };
-      };
       vi.useFakeTimers();
+      const yoga = watchYogaNodes();
+      let unmount: (() => void) | undefined;
       try {
+        const scene = new DirectScene(port, {
+          viewport,
+          text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+          textRaster: provider,
+        });
+        const root = createDirectReconciler(scene);
+        unmount = () => root.unmount();
+        const render = (key: number, hidden: boolean) => {
+          const mask = createElement("maskGroup", { key, layout });
+          root.render(
+            createElement(
+              "group",
+              { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+              grouped ? createElement("group", { key, layout: { style } }, mask) : mask,
+            ),
+          );
+        };
+        const counts = () => {
+          const screen = scene.root.children[0];
+          if (screen?.kind !== "element") throw Error("Missing cover");
+          return {
+            heldRemovals: screen.heldRemovals?.size ?? 0,
+            nodes: port.nodes.size,
+            yogaNodes: yoga.live,
+            ...diagnostics(),
+          };
+        };
         render(0, false);
         await vi.advanceTimersByTimeAsync(0);
         const initial = counts();
+        expect(initial.yogaNodes).toBeGreaterThan(0);
         expect(initial.liveLeases).toBe(1);
         render(0, true);
         expect(port.root.children[0].fields.visible).toBe(false);
@@ -374,12 +379,17 @@ for (const grouped of [false, true]) {
         expect(revealed).toEqual(initial);
       } finally {
         try {
-          root.unmount();
+          unmount?.();
         } finally {
-          provider.dispose();
-          vi.useRealTimers();
+          try {
+            provider.dispose();
+          } finally {
+            yoga.restore();
+            vi.useRealTimers();
+          }
         }
       }
+      expect(yoga.live).toBe(0);
       expect(diagnostics().liveLeases).toBe(0);
       expect(port.nodes.size).toBe(1);
     },
