@@ -1,0 +1,51 @@
+import { expect, it, vi } from "vitest";
+import { multipartBody, PortableFormData } from "./formData";
+
+it("retains repeated text fields and React Native file descriptors in order", () => {
+  const form = new PortableFormData();
+  const file = { uri: "file:///test", name: "a/b c.png", type: "image/png" };
+  form.append("tag", "first");
+  form.append("photo", file);
+  form.append("tag", "last");
+  expect(form.getAll("tag")).toEqual(["first", "last"]);
+  expect(form.getAll("photo")).toEqual([file]);
+  expect(form.getAll("absent")).toEqual([]);
+  const parts = form.getParts();
+  expect(parts.map((part) => part.fieldName)).toEqual(["tag", "photo", "tag"]);
+  expect(parts[1]).toEqual({
+    ...file,
+    fieldName: "photo",
+    headers: {
+      "content-disposition": 'form-data; name="photo"; filename="a_b%20c.png"',
+      "content-type": "image/png",
+    },
+  });
+  parts[0].headers["content-disposition"] = "changed";
+  expect(form.getParts()[0].headers["content-disposition"]).toBe('form-data; name="tag"');
+});
+
+it("escapes quotes and line breaks in names and normalizes text line endings", () => {
+  const form = new PortableFormData();
+  form.append('name"\r\nnext', "a\rb\nc\r\nd");
+  form.append("count", 0);
+  expect(multipartBody(form, 'multipart/form-data; boundary="test"').body).toBe(
+    '--test\r\nContent-Disposition: form-data; name="name%22%0D%0Anext"\r\n\r\n' +
+      "a\r\nb\r\nc\r\nd\r\n" +
+      '--test\r\nContent-Disposition: form-data; name="count"\r\n\r\n0\r\n--test--\r\n',
+  );
+});
+
+it("does not let a field become a boundary, even with a constant random source", () => {
+  const random = vi.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    const form = new PortableFormData();
+    const empty = multipartBody(form, null);
+    const boundary = empty.contentType.split("boundary=")[1];
+    expect(empty.body).toBe(`--${boundary}--\r\n`);
+    form.append("field", "--" + boundary);
+    expect(multipartBody(form, null).contentType).not.toBe(empty.contentType);
+    expect(() => multipartBody(form, empty.contentType)).toThrow("C22_FETCH_BODY");
+  } finally {
+    random.mockRestore();
+  }
+});

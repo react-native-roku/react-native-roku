@@ -2205,6 +2205,16 @@ requirements remain pending native qualification.
 
 ## Firmware web boundary
 
+The runtime supplies `navigator.product` as `"ReactNative"` when there is no
+`navigator`. It leaves an existing navigator alone. React Native's `FormData`
+supports `append`, `getAll` and `getParts`. Pass it as the body of a `Request`
+or `fetch` to send text fields, including repeated names. Leave `Content-Type`
+unset so the runtime can include the matching multipart boundary. A supplied
+header is preserved. A file part (`{ uri, name, type }`) fails with
+`C22_FETCH_BODY` before dispatch because the transport carries text only.
+Roku has no `XMLHttpRequest`, `Blob`, `File` or `FileReader` shim. Use the
+fetch path in HTTP libraries. Firmware delivery of multipart forms is unverified.
+
 Roku's [documented fetch deviations](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-runtime-and-debugging-fetch-spec-deviations)
 include absent typed feature metadata, a throwing global AbortController
 constructor, case-sensitive header names and missing redirect-control fields.

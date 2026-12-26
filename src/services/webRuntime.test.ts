@@ -10,10 +10,103 @@ import {
   type WebRequest,
 } from "./webRuntime";
 import { installWebRuntime } from "./installWebRuntime";
+import { PortableFormData } from "./formData";
 
 const warnings = developmentWarnings();
 
 describe("application web API compatibility", () => {
+  it("leases FormData and navigator through overlapping installs and restores host globals", () => {
+    const target: Record<string, unknown> = {};
+    const first = installWebRuntime(undefined, target);
+    const navigator = target.navigator;
+    const second = installWebRuntime(undefined, target);
+    try {
+      first();
+      expect(target.navigator).toBe(navigator);
+      expect(navigator).toEqual({ product: "ReactNative" });
+      expect(target.FormData).toBe(PortableFormData);
+      for (const name of ["XMLHttpRequest", "Blob", "File", "FileReader"])
+        expect(name in target).toBe(false);
+    } finally {
+      second();
+      first();
+    }
+    expect("navigator" in target).toBe(false);
+    expect("FormData" in target).toBe(false);
+    const original = Object.freeze({ product: "host" });
+    Object.defineProperty(target, "navigator", { value: original });
+    class HostFormData {}
+    target.FormData = HostFormData;
+    const release = installWebRuntime(undefined, target);
+    try {
+      expect(target.navigator).toBe(original);
+      expect(target.FormData).toBe(PortableFormData);
+    } finally {
+      release();
+    }
+    expect(target.navigator).toBe(original);
+    expect(target.FormData).toBe(HostFormData);
+  });
+
+  it.each(["fetch", "Request"])("posts exact text multipart bytes through %s", async (via) => {
+    const requests: WebRequest[] = [];
+    const target: Record<string, unknown> = {};
+    const release = installWebRuntime(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "ok" };
+    }, target);
+    try {
+      const fetch = target.fetch as typeof globalThis.fetch;
+      const body = new (target.FormData as typeof FormData)();
+      body.append("tag", "café");
+      body.append("tag", "✓");
+      const url = "https://fixture.invalid/form";
+      const init = { method: "POST", body };
+      if (via === "Request") {
+        const request = new (target.Request as typeof Request)(url, init);
+        body.append("late", "ignored");
+        await fetch(request.clone());
+        expect(await request.text()).toBe(requests[0].body);
+      } else await fetch(url, init);
+      expect(requests).toHaveLength(1);
+      const type = requests[0].headers["content-type"];
+      expect(type).toMatch(/^multipart\/form-data; boundary=[a-zA-Z0-9-]+$/);
+      const boundary = type.split("boundary=")[1];
+      expect(requests[0].body).toBe(
+        `--${boundary}\r\nContent-Disposition: form-data; name="tag"\r\n\r\ncafé\r\n` +
+          `--${boundary}\r\nContent-Disposition: form-data; name="tag"\r\n\r\n✓\r\n` +
+          `--${boundary}--\r\n`,
+      );
+    } finally {
+      release();
+    }
+  });
+
+  it("respects a caller's multipart header and rejects files before transport", async () => {
+    const transport = vi.fn(async (_request: WebRequest) => ({
+      status: 200,
+      headers: {},
+      body: "",
+    }));
+    const fetch = createPortableFetch(transport);
+    const url = "https://fixture.invalid/form";
+    const form = new PortableFormData();
+    form.append("first", "hello");
+    const type = 'multipart/form-data; boundary="custom"';
+    const init = {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: form as unknown as FormData,
+    };
+    await fetch(url, init);
+    expect(transport.mock.calls[0][0].headers["content-type"]).toBe(type);
+    expect(transport.mock.calls[0][0].body).toContain("--custom--\r\n");
+    form.append("file", { uri: "file:///test" });
+    expect(() => new PortableRequest(url, init)).toThrow(/C22_FETCH_BODY.*file uploads/);
+    await expect(fetch(url, init)).rejects.toThrow(/C22_FETCH_BODY.*file uploads/);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
   it("publishes a standard timeout reason once and retires its timer", async () => {
     vi.useFakeTimers();
     try {

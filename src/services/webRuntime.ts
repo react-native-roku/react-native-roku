@@ -1,5 +1,6 @@
 import { degraded, warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "./utf8";
+import { multipartBody, PortableFormData } from "./formData";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export class PortableDOMException extends Error {
@@ -301,6 +302,11 @@ export class PortableResponse {
 }
 
 function encodeSearchBody(body: RequestInit["body"], headers: PortableHeaders) {
+  if (body instanceof PortableFormData) {
+    const form = multipartBody(body, headers.get("content-type"));
+    if (!headers.has("content-type")) headers.set("content-type", form.contentType);
+    return form.body;
+  }
   if (typeof URLSearchParams !== "function" || !(body instanceof URLSearchParams)) return body;
   if (!headers.has("content-type"))
     headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");

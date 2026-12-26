@@ -1,4 +1,5 @@
 import { PortableTextDecoder } from "./textDecoder";
+import { PortableFormData } from "./formData";
 import { URL, URLSearchParams } from "./vendor/portableURL.mjs";
 import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
@@ -53,6 +54,7 @@ export function installWebRuntime(
   const values: Record<string, unknown> = {
     URL,
     URLSearchParams,
+    FormData: PortableFormData,
     Headers: PortableHeaders,
     Request: PortableRequest,
     Response: PortableResponse,
@@ -60,6 +62,9 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  const leasedNavigator = owners.get(target)?.get("navigator")?.leases.at(-1)?.value;
+  if (target.navigator === undefined) values.navigator = { product: "ReactNative" };
+  else if (target.navigator === leasedNavigator) values.navigator = leasedNavigator;
   const currentIntl = target.Intl;
   const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
   if (leasedIntl !== undefined && currentIntl === leasedIntl) values.Intl = currentIntl;
