@@ -65,8 +65,8 @@ function fixture(input: NativeInput, cacheNativeNodes: boolean) {
   );
   const root = createNativeRoot(scene, { input, text, viewport });
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
-  function press(key: string) {
-    const event = scene.router.press(key);
+  function press(key: string, keyFirst = false) {
+    const event = scene.router.press(key, true, keyFirst);
     scene.router.press(key, false);
     return event;
   }
@@ -185,7 +185,12 @@ it("routes to a remounted neighbor after repeated refreshes move the selection",
     }
   }));
 
-for (const timing of ["no key", "Right before the update", "Right after the update"]) {
+for (const { timing, press, keyFirst } of [
+  { timing: "no key", press: "none" },
+  { timing: "Right before the update", press: "before", keyFirst: false },
+  { timing: "Right before the update with the key reported first", press: "before", keyFirst: true },
+  { timing: "Right after the update", press: "after" },
+]) {
   it.each(changes)(
     `keeps one card focused and accepts the next arrow when the selected card $change (${timing})`,
     ({ next }) =>
@@ -195,15 +200,20 @@ for (const timing of ["no key", "Right before the update", "Right after the upda
 
         // Let the router see the key on either side of the commit. Deliver
         // its observations only after the update, in the same turn.
-        if (timing === "Right before the update") f.press("right");
+        if (press === "before") {
+          // Only a prepared move generates observations to reorder. Its
+          // destination can disappear before either report reaches JS.
+          const event = f.press("right", keyFirst);
+          expect(event).toMatchObject({ moved: true, focus: rest[0] });
+        }
         f.root.render(shelves(next));
-        if (timing === "Right after the update") f.press("right");
+        if (press === "after") f.press("right");
         await f.settle();
 
         const current = f.focused();
         if (next[0] === selected) {
           expect(f.node(selected)).toBe(original);
-          if (timing === "no key") expect(current).toBe(selected);
+          if (press === "none") expect(current).toBe(selected);
         } else {
           expect(f.node(selected)).toBeUndefined();
         }
