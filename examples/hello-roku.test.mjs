@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { editProfile, initialProfile } from "./hello-roku/src/profile.ts";
-import { transport } from "./hello-roku/src/transport.ts";
+import { isPlayPausePress, transport } from "./hello-roku/src/transport.ts";
+
+test("a held Play/Pause toggles once and leaves Select and Back alone", () => {
+  const down = { eventType: "playPause", eventKeyAction: 0, repeat: false };
+  const events = [
+    down,
+    { ...down, repeat: true },
+    { ...down, eventType: "longPlayPause" },
+    { ...down, eventKeyAction: 1 },
+    { ...down, eventType: "select" },
+    { ...down, eventType: "back" },
+    { ...down, eventType: "cancel" },
+  ];
+  assert.deepEqual(events.filter(isPlayPausePress), [down]);
+});
 
 test("the clock and rewind wait for a sample, including after a restart", () => {
   const initial = transport(undefined, false, false);

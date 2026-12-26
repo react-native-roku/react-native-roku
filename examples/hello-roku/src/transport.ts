@@ -1,5 +1,13 @@
 import type { VideoSnapshot } from "react-native-roku/primitives";
 
+export function isPlayPausePress(event: {
+  eventType: string;
+  eventKeyAction: 0 | 1;
+  repeat: boolean;
+}) {
+  return event.eventType === "playPause" && event.eventKeyAction === 0 && !event.repeat;
+}
+
 export function transport(
   snapshot: VideoSnapshot | undefined,
   paused: boolean,

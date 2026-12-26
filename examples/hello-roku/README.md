@@ -90,4 +90,5 @@ navigation (see Navigation in the getting-started guide).
 - In `src/Stream.tsx` the episode list works offline. Set `origin` to a
   reachable [test server](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#play-a-local-clip)
   and rebuild to try playback. The clock and rewind button wait for a
-  reported position. Back returns to the episode you selected.
+  reported position. Press Play/Pause while another control has focus
+  to test the shortcut. Back returns to the episode you selected.

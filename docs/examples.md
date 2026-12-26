@@ -84,7 +84,13 @@ to compare what the app requested with what the player reported.
 3. Watch for the first reported position. Until then, the clock and
    Back 10 s control stay hidden. Pause changes the requested action to
    Resume. The state label follows the player's observation.
-4. Select Back 10 s during playback. Check the next position on screen.
+4. Move focus to Episodes without selecting it. Press and hold Play/Pause.
+   Check for one toggle. Release, then press again to resume. The
+   [key handler](../examples/hello-roku/src/Stream.tsx) responds only
+   to the first `playPause` down event. It leaves Retry and Replay to
+   the on-screen controls. Use the remote for this test because the
+   preview keyboard maps Space to Select.
+5. Select Back 10 s during playback. Check the next position on screen.
    Finish the clip and select Replay. A new attempt clears the old clock.
    A failed control has its own retry message because playback may continue.
 

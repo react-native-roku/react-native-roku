@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Image, Pressable, Text, View } from "react-native";
+import { BackHandler, Image, Pressable, Text, View, useTVEventHandler } from "react-native";
 import {
   SceneGraphVideo,
   videoSourceError,
@@ -7,7 +7,7 @@ import {
 } from "react-native-roku/media";
 import type { VideoSnapshot } from "react-native-roku/primitives";
 import cover from "./catalog-cover.png";
-import { transport } from "./transport";
+import { isPlayPausePress, transport } from "./transport";
 
 // Use a media server the Roku can reach. See the local fixture in the examples guide.
 const origin: string = "";
@@ -79,6 +79,9 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
   const [attempt, retry] = useState(0);
   const configured = Boolean(origin) && !videoSourceError(source);
   const { status, action: label, rewindTo, restart } = transport(snapshot, paused, commandFailed);
+  useTVEventHandler((event) => {
+    if (configured && !restart && isPlayPausePress(event)) pause((value) => !value);
+  });
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       close();
