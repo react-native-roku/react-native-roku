@@ -7,7 +7,7 @@ import {
 } from "react-native-roku/media";
 import type { VideoSnapshot } from "react-native-roku/primitives";
 import cover from "./catalog-cover.png";
-import { isPlayPausePress, transport } from "./transport";
+import { isPlayPausePress, togglePause, transport } from "./transport";
 
 // Use a media server the Roku can reach. See the local fixture in the examples guide.
 const origin: string = "";
@@ -79,8 +79,13 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
   const [attempt, retry] = useState(0);
   const configured = Boolean(origin) && !videoSourceError(source);
   const { status, action: label, rewindTo, restart } = transport(snapshot, paused, commandFailed);
+  const toggle = () => {
+    const next = togglePause(ref.current, paused);
+    if (next === undefined) setCommandFailed(true);
+    else pause(next);
+  };
   useTVEventHandler((event) => {
-    if (configured && !restart && isPlayPausePress(event)) pause((value) => !value);
+    if (configured && !restart && isPlayPausePress(event)) toggle();
   });
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -96,7 +101,6 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
           key={attempt}
           ref={ref}
           source={source}
-          paused={paused}
           style={{ width: 1280, height: 720 }}
           progressUpdateInterval={500}
           onObservation={({ snapshot }) => observe(snapshot)}
@@ -121,7 +125,7 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
                 setCommandFailed(false);
                 pause(false);
                 retry((value) => value + 1);
-              } else pause((value) => !value);
+              } else toggle();
             }}
           >
             <Text style={ink}>{label}</Text>

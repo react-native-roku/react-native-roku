@@ -48,6 +48,12 @@ export default function Clip({ uri }: { uri: string }) {
 - `nativeControls` lets the video take focus for its own controls.
   Keep it off when the app owns the transport. A pause request and a
   reported `paused` state are distinct.
+- Changing `paused` in the example submits a command in a React effect.
+  A synchronous failure in that effect can throw without calling
+  `onError`. For recoverable user controls, see the
+  [streaming starter](../../examples/hello-roku/src/Stream.tsx). It calls
+  `pause()` and `resume()` inside a guarded handler and keeps `onError`
+  for deferred failures. It does not also change the `paused` prop.
 
 ## Troubleshooting
 

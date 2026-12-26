@@ -1,3 +1,4 @@
+import type { SceneGraphVideoRef } from "react-native-roku/media";
 import type { VideoSnapshot } from "react-native-roku/primitives";
 
 export function isPlayPausePress(event: {
@@ -6,6 +7,21 @@ export function isPlayPausePress(event: {
   repeat: boolean;
 }) {
   return event.eventType === "playPause" && event.eventKeyAction === 0 && !event.repeat;
+}
+
+export function togglePause(
+  video: Pick<SceneGraphVideoRef, "pause" | "resume"> | null,
+  paused: boolean,
+) {
+  if (!video) return undefined;
+  try {
+    if (paused) video.resume();
+    else video.pause();
+    return !paused;
+  } catch {
+    // A mounted player can refuse the write before onError runs.
+    return undefined;
+  }
 }
 
 export function transport(

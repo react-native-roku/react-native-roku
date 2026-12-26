@@ -92,7 +92,14 @@ to compare what the app requested with what the player reported.
    preview keyboard maps Space to Select.
 5. Select Back 10 s during playback. Check the next position on screen.
    Finish the clip and select Replay. A new attempt clears the old clock.
-   A failed control has its own retry message because playback may continue.
+   If the player refuses a control, check that **Retry** and **Episodes**
+   are still available. Playback may continue in the previous state.
+
+The starter sends Pause and Resume through the video ref from both Select
+and the remote shortcut. A mounted player can throw during the call.
+The starter catches it there, just as it does for a seek. It also listens
+to `onError` for deferred failures. Retry mounts a fresh player. Use Back
+to leave without retrying.
 
 Stop the server after the test. The preview cannot validate the native media pipeline.
 See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
