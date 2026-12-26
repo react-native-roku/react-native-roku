@@ -63,14 +63,14 @@ The [element exports](../../src/vector/svgElements.ts) describe inputs
 to `shapes`. Mounting a shape marker as a React component throws
 `C09_SVG_CONTEXT`. Use the drawing entry for the names below.
 
-- `Path` takes path data in `d`. Use `fill="none"` and a stroke for an
-  open line. `Line` uses `x1`, `y1`, `x2` and `y2`.
-- `Rect` uses `x`, `y`, `width` and `height`. Corners stay square even
-  with `rx` or `ry`. `Circle` takes `cx`, `cy` and `r`. `Ellipse` uses
-  `rx` and `ry` for the two radii.
-- `G` passes paint attributes to its children. Group and child opacity
+- [Path](drawing.Path.md) draws a bookmark outline from `d`.
+  [Line](drawing.Line.md) uses `x1`, `y1`, `x2` and `y2` to mark chapters.
+- [Rect](drawing.Rect.md) uses `x`, `y`, `width` and `height`. Corners
+  stay square even with `rx` or `ry`. [Circle](drawing.Circle.md) takes
+  `cx`, `cy` and `r`. [Ellipse](drawing.Ellipse.md) uses two radii.
+- [G](drawing.G.md) passes paint attributes to its children. Group and child opacity
   multiply. Use `currentColor` with an explicit color for tinted icons.
-- Drawing `Text` accepts a string or number. It uses a separate text
+- [Drawing Text](drawing.Text.md) accepts a string or number. It uses a separate text
   label. `TSpan` children prevent that label from being drawn.
 - `Defs` adds no visible geometry. `Use`, `Symbol`, `Image`, `Polygon`,
   `Polyline`, `Pattern`, `LinearGradient`, `RadialGradient`, `Stop`,

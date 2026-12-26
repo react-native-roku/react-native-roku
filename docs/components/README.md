@@ -99,3 +99,13 @@ props and [examples](../examples.md) for complete screens.
 
 - [AccessibilityInfo](AccessibilityInfo.md) respects reduced motion when opening a program guide.
 - [findNodeHandle](findNodeHandle.md) requests focus on a mounted control and observes where focus lands.
+
+## Drawing elements for library authors
+
+- [drawing.Path](drawing.Path.md) draws an outline from path commands.
+- [drawing.Rect](drawing.Rect.md) builds a pause icon from square rectangles.
+- [drawing.Line](drawing.Line.md) keeps an explicit gap between two strokes.
+- [drawing.Circle](drawing.Circle.md) draws a circular icon using a center and radius.
+- [drawing.Ellipse](drawing.Ellipse.md) pairs an oval outline with a center mark.
+- [drawing.G](drawing.G.md) shares color and opacity across a set of paths.
+- [drawing.Text](drawing.Text.md) places a short label at a measured anchor.
