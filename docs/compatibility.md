@@ -1353,6 +1353,13 @@ variable speed and pitch are unavailable. Device playback is pending.
 
 ## Audio resource
 
+For a packaged PCM WAV, `format: "wav"` uses a separate SoundEffect
+node. Use a `pkg:/` URI without headers. A ready load status can arrive
+before playback. Pause stops the effect and the next play restarts it.
+Only zero is a valid seek target. `getCurrentPosition()` rejects because
+SoundEffect supplies no playback clock. The streaming rules below apply
+to the Audio node.
+
 `SceneGraphAudio` from `/media` mounts a nonvisual Audio node, with an explicit
 MP3, MP4, FLAC, HLS or AAC-ADTS stream format and optional request headers.
 Position, duration, state and decoder format come only from field observations.

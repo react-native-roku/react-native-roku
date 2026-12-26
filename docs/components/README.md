@@ -54,3 +54,10 @@ props and [examples](../examples.md) for complete screens.
 - [DrawerLayoutAndroid](DrawerLayoutAndroid.md) renders children without a sliding drawer.
 - [StatusBar](StatusBar.md) has no visual effect in a Roku channel.
 - [RootTagContext](RootTagContext.md) exposes a numeric context for integrations.
+
+## Media and graphics
+
+- [SceneGraphVideo](SceneGraphVideo.md) separates playback commands from observed position.
+- [SceneVideoObserver](SceneVideoObserver.md) observes a single descendant video.
+- [SceneGraphAudio](SceneGraphAudio.md) mounts nonvisual audio and packaged WAV effects.
+- [LinearGradient](LinearGradient.md) draws a title backdrop when effects are available.

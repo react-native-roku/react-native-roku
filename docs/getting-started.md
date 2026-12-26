@@ -1093,7 +1093,10 @@ Use its observations for state, position, duration and decoder format. Its ref
 supports seek, pause, resume, stop and mute; a submitted command is not playback
 evidence. Queues, admission, progress persistence and source-time mapping belong
 to the application. Playback speed and fractional volume need additional output
-mechanics. See the [compatibility boundary](compatibility.md#audio-resource).
+mechanics. For a short effect, `wav` selects a packaged PCM sound without
+headers. Pausing stops the effect and it has no position clock.
+See the [compatibility boundary](compatibility.md#audio-resource) and
+[audio example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphAudio.md).
 
 ## Existing build pipelines and Metro
 
