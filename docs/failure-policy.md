@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 217 codes with 118 KEEP, 78 DEGRADE and 21 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 217 codes with 116 KEEP, 78 DEGRADE and 23 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -180,7 +180,7 @@ The table classifies 217 codes with 118 KEEP, 78 DEGRADE and 21 MIXED. Counts in
 | `C04_FONT_LIMIT`         | KEEP     | The font resource budget protects device memory.                                                                                                                                                                               |
 | `C04_FONT_METRICS`       | KEEP     | The font engine returned invalid metrics; laying out on them would be wrong.                                                                                                                                                   |
 | `C04_FONT_PENDING`       | KEEP     | Metrics requested before readiness is an internal ordering error.                                                                                                                                                              |
-| `C04_FONT_SIZE`          | KEEP     | A non-positive or non-finite `fontSize` has no drawing.                                                                                                                                                                        |
+| `C04_FONT_SIZE`          | MIXED    | Non-positive sizes use a one-point font with zero default line height. Invalid sizes use 14. Raw system font requests still require a positive size.                                                                           |
 | `C04_FONT_TIMEOUT`       | MIXED    | The SDK uses its native system font if a packaged face misses the readiness deadline. Host providers without native fallback report the timeout.                                                                               |
 | `C04_INLINE_ATTACHMENT`  | DEGRADE  | A native view embedded in Text keeps its text descendants and omits its non-text drawing.                                                                                                                                      |
 | `C04_INLINE_CONTENT`     | KEEP     | Internal: inline text on a node that is not text.                                                                                                                                                                              |
@@ -196,7 +196,7 @@ The table classifies 217 codes with 118 KEEP, 78 DEGRADE and 21 MIXED. Counts in
 | `C04_TEXT_ALIGN`         | DEGRADE  | `textAlign: justify` aligns left.                                                                                                                                                                                              |
 | `C04_TEXT_ELLIPSIS`      | DEGRADE  | An unknown `ellipsizeMode` cuts with `tail`.                                                                                                                                                                                   |
 | `C04_TEXT_LINES`         | DEGRADE  | `numberOfLines` that is fractional rounds down; negative or not a number means no limit.                                                                                                                                       |
-| `C04_TEXT_METRICS`       | KEEP     | Missing or invalid text metrics: internal contract.                                                                                                                                                                            |
+| `C04_TEXT_METRICS`       | MIXED    | Negative line heights use 0. Non-finite heights use the font height. Missing or invalid host metrics and constraints still fail.                                                                                               |
 | `C04_TEXT_RASTER`        | DEGRADE  | Letter spacing or a text shadow on a root without a raster provider draws plain text.                                                                                                                                          |
 | `C04_TEXT_RUNS`          | KEEP     | Internal: styled runs on a plain label.                                                                                                                                                                                        |
 | `C04_TEXT_SHADOW`        | DEGRADE  | `textShadowRadius` above 32 draws with 32.                                                                                                                                                                                     |

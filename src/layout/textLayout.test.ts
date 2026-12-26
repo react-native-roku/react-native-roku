@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { layoutText, type TextMetrics } from "./textLayout";
 
+const warnings = developmentWarnings();
 const metrics: TextMetrics = {
   lineHeight: 20,
   width: (text) =>
@@ -8,6 +10,23 @@ const metrics: TextMetrics = {
 };
 
 describe("P02 text layout consumes supplied font metrics", () => {
+  it.each([
+    { lineHeight: -4, height: 0 },
+    { lineHeight: NaN, height: 40 },
+    { lineHeight: Infinity, height: 40 },
+  ])("uses a safe line height for $lineHeight", ({ lineHeight, height }) => {
+    for (let pass = 0; pass < 2; pass++)
+      expect(layoutText("a\nb", { lineHeight }, metrics).height).toBe(height);
+    expect(warnings.count("C04_TEXT_METRICS")).toBe(1);
+    expect(() => layoutText("x", {}, { ...metrics, lineHeight: -1 })).toThrow("C04_TEXT_METRICS");
+  });
+
+  it("gives zero-size text zero height while keeping explicit line height", () => {
+    expect(layoutText("a", { fontSize: 0 }, metrics).height).toBe(0);
+    expect(layoutText("a", { fontSize: -1, lineHeight: 18 }, metrics).height).toBe(18);
+    expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+  });
+
   it("keeps a measured word on one line after Yoga rounds its own natural width to float32", () => {
     const measured: TextMetrics = {
       lineHeight: 21,

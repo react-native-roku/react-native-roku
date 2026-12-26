@@ -38,7 +38,7 @@ import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { sceneAffine } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
-import { usableEllipsizeMode } from "../layout/textLayout";
+import { usableEllipsizeMode, usableTextDimensions } from "../layout/textLayout";
 import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
@@ -226,10 +226,12 @@ function primitiveStyle(
       `className "${props.className}" reached a primitive without style interop and is ignored. Check your styling plugin or use the style prop. See docs/library-support.md.`,
     );
   const flattened = flattenStyle(nativeStyle);
-  const style =
+  let style =
     flattened && (hasBorder(flattened) || flattened.borderRadius != null)
       ? normalizeBorders(flattened)
       : flattened;
+  if (style && (style.fontSize != null || style.lineHeight != null))
+    style = usableTextDimensions(style);
   RNR_DIRECT: if (
     style &&
     (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)

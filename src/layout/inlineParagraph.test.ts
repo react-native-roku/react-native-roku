@@ -43,6 +43,20 @@ it("breaks words across style boundaries and handles newlines, long words and hy
   });
 });
 
+it("measures mixed lines with the same safe font and line heights as plain text", () => {
+  const result = layoutInlineParagraph(
+    [
+      { text: "a\n", style: { lineHeight: -2 } },
+      { text: "b", style: { fontSize: 0 } },
+    ],
+    provider,
+  );
+  expect(result.lines.map((line) => line.height)).toEqual([0, 0]);
+  expect(result.lines[1].runs[0].style.fontSize).toBe(1);
+  expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+  expect(warnings.count("C04_TEXT_METRICS")).toBe(1);
+});
+
 it("retains whole-run kerning and accepts its own float32 natural width", () => {
   const font = {
     prepare() {},

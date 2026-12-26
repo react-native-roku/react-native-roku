@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   FontResources,
@@ -16,6 +17,32 @@ const metrics = { lineHeight: 20, width: (text: string) => text.length * 8 };
 afterEach(() => vi.useRealTimers());
 
 describe("font resource ownership", () => {
+  describe("font size fallback", () => {
+    const warnings = developmentWarnings();
+    it.each([
+      { fontSize: 0, size: 1 },
+      { fontSize: -4, size: 1 },
+      { fontSize: NaN, size: 14 },
+      { fontSize: Infinity, size: 14 },
+    ])("shares a prepared $size point resource for $fontSize", async ({ fontSize, size }) => {
+      const scene = new RecordingSceneGraph();
+      const fonts = new FontResources(
+        scene,
+        { ready: async () => {}, metrics: () => metrics },
+        options,
+      );
+      try {
+        await fonts.prepare({ fontSize });
+        const font = fonts.font({ fontSize });
+        expect(scene.nodes.get(font.id)?.fields.size).toBe(size);
+        expect(fonts.font({ fontSize: size })).toBe(font);
+        expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+      } finally {
+        fonts.dispose();
+      }
+    });
+  });
+
   it("keeps prepared and newly sized fonts on the captured physical asset map", async () => {
     const scene = new RecordingSceneGraph(),
       assets = { Inter: "pkg:/original.ttf" };

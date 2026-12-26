@@ -126,9 +126,48 @@ export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
   );
   return "tail";
 }
+/** Roku needs a positive size even to prepare a font for a zero-height line. */
+export function usableFontSize(value: unknown): number {
+  if (value == null) return 14;
+  const size = typeof value === "string" ? Number(value) : value;
+  if (typeof size === "number" && Number.isFinite(size)) {
+    if (size > 0) return size;
+    degraded("C04_FONT_SIZE", "Using a one-point font for a non-positive size.", "small-font");
+    return 1;
+  }
+  degraded("C04_FONT_SIZE", "Using the default font size of 14 for an invalid size.");
+  return 14;
+}
+
+/** Apply before font preparation so layout, bitmap requests and labels agree. */
+export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
+  const size = style.fontSize;
+  const height = style.lineHeight;
+  let result = style;
+  if (size != null && !(typeof size === "number" && size > 0 && Number.isFinite(size))) {
+    result = { ...style, fontSize: usableFontSize(size) };
+    if (typeof size === "number" && Number.isFinite(size) && size <= 0 && height == null)
+      result = { ...result, lineHeight: 0 };
+  }
+  if (height != null && !(typeof height === "number" && height >= 0 && Number.isFinite(height))) {
+    const value = typeof height === "string" ? Number(height) : height;
+    const lineHeight =
+      typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : undefined;
+    degraded(
+      "C04_TEXT_METRICS",
+      lineHeight == null
+        ? "Using the font's line height for an invalid lineHeight."
+        : "Using a nonnegative point value for lineHeight.",
+      "invalid-line-height",
+    );
+    result = { ...result, lineHeight };
+  }
+  return result;
+}
+
 /** Letter spacing that is not a finite number, and text transforms Roku lacks, draw as none. */
 function usableStyle(style: LayoutStyle): LayoutStyle {
-  let result = style;
+  let result = usableTextDimensions(style);
   if (style.letterSpacing != null && !Number.isFinite(Number(style.letterSpacing))) {
     degraded(
       "C04_LETTER_SPACING",

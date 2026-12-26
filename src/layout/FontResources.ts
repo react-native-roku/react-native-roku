@@ -2,7 +2,7 @@ declare const __RNR_PERF_TRACE__: boolean;
 import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import type { PaintFont, TextMetricProvider } from "./textLayout";
+import { usableFontSize, type PaintFont, type TextMetricProvider } from "./textLayout";
 import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
@@ -377,7 +377,7 @@ export class FontResources implements TextMetricProvider {
         this.options.defaultFamily,
       ),
       variant = this.variantFamily(baseFamily, style.fontVariant),
-      size = Number(style.fontSize ?? 14);
+      size = usableFontSize(style.fontSize);
     // A variant (tabular digits) whose file the build did not package draws
     // in the plain face; React Native also ignores a variant a font lacks.
     if (variant !== baseFamily && !this.options.assets[variant])
@@ -388,8 +388,6 @@ export class FontResources implements TextMetricProvider {
     const family = this.options.assets[variant] ? variant : baseFamily;
     if (!this.options.assets[family])
       throw new RokuHostError("C04_FONT_ASSET", `No packaged font asset for ${family}`);
-    if (!(Number.isFinite(size) && size > 0))
-      throw new RokuHostError("C04_FONT_SIZE", "Font size must be positive and finite");
     return { key: `${family}\u0000${size}`, family, size };
   }
   private assertCurrent(entry: Entry, signal?: FontCancellation): void {

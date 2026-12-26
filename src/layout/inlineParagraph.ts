@@ -1,6 +1,11 @@
 import type { InlineTextRun } from "./inlineText";
 import { degraded } from "../host/degrade";
-import { layoutText, usableNumberOfLines, type TextMetricProvider } from "./textLayout";
+import {
+  layoutText,
+  usableNumberOfLines,
+  usableTextDimensions,
+  type TextMetricProvider,
+} from "./textLayout";
 import {
   breakParagraph,
   graphemeBoundaries,
@@ -87,8 +92,9 @@ export function layoutInlineParagraph(
         "C04_INLINE_RASTER",
         "Tracked or shadowed mixed text needs the multi-run raster adapter, which is not installed; its runs are drawn without letter spacing or shadow.",
       );
-    const metrics = provider.metrics(run.style);
-    return { ...run, text: layoutText(run.text, run.style, metrics).text };
+    const style = usableTextDimensions(run.style);
+    const metrics = provider.metrics(style);
+    return { style, text: layoutText(run.text, style, metrics).text };
   });
   const metrics = new Map(runs.map((run) => [run.style, provider.metrics(run.style)]));
   // A case transformation can expand a character into several code points.
