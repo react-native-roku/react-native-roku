@@ -35,8 +35,12 @@ pnpm dev
 
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
 terminal running while you edit the app. Use the `entry` in `roku.config.json`
-to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
-0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md) for other entry points.
+to find the first screen. Both the 0.88.3 and preview generators start
+with `src/Catalog.tsx` by default. To start with a different screen,
+pass `--template=counter`, `--template=settings` or `--template=stream`
+to `init`. You can also change `entry` after installation. See
+[examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md)
+for the file names.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.

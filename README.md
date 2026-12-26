@@ -57,9 +57,9 @@ pnpm typecheck
 pnpm dev
 ```
 
-Open the URL printed by the terminal. The preview starter opens the catalog.
-If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
-from `src/App.tsx` to `src/Catalog.tsx` and save.
+Open the URL printed by the terminal. The 0.88.3 starter opens the catalog.
+If you see the counter, change `entry` in `roku.config.json` to
+`src/Catalog.tsx` and save.
 Use the arrow keys to move through the grid. Press Enter to open a route.
 Open its information dialog, then go back twice. Look for the highlight on the
 same card at the same scroll position.

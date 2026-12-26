@@ -4,7 +4,11 @@ A small [react-native-roku](https://github.com/react-native-roku/react-native-ro
 app. Open the file named by `entry` in `roku.config.json`. The default screen is
 `src/Catalog.tsx`. Try `src/App.tsx` for a counter, `src/Settings.tsx` for a profile
 form or `src/Stream.tsx` for a [video example](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md).
-It needs Node 24.18.1 and pnpm 11.23.0 (see `.node-version` and `package.json`).
+
+Use macOS or Linux with Node 24.18.1 and pnpm 11.23.0. Windows fails
+the host check. Put `zip`, `unzip` and `tar` on your path. Install Chrome
+or Chromium and set `ROKU_TEST_CHROMIUM` to the executable if the tools
+cannot find it.
 
 ## Scripts
 
@@ -37,12 +41,26 @@ Write `pnpm run doctor` with `run`, so pnpm runs this package script rather than
 1. Turn on developer mode on your Roku and note its IP address and the `rokudev`
    password you set
    ([Roku developer setup](https://developer.roku.com/dev/docs/developer-setup)).
-2. Run `ROKU_DEV_PASSWORD=<password> ROKU_HOST=<ip> pnpm run device`. (Or pass
-   `--device <ip>`, or set `device.host` in `roku.config.json`. The password is read
-   only from the environment.) A Roku has one sideload slot, so this replaces any
-   channel you sideloaded before. Add `--reboot` to restart the device first and
-   `--logs` to keep printing its console.
-3. In the catalog, press Right to skip card 2. Select a route and press Back.
+2. A Roku has one sideload slot. This command replaces any previously
+   sideloaded channel. In Bash, use a hidden prompt for the password
+   and type the address of your development device.
+
+   ```bash
+   (
+     read -r -p 'Device address: ' ROKU_HOST || exit 1
+     test -n "$ROKU_HOST" || exit 1
+     read -rs -p 'Developer password: ' ROKU_DEV_PASSWORD || exit 1
+     echo
+     export ROKU_HOST ROKU_DEV_PASSWORD
+     pnpm run device
+   )
+   ```
+
+   The address can also come from `--device` or `device.host` in
+   `roku.config.json`. The password comes only from the environment.
+   Add `--logs` to follow the console or `--reboot` to restart the device first.
+3. Try the selected screen with the remote. In the catalog, press Right
+   to skip card 2. Select a route and press Back.
 
 To sideload by hand instead, run `pnpm build`, open the installer's local URL, sign in
 as `rokudev` and upload `dist/roku-app.zip`.
@@ -62,3 +80,14 @@ disabled. Move down past the initial viewport, open a route, then use Back to re
 the same card and scroll offset. Route information opens a modal. Dismiss it to return
 focus to the information button. `src/Catalog.tsx` is also the model for two-screen
 navigation (see Navigation in the getting-started guide).
+
+## Try a form or the video player
+
+- In `src/Settings.tsx` choose Edit profile, then Select on the name
+  field. Cancel the keyboard to discard live edits. Submit a name to
+  update the draft, then Save to keep it for this session. Back from
+  the form discards the draft.
+- In `src/Stream.tsx` the episode list works offline. Set `origin` to a
+  reachable [test server](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#play-a-local-clip)
+  and rebuild to try playback. The clock and rewind button wait for a
+  reported position. Back returns to the episode you selected.

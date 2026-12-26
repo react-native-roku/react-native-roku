@@ -2,11 +2,16 @@
 
 For a single control, start with the [component reference](components/README.md).
 
-The published 0.88.1 and 0.88.2-rc.2 packages include the catalog and counter.
-[Create the app](getting-started.md#create-and-run), set `entry` in
-`roku.config.json` to the file below and save. The 0.88.2 starter also
-includes the streaming and form examples and adds `init demo --template=stream`.
-The template option selects the initial screen. All examples stay editable.
+[Create the app](getting-started.md#create-and-run) and change `entry`
+in `roku.config.json` to try each screen. Both 0.88.3 and the preview
+copy all four screens. The `--template` option chooses which one opens
+first. For example, `init demo --template=stream` opens the episode list.
+
+The source links and the keyboard cancellation and playback checks
+below describe this checkout. For the updated controls use a
+[matching archive](getting-started.md#test-a-specific-archive) or the
+checkout steps below. The [0.88.3 starter](https://github.com/react-native-roku/react-native-roku/tree/v0.88.3/examples/hello-roku)
+has earlier versions of the form and player.
 
 | Entry              | Source                                            | Try this with a remote                                                                                                                               |
 | ------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -17,7 +22,7 @@ The template option selects the initial screen. All examples stay editable.
 
 ## Try the examples from a checkout
 
-In a clean checkout with Node 24.18.1 and pnpm 11.23.0, run the following
+On macOS or Linux with Node 24.18.1 and pnpm 11.23.0, run the following
 commands from the repository root. Keep the archive beside the generated app.
 
 ```sh
@@ -55,11 +60,13 @@ The keyboard sends `onBlur` after both submission and cancellation.
 
 The episode list opens offline. To enable playback, use the
 [media generator](../benchmarks/media/README.md) from a second terminal in
-the repository root. It needs FFmpeg. Start the server on a trusted LAN.
+the repository root. It needs FFmpeg with `drawtext` and `libx264`,
+and either Menlo on macOS or DejaVu Sans Mono on Linux. Start the
+server on a trusted LAN.
 
 ```sh
 benchmarks/media/generate.sh
-node benchmarks/media/serve.mjs
+node benchmarks/media/serve.mjs --port=8099
 ```
 
 Set `origin` in `src/Stream.tsx` to the server's LAN URL including port 8099,
