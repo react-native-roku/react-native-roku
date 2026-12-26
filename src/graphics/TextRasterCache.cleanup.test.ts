@@ -93,6 +93,60 @@ it.each([false, true])(
   },
 );
 
+function maskScene() {
+  const write = vi.fn(async () => "fixture:/shared.png");
+  const cache = new TextRasterCache(
+    { mask: async () => new Uint8Array(), write, delete: async () => {}, dispose() {} },
+    undefined,
+    undefined,
+    true,
+  );
+  const scene = new DirectScene(new RecordingSceneGraph(), {
+    viewport: { width: 120, height: 100 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+    textRaster: cache,
+  });
+  function dispose() {
+    cache.dispose();
+    scene.fonts.dispose();
+    scene.layout.dispose();
+  }
+  return { cache, scene, write, dispose };
+}
+
+function replaceMaskCallback(scene: DirectScene, ready: () => void) {
+  const style = { width: 40, height: 40 };
+  const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
+  const old = () => {
+    throw Error("The previous mask callback was used");
+  };
+  const mask = scene.create("maskGroup", { layout: { ...layout, onMaskBitmap: old } });
+  scene.insert(scene.root, mask);
+  scene.flush();
+  const slot = mask.bitmap;
+  expect(slot?.started).toBe(true);
+  scene.update(mask, { layout: { ...layout, onMaskBitmap: ready } });
+  scene.flush();
+  expect(mask.bitmap).toBe(slot);
+  return new WeakRef(old);
+}
+
+it("forgets an old readiness callback while the same mask stays on screen", async () => {
+  const ready = vi.fn();
+  const { cache, scene, write, dispose } = maskScene();
+  try {
+    await expectCollected(replaceMaskCallback(scene, ready));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(ready).toHaveBeenCalledExactlyOnceWith(40, 40);
+    expect(cache.diagnostics().leased).toBe(1);
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    dispose();
+  }
+});
+
 function removeFirstMask(scene: DirectScene) {
   const style = { width: 40, height: 40 };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
@@ -118,18 +172,7 @@ function removeFirstMask(scene: DirectScene) {
 
 it("collects the first mask while its shared image is still waiting for idle time", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const write = vi.fn(async () => "fixture:/shared.png");
-  const cache = new TextRasterCache(
-    { mask: async () => new Uint8Array(), write, delete: async () => {}, dispose() {} },
-    undefined,
-    undefined,
-    true,
-  );
-  const scene = new DirectScene(new RecordingSceneGraph(), {
-    viewport: { width: 120, height: 100 },
-    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
-    textRaster: cache,
-  });
+  const { cache, scene, write, dispose } = maskScene();
   try {
     await expectCollected(removeFirstMask(scene));
     expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1 });
@@ -142,9 +185,7 @@ it("collects the first mask while its shared image is still waiting for idle tim
     scene.flush();
     expect(cache.diagnostics().leased).toBe(0);
   } finally {
-    cache.dispose();
-    scene.fonts.dispose();
-    scene.layout.dispose();
+    dispose();
     vi.useRealTimers();
   }
 });
