@@ -100,3 +100,11 @@ suggest checking the server address and clip path for `http`. The
 category and numeric codes. Avoid printing media URLs, headers or raw
 diagnostics. Test [the local clip](../examples.md#play-a-local-clip)
 on a real device. Browser samples cannot validate decoding.
+
+On a [custom preview page](../getting-started.md#custom-browser-controls-and-services),
+`injectPreviewVideoSample(scene, "paused")` sends a single sample to
+the first video node. It returns `undefined` if none exists. Otherwise
+it returns the numeric `seek` field or 1 second when that field is
+absent. The default duration is 30 seconds. Repeating the call with
+`"playing"` does not advance a clock. Use it to check the UI for one
+state at a time.

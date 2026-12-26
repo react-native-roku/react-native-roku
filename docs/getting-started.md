@@ -1387,6 +1387,8 @@ Production-profile previews and the default esbuild frontend retain full reload.
 Finite SDK builds and device package reload do not provide native stateful hot
 reload. Native behavior and performance have separate qualification gates.
 
+### Custom browser controls and services
+
 For a custom browser page, `react-native-roku/preview` exports
 [`bindPreviewRemote`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/PreviewControls.ts).
 It extends the [default preview key map](#check-the-browser-preview)
@@ -1395,12 +1397,37 @@ an open editor keep its keys. Use `ownsKey` to leave Enter and Space to
 page controls. Each optional on-screen button sends a down and an up.
 Call `dispose()` to remove the listeners.
 
-The same entry exports `observePreviewFocus` for simulated focus observations,
-`previewSceneSnapshot` for counts without media addresses and
-`injectPreviewVideoSample` for developer-chosen playback samples.
-`createPreviewDeviceServices` supplies namespaced storage in `sessionStorage`,
-browser random values, the preview's text entry and explicit device facts.
-These fixtures cannot confirm native focus or playback.
+For a custom [application context](#custom-application-lifetime), supply
+your own storage backend and a prefix reserved for preview data.
+
+```ts
+import { createCanvasTextEntry, createPreviewDeviceServices } from "react-native-roku/preview";
+
+const textEntry = createCanvasTextEntry();
+const services = createPreviewDeviceServices({
+  storage: sessionStorage,
+  prefix: "guide-preview:v1:",
+  textEntry,
+});
+```
+
+Pass `services` in the mount context and the same `textEntry` to
+`bindPreviewRemote`. Call `textEntry.dispose()` after the app retires.
+The [service adapter](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/PreviewServices.ts)
+stores each value under the prefix followed by `section:name`.
+A custom backend needs `length` and `key(index)` for listing keys
+(`C21_STORAGE_HOST`). Device facts are fixed samples unless supplied
+in `facts`. The default random source is the browser.
+
+To debug a missing highlight, run `observePreviewFocus` and pass its
+`observedSequence` as the second argument to `previewSceneSnapshot`.
+Compare `focus.requestSequence` and `focus.observedFixtureSequence`.
+The observer checks the newest request each frame and answers only
+for a matching focusable node. Call `stop()` when the page retires.
+These observations and any samples from `injectPreviewVideoSample`
+are browser fixtures. Verify focus and playback separately on the TV.
+
+### Custom development servers
 
 Custom preview systems can use `createRokuProjectDevServer` from
 `react-native-roku/build/project` with `root`, optional `profile`, `port` and
