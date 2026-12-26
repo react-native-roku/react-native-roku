@@ -517,6 +517,8 @@ class VisibleRasterQueue {
   }
 
   reclaim(bytes: number) {
+    // Evicting a finished image alone should not restart the covered delay.
+    if (!this.jobs.length) return;
     // A nested acquisition cannot rescan or splice the job being checked.
     if (this.checking || this.closed) return;
     let index = 0;

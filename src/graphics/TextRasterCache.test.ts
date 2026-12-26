@@ -775,6 +775,29 @@ it("leaves covered masks behind visible text and in covered arrival order", asyn
   }
 });
 
+it("keeps using idle transport when the next covered mask replaces a free image", async () => {
+  vi.useFakeTimers();
+  const { cache, mask, drawnMasks, deleted } = bitmapQueue(undefined, 4);
+  try {
+    const first = mask("first", () => "covered");
+    await vi.advanceTimersByTimeAsync(499);
+    expect(drawnMasks).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    const lease = await first;
+    lease.release();
+    const next = mask("next", () => "covered");
+    await vi.advanceTimersByTimeAsync(0);
+    const immediate = drawnMasks.slice();
+    await vi.advanceTimersByTimeAsync(500);
+    (await next).release();
+    expect(deleted).toEqual([lease.image.uri]);
+    expect(immediate).toEqual(["first", "next"]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
 it("releases covered reservations that become obsolete or are disposed before issuing", async () => {
   const write = vi.fn(async () => "tmp:/queued.png");
   const cache = new TextRasterCache(
