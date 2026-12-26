@@ -180,6 +180,36 @@ it("rejects only the caller whose visibility check failed on a shared image", as
   }
 });
 
+it("returns the full budget after a shared mask write fails and lets callers retry", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const failure = Error("Bitmap write refused");
+  vi.mocked(transport.write).mockRejectedValueOnce(failure);
+  const mask = { ...pixels, kind: "mask" as const };
+  const shared = () => [
+    cache.acquirePixels({ ...mask, priority: () => "covered" }),
+    cache.acquirePixels({ ...mask, priority: () => "visible" }),
+  ];
+  try {
+    const removed = cache.acquirePixels({ ...mask, priority: () => "obsolete" });
+    await Promise.all([
+      expect(removed).rejects.toThrow("C04_RASTER_OBSOLETE"),
+      ...shared().map((job) => expect(job).rejects.toBe(failure)),
+    ]);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+
+    const [covered, visible] = await Promise.all(shared());
+    expect(covered.image).toBe(visible.image);
+    expect(transport.write).toHaveBeenCalledTimes(2);
+    expect(transport.delete).not.toHaveBeenCalled();
+    covered.release();
+    visible.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it.each([400, 800])(
   "reserves one shared entry before a reentrant same-key draw (budget=%s)",
   async (maximum) => {
