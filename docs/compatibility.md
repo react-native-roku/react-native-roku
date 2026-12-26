@@ -1892,13 +1892,15 @@ have host contracts; actual native editing and race behavior remain unqualified.
 closure observation, after accepted text/submission/blur callbacks. Logical
 cancellation alone, an unshown editor, a missing acknowledgement or host disposal
 cannot manufacture this event. New editors and retired roots fence old callbacks.
-`keyboardDidShow` fires when an editor opens Roku's keyboard dialog, on ports
-that report its close (the SDK host's does), so every show is followed by
-`keyboardDidHide` once the close is observed. As on
-Android, the Will and frame events are accepted and never fire. Events carry a
-zero-size `endCoordinates`, because the dialog covers the app instead of
-resizing it; `Keyboard.metrics()` is `undefined` and `isVisible()` follows the
-open dialog. Custom ports can provide the optional
+`keyboardDidShow` fires when the renderer starts tracking a session that
+provides a close promise. A show can occur without a matching hide.
+`Keyboard.isVisible()` can become false when the field releases a session,
+before the host confirms closure. See the
+[search example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Keyboard.md)
+for a way to check the two paths separately.
+The Will and frame events are accepted and never fire. Events carry a
+zero-size `endCoordinates` because the dialog covers the app. `Keyboard.metrics()`
+is `undefined`. Custom ports can provide the optional
 `TextEntrySession.closed` promise: true means an observed close, false means
 unconfirmed/disposed/failed admission; omit it when closure cannot be observed.
 

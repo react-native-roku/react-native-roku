@@ -51,3 +51,5 @@ If the keyboard stays closed, check `readOnly` (which takes precedence
 over `editable`), `inputMode="none"` and `showSoftInputOnFocus={false}`.
 A custom host needs a text entry port. If a controlled value snaps back,
 update its state in `onChangeText` and clear that state to reset it.
+For a dialog that closes without a hide event, check the
+[Keyboard session and closure rules](Keyboard.md).

@@ -24,6 +24,7 @@ props and [examples](../examples.md) for complete screens.
 ## Forms and dialogs
 
 - [TextInput](TextInput.md) opens a keyboard dialog on Select.
+- [Keyboard](Keyboard.md) distinguishes a submitted search from a confirmed dialog close.
 - [Switch](Switch.md) changes a controlled setting with Select.
 - [Modal](Modal.md) contains focus and handles Back in a dialog.
 - [KeyboardAvoidingView](KeyboardAvoidingView.md) keeps shared form layout without shifting for the keyboard.
