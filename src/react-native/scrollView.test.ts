@@ -444,6 +444,55 @@ describe("native scrolling and keyed windows", () => {
     }
   });
 
+  it("retires the previous scroll owner when nativeID changes without a new key", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    const render = async (nativeID: string) => {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            nativeID,
+            ref,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      return ref.current!;
+    };
+    try {
+      const old = await render("first");
+      const tag = old.getScrollableNode();
+      expect(tag).toBeTypeOf("number");
+      const current = await render("second");
+      expect(current.nativeID).toBe("second");
+      expect(current.getScrollableNode()).toBeTypeOf("number");
+      expect(current.getScrollableNode()).not.toBe(tag);
+      expect(old.getScrollableNode()).toBeNull();
+      expect(readScrollViewExtents(old)).toBeUndefined();
+      expect(readScrollViewExtents(current)).toEqual({ viewport: 100, content: 400 });
+      offsets.length = 0;
+      old.scrollToEnd();
+      old.scrollTo({ y: 50 });
+      await settle(root);
+      expect(offsets).toEqual([]);
+      expect(warnings.count("RETIRED_VIEW")).toBe(1);
+      current.scrollTo({ y: 70 });
+      await settle(root);
+      expect(offsets.at(-1)).toBe(70);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("ignores saved scroll commands after replacement and root disposal", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { text, viewport: { width: 400, height: 100 } });

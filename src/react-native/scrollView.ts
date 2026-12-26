@@ -324,19 +324,35 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         flash();
       });
     };
+    // A list binds its focus listener once, even if its nativeID later changes.
+    const offsets = useMemo(
+      () => ({
+        x,
+        y,
+        readExtents: () => {
+          const axis = latest.current.horizontal ? "width" : "height";
+          const frame = viewport.current;
+          const extent = content.current;
+          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
+        },
+      }),
+      [x, y],
+    );
     useImperativeHandle(forwardedRef, () => {
-      if (!outer.current)
+      const owner = outer.current;
+      if (!owner)
         throw new RokuHostError("C05_SCROLL_ATTACHMENT", "The scroll owner has not attached");
+      const current = () => host.active && outer.current === owner;
       const attached = () => {
-        if (host.active && outer.current) return true;
+        if (current()) return true;
         degraded(
           "RETIRED_VIEW",
-          "Ignoring a scroll command after the ScrollView unmounted.",
+          "Ignoring a scroll command after the ScrollView was replaced or unmounted.",
           "retired-scroll",
         );
         return false;
       };
-      const handle = Object.assign(outer.current, {
+      const handle = Object.assign(owner, {
         scrollTo(
           options: { x?: number; y?: number; animated?: boolean } | number = {},
           legacyY?: number,
@@ -377,24 +393,21 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           return handle;
         },
         getScrollableNode() {
-          return findNodeHandle(outer.current);
+          return current() ? findNodeHandle(owner) : null;
         },
         flashScrollIndicators() {
           if (attached()) host.runSync(flash);
         },
       });
-      scrollOffsets.set(handle, {
-        x,
-        y,
-        readExtents: () => {
-          const axis = latest.current.horizontal ? "width" : "height";
-          const frame = viewport.current;
-          const extent = content.current;
-          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
-        },
-      });
+      scrollOffsets.set(handle, offsets);
       return handle;
-    }, [host]);
+    }, [host, props.nativeID, offsets]);
+    useLayoutEffect(() => {
+      const owner = outer.current;
+      return () => {
+        if (owner) scrollOffsets.delete(owner);
+      };
+    }, [host, props.nativeID]);
     useLayoutEffect(() => {
       const token = ++generation.current;
       void host.whenCommitted().then(
