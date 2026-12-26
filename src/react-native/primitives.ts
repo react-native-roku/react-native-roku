@@ -673,7 +673,7 @@ export const ScrollViewLayer = forwardRef<
   if (backgroundFields) nativeProps.backgroundFields = backgroundFields;
   const paint =
     omitTransparentPaint || (!rounded && !hasBorder(style))
-      ? []
+      ? undefined
       : background(
           backgroundFields ? { ...style, backgroundColor: undefined } : style,
           host.graphics,
@@ -682,15 +682,19 @@ export const ScrollViewLayer = forwardRef<
     clips && rounded
       ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
-  if (!observePress) return createElement("group", nativeProps, ...paint, children);
+  // A border can change from four edges to a single bitmap or no paint.
+  // Give all its pieces one position so the content keeps its React identity.
+  const decoration = paint?.length === 1 ? paint[0] : paint;
+  if (!observePress)
+    return paint
+      ? createElement("group", nativeProps, decoration, children)
+      : createElement("group", nativeProps, children);
   // Preserve the existing React child list when the observer mounts or retires.
-  const content =
-    paint.length === 0 &&
-    children != null &&
-    typeof children === "object" &&
-    Symbol.iterator in children
+  const content = paint
+    ? [decoration, children]
+    : children != null && typeof children === "object" && Symbol.iterator in children
       ? [...children]
-      : [...paint, children];
+      : [children];
   return createElement(
     "group",
     {
@@ -1774,15 +1778,14 @@ function pressableElement(
     instance,
     !props.disabled && props.focusable !== false,
   );
-  if (!decorations?.length)
+  if (!decorations)
     return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
-  decorations.push(child);
   return sceneElementWithChildren("group", {
     fields,
     layout,
     events,
     backgroundFields,
-    children: decorations,
+    children: [decorations.length === 1 ? decorations[0] : decorations, child],
   });
 }
 

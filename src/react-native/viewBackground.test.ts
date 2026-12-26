@@ -9,6 +9,36 @@ import { Pressable, View } from "./primitives";
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const warnings = developmentWarnings();
 
+it.each([
+  { name: "View", type: View },
+  { name: "observed View", type: View, props: { onPressIn() {} } },
+  { name: "Pressable", type: Pressable },
+])("keeps $name content mounted as border widths change", async (entry) => {
+  const input = new NativeInput();
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { input, text, viewport: { width: 640, height: 360 } });
+  const Child = () => h(View, { nativeID: "inner", style: { width: 8, height: 8 } });
+  const render = async (borderWidth: number, borderLeftWidth = borderWidth) => {
+    const style = { width: 120, height: 60, borderWidth, borderLeftWidth };
+    root.render(h(entry.type, { ...entry.props, style }, h(Child)));
+    await root.whenCommitted();
+    return [...scene.nodes.values()].find((node) => node.fields.id === "inner");
+  };
+  try {
+    const child = await render(0);
+    expect(child).toBeDefined();
+    expect(await render(3)).toBe(child);
+    expect(child?.fields.translation).toEqual([3, 3]);
+    expect(await render(3, -1)).toBe(child);
+    expect(child?.fields.translation).toEqual([0, 3]);
+    expect(await render(0)).toBe(child);
+    expect(warnings.count("C03_BORDER")).toBe(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
+
 // A View that turned black behind a video replaced the video, which then
 // started again from its first position.
 it.each([
