@@ -447,9 +447,10 @@ TV behavior that Roku does not have.
 - `LogBox` (`ignoreLogs`, `ignoreAllLogs`, `install`, `uninstall`),
   `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
   reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
-- `useColorScheme()` follows `Appearance`, so it returns what the host published
-  (possibly `null`) and updates on change. `Appearance.setColorScheme("auto")`
-  clears the override and resumes following the host.
+- `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md).
+  An app override takes priority over the host scheme. With neither,
+  the hook returns the configured `colorDefaults` value or `null`.
+  `Appearance.setColorScheme("auto")` clears the override.
 - `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
@@ -2216,6 +2217,12 @@ Navigation](#react-navigation)), and typing in a `TextInput` through the
 keyboard dialog while the app re-rendered behind it kept the dialog focused.
 
 ## System state
+
+Use [AppState](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AppState.md)
+to respond to channel lifecycle changes and memory warnings. A `change`
+event alone does not imply a `focus` or `blur` event. Those depend on
+`appFocused` observations. To track a card in a row, use `onFocus` and
+`onBlur` on the card.
 
 `react-native-roku/system` exports `NativeSystemState`, the store behind
 `AppState`, `Appearance` and `AccessibilityInfo`. A host publishes the facts it

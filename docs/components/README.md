@@ -91,3 +91,6 @@ props and [examples](../examples.md) for complete screens.
 ## Launch and lifecycle APIs
 
 - [Linking](Linking.md) receives the launch URL and later links while a channel runs.
+- [AppState](AppState.md) hides optional artwork when the app leaves the foreground.
+- [Appearance](Appearance.md) selects a readable palette when no device scheme is available.
+- [Dimensions](Dimensions.md) sizes cards in layout units and rounds edges to the UI pixel grid.

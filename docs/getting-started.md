@@ -115,7 +115,9 @@ This minimal example shows the entry and color defaults:
 Explicit text and background colors take precedence.
 When the device has no appearance setting, `Appearance.getColorScheme()` and
 `useColorScheme()` use the configured value. If you omit `colorDefaults`, they
-return `null` until the app or device supplies an appearance.
+return `null` until the app or device supplies an appearance. The
+[reading mode example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md)
+shows how to set a temporary override and clear it again.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
 dependency. To override it, configure `fonts.defaultFamily` and a `fonts.assets`
@@ -139,6 +141,8 @@ that layout size, and `PixelRatio.get()` reports the UI's pixels per point
 (2/3 on a 1280 × 720 UI, 1 on a 1920 × 1080 UI). Roku can render 4K video
 with a separate FHD application UI. Set `"nativeUiResolution": false` in
 `roku.config.json` to use the FHD-only manifest and legacy paint path.
+See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Dimensions.md)
+for a four-card layout and its HD and FHD measurements.
 
 The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
 digits. This prepares the font's real OpenType tabular face; it does not assume
