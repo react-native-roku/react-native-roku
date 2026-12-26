@@ -13,7 +13,7 @@ import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { mountApplication } from "./mountApplication";
-import { lapRasters } from "./tvReferenceLaps.fixture";
+import { lapRasters, rasterizedTitles } from "./tvReferenceLaps.fixture";
 
 const require = createRequire(import.meta.url);
 const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
@@ -65,7 +65,7 @@ function mount() {
   const scene = new RoutedSceneGraph((event) =>
     keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
   );
-  const { cache, reportMasks } = lapRasters();
+  const { cache, reportDecodes } = lapRasters();
   const app = mountApplication(
     {
       scene,
@@ -88,10 +88,10 @@ function mount() {
   );
 
   async function settle(ms: number) {
-    // Allow one frame for mask readiness and one turn for focus reports.
+    // Allow one frame for bitmap readiness and one turn for focus reports.
     await vi.advanceTimersByTimeAsync(ms - 21);
     await app.whenCommitted();
-    reportMasks(scene);
+    reportDecodes(scene);
     await vi.advanceTimersByTimeAsync(20);
     await app.whenCommitted();
     scene.router.flush();
@@ -169,6 +169,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               listeners: scene.listenerCount,
               timers: vi.getTimerCount(),
               rasters: cache.diagnostics(),
+              rasterizedTitles: rasterizedTitles(scene),
               targets,
               observers,
               reachableRemovedElements: reachable,
@@ -184,6 +185,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(samples.reduce((sum, sample) => sum + sample.missed, 0)).toBe(0);
         expect(samples[9].focusedID).toBe(card(0));
         expect(samples[39].focusedID).toBe(card(0));
+        // Each shelf heading plus the hero title and synopsis use letter spacing.
+        // Both checkpoints could otherwise be comparing the plain text fallback.
+        expect(samples[9].counts.rasterizedTitles).toBe(homeRows.length + 2);
+        expect(samples[39].counts.rasterizedTitles).toBe(homeRows.length + 2);
         expect(samples[39].counts, "lap 40 compared with lap 10").toEqual(samples[9].counts);
       } finally {
         try {

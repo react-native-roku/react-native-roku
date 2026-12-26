@@ -1,5 +1,8 @@
 import { TextRasterCache } from "../graphics/TextRasterCache";
+import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+const textPrefix = "fixture:/draw/";
 
 /** Keep the actual cache, leases and queue. Only the file transport is simulated. */
 export function lapRasters() {
@@ -8,7 +11,7 @@ export function lapRasters() {
   const cache = new TextRasterCache(
     {
       async draw(_runs, name) {
-        return `fixture:/${name}`;
+        return textPrefix + name;
       },
       async mask() {
         throw Error("Expected native text drawing");
@@ -31,8 +34,13 @@ export function lapRasters() {
     true,
   );
 
-  function reportMasks(scene: RecordingSceneGraph) {
+  function reportDecodes(scene: RecordingSceneGraph) {
     for (const node of scene.nodes.values()) {
+      const text = recordedBitmapUri(node);
+      if (text?.startsWith(textPrefix) && decoded.get(node) !== text) {
+        decoded.set(node, text);
+        scene.emit(node, "loadStatus", "ready");
+      }
       if (node.type !== "maskGroup") continue;
       const uri = node.fields.maskUri;
       if (typeof uri !== "string" || !uri || decoded.get(node) === uri) continue;
@@ -44,5 +52,12 @@ export function lapRasters() {
     }
   }
 
-  return { cache, reportMasks };
+  return { cache, reportDecodes };
+}
+
+export function rasterizedTitles(scene: RecordingSceneGraph) {
+  let count = 0;
+  for (const node of scene.nodes.values())
+    if (recordedBitmapUri(node)?.startsWith(textPrefix)) count++;
+  return count;
 }
