@@ -33,7 +33,7 @@ export interface NativeTextInputProps extends NativeTextProps {
   readonly inputMode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
   readonly onEndEditing?: (event: { nativeEvent: { text: string } }) => void;
   readonly placeholder?: string;
-  readonly placeholderTextColor?: string;
+  readonly placeholderTextColor?: string | number;
   readonly textAlign?: "left" | "right" | "center" | "start" | "end";
   readonly secureTextEntry?: boolean;
   readonly multiline?: boolean;
@@ -568,7 +568,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       style: [
         props.style,
         alignment && { textAlign: alignment },
-        !value && props.placeholderTextColor ? { color: props.placeholderTextColor } : undefined,
+        !value && props.placeholderTextColor != null
+          ? { color: props.placeholderTextColor }
+          : undefined,
       ],
     },
     props.secureTextEntry && value ? "•".repeat(value.length) : display,

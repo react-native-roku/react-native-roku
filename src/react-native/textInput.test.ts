@@ -96,6 +96,35 @@ it("ignores non-string values and keeps an active draft editable", async () => {
   }
 });
 
+it("keeps a transparent numeric placeholder separate from the controlled text color", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 120 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+  });
+  const render = async (value: string) => {
+    root.render(
+      createElement(TextInput, {
+        value,
+        style: { color: "red" },
+        placeholder: "Search",
+        placeholderTextColor: 0,
+      }),
+    );
+    await root.whenCommitted();
+    const shown = value || "Search";
+    return [...scene.nodes.values()].find((node) => node.fields.text === shown)?.fields.color;
+  };
+  try {
+    expect(await render("")).toBe("0x00000000");
+    expect(await render("Title")).toBe("0xFF0000FF");
+    expect(await render("")).toBe("0x00000000");
+    expect(warnings.count("C05_COLOR")).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("resolves TextInput alignment for the placeholder and entered text in either direction", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
