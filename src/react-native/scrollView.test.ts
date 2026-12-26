@@ -402,6 +402,48 @@ describe("native scrolling and keyed windows", () => {
     }
   });
 
+  it("clamps bad offsets without converting them to text or reading unrelated fields", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            ref,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      for (const y of ["private value" as unknown as number, Object.create(null) as number]) {
+        ref.current!.scrollTo({ y: Infinity });
+        await settle(root);
+        expect(offsets.at(-1)).toBe(300);
+        const options = {
+          y,
+          get unused() {
+            throw Error("not part of scrollTo");
+          },
+        };
+        ref.current!.scrollTo(options);
+        await settle(root);
+        expect(offsets.at(-1)).toBe(0);
+      }
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(1);
+      expect(warnings.all().join(" ")).not.toContain("private value");
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("ignores saved scroll commands after replacement and root disposal", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { text, viewport: { width: 400, height: 100 } });

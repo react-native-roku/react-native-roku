@@ -282,10 +282,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           ? value
           : (degraded(
               "C05_SCROLL_OFFSET",
-              `Scroll offset ${String(value)} is negative or not a number; the view scrolls to the start of that axis.`,
+              "A negative or nonnumeric offset scrolls to the start of that axis.",
             ),
             0);
-      options = { ...options, x: nearest(options.x), y: nearest(options.y) };
+      options = { x: nearest(options.x), y: nearest(options.y), animated: options.animated };
       pending.current = options;
       if (!viewport.current || !content.current) return;
       const nextX = Math.min(
