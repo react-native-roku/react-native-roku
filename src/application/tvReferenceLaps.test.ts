@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { setFlagsFromString } from "node:v8";
+import { getHeapCodeStatistics, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { createElement } from "react";
 import { expect, it, vi } from "vitest";
@@ -310,7 +310,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               reachableRemovedByType: reachable.byType,
             },
           };
-          if (lap === 10 || lap === 40) checkpoints.push(sample);
+          // Repeated calls can grow V8's compiled code even with a stable
+          // scene. Keep this diagnostic out of the renderer assertions.
+          if (lap === 10 || lap === 40)
+            checkpoints.push({ ...sample, v8Code: getHeapCodeStatistics() });
           const counters = {
             ...sample.counts,
             ...sample.counts.rasters,
