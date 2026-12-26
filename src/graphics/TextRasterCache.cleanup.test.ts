@@ -1,4 +1,8 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
+import { DirectScene } from "../direct/scene";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { TextRasterCache } from "./TextRasterCache";
 
 it("retires admission immediately and retries only a failed transport disposal", async () => {
@@ -39,4 +43,68 @@ it("does not replay successful transport cleanup during reentrant disposal", () 
   cache.dispose();
   cache.dispose();
   expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+function removeFirstMask(scene: DirectScene) {
+  const style = { width: 40, height: 40 };
+  const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
+  const first = scene.create("maskGroup", { layout });
+  const screen = scene.create("group", { layout: { style } });
+  const second = scene.create("maskGroup", { layout });
+  scene.insert(scene.root, first);
+  scene.insert(scene.root, screen);
+  scene.insert(screen, second);
+  scene.flush();
+  expect(first.bitmap?.started).toBe(true);
+  expect(second.bitmap?.started).toBe(true);
+
+  // Both requests have joined the same draw. Before the queue can issue it,
+  // remove the original caller and cover the only remaining one.
+  scene.update(screen, { layout: { style: { ...style, display: "none" } } });
+  scene.remove(scene.root, first);
+  scene.flush();
+  expect(first.attached).toBe(false);
+  expect(scene.underCover(second)).toBe(true);
+  return new WeakRef(first);
+}
+
+it("collects the first mask while its shared image is still waiting for idle time", async () => {
+  setFlagsFromString("--expose_gc");
+  const collect: () => void = runInNewContext("gc");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const write = vi.fn(async () => "fixture:/shared.png");
+  const cache = new TextRasterCache(
+    { mask: async () => new Uint8Array(), write, delete: async () => {}, dispose() {} },
+    undefined,
+    undefined,
+    true,
+  );
+  const scene = new DirectScene(new RecordingSceneGraph(), {
+    viewport: { width: 120, height: 100 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+    textRaster: cache,
+  });
+  try {
+    const removed = removeFirstMask(scene);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      collect();
+      if (!removed.deref()) break;
+    }
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1 });
+    expect(write).not.toHaveBeenCalled();
+    expect(removed.deref()).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(cache.diagnostics()).toMatchObject({ leased: 1, pending: 0 });
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+    scene.fonts.dispose();
+    scene.layout.dispose();
+    vi.useRealTimers();
+  }
 });
