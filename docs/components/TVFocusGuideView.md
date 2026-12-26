@@ -3,8 +3,9 @@
 [Component reference](README.md) · [Source](../../src/react-native/tvFocusGuide.ts) · [Tests](../../src/react-native/tvFocusGuide.test.ts)
 
 Group controls when the viewer expects to return to the same item after
-leaving a row. Move right to French, move up to the heading button, then
-down again. Compare the highlight with and without `autoFocus`.
+leaving a row. From Use default move down, then right to French. Move
+up to Use default and down again. Compare the highlight with and
+without `autoFocus`.
 
 ```tsx
 import { useState } from "react";
@@ -14,10 +15,16 @@ export default function Languages() {
   const [track, setTrack] = useState("Default");
   return (
     <View style={{ backgroundColor: "#172031", padding: 24 }}>
-      <Button title="Use default" onPress={() => setTrack("Default")} />
+      <View style={{ width: 180 }}>
+        <Button hasTVPreferredFocus title="Use default" onPress={() => setTrack("Default")} />
+      </View>
       <TVFocusGuideView autoFocus style={{ flexDirection: "row", marginTop: 16 }}>
-        <Button title="English" onPress={() => setTrack("English")} />
-        <Button title="French" onPress={() => setTrack("French")} />
+        <View style={{ width: 180 }}>
+          <Button title="English" onPress={() => setTrack("English")} />
+        </View>
+        <View style={{ width: 180 }}>
+          <Button title="French" onPress={() => setTrack("French")} />
+        </View>
       </TVFocusGuideView>
       <Text style={{ color: "white" }}>Selected track: {track}</Text>
     </View>

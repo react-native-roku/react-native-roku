@@ -11,21 +11,26 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 export default function ShowCard() {
-  const [message, setMessage] = useState("Select to save. Hold for details.");
+  const [saved, setSaved] = useState(false);
+  const [details, showDetails] = useState(false);
+  const title = saved ? "Night Sky · Saved" : "Night Sky";
   return (
     <View>
       <Pressable
         hasTVPreferredFocus
-        onPress={() => setMessage("Saved for this session")}
-        onLongPress={() => setMessage("Documentary · 42 minutes")}
+        accessibilityRole="button"
+        accessibilityLabel={saved ? "Remove Night Sky" : "Save Night Sky"}
+        onPress={() => setSaved((value) => !value)}
+        onLongPress={() => showDetails((value) => !value)}
         style={({ focused }) => ({
           padding: 20,
           backgroundColor: focused ? "#2456ad" : "#202938",
         })}
       >
-        {({ pressed }) => <Text style={{ color: "white" }}>{pressed ? "…" : "Night Sky"}</Text>}
+        {({ pressed }) => <Text style={{ color: "white" }}>{pressed ? "…" : title}</Text>}
       </Pressable>
-      <Text>{message}</Text>
+      <Text>{saved ? "Select to remove" : "Select to save"}</Text>
+      <Text>{details ? "Documentary · 42 minutes" : "Hold for details"}</Text>
     </View>
   );
 }
@@ -50,4 +55,5 @@ If the highlight moves but Select does nothing, check that the same card
 stays mounted, visible and enabled between key down and release. Opening
 a modal or moving focus in `onPressIn` can prevent activation. For a
 single action use `onPress`. Try a tap and a hold separately and watch
-the message after release.
+the title after release. Holding should toggle the details without
+changing the saved mark. Both settings last until this card unmounts.

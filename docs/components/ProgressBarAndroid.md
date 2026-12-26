@@ -9,7 +9,9 @@ the Android compatibility control only while the total is unknown.
 import { ProgressBarAndroid, Text, View } from "react-native";
 
 export default function BufferStatus({ percent }: { percent: number | null }) {
-  if (percent === null) return <ProgressBarAndroid indeterminate color="#2456ad" />;
+  if (percent === null || !Number.isFinite(percent)) {
+    return <ProgressBarAndroid indeterminate color="#2456ad" />;
+  }
   const value = Math.min(100, Math.max(0, Math.round(percent)));
   return (
     <View>
