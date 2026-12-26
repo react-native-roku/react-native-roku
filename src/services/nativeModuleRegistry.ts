@@ -114,9 +114,14 @@ export type RokuNativeModuleFactory = (platform: RokuPlatform) => object;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type RokuNativeComponentFactory = (platform: RokuPlatform) => ComponentType<any>;
 
+function plainRegistry(storage: DeviceStorage, section: string) {
+  return section === "secure" ? undefined : storage.sync;
+}
+
 async function listKeys(storage: DeviceStorage, section: string): Promise<string[]> {
   if (storage.keys) return storage.keys(section);
-  if (storage.sync) return storage.sync.keys(section);
+  const registry = plainRegistry(storage, section);
+  if (registry) return registry.keys(section);
   throw new RokuHostError(
     "C21_STORAGE_HOST",
     "This host cannot list the keys of a storage section",
@@ -124,9 +129,9 @@ async function listKeys(storage: DeviceStorage, section: string): Promise<string
 }
 
 function synchronousStorage(section: string) {
-  if (section === "secure") return undefined;
+  let storage: DeviceStorage;
   try {
-    return nativeDeviceServices().storage.sync;
+    storage = nativeDeviceServices().storage;
   } catch (error) {
     if (
       error instanceof RokuHostError &&
@@ -135,14 +140,14 @@ function synchronousStorage(section: string) {
       return undefined;
     throw error;
   }
+  return plainRegistry(storage, section);
 }
 
 function storageSection(section: string): RokuStorageSection {
   // A module can keep the methods across root changes. Never capture the host.
   const current = () => {
     const port = synchronousStorage(section);
-    if (!port)
-      throw new RokuHostError("C21_STORAGE_HOST", "Synchronous storage is unavailable");
+    if (!port) throw new RokuHostError("C21_STORAGE_HOST", "Synchronous storage is unavailable");
     return port;
   };
   const sync: NonNullable<RokuStorageSection["sync"]> = {

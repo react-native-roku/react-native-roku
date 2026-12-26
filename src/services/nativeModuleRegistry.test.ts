@@ -312,6 +312,16 @@ it("lists keys through the synchronous registry port, and rejects when the host 
   let unbind = bindStorage(sync);
   try {
     await expect(platform.storage("s").keys()).resolves.toEqual(["s:x"]);
+    expect(platform.storage("secure").sync).toBeUndefined();
+    await expect(platform.storage("secure").keys()).rejects.toMatchObject({
+      code: "C21_STORAGE_HOST",
+    });
+  } finally {
+    unbind();
+  }
+  unbind = bindStorage({ ...sync, keys: async () => ["host-key"] });
+  try {
+    await expect(platform.storage("secure").keys()).resolves.toEqual(["host-key"]);
   } finally {
     unbind();
   }

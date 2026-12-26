@@ -442,7 +442,8 @@ These are the capabilities:
 - `storage(section)` returns `{ keys(), read(key), write(key, value) }` over
   the channel's persistent storage in a section you name. Values are strings,
   and `write(key, null)` removes the key. `keys()` rejects with
-  `C21_STORAGE_HOST` when the host cannot list keys.
+  `C21_STORAGE_HOST` when the host cannot list keys. Only plain sections can
+  fall back to the synchronous registry when the host lacks asynchronous listing.
 
   For a synchronous API, read `section.sync` inside the library method.
   It is `undefined` before a host mounts, on hosts without synchronous
