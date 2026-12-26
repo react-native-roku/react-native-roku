@@ -311,17 +311,50 @@ app polyfill through normal properties take effect immediately. A polyfill that
 checks for missing constructors with `in` or own property checks can still
 install its own implementation.
 
-`react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
-It includes English number and calendar data, collation data and the golden
-time-zone set. Import this profile before application formatting and
-call `configureIntlTimeZone(observedTimeZone)`. Working native constructors and
-their system time zone remain in place. The polyfill requires a nonempty, valid
-observed zone; an unknown zone must not silently become UTC. The SDK host obtains
-the raw zone through its DeviceInfo task before mounting. A few documented Roku
-geographic names are normalized; other names use the formatter's IANA validation.
-`bindIntlTimeZone(system)` applies the system's observed zone now and again whenever
-it publishes a new `timeZone`, and returns the function that stops following; a mounted
-application calls it from `setup` and returns the result as its release.
+For a program guide that needs named time zones, `react-native-roku/intl/en`
+uses FormatJS to install missing Intl implementations. It includes English
+number and calendar data, collation data and the golden time-zone set.
+Import it before formatting any times.
+
+For a custom mount, subscribe in `setup` and return the function that stops
+the subscription. `mountApplication` runs setup before `createContent` and
+releases the subscription before calling the content’s disposer.
+
+```ts
+import {
+  mountApplication,
+  type RokuApplicationContent,
+  type RokuApplicationContext,
+} from "react-native-roku/application";
+import { bindIntlTimeZone } from "react-native-roku/intl/en";
+
+export function mountGuide(
+  context: RokuApplicationContext,
+  createContent: () => RokuApplicationContent,
+) {
+  return mountApplication(context, {
+    setup: () => bindIntlTimeZone(context.system),
+    createContent,
+  });
+}
+```
+
+`bindIntlTimeZone` applies the initial observation and reads a fresh snapshot
+on each `timeZone` event. For a single observation, call
+`configureIntlTimeZone(observedTimeZone)`. Check the returned `source` and
+`timeZone` when a guide shows the wrong local hour.
+
+- `"native"` keeps the formatter’s own default zone. Passing another
+  zone to this helper leaves that default in place.
+- `"polyfill"` means the helper set the default. A missing or blank
+  observation throws `C23_TIME_ZONE`. An invalid zone can throw
+  `RangeError`. The SDK host checks the device task result and falls back
+  to the SDK zone if available. A custom host needs to supply the observation
+  before setup.
+- The [English profile](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/intlEnglish.ts)
+  maps `US/Guam` to `Pacific/Guam`, `US/Samoa` to `Pacific/Pago_Pago`
+  and `US/Puerto Rico-Virgin Islands` to `America/Puerto_Rico`.
+  The formatter validates the resulting name.
 
 This profile has a material bundle cost, especially collation data. It is opt-in
 and does not claim all locales, calendars, or native timezone behavior. Host

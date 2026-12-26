@@ -1380,9 +1380,8 @@ build the portable web runtime's transport from host ports such as
 `connectSecureTextSocket`: return `{ transport, dispose }`, return `undefined` to keep
 the host's own transport, and `dispose` runs after the content's disposal (and
 when startup fails). The mounted application also offers `select()` and a
-read-only `inputSnapshot()` for diagnostics. `bindIntlTimeZone(system)` from
-`/intl/en` configures the Intl zone from the observed device zone and follows
-later changes; call the function it returns on disposal.
+read-only `inputSnapshot()` for diagnostics. For a program guide with
+named time zones, see [Intl setup and disposal](compatibility.md#optional-intl-bootstrap).
 `prepareNativeComponents` from `/build` copies generic helpers into a generated
 tree. SDK compilation remains separate from the React frontend typecheck.
 `createRokuSdkConfiguration` includes `rokuSdkPipeline()`, which makes `rk build`
