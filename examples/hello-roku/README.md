@@ -107,8 +107,9 @@ the spoken value follows it. Verify speech on a Roku.
 
 - In `src/Settings.tsx` choose Edit profile, then Select on the name
   field. Cancel the keyboard to discard live edits. Submit a name to
-  update the draft, then Save to keep it for this session. Back from
-  the form discards the draft.
+  update the draft, then check the name on the Save button. Blank
+  names offer **Save as Guest**. Saving lasts for this session. Back
+  from the form discards the draft.
 - In `src/Stream.tsx` the episode list works offline. Set `origin` to a
   reachable [test server](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#play-a-local-clip)
   and rebuild to try playback. The clock and rewind button wait for a

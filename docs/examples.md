@@ -46,11 +46,12 @@ again to open the keyboard. The highlighted
 `focusable={false}` so there is only one stop on the way to Save.
 
 - Type a name and cancel the keyboard. Live changes should disappear.
-- Submit a name, reopen the keyboard and cancel a second edit. The
-  first submitted name should still be in the form.
+- Submit `Lake`, reopen the keyboard and cancel a second edit. Check
+  that the field still says `Lake` and the button says **Save as Lake**.
 - Press Back in the form. The original profile should still be on
   screen. Repeat the edit and choose Save to keep it for this session.
-  Saving a blank name restores Guest.
+  The button shows the name after trimming spaces. Submitting only
+  spaces offers **Save as Guest**. Cancel to keep the previous name.
 
 The [form state](../examples/hello-roku/src/profile.ts) tracks the
 saved name, the last keyboard submission and the text being edited.

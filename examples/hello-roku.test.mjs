@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { editProfile, initialProfile } from "./hello-roku/src/profile.ts";
+import { editProfile, initialProfile, profileNameOnSave } from "./hello-roku/src/profile.ts";
 import { isPlayPausePress, togglePause, transport } from "./hello-roku/src/transport.ts";
 
 test("a held Play/Pause toggles once and leaves Select and Back alone", () => {
@@ -114,4 +114,22 @@ test("only Save commits an edit and closing the form retires the draft", () => {
   assert.equal(again.draft.text, "Lake");
   const blank = editProfile(again, { type: "submit", text: "   " });
   assert.deepEqual(editProfile(blank, { type: "save" }), initialProfile);
+});
+
+test("the Save action names the submitted profile even after another keyboard edit", () => {
+  const opened = editProfile({ saved: "River" }, { type: "open" });
+  for (const [text, expected] of [
+    ["  Lake  ", "Lake"],
+    ["   ", "Guest"],
+    ["", "Guest"],
+  ]) {
+    const submitted = editProfile(opened, { type: "submit", text });
+    const typing = editProfile(submitted, { type: "change", text: "Ridge" });
+    const closed = editProfile(typing, { type: "blur" });
+    for (const state of [submitted, typing, closed]) {
+      assert.equal(profileNameOnSave(state), expected);
+      assert.equal(editProfile(state, { type: "save" }).saved, expected);
+    }
+    assert.equal(profileNameOnSave(editProfile(closed, { type: "cancel" })), "River");
+  }
 });
