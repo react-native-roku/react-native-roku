@@ -77,6 +77,7 @@ if (group === "tests") {
 } else if (group === "fast") {
   run("pnpm", ["format:check"]);
   for (const script of [
+    "line:check",
     "typecheck",
     "test",
     "check:package",

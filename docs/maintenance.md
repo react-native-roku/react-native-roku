@@ -25,7 +25,7 @@ pnpm check          # ~10-20 min: check:fast plus every packed-consumer lane
 touch a device or publish anything. Set `ROKU_TEST_CHROMIUM` when Chrome or
 Chromium is not in a standard location.
 
-`check:fast` runs on any machine with a checkout. Its package check also
+`check:fast` needs only a macOS or Linux checkout, with no Roku. Its package check also
 validates `native/components` as a BrightScript project, so a missing function
 or `onChange` callback fails before packing. `check` packs the package
 once and runs the six packed-consumer lanes against that tarball (see
@@ -239,7 +239,15 @@ to custom callers.
 
 ## Dependencies
 
-`config/toolchain.json` defines the accepted Node, pnpm and runtime versions.
+`config/line.json` owns the React Native and TV versions, React, the reconciler,
+Scheduler, Metro, the React Native build tools and the Expo SDK. Run
+`pnpm line:set <version>` to update the checkout and `pnpm line:check` to see
+every mismatch. Both commands run offline. Learn how to select the TV revision
+and coordinated versions in the [line guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/keeping-up-with-react-native.md#the-line-manifest).
+The fast check includes `line:check`.
+
+`config/toolchain.json` defines the accepted Node and pnpm versions and carries
+the runtime pins used by the build.
 React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
 share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
 vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);

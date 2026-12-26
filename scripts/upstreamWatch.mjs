@@ -1,15 +1,16 @@
 // Compares the upstream versions this package follows with what npm has now.
 //
-// The versions a line follows are read from compatibility/registry.json and
+// The versions a line follows are read from config/line.json and
 // config/toolchain.json. The upstream facts come from npm's small endpoints:
 // dist-tags and single-version manifests. Registry answers are untrusted data.
 // They are read as JSON only, every value that is used must look like a version
 // or a version range, and nothing is downloaded, installed or run.
 //
-// This file imports only Node built-ins, so a workflow can run it without
+// This file needs only Node built-ins, so a workflow can run it without
 // installing dependencies. See docs/keeping-up-with-react-native.md.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { manifestPath, readLine } from "./lineManifest.mjs";
 
 export const REPORT_SCHEMA = "react-native-roku-upstream-watch/v1";
 const REGISTRY = "https://registry.npmjs.org";
@@ -93,14 +94,15 @@ function rangeBase(range) {
  */
 export function readPinned(root) {
   const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
-  const registry = read("compatibility/registry.json");
   const toolchain = read("config/toolchain.json");
-  const reactNative = registry.modules?.["react-native"] ?? {};
+  // --root can also point at an older release without a manifest.
+  const line = existsSync(resolve(root, manifestPath)) ? readLine(root) : null;
+  const legacy = line ? null : read("compatibility/registry.json").modules?.["react-native"];
   const pinned = {
-    reactNative: reactNative.reactNativeVersion,
-    reactNativeTvos: reactNative.reactNativeTvosVersion,
-    react: toolchain.packages?.react,
-    metro: toolchain.optionalPackages?.metro?.metro,
+    reactNative: line?.reactNative ?? legacy?.reactNativeVersion,
+    reactNativeTvos: line?.reactNativeTvos ?? legacy?.reactNativeTvosVersion,
+    react: line?.react ?? toolchain.packages?.react,
+    metro: line?.metro ?? toolchain.optionalPackages?.metro?.metro,
     rokuSdk: toolchain.packages?.["@roku-sdk/tooling"],
   };
   for (const [name, version] of Object.entries(pinned))
