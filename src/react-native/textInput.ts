@@ -105,6 +105,19 @@ function textInputLimit(maxLength: unknown): number {
     : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(value)));
 }
 
+function keyboardDraft(text: string, limit: number): string {
+  if (text.length < limit) return text;
+  if (limit === MAX_TEXT_ENTRY_LENGTH && text.length > limit)
+    warnOnce(
+      "text-input-draft-limit",
+      "C07_TEXT_ENTRY_MAX_LENGTH",
+      "Roku can edit up to 4096 UTF-16 units. Split longer text into smaller fields.",
+    );
+  // A port may have already sliced its reply at the same UTF-16 limit.
+  const last = text.charCodeAt(limit - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
+}
+
 function notifyTextInput<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
@@ -222,8 +235,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
           "C07_TEXT_ENTRY",
           "The keyboard port cannot update an active editor",
         );
-      const admitted = next.slice(0, MAX_TEXT_ENTRY_LENGTH);
-      editorText.current = admitted.slice(0, textInputLimit(current.current.maxLength));
+      const admitted = keyboardDraft(next, textInputLimit(current.current.maxLength));
+      editorText.current = admitted;
       // A port can publish a selection synchronously, then report a closed editor.
       if (pending.setText(admitted) === false && session.current === pending) {
         editorText.current = previous;
@@ -337,9 +350,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 "C07_TEXT_ENTRY_MAX_LENGTH",
                 "Roku's keyboard accepts limits from 1 to 4096. TextInput applies its supported limit to the submitted text.",
               );
+            const draft = keyboardDraft(latestValue.current, limit);
             const pending = port.open({
               title: keyboardTitle(input),
-              text: latestValue.current.slice(0, limit === 0 ? 0 : MAX_TEXT_ENTRY_LENGTH),
+              text: draft,
               secure: input.secureTextEntry === true,
               domain: input.secureTextEntry
                 ? "password"
@@ -355,13 +369,16 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               return;
             }
             session.current = pending;
-            editorText.current = latestValue.current.slice(0, limit);
+            editorText.current = draft;
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
             void pending.result
               .then((result) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = result?.slice(0, textInputLimit(current.current.maxLength));
+                const next =
+                  result == null
+                    ? undefined
+                    : keyboardDraft(result, textInputLimit(current.current.maxLength));
                 const finalText = next ?? editorText.current;
                 const changed = next !== editorText.current;
                 session.current = undefined;
@@ -426,7 +443,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               };
               const removeText = pending.subscribeText?.((text) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = text.slice(0, textInputLimit(current.current.maxLength));
+                const next = keyboardDraft(text, textInputLimit(current.current.maxLength));
                 if (next === editorText.current) return;
                 editorText.current = next;
                 host.runSync(() => {

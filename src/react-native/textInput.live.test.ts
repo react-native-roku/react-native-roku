@@ -1,9 +1,12 @@
 import { createElement, createRef, startTransition, Suspense, useState } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryPort } from "../services/DeviceServices";
+
+const warnings = developmentWarnings();
 
 function fixture(replay?: string) {
   const scene = new RecordingSceneGraph(),
@@ -70,6 +73,41 @@ function fixture(replay?: string) {
   });
   return { scene, ref, root, editors };
 }
+
+it.each([3, 4096])("keeps whole characters at the %i-unit keyboard limit", async (limit) => {
+  const f = fixture();
+  const prefix = "a".repeat(limit - 2);
+  const changes: string[] = [];
+  const submitted: string[] = [];
+  try {
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        defaultValue: prefix + "b🙂",
+        maxLength: limit === 4096 ? undefined : limit,
+        onChangeText: (text) => changes.push(text),
+        onSubmitEditing: (event) => submitted.push(event.nativeEvent.text),
+      }),
+    );
+    await f.root.whenCommitted();
+    f.ref.current!.focus();
+    const editor = f.editors[0];
+    expect(editor.text).toBe(prefix + "b");
+    f.ref.current!.setNativeProps({ text: prefix + "🙂" });
+    f.ref.current!.setNativeProps({ text: prefix + "c🙂" });
+    expect(editor.writes).toEqual([prefix + "🙂", prefix + "c"]);
+    editor.emit(prefix + "d🙂");
+    await f.root.whenCommitted();
+    editor.finish(prefix + "e\ud83d");
+    await Promise.resolve();
+    await f.root.whenCommitted();
+    expect(changes).toEqual([prefix + "d", prefix + "e"]);
+    expect(submitted).toEqual([prefix + "e"]);
+    expect(warnings.count("C07_TEXT_ENTRY_MAX_LENGTH")).toBe(limit === 4096 ? 1 : 0);
+  } finally {
+    f.root.unmount();
+  }
+});
 
 it("opens the visible field with its committed value and callbacks during a transition", async () => {
   const f = fixture();
