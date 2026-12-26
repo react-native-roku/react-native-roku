@@ -997,8 +997,11 @@ replaced.
 
 ## Porting a react-native-tvos app
 
-Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified
-react-native-tvos screen installed with npm:
+Start with a screen that uses the remote. Check focus, selection,
+text entry and Back before adding navigation libraries. Compare
+[earlier device evidence](compatibility.md#device-evidence) with the
+[component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+for this candidate.
 
 - Focus starts somewhere even if no control asks for it, as on tvOS and
   Android TV: the top-left control gets it. When the focused control is
@@ -1006,40 +1009,38 @@ react-native-tvos screen installed with npm:
   it and can take it again (the opener, after a screen closes), else the
   top-left one. `hasTVPreferredFocus` and `requestTVFocus()` still decide
   first; focus taken by Roku's keyboard dialog is left alone.
-- `View`, `Text`, `Image`, `ScrollView`, `FlatList` (including
-  `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput` (focus it
-  and press Select to type, through Roku's keyboard dialog),
-  `StyleSheet`, `Dimensions`, `AppRegistry` and `BackHandler`.
-- Remote focus: `hasTVPreferredFocus`, `nextFocusUp/Down/Left/Right`,
-  `onFocus`/`onBlur`, Pressable's `focused` style state, `TVFocusGuideView`,
-  and lists that scroll the focused item into view.
-- `Animated` (`timing`, `spring`, `decay`, `loop`, `sequence`, `parallel`,
-  `stagger`, `ValueXY`, interpolation and the `Easing` curves), `Alert`,
-  `Button`, and `StatusBar`, `LogBox` and `KeyboardAvoidingView` as harmless
-  no-ops.
+- In a grid, test the first row, a disabled item and a row beyond
+  the initial viewport. Use `onFocus` and `onBlur` to track the actual
+  selection target. Draw the highlight with `Pressable`’s `focused`
+  style state. Check [focus guides](compatibility.md#tvfocusguideview)
+  before adding individual links such as `nextFocusRight`.
+- For confirmation, use [Alert](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Alert.md)
+  with up to three buttons. For a custom dialog, use `Modal`.
+  `KeyboardAvoidingView` acts as a normal `View`. The keyboard opens in
+  its own dialog. `StatusBar` and `LogBox` have no visible effect.
 
-What differs:
+Check these differences when sharing code with other platforms.
 
 - `Platform.OS` is `"roku"` and `Platform.isTV` is true (`isTVOS` is false).
-  `Platform.select` reads `roku`, then `native`, then `default`; an
-  `{ ios, android }` object without `default` gives `undefined`. React
-  Native's own types do not include `"roku"`, so for Roku-only code prefer
-  files ending in `.roku.tsx` (or `.tv.tsx` for code shared with other TV
-  platforms), which replace their shared versions in the Roku build.
-- The remote: arrows, `select`, `playPause`, `rewind` and `fastForward` arrive
-  as in react-native-tvos through `useTVEventHandler`. Back is
-  `hardwareBackPress` and the event `back` (not tvOS's `menu`); the ✱ key is
-  `options` and the Instant Replay key is `instantReplay`. A held key also
-  reports `longSelect`, `longUp` and so on once it starts repeating, as on
-  Android TV, and Pressable's `onLongPress` fires after `delayLongPress`.
+  `Platform.select` takes the first key present in the order `roku`,
+  `native`, `default`, `android`, `ios`. With just `{ ios, android }`,
+  Android wins and development builds warn once. Use a
+  [`.roku.tsx` file](compatibility.md#how-roku-resolves-platform-code)
+  to keep a mobile dependency out of the Roku bundle.
+- Use [useTVEventHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/useTVEventHandler.md)
+  for remote shortcuts. The ✱ key is `options` and Instant Replay is
+  `instantReplay`. The first repeat also reports a long event such as
+  `longSelect`. A `Pressable` has its own `delayLongPress` timer.
+  For screen navigation handle `hardwareBackPress` through
+  [BackHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/BackHandler.md).
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
   `fonts` to match your design. If using `expo-font` with the companion, list
   the same files in `fonts.assets` under the names your code uses.
-- Libraries that call native APIs need a Roku implementation. Check JavaScript
-  dependencies for unsupported APIs too. `useNativeDriver` is accepted and
-  animations run on the JavaScript frame clock.
+- Check [Animated support](compatibility.md#motion) for timing, spring,
+  decay, interpolation and composition. `useNativeDriver` is accepted
+  and animations run on the JavaScript frame clock.
 - `Switch` is available as a focusable 64x32 control with a focus ring; it
   has no rounded corners. `VirtualizedList` and `SectionList` work on top of
   `FlatList`; `VirtualizedList` is not lazy and section headers do not stick.
@@ -1048,11 +1049,9 @@ What differs:
 - Check the [provider and version](library-support.md#ownership-and-migration)
   for Video, Gradient and Image. A library or a separate companion can supply
   the native implementation. Verify the operations you use on a device.
-- When the bundle includes another library with Android or iOS code, `build`
-  and `run` print a warning that names it, the file that imports it and, for
-  well-known ones, what to use on Roku. If such a library ships source only
-  React Native's bundler can read (Flow types), the build stops with the same
-  explanation above the bundler's error.
+- For a [native library warning](compatibility.md#libraries-with-android-or-ios-code),
+  check the named package and any importer shown. A package may load
+  until a screen first calls its native module.
 - Check for library support before using device information, localization,
   network status or `expo-video`. The renderer supplies no aliases for these.
 - Apps that import named public values from `@env` can list those names in

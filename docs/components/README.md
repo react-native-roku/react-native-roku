@@ -81,3 +81,9 @@ props and [examples](../examples.md) for complete screens.
 - [unstable_VirtualView](unstable_VirtualView.md) draws a column of children without a rendering window.
 - [unstable_VirtualColumn](unstable_VirtualColumn.md) lays out a small group from top to bottom.
 - [unstable_VirtualRow](unstable_VirtualRow.md) lays out a row without horizontal scrolling.
+
+## Remote and dialog APIs
+
+- [Alert](Alert.md) asks for confirmation and gives Cancel initial focus.
+- [BackHandler](BackHandler.md) returns from a detail panel before leaving the channel.
+- [useTVEventHandler](useTVEventHandler.md) observes remote down, repeat and release events.

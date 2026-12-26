@@ -404,9 +404,11 @@ target when it has a native tag. A `body` is populated only when the host
 supplies one. A held key also reports its long press once,
 when it starts repeating, as `longSelect`, `longUp` and so on, as
 react-native-tvos does on Android TV. Back is not tvOS's `menu`. Returning
-true from an observer marks the key handled, which stops focus movement and
-the default Back. A focus request or a lost foreground cancels a gesture with
-the event `cancel`.
+true synchronously from an observer marks the key handled. This can
+prevent JavaScript directional navigation and the default Back action.
+It does not stop other observers or suppress a focused control’s Select
+sequence. A focus request, text entry or lost foreground can send
+`cancel`. See [remote and dialog examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#remote-and-dialog-apis).
 
 Focusable host views report Select down and release through `onPressIn` and
 `onPressOut`. Each callback receives the native numeric `target`.
