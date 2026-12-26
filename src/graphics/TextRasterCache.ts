@@ -437,7 +437,7 @@ class VisibleRasterQueue {
   private readonly jobs: QueuedRaster[] = [];
   private queuedMasks = 0;
   private consecutiveMasks = 0;
-  private active?: Entry;
+  private active?: Pick<QueuedRaster, "entry" | "reject">;
   private checking = false;
   private scheduled = false;
   private closed = false;
@@ -467,7 +467,7 @@ class VisibleRasterQueue {
     queueMicrotask(() => {
       entry.rechecking = false;
       if (!this.active || this.closed || !entry.owners) return;
-      if (entry === this.active) {
+      if (entry === this.active.entry) {
         // A write already issued still owns its reservation, even when
         // every caller leaves. A new caller can join until it completes.
         this.inspectOwners(entry);
@@ -589,7 +589,8 @@ class VisibleRasterQueue {
   private start(index: number) {
     const [job] = this.jobs.splice(index, 1);
     if (job.mask) this.queuedMasks--;
-    this.active = job.entry;
+    // Keep a way to release callers on close without keeping the pixel producer.
+    this.active = { entry: job.entry, reject: job.reject };
     try {
       void job.run().then(this.finish, this.finish);
     } catch (error) {
@@ -615,8 +616,11 @@ class VisibleRasterQueue {
     this.closed = true;
     this.queuedMasks = 0;
     this.resetCoveredDelay();
-    for (const job of this.jobs.splice(0))
-      job.reject(new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired"));
+    if (!this.active && !this.jobs.length) return;
+    const error = new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
+    this.active?.reject(error);
+    this.active = undefined;
+    for (const job of this.jobs.splice(0)) job.reject(error);
   }
 }
 

@@ -363,7 +363,7 @@ it.each(["ready", "failed", "disposed"])(
       current = true;
       const replacement = card();
       if (outcome === "disposed") cache.dispose();
-      finish();
+      else finish();
       if (outcome === "ready") {
         const lease = await replacement;
         expect(lease.image.uri).toBe("fixture:/shared.png");
@@ -371,7 +371,12 @@ it.each(["ready", "failed", "disposed"])(
         expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
       } else {
         if (outcome === "failed") await expect(replacement).rejects.toBe(failure);
-        else await expect(replacement).rejects.toThrow("C04_RASTER_DISPOSED");
+        else {
+          // A transport can leave the active write pending after disposal.
+          await expect(replacement).rejects.toThrow("C04_RASTER_DISPOSED");
+          finish();
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
         expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
       }
       expect(transport.write).toHaveBeenCalledOnce();
