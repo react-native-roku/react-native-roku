@@ -98,7 +98,7 @@ function fixture(input: NativeInput, cacheNativeNodes: boolean) {
     expect(lit).toEqual([id]);
     return id;
   }
-  return { root, node, press, settle, focused, router: scene.router };
+  return { root, scene, node, press, settle, focused, router: scene.router };
 }
 
 afterEach(() => {
@@ -293,9 +293,20 @@ for (const cached of [false, true]) {
           await render();
           expect(f.node(paint)).toBeUndefined();
           expect(f.router.nodes?.has(id)).toBe(false);
+          // Discard test history without dropping any undelivered reports.
+          expect(f.router.outbox).toHaveLength(0);
+          f.scene.operations.length = f.scene.published.length = 0;
+          f.router.tables.length = f.router.keyEvents.length = 0;
           if (lap === 10 || lap === 40) samples.push(await retained());
         }
         f.root.unmount();
+        // Removing the focused anchor queues its final loss observation.
+        f.router.flush();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(f.router.physical).toBeUndefined();
+        expect(f.scene.listenerCount).toBe(0);
+        expect(f.scene.nodes.size).toBe(1);
         expect(f.router.nodes?.size).toBe(0);
         const afterReset = await retained();
         console.info("Removed focus backgrounds", { cached, samples, afterReset });
