@@ -17,6 +17,53 @@ export interface InlineTextLine {
   readonly y: number;
 }
 
+const maxRuns = 64;
+const maxCodePoints = 32768;
+const maxLines = 512;
+
+/** Keep enough context past the last code point to avoid cutting a grapheme in two. */
+function paragraphPrefix(text: string): string {
+  if (text.length <= maxCodePoints) return text;
+  let end = 0;
+  for (let i = 0; i < maxCodePoints && end < text.length; i++)
+    end += text.codePointAt(end)! > 0xffff ? 2 : 1;
+  if (end >= text.length) return text;
+  const boundaries = graphemeBoundaries(text.slice(0, end + 4));
+  while (boundaries.at(-1)! > end) boundaries.pop();
+  degraded("C04_INLINE_SIZE", "Showing up to 32,768 code points of mixed text.");
+  return text.slice(0, boundaries.at(-1));
+}
+
+/** Bound the text sent to the font provider even when the source is a long article. */
+function paragraphRuns(source: readonly InlineTextRun[]) {
+  if (
+    source.length <= maxRuns &&
+    source.reduce((sum, run) => sum + run.text.length, 0) <= maxCodePoints
+  )
+    return { runs: source, truncated: false };
+  if (source.length > maxRuns)
+    degraded("C04_INLINE_RUNS", "Using the 64th text style for the remaining runs.");
+  const runs: { text: string; style: InlineTextRun["style"] }[] = [];
+  let remaining = maxCodePoints * 2 + 4;
+  for (const run of source) {
+    const text = run.text.slice(0, remaining);
+    if (runs.length < maxRuns) runs.push({ text, style: run.style });
+    else runs[maxRuns - 1].text += text;
+    remaining -= text.length;
+    if (!remaining) break;
+  }
+  const whole = runs.map((run) => run.text).join("");
+  const prefix = paragraphPrefix(whole);
+  if (prefix.length !== whole.length) {
+    let keep = prefix.length;
+    for (const run of runs) {
+      run.text = run.text.slice(0, keep);
+      keep -= run.text.length;
+    }
+  }
+  return { runs, truncated: prefix.length !== whole.length };
+}
+
 /** Attributed line breaks use whole-run font measurements, retaining kerning
  * inside each styled run. Native styled labels own shaping within each line. */
 export function layoutInlineParagraph(
@@ -25,13 +72,12 @@ export function layoutInlineParagraph(
   maximumWidth = Infinity,
   numberOfLines = 0,
 ) {
-  if (source.length > 64)
-    throw new RokuHostError("C04_INLINE_RUNS", "Mixed text supports at most 64 runs");
   if (maximumWidth < 0 || Number.isNaN(maximumWidth))
     throw new RokuHostError("C04_TEXT_METRICS", "Mixed text requires a valid width");
   numberOfLines = usableNumberOfLines(numberOfLines);
   if (!source.length) return { lines: [], width: 0, height: 0, truncated: false };
-  const runs = source.map((run) => {
+  const bounded = paragraphRuns(source);
+  const runs = bounded.runs.map((run) => {
     if (
       Number(run.style.letterSpacing ?? 0) ||
       run.style.textShadowColor != null ||
@@ -45,10 +91,9 @@ export function layoutInlineParagraph(
     return { ...run, text: layoutText(run.text, run.style, metrics).text };
   });
   const metrics = new Map(runs.map((run) => [run.style, provider.metrics(run.style)]));
-  const text = runs.map((run) => run.text).join("");
-  const surrogatePairs = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
-  if (text.length - surrogatePairs > 32768)
-    throw new RokuHostError("C04_INLINE_SIZE", "A mixed paragraph exceeds 32768 code points");
+  // A case transformation can expand a character into several code points.
+  const transformed = runs.map((run) => run.text).join("");
+  const text = paragraphPrefix(transformed);
   const fits = (width: number) => Math.fround(width) <= Math.fround(maximumWidth);
   const widthOf = (fragments: readonly InlineTextRun[]) =>
     fragments.reduce((sum, run) => {
@@ -87,10 +132,9 @@ export function layoutInlineParagraph(
   };
   const raw: Fragment[][] = [];
   const add = (start: number, end: number) => {
-    if (raw.length >= 512)
-      throw new RokuHostError("C04_INLINE_LINES", "A mixed paragraph exceeds 512 native lines");
     raw.push(fragments(start, end));
   };
+  const limit = Math.min(numberOfLines || maxLines, maxLines);
   let truncated = false;
   if (maximumWidth === 0) raw.push([]);
   else {
@@ -99,7 +143,7 @@ export function layoutInlineParagraph(
     for (let start = 0; ;) {
       const newline = text.indexOf("\n", start);
       const end = newline < 0 ? text.length : newline;
-      if (numberOfLines && raw.length === numberOfLines) {
+      if (raw.length === limit) {
         truncated = true;
         break;
       }
@@ -109,13 +153,12 @@ export function layoutInlineParagraph(
         last = { start, end, length: end - start };
       } else {
         const paragraph = text.slice(start, end);
-        // Lines past the 512 limit fail in add; stop measuring one line after it.
         const broken = breakParagraph(
           paragraph,
           (from, to) => widthOf(fragments(start + from, start + to)),
           fits,
           {
-            maxLines: (numberOfLines || 513) - raw.length,
+            maxLines: limit - raw.length,
             estimate: maximumWidth / width,
           },
         );
@@ -130,7 +173,9 @@ export function layoutInlineParagraph(
       if (newline < 0) break;
       start = newline + 1;
     }
-    if (truncated) {
+    if (truncated && (!numberOfLines || numberOfLines > maxLines)) {
+      degraded("C04_INLINE_LINES", "Showing the first 512 lines of mixed text.");
+    } else if (truncated) {
       // The last visible line holds the rest of its paragraph, cut at a
       // grapheme boundary before an ellipsis in the last retained style.
       const rest = text.slice(last.start, last.end);
@@ -140,7 +185,9 @@ export function layoutInlineParagraph(
           last.start,
           last.start + trimBreakableEnd(rest.slice(0, boundaries[count])).length,
         );
-        return [...kept, { text: "…", style: kept.at(-1)?.style ?? styleAt(last.start) }];
+        if (kept.length === maxRuns) kept[maxRuns - 1].text += "…";
+        else kept.push({ text: "…", style: kept.at(-1)?.style ?? styleAt(last.start) });
+        return kept;
       };
       const kept = largestFitting(boundaries.length - 1, last.length, (count) =>
         fits(widthOf(visible(count))),
@@ -163,6 +210,6 @@ export function layoutInlineParagraph(
     lines,
     width: Math.min(maximumWidth, Math.max(0, ...lines.map((line) => line.width))),
     height: y,
-    truncated,
+    truncated: truncated || bounded.truncated || text.length !== transformed.length,
   };
 }

@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 217 codes with 121 KEEP, 76 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 217 codes with 118 KEEP, 78 DEGRADE and 21 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -186,10 +186,10 @@ The table classifies 217 codes with 121 KEEP, 76 DEGRADE and 20 MIXED. Counts in
 | `C04_INLINE_CONTENT`     | KEEP     | Internal: inline text on a node that is not text.                                                                                                                                                                              |
 | `C04_INLINE_FONT`        | KEEP     | Mixed text needs the exact packaged font file; resolved by the font fallback above.                                                                                                                                            |
 | `C04_INLINE_LAYOUT`      | KEEP     | Internal: inline paragraphs need measured native lines.                                                                                                                                                                        |
-| `C04_INLINE_LINES`       | KEEP     | More than 512 native lines is a node budget.                                                                                                                                                                                   |
+| `C04_INLINE_LINES`       | DEGRADE  | A mixed paragraph keeps its first 512 native lines. A smaller requested line limit still wins.                                                                                                                                 |
 | `C04_INLINE_RASTER`      | MIXED    | Tracked or shadowed mixed text without the multi-run raster adapter draws without spacing or shadow (DEGRADE); a raster provider without the inline port is a host mismatch (KEEP).                                            |
-| `C04_INLINE_RUNS`        | KEEP     | More than 64 styled runs is a node budget.                                                                                                                                                                                     |
-| `C04_INLINE_SIZE`        | KEEP     | More than 32768 code points is a budget.                                                                                                                                                                                       |
+| `C04_INLINE_RUNS`        | MIXED    | Mixed paragraphs use the 64th style for later runs. The native raster port still requires 1 to 64 runs per draw.                                                                                                               |
+| `C04_INLINE_SIZE`        | DEGRADE  | A mixed paragraph keeps up to 32,768 code points, ending at a grapheme boundary.                                                                                                                                               |
 | `C04_INLINE_WRAP`        | MIXED    | Mixed text on one line that has a newline or is wider than its box draws on one line, clipped (DEGRADE); a raster line that cannot fit one line is internal (KEEP).                                                            |
 | `C04_INPUT_TEXT`         | KEEP     | A non-string `TextInput` update is an invalid argument.                                                                                                                                                                        |
 | `C04_LETTER_SPACING`     | DEGRADE  | Spacing that is not finite, that would reverse a glyph, or that has no glyph-run renderer: the line is drawn whole, without spacing.                                                                                           |

@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { layoutInlineParagraph } from "./inlineParagraph";
 import type { LayoutStyle } from "./flexLayout";
 import { layoutText } from "./textLayout";
 
+const warnings = developmentWarnings();
 const provider = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: (text: string) => Array.from(text).length * 10 }),
@@ -65,7 +67,7 @@ it("transforms each styled run and keeps the ellipsis in the final retained styl
   ]);
 });
 
-it("refuses invalid constraints, unsupported raster effects and oversized native line inventories", () => {
+it("refuses invalid width but handles fractional line counts and tracking", () => {
   expect(() => layoutInlineParagraph([{ text: "x", style: {} }], provider, -1)).toThrow(
     "C04_TEXT_METRICS",
   );
@@ -74,12 +76,62 @@ it("refuses invalid constraints, unsupported raster effects and oversized native
   expect(() =>
     layoutInlineParagraph([{ text: "x", style: { letterSpacing: 1 } }], provider, 10),
   ).not.toThrow();
-  expect(() =>
-    layoutInlineParagraph([{ text: "x\n".repeat(513), style: {} }], provider, 10),
-  ).toThrow("C04_INLINE_LINES");
-  expect(() =>
-    layoutInlineParagraph([{ text: "x".repeat(32769), style: {} }], provider, 100),
-  ).toThrow("C04_INLINE_SIZE");
+});
+
+it("keeps all the text in the last available style without changing the input", () => {
+  const runs = Array.from({ length: 70 }, (_, index) => ({
+    text: String(index),
+    style: { color: index },
+  }));
+  const exact = layoutInlineParagraph(runs.slice(0, 64), provider);
+  expect(exact.lines[0].runs).toHaveLength(64);
+  expect(warnings.all()).toEqual([]);
+  for (let pass = 0; pass < 2; pass++) {
+    const result = layoutInlineParagraph(runs, provider);
+    expect(result.lines[0].runs).toHaveLength(64);
+    expect(result.lines[0].runs[63]).toEqual({ style: runs[63].style, text: "63646566676869" });
+    expect(result.truncated).toBe(false);
+  }
+  expect(runs[63].text).toBe("63");
+  expect(warnings.count("C04_INLINE_RUNS")).toBe(1);
+});
+
+it.each([
+  { kind: "explicit", text: "x\n".repeat(513) },
+  { kind: "wrapped", text: "x".repeat(513) },
+])("bounds $kind lines", ({ text }) => {
+  const source = [{ text, style: {} }];
+  const explicit = layoutInlineParagraph(source, provider, 10, 2);
+  expect(explicit.lines).toHaveLength(2);
+  expect(warnings.count("C04_INLINE_LINES")).toBe(0);
+  for (const count of [0, 1024]) {
+    const result = layoutInlineParagraph(source, provider, 10, count);
+    expect(result.lines).toHaveLength(512);
+    expect(result).toMatchObject({ truncated: true, height: 10240 });
+    expect(values(result).at(-1)).toBe("x");
+  }
+  expect(warnings.count("C04_INLINE_LINES")).toBe(1);
+});
+
+it("trims at a whole grapheme within 32,768 code points, including across styled runs", () => {
+  const prefix = "x".repeat(32767);
+  const source = [{ text: prefix, style: {} }];
+  const render = (text: string) =>
+    layoutInlineParagraph([...source, { text, style: {} }], provider);
+  expect(render("😀").truncated).toBe(false);
+  expect(warnings.all()).toEqual([]);
+  expect(values(render("😀a"))).toEqual([prefix + "😀"]);
+  expect(values(render("e\u0301"))).toEqual([prefix]);
+  expect(render("yz").truncated).toBe(true);
+  expect(warnings.count("C04_INLINE_SIZE")).toBe(1);
+});
+
+it("keeps the native line and size budgets together on a long wrapped paragraph", () => {
+  const result = layoutInlineParagraph([{ text: "x".repeat(32769), style: {} }], provider, 100);
+  expect(result.lines).toHaveLength(512);
+  expect(result.truncated).toBe(true);
+  expect(warnings.count("C04_INLINE_LINES")).toBe(1);
+  expect(warnings.count("C04_INLINE_SIZE")).toBe(1);
 });
 
 it("wraps exactly like plain text once a nested run is added", () => {
