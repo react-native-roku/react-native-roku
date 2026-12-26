@@ -268,7 +268,7 @@ function primitiveStyle(
   if (props.className)
     degraded(
       "C05_NATIVEWIND",
-      `className "${props.className}" reached a primitive without style interop and is ignored. Check your styling plugin or use the style prop. See docs/library-support.md.`,
+      "Ignoring className without style interop. Check your styling plugin or use the style prop. See docs/library-support.md.",
     );
   const flattened = flattenStyle(nativeStyle);
   let style =

@@ -585,6 +585,22 @@ describe("controls", () => {
     f.root.unmount();
     expect(warnings.count("C05_NATIVEWIND")).toBe(1);
   });
+  it("does not stringify className while rendering a Pressable and its text", async () => {
+    const f = await mount(
+      h(Pressable, {
+        className: Object.create(null),
+        style: () => ({ width: 180, height: 40 }),
+        children: () => h(Text, { nativeID: "title", className: "title-class" }, "Title"),
+      }),
+    );
+    try {
+      expect(f.byId("title")?.fields.text).toBe("Title");
+      expect(warnings.count("C05_NATIVEWIND")).toBe(1);
+      expect(warnings.all().join(" ")).not.toContain("title-class");
+    } finally {
+      f.root.unmount();
+    }
+  });
   it("setNativeProps with a style Roku does not bind is ignored", async () => {
     const ref = { current: null as null | { setNativeProps(props: object): void } };
     const f = await mount(h(View, { ref: ref as never, nativeID: "n" }));
