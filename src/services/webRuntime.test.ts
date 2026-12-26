@@ -97,6 +97,38 @@ describe("application web API compatibility", () => {
     }
   });
 
+  it.each(["before", "after"])(
+    "finishes a refused rollback when the host allows it %s the next install",
+    (moment) => {
+      const headers = { value: "host", writable: false, configurable: true, enumerable: false };
+      const object: Record<string, unknown> = {};
+      Object.defineProperty(object, "Headers", headers);
+      let refuseHeaders = true;
+      let refuseDelete = true;
+      const target = new Proxy(object, {
+        defineProperty(owner, key, descriptor) {
+          if (key === "Headers" && refuseHeaders) {
+            refuseHeaders = false;
+            return false;
+          }
+          return Reflect.defineProperty(owner, key, descriptor);
+        },
+        deleteProperty(owner, key) {
+          return key === "FormData" && refuseDelete ? false : Reflect.deleteProperty(owner, key);
+        },
+      });
+      expect(() => installWebRuntime(undefined, target)).toThrow("Headers");
+      expect(Reflect.ownKeys(object).sort()).toEqual(["FormData", "Headers"]);
+      if (moment === "before") refuseDelete = false;
+      const release = installWebRuntime(undefined, target);
+      expect(object.FormData).toBe(PortableFormData);
+      refuseDelete = false;
+      release();
+      expect(Reflect.ownKeys(object)).toEqual(["Headers"]);
+      expect(Object.getOwnPropertyDescriptor(object, "Headers")).toEqual(headers);
+    },
+  );
+
   it("does not probe a host navigator getter or replace one between leases", () => {
     const get = vi.fn(() => {
       throw new Error("Native navigator is not ready");

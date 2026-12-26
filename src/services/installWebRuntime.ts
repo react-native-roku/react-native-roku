@@ -33,6 +33,24 @@ const owners = new WeakMap<
   >
 >();
 
+// Releases that a host refused in part. The caller may have no way to repeat
+// one: a failed installation throws, and a closed root releases only once.
+const unfinished = new WeakMap<object, Set<() => void>>();
+
+/** Try the refused releases again. One that is refused again stays for later. */
+function finishReleases(target: object, reported?: () => void) {
+  const waiting = unfinished.get(target);
+  if (!waiting) return;
+  for (const release of [...waiting]) {
+    if (release === reported) continue;
+    try {
+      release();
+    } catch {
+      /* The first failure was already reported. */
+    }
+  }
+}
+
 /** A classic-script channel's top-level `var` or function (the Roku build emits one;
  * see build/scriptScope.mjs) is a non-configurable, writable global, such as the Roku
  * SDK's own `Request`. Replace and restore such a value by assignment. */
@@ -103,12 +121,12 @@ export function installWebRuntime(
   target: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
   timeZone?: string | null,
 ): () => void {
+  finishReleases(target);
   const releaseLanguage = installLanguageRuntime();
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);
-  const release = () => {
-    if (!releases.size) return;
+  const attempt = () => {
     const failures: unknown[] = [];
     for (const work of [...releases]) {
       try {
@@ -119,7 +137,21 @@ export function installWebRuntime(
       }
     }
     if (!entries.size && owners.get(target) === entries) owners.delete(target);
+    let waiting = unfinished.get(target);
+    if (releases.size) {
+      if (!waiting) unfinished.set(target, (waiting = new Set()));
+      waiting.add(attempt);
+    } else if (waiting?.delete(attempt) && !waiting.size) unfinished.delete(target);
     if (failures.length) throw failures[0];
+  };
+  const release = () => {
+    if (!releases.size) return;
+    try {
+      attempt();
+    } finally {
+      // This release may have put back a value that an earlier one left behind.
+      finishReleases(target, attempt);
+    }
   };
   try {
     // Reading host globals or validating transport capabilities can fail
