@@ -11,6 +11,14 @@ allows development and sideloading. Streaming Store submission is unavailable du
 
 ## Library support
 
+**Before upgrading from 0.88.3**, check [these 13 libraries](docs/library-support.md#does-not-load-yet).
+The 0.88.4 candidate removes bundled adapters. Even with the companion,
+`react-native-mmkv`, `expo-video`, `@react-native-community/netinfo`,
+`@shopify/flash-list` and `@shopify/react-native-skia` threw at startup
+on the recording host. Eight more packages have gaps identified by reading
+their source. If your Roku app relies on one of those adapters, pin
+`react-native-roku@0.88.3` until you have tested a replacement.
+
 [Add Roku support to your library](docs/add-roku-support.md) shows how to
 test the native stack view from React Native Screens in Node.
 Start with the original package. If an operation needs a device binding, a
@@ -20,7 +28,7 @@ Screens, Gesture Handler, Expo Image and Expo File System run their own
 JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc2)
 and the measured memory costs before switching.
 
-**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2 (`next`), replace scoped
+**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2, replace scoped
 ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.1`
 to the app's dependencies. Keep the scoped CSS Interop alias.
 For animation, install `react-native-reanimated@4.7.1` and
