@@ -57,6 +57,23 @@ it("measures mixed lines with the same safe font and line heights as plain text"
   expect(warnings.count("C04_TEXT_METRICS")).toBe(1);
 });
 
+it("uses the newline style for blank lines and the trailing line", () => {
+  const result = layoutInlineParagraph(
+    [
+      { text: "a\n", style: { lineHeight: 12 } },
+      { text: "\n", style: { lineHeight: 32 } },
+      { text: "b\n", style: { lineHeight: 18 } },
+      { text: "", style: { lineHeight: 100 } },
+    ],
+    provider,
+  );
+  expect(values(result)).toEqual(["a", "", "b", ""]);
+  expect(result.lines.map((line) => line.height)).toEqual([12, 32, 18, 18]);
+  expect(result.lines.map((line) => line.paintHeight)).toEqual([20, 32, 20, 20]);
+  expect(result.lines.map((line) => line.y)).toEqual([0, 12, 44, 62]);
+  expect(result.height).toBe(80);
+});
+
 it("retains whole-run kerning and accepts its own float32 natural width", () => {
   const font = {
     prepare() {},

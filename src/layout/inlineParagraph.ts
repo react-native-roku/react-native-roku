@@ -143,13 +143,13 @@ export function layoutInlineParagraph(
     }
     return runs.at(-1)!.style;
   };
-  const raw: Fragment[][] = [];
+  const raw: { start: number; parts: Fragment[] }[] = [];
   const add = (start: number, end: number) => {
-    raw.push(fragments(start, end));
+    raw.push({ start, parts: fragments(start, end) });
   };
   const limit = Math.min(numberOfLines || maxLines, maxLines);
   let truncated = false;
-  if (maximumWidth === 0) raw.push([]);
+  if (maximumWidth === 0) add(0, 0);
   else {
     const finite = Number.isFinite(maximumWidth);
     let last = { start: 0, end: 0, length: 0 };
@@ -205,17 +205,21 @@ export function layoutInlineParagraph(
       const kept = largestFitting(boundaries.length - 1, last.length, (count) =>
         fits(widthOf(visible(count))),
       );
-      raw[raw.length - 1] = visible(kept);
+      raw[raw.length - 1].parts = visible(kept);
     }
   }
   let y = 0;
-  const lines: InlineTextLine[] = raw.map((fragments) => {
-    const styles = fragments.length ? fragments.map((run) => run.style) : [runs[0].style];
+  const lines: InlineTextLine[] = raw.map(({ start, parts }) => {
+    // An empty line takes its newline's style. The final line after a
+    // trailing break inherits that break, even with an empty run after it.
+    const styles = parts.length
+      ? parts.map((run) => run.style)
+      : [styleAt(Math.min(start, text.length - 1))];
     const height = Math.max(
       ...styles.map((style) => Number(style.lineHeight ?? metrics.get(style)!.lineHeight)),
     );
     const paintHeight = Math.max(height, ...styles.map((style) => metrics.get(style)!.lineHeight));
-    const line = { runs: fragments, width: widthOf(fragments), height, paintHeight, y };
+    const line = { runs: parts, width: widthOf(parts), height, paintHeight, y };
     y += height;
     return line;
   });
