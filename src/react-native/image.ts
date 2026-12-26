@@ -295,6 +295,18 @@ function notifyImageLoadListener<Args extends unknown[]>(
   }
 }
 
+function observedPixels(value: unknown): number {
+  if (value == null || value === "") return 0;
+  const pixels = pixelLength(value);
+  if (Number.isSafeInteger(pixels) && pixels >= 0) return pixels;
+  warnOnce(
+    "invalid-poster-size",
+    "C08_IMAGE_LOAD",
+    "Ignoring an invalid Poster dimension. Waiting for a positive pixel size.",
+  );
+  return 0;
+}
+
 function createImageLoadSession(
   source: string,
   currentProps: (session: ImageLoadSession) => ImageProps | undefined,
@@ -322,13 +334,13 @@ function createImageLoadSession(
     bitmapWidth(value) {
       const props = currentProps(session);
       if (!props || loaded || failed) return;
-      width = Number(value);
+      width = observedPixels(value);
       finish(props);
     },
     bitmapHeight(value) {
       const props = currentProps(session);
       if (!props || loaded || failed) return;
-      height = Number(value);
+      height = observedPixels(value);
       finish(props);
     },
     loadStatus(value) {

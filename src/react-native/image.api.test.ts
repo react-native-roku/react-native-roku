@@ -45,6 +45,26 @@ afterEach(() => {
 });
 
 describe("Image events", () => {
+  it("waits for real bitmap dimensions after malformed Poster observations", async () => {
+    const f = mounted();
+    const onLoad = vi.fn();
+    const onDisplay = vi.fn();
+    f.render({ source: "pkg:/main.png", onLoad, onDisplay });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    f.scene.emit(poster, "loadStatus", "ready");
+    f.scene.emit(poster, "bitmapHeight", 50);
+    for (const width of [0, Infinity, NaN, true, Object.create(null), 1.5]) {
+      f.scene.emit(poster, "bitmapWidth", width);
+    }
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onDisplay).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_LOAD")).toBe(1);
+    f.scene.emit(poster, "bitmapWidth", "100");
+    expect(onLoad.mock.calls[0][0].source).toMatchObject({ width: 100, height: 50 });
+    expect(onDisplay).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     { options: { cache: "only-if-cached" as const }, code: "C08_IMAGE_CACHE" },
     { options: { method: "POST" }, code: "C08_IMAGE_LOAD" },
