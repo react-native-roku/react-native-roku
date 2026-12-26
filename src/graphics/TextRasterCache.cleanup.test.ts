@@ -263,9 +263,15 @@ for (const kind of ["mask", "text"]) {
   );
 }
 
-it.each([80, 40])(
-  "activates nested masks together when a cover splits their replies (%spx first)",
-  async (first) => {
+it.each([
+  { first: 80, timing: "reveal" },
+  { first: 40, timing: "reveal" },
+  { first: 80, timing: "cover again" },
+  { first: 40, timing: "idle layout" },
+  { first: 80, timing: "idle layout" },
+])(
+  "activates nested masks together when a cover splits their replies ($first px first, $timing)",
+  async ({ first, timing }) => {
     const viewport = { width: 120, height: 100 };
     const port = new RecordingSceneGraph();
     const activations: { batch: number; uri: string }[] = [];
@@ -277,6 +283,7 @@ it.each([80, 40])(
     });
     const reply = new Map<number, () => void>();
     const release = vi.fn();
+    let requests = 0;
     const scene = new DirectScene(port, {
       viewport,
       text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
@@ -284,6 +291,7 @@ it.each([80, 40])(
         acquire: vi.fn(),
         acquirePixels: ({ width, height }) =>
           new Promise((resolve) => {
+            requests++;
             reply.set(width, () =>
               resolve({
                 image: { uri: `fixture:/${width}.png`, width, height, inset: 0 },
@@ -304,10 +312,12 @@ it.each([80, 40])(
       },
     });
     const pair = h("maskGroup", mask(80), h("group", null, h("maskGroup", mask(40))));
-    const render = (hidden: boolean) => {
+    const render = (hidden: boolean, insert = false) => {
       const style = hidden ? { ...viewport, display: "none" } : viewport;
-      root.render(h("group", { layout: { style } }, pair));
+      const extra = insert ? h("group", { layout: { style: { width: 4, height: 4 } } }) : null;
+      root.render(h("group", { layout: { style } }, pair, extra));
     };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       render(false);
       expect(reply.size).toBe(2);
@@ -318,13 +328,30 @@ it.each([80, 40])(
       reply.get(first === 80 ? 40 : 80)!();
       await Promise.resolve();
       expect(activations).toEqual([]);
-      render(false);
+      if (timing === "idle layout") {
+        render(true, true);
+        await vi.advanceTimersByTimeAsync(64);
+        expect(port.root.children[0].children).toHaveLength(2);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+      if (timing === "cover again") {
+        render(false);
+        render(true);
+        await Promise.resolve();
+        expect(activations).toEqual([]);
+      }
+      render(false, timing === "idle layout");
       await Promise.resolve();
+      expect(requests).toBe(2);
       expect(activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png", "fixture:/80.png"]);
       expect(activations[0].batch).toBe(activations[1].batch);
       expect(release).not.toHaveBeenCalled();
     } finally {
-      root.unmount();
+      try {
+        root.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
     }
     expect(release).toHaveBeenCalledTimes(2);
     expect(release).toHaveBeenCalledWith(40);

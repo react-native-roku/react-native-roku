@@ -279,6 +279,31 @@ function resumeNestedMask(node: Element, slot: Slot) {
   });
 }
 
+// An idle layout pass can consume held fields before reveal. Include the
+// leases that were already waiting for this family when the cover arrived.
+function holdInitialMasks(node: Element, screen: Element) {
+  const outer = initialMaskOwner(node);
+  const content = outer.children[0];
+  const hold = (mask: Element) => {
+    const slot = mask.bitmap;
+    if (!mask.attached || mask.maskActivated || !slot?.lease || slot.held || slot.field) return;
+    if (mask.scene.boundary(mask) !== screen || !mask.scene.holdReply(mask)) return;
+    slot.held = true;
+    slot.field = slot.lease.image.uri;
+  };
+  // Scan the children only as the outer lease joins the held work.
+  if (
+    outer.bitmap?.lease &&
+    !outer.bitmap.field &&
+    outer.scene.boundary(outer) === screen &&
+    content?.kind === "element" &&
+    content.relativeMasks
+  )
+    for (const child of content.relativeMasks) hold(child);
+  if (node !== outer) hold(node);
+  hold(outer);
+}
+
 function pendingMask(node: Element): Slot | undefined {
   const slot = node.bitmap;
   if (
@@ -434,6 +459,14 @@ export function startBitmap(node: Element, slot: Slot) {
         slot.lease = lease;
         node.scene.port.batch(() => publishMask(node, slot, lease));
         return;
+      }
+      if (mask && !node.maskActivated && node.scene.coveredScreens) {
+        const screen = node.scene.boundary(node);
+        if (screen) {
+          slot.lease = lease;
+          holdInitialMasks(node, screen);
+          return;
+        }
       }
       if (node.scene.holdReply(node)) {
         slot.lease = lease;
