@@ -62,17 +62,26 @@ The keyboard sends `onBlur` after both submission and cancellation.
 The episode list opens offline. To enable playback, use the
 [media generator](../benchmarks/media/README.md) from a second terminal in
 the repository root. It needs FFmpeg with `drawtext` and `libx264`,
-and either Menlo on macOS or DejaVu Sans Mono on Linux. Start the
-server on a trusted LAN.
+and either Menlo on macOS or DejaVu Sans Mono on Linux. Use a fresh
+directory for the clip. The generator overwrites its output files.
 
 ```sh
-benchmarks/media/generate.sh
-node benchmarks/media/serve.mjs --port=8099
+clips=$(mktemp -d) && benchmarks/media/generate.sh "$clips"
 ```
 
-Set `origin` in `src/Stream.tsx` to the server's LAN URL including port 8099,
-without a trailing slash. The TV needs to reach that address. Both episodes use
-the same synthetic clip, one as HLS and one as MP4. Run the app on a
+Leave that terminal open. Save the next command for step 2 below.
+Run it in the same shell on a trusted LAN. Replace `192.0.2.10` with the LAN
+address of the **computer** running the server. The server makes the
+files under `--dir` available over HTTP.
+
+```sh
+node benchmarks/media/serve.mjs --dir="${clips:?Generate the clip first}" --host=192.0.2.10 --port=8099
+```
+
+In step 2, set `origin` in `src/Stream.tsx` to the same address with the scheme
+and port, for example `"http://192.0.2.10:8099"`. Omit the trailing slash.
+Both episodes use the same 60-second clip with a time display burned
+into the picture. Run the app on a
 [development device](getting-started.md#sideload-and-debug-on-a-roku).
 Use the [transport controls](../examples/hello-roku/src/transport.ts)
 to compare what the app requested with what the player reported.
@@ -80,13 +89,15 @@ to compare what the app requested with what the player reported.
 1. Open the episode list with `origin` empty. Select an episode and check
    that the setup instructions and Episodes button are available. Back
    should return to the selected episode.
-2. Set `origin` and rebuild. Start a clip with the server stopped. If
+2. Set `origin` and rebuild. Start a clip with the server stopped. Once
    the player reports an error, start the server and select Retry.
+   If playback stays pending, go Back, start the server and reopen the clip.
    An HTTP error can add a reminder to check the address and clip
    path. The action should remain Retry as details arrive.
-3. Watch for the first reported position. Until then, the clock and
-   Back 10 s control stay hidden. Pause changes the requested action to
-   Resume. The state label follows the player's observation.
+3. Watch for the first reported position. Until then, the app clock and
+   Back 10 s control stay hidden. Choose Pause. The button should
+   change to Resume. Wait for the state label to report `paused`.
+   Choose Resume and wait for `playing` before testing the shortcut.
 4. Move focus to Episodes without selecting it. Press and hold Play/Pause.
    Check for one toggle. Release, then press again to resume. The
    [key handler](../examples/hello-roku/src/Stream.tsx) responds only
@@ -104,7 +115,18 @@ The starter catches it there, just as it does for a seek. It also listens
 to `onError` for deferred failures. Retry mounts a fresh player. Use Back
 to leave without retrying.
 
-Stop the server after the test. The preview cannot validate the native media pipeline.
+Check requests in the server terminal if the picture never appears.
+
+- **Across the ridge** uses `/hls/index.m3u8` and segments such as
+  `/hls/seg_000.ts`. A `404` means the requested file is missing.
+  Check that `--dir` points to the directory containing `hls/`.
+- **The valley below** uses `/clip.mp4`. A `206` response is normal
+  for a byte range. A successful response alone cannot confirm decoding.
+- **No requests.** Check the address and port in the installed build
+  and whether the TV can reach the computer. On the TV, `localhost`
+  would refer to the TV itself.
+
+Stop the server with Ctrl+C after the test. The preview cannot validate the native media pipeline.
 See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
 
 ## Existing Expo app
