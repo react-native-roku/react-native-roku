@@ -156,11 +156,14 @@ a required setup journey's starting control before sending any key.
 A playback journey can send Select or Play from an exact named control and use
 `"expect": { "playback": "advancing" }`. The lab first checks that ECP reports a
 closed player and verifies the opener still has focus. It then requires the dev
-channel to stay active, an error-free play state and at least one second of
-position advance. The next Back rechecks those facts before sending the key.
-After Home focus returns, a standalone `{ "playback": "closed" }` step confirms
-that the stream stopped. HDCP errors, including error 020, fail the journey.
-The JSON report records the sampled states and positions.
+channel to stay active and samples with `state="play"` and `error="false"`.
+Both elapsed time and position must advance by at least one second.
+The next Back rechecks playback before sending the key. After focus
+returns, a separate `{ "playback": "closed" }` step checks for `close`
+or `none`. HDCP errors, including error 020, fail the journey.
+See [the streaming starter](examples.md#check-playback-and-back-in-the-lab)
+for a full run. The reported time for the opening key includes the
+observation interval. Measuring first-frame time requires separate evidence.
 
 The reference app runs these journeys in file order by default.
 

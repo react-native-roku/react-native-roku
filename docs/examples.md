@@ -126,8 +126,40 @@ Check requests in the server terminal if the picture never appears.
   and whether the TV can reach the computer. On the TV, `localhost`
   would refer to the TV itself.
 
-Stop the server with Ctrl+C after the test. The preview cannot validate the native media pipeline.
+Stop the server with Ctrl+C after the manual test or leave it running
+for the journey below. The preview cannot validate the native media pipeline.
 See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
+
+### Check playback and Back in the lab
+
+The [episode journey](../examples/stream.journeys.json) uses the streaming
+starter with `origin` set. Build it in the generated demo directory with
+`pnpm build`. Keep the media server running. Set `demo` to the absolute
+path of that demo directory. Run the following from the renderer checkout.
+
+```sh
+pnpm lab:device --app="${demo:?}" --zip="$demo/dist/roku-app.zip" \
+  --journeys=examples/stream.journeys.json --dry-run
+```
+
+The dry run checks the journey file without contacting a TV. For a device
+run, follow the [shared device rules](dev-loop.md#rules-for-a-shared-device).
+Set `ROKU_HOST` and `ROKU_DEV_PASSWORD` in the environment and point
+`ROLLBACK_ZIP` at the currently installed developer channel without
+instant resume. This run replaces the channel and restores it afterward.
+
+```sh
+pnpm lab:device --app="${demo:?}" --zip="$demo/dist/roku-app.zip" \
+  --journeys=examples/stream.journeys.json --rollback="${ROLLBACK_ZIP:?}"
+```
+
+The journey selects the HLS episode, waits for playback to advance, presses
+Back and checks focus on `episode-0`. It waits for the player to close
+before pressing Down and repeating those checks on `episode-1` with MP4.
+In [the report](dev-loop.md#reading-the-report), inspect the `hls-stop`
+and `mp4-stop` steps under `journeys[].detail`. A successful return to the
+episode list alone cannot prove that playback stopped. Check picture,
+sound and the time display separately, then stop the server with Ctrl+C.
 
 ## Existing Expo app
 

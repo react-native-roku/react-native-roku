@@ -80,7 +80,10 @@ them instead.
 script and benchmark tests listed in `scripts/checked-commands.mjs`. Run
 one file with `node --test build/dev.test.mjs`. For the standalone example
 checks, run `node --test examples/hello-roku.test.mjs` and
-`node --test examples/router-stack.test.mjs` separately.
+`node --test examples/router-stack.test.mjs` separately. Run
+`node --test examples/stream.test.mjs` to exercise the
+[episode journey](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#check-playback-and-back-in-the-lab)
+with a virtual clock.
 
 - **Proves:** the CLI, project generator, esbuild and Metro adapters, the
   development server, release and compatibility checks, the device client and

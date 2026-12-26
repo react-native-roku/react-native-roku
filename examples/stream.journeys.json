@@ -1,0 +1,29 @@
+{
+  "schema": "react-native-roku-journeys/v1",
+  "journeys": {
+    "play-episodes": {
+      "description": "Play HLS and MP4, returning to the selected episode and checking closure each time",
+      "start": "episode-0",
+      "startTimeoutMs": 15000,
+      "steps": [
+        {
+          "key": "Select",
+          "expect": { "playback": "advancing" },
+          "timeoutMs": 30000,
+          "label": "hls-advance"
+        },
+        { "key": "Back", "expect": "episode-0", "label": "hls-return" },
+        { "playback": "closed", "timeoutMs": 10000, "label": "hls-stop" },
+        { "key": "Down", "expect": "episode-1", "label": "second-episode" },
+        {
+          "key": "Select",
+          "expect": { "playback": "advancing" },
+          "timeoutMs": 30000,
+          "label": "mp4-advance"
+        },
+        { "key": "Back", "expect": "episode-1", "label": "mp4-return" },
+        { "playback": "closed", "timeoutMs": 10000, "label": "mp4-stop" }
+      ]
+    }
+  }
+}
