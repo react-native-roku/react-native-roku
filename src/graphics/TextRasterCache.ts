@@ -1,5 +1,4 @@
 declare const __RNR_PERF_TRACE__: boolean;
-import { pendingBitmapSlot } from "../direct/slots";
 import { warnOnce } from "../host/degrade";
 import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -71,7 +70,10 @@ export class TextRasterCache implements TextRasterProvider {
         this.entries.delete(entry.key);
         this.bytes -= entry.size;
       });
-      this.resumeQueued = this.queue.resume;
+      // Share this queue's weak index with the separately bundled frontend.
+      this.resumeQueued = Object.assign(this.queue.resume, {
+        [Symbol.for("react-native-roku.pendingBitmapSlots")]: this.queue.slots,
+      });
     }
   }
 
@@ -306,7 +308,7 @@ export class TextRasterCache implements TextRasterProvider {
       const { owners } = entry;
       if (priority) {
         pending = waitForImage(owners, priority);
-        slot = pendingBitmapSlot(priority);
+        slot = this.queue?.slots.get(priority);
         if (slot && this.queue) slot.recheck = this.queue.recheck.bind(this.queue, entry);
       } else entry.owners = undefined;
     }
@@ -458,6 +460,7 @@ const coveredRasterDelay = 500;
 
 /** Work waits here until it can claim the serialized native raster transport. */
 class VisibleRasterQueue {
+  readonly slots = new WeakMap<RasterPriority, { recheck?: () => void }>();
   private readonly jobs: QueuedRaster[] = [];
   private queuedMasks = 0;
   private consecutiveMasks = 0;

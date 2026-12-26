@@ -143,12 +143,10 @@ interface Slot {
   uncertainField?: string;
 }
 
-// Each direct slot supplies a distinct priority function. The queue can
-// leave a wakeup with that slot without changing a provider's request.
-const pendingBitmapSlots = new WeakMap<RasterPriority, Slot>();
-export function pendingBitmapSlot(priority: RasterPriority) {
-  return pendingBitmapSlots.get(priority);
-}
+// The SDK host and frontend evaluate separate modules. Look up the
+// queue's index on the callback passed across that boundary.
+const pendingSlots = Symbol.for("react-native-roku.pendingBitmapSlots");
+type ResumeQueue = (() => void) & { [pendingSlots]?: WeakMap<RasterPriority, Slot> };
 
 function paintStyle(node: Element, style: LayoutStyle) {
   const family = node.scene.options.text.fontFamily?.(style) ?? style.fontFamily ?? "RokuDefault";
@@ -497,8 +495,8 @@ export function startBitmap(node: Element, slot: Slot) {
   }
   const priority: RasterPriority = () =>
     !current() ? "obsolete" : node.scene.underCover(node) ? "covered" : "visible";
-  const queued = node.scene.options.textRaster?.resumeQueued;
-  if (queued) pendingBitmapSlots.set(priority, slot);
+  const queued: ResumeQueue | undefined = node.scene.options.textRaster?.resumeQueued;
+  queued?.[pendingSlots]?.set(priority, slot);
   void acquireRaster(
     slot.kind,
     queued ? () => run(priority) : run,

@@ -95,9 +95,9 @@ it.each([false, true])(
   },
 );
 
-function maskScene() {
+function maskScene(Cache = TextRasterCache) {
   const write = vi.fn(async () => "fixture:/shared.png");
-  const cache = new TextRasterCache(
+  const cache = new Cache(
     { mask: async () => new Uint8Array(), write, delete: async () => {}, dispose() {} },
     undefined,
     undefined,
@@ -230,8 +230,8 @@ function addSharedMask(scene: DirectScene, size = 40) {
   return new WeakRef(mask);
 }
 
-function blockedMaskScene() {
-  const fixture = maskScene();
+function blockedMaskScene(Cache = TextRasterCache) {
+  const fixture = maskScene(Cache);
   let finish!: () => void;
   const busy = new Promise<void>((resolve) => {
     finish = resolve;
@@ -244,7 +244,11 @@ function blockedMaskScene() {
 }
 
 it("collects a mask removed before the first visible write starts", async () => {
-  const { cache, scene, write, finish, dispose } = blockedMaskScene();
+  // The SDK host cannot read module-local state from the frontend bundle.
+  vi.resetModules();
+  const { TextRasterCache: HostCache } = await import("./TextRasterCache");
+  expect(HostCache).not.toBe(TextRasterCache);
+  const { cache, scene, write, finish, dispose } = blockedMaskScene(HostCache);
   try {
     const first = addSharedMask(scene);
     const removed = addSharedMask(scene, 32);
