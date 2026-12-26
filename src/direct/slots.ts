@@ -135,6 +135,7 @@ interface Slot {
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
+  deferMaskFields?: boolean;
   maskSize?: SceneValue;
   maskOffset?: SceneValue;
   held?: boolean;
@@ -237,11 +238,12 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     )
       run = textRequest(node, width, height);
     slot = node.bitmap = { kind, width, height, input, run };
+    if (mask && run) slot.deferMaskFields = true;
   }
   const key = mask ? "maskUri" : "rnrBitmap";
   if (mask && slot.held && !node.maskActivated && !node.scene.underCover(node))
     resumeNestedMask(node, slot);
-  if (mask && slot.run && !slot.field) {
+  if (slot.deferMaskFields && !slot.field) {
     // Keep the native compositor's first frame and its bitmap in one batch.
     slot.maskSize = fields.maskSize;
     slot.maskOffset = fields.maskOffset;
@@ -347,7 +349,7 @@ function pendingMask(node: Element): Slot | undefined {
     node.attached &&
     node.ref &&
     slot?.kind === "mask" &&
-    slot.run &&
+    slot.deferMaskFields &&
     !slot.held &&
     !slot.failed &&
     !slot.field &&
@@ -440,8 +442,7 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
   }
   node.maskActivated = true;
   slot.field = node.applied.maskUri = image.uri;
-  // The published mask can outlive the style that requested it.
-  slot.run = undefined;
+  slot.deferMaskFields = false;
 }
 
 function canPrimeCoveredMask(node: Element) {
@@ -463,9 +464,9 @@ export function startBitmap(node: Element, slot: Slot) {
   const ref = node.ref!;
   const current = () => node.attached && node.ref === ref && node.bitmap === slot;
   const run = slot.run;
-  // A text retry uses this local draw function. The poster needs only
-  // the result, even if it stays hidden or both attempts fail.
-  if (slot.kind === "text") slot.run = undefined;
+  // The retry owns its draw inputs. A hidden or failed slot can outlive
+  // the style and text metrics that started the request.
+  slot.run = undefined;
   // Assigning the native drawing font can switch the provider to its system
   // fallback between field preparation and the end of this batch.
   if (
@@ -603,8 +604,10 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
     return false;
   }
   slot.held = false;
-  slot.run = undefined;
-  if (slot.kind === "mask") node.maskActivated = true;
+  if (slot.kind === "mask") {
+    slot.deferMaskFields = false;
+    node.maskActivated = true;
+  }
   queueMicrotask(() => {
     if (!node.attached || node.bitmap !== slot) return;
     if (slot.kind === "mask")

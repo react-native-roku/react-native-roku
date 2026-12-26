@@ -116,7 +116,7 @@ function maskScene() {
   return { cache, scene, write, dispose };
 }
 
-function replaceMaskCallback(scene: DirectScene, ready: () => void) {
+function replaceMaskCallback(scene: DirectScene, ready: () => void, onRasterFailure?: () => void) {
   const style = { width: 40, height: 40 };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
   const old = () => {
@@ -128,7 +128,12 @@ function replaceMaskCallback(scene: DirectScene, ready: () => void) {
   const slot = mask.bitmap;
   expect(slot?.started).toBe(true);
   scene.update(mask, {
-    layout: { ...layout, radiusStyle: { ...layout.radiusStyle }, onMaskBitmap: ready },
+    layout: {
+      ...layout,
+      radiusStyle: { ...layout.radiusStyle },
+      onMaskBitmap: ready,
+      onRasterFailure,
+    },
   });
   scene.flush();
   expect(mask.bitmap).toBe(slot);
@@ -148,6 +153,26 @@ it("forgets the old callback and radius style while the same mask stays on scree
     scene.remove(scene.root, scene.root.children[0]);
     scene.flush();
     expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    dispose();
+  }
+});
+
+it("forgets the previous mask style after both writes fail on a mounted view", async () => {
+  const { cache, scene, write, dispose } = maskScene();
+  const ready = vi.fn();
+  const failed = vi.fn();
+  write.mockRejectedValue(Error("Mask write refused"));
+  try {
+    const previous = replaceMaskCallback(scene, ready, failed);
+    await expectCollected(previous.callback);
+    await expectCollected(previous.style);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(ready).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toEqual({ entries: 0, pending: 0, leased: 0, bytes: 0 });
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
   } finally {
     dispose();
   }
