@@ -458,10 +458,15 @@ These are the capabilities:
   when the device confirms persistence. It rejects if the flush fails,
   the value cannot be read back or the key already holds a different value.
   Confirmation uses the host that accepted the write, even if a new host
-  mounts before the promise settles. Later calls use the new host. Serialize writes
-  to the same key when each value must persist. A failed asynchronous write
-  can roll back an overlapping synchronous edit. Keep secrets and credentials
-  out of plain storage.
+  mounts before the promise settles. Later calls use the new host.
+
+  The registry can flush several edits together. If you write `"draft"`
+  and then `"final"` to the same key before that flush, the first promise
+  rejects with `C21_STORAGE_FLUSH` even when the second succeeds. Edits to
+  other keys can still succeed. Serialize writes to the same key when each
+  value must persist. A failed asynchronous write can roll back an
+  overlapping synchronous edit. Keep secrets and credentials out of plain
+  storage.
 
 - `viewHandle(root, methods)` makes the ref handle of a native view. See
   [Supplying a native view](#supplying-a-native-view).

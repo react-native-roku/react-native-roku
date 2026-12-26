@@ -213,6 +213,22 @@ it("shares sections and separates immediate write refusal from flush failure", a
     expect(await preferences.keys()).toEqual([]);
     expect(() => sync.write("refused", "value")).toThrow("C21_STORAGE_WRITE");
     expect(sync.keys()).toEqual([]);
+
+    flush.mockClear();
+    const replaced = sync.write("name", "draft");
+    const independent = sync.write("language", "en");
+    const latest = sync.write("name", "final");
+    expect(sync.read("name")).toBe("final");
+    expect(sync.read("language")).toBe("en");
+    await expect(Promise.allSettled([replaced, independent, latest])).resolves.toMatchObject([
+      { status: "rejected", reason: { code: "C21_STORAGE_FLUSH" } },
+      { status: "fulfilled" },
+      { status: "fulfilled" },
+    ]);
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(await preferences.read("name")).toBe("final");
+    expect(await preferences.read("language")).toBe("en");
+
     flush.mockResolvedValueOnce(false);
     const pending = sync.write("name", "pending");
     expect(sync.read("name")).toBe("pending");
