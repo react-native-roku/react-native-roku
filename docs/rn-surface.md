@@ -162,5 +162,8 @@ in another folder before regenerating and pass the two `surface.json` paths.
 The classes follow the declarations, not the behavior. `New upstream` lists only
 items the new ledger has not classified. `Removed upstream` marks the items the
 owner decides about: ones applications may use today. `Behavior` lists names that
-now throw or are no longer public. A changed default with no type change shows
-in none of these: read the React Native release notes for it.
+now throw or are no longer public, and the React Native feature flags whose
+default changed, appeared switched on or disappeared. Flags are compared when
+`compat:surface` has downloaded both packages; the report says when it could not.
+A behavior change that no flag or type shows is in none of these: read the React
+Native release notes for it.

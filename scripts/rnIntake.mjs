@@ -124,6 +124,60 @@ function groupChanges(changes, fromLedger, toLedger) {
   return { items, done };
 }
 
+/** Where react-native keeps the switches whose defaults change behavior without a type. */
+export const FLAG_FILE = "src/private/featureflags/ReactNativeFeatureFlags.js";
+const FLAG_LINE = /^export const (\w+): Getter</;
+const FLAG_DEFAULT = /FlagGetter\('\w+', (.*)\);$/;
+
+/** Each flag's default, read as text. `unread` names declarations of another shape. */
+export function flagDefaults(source) {
+  const defaults = {};
+  const unread = [];
+  for (const line of source.split(/\r?\n/)) {
+    const name = FLAG_LINE.exec(line)?.[1];
+    if (!name) continue;
+    const value = FLAG_DEFAULT.exec(line)?.[1];
+    if (value === undefined) unread.push(name);
+    else defaults[name] = value;
+  }
+  return { defaults, unread };
+}
+
+function flagItems(before, after) {
+  const [old, next] = [before, after].map(flagDefaults);
+  const item = (ids, action) => ({ class: "Behavior", ids, action });
+  const known = (name) => Object.hasOwn(old.defaults, name) && Object.hasOwn(next.defaults, name);
+  const changed = Object.keys(next.defaults)
+    .filter((name) => known(name) && old.defaults[name] !== next.defaults[name])
+    .sort(compare)
+    .map((name) =>
+      item(
+        [`${name}: ${old.defaults[name]} → ${next.defaults[name]}`],
+        "A default changed. Read what it switches and decide whether Roku behaves the same.",
+      ),
+    );
+  const unread = [...new Set([...old.unread, ...next.unread])];
+  const present = (side, name) => Object.hasOwn(side.defaults, name) || side.unread.includes(name);
+  const only = (one, other) =>
+    Object.keys(one.defaults)
+      .filter((name) => !present(other, name))
+      .sort(compare);
+  return [
+    ...changed,
+    ...[
+      item(
+        only(next, old).filter((name) => next.defaults[name] !== "false"),
+        "New flags that are not off by default. Read what each switches on.",
+      ),
+      item(
+        only(old, next).map((name) => `${name} (was ${old.defaults[name]})`),
+        "Flags that are gone, so their behavior is fixed now. Check which way it went.",
+      ),
+      item(unread, "These flags are declared in a new shape. Read their defaults by hand."),
+    ].filter((value) => value.ids.length),
+  ];
+}
+
 const added = (before = [], after = []) => after.filter((name) => !before.includes(name));
 
 /** Changes no declaration shows as a prop or a member. */
@@ -166,15 +220,17 @@ function toolchainItems(line, to) {
 /**
  * The intake from `before` to `after`. `ledgers.from` says what Roku does today;
  * `ledgers.to`, if there is one, which new items are already classified. `line`
- * is the manifest of the checkout.
+ * is the manifest of the checkout. `flags` holds the text of react-native's
+ * feature flag file on each side, when both packages are at hand.
  */
-export function buildIntake({ before, after, ledgers = {}, line = null }) {
+export function buildIntake({ before, after, ledgers = {}, line = null, flags = null }) {
   const diff = diffSurfaces(before, after, ledgers);
   const { items, done } = groupChanges(diff.changes, ledgers.from, ledgers.to);
   const all = [
     ...toolchainItems(line, diff.to),
     ...items,
     ...behaviorItems(before, after, diff.warnings),
+    ...(flags ? flagItems(flags.before, flags.after) : []),
   ].sort(
     (a, b) =>
       CLASSES.indexOf(a.class) - CLASSES.indexOf(b.class) ||
@@ -188,6 +244,7 @@ export function buildIntake({ before, after, ledgers = {}, line = null }) {
     to: diff.to,
     warnings: diff.warnings,
     hasLedger: Boolean(ledgers.from),
+    flagsCompared: Boolean(flags),
     counts: Object.fromEntries(
       CLASSES.map((name) => {
         const own = all.filter((value) => value.class === name);
@@ -208,7 +265,7 @@ const code = (names, limit) =>
     .join(", ") + (names.length > limit ? ` and ${names.length - limit} more` : "");
 
 function itemLine(item) {
-  if (!item.exports) return `- [ ] ${item.action} ${code(item.ids, 8)}`;
+  if (!item.exports) return `- [ ] ${item.action} ${code(item.ids, 40)}`;
   let title;
   if (item.name === null) title = `${item.ids.length} items of \`${item.exports[0]}\``;
   else if (item.level === "export") title = `\`${item.name}\``;
@@ -232,6 +289,11 @@ export function renderIntake(report) {
     "",
   ];
   for (const warning of report.warnings) lines.push(`> ${warning}`, "");
+  if (!report.flagsCompared)
+    lines.push(
+      "> Feature flag defaults were not compared: both react-native packages must be in the download cache that compat:surface fills.",
+      "",
+    );
   if (!report.hasLedger)
     lines.push("> No ledger for the old version: nothing below knows what Roku does today.", "");
   lines.push("| Class | Items | API entries |", "| --- | ---: | ---: |");

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { runIntake } from "../scripts/intake-report.mjs";
 import { diffSurfaces } from "../scripts/rnDiff.mjs";
-import { buildIntake, renderIntake } from "../scripts/rnIntake.mjs";
+import { buildIntake, FLAG_FILE, flagDefaults, renderIntake } from "../scripts/rnIntake.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (file) => readFileSync(resolve(root, "compatibility/react-native", file), "utf8");
@@ -125,6 +125,69 @@ test("TV items lost with the old declarations ask for a source check, in bulk pe
   assert.match(text, /- \[ \] \*\*Owner\.\*\* `Gone` \(partial\)\./);
   assert.match(text, /`press` on `Text`, `View` \(partial, supported\): type: Old → New\./);
   assert.equal(renderIntake(intake()), text);
+});
+
+const flag = (name, value, create = "createJavaScriptFlagGetter") =>
+  `export const ${name}: Getter<boolean> = ${create}('${name}', ${value});`;
+const oldFlags = [
+  "import {createJavaScriptFlagGetter} from './Base';",
+  flag("same", true),
+  flag("turnedOn", false),
+  flag("retired", false),
+  flag("reshaped", true, "createNativeFlagGetter"),
+].join("\n");
+const newFlags = [
+  flag("same", true),
+  flag("turnedOn", true),
+  flag("startsOn", true),
+  flag("startsOff", false),
+  "export const reshaped: Getter<boolean> = fixed(true);",
+].join("\r\n");
+
+test("changed, new, removed and unreadable feature flags are behavior items", () => {
+  assert.deepEqual(flagDefaults(newFlags).unread, ["reshaped"]);
+  const report = buildIntake({
+    before,
+    after,
+    ledgers,
+    flags: { before: oldFlags, after: newFlags },
+  });
+  const listed = report.items.filter((item) => item.class === "Behavior").map((item) => item.ids);
+  assert.deepEqual(listed.sort(), [
+    ["Gone"],
+    ["reshaped"],
+    ["retired (was false)"],
+    ["startsOn"],
+    ["turnedOn: false → true"],
+  ]);
+  assert.doesNotMatch(renderIntake(report), /were not compared/);
+  assert.match(renderIntake(intake()), /Feature flag defaults were not compared/);
+});
+
+test("the command compares flags when both packages are in the download cache", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "intake-flags-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const put = (file, text) => {
+    mkdirSync(join(folder, file, ".."), { recursive: true });
+    writeFileSync(join(folder, file), text);
+    return join(folder, file);
+  };
+  const paths = [
+    put("old/surface.json", JSON.stringify(before)),
+    put("new/surface.json", JSON.stringify(after)),
+  ];
+  const cached = (version) =>
+    `.local/rn-surface-cache/react-native@${version}/package/${FLAG_FILE}`;
+  const run = () => {
+    const printed = [];
+    const print = (text) => printed.push(text);
+    assert.equal(runIntake(paths, folder, { log: print, error: print }), 0);
+    return printed.join("\n");
+  };
+  put(cached("0.1.0"), oldFlags);
+  assert.match(run(), /were not compared/);
+  put(cached("0.2.0"), newFlags);
+  assert.match(run(), /turnedOn: false → true/);
 });
 
 test("a manifest behind the new surface is a toolchain item", () => {

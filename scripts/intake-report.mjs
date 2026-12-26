@@ -2,12 +2,13 @@
 //
 // <from> and <to> are React Native minors with a committed or generated surface
 // (0.86), or paths to a surface.json, which is how two patches of one line are
-// compared. Each side's ledger is read from beside its surface.
+// compared. Each side's ledger is read from beside its surface. Feature flag
+// defaults are compared when compat:surface has both packages in its cache.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { manifestPath, readLine } from "./lineManifest.mjs";
-import { buildIntake, renderIntake } from "./rnIntake.mjs";
+import { buildIntake, FLAG_FILE, renderIntake } from "./rnIntake.mjs";
 
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const usage = "Use pnpm line:report <from> <to> [--json] [--out <file>], for example 0.86 0.88";
@@ -22,6 +23,20 @@ function side(root, name) {
   return { surface: json(surface), ledger: existsSync(ledger) ? json(ledger) : null };
 }
 
+/** The flag file of a downloaded react-native, or null. It is only read as text. */
+function flagSource(root, surface) {
+  const { version } = surface.header.reactNative;
+  if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) return null;
+  const file = resolve(
+    root,
+    ".local/rn-surface-cache",
+    `react-native@${version}`,
+    "package",
+    FLAG_FILE,
+  );
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+}
+
 export function runIntake(args, root = resolve(import.meta.dirname, ".."), log = console) {
   try {
     const { values, positionals } = parseArgs({
@@ -31,7 +46,9 @@ export function runIntake(args, root = resolve(import.meta.dirname, ".."), log =
     });
     if (positionals.length !== 2) throw Error(usage);
     const [from, to] = positionals.map((name) => side(root, name));
+    const [before, after] = [from, to].map(({ surface }) => flagSource(root, surface));
     const report = buildIntake({
+      flags: before !== null && after !== null ? { before, after } : null,
       before: from.surface,
       after: to.surface,
       ledgers: { from: from.ledger, to: to.ledger },
