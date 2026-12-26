@@ -40,3 +40,11 @@ For a missing ellipsis, check the available width and `numberOfLines`.
 If wrapping differs from the design, verify the packaged font and weight
 in [text fidelity](../getting-started.md#text-fidelity). Check
 actual glyphs and line breaks on the device.
+
+If a playback clock shifts as the digits change, set
+`fontVariant: ["tabular-nums"]` on the time and include
+`"variants": ["tabular-nums"]` under `fonts` in `roku.config.json`.
+Rebuild the channel. A `C04_FONT_VARIANT_ASSET` warning means the
+selected face lacks its packaged tabular version. `C04_FONT_VARIANT`
+can mean the style used a string instead of an array. In both cases
+[FontResources](../../src/layout/FontResources.ts) uses the plain face.

@@ -1502,8 +1502,12 @@ deletions keep existing readiness, metadata and newly sized font resources on
 that captured map; reconfiguration requires a new owner. Host URI checks and
 installed Node/Hermes raster-request checks establish this identity boundary. A logical
 family declares `normal`/`italic` maps for static weights 100–900 in steps of 100;
-RN `normal` and `bold` select 400 and 700. A missing face or unsupported weight
-fails before allocation. Named physical families remain usable by controls that
+RN `normal` and `bold` select 400 and 700. A declaration that points to an
+unknown asset fails with `C04_FONT_FACE_CONFIG`. When rendering a logical
+family, the selector prefers the requested slant and uses an available slant
+if needed. It then [matches a declared weight](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/layout/fontFaces.mjs).
+For example, with normal 400 and 700 but only italic 400, a request for
+italic 700 selects italic 400. Named physical families remain usable by controls that
 already select a concrete face and normalize their weight to 400. No synthetic
 bold/italic or variable-font axis selection is implied. Applying italic to a
 declared physical normal face selects the group's corresponding real italic
@@ -1520,14 +1524,17 @@ Tabular digits use an explicit static font asset, shared by measurement, Labels,
 mixed text and raster requests. Configure `fonts.variants: ["tabular-nums"]` in
 the public project builder. `prepareRokuFontAssets` from `build/project` provides
 the same preparation for custom build integrations; `fontVariantFamily` from
-`fonts` owns the logical face key. A missing configured face fails before native
-allocation instead of silently drawing proportional digits.
+`fonts` owns the logical face key. When `Text` requests tabular digits
+without a packaged variant, `FontResources` uses the underlying face and
+reports `C04_FONT_VARIANT_ASSET` in development. An unsupported runtime
+variant uses the same fallback with `C04_FONT_VARIANT`.
 
 The build profile admits standalone static TrueType fonts with an unconditional
 single-glyph OpenType `tnum` feature. It retains outlines, advances, Unicode
 coverage and license records, changes family identifiers, and recalculates
-checksums. Contextual/language-specific feature profiles, variable fonts and
-other `fontVariant` values require further implementation and are rejected.
+checksums. Contextual or language-specific features and variable fonts
+fall outside that build profile. In `fonts.variants` the builder accepts
+only `"tabular-nums"` entries.
 Browser font output and SDK compilation do not qualify native typography.
 
 ## Text wrapping and truncation

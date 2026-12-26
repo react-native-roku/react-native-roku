@@ -134,14 +134,18 @@ faces. Ordinary `Text` can use `fontWeight: "bold"` or `"700"` without selecting
 an asset itself. Custom fonts declare `fonts.families`, for example
 `{ "Body": { "normal": { "400": "BodyRegular", "700": "BodyBold" } } }`,
 where both physical names exist in `fonts.assets`; set `defaultFamily: "Body"`.
-Declare real italic files under `italic` in the same map. A weight or italic the family does not declare draws with the nearest
-declared face, as browsers and Android choose (for `500`, the `400` face; for
-`600`, the `700` face), and a development build says once which face it used.
+Declare real italic files under `italic` in the same map. With the two
+upright faces above, a request for `500` selects `BodyRegular` and `600`
+selects `BodyBold`. An italic request also uses an upright face until
+you declare an italic file. A development build reports the substitution.
 The host never synthesizes bold or slanted glyphs.
 Roku has no system font for apps, so the system names libraries use
 (`System`, `system-ui`, `sans-serif`, and Android's `sans-serif-medium` and
 other suffixed names, which also choose a weight) draw in `defaultFamily`
-unless the app declares a family by that name. Other unknown names fail.
+unless the app declares a family by that name. An unknown `fontFamily`
+on ordinary `Text` falls back to the configured default with a
+`C04_FONT_ASSET` development warning. A misspelled `fonts.defaultFamily`
+itself can stop the build. Check it against the family and asset keys.
 Generated channels declare both HD and FHD SceneGraph design resolutions. The
 default React Native window is 1920 × 1080 logical points. `Dimensions` reports
 that layout size, and `PixelRatio.get()` reports the UI's pixels per point
@@ -151,12 +155,16 @@ with a separate FHD application UI. Set `"nativeUiResolution": false` in
 See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Dimensions.md)
 for a four-card layout and its HD and FHD measurements.
 
-The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
-digits. This prepares the font's real OpenType tabular face; it does not assume
-a native font-feature field. Custom fonts must contain the admitted static
-single-glyph `tnum` profile. Remove the variant example/configuration when your
-app does not use it; an unconfigured or unsupported requested variant fails
-explicitly. Custom pipelines can call `prepareRokuFontAssets` from the public
+The starter configures `fonts.variants: ["tabular-nums"]`. Open the
+`counter` template to see the digit sample. The build prepares a tabular
+face for **each** asset. If adding one custom font causes
+`C04_FONT_VARIANT_BUILD`, check that file for the supported static
+single-glyph `tnum` feature. If the app has no need for tabular digits,
+remove the `variants` setting and the corresponding `fontVariant` styles.
+See [Text](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Text.md)
+for runtime fallbacks.
+
+Custom pipelines can call `prepareRokuFontAssets` from the public
 `build/project` export and register its returned ordinary/variant asset map and
 `families` declaration. Custom SDK entry generation accepts `fontFamilies`.
 Optional `viewport` defaults to 1920×1080 and `dev.port` defaults to 9389.
