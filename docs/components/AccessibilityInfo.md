@@ -57,7 +57,9 @@ export default function Guide() {
   supplied timeout unchanged.
 - An announcement needs a host announcement capability. Without it,
   `announceForAccessibility` speaks nothing and warns in development
-  (`C25_ANNOUNCE`).
+  (`C25_ANNOUNCE`). The same code can signal an unsupported priority.
+  `announceForAccessibilityWithOptions` passes `queue` to the host
+  but uses the default priority even if you request `low` or `high`.
   Provide visible status text too. For focus requests see
   [findNodeHandle](findNodeHandle.md).
 
@@ -67,4 +69,19 @@ If the panel opens immediately on the TV but slides in the preview,
 check the preference first. The [Canvas preview](../../build/project.mjs)
 starts with reduced motion set to false. The missing-value fallback on
 the device can choose the opposite. Test the dialog with both Back and
-the Close button. Check actual speech separately with Audio Guide.
+the Close button.
+
+The default browser preview starts with `screenReader: false`. Check
+actual speech on a Roku with Audio Guide enabled. In the
+[starter counter](../../examples/hello-roku/src/App.tsx), focus the button
+and press Select twice. Its label stays “Increase count” while
+`accessibilityValue.now` changes. If the spoken value stays fixed,
+look for `aria-valuetext` or `accessibilityValue.text`. The
+[speech formatter](../../src/react-native/accessibility.ts) prefers
+text to the number.
+
+For a message away from the focused control, try the
+[guide refresh example](RefreshControl.md). A polite live region
+queues a changed status. An assertive region requests interruption.
+The live region check skips the focused control, which already has
+its own focus announcements.
