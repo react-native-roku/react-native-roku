@@ -286,7 +286,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C07_INPUT_ID`              | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
 | `C07_INPUT_ROOT`            | KEEP     | One input port cannot serve two roots.                                                                                                                                                   |
 | `C07_KEYBOARD_EVENT`        | DEGRADE  | An unknown `Keyboard` event gives a subscription that never fires.                                                                                                                       |
-| `C07_TEXT_ENTRY`            | MIXED    | TextInput shortens long dialog titles and stays visible without a keyboard port. Invalid host requests and failed editor updates still throw.                                            |
+| `C07_TEXT_ENTRY`            | MIXED    | Shorten long titles. Keep the field when a port is missing or a controlled update fails. Invalid host requests and failed imperative updates still throw.                                |
 | `C07_TEXT_ENTRY_MAX_LENGTH` | DEGRADE  | TextInput clamps the native keyboard limit and applies the requested logical limit within what Roku supports.                                                                            |
 | `C07_TEXT_PRESS`            | DEGRADE  | `onPress` on nested `Text` is ignored; the outer `Text` keeps its handler.                                                                                                               |
 

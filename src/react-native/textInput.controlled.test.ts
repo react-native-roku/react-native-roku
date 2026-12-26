@@ -1,8 +1,73 @@
 import { createElement, createRef } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+
+const warnings = developmentWarnings();
+
+it("keeps a controlled field mounted when a port cannot replace its draft", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const ended: string[] = [];
+  const submitted: string[] = [];
+  let closes = 0;
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+    textEntry: {
+      open() {
+        let finish!: (text: string) => void;
+        return {
+          result: new Promise<string>((resolve) => {
+            finish = resolve;
+          }),
+          ...(closes === 0
+            ? {}
+            : {
+                setText() {
+                  throw Error("private transport detail");
+                },
+              }),
+          close() {
+            closes++;
+            finish("stale");
+          },
+        };
+      },
+    },
+  });
+  const render = async (value: string) => {
+    root.render(
+      createElement(TextInput, {
+        ref,
+        value,
+        onEndEditing: (event) => ended.push(event.nativeEvent.text),
+        onSubmitEditing: (event) => submitted.push(event.nativeEvent.text),
+      }),
+    );
+    await root.whenCommitted();
+  };
+  try {
+    await render("first");
+    const input = ref.current!;
+    for (const value of ["second", "third"]) {
+      input.focus();
+      await render(value);
+      expect(ref.current).toBe(input);
+      expect(input.isFocused()).toBe(false);
+      expect([...scene.nodes.values()].some((node) => node.fields.text === value)).toBe(true);
+    }
+    expect(closes).toBe(2);
+    expect(ended).toEqual(["first", "second"]);
+    expect(submitted).toEqual([]);
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(1);
+    expect(warnings.all().join(" ")).not.toMatch(/private transport detail|first|second|third/);
+  } finally {
+    root.unmount();
+  }
+});
 
 for (const operation of ["controlled reset", "imperative clear"] as const) {
   it(`synchronizes ${operation} to the active editor without closing it`, async () => {

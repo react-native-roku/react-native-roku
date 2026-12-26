@@ -215,6 +215,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const updateEditor = (next: string) => {
     const pending = session.current;
     if (!pending) return;
+    const previous = editorText.current;
     try {
       if (!pending.setText)
         throw new RokuHostError(
@@ -223,10 +224,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
         );
       const admitted = next.slice(0, MAX_TEXT_ENTRY_LENGTH);
       editorText.current = admitted.slice(0, textInputLimit(current.current.maxLength));
-      if (pending.setText(admitted) === false) blur();
+      // A port can publish a selection synchronously, then report a closed editor.
+      if (pending.setText(admitted) === false && session.current === pending) {
+        editorText.current = previous;
+        blur();
+      }
     } catch (error) {
       // An uncertain update cannot later submit the preceding draft.
-      blur();
+      if (session.current === pending) {
+        editorText.current = previous;
+        blur();
+      }
       throw error;
     }
   };
@@ -234,7 +242,16 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     if (!editable) blur();
   }, [editable]);
   useLayoutEffect(() => {
-    if (controlled !== undefined) updateEditor(controlled);
+    if (controlled === undefined) return;
+    try {
+      updateEditor(controlled);
+    } catch {
+      degraded(
+        "C07_TEXT_ENTRY",
+        "The keyboard could not update its draft. TextInput ended editing and kept the controlled value.",
+        "C07_TEXT_ENTRY:controlled",
+      );
+    }
   }, [controlled, editCount]);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
