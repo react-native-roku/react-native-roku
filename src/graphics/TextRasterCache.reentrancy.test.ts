@@ -89,6 +89,62 @@ it("shares a queued bitmap with a caller that joins inside the last priority che
   }
 });
 
+it("drops removed cards while a covered card still waits for the same mask", async () => {
+  vi.useFakeTimers();
+  const { cache, pixels, transport } = fixture(400, true);
+  const mask = { ...pixels, kind: "mask" as const };
+  let current = 0;
+  const card = (index: number) =>
+    cache.acquirePixels({
+      ...mask,
+      priority: () => (current === index ? "covered" : "obsolete"),
+    });
+  try {
+    let previous = card(0);
+    await vi.advanceTimersByTimeAsync(0);
+    while (current < 40) {
+      const removed = expect(previous).rejects.toThrow("C04_RASTER_OBSOLETE");
+      previous = card(++current);
+      await vi.advanceTimersByTimeAsync(1);
+      await removed;
+    }
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 1, leased: 1 });
+
+    const shown = cache.acquirePixels({ ...mask, priority: () => "visible" });
+    const [covered, visible] = await Promise.all([previous, shown]);
+    expect(covered.image).toBe(visible.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    covered.release();
+    visible.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("rejects only the caller whose visibility check failed on a shared image", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const failure = Error("Missing scene");
+  try {
+    const failed = cache.acquirePixels({
+      ...pixels,
+      priority() {
+        throw failure;
+      },
+    });
+    const shown = cache.acquirePixels({ ...pixels, priority: () => "visible" });
+    await expect(failed).rejects.toBe(failure);
+    const lease = await shown;
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    lease.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
+
 it.each([400, 800])(
   "reserves one shared entry before a reentrant same-key draw (budget=%s)",
   async (maximum) => {

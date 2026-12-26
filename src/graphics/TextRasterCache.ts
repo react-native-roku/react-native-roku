@@ -27,6 +27,11 @@ export interface TextRasterTransport {
   delete(uri: string): Promise<void>;
   dispose(): void;
 }
+interface QueuedOwner {
+  readonly priority: RasterPriority;
+  readonly resolve: (image: TextRasterImage) => void;
+  readonly reject: (error: unknown) => void;
+}
 interface Entry {
   readonly key: string;
   readonly size: number;
@@ -34,7 +39,7 @@ interface Entry {
   references: number;
   image?: TextRasterImage;
   /** Undefined means the queued entry has an owner outside screen scheduling. */
-  owners?: RasterPriority[];
+  owners?: Set<QueuedOwner>;
 }
 interface QueuedRaster {
   readonly entry: Entry;
@@ -127,7 +132,7 @@ export class TextRasterCache implements TextRasterProvider {
     /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
     roundedMaskScanlines?: () => Uint8Array;
   }): Promise<TextRasterLease> {
-    const { key, width, height, pixels } = request;
+    const { key, width, height, pixels, roundedMaskScanlines } = request;
     if (
       !Number.isInteger(width) ||
       !Number.isInteger(height) ||
@@ -146,7 +151,7 @@ export class TextRasterCache implements TextRasterProvider {
       `bitmap:${width}:${height}:${key}`,
       targetWidth * targetHeight * 4,
       async (name) => {
-        const scanlines = scale === 1 && request.roundedMaskScanlines;
+        const scanlines = scale === 1 && roundedMaskScanlines;
         let png: Uint8Array;
         if (scanlines) {
           png = whiteAlphaMaskPng(width, height, scanlines());
@@ -182,6 +187,8 @@ export class TextRasterCache implements TextRasterProvider {
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
+    let priority: RasterPriority | undefined;
+    RNR_DIRECT: if (this.queue) priority = request.priority;
     let entry = this.entries.get(key);
     if (!entry) {
       // Plan eviction without invoking transport/user code. Publish the new
@@ -196,7 +203,10 @@ export class TextRasterCache implements TextRasterProvider {
       });
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
-      RNR_DIRECT: if (this.queue && request.priority) entry.owners = [request.priority];
+      // A covered image can wait indefinitely for idle time. Let each caller
+      // stop waiting independently when its node leaves the screen.
+      let owners: Set<QueuedOwner> | undefined;
+      RNR_DIRECT: if (priority) owners = entry.owners = new Set<QueuedOwner>();
       const owned = entry;
       let started!: number;
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
@@ -213,13 +223,21 @@ export class TextRasterCache implements TextRasterProvider {
             console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
           }
           owned.image = image;
+          RNR_DIRECT: if (owners) {
+            for (const owner of owners) owner.resolve(image);
+            owners.clear();
+          }
         },
-        () => {
+        (error) => {
           RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
             console.log(`RNR_T raster-ended id=${name} status=failed ${Date.now()}`);
           if (this.entries.get(key) === owned) {
             this.entries.delete(key);
             this.bytes -= size;
+          }
+          RNR_DIRECT: if (owners) {
+            for (const owner of owners) owner.reject(error);
+            owners.clear();
           }
         },
       );
@@ -259,15 +277,17 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
-      RNR_DIRECT: if (entry.owners) {
-        if (request.priority) entry.owners.push(request.priority);
-        else entry.owners = undefined;
-        this.resumeQueued!();
-      }
+      RNR_DIRECT: if (entry.owners) this.resumeQueued!();
+    }
+    let pending = entry.pending;
+    RNR_DIRECT: if (entry.owners) {
+      const { owners } = entry;
+      if (priority) pending = waitForImage(owners, priority);
+      else entry.owners = undefined;
     }
     let image: TextRasterImage;
     try {
-      image = await entry.pending;
+      image = await pending;
     } catch (error) {
       entry.references--;
       throw error;
@@ -373,6 +393,12 @@ export class TextRasterCache implements TextRasterProvider {
   }
 }
 
+function waitForImage(owners: Set<QueuedOwner>, priority: RasterPriority) {
+  return new Promise<TextRasterImage>((resolve, reject) => {
+    owners.add({ priority, resolve, reject });
+  });
+}
+
 // Give another foreground data wave a chance to arrive before using idle
 // transport time for a covered screen. Visible work always skips this delay.
 const coveredRasterDelay = 500;
@@ -419,36 +445,40 @@ class VisibleRasterQueue {
       const owners = entry.owners;
       let visible = !owners;
       if (owners) {
-        let retained = 0;
         let failure: unknown;
         for (const owner of owners) {
           let priority: ReturnType<RasterPriority>;
+          const check = owner.priority;
           try {
-            priority = owner();
+            priority = check();
           } catch (error) {
+            if (this.closed) return;
             failure = error;
-            priority = "obsolete";
+            owners.delete(owner);
+            owner.reject(error);
+            if (!entry.owners) break;
+            continue;
           }
           // The callback can close the queue or add an owner that needs
           // the image immediately, even if every earlier owner has gone.
           if (this.closed) return;
-          if (!entry.owners) {
-            visible = true;
-            break;
+          if (!entry.owners) break;
+          if (priority === "obsolete") {
+            owners.delete(owner);
+            failure = new RokuHostError(
+              "C04_RASTER_OBSOLETE",
+              "Bitmap request no longer has an owner",
+            );
+            owner.reject(failure);
           }
-          if (priority === "obsolete") continue;
-          owners[retained++] = owner;
           if (priority === "visible") visible = true;
         }
-        owners.length = retained;
-        if (!retained && !visible) {
+        if (!entry.owners) visible = true;
+        else if (!owners.size) {
           this.jobs.splice(index, 1);
           if (job.mask) this.queuedMasks--;
           this.removeEntry(entry);
-          job.reject(
-            failure ??
-              new RokuHostError("C04_RASTER_OBSOLETE", "Queued bitmap no longer has an owner"),
-          );
+          job.reject(failure);
           continue;
         }
       }
