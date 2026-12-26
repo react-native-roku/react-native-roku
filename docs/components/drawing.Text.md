@@ -14,7 +14,9 @@ import { useElement } from "react-native-roku/primitives";
 const icon = shapes(
   <>
     <Rect width={144} height={72} fill="#3258ac" />
-    <DrawingText x={72} y={56} textAnchor="middle" fontSize={40} fill="white">12</DrawingText>
+    <DrawingText x={72} y={56} textAnchor="middle" fontSize={40} fill="white">
+      12
+    </DrawingText>
   </>,
 );
 const box = [0, 0, 144, 72];

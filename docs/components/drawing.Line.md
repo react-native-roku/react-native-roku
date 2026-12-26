@@ -43,6 +43,5 @@ at its endpoints. [DynamicSvg](DynamicSvg.md) does not forward a
 ## Troubleshooting
 
 If chapter marks touch, check the end caps and leave a gap in drawing
-coordinates. Here the first line ends at 72 and the second starts at
-88. If the marks disappear on a smaller UI, check the scaled width
+coordinates. Here the first line ends at 72 and the second starts at 88. If the marks disappear on a smaller UI, check the scaled width
 and the contrast against the background.
