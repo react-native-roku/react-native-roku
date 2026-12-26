@@ -2,13 +2,14 @@ import { createElement, createRef, startTransition, Suspense, useState } from "r
 import { expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
+import { Keyboard } from "./keyboard";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryPort } from "../services/DeviceServices";
 
 const warnings = developmentWarnings();
 
-function fixture(replay?: string) {
+function fixture(replay?: string, withCloseSignal = false) {
   const scene = new RecordingSceneGraph(),
     ref = createRef<NativeTextInputHandle>();
   const editors: {
@@ -40,6 +41,7 @@ function fixture(replay?: string) {
       editors.push(editor);
       return {
         result,
+        closed: withCloseSignal ? result.then(() => false) : undefined,
         setText(text) {
           editor.text = text;
           editor.writes.push(text);
@@ -73,6 +75,35 @@ function fixture(replay?: string) {
   });
   return { scene, ref, root, editors };
 }
+
+it.each([false, true])("handles dismissal during keyboardDidShow, reopen %s", async (reopen) => {
+  const f = fixture(undefined, true);
+  let focuses = 0;
+  const listener = Keyboard.addListener("keyboardDidShow", () => {
+    if (f.editors.length !== 1) return;
+    Keyboard.dismiss();
+    if (reopen) f.ref.current!.focus();
+  });
+  try {
+    f.root.render(createElement(TextInput, { ref: f.ref, onFocus: () => focuses++ }));
+    await f.root.whenCommitted();
+    f.ref.current!.focus();
+    expect(f.editors[0].closes).toBe(1);
+    expect(f.editors[0].listeners.size).toBe(0);
+    expect(focuses).toBe(reopen ? 1 : 0);
+    expect(Keyboard.isVisible()).toBe(reopen);
+    expect(f.ref.current!.isFocused()).toBe(reopen);
+    if (reopen) {
+      expect(f.editors[1].listeners.size).toBe(1);
+      Keyboard.dismiss();
+      expect(f.editors[1].closes).toBe(1);
+      expect(Keyboard.isVisible()).toBe(false);
+    }
+  } finally {
+    listener.remove();
+    f.root.unmount();
+  }
+});
 
 it("explains only the effective submit and key label requests when editing", async () => {
   const f = fixture();

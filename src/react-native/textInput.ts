@@ -444,13 +444,20 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   "The TextInput editing session could not finish; the field remains editable.",
                 );
               });
-            keyboardRelease.current = trackKeyboardSession(
+            const untrack = trackKeyboardSession(
               pending,
               () => {
                 if (session.current === pending) blur();
               },
               () => mounted.current && host.active,
             );
+            // A keyboardDidShow listener can dismiss this editor and even
+            // reopen the same field before trackKeyboardSession returns.
+            if (!currentRequest() || session.current !== pending) {
+              untrack();
+              return;
+            }
+            keyboardRelease.current = untrack;
             try {
               notifyTextInput(current.current.onFocus, { nativeEvent: {} });
               if (!currentRequest() || session.current !== pending) return;
