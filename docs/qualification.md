@@ -18,6 +18,23 @@ all six lanes against that tarball:
 | Metro development   | `qualify-metro-development.mjs` | A generated Metro app: types, doctor, SDK build, reload                                |
 | Fast Refresh        | `qualify-fast-refresh.mjs`      | State-preserving refresh, failure and recovery in Chromium                             |
 
+## Keep a new archive and its evidence
+
+Follow [repository setup](maintenance.md#setup-and-checks). For a build
+you want to inspect later, supply **both** destinations to `pnpm check`.
+Choose fresh paths. The command refuses an existing archive and runs
+`check:fast` before packing.
+
+```sh
+pnpm check --archive=/absolute/new-run/runtime.tgz --output=/absolute/new-run/evidence
+```
+
+Save the printed `manifestSha256` with the archive and evidence paths.
+The [check runner](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/checked-commands.mjs) verifies the result
+before printing it. An omitted destination goes under a temporary
+`.local/package-check-*` directory that the runner removes on success.
+Use `pnpm check --keep` to keep the default paths and scratch directory.
+
 ## Check an existing archive
 
 Follow [repository setup](maintenance.md#setup-and-checks). Set
@@ -34,12 +51,21 @@ writes `qualification.json` and a file inventory named `files.json`. Save the
 printed `manifestSha256` with the run record. It identifies the inventory.
 The separate `sha256` field identifies the archive.
 
+The [qualification runner](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/qualify-package.mjs) checks free
+space on the repository filesystem before each lane. The default minimum
+is 2 GiB, configurable with `RNR_QUALIFICATION_MIN_FREE_GIB`. Earlier
+results accumulate. If the space check names a lane, that lane has
+not started and may have no log yet. Check free space on the temporary
+and evidence volumes too if they are separate.
+
 The lanes share one temporary directory. The runner keeps the SDK consumer
 installed through browser development, then retains a copy without
 `node_modules`. It also retains the React consumer without its dependencies.
 On success the temporary directory goes away. On failure, keep both the output
 and the scratch path printed to stderr. Look for the failing script's log
 in the output directory, for example `qualify-development.mjs.log`.
+Use a fresh evidence directory when retrying the full run. A partial
+run can already contain `orchestration-inputs`, which prevents reuse.
 
 ## Diagnose browser development
 
@@ -78,6 +104,12 @@ checkout. It does not rerun the lanes.
 node scripts/qualify-package.mjs --verify-only --archive=/absolute/runtime.tgz \
   --output=/absolute/recorded-directory --manifest-sha256=RECORDED_SHA256
 ```
+
+If verification reports **Qualification manifest changed**, check
+that the recorded hash belongs to this run's `files.json`, not the
+tarball. **Qualification file changed** names a file whose contents
+no longer match that inventory. Preserve the original record and
+repeat the check in a new directory if you need new evidence.
 
 ## What the lanes do not prove
 
