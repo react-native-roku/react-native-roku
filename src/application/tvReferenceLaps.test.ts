@@ -14,7 +14,7 @@ import { createDirectRoot } from "../direct/root";
 import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { NativeSystemState } from "../react-native/NativeSystemState";
-import { viewForNativeTag } from "../react-native/nativeViewHandle";
+import { viewForNativeTag, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -45,11 +45,12 @@ function watchRemovedElements() {
   const collect: () => void = runInNewContext("gc");
   const nextTurn = setImmediate;
   const refs = new Map<WeakRef<Element>, number>();
-  const retiredTags = new Set<number>();
+  const retiredTags = new Map<number, WeakRef<NativeViewHandle> | undefined>();
   let renderer: WeakRef<DirectScene> | undefined;
   const ownership = { placementOwners: 0, placedTags: 0, sharedEffects: 0, effectUsers: 0 };
   let removed = 0;
   let taggedRemovals = 0;
+  let viewsObserved = 0;
   let lap = 0;
   // A spy's argument history would keep the whole tree alive. Publication sees
   // every detached descendant and excludes moves within the same commit.
@@ -59,7 +60,9 @@ function watchRemovedElements() {
       refs.set(new WeakRef(element), lap);
       const tag = element.props.layout?.nativeTag;
       if (tag != null) {
-        retiredTags.add(tag);
+        const view = element.props.layout?.view;
+        retiredTags.set(tag, view && new WeakRef(view));
+        if (view) viewsObserved++;
         taggedRemovals++;
       }
     }
@@ -118,16 +121,24 @@ function watchRemovedElements() {
         oldestLap ??= when;
         byType[element.type] = (byType[element.type] ?? 0) + 1;
       }
-      // A view can survive a host replacement. Keep only numeric tags so
-      // this probe cannot itself keep a view or its root alive.
-      for (const tag of retiredTags) if (!viewForNativeTag(tag)) retiredTags.delete(tag);
+      // A mounted view can survive a host replacement. Count it separately
+      // from handles that remain reachable after their binding disappears.
+      let stillBound = 0;
+      let unboundViews = 0;
+      for (const [tag, view] of retiredTags) {
+        if (viewForNativeTag(tag)) stillBound++;
+        else if (view?.deref()) unboundViews++;
+        else retiredTags.delete(tag);
+      }
       return {
         count: refs.size,
         byType,
         oldestLap,
         memory,
         taggedRemovals,
-        stillBound: retiredTags.size,
+        viewsObserved,
+        stillBound,
+        unboundViews,
       };
     },
     restore() {
@@ -286,6 +297,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             yogaArenaBytes: yoga.arenaBytes,
             removalsSoFar: elements.removed,
             taggedRemovalsSoFar: reachable.taggedRemovals,
+            viewsObservedSoFar: reachable.viewsObserved,
             sceneNodesCreated: scene.created,
             rasterCommands: traffic(),
             oldestRetainedLap: reachable.oldestLap,
@@ -310,6 +322,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               observers,
               reachableRemovedElements: reachable.count,
               removedTagsStillBound: reachable.stillBound,
+              reachableUnboundViews: reachable.unboundViews,
               reachableRemovedByType: reachable.byType,
             },
           };
@@ -362,6 +375,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(early.focusedID).toBe(card(0));
         expect(late.focusedID).toBe(card(0));
         expect(early.taggedRemovalsSoFar).toBeGreaterThan(0);
+        expect(early.viewsObservedSoFar).toBeGreaterThan(0);
         expect(early.counts.paragraphCaches).toBeGreaterThan(0);
         // Each shelf heading plus the hero title and synopsis use letter spacing.
         // Both checkpoints could otherwise be comparing the plain text fallback.
