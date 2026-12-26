@@ -284,6 +284,38 @@ describe("Image props", () => {
   const poster = (f: ReturnType<typeof fixture>) =>
     [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
 
+  it("resolves flattened fit styles in React Native order unless contentFit wins", () => {
+    const f = mounted();
+    const mode = (props: Partial<ImageProps>) => {
+      f.render({ source: "pkg:/a.png", ...props });
+      return poster(f).fields.loadDisplayMode;
+    };
+    const style = { width: 80, height: 60, resizeMode: "stretch" };
+    expect(mode({ style })).toBe("scaleToFill");
+    expect(mode({ style, resizeMode: "contain" })).toBe("scaleToFit");
+    const fitted = [style, { objectFit: "scale-down" }];
+    expect(mode({ style: fitted, resizeMode: "repeat" })).toBe("scaleToFit");
+    expect(mode({ style: fitted, contentFit: "scale-down" })).toBe("limitSize");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(0);
+    expect(mode({ style: [style, { objectFit: "bad" }] })).toBe("scaleToFill");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(1);
+  });
+
+  it("warns once for tiling and never sends an inherited property as a fit mode", () => {
+    const f = mounted();
+    const source = "pkg:/a.png";
+    for (const mode of ["constructor", "__proto__", "toString"]) {
+      f.render({ source, contentFit: mode as never });
+      expect(poster(f).fields.loadDisplayMode).toBe("scaleToZoom");
+    }
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(1);
+    f.render({ source, resizeMode: "repeat" });
+    f.render({ source, style: { width: 80, height: 60, resizeMode: "repeat" } });
+    expect(poster(f).fields.loadDisplayMode).toBe("noScale");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(2);
+    expect(warnings.all()).toContainEqual(expect.stringContaining("pre-tiled"));
+  });
+
   it("shows defaultSource or loadingIndicatorSource while loading", () => {
     const f = mounted();
     f.render({ source: "https://example.invalid/a.png", defaultSource: { uri: "pkg:/d.png" } });

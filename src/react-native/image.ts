@@ -9,6 +9,7 @@ import {
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded, warnOnce } from "../host/degrade";
+import type { LayoutStyle } from "../layout/flexLayout";
 import { warnIgnoredProps } from "./ignoredProps";
 import {
   generatedSceneFields,
@@ -183,6 +184,38 @@ const modes = {
   "scale-down": "limitSize",
 } as const;
 
+function isFit(value: unknown): value is keyof typeof modes {
+  return typeof value === "string" && Object.hasOwn(modes, value);
+}
+
+function imageFit(props: ImageProps, style: LayoutStyle): keyof typeof modes {
+  if (props.contentFit == null) {
+    // React Native resolves objectFit before either form of resizeMode.
+    if (isFit(style.objectFit))
+      return style.objectFit === "scale-down" ? "contain" : style.objectFit;
+    if (style.objectFit != null)
+      degraded(
+        "C08_IMAGE_FIT",
+        "Ignoring an unknown objectFit. Using resizeMode or the default cover.",
+        "C08_IMAGE_FIT:objectFit",
+      );
+    const mode = props.resizeMode ?? style.resizeMode ?? "cover";
+    if (mode === "stretch") return "fill";
+    if (mode === "repeat") {
+      degraded(
+        "C08_IMAGE_FIT",
+        "Roku draws one image for repeat. Use a pre-tiled source to fill the frame.",
+        "C08_IMAGE_FIT:repeat",
+      );
+      return "none";
+    }
+    if (mode === "center") return "none";
+    if (isFit(mode)) return mode;
+  } else if (isFit(props.contentFit)) return props.contentFit;
+  degraded("C08_IMAGE_FIT", "Unknown image fit. Drawing the image with cover.");
+  return "cover";
+}
+
 type ImageLoadSession = Readonly<
   Record<"bitmapWidth" | "bitmapHeight" | "loadStatus", (value: unknown) => void>
 >;
@@ -304,21 +337,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       "C08_IMAGE_POSITION",
       "Only centered image positioning is drawn; the image is centered instead.",
     );
-  const requestedFit =
-    props.contentFit ??
-    (props.resizeMode === "stretch"
-      ? "fill"
-      : // The Poster cannot tile, so "repeat" shows the image at its own size.
-        props.resizeMode === "center" || props.resizeMode === "repeat"
-        ? "none"
-        : (props.resizeMode ?? "cover"));
-  // React Native treats an unknown resizeMode as its default, "cover".
-  if (!(requestedFit in modes))
-    degraded(
-      "C08_IMAGE_FIT",
-      `Image fit "${String(requestedFit)}" is not available; the image is drawn with "cover".`,
-    );
-  const fit = requestedFit in modes ? requestedFit : "cover";
+  const fit = imageFit(props, element.style);
   const bounds = host.graphics?.textureBounds;
   const compactUI =
     !!bounds && (bounds.width < host.viewport.width || bounds.height < host.viewport.height);
@@ -359,8 +378,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     ? {
         // The field planner fills in the bounds before uri starts decoding.
         ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
-        loadDisplayMode:
-          compactUI && fit === "none" ? "limitSize" : modes[fit as keyof typeof modes],
+        loadDisplayMode: compactUI && fit === "none" ? "limitSize" : modes[fit],
         loadingBitmapUri: placeholder,
         ...(tint != null && { blendColor: rokuColor(tint) }),
         shaderCompatible: rounded,
