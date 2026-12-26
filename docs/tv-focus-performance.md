@@ -201,6 +201,13 @@ already there. A move is presented only when the View is committed with the
 resting value you named (for example `opacity: 0` when not focused); otherwise
 the move is not early, as for a card's own opacity.
 
+If the border is on the card itself, set a width in both states, for example
+`borderWidth: focused ? 4 : 0`. A square card whose style has no border width
+at all, not even `0`, holds its content in a different position from one that
+has. Adding or removing the whole border style with focus therefore remounts
+the content, which loses its state and starts a video again. React Native keeps
+the content mounted in both cases.
+
 ## Render-thread focus (experimental)
 
 The early updates above run in JavaScript, so they still wait for JavaScript to
