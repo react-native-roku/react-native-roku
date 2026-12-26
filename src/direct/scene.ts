@@ -1429,6 +1429,8 @@ export class DirectScene {
       if (node.uncertainFields && !node.earlyFields) node.uncertainFields = undefined;
       node.pendingOrder = undefined;
     }
+    if (issued && typeof __DEV__ !== "undefined" && __DEV__)
+      checkRoundedBudget(this, this.creating, this.retiring);
     this.fieldNodes.length =
       this.dirty.length =
       this.removed.length =
@@ -1440,7 +1442,6 @@ export class DirectScene {
     this.preparingCover = undefined;
     afterPublication?.();
     this.options.textRaster?.resumeQueued?.();
-    if (issued && typeof __DEV__ !== "undefined" && __DEV__) checkRoundedBudget(this);
     RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       performanceTrace(this.port).checkpoint("commit");
   }

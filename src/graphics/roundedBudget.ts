@@ -104,33 +104,50 @@ export function countRoundedRectangles(
 
 interface Sampling {
   next: number;
+  effects: Set<Element>;
   timer?: ReturnType<typeof setTimeout>;
 }
 const samples = /* @__PURE__ */ new WeakMap<DirectScene, Sampling>();
 
-/** Wait for a quiet stretch after the commit. An empty root cancels work on unmount. */
-export function checkRoundedBudget(scene: DirectScene): void {
+/** Wait for a quiet stretch after the commit, only while the scene uses effects. */
+export function checkRoundedBudget(
+  scene: DirectScene,
+  created: readonly Element[],
+  retired: readonly Element[],
+): void {
   if (typeof __DEV__ === "undefined" || !__DEV__ || scene.raw) return;
   let sample = samples.get(scene);
-  if (sample?.timer !== undefined) clearTimeout(sample.timer);
+  if (!sample) samples.set(scene, (sample = { next: 0, effects: new Set() }));
+  const state = sample;
+  if (state.timer !== undefined) {
+    clearTimeout(state.timer);
+    state.timer = undefined;
+  }
   if (!scene.root.children.length) {
     samples.delete(scene);
     return;
   }
-  if (!sample) samples.set(scene, (sample = { next: 0 }));
-  const state = sample;
-  state.timer = setTimeout(() => {
-    state.timer = undefined;
-    state.next = Date.now() + 1000;
-    const { count, groups } = countRoundedRectangles(scene.root, scene.options.viewport);
-    if (count <= 220) return;
-    const largest = groups.map(({ id, count }) => `${id} (${count})`).join(", ");
-    warnOnce(
-      "rounded-budget",
-      "C03_ROUNDED_BUDGET",
-      `${count} visible rounded rectangles. ` +
-        (largest ? `Largest groups: ${largest}. ` : "") +
-        "Use fewer rounded boxes on screen. Earlier draws can turn black near 248.",
-    );
-  }, Math.max(150, state.next - Date.now()));
+  // Compact surfaces use the shared pool. Ordinary Rectangle children have
+  // their own Effect nodes. Neither requires a tree walk on a plain list.
+  for (const node of retired) if (node.type === "effect") state.effects.delete(node);
+  for (const node of created)
+    if (node.type === "effect" && node.parent?.type === "rectangle") state.effects.add(node);
+  if (!state.effects.size && !scene.paintEffects?.shared.size) return;
+  state.timer = setTimeout(
+    () => {
+      state.timer = undefined;
+      state.next = Date.now() + 1000;
+      const { count, groups } = countRoundedRectangles(scene.root, scene.options.viewport);
+      if (count <= 220) return;
+      const largest = groups.map(({ id, count }) => `${id} (${count})`).join(", ");
+      warnOnce(
+        "rounded-budget",
+        "C03_ROUNDED_BUDGET",
+        `${count} visible rounded rectangles. ` +
+          (largest ? `Largest groups: ${largest}. ` : "") +
+          "Use fewer rounded boxes on screen. Earlier draws can turn black near 248.",
+      );
+    },
+    Math.max(150, state.next - Date.now()),
+  );
 }

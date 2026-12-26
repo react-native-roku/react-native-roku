@@ -119,6 +119,47 @@ function fixture() {
   return { render, root };
 }
 
+it("leaves no timer on plain screens or after the last shared effect retires", () => {
+  vi.useFakeTimers();
+  const { render, root } = fixture();
+  try {
+    render(0);
+    expect(vi.getTimerCount()).toBe(0);
+    render(221);
+    expect(vi.getTimerCount()).toBe(1);
+    render(0);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(1000);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("schedules and cancels samples for explicit rectangle effects outside the pool", () => {
+  vi.useFakeTimers();
+  const scene = new DirectScene(new RecordingSceneGraph(), { text, viewport });
+  const root = createDirectReconciler(scene);
+  const render = (rounded: boolean) =>
+    root.render(
+      h(
+        "rectangle",
+        { layout: { style: viewport } },
+        rounded
+          ? h("effect", { layout: { resource: true, radiusStyle: { borderRadius: 4 } } })
+          : null,
+      ),
+    );
+  try {
+    render(true);
+    expect(vi.getTimerCount()).toBe(1);
+    render(false);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("warns once above 220, after commits settle and at most once a second", () => {
   vi.useFakeTimers();
   const { render, root } = fixture();
