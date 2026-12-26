@@ -557,6 +557,15 @@ document earlier releases. They do not qualify external implementations.
 Install `react-native-video` and the companion. Keep the ordinary import for
 standard v6 calls. Wrap the view with a [scoped observer](#observing-a-video-view)
 for native timing, buffering and download information.
+
+The preview companion’s `RCTVideo` binding reports `C30_VIDEO_FORMAT`
+in `onVideoError` when it cannot resolve a format for a nonempty URI.
+For an HLS URL without a file extension, set `source.type` to `"m3u8"`.
+An explicit type other than `"auto"` takes precedence over the extension,
+so also check for a stale type after changing the URL. The renderer’s
+[SceneGraphVideo](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphVideo.md)
+takes a source with a `format` field instead.
+
 The following table records the historical v6 adapter behavior.
 
 | What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
@@ -666,9 +675,10 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 ## Fonts through expo-font
 
 Install `expo-font` and the companion. The companion's build plugin checks
-literal font requests. The table describes the previous adapter. A Roku channel packages
-its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
-at run time:
+literal font requests. Its `ExpoFontLoader` binding registers packaged
+faces. It does not implement `renderToImageAsync`. The `C21_FONT_IMAGE`
+error below came from the [0.88.3 font adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoFont.ts).
+The following table describes that adapter.
 
 | expo-font                                    | On Roku                                                                                                                                                        |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -725,12 +735,15 @@ channel cannot keep the screen saver away; Roku suspends it only while video
 plays. `useKeepAwake`, `activateKeepAwakeAsync` and `deactivateKeepAwake`
 succeed and do nothing, and `isAvailableAsync` resolves `false`.
 
-The previous renderer supplied `expo-web-browser`. A Roku has
-no web browser: `openBrowserAsync` resolves `{ type: "cancel" }` with one `C21_WEB_BROWSER`
-warning, and `openAuthSessionAsync` rejects with `C21_WEB_BROWSER`, because
-answering a sign-in for the person would be wrong. Show the address or a QR code
-for a phone instead, and sign in with a device code flow. The Android Custom Tabs helpers resolve empty, and
-`maybeCompleteAuthSession` fails as it does on Android and iOS.
+The preview companion’s `ExpoWebBrowser` module resolves `openBrowserAsync`
+with `{ type: "cancel" }`. Its `openAuthSessionAsync` rejects with
+`ERR_WEB_BROWSER_UNAVAILABLE`. For TV sign-in, show an address or QR code
+for a phone and use a device code flow.
+
+The [0.88.3 browser adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoWebBrowser.ts)
+used `C21_WEB_BROWSER`. The current renderer still uses that code in
+[React Native’s private link helper](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/privateImports/openURLInBrowser.ts)
+for a warning when a welcome screen link cannot open.
 
 ## Expo modules and native module shims
 
@@ -2110,6 +2123,10 @@ Routes without a trigger still get a tab, and `BottomAccessory` draws nothing.
 
 For this candidate use the [navigation setup](getting-started.md#react-navigation)
 and check the [installed bindings](library-support.md#what-changed-in-0884-rc2).
+The preview companion supplies `RNSScreenStack` for `react-native-screens`.
+The `C09_SCREENS_SEARCH_BAR` warning below belonged to the
+[0.88.3 SearchBar adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/screens.ts).
+For a search field, see [TextInput](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TextInput.md).
 The versions, host runs and device results below describe the earlier
 bundled adapters.
 
