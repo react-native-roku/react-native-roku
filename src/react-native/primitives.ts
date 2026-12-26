@@ -363,7 +363,9 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
       "Rounded corners need the OS 16 OpenGL Effect capability, which this device lacks; the surface is drawn with square corners.",
     );
   if (rounded && graphics?.effects) {
-    const { width: border, asymmetric } = roundedBorder(style);
+    const { width, asymmetric } = roundedBorder(style);
+    // A transparent side of the bitmap cannot erase a uniform stroke below it.
+    const border = asymmetric ? 0 : width;
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
       __RNR_EXPERIMENT_DIRECT_COMMIT__

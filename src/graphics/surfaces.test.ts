@@ -104,6 +104,48 @@ describe("rounded native surfaces and clipping", () => {
     expect(scene.nodes.size).toBe(1);
     expect(scene.listenerCount).toBe(0);
   });
+  it.each([
+    { borderLeftWidth: 0, stroke: 0 },
+    { borderLeftWidth: -1, stroke: 0 },
+    { borderLeftWidth: 3, stroke: 3 },
+  ])("keeps the fill under a rounded border with left width $borderLeftWidth", async (entry) => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 800, height: 600 },
+      graphics: { effects: true },
+      textRaster: {
+        acquire: vi.fn(),
+        acquirePixels: async ({ width, height }) => ({
+          image: { uri: "fixture:/border.png", width, height, inset: 0 },
+          release() {},
+        }),
+        dispose() {},
+      },
+    });
+    try {
+      const style = {
+        width: 40,
+        height: 40,
+        borderRadius: 8,
+        borderWidth: 3,
+        borderLeftWidth: entry.borderLeftWidth,
+        borderColor: "red",
+        backgroundColor: "blue",
+      };
+      root.render(createElement(View, { style }, createElement(View, { nativeID: "inner" })));
+      await root.whenCommitted();
+      const nodes = [...scene.nodes.values()];
+      const effect = nodes.find((node) => node.type === "effect")!;
+      const fill = nodes.find((node) => node.fields.effect === effect)!;
+      expect(effect.fields.borderWidth).toBe(entry.stroke);
+      expect(fill.fields.color).toBe("0x0000FFFF");
+      expect(fill.fields.width).toBe(40 - 2 * entry.stroke);
+      expect(warnings.count("C03_BORDER")).toBe(entry.borderLeftWidth < 0 ? 1 : 0);
+    } finally {
+      root.unmount();
+    }
+  });
   it("references a live Effect and paints an inside border without changing Yoga geometry", () => {
     const scene = new RecordingSceneGraph(),
       root = createNativeRoot(scene, {
