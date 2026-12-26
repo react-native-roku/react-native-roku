@@ -401,7 +401,8 @@ for (const grouped of [false, true]) {
       const style = { width: 40, height: 40 };
       const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
       const port = new LapSceneGraph(() => {});
-      const { provider, diagnostics, traffic } = lapRasters();
+      const { provider, diagnostics, traffic, reportDecodes } = lapRasters();
+      const decoded: number[] = [];
       vi.useFakeTimers();
       const yoga = watchYogaNodes();
       let unmount: (() => void) | undefined;
@@ -414,7 +415,12 @@ for (const grouped of [false, true]) {
         const root = createDirectReconciler(scene);
         unmount = () => root.unmount();
         const render = (key: number, hidden: boolean) => {
-          const mask = createElement("maskGroup", { key, layout });
+          const observe = () => decoded.push(key);
+          const mask = createElement("maskGroup", {
+            key,
+            layout,
+            events: { maskBitmapWidth: observe, maskBitmapHeight: observe },
+          });
           root.render(
             createElement(
               "group",
@@ -430,14 +436,20 @@ for (const grouped of [false, true]) {
             heldRemovals: screen.heldRemovals?.size ?? 0,
             nodes: port.nodes.size,
             yogaNodes: yoga.live,
+            listeners: port.listenerCount,
+            openSubscriptions: port.openSubscriptions,
             ...diagnostics(),
           };
         };
         render(0, false);
         await vi.advanceTimersByTimeAsync(0);
+        reportDecodes(port);
+        expect(decoded).toEqual([0, 0]);
         const initial = counts();
         expect(initial.yogaNodes).toBeGreaterThan(0);
         expect(initial.liveLeases).toBe(1);
+        expect(initial.listeners).toBe(2);
+        expect(initial.openSubscriptions).toBe(2);
         render(0, true);
         expect(port.root.children[0].fields.visible).toBe(false);
         const covered = [];
@@ -448,8 +460,10 @@ for (const grouped of [false, true]) {
         }
         render(40, false);
         await vi.advanceTimersByTimeAsync(600);
+        reportDecodes(port);
         const revealed = counts();
         console.info(`Covered ${shape} masks`, JSON.stringify({ initial, covered, revealed }));
+        expect(decoded).toEqual([0, 0, 40, 40]);
         expect(port.created).toBeGreaterThan(40);
         expect(traffic().pngWrites).toBe(1);
         expect(revealed).toEqual(initial);
@@ -468,6 +482,8 @@ for (const grouped of [false, true]) {
       expect(yoga.live).toBe(0);
       expect(diagnostics().liveLeases).toBe(0);
       expect(port.nodes.size).toBe(1);
+      expect(port.listenerCount).toBe(0);
+      expect(port.openSubscriptions).toBe(0);
     },
   );
 }
