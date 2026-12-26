@@ -80,7 +80,7 @@ export class FocusRouterModel {
 
   private find(id: string): RecordedSceneNode | undefined {
     const cached = this.found?.get(id);
-    if (cached) return cached;
+    if (cached && cached.fields.id === id) return cached;
     const candidates = [...this.scene.nodes.values()];
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&

@@ -235,7 +235,8 @@ end sub
 function nodeFor(id as string) as dynamic
     node = m.found[id]
     if node <> invalid
-        if node.getScene() <> invalid then return node
+        ' Two mounted controls can trade IDs without any change to the table.
+        if node.getScene() <> invalid and node.id = id then return node
         m.found.delete(id)
     end if
     node = m.top.findNode(id)
