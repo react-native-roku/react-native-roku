@@ -19,7 +19,9 @@ export default function ShowCard() {
       <Pressable
         hasTVPreferredFocus
         accessibilityRole="button"
-        accessibilityLabel={saved ? "Remove Night Sky" : "Save Night Sky"}
+        accessibilityLabel="Save Night Sky"
+        accessibilityHint="Hold Select to toggle details"
+        aria-pressed={saved}
         onPress={() => setSaved((value) => !value)}
         onLongPress={() => showDetails((value) => !value)}
         style={({ focused }) => ({
@@ -43,6 +45,11 @@ export default function ShowCard() {
   then `onPress`. A fired `onLongPress` consumes that activation. The
   [input code](../../src/react-native/NativeInput.ts) uses a default
   `delayLongPress` of 500 ms.
+- `aria-pressed` describes a toggle's lasting state. Here it tracks
+  `saved`, so the label stays the same when the viewer taps Select.
+  [Host speech](../../src/react-native/root/announcer.ts) requires an
+  observed screen reader and an eligible, visible target. Keep the
+  saved mark and hold instruction visible too.
 - `disabled` or `focusable={false}` removes the target from navigation.
   `hasTVPreferredFocus` requests focus. Observe `onFocus` to tell when
   it arrived. Use a stable `nativeID` if assigning one.

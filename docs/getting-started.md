@@ -14,15 +14,17 @@ The registry quick start uses 0.88.3. The rest of this guide describes
 the 0.88.4-rc.2 preview. Use the [archive steps](#test-a-specific-archive)
 for an unpublished build. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
-install `@react-native-roku/adapters@0.88.0-rc.1` and the original packages as
-direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
+use the [matching companion archive](library-support.md#try-three-libraries-in-the-starter)
+for `@react-native-roku/adapters@0.88.0-rc.1` and install the original
+libraries as direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
 before leaving 0.88.3.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 `react-native-roku@rn-0.86` for React Native 0.86.
 
 ## Create and run
 
-Create a project directly from the registry.
+Choose a directory that does not exist yet. If you already have a
+React Native app, see [Add Roku](#add-roku-to-an-existing-app).
 
 ```sh
 npx --yes react-native-roku@0.88.3 init my-roku-app
@@ -41,6 +43,11 @@ pass `--template=counter`, `--template=settings` or `--template=stream`
 to `init`. You can also change `entry` after installation. See
 [examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md)
 for the file names.
+
+Run the project's own scripts from the new directory. If the CLI warns
+that the app installs its own copy, check which directory you are in.
+Using a different copy of the CLI can load two runtimes and register
+the component with the wrong one.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -115,7 +122,9 @@ This minimal example shows the entry and color defaults:
 Explicit text and background colors take precedence.
 When the device has no appearance setting, `Appearance.getColorScheme()` and
 `useColorScheme()` use the configured value. If you omit `colorDefaults`, they
-return `null` until the app or device supplies an appearance.
+return `null` until the app or device supplies an appearance. The
+[reading mode example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md)
+shows how to set a temporary override and clear it again.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
 dependency. To override it, configure `fonts.defaultFamily` and a `fonts.assets`
@@ -139,6 +148,8 @@ that layout size, and `PixelRatio.get()` reports the UI's pixels per point
 (2/3 on a 1280 × 720 UI, 1 on a 1920 × 1080 UI). Roku can render 4K video
 with a separate FHD application UI. Set `"nativeUiResolution": false` in
 `roku.config.json` to use the FHD-only manifest and legacy paint path.
+See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Dimensions.md)
+for a four-card layout and its HD and FHD measurements.
 
 The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
 digits. This prepares the font's real OpenType tabular face; it does not assume
@@ -158,24 +169,44 @@ Application names must be identifiers containing letters, digits or underscores.
 With the Router build plugin enabled, `routes` names the folder of an [Expo Router](#expo-router) app (`app` or
 `src/app` when absent); `"entry": "expo-router/entry"` selects it explicitly.
 
-The browser Canvas host watches source and config and serializes/coalesces builds.
-The default esbuild frontend reloads after a completed successful build. An error overlay retains the
-last good app until the error is fixed. Configuration files remain watched after
-atomic editor replacements. `ROKU_DEV_PORT` overrides the port. This is a full
-page reload: React state and in-memory credentials reset. Apps may explicitly
-use preview-owned `sessionStorage` for their own development credentials; the
-platform does not copy credentials from another app. Native rendering, video,
-focus observations and performance still need device qualification.
+### Check the browser preview
+
+Start `pnpm dev` in the starter or `pnpm roku:dev` in a pnpm app set up
+with `add`. Open the local URL it prints. If port 9389 is busy, stop
+the other preview or try `ROKU_DEV_PORT=9390 pnpm dev` in the starter.
+The environment variable takes precedence over `dev.port`. Choose an
+integer from 1024 to 65535 and restart the preview to change ports.
+
+- **No rebuild after an edit.** The CLI watches an existing `src/` tree
+  and selected project files including `roku.config.json`, `package.json`
+  and `babel.config.cjs`. An entry like `App.tsx` at the project root or a
+  route under `app/` falls outside that tree. Restart the preview after
+  changing files outside the watch list.
+- **Old screen after a build error.** Open `/__roku/status` on the same
+  preview URL. Check `state` and `error`. The `generation` number advances
+  when a new build is published. The last good screen can remain under
+  an error overlay while you fix the source.
+- **Lost state after saving.** The default esbuild preview reloads the
+  page on a successful build. React state and in-memory credentials reset.
+  [Metro development previews](#existing-build-pipelines-and-metro)
+  can keep state across safe component edits.
+
+Check native rendering, video, focus and performance on a device.
+
+### Build a channel ZIP
 
 ```sh
 pnpm build
 ```
 
-This finite official SDK build writes `dist/roku-app.zip` and a generated native
-project in `.roku/`. Those paths are disposable. Do not edit generated Scene,
-Main, anchor or native helper files. `build` writes a ZIP without installing
-it. Use `react-native-roku run` or `pnpm run device` to sideload and launch
-the channel. Retain the font dependency's redistribution license.
+This command builds `dist/roku-app.zip` without installing it. The SDK
+project in `.roku/` is generated. Edit the source and `roku.config.json`
+to keep changes. Retain the font dependency's redistribution license.
+
+**Save a copy of any ZIP you need for rollback before rebuilding.**
+The packaging step removes the previous ZIP for that profile before
+writing a new one. An earlier failure can leave an old ZIP in place.
+Check the build exit status before installing a file from `dist/`.
 
 Finite builds default to the `production` React profile (`__DEV__` false and
 `NODE_ENV` production). The development preview defaults to `development`.
@@ -653,15 +684,19 @@ The benchmarked device is a Roku Ultra 4850X running Roku OS 16.0.4 build 853
 with Roku SDK 2.19.1. Use a Roku with RSG 2.0 developer support on the same
 local network as your computer. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 
+**Sideloading replaces the previous development channel.** Save the
+ZIP you need to restore it before continuing.
+
 1. Enable the Development Application Installer on the device and choose a
    password for the `rokudev` account. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 2. Find the Roku's address under Settings > Network > About. Build, sideload,
    launch and confirm the app in one command. The address comes from
    `--device`, then `ROKU_HOST`, then `device.host` in
-   `roku.config.json`. Without any of them, `run` in a terminal looks for
-   Rokus on the network and uses the one in developer mode;
-   `react-native-roku devices` lists them, with their addresses, models and
-   whether developer mode is on. The password comes only from the environment.
+   `roku.config.json`. Use an IPv4 address or hostname without a URL
+   scheme or port. Interactive discovery selects a device only if exactly
+   one Roku in developer mode is found. Use `react-native-roku devices`
+   to list them. Supply the address explicitly in scripts. The password
+   comes only from the environment.
    Use a secret manager or a hidden prompt to keep it out of shell history.
    For example, in Bash, substitute your device address and run
 
@@ -674,25 +709,32 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    )
    ```
 
-   `pnpm run device` runs `react-native-roku run`. It builds the production ZIP,
-   uploads it through the developer installer (which launches the channel),
-   checks the installer page for the ZIP's MD5 when the installer's reply is
-   lost, and waits until the app is the active app and has drawn its first
-   screen. When the device console (port 8085) is free, it also waits for the
-   React host to report ready and fails with the host's error line when it
-   does not start; the console accepts one connection, so close other console
-   sessions first. A Roku has one sideload slot, so this replaces the channel you
-   sideloaded before. Use `--profile=development` for development React,
-   `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
-   device first (a Roku stops starting apps after Perfetto tracing that
-   nothing reads, until it restarts) and
-   `--logs` to keep printing the device console until Ctrl+C. With `--watch`,
-   `run` builds, sideloads and launches again after each saved change to the
-   app's files (about 15 seconds from save to screen on a Roku Ultra) until Ctrl+C, reporting a
-   failed build and waiting for the next change. If the app is
-   foreground but never draws, the command says so and exits non-zero without
-   retrying; restart the device with `--reboot` or Settings > System > Power >
-   System restart.
+   `pnpm run device` runs `react-native-roku run`. It builds the production
+   ZIP and uploads it through the developer installer. An identical ZIP
+   can restart the installed app. If the installer reply
+   is lost, the command checks the installer page for the uploaded ZIP.
+
+   Choose options according to what you want to test.
+
+   - **An existing ZIP.** Use `--no-build` for `dist/roku-app.zip` or
+     `--profile=development --no-build` for `dist/roku-app-development.zip`.
+     The command uses the selected file without checking for newer edits.
+   - **Console output.** Use `--logs` to follow port 8085 until Ctrl+C.
+     Close other console sessions first. Only one connection is available.
+   - **Repeated edits.** Use `--watch` to build, sideload and launch again
+     after a source change. A failed build waits for the next edit.
+     `--watch` cannot be combined with `--logs` or `--no-build`.
+
+   A running result means the development channel with the expected title
+   is active and its UI tree contains a recognized node, possibly just a
+   `Scene`. If the channel stays in the foreground without one, the command
+   fails. Use `--reboot` to restart the Roku before trying again.
+
+   For JSON output, set `ROKU_JSON=1` and supply the device address.
+   `hostReady: true` means the console reported `RNR_HOST_READY`.
+   `false` means the wait timed out and `null` means the console was
+   unavailable. Both can accompany a running result. An observed host
+   or render error during that wait fails the command.
 
 3. After launch, check your app's first screen and remote controls. In the
    catalog, press Right to skip the disabled second card. Open a route and
@@ -724,21 +766,43 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 
 ## Errors on the device
 
-When rendering fails with an uncaught error, or a native commit fails (for
-example an unsupported style), the app shows an error screen instead of a blank
-one, as React Native does. A development build shows the message; a production
-build shows only the error code (for example `C03_ROUNDED_SURFACE`). Select
-on Reload renders the app again; Back closes it. The device console (port 8085)
-and `react-native-roku run` report the full error either way. Custom hosts that
-mount with `mountApplication` can pass `errorScreen: false` to keep the old
-behavior, where a render error during startup throws.
+After an uncaught render or native commit error, the default host shows
+**Render error** with the message in development. In production it shows
+**Something went wrong** and adds a code if it finds one in the message.
+For example, passing a nonzero numeric style ID to `StyleSheet.flatten`
+during render throws `C05_STYLE`. If uncaught, this appears in production
+as `Error C05_STYLE`. Pass a style object or array instead.
+Press Select on **Reload** to render the app again or Back to close it.
+Reload uses the same app content. A bad style will fail again until you
+fix it and rebuild.
+
+Check the device console on port 8085 for `ROKU_RENDER_ERROR` or
+`ROKU_HOST_ERROR`. Run `pnpm run device --profile=development --logs`
+to follow the console while you reproduce the problem. When connected
+to the console, the launch check can report an error before
+`RNR_HOST_READY`. A successful launch check can still be followed by
+a render failure after a remote key press.
+
+If you never see Reload, check whether startup failed before the host
+had content to render. Failures in setup or content creation can escape
+the error screen. Custom hosts using `mountApplication` can also set
+`errorScreen: false` to let startup render errors throw.
 
 ## Launch beacon
 
-Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
-host signals it once your first React commit is on screen. If your first
-screen is a placeholder (a splash or a loading view while data arrives), hold
-it with `expo-splash-screen` and the companion installed together.
+The SDK host normally signals `AppLaunchComplete` once, after the first
+native commit. Decide whether that first screen is ready for the viewer.
+
+- **Home is ready.** Let the host signal automatically.
+- **A placeholder is loading.** Hold the beacon before the first commit.
+  Release it when the first usable screen is ready, including a recovery
+  screen if loading fails.
+- **The viewer must choose a profile or sign in.** Mark the interactive
+  step with [launchDialogRef](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/launchDialogRef.md).
+  This lets the host report time spent in the dialog separately.
+
+For an Expo app using a compatible `expo-splash-screen` adapter, request
+the hold in the entry and release it from the ready screen.
 
 ```tsx
 import * as SplashScreen from "expo-splash-screen";
@@ -748,16 +812,21 @@ SplashScreen.preventAutoHideAsync();
 SplashScreen.hideAsync();
 ```
 
-`expo-splash-screen` and Expo Router's `SplashScreen` hold the beacon from
-`preventAutoHideAsync` until `hideAsync` or `hide`; nothing is drawn over the
-app. If the beacon is still held 15 s after the first screen, the console says
-so. A custom host can instead set `"launchCompleteBeacon": false` in
+The renderer's hold controls timing only. Render your own loading UI.
+Library authors can call `holdLaunchComplete()` and `releaseLaunchComplete()`
+from `react-native-roku/primitives`. The hold is a single flag shared
+across the app. One release clears it even if two libraries requested it.
+Use one owner. A hold after the signal returns `false`. If a hold remains
+15 seconds after the first commit, the console warns and the host keeps
+waiting. Check both the loading success and failure paths.
+
+A custom host can instead set `"launchCompleteBeacon": false` in
 `roku.config.json` and signal it itself
 (`getSignalBeacon().signal("AppLaunchComplete")` from
 `@roku-sdk/runtime/signal-beacon`).
 
-If viewers must choose a profile, sign in or accept an agreement before Home,
-set `launchDialogRef()` as the dialog view's ref:
+For a profile picker, attach the ref to a view that unmounts when the
+viewer makes a choice.
 
 ```tsx
 import { View } from "react-native";
@@ -881,24 +950,36 @@ archive=/absolute/path/to/react-native-roku-VERSION.tgz
 npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
 
-`add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
-`index.tsx` or `src/index.*`) and uses its registration key, or `app.json`'s
-`name`, as the Roku app name; `app.json`'s `displayName` becomes the channel
-title. An Expo `registerRootComponent(App)` entry, or an app with only an `App`
-component, is built in component mode. Pass `--entry=<file>` or
-`--name=<AppName>` to choose. It then:
+`add` checks `index.js`, `index.tsx`, `index.ts` and `index.jsx` at the
+root, then `src/index.js`, `src/index.tsx` and `src/index.ts`. Pass
+`--entry=src/index.jsx` for a JSX entry under `src`. Check the entry
+printed by the command before installing.
 
-- writes `roku.config.json`,
-- adds missing `react-native-roku`, `esbuild` and `@types/react` dependencies, with `roku:dev`,
-  `roku:build`, `roku:run` and `roku:doctor` scripts. The Roku SDK packages and
-  the Inter font come from `react-native-roku`,
-- adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
-- in a pnpm project, allows the install scripts of the Roku tooling and
-  esbuild in `pnpm-workspace.yaml` (pnpm 11 stops an install that runs
-  unapproved scripts) and sets `nodeLinker: hoisted` unless the project
-  already chose a linker. The SDK build resolves its own dependencies from the
-  app root, so it needs a hoisted `node_modules`, as React Native recommends
-  for pnpm; `doctor` says so when they are missing.
+- For `AppRegistry.registerComponent` it reads a quoted key directly.
+  For a variable it looks at `name` in `app.json`. It does not evaluate
+  the entry. If it cannot read the key, pass `--name=HelloRoku` with
+  your actual key. A name that conflicts with a detected key is rejected.
+  Use `displayName` in `app.json` for a separate channel title.
+- For `registerRootComponent(App)` with a resolvable relative import,
+  the Roku build renders the imported component directly. Code that
+  runs only in the Expo entry will be skipped. With no detected entry,
+  `add` looks for an `App` file at the root or in `src`. To select a
+  default export explicitly, pass its file, for example `--entry=src/App.tsx`.
+
+Review the changes that `add` makes to the project.
+
+- `roku.config.json` records the entry, app name, colors and starter fonts.
+- `package.json` gets missing `react-native-roku`, `esbuild` and `@types/react`
+  dependencies and `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
+  scripts. The Roku SDK packages and the Inter font come from `react-native-roku`.
+- `.gitignore` gets `.roku/` and `dist/roku-app*.zip`.
+- In a standalone pnpm app, check `pnpm-workspace.yaml` for the Roku
+  tooling and esbuild install scripts and `nodeLinker: hoisted`. An
+  explicit linker choice is preserved. In a parent pnpm workspace
+  the command prints guidance for the workspace owner.
+- In some standalone npm and pnpm apps the command also adds scoped
+  tooling overrides. Check the printed notes against the
+  [dependency guide](upgrading.md#existing-app-dependency-checks).
 
 It installs nothing, refuses to run twice and never replaces an existing
 dependency or script. It uses the project's `packageManager` field or lockfile
@@ -940,10 +1021,10 @@ Three things change on a TV:
   a name that is missing fails at runtime. For build warnings about literal
   font names, include `"@react-native-roku/adapters"` in `buildPlugins`.
   List it only once if you also use Expo Router.
-- **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
-  keeps Roku from recording the launch as complete until
-  `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see
-  [Launch beacon](#launch-beacon)).
+- **The splash adapter can hold the launch beacon.** If you call
+  `SplashScreen.preventAutoHideAsync()`, release the hold with
+  `SplashScreen.hideAsync()` when the screen is ready. Draw your
+  own loading view (see [Launch beacon](#launch-beacon)).
 - **There is no web browser.** `WebBrowser.openBrowserAsync` and
   `openAuthSessionAsync` reject; show an address or QR code for a phone, and
   sign in with a device code flow.
@@ -1076,7 +1157,7 @@ Check these differences when sharing code with other platforms.
 
 ## Register an existing React application
 
-An app can use a familiar registration entry instead of a default export:
+For an existing `src/App.tsx`, put the following in `src/index.ts`.
 
 ```tsx
 import { AppRegistry } from "react-native";
@@ -1084,10 +1165,28 @@ import App from "./App";
 AppRegistry.registerComponent("HelloRoku", () => App);
 ```
 
-Set `entry` to that file and `entryMode` to `registry`. Its registration key must
-match `name`. The host binds its environment before loading the entry, mounts
-the registered tree, and owns input/root disposal. This is a registration subset
-of AppRegistry; it does not implement every upstream AppRegistry operation.
+Keep your other `roku.config.json` settings and set these fields.
+
+```json
+{
+  "name": "HelloRoku",
+  "displayName": "Hello Roku",
+  "entry": "src/index.ts",
+  "entryMode": "registry"
+}
+```
+
+The host binds its environment, loads the entry and immediately looks up
+the component by `name`. Register it synchronously. In the default
+`component` mode the build registers the entry's default export for you.
+
+- **`R01_APP_REGISTRY` at startup.** Check spelling and case against
+  `name`, even when `displayName` looks correct. A JavaScript runnable
+  registered under that key cannot supply a component provider.
+- **`C01_APP_REGISTRY` when mounting.** Remove the manual
+  `AppRegistry.runApplication` call for a component. The host owns
+  mounting and disposal. `runApplication` can invoke a function registered
+  with `registerRunnable`. It cannot create a native component root.
 
 For an archive upgrade in an existing app, save the current dependency
 manifest and lockfile, then run `pnpm add "react-native-roku@file:/absolute/path/to/candidate.tgz"`.
@@ -1131,7 +1230,12 @@ selection.
 Unsupported private React Native imports and SDK imports in frontend code fail
 explicitly. Upstream React Native types alone do not prove implementation support.
 
-An existing Metro configuration can use:
+For the built-in Metro build, set `"bundler": "metro"` in
+`roku.config.json` and install the [reviewed tools](https://github.com/react-native-roku/react-native-roku/blob/HEAD/config/toolchain.json).
+The CLI wraps the resolver and Babel transformer for this build. Skip
+the manual wrappers below when using that path.
+
+If you run your own Metro pipeline, wrap your existing configuration.
 
 ```js
 const { withRoku } = require("react-native-roku/metro");
@@ -1195,9 +1299,11 @@ entry modes, fonts, production/development profiles and SDK ZIP paths use the
 same project builder. The SDK stage still compiles native mechanics separately.
 Metro/Babel config and package manifest edits trigger full preview reloads.
 
-Custom build systems call `buildRokuMetroModules` from `/build/frontend` with
-`root`, `entry`, `outfile`, optional `profile`, `configPath` or `configuration`,
-and the entry's named `exports` (default `mountApplication`). It prepares full
+Custom build systems call `buildRokuMetroModules` from `react-native-roku/build/frontend`
+with `root`, `entry`, `outfile`, optional `profile` and the entry's named
+`exports` (default `mountApplication`). To supply Metro settings, pass either
+`configPath` or a `configuration` object. Passing both throws before bundling.
+This builder applies the Roku wrappers too. It prepares full
 collation data before Metro scans files, using the same bounded static data
 extractor as esbuild. It then writes ESM modules with one Metro require cache,
 source maps and a default 2 MiB code limit per module. An oversized module or an

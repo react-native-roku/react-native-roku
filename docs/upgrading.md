@@ -41,13 +41,21 @@ Version 0.88.4 removes the library adapters bundled in 0.88.3. This is a
 Save your dependencies, configuration and lockfile together for rollback.
 
 Install the original libraries your app uses. Replace rc.0 scoped aliases and
-overrides except for the CSS Interop alias. To use the maintained companion,
-install both packages directly in the app. For unpublished builds use
-the two supplied tarballs in place of the registry specifiers below.
+overrides except for the CSS Interop alias. For the unpublished pair,
+use the supplied `react-native-roku@0.88.4-rc.2` and
+`@react-native-roku/adapters@0.88.0-rc.1` archives. In an npm app,
+install both directly from their local paths.
 
 ```sh
-npm install --save-exact react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
+renderer=/absolute/path/to/renderer.tgz
+adapters=/absolute/path/to/adapters.tgz
+npm install --save-exact "$renderer" "$adapters"
 ```
+
+Keep the files available for repeat installs. Check that both packages
+appear under `dependencies` and that the lockfile resolves the expected
+versions. For an isolated pnpm trial, see the
+[three-library starter](library-support.md#try-three-libraries-in-the-starter).
 
 For Reanimated, remove the scoped ports and install the original packages.
 Roku now resolves the library's own native style helper.

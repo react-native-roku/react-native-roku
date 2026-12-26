@@ -38,6 +38,9 @@ export default function App() {
       <Pressable
         nativeID="counter"
         hasTVPreferredFocus
+        accessibilityRole="button"
+        accessibilityLabel="Increase count"
+        accessibilityValue={{ now: count }}
         onPress={() => setCount((value) => value + 1)}
         style={({ focused }) => ({
           width: 600,

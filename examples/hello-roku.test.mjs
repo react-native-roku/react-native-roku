@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { editProfile, initialProfile } from "./hello-roku/src/profile.ts";
-import { isPlayPausePress, transport } from "./hello-roku/src/transport.ts";
+import { editProfile, initialProfile, profileNameOnSave } from "./hello-roku/src/profile.ts";
+import { isPlayPausePress, togglePause, transport } from "./hello-roku/src/transport.ts";
 
 test("a held Play/Pause toggles once and leaves Select and Back alone", () => {
   const down = { eventType: "playPause", eventKeyAction: 0, repeat: false };
@@ -15,6 +15,37 @@ test("a held Play/Pause toggles once and leaves Select and Back alone", () => {
     { ...down, eventType: "cancel" },
   ];
   assert.deepEqual(events.filter(isPlayPausePress), [down]);
+});
+
+test("a refused Play/Pause write offers Retry without waiting for a seek or onError", () => {
+  const event = { eventType: "playPause", eventKeyAction: 0, repeat: false };
+  for (const paused of [false, true]) {
+    const writes = [];
+    const refuse = (control) => {
+      writes.push(control);
+      throw new Error("decoder refused " + control);
+    };
+    const video = { pause: () => refuse("pause"), resume: () => refuse("resume") };
+    const snapshot = { state: paused ? "paused" : "playing", position: 12 };
+    const next = isPlayPausePress(event) ? togglePause(video, paused) : paused;
+    assert.deepEqual(writes, [paused ? "resume" : "pause"]);
+    assert.equal(next, undefined);
+    const failed = transport(snapshot, next ?? paused, next === undefined);
+    assert.equal(failed.action, "Retry");
+    assert.equal(failed.restart, true);
+    assert.equal(failed.rewindTo, undefined);
+  }
+});
+
+test("a successful toggle changes the request without manufacturing a player sample", () => {
+  const writes = [];
+  const video = { pause: () => writes.push("pause"), resume: () => writes.push("resume") };
+  const paused = togglePause(video, false);
+  assert.equal(paused, true);
+  assert.equal(transport({ state: "playing" }, paused, false).status, "playing");
+  assert.equal(togglePause(video, paused), false);
+  assert.deepEqual(writes, ["pause", "resume"]);
+  assert.equal(togglePause(null, false), undefined);
 });
 
 test("the clock and rewind wait for a sample, including after a restart", () => {
@@ -47,6 +78,27 @@ test("a failed command and an observed error have distinct retry messages", () =
     assert.equal(result.action, "Retry");
     assert.equal(result.restart, true);
     assert.equal(result.rewindTo, undefined);
+  }
+});
+
+test("a late playback category updates the recovery advice without exposing diagnostics", () => {
+  const initial = transport({ state: "error" }, false, false);
+  assert.match(initial.status, /Retry or choose another episode/);
+  for (const [category, advice] of [
+    ["http", /server address and clip path/],
+    ["mediaerror", /clip format/],
+    ["drm", /unprotected test clip/],
+    ["mediaplayer", /Retry or choose another episode/],
+  ]) {
+    const error = { category, internalCode: 503, dbgmsg: "diagnostic text" };
+    const late = transport({ state: "error", error }, false, false);
+    assert.match(late.status, advice);
+    assert.doesNotMatch(late.status, /503|diagnostic text/);
+    assert.equal(late.action, "Retry");
+    assert.equal(late.restart, true);
+    assert.equal(late.rewindTo, undefined);
+    const playing = transport({ state: "playing", position: 12, error }, false, false);
+    assert.equal(playing.restart, false);
   }
 });
 
@@ -83,4 +135,22 @@ test("only Save commits an edit and closing the form retires the draft", () => {
   assert.equal(again.draft.text, "Lake");
   const blank = editProfile(again, { type: "submit", text: "   " });
   assert.deepEqual(editProfile(blank, { type: "save" }), initialProfile);
+});
+
+test("the Save action names the submitted profile even after another keyboard edit", () => {
+  const opened = editProfile({ saved: "River" }, { type: "open" });
+  for (const [text, expected] of [
+    ["  Lake  ", "Lake"],
+    ["   ", "Guest"],
+    ["", "Guest"],
+  ]) {
+    const submitted = editProfile(opened, { type: "submit", text });
+    const typing = editProfile(submitted, { type: "change", text: "Ridge" });
+    const closed = editProfile(typing, { type: "blur" });
+    for (const state of [submitted, typing, closed]) {
+      assert.equal(profileNameOnSave(state), expected);
+      assert.equal(editProfile(state, { type: "save" }).saved, expected);
+    }
+    assert.equal(profileNameOnSave(editProfile(closed, { type: "cancel" })), "River");
+  }
 });

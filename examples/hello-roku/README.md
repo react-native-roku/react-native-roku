@@ -28,9 +28,11 @@ before starting the preview or connecting a device.
 
 `pnpm dev` prints the Canvas preview URL, usually <http://127.0.0.1:9389>.
 Set `ROKU_DEV_PORT` or `dev.port` in `roku.config.json` to change the port.
-Saving a source or config file rebuilds the app and reloads the page.
-Expect local state to reset. A compile error shows an overlay and keeps
-the last good app on screen until you fix it.
+Restart the preview after changing the port. Save a file under `src/` to
+rebuild. The default esbuild preview reloads the page and resets local
+state. A development Metro preview can keep state across component edits.
+If you see an error overlay over an old screen, open `/__roku/status`
+on the preview URL and check the latest build's `state` and `error`.
 
 ### Build a ZIP
 
@@ -88,12 +90,26 @@ bundled image and 72 routes in a four-column virtualized list.
 4. Press Back again. Check that the grid restored both the selected card
    and the scroll offset. The example saves them together when a card opens.
 
+## Check the screen reader
+
+With the device screen reader on, compare cards 3 and 10. They have
+the same long title. Each card's accessibility label starts with its
+position so you can tell them apart even when the title wraps. After
+returning from a detail screen, compare the spoken position with the
+counter above the grid.
+
+Switch `entry` to `src/App.tsx` and rebuild. The counter button has a
+fixed label, **Increase count**, and a numeric accessibility value.
+Press Select twice. Check that the displayed count reaches 2 and that
+the spoken value follows it. Verify speech on a Roku.
+
 ## Try a form or the video player
 
 - In `src/Settings.tsx` choose Edit profile, then Select on the name
   field. Cancel the keyboard to discard live edits. Submit a name to
-  update the draft, then Save to keep it for this session. Back from
-  the form discards the draft.
+  update the draft, then check the name on the Save button. Blank
+  names offer **Save as Guest**. Saving lasts for this session. Back
+  from the form discards the draft.
 - In `src/Stream.tsx` the episode list works offline. Set `origin` to a
   reachable [test server](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#play-a-local-clip)
   and rebuild to try playback. The clock and rewind button wait for a

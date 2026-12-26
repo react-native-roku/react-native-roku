@@ -10,6 +10,10 @@ type Action =
 
 export const initialProfile: Profile = { saved: "Guest" };
 
+export function profileNameOnSave({ saved, draft }: Profile): string {
+  return draft ? draft.submitted.trim() || initialProfile.saved : saved;
+}
+
 export function editProfile(state: Profile, action: Action): Profile {
   const { saved, draft } = state;
   if (action.type === "open") return { saved, draft: { submitted: saved, text: saved } };
@@ -26,6 +30,6 @@ export function editProfile(state: Profile, action: Action): Profile {
     case "cancel":
       return { saved };
     case "save":
-      return { saved: draft.submitted.trim() || initialProfile.saved };
+      return { saved: profileNameOnSave(state) };
   }
 }

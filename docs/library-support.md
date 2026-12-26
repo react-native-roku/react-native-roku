@@ -50,20 +50,34 @@ if you never render the list. For video, see the
 
 ## Try three libraries in the starter
 
-The [starter](getting-started.md#test-a-specific-archive) already includes
-the renderer. It disables automatic peer installation. For Screens,
-Gesture Handler and Expo Image, install their peers too.
+Start in the [app created from the renderer archive](getting-started.md#test-a-specific-archive).
+Use the matching companion archive for the `0.88.4-rc.2` renderer and
+`0.88.0-rc.1` companion trial. Keep both files available for reinstalls.
+The starter disables automatic peer installation, so include the peers
+for Screens, Gesture Handler and Expo Image.
 
 ```sh
-pnpm add -E @react-native-roku/adapters@0.88.0-rc.1 \
+adapters=/absolute/path/to/adapters.tgz
+pnpm add -E "@react-native-roku/adapters@file:$adapters" \
   react-native@0.88.1 react-native-screens@4.30.1 react-native-gesture-handler@3.1.0 \
   expo@58.1.1 expo-modules-core@58.2.1 expo-image@58.0.19
 ```
 
-For an archive trial, replace the companion package specifier above with
-`@react-native-roku/adapters@file:/absolute/path/to/adapters.tgz`.
-In `tsconfig.react.json`, change `extends` to
-`"@react-native-roku/adapters/tsconfig.json"`. Keep `include` unchanged.
+Check `package.json` for both packages under `dependencies`. If the
+renderer is still on 0.88.3, keep that app separate and create a new
+trial from the candidate archive. Check the lockfile for duplicate
+renderer versions before testing.
+
+For the starter, use the following `tsconfig.react.json`. In an existing
+app, apply this change to the Roku TypeScript project only.
+
+```json
+{
+  "extends": "@react-native-roku/adapters/tsconfig.json",
+  "include": ["src"]
+}
+```
+
 Set the new screen as `entry` in `roku.config.json`.
 These three operations need no build plugin. Try a `GestureHandlerRootView`
 containing a `ScreenStack` and render the starter’s `catalog-cover.png`
@@ -176,6 +190,32 @@ If you explicitly write `"binding": 1`, require at least
 and generated peers. Packages omitting the key keep the floors of the names
 and fields they use.
 
+### Choosing a renderer peer
+
+For example, a binding imports `SceneGraphVideo` and its ref type from
+`react-native-roku/primitives`. Both names date to `0.88.4-rc.1`. If the
+binding sets `source.subtitleTracks`, it needs `0.88.4-rc.2`, even if a
+helper builds the source object. For a package targeting the rest of the
+0.88 line, add these keys alongside the binding declaration in `package.json`.
+
+```json
+{
+  "peerDependencies": { "react-native-roku": ">=0.88.4-rc.2 <0.89.0-0" },
+  "peerDependenciesMeta": { "react-native-roku": { "optional": true } }
+}
+```
+
+If the build says “Raise the lower bound”, check every alternative separated
+by `||`. Marking the peer optional still leaves the range check in place.
+Look in the named file for type imports and re-exports too. A namespace
+import, `export *` or `require` with a literal module name can count every
+export in that entry. Use named imports to show which names you need.
+
+If the build only warns about the installed renderer version, compare it
+with the declared range. Test against a matching version before relying on
+the binding. Omitting the renderer peer skips the version checks on imports
+and fields, so a clean build alone cannot tell you which versions work.
+
 ## Binding imports
 
 The [binding API report](../build/bindingAPI.json) lists names, type signatures
@@ -220,8 +260,62 @@ library needs a new native capability, it must wait for a renderer release.
 
 ## Testing in Node
 
-The [Node test helper](add-roku-support.md) at `react-native-roku/testing/binding`
-runs in the library's test process. Keep it out of channel code.
+Use `loadBinding` only with trusted source. It bundles and executes code
+in the test process. Keep it out of channel code. Install the renderer
+and `esbuild@0.28.1` as development dependencies. For an unpublished
+renderer, use its [local archive](getting-started.md#test-a-specific-archive).
+
+For [the caption example](porting-a-library.md#save-a-caption-preference),
+use option A and save this as `library/roku.test.mjs`. Run
+`node --test roku.test.mjs` from `library/`. The test supplies only the
+storage methods the factory calls. It checks that removing a preference
+and failing to save one give the caller different results.
+
+```js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadBinding } from "react-native-roku/testing/binding";
+
+test("caption preference reports failed writes", async () => {
+  const { modules } = loadBinding();
+  const values = new Map();
+  let writable = true;
+  const captions = modules.RNCaptionPreference({
+    storage(section) {
+      assert.equal(section, "rn-caption-preference");
+      return {
+        async read(key) {
+          return values.get(key) ?? null;
+        },
+        async write(key, value) {
+          if (!writable) throw new Error("write refused");
+          if (value === null) values.delete(key);
+          else values.set(key, value);
+        },
+      };
+    },
+  });
+  assert.equal(await captions.read(), null);
+  await captions.write("fr");
+  assert.equal(values.get("language"), "fr");
+  assert.equal(await captions.read(), "fr");
+  await captions.write(null);
+  assert.equal(await captions.read(), null);
+  writable = false;
+  await assert.rejects(captions.write("es"), /write refused/);
+});
+```
+
+`loadBinding()` starts in the working directory. Pass a package directory
+to test another checkout. It returns that package’s selected factories in
+`modules` and `components`, plus discovery `warnings`. See the
+[view factory test](add-roku-support.md#run-the-behavior-in-node) for a
+component example. If you see `No native factories declared`, check the
+package path and declaration. A dependency’s factories, an entry file
+alone and a module mapped to `null` supply no factories for this check.
+
+Run the public import in a consumer too. To check persistence, save a
+language, exit the channel and read it back after a fresh launch on the TV.
 
 ## Choosing a factory
 
@@ -236,17 +330,30 @@ To override that choice, name the provider in `roku.config.json`.
 }
 ```
 
-Views use a separate `nativeComponents` map. The build prints the selected
-provider. A missing choice, two libraries or two companions claiming the
-same name stop the build. A module declared as `null` signals absence and
-always gives way to a real factory.
+Views use a separate `nativeComponents` map. When a library and a companion
+both supply a factory, the build reports the winner and the reason. The
+override above changes only the named module. Both packages can still
+contribute setup code.
+
+- **`does not supply this name`** — Check that the selected package supplies
+  the exact native name in the right map. Remove the override when you drop
+  the companion. A module mapped to `null` declares absence and cannot win
+  over a real factory.
+- **`declared by both`** — Two libraries or two companions claim the same
+  name in one map. Keep one provider of that kind. The build rejects this
+  conflict before applying `nativeProviders`.
+- **`Multiple installed copies`** — Check the paths in the error. Resolve
+  the duplicate installations of the package declaring the binding before
+  choosing a factory.
 
 ## One companion for several libraries
 
 Put `binding` beside `libraries` under `react-native-roku`. Key each section
 by the target package name. Use an optional tilde peer per tested minor,
-such as `~2.2.0`. Missing targets contribute nothing. An installed version
-outside the tested range gets one warning. For a single target, `for`
+such as `~2.2.0`. The build looks for the target from the companion’s
+directory first, then from the app. Missing targets contribute nothing.
+If all are missing, the build warns that it skipped the companion. An installed
+version outside a readable peer range gets a warning. For a single target, `for`
 with the section fields beside it is equivalent.
 
 - `nativeModules` and `nativeComponents` map names to factories.
@@ -262,27 +369,78 @@ with the section fields beside it is equivalent.
 
 ## Review library access
 
-Packages in the app's `dependencies` need no further approval. For other providers' setup,
-manifest access or cross-package changes, review the provider and add its
-name or range to `roku.config.json`, for example
-`"trustedLibraries": ["@scope/provider@~1.2.0"]`. Check the provider and
-affected targets in the build output. Build plugins execute on the build
-machine and always require explicit selection in `buildPlugins` by the
-provider's own package name.
+Discovery follows installed dependencies, optional dependencies and peers.
+A package listed only in `devDependencies` has no discovery path through
+that list. Only the app’s `dependencies` count as direct for access checks.
+
+If you see `Unapproved Roku library access`, read the provider, target and
+requested changes in the error. A provider outside that direct list needs
+approval for setup, app manifest access or changes to another package’s
+entry, subpaths, files or `nativeFiles` order. Review the installed code.
+If approved, add the **provider** name or version range to `roku.config.json`,
+for example `"trustedLibraries": ["@scope/provider@~1.2.0"]`. The range
+applies to the provider even when its target has a different version.
+
+Build plugins run on the build machine. Select each by its own package
+name in `buildPlugins`. Adding a trusted library does not enable its plugin.
+A plugin build refuses to start with `ROKU_DEV_PASSWORD` in the environment,
+even if empty. Unset it for a standalone build. The
+[device command](getting-started.md#sideload-and-debug-on-a-roku) removes
+it from the environment it passes to the build.
 
 ## Library health
 
-Use the generated operation table as the source of support claims. From
-the renderer checkout run `pnpm library:health --packages=/path/to/unpacked-provider`.
-It reads `roku-support.json`. **tv** means the operation ran on the listed
-Roku model and OS. **host** means recording host only. **unsupported** means
-the operation rejects with the documented error. Never simulate success.
+Check the operation your screen needs. A package can report host coverage
+for reading a value while leaving writes untested. From a renderer
+checkout, point the report at the unpacked provider directory containing
+`package.json` and `roku-support.json`.
+
+```sh
+pnpm library:health --packages=/path/to/unpacked-provider
+pnpm library:health --packages=/path/to/unpacked-provider --json
+```
+
+The [reporter](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/library-health.mjs)
+reads metadata without running provider code. It does not repeat tests.
+Use the table to compare operations. The JSON also identifies the
+provider and its version. A companion's `range` comes from its peer
+declaration. Check `tested` for the exact library version when supplied.
+
+- **tv** records a device result. Each listed device needs a model
+  and OS. Check that the tested operation and device match your use.
+- **host** records a host result. Verify behavior on a Roku separately.
+- **unsupported** requires a `reason` describing the error. Make the
+  unavailable action clear to the viewer.
+
+For example, this `roku-support.json` illustrates two independent
+operations for a fictional provider declaring `example-library`.
+
+```json
+{
+  "example-library": {
+    "read": { "status": "host" },
+    "pick": { "status": "unsupported", "reason": "ERR_UNAVAILABLE" }
+  }
+}
+```
+
+If the table has only headings or the JSON is `[]`, check the directory
+and whether the package shipped its support file. The reporter checks
+that directory or its immediate children. A missing path or an omitted
+operation supplies no evidence. An undeclared library or an empty
+operation map fails validation.
+
+### Reading the implementation class
+
 A **binding** provides the native name the library uses. A **platform file**
 fills a choice the library already makes by platform. A **replacement**
 takes over shared code in an entry, subpath or file. When a library has both
 kinds of files, count them separately and flag the library as a replacement.
-A provider may include `roku-inventory.json` keyed by library, with `class`,
-`lines`, `platformFiles`, `platformLines`, `replacementFiles`,
-`replacementLines`, `tested` (exact version) and `privateImports` (paths). The cost column records measured differences against the named comparison.
+A provider may include `roku-inventory.json` keyed by library. If present,
+each reported library needs a matching `class`, a positive integer
+`lines`, `tested` and a `privateImports` array of paths. Use an empty
+array for no private imports. Each `platformFiles` key must match a
+declared file and its path must have a Roku suffix such as `.roku.ts`.
+The cost column records measured differences against the named comparison.
 A dash means there is no measurement. Keep a functioning library entry
 even when it costs more memory or launch time.

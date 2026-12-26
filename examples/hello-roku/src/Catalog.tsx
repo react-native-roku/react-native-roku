@@ -93,6 +93,7 @@ function Grid({
             disabled={item.disabled}
             hasTVPreferredFocus={restoreFocus && item.id === initial.card.id}
             accessibilityRole="button"
+            accessibilityLabel={`${item.index + 1} of ${catalog.length}, ${item.title}`}
             accessibilityState={{ disabled: item.disabled }}
             onFocus={() => {
               // The initial target can remount while the user navigates the virtual window.

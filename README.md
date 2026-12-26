@@ -28,9 +28,10 @@ Screens, Gesture Handler, Expo Image and Expo File System run their own
 JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc2)
 and the measured memory costs before switching.
 
-**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2, replace scoped
-ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.1`
-to the app's dependencies. Keep the scoped CSS Interop alias.
+**Upgrading from 0.88.4-rc.0?** For an unpublished trial,
+[install both archives](docs/upgrading.md#migrating-to-the-platform-only-candidate)
+for `react-native-roku@0.88.4-rc.2` and `@react-native-roku/adapters@0.88.0-rc.1`.
+Replace scoped ports with the original packages. Keep the scoped CSS Interop alias.
 For animation, install `react-native-reanimated@4.7.1` and
 `react-native-worklets@0.13.0`. Roku selects the native style helper
 from Reanimated. Neither library needs React Native Web or a companion

@@ -439,6 +439,10 @@ These small `react-native` APIs exist so ordinary app code runs unmodified. They
 are host contracts for the JavaScript surface, not claims about a phone or Apple
 TV behavior that Roku does not have.
 
+- [StyleSheet](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/StyleSheet.md)
+  merges style arrays from left to right. A nonzero numeric style ID
+  throws `C05_STYLE`. A custom preprocessor uses the same code for a
+  development warning and leaves the built-in converters in place by default.
 - `StatusBar` renders nothing. `setHidden`, `setBarStyle`, `setBackgroundColor`,
   `setTranslucent`, `setNetworkActivityIndicatorVisible` and the stack-entry
   calls are accepted and do nothing; `currentHeight` is `undefined`.
@@ -447,9 +451,10 @@ TV behavior that Roku does not have.
 - `LogBox` (`ignoreLogs`, `ignoreAllLogs`, `install`, `uninstall`),
   `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
   reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
-- `useColorScheme()` follows `Appearance`, so it returns what the host published
-  (possibly `null`) and updates on change. `Appearance.setColorScheme("auto")`
-  clears the override and resumes following the host.
+- `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md).
+  An app override takes priority over the host scheme. With neither,
+  the hook returns the configured `colorDefaults` value or `null`.
+  `Appearance.setColorScheme("auto")` clears the override.
 - `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
@@ -505,9 +510,10 @@ on a Roku. Three kinds:
   callbacks report the scroller's numeric `tag` and `target` with `eventKeyAction: -1`.
   It has run in host
   tests only.
-- **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
-  next layout applies on the next commit and the end callback of
-  `configureNext` and the presets runs asynchronously. `RefreshControl` draws
+- **Accepted and ignored (`no-op`).**
+  [LayoutAnimation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/LayoutAnimation.md)
+  applies the next layout on commit. The end callback runs asynchronously
+  without waiting for the requested duration. `RefreshControl` draws
   nothing and never refreshes, and the `refreshControl`, `refreshing` and `onRefresh`
   props of `ScrollView`, `FlatList` and `SectionList` are accepted and ignored.
   `experimental_LayoutConformance` renders its children. `DevMenu`, `DevSettings` and
@@ -1601,8 +1607,9 @@ anchor a row below the viewport or below that minimum index.
 
 `numColumns` groups equal-height items into vertical rows, with
 `columnWrapperStyle` composed after the default row direction. Incomplete final
-rows retain only their actual items; this is not masonry. The mapping follows
-the pinned React Native 0.86.2-0 `FlatList.js`: `renderItem` and `keyExtractor`
+rows retain only their actual items. The
+[FlatList guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md)
+walks through a four-column restore. `renderItem` and `keyExtractor`
 receive original item indices, while `getItemLayout` receives the original data
 and a **row index**. `initialScrollIndex`, `scrollToIndex`, failed-index reports,
 initial/batch limits and separators likewise address rows. Declared offsets must
@@ -2217,6 +2224,12 @@ keyboard dialog while the app re-rendered behind it kept the dialog focused.
 
 ## System state
 
+Use [AppState](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AppState.md)
+to respond to channel lifecycle changes and memory warnings. A `change`
+event alone does not imply a `focus` or `blur` event. Those depend on
+`appFocused` observations. To track a card in a row, use `onFocus` and
+`onBlur` on the card.
+
 `react-native-roku/system` exports `NativeSystemState`, the store behind
 `AppState`, `Appearance` and `AccessibilityInfo`. A host publishes the facts it
 observed (`appState`, `colorScheme`, `reduceMotion`, `screenReader`,
@@ -2314,8 +2327,12 @@ same native request; they do not simulate a separate OS reader
 cursor or certify accessibility traversal. Unknown/retired tags cannot select a
 replacement node. Retired refs cannot measure, focus or mutate a later mount
 with the same authored ID, including through a delayed font/native commit.
-Only the `focus` accessibility event is implemented; other event types fail
-explicitly. Committed accessibility hiding and ordinary native focus admission
+Only the `focus` accessibility event is implemented. By default,
+`AccessibilityInfo.sendAccessibilityEvent` ignores other event types
+and warns in development (`C25_ACCESSIBILITY_EVENT`). See the
+[focus shortcut](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/findNodeHandle.md)
+and [motion preference example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AccessibilityInfo.md).
+Committed accessibility hiding and ordinary native focus admission
 still apply. A TextInput ref resolves its current backing host for tag lookup
 and accessibility requests, without invoking editing `focus()` or opening its
 keyboard. Its non-focusable display label does not become a separately movable
