@@ -1,12 +1,47 @@
+import { DirectFonts } from "../direct/fonts";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
+import type { ParagraphLayoutCache } from "../layout/paragraphCache";
+import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 import Yoga, { yogaMemory, type YogaNode } from "../layout/yoga";
-import type { SceneFieldListener, SceneNodeRef } from "../scene/sceneGraph.types";
+import type { SceneFieldListener, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const textPrefix = "fixture:/draw/";
+
+// A stable bitmap count says nothing about cached line breaks. Observe each
+// font cache once without retaining the metrics or the measured strings.
+export function watchParagraphs() {
+  const metrics = DirectFonts.prototype.metrics;
+  const seen = new WeakSet<ParagraphLayoutCache>();
+  const refs = new Set<WeakRef<ParagraphLayoutCache>>();
+  DirectFonts.prototype.metrics = function (this: DirectFonts, style) {
+    const result: PreparedTextMetrics = metrics.call(this, style);
+    const cache = result.paragraphs;
+    if (cache && !seen.has(cache)) {
+      if (typeof WeakRef === "undefined") throw Error("Counting paragraph caches needs WeakRef");
+      seen.add(cache);
+      refs.add(new WeakRef(cache));
+    }
+    return result;
+  };
+  return {
+    counts() {
+      let paragraphLayouts = 0;
+      for (const ref of refs) {
+        const cache = ref.deref();
+        if (cache) paragraphLayouts += cache.size;
+        else refs.delete(ref);
+      }
+      return { paragraphCaches: refs.size, paragraphLayouts };
+    },
+    restore() {
+      DirectFonts.prototype.metrics = metrics;
+    },
+  };
+}
 
 // Layout-only views have no recording handle. Count their allocations even
 // when the JS wrapper can collect without a matching Yoga destroy.
@@ -41,6 +76,7 @@ export function watchYogaNodes() {
 
 export class LapSceneGraph extends RoutedSceneGraph {
   private readonly records = new Set<WeakRef<RecordedSceneNode>>();
+  readonly decoded = new WeakMap<SceneNodeRef, string>();
   created = 0;
   openSubscriptions = 0;
 
@@ -50,6 +86,14 @@ export class LapSceneGraph extends RoutedSceneGraph {
     this.records.add(new WeakRef(node));
     this.created++;
     return node;
+  }
+
+  override set(ref: SceneNodeRef, field: string, value: SceneValue) {
+    super.set(ref, field, value);
+    // A retry can clear and reissue the same cached address between samples.
+    if (field !== "maskUri" && field !== "rnrBitmap" && field !== "uri") return;
+    const uri = field === "maskUri" ? value : recordedBitmapUri(this.nodes.get(ref.id));
+    if (uri !== this.decoded.get(ref)) this.decoded.delete(ref);
   }
 
   // A field or router can still hold a handle after removal from the scene
@@ -82,7 +126,6 @@ export class LapSceneGraph extends RoutedSceneGraph {
 /** Keep the actual cache and queue. Only the file transport is simulated. */
 export function lapRasters() {
   const dimensions = new Map<string, { width: number; height: number }>();
-  const decoded = new WeakMap<RecordedSceneNode, string>();
   // A steady cache size can hide repeated eviction and redrawing. Count
   // issued commands without retaining their source bytes or text runs.
   const totals = { textDraws: 0, pngWrites: 0, pngBytes: 0, deletes: 0 };
@@ -145,7 +188,8 @@ export function lapRasters() {
   const diagnostics = () => ({ ...cache.diagnostics(), liveLeases, files: dimensions.size });
   const traffic = () => ({ ...totals });
 
-  function reportDecodes(scene: RecordingSceneGraph) {
+  function reportDecodes(scene: LapSceneGraph) {
+    const { decoded } = scene;
     for (const node of scene.nodes.values()) {
       const text = recordedBitmapUri(node);
       if (text?.startsWith(textPrefix) && decoded.get(node) !== text) {

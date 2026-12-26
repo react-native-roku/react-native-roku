@@ -513,6 +513,27 @@ it("serves a title after two visible masks and preserves order within each kind"
   }
 });
 
+it("promotes the remaining mask owner as a shelf retires during a run of titles", async () => {
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue();
+  try {
+    const names = Array.from("abcdefghij");
+    const titles = names.map((name) => title(name));
+    const removed = Array.from({ length: 39 }, () => {
+      const request = mask("shared", () => (issued.length < 5 ? "covered" : "obsolete"));
+      return expect(request).rejects.toThrow("C04_RASTER_OBSOLETE");
+    });
+    // Visibility can change between completions without another acquisition.
+    const survivor = mask("shared", () => (issued.length < 8 ? "covered" : "visible"));
+    const [leases] = await Promise.all([Promise.all([...titles, survivor]), Promise.all(removed)]);
+    expect(issued).toEqual([...names.slice(0, 8), "mask", ...names.slice(8)]);
+    expect(drawnMasks).toEqual(["shared"]);
+    for (const lease of leases) lease.release();
+    expect(cache.diagnostics()).toMatchObject({ entries: 11, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("rechecks shared and removed masks when the busy transport becomes free", async () => {
   let finish!: () => void;
   const busy = new Promise<void>((resolve) => {
@@ -546,6 +567,55 @@ it("rechecks shared and removed masks when the busy transport becomes free", asy
     cache.dispose();
   }
 });
+
+it.each(["other", "shared"])(
+  "retires replaced owners of one shared clip while the %s write stalls",
+  async (stalled) => {
+    let finish!: () => void;
+    const busy = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { cache, drawnMasks, mask } = bitmapQueue(busy);
+    const retired = vi.fn();
+    const covered = vi.fn(() => "covered" as const);
+    let current = 0;
+    const card = (index: number) =>
+      mask("shared", () => (index === current ? "visible" : "obsolete"));
+    try {
+      const first = mask(stalled);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const hidden = mask("shared", covered);
+      let latest = card(0);
+      while (current < 40) {
+        void latest.then((lease) => lease.release(), retired);
+        latest = card(++current);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      const beforeFinish = retired.mock.calls.length;
+      const checks = covered.mock.calls.length;
+      const issued = drawnMasks.slice();
+      finish();
+      const leases = await Promise.all([first, hidden, latest]);
+      for (const lease of leases) lease.release();
+      expect(leases[1].image).toBe(leases[2].image);
+      expect(beforeFinish).toBe(40);
+      expect(checks).toBe(40);
+      for (const [error] of retired.mock.calls)
+        expect(error).toMatchObject({ code: "C04_RASTER_OBSOLETE" });
+      expect(issued).toEqual([stalled]);
+      const expected = stalled === "shared" ? ["shared"] : ["other", "shared"];
+      expect(drawnMasks).toEqual(expected);
+      const entries = expected.length;
+      expect(cache.diagnostics()).toEqual({ entries, bytes: entries * 4, pending: 0, leased: 0 });
+      const hit = await mask("shared");
+      expect(hit.image).toBe(leases[2].image);
+      hit.release();
+    } finally {
+      finish();
+      cache.dispose();
+    }
+  },
+);
 
 it("makes room for a visible clip while another write blocks the queue", async () => {
   let finish!: () => void;

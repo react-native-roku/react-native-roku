@@ -130,7 +130,7 @@ interface Slot {
   readonly width: number;
   readonly height: number;
   readonly input: unknown;
-  readonly run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
+  run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
@@ -138,6 +138,7 @@ interface Slot {
   maskOffset?: SceneValue;
   held?: boolean;
   failed?: boolean;
+  uncertainField?: string;
 }
 
 function paintStyle(node: Element, style: LayoutStyle) {
@@ -145,9 +146,20 @@ function paintStyle(node: Element, style: LayoutStyle) {
   return style.fontFamily === family ? style : Object.assign({}, style, { fontFamily: family });
 }
 
+function invalidateBitmapAddress(node: Element, key: string) {
+  // A previous empty address could otherwise suppress another clear when
+  // a write mutates the native Poster and then throws.
+  delete node.applied[key];
+  (node.uncertainFields ??= new Set()).add(key);
+}
+
 function retire(node: Element) {
   const lease = node.bitmap?.lease;
   if (lease) node.scene.releaseAfterIssue(lease);
+  // Reveal clears the scene's uncertainty set at the end of its commit.
+  // Carry a failed address into the commit that actually replaces it.
+  const field = node.bitmap?.uncertainField;
+  if (field) invalidateBitmapAddress(node, field);
   node.bitmap = undefined;
 }
 
@@ -156,8 +168,21 @@ export function retireBitmap(node: Element) {
   const outer =
     node.bitmap.kind === "mask" && !node.maskActivated ? initialMaskOwner(node) : undefined;
   retire(node);
-  if (outer && outer !== node && pendingMask(outer)?.lease)
-    queueMicrotask(() => publishMaskFamily(outer));
+  if (!outer) return;
+  // The remaining leases can be waiting for this clip's first reply.
+  // Idle layout can retire either side of the pair behind a cover.
+  if (outer === node) {
+    if (node.props.layout?.composedMask) return;
+    const content = node.children[0];
+    if (content?.kind !== "element" || !content.relativeMasks?.size) return;
+  } else if (!outer.bitmap?.lease || outer.bitmap.field) return;
+  queueMicrotask(() => {
+    if (!outer.attached || (outer === node && (node.bitmap || node.props.layout?.composedMask)))
+      return;
+    const screen = outer.scene.coveredScreens && outer.scene.boundary(outer);
+    if (!screen) publishMaskFamily(outer);
+    else if (!node.bitmap) holdInitialMasks(outer, screen);
+  });
 }
 
 export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
@@ -204,6 +229,8 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     slot = node.bitmap = { kind, width, height, input, run };
   }
   const key = mask ? "maskUri" : "rnrBitmap";
+  if (mask && slot.held && !node.maskActivated && !node.scene.underCover(node))
+    resumeNestedMask(node, slot);
   if (mask && slot.run && !slot.field) {
     // Keep the native compositor's first frame and its bitmap in one batch.
     slot.maskSize = fields.maskSize;
@@ -258,6 +285,49 @@ function initialMaskOwner(node: Element, native = !node.parent) {
   return outer;
 }
 
+function resumeNestedMask(node: Element, slot: Slot) {
+  const content = node.children[0];
+  const nested = content?.kind === "element" && content.relativeMasks?.size;
+  if (!nested && initialMaskOwner(node) === node) return;
+  // A sibling may have replied before the cover and still be waiting for
+  // this lease. Finish the first batch together after reveal updates layout.
+  slot.held = false;
+  slot.field = undefined;
+  queueMicrotask(() => {
+    if (node.bitmap !== slot || !node.attached || !slot.lease || slot.field) return;
+    if (node.scene.holdReply(node)) {
+      slot.held = true;
+      slot.field = slot.lease.image.uri;
+      return;
+    }
+    publishMaskFamily(node);
+  });
+}
+
+// An idle layout pass can consume held fields before reveal. Include the
+// leases that were already waiting for this family when the cover arrived.
+function holdInitialMasks(node: Element, screen: Element) {
+  const outer = initialMaskOwner(node);
+  const content = outer.children[0];
+  const hold = (mask: Element) => {
+    const slot = mask.bitmap;
+    if (!mask.attached || mask.maskActivated || !slot?.lease || slot.held || slot.field) return;
+    if (mask.scene.boundary(mask) !== screen || !mask.scene.holdReply(mask)) return;
+    slot.held = true;
+    slot.field = slot.lease.image.uri;
+  };
+  // A final failure can unblock the other masks just like a ready lease.
+  if (
+    (outer === node || (outer.bitmap?.lease && !outer.bitmap.field)) &&
+    outer.scene.boundary(outer) === screen &&
+    content?.kind === "element" &&
+    content.relativeMasks
+  )
+    for (const child of content.relativeMasks) hold(child);
+  if (node !== outer) hold(node);
+  hold(outer);
+}
+
 function pendingMask(node: Element): Slot | undefined {
   const slot = node.bitmap;
   if (
@@ -307,7 +377,9 @@ function publishMaskFamily(node: Element) {
   node.scene.port.batch(() => {
     for (const mask of group) {
       const slot = pendingMask(mask);
-      if (slot?.lease) publishMask(mask, slot, slot.lease);
+      if (!slot?.lease) continue;
+      publishMask(mask, slot, slot.lease);
+      if (mask.bitmap !== slot) return;
     }
   });
   RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
@@ -319,23 +391,39 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
   const { image } = lease;
   const { port } = node.scene;
   const ref = node.ref!;
+  let field: string | undefined;
   try {
     node.props.layout?.onMaskBitmap?.(image.width, image.height);
-    if (maskSize !== undefined) port.set(ref, "maskSize", maskSize);
-    if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
-    port.set(ref, "maskUri", image.uri);
+    // A synchronous resize owns the next batch and retired this lease.
+    if (node.bitmap !== slot) return;
+    if (maskSize !== undefined) {
+      field = "maskSize";
+      port.set(ref, field, maskSize);
+      node.applied.maskSize = maskSize;
+    }
+    if (maskOffset !== undefined) {
+      field = "maskOffset";
+      port.set(ref, field, maskOffset);
+      node.applied.maskOffset = maskOffset;
+    }
+    field = "maskUri";
+    port.set(ref, field, image.uri);
   } catch (error) {
+    if (node.bitmap !== slot) return;
+    // A write can mutate the native mask before it throws. The fallback
+    // must clear even fields absent from the last successful snapshot.
+    if (field !== undefined) (node.uncertainFields ??= new Set()).add(field);
     slot.lease = undefined;
     slot.failed = true;
     node.scene.releaseLease(lease);
     warnRasterFallback("mask", error);
-    node.props.layout?.onRasterFailure?.();
+    if (node.bitmap === slot) node.props.layout?.onRasterFailure?.();
     return;
   }
   node.maskActivated = true;
-  if (maskSize !== undefined) node.applied.maskSize = maskSize;
-  if (maskOffset !== undefined) node.applied.maskOffset = maskOffset;
   slot.field = node.applied.maskUri = image.uri;
+  // The published mask can outlive the style that requested it.
+  slot.run = undefined;
 }
 
 function canPrimeCoveredMask(node: Element) {
@@ -414,6 +502,14 @@ export function startBitmap(node: Element, slot: Slot) {
         node.scene.port.batch(() => publishMask(node, slot, lease));
         return;
       }
+      if (mask && !node.maskActivated && node.scene.coveredScreens) {
+        const screen = node.scene.boundary(node);
+        if (screen) {
+          slot.lease = lease;
+          holdInitialMasks(node, screen);
+          return;
+        }
+      }
       if (node.scene.holdReply(node)) {
         slot.lease = lease;
         slot.field = field;
@@ -429,22 +525,28 @@ export function startBitmap(node: Element, slot: Slot) {
         const { port } = node.scene;
         port.batch(() => port.set(ref, key, field));
       } catch (error) {
+        if (current()) invalidateBitmapAddress(node, key);
         node.scene.releaseLease(lease);
         warnRasterFallback(slot.kind, error);
-        node.props.layout?.onRasterFailure?.();
+        if (current()) node.props.layout?.onRasterFailure?.();
         RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
           performanceTrace(node.scene.port).complete(slot);
         return;
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
+      slot.run = undefined;
       node.props.layout?.onRasterSource?.(image.uri);
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         performanceTrace(node.scene.port).checkpoint("slot");
     },
     () => {
       slot.failed = true;
-      if (slot.kind === "mask") publishMaskFamily(node);
+      if (slot.kind === "mask") {
+        const screen = node.scene.coveredScreens && node.scene.boundary(node);
+        if (screen && !node.maskActivated) holdInitialMasks(node, screen);
+        publishMaskFamily(node);
+      }
       node.props.layout?.onRasterFailure?.();
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         performanceTrace(node.scene.port).checkpoint("slot");
@@ -462,14 +564,24 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
   try {
     node.scene.port.set(node.ref!, key, value);
   } catch (error) {
-    retireBitmap(node);
-    warnRasterFallback(slot.kind, error);
+    // Release in this batch, but keep the failed slot as the identity of
+    // the reply. A synchronous replacement must not inherit its fallback.
+    node.scene.releaseAfterIssue(lease);
+    slot.lease = undefined;
+    slot.field = undefined;
+    slot.held = false;
+    slot.failed = true;
+    slot.uncertainField = key;
     queueMicrotask(() => {
-      if (node.attached) node.props.layout?.onRasterFailure?.();
+      if (!node.attached || node.bitmap !== slot) return;
+      retireBitmap(node);
+      node.props.layout?.onRasterFailure?.();
     });
+    warnRasterFallback(slot.kind, error);
     return false;
   }
   slot.held = false;
+  slot.run = undefined;
   if (slot.kind === "mask") node.maskActivated = true;
   queueMicrotask(() => {
     if (!node.attached || node.bitmap !== slot) return;
