@@ -7,30 +7,60 @@ first sample. A new clip gets fresh state by rendering `Clip` with
 `key={uri}` in the parent.
 
 ```tsx
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Text, View } from "react-native";
-import { SceneGraphVideo, videoSourceError } from "react-native-roku/primitives";
+import {
+  SceneGraphVideo,
+  videoSourceError,
+  type SceneGraphVideoRef,
+  type VideoSnapshot,
+} from "react-native-roku/primitives";
 
 export default function Clip({ uri }: { uri: string }) {
+  const video = useRef<SceneGraphVideoRef>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [sample, setSample] = useState<VideoSnapshot>();
+  const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [status, setStatus] = useState("Waiting for a sample");
   const source = { uri, format: "mp4" } as const;
   if (videoSourceError(source)) return <Text>Check the clip address</Text>;
+  const error = failed || sample?.state === "error";
+  const ended = sample?.state === "finished" || sample?.state === "stopped";
+  const clock = sample?.position === undefined ? "" : " · " + Math.floor(sample.position) + " s";
+  const status = (sample?.state ?? "Waiting for a sample") + clock;
+  function press() {
+    if (error || ended) {
+      setSample(undefined);
+      setFailed(false);
+      setPaused(false);
+      setAttempt((value) => value + 1);
+      return;
+    }
+    const player = video.current;
+    if (!player) return;
+    try {
+      if (paused) player.resume();
+      else player.pause();
+      setPaused(!paused);
+    } catch {
+      setFailed(true);
+    }
+  }
   return (
     <View>
       <SceneGraphVideo
+        key={attempt}
+        ref={video}
         source={source}
         style={{ width: 960, height: 540 }}
-        paused={paused}
-        onError={() => setStatus("Video command failed")}
-        onObservation={({ snapshot }) => {
-          const seconds = snapshot.position;
-          const clock = seconds == null ? "" : " · " + Math.floor(seconds) + " s";
-          setStatus(snapshot.state + clock);
-        }}
+        onError={() => setFailed(true)}
+        onObservation={({ snapshot }) => setSample(snapshot)}
       />
-      <Text>{status}</Text>
-      <Button title={paused ? "Resume" : "Pause"} onPress={() => setPaused(!paused)} />
+      <Text>{failed ? "Video command failed" : status}</Text>
+      <Button
+        title={error ? "Retry" : ended ? "Replay" : paused ? "Resume" : "Pause"}
+        onPress={press}
+      />
     </View>
   );
 }
@@ -48,12 +78,13 @@ export default function Clip({ uri }: { uri: string }) {
 - `nativeControls` lets the video take focus for its own controls.
   Keep it off when the app owns the transport. A pause request and a
   reported `paused` state are distinct.
-- Changing `paused` in the example submits a command in a React effect.
-  A synchronous failure in that effect can throw without calling
-  `onError`. For recoverable user controls, see the
-  [streaming starter](../../examples/hello-roku/src/Stream.tsx). It calls
-  `pause()` and `resume()` inside a guarded handler and keeps `onError`
-  for deferred failures. It does not also change the `paused` prop.
+- The button calls `pause()` or `resume()` directly. The handler catches
+  a synchronous refusal. `onError` covers deferred failures. Retry
+  remounts the video and clears the previous clock. For Play/Pause on
+  the remote, see the [streaming starter](../../examples/hello-roku/src/Stream.tsx).
+- Initial playback and changes to the `paused` prop submit commands in
+  a React effect. A synchronous failure there can throw before `onError`.
+  The button's handler only catches commands it issues itself.
 
 ## Troubleshooting
 
