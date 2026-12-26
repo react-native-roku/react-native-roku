@@ -237,6 +237,7 @@ export class TextRasterCache implements TextRasterProvider {
           }
           owned.image = image;
           RNR_DIRECT: if (owners) {
+            owned.owners = undefined;
             for (const owner of owners) owner.resolve(image);
             owners.clear();
           }
@@ -249,6 +250,7 @@ export class TextRasterCache implements TextRasterProvider {
             this.bytes -= size;
           }
           RNR_DIRECT: if (owners) {
+            owned.owners = undefined;
             for (const owner of owners) owner.reject(error);
             owners.clear();
           }
@@ -435,7 +437,7 @@ class VisibleRasterQueue {
   private readonly jobs: QueuedRaster[] = [];
   private queuedMasks = 0;
   private consecutiveMasks = 0;
-  private active = false;
+  private active?: Entry;
   private checking = false;
   private scheduled = false;
   private closed = false;
@@ -459,12 +461,18 @@ class VisibleRasterQueue {
   joined(entry: Entry) {
     if (!this.active) return this.resume();
     // Replacing cards can add callers without consuming any more bytes.
-    // While another write stalls, prune this shared draw once per turn.
+    // While a write stalls, prune this shared draw once per turn.
     if (this.checking || entry.rechecking) return;
     entry.rechecking = true;
     queueMicrotask(() => {
       entry.rechecking = false;
       if (!this.active || this.closed || !entry.owners) return;
+      if (entry === this.active) {
+        // A write already issued still owns its reservation, even when
+        // every caller leaves. A new caller can join until it completes.
+        this.inspectOwners(entry);
+        return;
+      }
       const index = this.jobs.findIndex((job) => job.entry === entry);
       if (index >= 0) this.inspect(index);
     });
@@ -486,7 +494,16 @@ class VisibleRasterQueue {
 
   private inspect(index: number) {
     const job = this.jobs[index];
-    const { entry } = job;
+    const state = this.inspectOwners(job.entry);
+    if (typeof state === "string") return state;
+    this.jobs.splice(index, 1);
+    if (job.mask) this.queuedMasks--;
+    this.removeEntry(job.entry);
+    job.reject(state.reason);
+    return "removed";
+  }
+
+  private inspectOwners(entry: Entry) {
     const owners = entry.owners;
     if (!owners) return "visible";
     let visible = false;
@@ -525,11 +542,7 @@ class VisibleRasterQueue {
       if (priority === "visible") visible = true;
     }
     if (owners.size) return visible ? "visible" : "covered";
-    this.jobs.splice(index, 1);
-    if (job.mask) this.queuedMasks--;
-    this.removeEntry(entry);
-    job.reject(obsolete ?? failure);
-    return "removed";
+    return { reason: obsolete ?? failure };
   }
 
   private drain = () => {
@@ -576,8 +589,7 @@ class VisibleRasterQueue {
   private start(index: number) {
     const [job] = this.jobs.splice(index, 1);
     if (job.mask) this.queuedMasks--;
-    job.entry.owners = undefined;
-    this.active = true;
+    this.active = job.entry;
     try {
       void job.run().then(this.finish, this.finish);
     } catch (error) {
@@ -594,7 +606,7 @@ class VisibleRasterQueue {
   }
 
   private finish = () => {
-    this.active = false;
+    this.active = undefined;
     if (!this.jobs.length) this.consecutiveMasks = 0;
     this.resume();
   };
