@@ -200,6 +200,13 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             expect(elements.removed).toBeGreaterThan(before);
           }
 
+          // A forwarded arrow can still arrive at the correct card. Track
+          // that change in routing separately from a missed press.
+          const routes = { preparedArrows: 0, forwardedArrows: 0 };
+          for (const event of scene.router.keyEvents) {
+            if (event.moved === true) routes.preparedArrows++;
+            else if (typeof event.forwarded === "number") routes.forwardedArrows++;
+          }
           // Drop only recorder history. Leave all live maps, timers and
           // subscriptions intact so the next lap can expose extra owners.
           scene.operations.length = scene.published.length = 0;
@@ -211,6 +218,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           const sample = {
             lap,
             missed,
+            routes,
             lostKeyEvents: scene.router.lostKeys,
             heapBytes: memory.heapUsed,
             externalBytes: memory.external,
@@ -233,6 +241,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               targets,
               routerEntries: scene.router.nodes?.size ?? 0,
               pendingReports: scene.router.outbox.length,
+              pendingArrows: scene.router.forwarded - scene.router.acknowledged,
               observers,
               reachableRemovedElements: reachable.count,
               reachableRemovedByType: reachable.byType,
@@ -242,6 +251,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           const counters = {
             ...sample.counts,
             ...sample.counts.rasters,
+            ...routes,
             retiredHandles: Object.values(sample.counts.reachableRemovedRecords).reduce(
               (sum, value) => sum + value,
               0,
@@ -255,10 +265,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           }
         }
         const [early, late] = checkpoints;
-        const { heapBytes, missed, ...owners } = history;
+        const { heapBytes, missed, ...measurements } = history;
         // A transient rise after warmup can disappear by the last lap.
         const changed: Record<string, number[]> = {};
-        for (const [name, values] of Object.entries(owners))
+        for (const [name, values] of Object.entries(measurements))
           if (values.some((value, index) => index > 9 && value !== values[9]))
             changed[name] = Array.from(values);
         console.info(journey, {
