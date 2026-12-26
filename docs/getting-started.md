@@ -910,24 +910,36 @@ archive=/absolute/path/to/react-native-roku-VERSION.tgz
 npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
 
-`add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
-`index.tsx` or `src/index.*`) and uses its registration key, or `app.json`'s
-`name`, as the Roku app name; `app.json`'s `displayName` becomes the channel
-title. An Expo `registerRootComponent(App)` entry, or an app with only an `App`
-component, is built in component mode. Pass `--entry=<file>` or
-`--name=<AppName>` to choose. It then:
+`add` checks `index.js`, `index.tsx`, `index.ts` and `index.jsx` at the
+root, then `src/index.js`, `src/index.tsx` and `src/index.ts`. Pass
+`--entry=src/index.jsx` for a JSX entry under `src`. Check the entry
+printed by the command before installing.
 
-- writes `roku.config.json`,
-- adds missing `react-native-roku`, `esbuild` and `@types/react` dependencies, with `roku:dev`,
-  `roku:build`, `roku:run` and `roku:doctor` scripts. The Roku SDK packages and
-  the Inter font come from `react-native-roku`,
-- adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
-- in a pnpm project, allows the install scripts of the Roku tooling and
-  esbuild in `pnpm-workspace.yaml` (pnpm 11 stops an install that runs
-  unapproved scripts) and sets `nodeLinker: hoisted` unless the project
-  already chose a linker. The SDK build resolves its own dependencies from the
-  app root, so it needs a hoisted `node_modules`, as React Native recommends
-  for pnpm; `doctor` says so when they are missing.
+- For `AppRegistry.registerComponent` it reads a quoted key directly.
+  For a variable it looks at `name` in `app.json`. It does not evaluate
+  the entry. If it cannot read the key, pass `--name=HelloRoku` with
+  your actual key. A name that conflicts with a detected key is rejected.
+  Use `displayName` in `app.json` for a separate channel title.
+- For `registerRootComponent(App)` with a resolvable relative import,
+  the Roku build renders the imported component directly. Code that
+  runs only in the Expo entry will be skipped. With no detected entry,
+  `add` looks for an `App` file at the root or in `src`. To select a
+  default export explicitly, pass its file, for example `--entry=src/App.tsx`.
+
+Review the changes that `add` makes to the project.
+
+- `roku.config.json` records the entry, app name, colors and starter fonts.
+- `package.json` gets missing `react-native-roku`, `esbuild` and `@types/react`
+  dependencies and `roku:dev`, `roku:build`, `roku:run` and `roku:doctor`
+  scripts. The Roku SDK packages and the Inter font come from `react-native-roku`.
+- `.gitignore` gets `.roku/` and `dist/roku-app*.zip`.
+- In a standalone pnpm app, check `pnpm-workspace.yaml` for the Roku
+  tooling and esbuild install scripts and `nodeLinker: hoisted`. An
+  explicit linker choice is preserved. In a parent pnpm workspace
+  the command prints guidance for the workspace owner.
+- In some standalone npm and pnpm apps the command also adds scoped
+  tooling overrides. Check the printed notes against the
+  [dependency guide](upgrading.md#existing-app-dependency-checks).
 
 It installs nothing, refuses to run twice and never replaces an existing
 dependency or script. It uses the project's `packageManager` field or lockfile
@@ -1105,7 +1117,7 @@ Check these differences when sharing code with other platforms.
 
 ## Register an existing React application
 
-An app can use a familiar registration entry instead of a default export:
+For an existing `src/App.tsx`, put the following in `src/index.ts`.
 
 ```tsx
 import { AppRegistry } from "react-native";
@@ -1113,10 +1125,28 @@ import App from "./App";
 AppRegistry.registerComponent("HelloRoku", () => App);
 ```
 
-Set `entry` to that file and `entryMode` to `registry`. Its registration key must
-match `name`. The host binds its environment before loading the entry, mounts
-the registered tree, and owns input/root disposal. This is a registration subset
-of AppRegistry; it does not implement every upstream AppRegistry operation.
+Keep your other `roku.config.json` settings and set these fields.
+
+```json
+{
+  "name": "HelloRoku",
+  "displayName": "Hello Roku",
+  "entry": "src/index.ts",
+  "entryMode": "registry"
+}
+```
+
+The host binds its environment, loads the entry and immediately looks up
+the component by `name`. Register it synchronously. In the default
+`component` mode the build registers the entry's default export for you.
+
+- **`R01_APP_REGISTRY` at startup.** Check spelling and case against
+  `name`, even when `displayName` looks correct. A JavaScript runnable
+  registered under that key cannot supply a component provider.
+- **`C01_APP_REGISTRY` when mounting.** Remove the manual
+  `AppRegistry.runApplication` call for a component. The host owns
+  mounting and disposal. `runApplication` can invoke a function registered
+  with `registerRunnable`. It cannot create a native component root.
 
 For an archive upgrade in an existing app, save the current dependency
 manifest and lockfile, then run `pnpm add "react-native-roku@file:/absolute/path/to/candidate.tgz"`.
