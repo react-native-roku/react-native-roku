@@ -1,10 +1,15 @@
-import { createElement, createRef, useState, useId } from "react";
+import { createElement, createRef, startTransition, Suspense, useState, useId } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { flexLayoutStatistics } from "../layout/flexLayout";
 import { createNativeRoot } from "./createNativeRoot";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
+import {
+  readScrollViewExtents,
+  ScrollView,
+  type ScrollViewHandle,
+  type ScrollViewProps,
+} from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
 import { View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -308,6 +313,49 @@ it.each(["scroll", "list"] as const)(
 );
 
 describe("native scrolling and keyed windows", () => {
+  it("keeps paging on the visible axis while a horizontal replacement suspends", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 80 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    let replace!: () => void;
+    let pending!: () => void;
+    const reachedBarrier = new Promise<void>((resolve) => {
+      pending = resolve;
+    });
+    const suspended = new Promise<never>(() => {});
+    function Barrier(): never {
+      pending();
+      throw suspended;
+    }
+    function Screen() {
+      const [horizontal, setHorizontal] = useState(false);
+      replace = () => setHorizontal(true);
+      return createElement(
+        Suspense,
+        { fallback: null },
+        createElement(
+          ScrollView,
+          { ref, horizontal, style: { width: 100, height: 80 } },
+          createElement(View, { style: horizontal ? { width: 500 } : { height: 400 } }),
+        ),
+        horizontal ? createElement(Barrier) : null,
+      );
+    }
+    try {
+      root.render(createElement(Screen));
+      await settle(root);
+      const size = { viewport: 80, content: 400 };
+      expect(readScrollViewExtents(ref.current)).toEqual(size);
+      startTransition(replace);
+      await reachedBarrier;
+      expect(readScrollViewExtents(ref.current)).toEqual(size);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it.each([true, false])("scrolls by one offset, horizontal %s", async (horizontal) => {
     const root = createNativeRoot(new RecordingSceneGraph(), {
       text,

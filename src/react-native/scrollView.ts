@@ -3,6 +3,7 @@ import {
   createElement,
   forwardRef,
   useImperativeHandle,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -165,7 +166,6 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     const host = useNativeHost(),
       outer = useRef<NativeViewHandle>(null),
       latest = useRef(allProps);
-    latest.current = allProps;
     const x = useMemo(() => makeMutable(0), []),
       y = useMemo(() => makeMutable(0), []);
     const offsetX = useSyncExternalStore(x.subscribe, x.get),
@@ -517,7 +517,6 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) }, true, true);
       });
     };
-    revealing.current = reveal;
     const sizeChanged = () =>
       apply(pending.current ?? { x: x.get(), y: y.get(), animated: false }, false);
     const extent = content.current,
@@ -547,7 +546,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       contentStyle?.insetInlineStart == null;
     const indicatorY = vertical ? ((frame.height - 8) * offsetY) / extent.height : 0;
     const indicatorX = horizontal ? ((frame.width - 8) * offsetX) / extent.width : 0;
-    scrollLayers.current = (nextX, nextY) => {
+    const layersForOffset = (nextX: number, nextY: number) => {
       const contentID = contentLayer.current?.nativeID;
       if (!translateContent || !contentID) return undefined;
       // The scroll shows the indicators (see `flash`), so the render that follows
@@ -583,6 +582,13 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       }
       return layers;
     };
+    // A transition can render a different axis while the old layer still
+    // receives focus and scroll commands. Publish all three together.
+    useInsertionEffect(() => {
+      latest.current = allProps;
+      revealing.current = reveal;
+      scrollLayers.current = layersForOffset;
+    });
     const onLayout = (event: unknown) => {
       const value = geometry(event);
       const previous = viewport.current;
