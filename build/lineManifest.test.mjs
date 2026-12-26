@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
@@ -221,6 +229,8 @@ test("invalid inputs and missing markers fail before writing any file", (t) => {
 test("the remote review fixture still exercises each component on this line", () => {
   const { line } = readLine(root);
   const base = `compatibility/react-native/${line}`;
+  const missing = `No surface for ${line}: run pnpm compat:surface ${readLine(root).reactNative}`;
+  assert.ok(existsSync(resolve(root, base, "surface.json")), missing);
   const surface = json(root, base + "/surface.json");
   const ledger = json(root, base + "/status.json");
   const review = json(root, "scripts/fixtures/remote-prop-review.json");
