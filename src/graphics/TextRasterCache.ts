@@ -44,7 +44,8 @@ interface Entry {
   readonly pending: Promise<TextRasterImage>;
   references: number;
   image?: TextRasterImage;
-  /** Undefined means the queued entry has an owner outside screen scheduling. */
+  /** A caller without a visibility check needs the draw even if all views leave. */
+  required?: boolean;
   owners?: Set<QueuedOwner>;
   rechecking?: boolean;
 }
@@ -225,10 +226,6 @@ export class TextRasterCache implements TextRasterProvider {
       });
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
-      // A covered image can wait indefinitely for idle time. Let each caller
-      // stop waiting independently when its node leaves the screen.
-      let owners: Set<QueuedOwner> | undefined;
-      RNR_DIRECT: if (priority) owners = entry.owners = new Set<QueuedOwner>();
       const owned = entry;
       let started!: number;
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
@@ -245,7 +242,8 @@ export class TextRasterCache implements TextRasterProvider {
             console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
           }
           owned.image = image;
-          RNR_DIRECT: if (owners) {
+          RNR_DIRECT: if (owned.owners) {
+            const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.resolve(image);
             owners.clear();
@@ -258,7 +256,8 @@ export class TextRasterCache implements TextRasterProvider {
             this.entries.delete(key);
             this.bytes -= size;
           }
-          RNR_DIRECT: if (owners) {
+          RNR_DIRECT: if (owned.owners) {
+            const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.reject(error);
             owners.clear();
@@ -309,13 +308,16 @@ export class TextRasterCache implements TextRasterProvider {
     }
     let pending = entry.pending;
     let slot: { recheck?: () => void } | undefined;
-    RNR_DIRECT: if (entry.owners) {
-      const { owners } = entry;
-      if (priority) {
-        pending = waitForImage(owners, priority);
-        slot = this.queue?.slots.get(priority);
-        if (slot && this.queue) slot.recheck = this.queue.recheck.bind(this.queue, entry);
-      } else entry.owners = undefined;
+    RNR_DIRECT: if (this.queue && !entry.image) {
+      if (!priority) entry.required = true;
+      else {
+        slot = this.queue.slots.get(priority);
+        // Keep views independently cancellable even when another caller
+        // has already committed the queue to drawing this image.
+        if (!entry.required || slot)
+          pending = waitForImage((entry.owners ??= new Set<QueuedOwner>()), priority);
+        if (slot) slot.recheck = this.queue.recheck.bind(this.queue, entry);
+      }
     }
     let image: TextRasterImage;
     try {
@@ -546,12 +548,16 @@ class VisibleRasterQueue {
   private inspectOwners(entry: Entry) {
     const owners = entry.owners;
     if (!owners) return "visible";
+    const required = entry.required;
     let visible = false;
     let failure: unknown;
     let obsolete: RokuHostError | undefined;
     for (const owner of owners) {
       let priority: ReturnType<RasterPriority>;
       const check = owner.priority;
+      // Once the draw is required, only renderer slots still need a check
+      // so a removed view can stop waiting for a stalled write.
+      if (required && !this.slots.has(check)) continue;
       this.checking = true;
       try {
         priority = check();
@@ -560,7 +566,7 @@ class VisibleRasterQueue {
         failure = error;
         owners.delete(owner);
         owner.reject(error);
-        if (!entry.owners) return "visible";
+        if (entry.required !== required) return "visible";
         continue;
       } finally {
         this.checking = false;
@@ -568,7 +574,7 @@ class VisibleRasterQueue {
       // The callback can close the queue or add an owner that needs
       // the image immediately, even if every earlier owner has gone.
       if (this.closed) return "closed";
-      if (!entry.owners) return "visible";
+      if (entry.required !== required) return "visible";
       if (priority === "obsolete") {
         owners.delete(owner);
         // A whole screen can drop the same mask at once. Capture one
@@ -581,7 +587,8 @@ class VisibleRasterQueue {
       }
       if (priority === "visible") visible = true;
     }
-    if (owners.size) return visible ? "visible" : "covered";
+    if (required || visible) return "visible";
+    if (owners.size) return "covered";
     return { reason: obsolete ?? failure };
   }
 

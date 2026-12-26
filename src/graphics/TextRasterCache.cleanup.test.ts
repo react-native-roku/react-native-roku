@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { createDirectReconciler } from "../direct/reconciler";
 import { DirectScene } from "../direct/scene";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { roundedMask } from "./surfaces";
 import { TextRasterCache } from "./TextRasterCache";
 
 it("retires admission immediately and retries only a failed transport disposal", async () => {
@@ -296,6 +297,36 @@ it("collects active and queued mask views without waiting for another owner", as
     dispose();
   }
 });
+
+it.each(["first", "last"])(
+  "lets a removed view go while a caller without priority still needs its mask (view %s)",
+  async (order) => {
+    const { cache, scene, write, finish, dispose } = blockedMaskScene();
+    const request = () => cache.acquirePixels(roundedMask({ borderRadius: 4 }, 40, 40));
+    let pending: ReturnType<typeof request> | undefined;
+    try {
+      if (order === "last") pending = request();
+      const removed = addSharedMask(scene);
+      pending ??= request();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(write).toHaveBeenCalledOnce();
+      scene.remove(scene.root, scene.root.children[0]);
+      scene.flush();
+      await expectCollected(removed);
+      expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 1 });
+      finish();
+      const lease = await pending;
+      expect(lease.image.uri).toBe("fixture:/shared.png");
+      lease.release();
+      expect(cache.diagnostics().leased).toBe(0);
+      expect(write).toHaveBeenCalledOnce();
+    } finally {
+      finish();
+      dispose();
+      await pending?.catch(() => {});
+    }
+  },
+);
 
 it("collects the original mask before its active write finishes for a replacement", async () => {
   const { cache, scene, write, finish, dispose } = blockedMaskScene();
