@@ -82,7 +82,7 @@ export function layoutInlineParagraph(
   numberOfLines = usableNumberOfLines(numberOfLines);
   if (!source.length) return { lines: [], width: 0, height: 0, truncated: false };
   const bounded = paragraphRuns(source);
-  const runs = bounded.runs.map((run) => {
+  const runs = bounded.runs.map((run, index) => {
     if (
       Number(run.style.letterSpacing ?? 0) ||
       run.style.textShadowColor != null ||
@@ -94,7 +94,14 @@ export function layoutInlineParagraph(
       );
     const style = usableTextDimensions(run.style);
     const metrics = provider.metrics(style);
-    return { style, text: layoutText(run.text, style, metrics).text };
+    // layoutText folds CRLF within one run. A style change can split the pair.
+    let text = run.text;
+    if (text.endsWith("\r")) {
+      let next = index + 1;
+      while (bounded.runs[next]?.text === "") next++;
+      if (bounded.runs[next]?.text.startsWith("\n")) text = text.slice(0, -1);
+    }
+    return { style, text: layoutText(text, style, metrics).text };
   });
   const metrics = new Map(runs.map((run) => [run.style, provider.metrics(run.style)]));
   // A case transformation can expand a character into several code points.

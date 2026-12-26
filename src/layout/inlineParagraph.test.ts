@@ -140,6 +140,33 @@ it("trims at a whole grapheme within 32,768 code points, including across styled
   expect(warnings.count("C04_INLINE_SIZE")).toBe(1);
 });
 
+it("folds a CRLF split across styles before measuring how many lines fit", () => {
+  const source = [
+    { text: "ab\r", style: {} },
+    { text: "", style: {} },
+    { text: "\ncd", style: { color: "red" } },
+  ];
+  const result = layoutInlineParagraph(source, provider, 20, 2);
+  expect(values(result)).toEqual(["ab", "cd"]);
+  expect(result.truncated).toBe(false);
+  expect(result.lines[1].runs[0].style).toBe(source[2].style);
+  expect(source[0].text).toBe("ab\r");
+  expect(warnings.all()).toEqual([]);
+});
+
+it("checks the size budget again after uppercase expands the preceding run", () => {
+  const result = layoutInlineParagraph(
+    [
+      { text: "ß".repeat(16383) + "a", style: { textTransform: "uppercase" } },
+      { text: "e\u0301", style: {} },
+    ],
+    provider,
+  );
+  expect(values(result)).toEqual(["SS".repeat(16383) + "A"]);
+  expect(result.truncated).toBe(true);
+  expect(warnings.count("C04_INLINE_SIZE")).toBe(1);
+});
+
 it("keeps the native line and size budgets together on a long wrapped paragraph", () => {
   const result = layoutInlineParagraph([{ text: "x".repeat(32769), style: {} }], provider, 100);
   expect(result.lines).toHaveLength(512);
