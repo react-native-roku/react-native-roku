@@ -40,6 +40,7 @@ interface Entry {
   image?: TextRasterImage;
   /** Undefined means the queued entry has an owner outside screen scheduling. */
   owners?: Set<QueuedOwner>;
+  rechecking?: boolean;
 }
 interface QueuedRaster {
   readonly entry: Entry;
@@ -293,7 +294,7 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
-      RNR_DIRECT: if (entry.owners) this.resumeQueued!();
+      RNR_DIRECT: if (entry.owners) this.queue!.joined(entry);
     }
     let pending = entry.pending;
     RNR_DIRECT: if (entry.owners) {
@@ -454,6 +455,20 @@ class VisibleRasterQueue {
     this.scheduled = true;
     queueMicrotask(this.drain);
   };
+
+  joined(entry: Entry) {
+    if (!this.active) return this.resume();
+    // Replacing cards can add callers without consuming any more bytes.
+    // While another write stalls, prune this shared draw once per turn.
+    if (this.checking || entry.rechecking) return;
+    entry.rechecking = true;
+    queueMicrotask(() => {
+      entry.rechecking = false;
+      if (!this.active || this.closed || !entry.owners) return;
+      const index = this.jobs.findIndex((job) => job.entry === entry);
+      if (index >= 0) this.inspect(index);
+    });
+  }
 
   reclaim(bytes: number) {
     // A nested acquisition cannot rescan or splice the job being checked.
