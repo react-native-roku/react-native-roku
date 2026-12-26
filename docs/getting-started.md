@@ -950,11 +950,24 @@ Use the CLI for the version you plan to ship. These commands check 0.88.3.
 
 ```sh
 npx --yes react-native-roku@0.88.3 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.3 audit apps/tv --paths=packages/ui,packages/features
 npx --yes react-native-roku@0.88.3 audit --json                # for scripts
 npx --yes react-native-roku@0.88.3 audit --strict              # exit 1 if it uses an unsupported API
 npx --yes react-native-roku@0.88.3 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
+
+For a workspace containing `apps/tv`, `packages/ui` and `packages/features`,
+run this from the workspace root. The CLI resolves `--paths` **from the
+app directory**, so go up two levels to reach the shared packages.
+
+```sh
+npx --yes react-native-roku@0.88.3 audit apps/tv --paths=../../packages/ui,../../packages/features
+```
+
+With `--json`, check `paths` and `filesScanned` before interpreting the
+results. The report shows locations relative to the common ancestor of
+the scanned directories. Include your shared source explicitly. A package
+listed in `otherLibraries` hasn't been tested for runtime compatibility
+by this command.
 
 To audit with a specific archive, set `archive` to its absolute path and run
 the CLI through npm from your app's directory. npm installs the audit tool
@@ -964,13 +977,25 @@ and its dependencies for this command.
 npx --yes --package="file:$archive" -- react-native-roku audit
 ```
 
-The report is grouped by status. **Unsupported** items say what to use
-instead (`ToastAndroid`: use `Alert`). **Partial** items show only the limits
-that apply to what the app uses. **Unknown** items are not classified yet; that
-says nothing about whether they work. A prop given through a spread
-(`<View {...props} />`) is counted as a spread and never guessed. A local
-`index.ts` that re-exports React Native names is followed one level. Tests,
-declarations and `.android`, `.ios`, `.web` and `.native` files are skipped.
+### Read the audit result
+
+An audit can report zero unsupported exports and still fail `--strict`.
+Check `privateImports` for imports under `react-native/` and inspect each
+item's `members` and `props` too. The summary counts top-level items.
+
+- **Unsupported** entries fail either strict mode. For example, replace
+  `unstable_createVirtualCollectionView` with `FlatList`.
+- **Unknown** entries also fail `--strict=unclassified`. Check the source
+  location and try the API in a small screen.
+- **No-op** entries pass both modes on their own. `ToastAndroid.show`
+  displays nothing. Use `Alert` or draw a message in the screen.
+- **Partial** entries also pass on their own. Review the limits on the
+  members and props you use.
+
+The scanner counts a spread such as `<View {...props} />` without
+expanding it. It follows one level of local re-exports. Directory scans
+skip tests, declarations and `.android`, `.ios`, `.web` and `.native`
+files. A plain file can still be scanned alongside its `.roku` variant.
 The full list, with limits, tests and device evidence, is the
 [compatibility matrix](compatibility-matrix.md).
 
