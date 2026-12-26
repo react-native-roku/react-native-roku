@@ -20,7 +20,7 @@ const changes = [
   { change: "is replaced along with its row", next: cards.map((id) => `${id}-new`) },
 ];
 
-function shelves(top: string[]) {
+function shelves(top: string[], replace?: string) {
   const layout = (_: unknown, index: number) => ({ index, length: 100, offset: index * 100 });
   return h(FlatList<string[]>, {
     style: viewport,
@@ -38,6 +38,7 @@ function shelves(top: string[]) {
         windowSize: 3,
         renderItem: ({ item }) =>
           h(Pressable, {
+            key: item === replace ? "replacement" : undefined,
             nativeID: item,
             style: ({ focused }: { focused: boolean }) => ({
               width: 100,
@@ -95,8 +96,48 @@ function fixture(cacheNativeNodes = false) {
     expect(lit).toEqual([id]);
     return id;
   }
-  return { root, input, node, press, settle, focused };
+  return { root, input, node, press, settle, focused, physical: () => scene.router.physical };
 }
+
+it.each([false, true])(
+  "targets the replacement when one commit reuses a neighbor's nativeID (cache %s)",
+  async (cacheNativeNodes) => {
+    vi.useFakeTimers();
+    const f = fixture(cacheNativeNodes);
+    const neighbor = rest[0];
+    try {
+      f.root.render(shelves(cards));
+      await f.settle();
+      expect(f.focused()).toBe(first);
+      f.press("right");
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: neighbor });
+      await f.settle();
+      expect(f.focused()).toBe(neighbor);
+      f.press("left");
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      const old = f.node(neighbor)!;
+
+      // Only the Pressable key changes. No intermediate table can drop the ID.
+      f.root.render(shelves(cards, neighbor));
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      const replacement = f.node(neighbor)!;
+      expect(replacement.id).not.toBe(old.id);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: neighbor });
+      expect.soft(f.physical()?.id, "before focus reports").toBe(replacement.id);
+      await f.settle();
+      expect.soft(f.physical()?.id, "after focus reports").toBe(replacement.id);
+      expect(f.focused()).toBe(neighbor);
+    } finally {
+      f.root.unmount();
+      f.input.dispose();
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("routes to a remounted neighbor after repeated refreshes move the selection", async () => {
   vi.useFakeTimers();
