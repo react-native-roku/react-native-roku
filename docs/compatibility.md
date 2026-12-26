@@ -699,20 +699,23 @@ The preview failed the new architecture check on the host. See the
 [tested version](library-support.md#does-not-load-yet) and the
 [FlatList grid example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md).
 
-The previous renderer supplied `@shopify/flash-list`. FlashList 2
-needs React Native's new architecture, which Roku does not have, so this draws
-the list with the windowed [FlatList](#windowed-collections): `data`,
-`renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
+The [0.88.3 FlashList adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/shopifyFlashList.ts)
+issued `C03_FLASH_LIST` for masonry. Neither the preview renderer nor
+its companion supplies that adapter. An import failure can happen before
+the library sees any list props.
+
+The old adapter drew the list with the windowed [FlatList](#windowed-collections).
+`data`, `renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
 `horizontal`, headers, footers, separators, `extraData`, viewability,
-`onEndReached`, `onStartReached`, `initialScrollIndex` and `onLoad` work as
-FlatList's. The ref's `scrollToIndex` reaches rows FlatList has not measured
-yet by jumping to their estimated offset and retrying, as FlashList does;
+`onEndReached`, `onStartReached`, `initialScrollIndex` and `onLoad` worked as
+FlatList's. The ref's `scrollToIndex` reached unmeasured rows
+by jumping to their estimated offset and retrying.
 `scrollToOffset`, `scrollToItem`, `scrollToEnd`, `scrollToTop` and
-`recordInteraction` work. `estimatedItemSize`, `drawDistance`, `getItemType`,
-`overrideItemLayout` and the recycle pool settings are accepted and ignored;
-`masonry` draws a grid with one `C03_FLASH_LIST` warning. `AnimatedFlashList`, `useRecyclingState`,
-`useLayoutState` and `useMappingHelper` are provided; the benchmark helpers
-are not. On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
+`recordInteraction` worked. The adapter ignored `estimatedItemSize`, `drawDistance`,
+`getItemType`, `overrideItemLayout` and the recycle pool settings. It drew
+`masonry` as a grid. It provided `AnimatedFlashList`, `useRecyclingState`,
+`useLayoutState` and `useMappingHelper` and omitted the benchmark helpers.
+On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
 and called `onLoad` (unreleased branch).
 
 ## Keep awake and web browser
@@ -861,24 +864,29 @@ The preview host failed at import in NitroModules. Keep the working
 renderer and lockfile for an existing store until you have verified
 a [replacement](library-support.md#does-not-load-yet).
 
-The previous renderer supplied `react-native-mmkv`: version 3's `new MMKV()`
+The [0.88.3 MMKV adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/mmkv.ts)
+issued the `C21_MMKV_` codes below. Neither preview package supplies
+that adapter. If the app fails in NitroModules, address the import first.
+That failure says nothing about the saved data or the key.
+
+The old adapter supplied version 3's `new MMKV()`
 and version 4's `createMMKV()`, with `getString`, `getNumber`, `getBoolean`,
 `getBuffer`, `set`, `remove` (and version 3's `delete`), `contains`, `getAllKeys`,
 `clearAll`, listeners and the hooks (`useMMKV`, `useMMKVString`, `useMMKVNumber`,
 `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVObject`, `useMMKVListener`, `useMMKVKeys`).
-Data is kept in the channel's device registry, read and written synchronously.
-The registry is small (about 32 KB for a channel), so a write it refuses throws
-from `set`; a flush that fails later is reported and the next write throws
-`C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
-An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
-from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
-store. Writes, deletes through the instance and key changes fail with
-`C21_MMKV_ENCRYPTION` until the correct key is supplied. Both recovery strategies
-preserve the records. Only use `deleteMMKV(id)` for an intentional reset.
-Legacy plaintext reads still work and an encrypted store encrypts each value
-when it is next written.
-`encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
-`recrypt(undefined)` remove encryption.
+The adapter read and wrote the channel registry synchronously.
+
+- A host without synchronous registry access raised `C21_MMKV_STORAGE`.
+  A refused write threw from `set`. A later flush failure was reported
+  and the next write threw `C21_MMKV_PERSIST`.
+- With a wrong or missing key for an encrypted store, the adapter warned
+  and showed an empty store. Writes, deletes through the instance and key
+  changes failed with `C21_MMKV_ENCRYPTION`. Both recovery strategies
+  preserved records. Only use `deleteMMKV(id)` for an intentional reset.
+- The old adapter supported `encryptionKey` and could read legacy plaintext
+  values, encrypting them on the next write to each value. `encrypt(key)`
+  and `recrypt(key)` rotated stored values. `decrypt()` and
+  `recrypt(undefined)` removed encryption.
 
 ## Keychain and encrypted storage
 
@@ -898,22 +906,25 @@ storage rejects library credential operations. The registry capacity applies.
 
 ## Expo device, application and localization
 
-`expo-device`, `expo-application` and `expo-localization` read the same device
-description as `react-native-device-info` and `react-native-localize`. Their
-constants are read when the module loads, which in a Roku app is after the
-native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
-model name and number, `Roku OS` and its version; memory, year class and CPU
-facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
-`isDevice` defaults to true and is false when the model identifies Roku Cloud
-Emulator at import time. `isSideLoadingEnabledAsync` confirms a
-sideloaded app from its channel ID and rejects when the status is unknown.
-`isRootedExperimentalAsync` rejects because Roku reports no rooting status.
-`expo-application` reports the channel's title, ID (`dev` when sideloaded) and
-`major.minor.build` version; install times reject with
-`C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
-strings, as outside Android. `expo-localization` returns one locale (with currency,
-separators, text direction, measurement system and temperature unit) and one
-Gregorian calendar in the device's time zone.
+The 0.88.3 renderer supplied all three adapters. Neither the 0.88.4-rc.2
+renderer nor `@react-native-roku/adapters@0.88.0-rc.1` registers them.
+Test each upstream import and the operation you use before relying on
+these earlier return values or catching these codes.
+
+- [`expo-device` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoDevice.ts)
+  reported `DeviceType.TV`, Roku OS and available model information.
+  Memory, year class and CPU facts were `null`. `getUptimeAsync` rejected
+  with `C03_EXPO_DEVICE`. The emulator check ran at import time.
+  `isSideLoadingEnabledAsync` returned true for channel ID `dev` and
+  rejected otherwise. `isRootedExperimentalAsync` also rejected.
+- [`expo-application` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoApplication.ts)
+  exposed the channel title, ID and version. Installation time requests
+  rejected with `C03_EXPO_APPLICATION`. `getAndroidId` and
+  `getInstallReferrerAsync` returned or resolved to empty strings.
+- [`expo-localization` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoLocalization.ts)
+  returned one locale with currency, separators, text direction,
+  measurement system and temperature unit, and one Gregorian calendar
+  in the device’s time zone.
 
 ## Locale through react-native-localize
 
