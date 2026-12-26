@@ -262,7 +262,7 @@ export class TextRasterCache implements TextRasterProvider {
         for (const uri of retired) {
           if (this.disposed) break;
           try {
-            void this.transport.delete(uri).catch(() => undefined);
+            void this.transport.delete(uri).catch(warnFileRemoval);
           } catch (error) {
             // All these files have already left the cache. A synchronous
             // failure on one should not skip cleanup of the remaining files.
@@ -407,6 +407,22 @@ export class TextRasterCache implements TextRasterProvider {
       this.disposing = false;
     }
   }
+}
+
+// A file can outlive its cache entry. Avoid retaining the cache or an
+// address while a delete waits behind other transport operations.
+function warnFileRemoval(error: unknown) {
+  try {
+    // Closing the native task cancels outstanding deletes and sweeps the directory.
+    if (error instanceof RokuHostError && error.code === "C04_RASTER_DISPOSED") return;
+  } catch {
+    // A custom transport can reject with an object that refuses inspection.
+  }
+  warnOnce(
+    "raster-file-removal",
+    "C04_RASTER_FILE_CLEANUP",
+    "A temporary bitmap could not be deleted. Its file may remain after eviction.",
+  );
 }
 
 // A closure created beside the queued draw can keep its source pixels alive

@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { DirectScene } from "../direct/scene";
 import { createDirectReconciler } from "../direct/reconciler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { RokuHostError } from "../scene/sceneGraph.types";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { acquireRaster } from "./acquireRaster";
@@ -466,6 +467,75 @@ it("evicts the least recently used free mask across forty distinct keys", async 
   } finally {
     cache.dispose();
   }
+});
+
+it("warns once if evicted files remain despite a flat cache entry count", async () => {
+  const files = new Set<string>();
+  const cache = new TextRasterCache(
+    {
+      mask: vi.fn(),
+      async write(name) {
+        const uri = "fixture:/" + name;
+        files.add(uri);
+        return uri;
+      },
+      async delete(uri) {
+        throw Error("Cannot delete " + uri);
+      },
+      dispose: () => files.clear(),
+    },
+    4,
+    undefined,
+    true,
+  );
+  try {
+    for (let lap = 1; lap <= 40; lap++) {
+      const lease = await cache.acquirePixels({
+        kind: "mask",
+        key: String(lap),
+        width: 1,
+        height: 1,
+        pixels: new Uint8Array(4),
+      });
+      lease.release();
+      expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 0, leased: 0 });
+    }
+    expect(files.size).toBe(40);
+    expect(textureWarnings.count("C04_RASTER_FILE_CLEANUP")).toBe(1);
+    expect(textureWarnings.all().join(" ")).not.toContain("fixture:/");
+  } finally {
+    cache.dispose();
+  }
+  expect(files.size).toBe(0);
+});
+
+it("stays quiet when task shutdown cancels an outstanding bitmap delete", async () => {
+  let cancel!: (error: Error) => void;
+  const deletion = new Promise<void>((_, reject) => {
+    cancel = reject;
+  });
+  const remove = vi.fn(() => deletion);
+  const cache = new TextRasterCache(
+    {
+      mask: vi.fn(),
+      write: async (name) => "fixture:/" + name,
+      delete: remove,
+      dispose: () => cancel(new RokuHostError("C04_RASTER_DISPOSED", "Task closed")),
+    },
+    4,
+  );
+  try {
+    const pixel = { width: 1, height: 1, pixels: new Uint8Array(4) };
+    for (const key of ["first", "next"]) {
+      const lease = await cache.acquirePixels({ key, ...pixel });
+      lease.release();
+    }
+    expect(remove).toHaveBeenCalledOnce();
+  } finally {
+    cache.dispose();
+  }
+  await Promise.resolve();
+  expect(textureWarnings.count("C04_RASTER_FILE_CLEANUP")).toBe(0);
 });
 
 it("issues a composed clip before ten queued titles and shares it across cards", async () => {
