@@ -57,6 +57,7 @@ import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import {
   borderWidth,
   hasRoundedCorners,
+  hasLogicalCorners,
   normalizeBorders,
   paintsNothing,
   roundedBorder,
@@ -228,7 +229,8 @@ function primitiveStyle(
     );
   const flattened = flattenStyle(nativeStyle);
   let style =
-    flattened && (hasBorder(flattened) || flattened.borderRadius != null)
+    flattened &&
+    (hasBorder(flattened) || flattened.borderRadius != null || hasLogicalCorners(flattened))
       ? normalizeBorders(flattened)
       : flattened;
   if (style && (style.fontSize != null || style.lineHeight != null))

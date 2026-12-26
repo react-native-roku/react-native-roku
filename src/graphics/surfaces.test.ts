@@ -47,6 +47,49 @@ describe("rounded native surfaces and clipping", () => {
     ]);
   });
 
+  it("resolves corner aliases before measuring a mask or attaching an effect", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 800, height: 600 },
+      graphics: { effects: true },
+    });
+    const logical = Object.freeze({
+      width: 40,
+      height: 40,
+      backgroundColor: "blue",
+      borderStartStartRadius: 2,
+      borderTopEndRadius: 4,
+      borderEndStartRadius: 6,
+      borderBottomEndRadius: 8,
+    });
+    const render = async (direction: string) => {
+      root.render(createElement(View, { style: [logical, { direction }] }));
+      await root.whenCommitted();
+      const effect = [...scene.nodes.values()].find((node) => node.type === "effect");
+      return effect?.fields.borderRadius;
+    };
+    try {
+      expect(await render("ltr")).toEqual([2, 4, 8, 6]);
+      expect(await render("rtl")).toEqual([4, 2, 6, 8]);
+      const style = normalizeBorders({
+        ...logical,
+        borderTopStartRadius: 1,
+        borderBottomLeftRadius: 0,
+      });
+      expect(surfaceRadii(style, 40, 40)).toEqual([1, 4, 8, 0]);
+      const corners = {
+        borderTopLeftRadius: 1,
+        borderTopRightRadius: 4,
+        borderBottomRightRadius: 8,
+      };
+      expect(roundedMask(style, 40, 40).key).toBe(roundedMask(corners, 40, 40).key);
+      expect(warnings.all()).toEqual([]);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it.each([-1, NaN, Infinity, "50%"])("squares only invalid corners for %s", (borderRadius) => {
     const style = { borderRadius, borderTopLeftRadius: 4 };
     expect(hasRoundedCorners({ borderRadius })).toBe(false);

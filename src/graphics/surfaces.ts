@@ -34,6 +34,19 @@ export function borderWidth(value: unknown): number {
   return 0;
 }
 
+export function hasLogicalCorners(style: LayoutStyle): boolean {
+  return (
+    style.borderTopStartRadius != null ||
+    style.borderTopEndRadius != null ||
+    style.borderBottomStartRadius != null ||
+    style.borderBottomEndRadius != null ||
+    style.borderStartStartRadius != null ||
+    style.borderStartEndRadius != null ||
+    style.borderEndStartRadius != null ||
+    style.borderEndEndRadius != null
+  );
+}
+
 // Yoga consumes logical widths, but SceneGraph paints physical rectangles.
 // Resolve both here so a border reserves space on the side where it appears.
 function physicalEdges(style: LayoutStyle): LayoutStyle {
@@ -44,7 +57,8 @@ function physicalEdges(style: LayoutStyle): LayoutStyle {
     style.borderEndColor == null &&
     style.borderBlockColor == null &&
     style.borderBlockStartColor == null &&
-    style.borderBlockEndColor == null
+    style.borderBlockEndColor == null &&
+    !hasLogicalCorners(style)
   )
     return style;
   const result = { ...style };
@@ -55,6 +69,15 @@ function physicalEdges(style: LayoutStyle): LayoutStyle {
     const color = "border" + logical + "Color";
     if (style[width] != null) result["border" + side + "Width"] = style[width];
     if (style[color] != null) result["border" + side + "Color"] ??= style[color];
+    // Physical corners win, then top/bottom aliases, then block start/end.
+    const top = style[`borderTop${logical}Radius`] ?? style[`borderStart${logical}Radius`];
+    const bottom = style[`borderBottom${logical}Radius`] ?? style[`borderEnd${logical}Radius`];
+    if (top != null) result[`borderTop${side}Radius`] ??= top;
+    if (bottom != null) result[`borderBottom${side}Radius`] ??= bottom;
+    delete result[`borderTop${logical}Radius`];
+    delete result[`borderBottom${logical}Radius`];
+    delete result[`borderStart${logical}Radius`];
+    delete result[`borderEnd${logical}Radius`];
     delete result[width];
     delete result[color];
   }
@@ -62,6 +85,9 @@ function physicalEdges(style: LayoutStyle): LayoutStyle {
   const bottom = style.borderBlockEndColor ?? style.borderBlockColor;
   if (top != null) result.borderTopColor = top;
   if (bottom != null) result.borderBottomColor = bottom;
+  delete result.borderBlockColor;
+  delete result.borderBlockStartColor;
+  delete result.borderBlockEndColor;
   return result;
 }
 
