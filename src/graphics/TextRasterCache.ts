@@ -132,7 +132,7 @@ export class TextRasterCache implements TextRasterProvider {
     /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
     roundedMaskScanlines?: () => Uint8Array;
   }): Promise<TextRasterLease> {
-    const { key, width, height, pixels, roundedMaskScanlines } = request;
+    const { key, width, height, pixels, roundedMaskScanlines, kind } = request;
     if (
       !Number.isInteger(width) ||
       !Number.isInteger(height) ||
@@ -177,18 +177,22 @@ export class TextRasterCache implements TextRasterProvider {
         };
       },
       request,
+      kind === "mask",
     );
   }
   private async acquireImage(
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
-    request: { readonly priority?: RasterPriority; readonly kind?: "mask" },
+    request: { readonly priority?: RasterPriority },
+    mask = false,
   ): Promise<TextRasterLease> {
+    // Read scheduling inputs before reserving space. A request getter may
+    // dispose the cache, and a closed queue cannot accept another draw.
+    let priority: RasterPriority | undefined;
+    RNR_DIRECT: if (this.queue && !this.disposed) priority = request.priority;
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
-    let priority: RasterPriority | undefined;
-    RNR_DIRECT: if (this.queue) priority = request.priority;
     let entry = this.entries.get(key);
     if (!entry) {
       // Plan eviction without invoking transport/user code. Publish the new
@@ -260,7 +264,7 @@ export class TextRasterCache implements TextRasterProvider {
         RNR_DIRECT: if (this.queue) {
           this.queue.enqueue({
             entry,
-            mask: request.kind === "mask",
+            mask,
             run: () => {
               RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
                 console.log(`RNR_T raster-issued id=${name} ${Date.now()}`);

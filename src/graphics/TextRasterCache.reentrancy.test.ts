@@ -45,6 +45,20 @@ it("keeps drawing after a queued mask's priority check throws", async () => {
   }
 });
 
+it("does not enqueue a draw when reading its kind closes the queue", async () => {
+  const { cache, transport, pixels } = fixture(400, true);
+  const result = cache.acquirePixels({
+    ...pixels,
+    get kind() {
+      cache.dispose();
+      return "mask" as const;
+    },
+  });
+  await expect(result).rejects.toThrow("C04_RASTER_DISPOSED");
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+});
+
 it.each(["visible", "obsolete"] as const)(
   "stops scanning when a priority check disposes the cache and returns %s",
   async (priority) => {
