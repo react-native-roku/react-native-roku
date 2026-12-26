@@ -1,12 +1,10 @@
 # Roadmap: compatibility first
 
-Existing React Native apps just work.
-
-An established React Native or Expo app that adds Roku should build, run and
-pass its journeys with no renames, forks or Roku-only rewrites. Each item below
-has a goal and a done-criterion that a test or a measurement can check. They are
-in the order the owner set; items 7 and 8 were added later and are being built
-on the `dev/platform-fallbacks` branch.
+The goal is for an established React Native or Expo app to add Roku, build,
+run and pass its journeys without renames, forks or Roku-only rewrites.
+Before choosing a version, check the [current support boundary](compatibility.md)
+and [libraries that still need a replacement](library-support.md#does-not-load-yet).
+The milestones below describe what remains to be tested or built.
 
 ## 1. Rule 1: never crash on what React Native apps normally do
 
@@ -28,22 +26,26 @@ Android and iOS only APIs follow three tiers:
    and warn once.
 3. Throw only where a made-up answer would make the app act wrongly.
 
-**Done when.** Every `RokuHostError` code has a row in the failure policy; every
-`DEGRADE` row has a test that shows no throw, the fallback and exactly one
-development warning; a new thrown error without a row fails review. Candidates
-the audit left for the owner (negative `gap`, `Layout` values in the files other
-work is changing, duplicate `nativeID`, oversized text rasters, the
-`viewabilityConfigCallbackPairs` list, pending accessibility preferences) are
-each decided and either degraded or documented as kept.
+**Current behavior.** Percentage and negative gaps become zero. A list
+with multiple viewability pairs tracks the first. Apps can
+[reject selected fallbacks](getting-started.md#reject-a-fallback-during-testing)
+when testing these cases.
+
+**Done when.** Every `RokuHostError` code has a row in the failure policy.
+Every `DEGRADE` row has a test that shows the default fallback without a
+throw and exactly one development warning per kind. A new thrown error
+without a row fails review.
 
 ## 2. Routers work unchanged
 
 **Goal.** `expo-router` `Stack`, `Tabs` and `Slot` and React Navigation stacks
 work as they do on Android and iOS, including the covered screens retained
 automatically. A screen under another one keeps its state, and its focus
-returns when the top one closes. Expo's file-based entry supplies the route
-tree for `Stack`, `Tabs` and `Slot`. The `C09_ROUTER_SURFACE` guard applies
-to a manually constructed history store that has no route tree.
+returns when the top one closes.
+
+**Current behavior.** The [Expo Router setup](getting-started.md#expo-router)
+uses a companion build plugin to load the original router. The history
+store and `C09_ROUTER_SURFACE` guard belonged to the earlier adapter.
 
 **Done when.** An unmodified expo-router app with a `Stack`, a `Tabs` layout and
 a `Slot`, and a React Navigation native-stack app, build and pass the same
@@ -117,17 +119,23 @@ Literal platform checks inside a Roku-suffixed file count once.
 
 ## 7. `Platform.select` falls back on Roku
 
-**Goal.** `Platform.select({ ios, android })` on Roku no longer returns
-`undefined` when it names neither `roku` nor `native` nor `default`: it tries
-`roku`, then `native`, then `default`, and only then `android`, with one
-development warning. `Platform.OS` stays `"roku"` and `Platform.isTV` stays
-`true`.
+**Current behavior.** `Platform.select` checks for `roku`, `native`,
+`default`, `android` and `ios` in that order. An iOS-only object works.
+The first mobile fallback warns once in development. `Platform.OS`
+stays `"roku"` and `Platform.isTV` stays `true`.
 
-**Done when.** A host test selects with each combination of keys and gets the
-documented value with exactly one warning for the `android` fallback, and none
-when `roku`, `native` or `default` is present.
+**Host coverage.** The [selection tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/platformFacts.test.ts)
+check precedence, values returned unchanged and warning counts.
 
 ## 8. Android-flavoured file and module resolution
+
+**Current behavior.** The [resolver](compatibility.md#how-roku-resolves-platform-code)
+normally tries `.roku`, `.tv` and shared files for relative app imports.
+Mobile fallback tries Android before iOS by default. Finding a file
+still leaves its native dependencies to resolve. For an unknown module,
+`NativeModules` returns `undefined` on property access and
+`TurboModuleRegistry.getEnforcing` throws. A library that requires the
+module during import can fail before rendering a screen.
 
 **Goal.** Platform-specific files resolve `.roku`, then `.native`, then the plain
 file, and only then `.android` when nothing more specific exists, in both the
