@@ -16,7 +16,10 @@ interface ReviewGroup {
 const review: ReviewGroup & { groups: ReviewGroup[] } = read(
   "../../scripts/fixtures/remote-prop-review.json",
 );
-const surface = read("../../compatibility/react-native/0.86/surface.json").exports;
+const { line } = read("../../config/line.json");
+const directory = `../../compatibility/react-native/${line}`;
+const surface = read(`${directory}/surface.json`).exports;
+const ledger = read(`${directory}/status.json`).exports;
 const size = { width: 120, height: 40 };
 const picture = { uri: "pkg:/images/poster.png", width: 20, height: 20 };
 const item = () => h(RN.Text, {}, "Row");
@@ -82,6 +85,19 @@ function subject(name: string, props: Record<string, unknown>, press: () => void
   }
 }
 
+it("lists every prop in the remote review components still needing a decision", () => {
+  const pending = review.components.flatMap((name) =>
+    Object.keys(surface[name].props)
+      .filter((key) => {
+        const status = ledger[name]?.props?.[key]?.status;
+        return !status || status === "unclassified";
+      })
+      .map((key) => `${name}.${key}`),
+  );
+  // The strict TV declarations expose ScrollViewComponentStatics.Context as a prop.
+  expect(pending).toEqual(["TVTextScrollView.Context"]);
+});
+
 describe.each(review.components)("%s platform-only input and drawing props", (name) => {
   it("keeps the recorded fields and remote activation for each accepted prop", async () => {
     const scene = new RecordingSceneGraph(),
@@ -108,7 +124,13 @@ describe.each(review.components)("%s platform-only input and drawing props", (na
       const groups = [review, ...review.groups.filter((group) => group.components.includes(name))];
       const callbacks = new Set(groups.flatMap((group) => group.callbacks));
       const settings = Object.assign({}, ...groups.map((group) => group.settings));
-      const names = Object.keys(surface[name].props).filter(
+      // Our TVTextScrollViewProps extends ScrollViewProps. The strict TV
+      // surface only lists the additions, so keep testing inherited inputs.
+      const props =
+        name === "TVTextScrollView"
+          ? { ...surface.ScrollView.props, ...surface[name].props }
+          : surface[name].props;
+      const names = Object.keys(props).filter(
         (key) => callbacks.has(key) || Object.hasOwn(settings, key),
       );
       expect(names.length).toBeGreaterThan(0);

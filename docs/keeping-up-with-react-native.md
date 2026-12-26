@@ -1,7 +1,8 @@
 # Keeping up with React Native
 
-Status: proposal, written December 7, 2026. One part is built: the
-[upstream watch](#the-upstream-watch). The rest follows the published 0.88.1 release as the renderer and device lab tooling settle. The
+The [line manifest](#the-line-manifest) and the
+[upstream watch](#the-upstream-watch) are available now. The release and
+automation proposals date from December 7, 2026. The
 [decisions](#decisions-for-the-owner) at the end are open.
 
 ## Goal
@@ -104,39 +105,43 @@ this package    weekly intake        cut      intake   0.N.0       check only
 
 ### The line manifest
 
-One file, `config/line.json`, owns every version that moves with React Native.
-The values below are the 0.88 line's.
+[config/line.json](../config/line.json) records the versions the checkout
+follows. On an intake branch, run `pnpm line:set <react-native version>`.
+For example, to try a patch and then check all its references, run
 
-```json
-{
-  "line": "0.88",
-  "reactNative": "0.88.1",
-  "reactNativeTvos": "0.88.1-0",
-  "react": "19.3.0",
-  "reactReconciler": "0.34.0",
-  "scheduler": "0.28.0",
-  "metro": "0.87.3",
-  "reactNativeTooling": "0.88.1",
-  "expoSdk": "58"
-}
+```sh
+pnpm line:set 0.88.2
+pnpm line:check
 ```
 
-Everything else is generated from it or checked against it:
+The command works offline. For a new stable version it proposes the same
+version of the React Native tools and revision `-0` of the TV fork. Verify
+that both exist first. Pass `--tvos` to select another revision on the line
+and `--tooling` to select another tools patch. A new prerelease line needs
+an explicit fork version, for example
+`pnpm line:set 0.89.0-rc.5 --tvos 0.89.0-0rc2`. If no fork exists, compare
+surfaces with `--no-tvos` before adopting the line.
 
-- the version prefix and the React peer range in `package.json`;
-- the dist-tag and the policy text in `config/release.json`;
-- the React Native entries of `config/toolchain.json` and
-  `compatibility/registry.json`;
-- the version the runtime reports, in `src/react-native/environment.ts`;
-- the example template, the version tables in the docs, and the values the tests
-  expect.
+Other versions stay pinned unless you provide `--react`, `--reconciler`,
+`--scheduler`, `--metro` or `--expo` (an SDK number). Review the React group
+together. The renderer depends on React directly. The build selects an app's
+React when its minor matches. Node, pnpm, the Roku SDK and esbuild remain in
+`config/toolchain.json`.
 
-`config/toolchain.json` keeps the versions that do not move with React Native:
-Node, pnpm, the Roku SDK and esbuild.
+The target table in `scripts/lineManifest.mjs` marks the exact values in
+package and release metadata, the registry, the toolchain, the runtime, the
+starter, tests, CI and guides. The renderer keeps its own patch and prerelease
+suffix. Release preparation still owns promotion and the choice of `latest`.
+The setter checks every marker before writing files. A missing or duplicate
+marker needs review. The same table drives `line:check` in `check:fast`,
+which prints mismatches with file and line. Add a marker for each new pin.
+Older lines, release notes, device records and generated reports keep their
+original versions.
 
-Two commands use the manifest. `pnpm line:set <react-native version>` writes it
-and regenerates the rest. `pnpm line:check` fails when a tracked file names a
-version the manifest does not. `line:check` joins `check:fast`.
+Review the diff, refresh the dependency lock and follow the
+[surface and ledger steps](rn-surface.md#adopting-a-new-react-native-minor).
+Refresh generated docs with `pnpm compat:docs` and qualify the new versions.
+The setter makes no network requests and runs no installs, builds or releases.
 
 ### Loop 1: intake, every week
 
@@ -293,8 +298,9 @@ with what npm has and prints what is new:
   renderer and build work apart from API work;
 - a new React release, and the React Native version new Expo apps start on.
 
-It reads the followed versions from `compatibility/registry.json` and
-`config/toolchain.json`, so it needs no manifest yet. It reads npm's dist-tags
+It reads the followed versions from `config/line.json` and the Roku SDK from
+`config/toolchain.json`. For an older checkout without a manifest it reads the
+registry and toolchain instead. It reads npm's dist-tags
 and single-version manifests only. It installs nothing, runs nothing from npm
 and changes nothing in the checkout. `--root <checkout>` reports on another
 checkout, and `--json` prints the whole result.
@@ -312,7 +318,7 @@ surface or the diff; that is step 3 below.
 
 Each step is useful on its own.
 
-1. The manifest, `line:set` and `line:check`. This removes the hand edits.
+1. The manifest, `line:set` and `line:check` are available.
 2. `line:status`.
 3. Intake against `nightly` in report-only mode, using the commands that exist.
 4. The quieter API diff.

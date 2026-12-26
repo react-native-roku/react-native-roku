@@ -1,0 +1,11 @@
+{
+  "line": "0.88",
+  "reactNative": "0.88.1",
+  "reactNativeTvos": "0.88.1-0",
+  "react": "19.3.0",
+  "reactReconciler": "0.34.0",
+  "scheduler": "0.28.0",
+  "metro": "0.87.3",
+  "reactNativeTooling": "0.88.1",
+  "expoSdk": "58"
+}
