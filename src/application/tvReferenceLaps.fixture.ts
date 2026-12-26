@@ -46,6 +46,7 @@ export class LapSceneGraph extends RoutedSceneGraph {
 
   override create(type: string) {
     const node = super.create(type);
+    if (typeof WeakRef === "undefined") throw Error("Counting retired handles needs WeakRef");
     this.records.add(new WeakRef(node));
     this.created++;
     return node;
