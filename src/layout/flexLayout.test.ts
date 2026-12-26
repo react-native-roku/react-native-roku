@@ -11,6 +11,18 @@ const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): 
 const viewport = { width: 1000, height: 600 };
 
 describe("P02 admitted flex layout (host evidence)", () => {
+  it("uses the natural height for invalid ratios and preserves automatic and valid ratios", () => {
+    const height = (aspectRatio: unknown) => {
+      const box = node({ width: 100, aspectRatio }, [node({ height: 18 })]);
+      return calculateFlexLayout(node({}, [box]), viewport).get(box)?.height;
+    };
+    expect(height("auto")).toBe(18);
+    expect(height("5 / 2")).toBe(40);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(0);
+    for (const ratio of [0, -1, Number.MIN_VALUE, "1e100", "1/0"]) expect(height(ratio)).toBe(18);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  });
+
   it("warns once when ignoring nonfinite dimensions, offsets and gutters", () => {
     const meter = node({
       width: "NaN%",

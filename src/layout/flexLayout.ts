@@ -158,13 +158,17 @@ export function enumValue(
 }
 
 export function layoutAspectRatio(value: unknown): number {
+  if (value == null || value === "auto") return NaN;
   try {
-    return yogaAspectRatio(value);
+    const ratio = yogaAspectRatio(value);
+    // Yoga divides by this value after converting it to single precision.
+    const native = Math.fround(ratio);
+    if (native > 0 && Number.isFinite(native)) return ratio;
   } catch (error) {
     if (!(error instanceof RokuHostError) || error.code !== "C03_LAYOUT_VALUE") throw error;
-    degraded("C03_LAYOUT_VALUE", "Ignoring unreadable aspectRatio.", "aspect-ratio");
-    return NaN;
   }
+  degraded("C03_LAYOUT_VALUE", "Ignoring an invalid aspectRatio.", "aspect-ratio");
+  return NaN;
 }
 
 // Old Yoga lets its start/end fallback to EDGE_ALL mask an explicit side.

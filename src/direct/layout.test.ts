@@ -176,6 +176,10 @@ it.each([
   ["left", 18, "auto"],
   ["flexGrow", 1, "unknown"],
   ["aspectRatio", 2, "1/0"],
+  ["aspectRatio", 2, 0],
+  ["aspectRatio", 2, -1],
+  ["aspectRatio", 2, Number.MIN_VALUE],
+  ["aspectRatio", 2, "1e100"],
 ] as const)("clears unsupported %s on both paths", (key, previous, invalid) => {
   const { engine, create, root, insert, style, verify } = fixture();
   try {
