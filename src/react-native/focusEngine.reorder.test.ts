@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { createElement as h } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
@@ -96,7 +98,7 @@ function fixture(input: NativeInput, cacheNativeNodes: boolean) {
     expect(lit).toEqual([id]);
     return id;
   }
-  return { root, node, press, settle, focused, router: scene.router };
+  return { root, scene, node, press, settle, focused, router: scene.router };
 }
 
 afterEach(() => {
@@ -136,6 +138,17 @@ function withSecondCardFocused(
   });
 }
 
+function cardStyle(id: string, focused: boolean) {
+  return {
+    position: "absolute" as const,
+    left: cards.indexOf(id) * 100,
+    top: 0,
+    width: 80,
+    height: 80,
+    opacity: focused ? 1 : 0.5,
+  };
+}
+
 for (const cached of [false, true]) {
   it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
     `follows the ID when two mounted cards trade places and IDs (cache ${cached})`,
@@ -150,14 +163,7 @@ for (const cached of [false, true]) {
                 key: slot,
                 nativeID: id,
                 onPress: () => picked.push(id),
-                style: ({ focused }: { focused: boolean }) => ({
-                  position: "absolute" as const,
-                  left: cards.indexOf(id) * 100,
-                  top: 0,
-                  width: 80,
-                  height: 80,
-                  opacity: focused ? 1 : 0.5,
-                }),
+                style: ({ focused }: { focused: boolean }) => cardStyle(id, focused),
               }),
             ),
           );
@@ -191,6 +197,123 @@ for (const cached of [false, true]) {
         expect.soft(picked).toEqual([selected]);
         expect(f.focused()).toBe(selected);
       }),
+  );
+}
+
+const restingColor = "0x1C2A38FF";
+const focusedColor = "0x87CEFAFF";
+function paintedCard(id: string, key: number | string, position = id) {
+  return h(Pressable, {
+    key,
+    nativeID: id,
+    tvFocusPresentation: { restingColor, focusedColor },
+    style: ({ focused }: { focused: boolean }) => ({
+      ...cardStyle(position, focused),
+      backgroundColor: focused ? focusedColor : restingColor,
+    }),
+  });
+}
+
+it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  "highlights the new neighbor's background when mounted cards exchange IDs",
+  () =>
+    withFixture(false, async (f) => {
+      const other = rest[0];
+      const render = (ids: string[]) => {
+        f.root.render(ids.map((id, slot) => paintedCard(id, slot)));
+      };
+      const color = (id: string) => f.node(id)!.children[0].fields.color;
+      render([first, selected, other]);
+      await f.settle();
+      expect(f.focused()).toBe(first);
+      const original = f.node(selected);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect(color(selected)).toBe(focusedColor);
+      await f.settle();
+      f.press("left");
+      await f.settle();
+      expect(f.focused()).toBe(first);
+
+      // Even an uncached lookup can find a paint name on the wrong card.
+      render([first, other, selected]);
+      await f.settle();
+      expect(f.node(other)).toBe(original);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect(f.router.physical).toBe(f.node(selected));
+      expect.soft(color(selected), "before reports").toBe(focusedColor);
+      expect.soft(color(other), "before reports").toBe(restingColor);
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      expect(color(selected)).toBe(focusedColor);
+      expect(color(other)).toBe(restingColor);
+    }),
+);
+
+// A prepared move looks up both the focus target and its background.
+// Only the target has its own entry in the next focus table's drop list.
+const nextTurn = setImmediate;
+for (const cached of [false, true]) {
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `releases removed backgrounds across 40 neighbor replacements (cache ${cached})`,
+    () =>
+      withFixture(cached, async (f) => {
+        setFlagsFromString("--expose_gc");
+        const collect: () => void = runInNewContext("gc");
+        const backgrounds: WeakRef<object>[] = [];
+        const retained = async () => {
+          let count = 0;
+          for (let attempt = 0; attempt < 4; attempt++) {
+            await new Promise<void>((resolve) => nextTurn(resolve));
+            collect();
+            count = backgrounds.filter((ref) => ref.deref()).length;
+            if (!count) break;
+          }
+          return count;
+        };
+        const render = async (id?: string) => {
+          f.root.render([paintedCard(first, first), id ? paintedCard(id, id, selected) : null]);
+          await f.settle();
+          expect(f.focused()).toBe(first);
+        };
+        await render();
+        const samples = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          const id = `tile-next-${lap}`;
+          const paint = `${id}#paint`;
+          await render(id);
+          expect(f.node(paint)?.fields.color).toBe(restingColor);
+          expect(f.press("right")).toMatchObject({ moved: true, focus: id });
+          expect(f.node(paint)?.fields.color).toBe(focusedColor);
+          backgrounds.push(new WeakRef(f.node(paint)!));
+          await f.settle();
+          expect(f.focused()).toBe(id);
+          f.press("left");
+          await f.settle();
+          expect(f.focused()).toBe(first);
+          await render();
+          expect(f.node(paint)).toBeUndefined();
+          expect(f.router.nodes?.has(id)).toBe(false);
+          // Discard test history without dropping any undelivered reports.
+          expect(f.router.outbox).toHaveLength(0);
+          f.scene.operations.length = f.scene.published.length = 0;
+          f.router.tables.length = f.router.keyEvents.length = 0;
+          if (lap === 10 || lap === 40) samples.push(await retained());
+        }
+        f.root.unmount();
+        // Removing the focused anchor queues its final loss observation.
+        f.router.flush();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(f.router.physical).toBeUndefined();
+        expect(f.scene.listenerCount).toBe(0);
+        expect(f.scene.nodes.size).toBe(1);
+        expect(f.router.nodes?.size).toBe(0);
+        const afterReset = await retained();
+        console.info("Removed focus backgrounds", { cached, samples, afterReset });
+        expect(afterReset).toBe(0);
+        expect(samples[1], "removed backgrounds at lap 40 compared with lap 10").toBe(samples[0]);
+      }),
+    30_000,
   );
 }
 

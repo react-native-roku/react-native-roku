@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { warnOnce } from "../host/degrade";
 import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type {
@@ -14,7 +15,12 @@ import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
 import { paintTextMask } from "./rasterPixels";
 import { rgbaPng, whiteAlphaMaskPng } from "./png";
-import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
+import {
+  maximumRasterEdge,
+  textureScale,
+  warnTextureReduction,
+  type TextureBounds,
+} from "./textureBounds";
 export interface TextRasterTransport {
   /** Alpha coverage or straight RGBA pixels with the authored opacity still unapplied. */
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
@@ -38,7 +44,8 @@ interface Entry {
   readonly pending: Promise<TextRasterImage>;
   references: number;
   image?: TextRasterImage;
-  /** Undefined means the queued entry has an owner outside screen scheduling. */
+  /** A caller without a visibility check needs the draw even if all views leave. */
+  required?: boolean;
   owners?: Set<QueuedOwner>;
   rechecking?: boolean;
 }
@@ -47,6 +54,15 @@ interface QueuedRaster {
   readonly mask: boolean;
   readonly run: () => Promise<void>;
   readonly reject: (error: unknown) => void;
+}
+function validRasterEdge(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= maximumRasterEdge;
+}
+function textBytes({ width, height }: TextRasterSpec) {
+  // Match newTextBitmap before a rejected draw can displace a cached image.
+  if (!validRasterEdge(width) || !validRasterEdge(height))
+    throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid text bitmap dimensions");
+  return width * height * 4;
 }
 /** Bounded whole-text rasters. Visible/committing text retains its own lease. */
 export class TextRasterCache implements TextRasterProvider {
@@ -69,26 +85,24 @@ export class TextRasterCache implements TextRasterProvider {
         this.entries.delete(entry.key);
         this.bytes -= entry.size;
       });
-      this.resumeQueued = this.queue.resume;
+      // Share this queue's weak index with the separately bundled frontend.
+      this.resumeQueued = Object.assign(this.queue.resume, {
+        [Symbol.for("react-native-roku.pendingBitmapSlots")]: this.queue.slots,
+      });
     }
   }
 
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
     const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
-    return this.acquireImage(
-      key,
-      spec.width * spec.height * 4,
-      (name) => this.render(spec, name),
-      request,
-    );
+    return this.acquireImage(key, textBytes(spec), (name) => this.render(spec, name), request);
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
     const specs = inlineRasterSpecs(request, true, this.bounds),
       spec = specs[0];
     return this.acquireImage(
       `inline:${JSON.stringify(specs)}`,
-      spec.width * spec.height * 4,
+      textBytes(spec),
       async (name) => {
         // Mixed text never has a shadow (inlineRasterSpecs refuses one).
         if (this.transport.draw) return this.drawn(spec, await this.transport.draw(specs, name));
@@ -135,12 +149,8 @@ export class TextRasterCache implements TextRasterProvider {
   }): Promise<TextRasterLease> {
     const { key, width, height, pixels, roundedMaskScanlines, kind } = request;
     if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width < 1 ||
-      height < 1 ||
-      width > 2048 ||
-      height > 2048 ||
+      !validRasterEdge(width) ||
+      !validRasterEdge(height) ||
       (typeof pixels !== "function" && pixels.length !== width * height * 4)
     )
       throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap dimensions or byte count");
@@ -216,10 +226,6 @@ export class TextRasterCache implements TextRasterProvider {
       });
       entry = { key, size, pending, references: 1 };
       this.entries.set(key, entry);
-      // A covered image can wait indefinitely for idle time. Let each caller
-      // stop waiting independently when its node leaves the screen.
-      let owners: Set<QueuedOwner> | undefined;
-      RNR_DIRECT: if (priority) owners = entry.owners = new Set<QueuedOwner>();
       const owned = entry;
       let started!: number;
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__) {
@@ -236,7 +242,8 @@ export class TextRasterCache implements TextRasterProvider {
             console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
           }
           owned.image = image;
-          RNR_DIRECT: if (owners) {
+          RNR_DIRECT: if (owned.owners) {
+            const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.resolve(image);
             owners.clear();
@@ -249,7 +256,8 @@ export class TextRasterCache implements TextRasterProvider {
             this.entries.delete(key);
             this.bytes -= size;
           }
-          RNR_DIRECT: if (owners) {
+          RNR_DIRECT: if (owned.owners) {
+            const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.reject(error);
             owners.clear();
@@ -261,7 +269,7 @@ export class TextRasterCache implements TextRasterProvider {
         for (const uri of retired) {
           if (this.disposed) break;
           try {
-            void this.transport.delete(uri).catch(() => undefined);
+            void this.transport.delete(uri).catch(warnFileRemoval);
           } catch (error) {
             // All these files have already left the cache. A synchronous
             // failure on one should not skip cleanup of the remaining files.
@@ -299,10 +307,17 @@ export class TextRasterCache implements TextRasterProvider {
       RNR_DIRECT: if (entry.owners) this.queue!.joined(entry);
     }
     let pending = entry.pending;
-    RNR_DIRECT: if (entry.owners) {
-      const { owners } = entry;
-      if (priority) pending = waitForImage(owners, priority);
-      else entry.owners = undefined;
+    let slot: { recheck?: () => void } | undefined;
+    RNR_DIRECT: if (this.queue && !entry.image) {
+      if (!priority) entry.required = true;
+      else {
+        slot = this.queue.slots.get(priority);
+        // Keep views independently cancellable even when another caller
+        // has already committed the queue to drawing this image.
+        if (!entry.required || slot)
+          pending = waitForImage((entry.owners ??= new Set<QueuedOwner>()), priority);
+        if (slot) slot.recheck = this.queue.recheck.bind(this.queue, entry);
+      }
     }
     let image: TextRasterImage;
     try {
@@ -310,6 +325,8 @@ export class TextRasterCache implements TextRasterProvider {
     } catch (error) {
       entry.references--;
       throw error;
+    } finally {
+      RNR_DIRECT: if (slot) slot.recheck = undefined;
     }
     if (this.disposed) {
       entry.references--;
@@ -365,10 +382,11 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private trim(additional: number): string[] {
-    // A non-finite measured width can survive frame calculation. Even a
-    // failed draw would leave the byte counter at NaN and disable eviction.
+    // Adding and then subtracting NaN would permanently disable eviction.
     if (!Number.isSafeInteger(additional) || additional <= 0)
       throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid raster allocation size");
+    if (!Number.isFinite(this.maximumBytes))
+      throw new RokuHostError("C04_RASTER_BUDGET", "The bitmap byte budget must be finite");
     const retired: Entry[] = [];
     let retainedBytes = this.bytes;
     for (const entry of this.entries.values()) {
@@ -395,17 +413,33 @@ export class TextRasterCache implements TextRasterProvider {
   dispose(): void {
     if (this.transportDisposed || this.disposing) return;
     this.disposed = true;
-    RNR_DIRECT: this.queue?.close();
-    this.entries.clear();
-    this.bytes = 0;
     this.disposing = true;
     try {
+      RNR_DIRECT: this.queue?.close();
+      this.entries.clear();
+      this.bytes = 0;
       this.transport.dispose();
       this.transportDisposed = true;
     } finally {
       this.disposing = false;
     }
   }
+}
+
+// A file can outlive its cache entry. Avoid retaining the cache or an
+// address while a delete waits behind other transport operations.
+function warnFileRemoval(error: unknown) {
+  try {
+    // Closing the native task cancels outstanding deletes and sweeps the directory.
+    if (error instanceof RokuHostError && error.code === "C04_RASTER_DISPOSED") return;
+  } catch {
+    // A custom transport can reject with an object that refuses inspection.
+  }
+  warnOnce(
+    "raster-file-removal",
+    "C04_RASTER_FILE_CLEANUP",
+    "A temporary bitmap could not be deleted. Its file may remain after eviction.",
+  );
 }
 
 // A closure created beside the queued draw can keep its source pixels alive
@@ -434,10 +468,11 @@ const coveredRasterDelay = 500;
 
 /** Work waits here until it can claim the serialized native raster transport. */
 class VisibleRasterQueue {
+  readonly slots = new WeakMap<RasterPriority, { recheck?: () => void }>();
   private readonly jobs: QueuedRaster[] = [];
   private queuedMasks = 0;
   private consecutiveMasks = 0;
-  private active?: Entry;
+  private active?: Pick<QueuedRaster, "entry" | "reject">;
   private checking = false;
   private scheduled = false;
   private closed = false;
@@ -460,25 +495,32 @@ class VisibleRasterQueue {
 
   joined(entry: Entry) {
     if (!this.active) return this.resume();
-    // Replacing cards can add callers without consuming any more bytes.
-    // While a write stalls, prune this shared draw once per turn.
-    if (this.checking || entry.rechecking) return;
+    if (!this.checking) this.recheck(entry);
+  }
+
+  recheck(entry: Entry) {
+    // A scheduled drain can stop at any earlier visible image. Keep the
+    // removed slot's own check even if no write has started yet.
+    if (this.closed || entry.rechecking) return;
     entry.rechecking = true;
     queueMicrotask(() => {
       entry.rechecking = false;
-      if (!this.active || this.closed || !entry.owners) return;
-      if (entry === this.active) {
+      if (this.closed || !entry.owners) return;
+      if (entry === this.active?.entry) {
         // A write already issued still owns its reservation, even when
         // every caller leaves. A new caller can join until it completes.
         this.inspectOwners(entry);
         return;
       }
       const index = this.jobs.findIndex((job) => job.entry === entry);
-      if (index >= 0) this.inspect(index);
+      if (index >= 0 && this.inspect(index) === "removed" && !this.jobs.length)
+        this.resetCoveredDelay();
     });
   }
 
   reclaim(bytes: number) {
+    // Evicting a finished image alone should not restart the covered delay.
+    if (!this.jobs.length) return;
     // A nested acquisition cannot rescan or splice the job being checked.
     if (this.checking || this.closed) return;
     let index = 0;
@@ -506,12 +548,16 @@ class VisibleRasterQueue {
   private inspectOwners(entry: Entry) {
     const owners = entry.owners;
     if (!owners) return "visible";
+    const required = entry.required;
     let visible = false;
     let failure: unknown;
     let obsolete: RokuHostError | undefined;
     for (const owner of owners) {
       let priority: ReturnType<RasterPriority>;
       const check = owner.priority;
+      // Once the draw is required, only renderer slots still need a check
+      // so a removed view can stop waiting for a stalled write.
+      if (required && !this.slots.has(check)) continue;
       this.checking = true;
       try {
         priority = check();
@@ -520,7 +566,7 @@ class VisibleRasterQueue {
         failure = error;
         owners.delete(owner);
         owner.reject(error);
-        if (!entry.owners) return "visible";
+        if (entry.required !== required) return "visible";
         continue;
       } finally {
         this.checking = false;
@@ -528,7 +574,7 @@ class VisibleRasterQueue {
       // The callback can close the queue or add an owner that needs
       // the image immediately, even if every earlier owner has gone.
       if (this.closed) return "closed";
-      if (!entry.owners) return "visible";
+      if (entry.required !== required) return "visible";
       if (priority === "obsolete") {
         owners.delete(owner);
         // A whole screen can drop the same mask at once. Capture one
@@ -541,7 +587,8 @@ class VisibleRasterQueue {
       }
       if (priority === "visible") visible = true;
     }
-    if (owners.size) return visible ? "visible" : "covered";
+    if (required || visible) return "visible";
+    if (owners.size) return "covered";
     return { reason: obsolete ?? failure };
   }
 
@@ -570,26 +617,37 @@ class VisibleRasterQueue {
       index++;
     }
     if (firstVisible >= 0) {
-      this.resetCoveredDelay();
       this.consecutiveMasks = this.jobs[firstVisible].mask ? this.consecutiveMasks + 1 : 0;
       this.start(firstVisible);
+      this.resetCoveredDelay();
       return;
     }
     this.consecutiveMasks = 0;
     if (covered < 0) this.resetCoveredDelay();
     else if (this.coveredReady) this.start(covered);
-    else if (this.coveredTimer === undefined)
-      this.coveredTimer = setTimeout(() => {
-        this.coveredTimer = undefined;
+    else if (this.coveredTimer === undefined) {
+      try {
+        const timer = setTimeout(() => {
+          if (this.coveredTimer !== timer) return;
+          this.coveredTimer = undefined;
+          this.coveredReady = true;
+          this.resume();
+        }, coveredRasterDelay);
+        this.coveredTimer = timer;
+      } catch {
+        // The delay is optional. Recheck visibility next turn instead of
+        // leaving every covered owner waiting for a timer that never armed.
         this.coveredReady = true;
         this.resume();
-      }, coveredRasterDelay);
+      }
+    }
   };
 
   private start(index: number) {
     const [job] = this.jobs.splice(index, 1);
     if (job.mask) this.queuedMasks--;
-    this.active = job.entry;
+    // Keep a way to release callers on close without keeping the pixel producer.
+    this.active = { entry: job.entry, reject: job.reject };
     try {
       void job.run().then(this.finish, this.finish);
     } catch (error) {
@@ -600,9 +658,19 @@ class VisibleRasterQueue {
 
   private resetCoveredDelay() {
     this.coveredReady = false;
-    if (this.coveredTimer === undefined) return;
-    clearTimeout(this.coveredTimer);
+    const timer = this.coveredTimer;
+    if (timer === undefined) return;
+    // A late callback must not wake a newer screen's delay.
     this.coveredTimer = undefined;
+    try {
+      clearTimeout(timer);
+    } catch {
+      warnOnce(
+        "covered-raster-timer-cleanup",
+        "C04_RASTER_TIMER_CLEANUP",
+        "Roku could not cancel a covered bitmap delay. Its callback will be ignored.",
+      );
+    }
   }
 
   private finish = () => {
@@ -615,8 +683,11 @@ class VisibleRasterQueue {
     this.closed = true;
     this.queuedMasks = 0;
     this.resetCoveredDelay();
-    for (const job of this.jobs.splice(0))
-      job.reject(new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired"));
+    if (!this.active && !this.jobs.length) return;
+    const error = new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
+    this.active?.reject(error);
+    this.active = undefined;
+    for (const job of this.jobs.splice(0)) job.reject(error);
   }
 }
 

@@ -20,6 +20,21 @@ function fixture(maximumBytes = 400, prioritizeVisible = false) {
   return { cache, transport, pixels };
 }
 
+it.each([NaN, Infinity, -Infinity])("rejects a byte budget of %s", async (limit) => {
+  const { cache, pixels, transport } = fixture(limit, true);
+  const draw = vi.fn(pixels.pixels);
+  try {
+    await expect(cache.acquirePixels({ ...pixels, pixels: draw })).rejects.toMatchObject({
+      code: "C04_RASTER_BUDGET",
+    });
+    expect(draw).not.toHaveBeenCalled();
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("keeps drawing after a queued mask's priority check throws", async () => {
   const { cache, pixels, transport } = fixture(800, true);
   const failure = Error("Cannot check visibility");
@@ -155,6 +170,78 @@ it.each(["obsolete", "throws"])(
     }
   },
 );
+
+it("checks owners again if the timer for a covered mask cannot start", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const schedule = vi.spyOn(globalThis, "setTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot schedule the covered delay");
+  });
+  let checks = 0;
+  try {
+    const lease = await cache.acquirePixels({
+      ...pixels,
+      kind: "mask",
+      priority: () => {
+        checks++;
+        return "covered";
+      },
+    });
+    expect(checks).toBe(2);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    lease.release();
+  } finally {
+    schedule.mockRestore();
+    cache.dispose();
+  }
+});
+
+it("ignores a late covered timer after a visible draw restarts the delay", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { cache, pixels, transport } = fixture(800, true);
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    throw Error("Cannot cancel the covered delay");
+  });
+  try {
+    const hidden = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    await vi.advanceTimersByTimeAsync(499);
+    (await cache.acquirePixels({ ...pixels, key: "visible" })).release();
+    expect(clear).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    (await hidden).release();
+    expect(transport.write).toHaveBeenCalledTimes(2);
+  } finally {
+    clear.mockRestore();
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("settles covered owners even if cancelling the delay reenters disposal and fails", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { cache, pixels, transport } = fixture(400, true);
+  const clear = vi.spyOn(globalThis, "clearTimeout").mockImplementationOnce(() => {
+    cache.dispose();
+    throw Error("Cannot cancel the covered delay");
+  });
+  try {
+    const hidden = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    const retired = expect(hidden).rejects.toThrow("C04_RASTER_DISPOSED");
+    await vi.advanceTimersByTimeAsync(1);
+    cache.dispose();
+    await retired;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  } finally {
+    clear.mockRestore();
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
 
 it("drops removed cards while a covered card still waits for the same mask", async () => {
   vi.useFakeTimers();
@@ -363,7 +450,7 @@ it.each(["ready", "failed", "disposed"])(
       current = true;
       const replacement = card();
       if (outcome === "disposed") cache.dispose();
-      finish();
+      else finish();
       if (outcome === "ready") {
         const lease = await replacement;
         expect(lease.image.uri).toBe("fixture:/shared.png");
@@ -371,7 +458,12 @@ it.each(["ready", "failed", "disposed"])(
         expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
       } else {
         if (outcome === "failed") await expect(replacement).rejects.toBe(failure);
-        else await expect(replacement).rejects.toThrow("C04_RASTER_DISPOSED");
+        else {
+          // A transport can leave the active write pending after disposal.
+          await expect(replacement).rejects.toThrow("C04_RASTER_DISPOSED");
+          finish();
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
         expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
       }
       expect(transport.write).toHaveBeenCalledOnce();

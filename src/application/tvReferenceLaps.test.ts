@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
-import { setFlagsFromString } from "node:v8";
+import { performance as hostPerformance } from "node:perf_hooks";
+import { getHeapCodeStatistics, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { createElement } from "react";
 import { expect, it, vi } from "vitest";
@@ -9,12 +10,14 @@ import config from "../../examples/tv-reference/heavy/roku.config.json";
 import type { Element } from "../direct/node";
 import { DirectPlacements } from "../direct/placements";
 import { createDirectReconciler } from "../direct/reconciler";
+import { createDirectRoot } from "../direct/root";
 import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { NativeSystemState } from "../react-native/NativeSystemState";
-import { viewForNativeTag } from "../react-native/nativeViewHandle";
+import { viewForNativeTag, type NativeViewHandle } from "../react-native/nativeViewHandle";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { mountApplication } from "./mountApplication";
 import {
   LapSceneGraph,
@@ -42,11 +45,12 @@ function watchRemovedElements() {
   const collect: () => void = runInNewContext("gc");
   const nextTurn = setImmediate;
   const refs = new Map<WeakRef<Element>, number>();
-  const retiredTags = new Set<number>();
+  const retiredTags = new Map<number, WeakRef<NativeViewHandle> | undefined>();
   let renderer: WeakRef<DirectScene> | undefined;
   const ownership = { placementOwners: 0, placedTags: 0, sharedEffects: 0, effectUsers: 0 };
   let removed = 0;
   let taggedRemovals = 0;
+  let viewsObserved = 0;
   let lap = 0;
   // A spy's argument history would keep the whole tree alive. Publication sees
   // every detached descendant and excludes moves within the same commit.
@@ -56,7 +60,9 @@ function watchRemovedElements() {
       refs.set(new WeakRef(element), lap);
       const tag = element.props.layout?.nativeTag;
       if (tag != null) {
-        retiredTags.add(tag);
+        const view = element.props.layout?.view;
+        retiredTags.set(tag, view && new WeakRef(view));
+        if (view) viewsObserved++;
         taggedRemovals++;
       }
     }
@@ -115,16 +121,24 @@ function watchRemovedElements() {
         oldestLap ??= when;
         byType[element.type] = (byType[element.type] ?? 0) + 1;
       }
-      // A view can survive a host replacement. Keep only numeric tags so
-      // this probe cannot itself keep a view or its root alive.
-      for (const tag of retiredTags) if (!viewForNativeTag(tag)) retiredTags.delete(tag);
+      // A mounted view can survive a host replacement. Count it separately
+      // from handles that remain reachable after their binding disappears.
+      let stillBound = 0;
+      let unboundViews = 0;
+      for (const [tag, view] of retiredTags) {
+        if (viewForNativeTag(tag)) stillBound++;
+        else if (view?.deref()) unboundViews++;
+        else retiredTags.delete(tag);
+      }
       return {
         count: refs.size,
         byType,
         oldestLap,
         memory,
         taggedRemovals,
-        stillBound: retiredTags.size,
+        viewsObserved,
+        stillBound,
+        unboundViews,
       };
     },
     restore() {
@@ -196,6 +210,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       const yoga = watchYogaNodes();
       const paragraphs = watchParagraphs();
       let fixture: ReturnType<typeof mount> | undefined;
+      let timersAfterDisposal: number;
       try {
         fixture = mount();
         const { app, scene, system, diagnostics, traffic, settle, focus, press } = fixture;
@@ -282,6 +297,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             yogaArenaBytes: yoga.arenaBytes,
             removalsSoFar: elements.removed,
             taggedRemovalsSoFar: reachable.taggedRemovals,
+            viewsObservedSoFar: reachable.viewsObserved,
             sceneNodesCreated: scene.created,
             rasterCommands: traffic(),
             oldestRetainedLap: reachable.oldestLap,
@@ -306,10 +322,20 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               observers,
               reachableRemovedElements: reachable.count,
               removedTagsStillBound: reachable.stillBound,
+              reachableUnboundViews: reachable.unboundViews,
               reachableRemovedByType: reachable.byType,
             },
           };
-          if (lap === 10 || lap === 40) checkpoints.push(sample);
+          // Repeated calls can grow V8's compiled code even with a stable
+          // scene. Keep this diagnostic out of the renderer assertions.
+          if (lap === 10 || lap === 40)
+            checkpoints.push({
+              ...sample,
+              v8Code: getHeapCodeStatistics(),
+              // Inspect the host timeline without storing entries or clearing other tests' data.
+              hostMarks: hostPerformance.getEntriesByType("mark").length,
+              hostMeasures: hostPerformance.getEntriesByType("measure").length,
+            });
           const counters = {
             ...sample.counts,
             ...sample.counts.rasters,
@@ -319,6 +345,9 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               0,
             ),
             heapBytes: sample.heapBytes,
+            externalBytes: sample.externalBytes,
+            arrayBufferBytes: sample.arrayBufferBytes,
+            yogaArenaBytes: sample.yogaArenaBytes,
             missed,
           };
           for (const [name, value] of Object.entries(counters)) {
@@ -346,6 +375,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(early.focusedID).toBe(card(0));
         expect(late.focusedID).toBe(card(0));
         expect(early.taggedRemovalsSoFar).toBeGreaterThan(0);
+        expect(early.viewsObservedSoFar).toBeGreaterThan(0);
         expect(early.counts.paragraphCaches).toBeGreaterThan(0);
         // Each shelf heading plus the hero title and synopsis use letter spacing.
         // Both checkpoints could otherwise be comparing the plain text fallback.
@@ -355,6 +385,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       } finally {
         try {
           await fixture?.app.dispose();
+          // Drain next-turn callbacks without waiting out a scroll indicator
+          // or a bitmap deadline that should have been cancelled on unmount.
+          await vi.advanceTimersByTimeAsync(1);
+          timersAfterDisposal = vi.getTimerCount();
         } finally {
           paragraphs.restore();
           yoga.restore();
@@ -364,6 +398,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         }
       }
       const { app, scene, system, diagnostics } = fixture;
+      expect(timersAfterDisposal).toBe(0);
       expect(yoga.live).toBe(0);
       expect(scene.nodes.size).toBe(1);
       expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
@@ -484,6 +519,79 @@ for (const grouped of [false, true]) {
       expect(port.nodes.size).toBe(1);
       expect(port.listenerCount).toBe(0);
       expect(port.openSubscriptions).toBe(0);
+    },
+  );
+}
+
+// A hidden child can leave the native tree while the screen still has
+// its layout saved for reveal. Compare removing its handler first with
+// keeping the handler until the child leaves.
+for (const removeHandler of [false, true]) {
+  const action = removeHandler ? "clearing" : "keeping";
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `checks removed leaves after ${action} their layout handlers under cover`,
+    async () => {
+      const viewport = { width: 120, height: 100 };
+      const style = { width: 20, height: 10 };
+      const port = new RecordingSceneGraph();
+      const root = createDirectRoot(port, {
+        viewport,
+        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+      });
+      const onLayout = vi.fn();
+      const render = (hidden: boolean, key?: number, measure = true) => {
+        const layout = { style, onLayout: measure ? onLayout : undefined };
+        root.render(
+          createElement(
+            "group",
+            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+            key === undefined ? null : createElement("rectangle", { key, layout }),
+          ),
+        );
+      };
+      const elements = watchRemovedElements();
+      const defer = DirectScene.prototype.deferCoveredLayout;
+      let prepared = 0;
+      DirectScene.prototype.deferCoveredLayout = function (this: DirectScene, node, rect) {
+        const saved = defer.call(this, node, rect);
+        if (saved) prepared++;
+        return saved;
+      };
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        render(false);
+        await root.whenCommitted();
+        const covered = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          elements.beginLap(lap);
+          render(true, lap);
+          await vi.advanceTimersByTimeAsync(32);
+          if (removeHandler) render(true, lap, false);
+          render(true);
+          await vi.advanceTimersByTimeAsync(32);
+          if (lap === 10 || lap === 40) {
+            expect(port.nodes.size).toBe(2);
+            expect(elements.removed).toBe(lap);
+            const { count, oldestLap } = await elements.reachable();
+            covered.push({ lap, count, oldestLap });
+          }
+        }
+        expect(prepared).toBe(40);
+        render(false);
+        await root.whenCommitted();
+        const revealed = await elements.reachable();
+        console.info(
+          `Covered leaves ${action} handlers`,
+          JSON.stringify({ covered, revealed: revealed.count }),
+        );
+        expect(onLayout).not.toHaveBeenCalled();
+        expect(revealed.count).toBe(0);
+      } finally {
+        DirectScene.prototype.deferCoveredLayout = defer;
+        elements.restore();
+        vi.useRealTimers();
+        root.unmount();
+      }
     },
   );
 }

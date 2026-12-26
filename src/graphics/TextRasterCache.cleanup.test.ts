@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { createDirectReconciler } from "../direct/reconciler";
 import { DirectScene } from "../direct/scene";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { roundedMask } from "./surfaces";
 import { TextRasterCache } from "./TextRasterCache";
 
 it("retires admission immediately and retries only a failed transport disposal", async () => {
@@ -95,9 +96,9 @@ it.each([false, true])(
   },
 );
 
-function maskScene() {
+function maskScene(Cache = TextRasterCache) {
   const write = vi.fn(async () => "fixture:/shared.png");
-  const cache = new TextRasterCache(
+  const cache = new Cache(
     { mask: async () => new Uint8Array(), write, delete: async () => {}, dispose() {} },
     undefined,
     undefined,
@@ -116,7 +117,7 @@ function maskScene() {
   return { cache, scene, write, dispose };
 }
 
-function replaceMaskCallback(scene: DirectScene, ready: () => void) {
+function replaceMaskCallback(scene: DirectScene, ready: () => void, onRasterFailure?: () => void) {
   const style = { width: 40, height: 40 };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
   const old = () => {
@@ -128,7 +129,12 @@ function replaceMaskCallback(scene: DirectScene, ready: () => void) {
   const slot = mask.bitmap;
   expect(slot?.started).toBe(true);
   scene.update(mask, {
-    layout: { ...layout, radiusStyle: { ...layout.radiusStyle }, onMaskBitmap: ready },
+    layout: {
+      ...layout,
+      radiusStyle: { ...layout.radiusStyle },
+      onMaskBitmap: ready,
+      onRasterFailure,
+    },
   });
   scene.flush();
   expect(mask.bitmap).toBe(slot);
@@ -148,6 +154,26 @@ it("forgets the old callback and radius style while the same mask stays on scree
     scene.remove(scene.root, scene.root.children[0]);
     scene.flush();
     expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    dispose();
+  }
+});
+
+it("forgets the previous mask style after both writes fail on a mounted view", async () => {
+  const { cache, scene, write, dispose } = maskScene();
+  const ready = vi.fn();
+  const failed = vi.fn();
+  write.mockRejectedValue(Error("Mask write refused"));
+  try {
+    const previous = replaceMaskCallback(scene, ready, failed);
+    await expectCollected(previous.callback);
+    await expectCollected(previous.style);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(ready).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toEqual({ entries: 0, pending: 0, leased: 0, bytes: 0 });
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
   } finally {
     dispose();
   }
@@ -196,8 +222,8 @@ it("collects the first mask while its shared image is still waiting for idle tim
   }
 });
 
-function addSharedMask(scene: DirectScene) {
-  const style = { width: 40, height: 40 };
+function addSharedMask(scene: DirectScene, size = 40) {
+  const style = { width: size, height: size };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
   const mask = scene.create("maskGroup", { layout });
   scene.insert(scene.root, mask);
@@ -205,16 +231,105 @@ function addSharedMask(scene: DirectScene) {
   return new WeakRef(mask);
 }
 
-it("collects the original mask before its active write finishes for a replacement", async () => {
-  const { cache, scene, write, dispose } = maskScene();
+function blockedMaskScene(Cache = TextRasterCache) {
+  const fixture = maskScene(Cache);
   let finish!: () => void;
   const busy = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  write.mockImplementationOnce(async () => {
+  fixture.write.mockImplementationOnce(async () => {
     await busy;
     return "fixture:/shared.png";
   });
+  return { ...fixture, finish };
+}
+
+it("collects a mask removed before the first visible write starts", async () => {
+  // The SDK host cannot read module-local state from the frontend bundle.
+  vi.resetModules();
+  const { TextRasterCache: HostCache } = await import("./TextRasterCache");
+  expect(HostCache).not.toBe(TextRasterCache);
+  const { cache, scene, write, finish, dispose } = blockedMaskScene(HostCache);
+  try {
+    const first = addSharedMask(scene);
+    const removed = addSharedMask(scene, 32);
+    expect(cache.diagnostics()).toMatchObject({ entries: 2, pending: 2, leased: 2 });
+    scene.remove(scene.root, scene.root.children[1]);
+    scene.flush();
+    expect(write).not.toHaveBeenCalled();
+    await expectCollected(removed);
+    expect(write).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 1 });
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(first.deref()?.applied.maskUri).toBe("fixture:/shared.png");
+    expect(write).toHaveBeenCalledOnce();
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    finish();
+    dispose();
+  }
+});
+
+it("collects active and queued mask views without waiting for another owner", async () => {
+  const { cache, scene, write, finish, dispose } = blockedMaskScene();
+  try {
+    const active = addSharedMask(scene);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(write).toHaveBeenCalledOnce();
+    const queued = addSharedMask(scene, 32);
+    expect(cache.diagnostics()).toMatchObject({ entries: 2, pending: 2, leased: 2 });
+    scene.remove(scene.root, scene.root.children[1]);
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    await expectCollected(active);
+    await expectCollected(queued);
+    // Only the already issued draw can still use the transport.
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 0 });
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(write).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    dispose();
+  }
+});
+
+it.each(["first", "last"])(
+  "lets a removed view go while a caller without priority still needs its mask (view %s)",
+  async (order) => {
+    const { cache, scene, write, finish, dispose } = blockedMaskScene();
+    const request = () => cache.acquirePixels(roundedMask({ borderRadius: 4 }, 40, 40));
+    let pending: ReturnType<typeof request> | undefined;
+    try {
+      if (order === "last") pending = request();
+      const removed = addSharedMask(scene);
+      pending ??= request();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(write).toHaveBeenCalledOnce();
+      scene.remove(scene.root, scene.root.children[0]);
+      scene.flush();
+      await expectCollected(removed);
+      expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 1 });
+      finish();
+      const lease = await pending;
+      expect(lease.image.uri).toBe("fixture:/shared.png");
+      lease.release();
+      expect(cache.diagnostics().leased).toBe(0);
+      expect(write).toHaveBeenCalledOnce();
+    } finally {
+      finish();
+      dispose();
+      await pending?.catch(() => {});
+    }
+  },
+);
+
+it("collects the original mask before its active write finishes for a replacement", async () => {
+  const { cache, scene, write, finish, dispose } = blockedMaskScene();
   try {
     const first = addSharedMask(scene);
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -236,15 +351,24 @@ it("collects the original mask before its active write finishes for a replacemen
   }
 });
 
-it.each([false, true])(
-  "collects temporary metrics while the text image stays published (inline %s)",
-  async (inlineRaster) => {
+it.each([
+  { inlineRaster: false, outcome: "published" },
+  { inlineRaster: true, outcome: "published" },
+  { inlineRaster: false, outcome: "held" },
+  { inlineRaster: true, outcome: "held" },
+  { inlineRaster: false, outcome: "failed" },
+  { inlineRaster: true, outcome: "failed" },
+])(
+  "collects temporary metrics on a mounted poster ($outcome, inline $inlineRaster)",
+  async ({ inlineRaster, outcome }) => {
     const port = new RecordingSceneGraph();
     const release = vi.fn();
+    const onRasterFailure = vi.fn();
     const image = { uri: "fixture:/title.png", width: 40, height: 40, inset: 0 };
     const sources: WeakRef<object>[] = [];
     const draw = async (metrics: object) => {
       sources.push(new WeakRef(metrics));
+      if (outcome === "failed") throw Error("Text drawing failed");
       return { image, release };
     };
     const scene = new DirectScene(port, {
@@ -258,17 +382,38 @@ it.each([false, true])(
     });
     const root = createDirectReconciler(scene);
     const style = { width: 40, height: 40, fontSize: 14 };
-    const layout = { style, textRaster: true, inlineRaster };
+    const layout = { style, textRaster: true, inlineRaster, onRasterFailure };
+    const poster = h("poster", { layout }, "A");
+    const render = (hidden: boolean) => {
+      const viewport = { width: 120, height: 100 };
+      const screen = hidden ? { ...viewport, display: "none" } : viewport;
+      root.render(outcome === "held" ? h("group", { layout: { style: screen } }, poster) : poster);
+    };
     try {
-      root.render(h("poster", { layout }, "A"));
+      render(false);
       expect(sources).toHaveLength(1);
+      if (outcome === "held") render(true);
       await expectCollected(sources[0]);
-      expect(port.root.children[0].fields.rnrBitmap).toMatchObject({ uri: image.uri });
+      const first = port.root.children[0];
+      const node = outcome === "held" ? first.children[0] : first;
+      if (outcome === "held") {
+        expect(node.fields.rnrBitmap).toBeUndefined();
+        render(false);
+      }
+      if (outcome === "failed") {
+        expect(sources).toHaveLength(2);
+        expect(sources[1].deref()).toBeUndefined();
+        expect(onRasterFailure).toHaveBeenCalledOnce();
+      } else {
+        expect(sources).toHaveLength(1);
+        expect(node.fields.rnrBitmap).toMatchObject({ uri: image.uri });
+        expect(onRasterFailure).not.toHaveBeenCalled();
+      }
       expect(release).not.toHaveBeenCalled();
     } finally {
       root.unmount();
     }
-    expect(release).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledTimes(outcome === "failed" ? 0 : 1);
   },
 );
 
@@ -526,6 +671,31 @@ it.each([false, true])(
     expect(f.release).toHaveBeenCalledWith(80);
   },
 );
+
+it("finishes the outer mask on reveal when the inner callback hides the screen", async () => {
+  const f = nestedMaskPair();
+  f.issued.mockImplementationOnce(() => f.render(true));
+  try {
+    f.render(false);
+    f.reply.get(40)!();
+    f.reply.get(80)!();
+    await Promise.resolve();
+    expect(f.port.root.children[0].fields.visible).toBe(false);
+    expect(f.issued).toHaveBeenCalledExactlyOnceWith(40, 40);
+    expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png"]);
+    f.render(false);
+    await Promise.resolve();
+    expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png", "fixture:/80.png"]);
+    expect(f.issued).toHaveBeenCalledTimes(2);
+    expect(f.issued).toHaveBeenLastCalledWith(80, 80);
+    expect(f.requests).toBe(2);
+    expect(f.failure).not.toHaveBeenCalled();
+    expect(f.release).not.toHaveBeenCalled();
+  } finally {
+    f.root.unmount();
+  }
+  expect(f.release).toHaveBeenCalledTimes(2);
+});
 
 it.each(["maskSize", "maskOffset", "maskUri"])(
   "clears partial mask state when %s fails after mutation",

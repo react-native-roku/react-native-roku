@@ -2,6 +2,7 @@ import { createElement as h } from "react";
 import { DirectScene } from "../direct/scene";
 import { createDirectReconciler } from "../direct/reconciler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { RokuHostError } from "../scene/sceneGraph.types";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { acquireRaster } from "./acquireRaster";
@@ -44,7 +45,7 @@ it("shares equivalent rasters, protects live leases, evicts released files, and 
   await expect(provider.acquire(request())).rejects.toThrow("retired");
 });
 
-it("keeps the byte budget intact when a measured width is not finite", async () => {
+it("keeps the cached image and byte budget when text bitmap dimensions are invalid", async () => {
   const base = request();
   const spec = textRasterSpec(base, true);
   const bytes = spec.width * spec.height * 4;
@@ -61,6 +62,19 @@ it("keeps the byte budget intact when a measured width is not finite", async () 
   await expect(
     cache.acquire({ ...base, layout: { ...base.layout, width: NaN } }),
   ).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+  // Each pair of invalid edges still produces a positive integer byte count.
+  const runs = [{ text: "a", style: base.style, metrics: base.metrics }];
+  for (const display of [
+    { width: 10.5, height: 100, scale: 1 },
+    { width: 100, height: 10.5, scale: 1 },
+    { width: 100, height: 100, scale: -1 },
+  ]) {
+    const invalid = { ...base, display };
+    await expect(cache.acquire(invalid)).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+    await expect(cache.acquireInline({ ...invalid, runs })).rejects.toMatchObject({
+      code: "C04_RASTER_GEOMETRY",
+    });
+  }
   expect(cache.diagnostics()).toEqual({ entries: 1, bytes, pending: 0, leased: 0 });
   expect(transport.delete).not.toHaveBeenCalled();
   const same = await cache.acquire(base);
@@ -468,6 +482,75 @@ it("evicts the least recently used free mask across forty distinct keys", async 
   }
 });
 
+it("warns once if evicted files remain despite a flat cache entry count", async () => {
+  const files = new Set<string>();
+  const cache = new TextRasterCache(
+    {
+      mask: vi.fn(),
+      async write(name) {
+        const uri = "fixture:/" + name;
+        files.add(uri);
+        return uri;
+      },
+      async delete(uri) {
+        throw Error("Cannot delete " + uri);
+      },
+      dispose: () => files.clear(),
+    },
+    4,
+    undefined,
+    true,
+  );
+  try {
+    for (let lap = 1; lap <= 40; lap++) {
+      const lease = await cache.acquirePixels({
+        kind: "mask",
+        key: String(lap),
+        width: 1,
+        height: 1,
+        pixels: new Uint8Array(4),
+      });
+      lease.release();
+      expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 0, leased: 0 });
+    }
+    expect(files.size).toBe(40);
+    expect(textureWarnings.count("C04_RASTER_FILE_CLEANUP")).toBe(1);
+    expect(textureWarnings.all().join(" ")).not.toContain("fixture:/");
+  } finally {
+    cache.dispose();
+  }
+  expect(files.size).toBe(0);
+});
+
+it("stays quiet when task shutdown cancels an outstanding bitmap delete", async () => {
+  let cancel!: (error: Error) => void;
+  const deletion = new Promise<void>((_, reject) => {
+    cancel = reject;
+  });
+  const remove = vi.fn(() => deletion);
+  const cache = new TextRasterCache(
+    {
+      mask: vi.fn(),
+      write: async (name) => "fixture:/" + name,
+      delete: remove,
+      dispose: () => cancel(new RokuHostError("C04_RASTER_DISPOSED", "Task closed")),
+    },
+    4,
+  );
+  try {
+    const pixel = { width: 1, height: 1, pixels: new Uint8Array(4) };
+    for (const key of ["first", "next"]) {
+      const lease = await cache.acquirePixels({ key, ...pixel });
+      lease.release();
+    }
+    expect(remove).toHaveBeenCalledOnce();
+  } finally {
+    cache.dispose();
+  }
+  await Promise.resolve();
+  expect(textureWarnings.count("C04_RASTER_FILE_CLEANUP")).toBe(0);
+});
+
 it("issues a composed clip before ten queued titles and shares it across cards", async () => {
   const { cache, issued, title } = bitmapQueue();
   const port = new RecordingSceneGraph();
@@ -686,6 +769,29 @@ it("leaves covered masks behind visible text and in covered arrival order", asyn
     (await hidden).release();
     (await clip).release();
     expect(issued).toEqual(["b", "a", "mask"]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps using idle transport when the next covered mask replaces a free image", async () => {
+  vi.useFakeTimers();
+  const { cache, mask, drawnMasks, deleted } = bitmapQueue(undefined, 4);
+  try {
+    const first = mask("first", () => "covered");
+    await vi.advanceTimersByTimeAsync(499);
+    expect(drawnMasks).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    const lease = await first;
+    lease.release();
+    const next = mask("next", () => "covered");
+    await vi.advanceTimersByTimeAsync(0);
+    const immediate = drawnMasks.slice();
+    await vi.advanceTimersByTimeAsync(500);
+    (await next).release();
+    expect(deleted).toEqual([lease.image.uri]);
+    expect(immediate).toEqual(["first", "next"]);
   } finally {
     cache.dispose();
     vi.useRealTimers();
