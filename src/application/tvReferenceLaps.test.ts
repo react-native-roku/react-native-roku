@@ -395,3 +395,40 @@ for (const grouped of [false, true]) {
     },
   );
 }
+
+it("acknowledges a cleared and reissued mask without replaying an unchanged address", async () => {
+  const scene = new LapSceneGraph(() => {});
+  const { provider, reportDecodes, traffic } = lapRasters();
+  const mask = scene.create("maskGroup");
+  scene.insert(scene.root, mask);
+  const width = vi.fn();
+  const unsubscribe = scene.subscribe(mask, "maskBitmapWidth", width);
+  try {
+    const lease = await provider.acquirePixels!({
+      kind: "mask",
+      key: "clip",
+      width: 2,
+      height: 1,
+      pixels: new Uint8Array(8),
+    });
+    try {
+      const issue = () => {
+        scene.set(mask, "maskUri", lease.image.uri);
+        reportDecodes(scene);
+      };
+      issue();
+      issue();
+      expect(width).toHaveBeenCalledExactlyOnceWith(2);
+      scene.set(mask, "maskUri", null);
+      issue();
+      expect(width.mock.calls).toEqual([[2], [2]]);
+      expect(traffic().pngWrites).toBe(1);
+    } finally {
+      lease.release();
+    }
+  } finally {
+    unsubscribe();
+    scene.remove(scene.root, mask);
+    provider.dispose();
+  }
+});

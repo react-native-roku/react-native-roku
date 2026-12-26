@@ -1,7 +1,7 @@
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
 import Yoga, { yogaMemory, type YogaNode } from "../layout/yoga";
-import type { SceneFieldListener, SceneNodeRef } from "../scene/sceneGraph.types";
+import type { SceneFieldListener, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -41,6 +41,7 @@ export function watchYogaNodes() {
 
 export class LapSceneGraph extends RoutedSceneGraph {
   private readonly records = new Set<WeakRef<RecordedSceneNode>>();
+  readonly decoded = new WeakMap<SceneNodeRef, string>();
   created = 0;
   openSubscriptions = 0;
 
@@ -50,6 +51,14 @@ export class LapSceneGraph extends RoutedSceneGraph {
     this.records.add(new WeakRef(node));
     this.created++;
     return node;
+  }
+
+  override set(ref: SceneNodeRef, field: string, value: SceneValue) {
+    super.set(ref, field, value);
+    // A retry can clear and reissue the same cached address between samples.
+    if (field !== "maskUri" && field !== "rnrBitmap" && field !== "uri") return;
+    const uri = field === "maskUri" ? value : recordedBitmapUri(this.nodes.get(ref.id));
+    if (uri !== this.decoded.get(ref)) this.decoded.delete(ref);
   }
 
   // A field or router can still hold a handle after removal from the scene
@@ -82,7 +91,6 @@ export class LapSceneGraph extends RoutedSceneGraph {
 /** Keep the actual cache and queue. Only the file transport is simulated. */
 export function lapRasters() {
   const dimensions = new Map<string, { width: number; height: number }>();
-  const decoded = new WeakMap<RecordedSceneNode, string>();
   // A steady cache size can hide repeated eviction and redrawing. Count
   // issued commands without retaining their source bytes or text runs.
   const totals = { textDraws: 0, pngWrites: 0, pngBytes: 0, deletes: 0 };
@@ -145,7 +153,8 @@ export function lapRasters() {
   const diagnostics = () => ({ ...cache.diagnostics(), liveLeases, files: dimensions.size });
   const traffic = () => ({ ...totals });
 
-  function reportDecodes(scene: RecordingSceneGraph) {
+  function reportDecodes(scene: LapSceneGraph) {
+    const { decoded } = scene;
     for (const node of scene.nodes.values()) {
       const text = recordedBitmapUri(node);
       if (text?.startsWith(textPrefix) && decoded.get(node) !== text) {
