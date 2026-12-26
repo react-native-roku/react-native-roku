@@ -460,6 +460,7 @@ class VisibleRasterQueue {
       let visible = !owners;
       if (owners) {
         let failure: unknown;
+        let obsolete: RokuHostError | undefined;
         for (const owner of owners) {
           let priority: ReturnType<RasterPriority>;
           const check = owner.priority;
@@ -479,11 +480,13 @@ class VisibleRasterQueue {
           if (!entry.owners) break;
           if (priority === "obsolete") {
             owners.delete(owner);
-            failure = new RokuHostError(
+            // A whole screen can drop the same mask at once. Capture one
+            // error stack for this draw instead of one for every card.
+            obsolete ??= new RokuHostError(
               "C04_RASTER_OBSOLETE",
               "Bitmap request no longer has an owner",
             );
-            owner.reject(failure);
+            owner.reject(obsolete);
           }
           if (priority === "visible") visible = true;
         }
@@ -492,7 +495,7 @@ class VisibleRasterQueue {
           this.jobs.splice(index, 1);
           if (job.mask) this.queuedMasks--;
           this.removeEntry(entry);
-          job.reject(failure);
+          job.reject(obsolete ?? failure);
           continue;
         }
       }

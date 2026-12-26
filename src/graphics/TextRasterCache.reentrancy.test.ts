@@ -159,6 +159,23 @@ it("drops removed cards while a covered card still waits for the same mask", asy
   }
 });
 
+it("shares one cancellation error when a whole shelf retires before its mask draws", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const mask = { ...pixels, kind: "mask" as const };
+  try {
+    const removed = Array.from({ length: 40 }, () =>
+      cache.acquirePixels({ ...mask, priority: () => "obsolete" }),
+    );
+    const results = await Promise.allSettled(removed);
+    const reasons = new Set(results.map((item) => item.status === "rejected" && item.reason));
+    expect([...reasons]).toEqual([expect.objectContaining({ code: "C04_RASTER_OBSOLETE" })]);
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("rejects only the caller whose visibility check failed on a shared image", async () => {
   const { cache, pixels, transport } = fixture(400, true);
   const failure = Error("Missing scene");
