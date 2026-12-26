@@ -11,6 +11,7 @@ import { DirectPlacements } from "../direct/placements";
 import { createDirectReconciler } from "../direct/reconciler";
 import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import { viewForNativeTag } from "../react-native/nativeViewHandle";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { mountApplication } from "./mountApplication";
@@ -39,13 +40,22 @@ function watchRemovedElements() {
   const collect: () => void = runInNewContext("gc");
   const nextTurn = setImmediate;
   const refs = new Map<WeakRef<Element>, number>();
+  const retiredTags = new Set<number>();
   let removed = 0;
+  let taggedRemovals = 0;
   let lap = 0;
   // A spy's argument history would keep the whole tree alive. Publication sees
   // every detached descendant and excludes moves within the same commit.
   const publish = DirectPlacements.prototype.publish;
   DirectPlacements.prototype.publish = function (this: DirectPlacements, dirty, detached) {
-    for (const element of detached) refs.set(new WeakRef(element), lap);
+    for (const element of detached) {
+      refs.set(new WeakRef(element), lap);
+      const tag = element.props.layout?.nativeTag;
+      if (tag != null) {
+        retiredTags.add(tag);
+        taggedRemovals++;
+      }
+    }
     removed += detached.length;
     return publish.call(this, dirty, detached);
   };
@@ -75,7 +85,17 @@ function watchRemovedElements() {
         oldestLap ??= when;
         byType[element.type] = (byType[element.type] ?? 0) + 1;
       }
-      return { count: refs.size, byType, oldestLap, memory };
+      // A view can survive a host replacement. Keep only numeric tags so
+      // this probe cannot itself keep a view or its root alive.
+      for (const tag of retiredTags) if (!viewForNativeTag(tag)) retiredTags.delete(tag);
+      return {
+        count: refs.size,
+        byType,
+        oldestLap,
+        memory,
+        taggedRemovals,
+        stillBound: retiredTags.size,
+      };
     },
     restore() {
       DirectPlacements.prototype.publish = publish;
@@ -225,6 +245,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             arrayBufferBytes: memory.arrayBuffers,
             yogaArenaBytes: yoga.arenaBytes,
             removalsSoFar: elements.removed,
+            taggedRemovalsSoFar: reachable.taggedRemovals,
             sceneNodesCreated: scene.created,
             rasterCommands: traffic(),
             oldestRetainedLap: reachable.oldestLap,
@@ -244,6 +265,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               pendingArrows: scene.router.forwarded - scene.router.acknowledged,
               observers,
               reachableRemovedElements: reachable.count,
+              removedTagsStillBound: reachable.stillBound,
               reachableRemovedByType: reachable.byType,
             },
           };
@@ -283,6 +305,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(scene.router.lostKeys).toBe(0);
         expect(early.focusedID).toBe(card(0));
         expect(late.focusedID).toBe(card(0));
+        expect(early.taggedRemovalsSoFar).toBeGreaterThan(0);
         // Each shelf heading plus the hero title and synopsis use letter spacing.
         // Both checkpoints could otherwise be comparing the plain text fallback.
         expect(early.counts.rasterizedTitles).toBe(homeRows.length + 2);
