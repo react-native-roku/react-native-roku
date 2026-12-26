@@ -5,7 +5,8 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList } from "./flatList";
 import { Image } from "./image";
-import { Text, View } from "./primitives";
+import { NativeInput } from "./NativeInput";
+import { Pressable, Text, View } from "./primitives";
 import { ScrollView } from "./scrollView";
 
 const warnings = developmentWarnings();
@@ -126,6 +127,43 @@ it("reserves the boxShadow warning for the first visible layer in a string", asy
   expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
   await show("1px 2px");
   expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+});
+
+it("warns when a focus style first requests a visible outline", async () => {
+  const input = new NativeInput();
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    input,
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 30 }) },
+  });
+  try {
+    root.render(
+      h(
+        View,
+        { style: { outlineWidth: 2, outlineColor: "#0000" } },
+        h(Pressable, {
+          nativeID: "card",
+          focusable: true,
+          onPress() {},
+          style: ({ focused }) => [style, { outlineColor: "red", outlineWidth: focused ? 2 : 0 }],
+        }),
+      ),
+    );
+    await root.whenCommitted();
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+    for (const focused of [true, false, true]) {
+      input.observeFocus("card", focused);
+      await root.whenCommitted();
+    }
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+    expect(warnings.all()).toContainEqual(
+      expect.stringContaining("Pressable ignores style.outlineWidth"),
+    );
+    expect(warnings.all()).toContainEqual(expect.stringContaining("borderColor"));
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
 });
 
 it("leaves FlatList's own anchor handling and internal scroll props alone", async () => {

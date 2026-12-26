@@ -4,7 +4,7 @@ import type { LayoutStyle } from "../layout/flexLayout";
 
 declare const __DEV__: boolean;
 
-type Component = "ScrollView" | "Image" | "View" | "Text";
+type Component = "ScrollView" | "Image" | "View" | "Text" | "Pressable";
 type Rule = readonly [string, string, (value: unknown) => boolean];
 
 const enabled = (value: unknown) => value === true;
@@ -39,6 +39,13 @@ const independentShadows: readonly Rule[] = [
   ["elevation", shadow, positive],
 ];
 const shadowColor: readonly Rule[] = [["shadowColor", shadow, visibleColor]];
+const outline: readonly Rule[] = [
+  [
+    "outlineWidth",
+    "Reserve a border on the View and change its borderColor to show focus.",
+    positive,
+  ],
+];
 const layerShadow: readonly Rule[] = [
   ["shadowOpacity", shadow, positive],
   ["shadowOffset", shadow, offset],
@@ -62,6 +69,7 @@ const ignored: Record<Component, readonly Rule[]> = {
     ["srcSet", "Choose a single image with source or src.", (value) => !!value],
   ],
   View: [],
+  Pressable: [],
 };
 
 /** Called with the flattened style so an overridden value stays silent. */
@@ -80,6 +88,8 @@ export function warnIgnoredProps(component: Component, props: object, style?: La
   };
   report(props as LayoutStyle, ignored[component], "");
   if (!style) return;
+  if (positive(style.outlineWidth) && visibleColor(style.outlineColor))
+    report(style, outline, "style.");
   report(style, independentShadows, "style.");
   // The layer shadow defaults to zero opacity. Android also uses shadowColor
   // with elevation, independently of that opacity.

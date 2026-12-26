@@ -1758,6 +1758,7 @@ export function Pressable(props: PressableProps) {
   useLayoutEffect(instance.bind, [instance]);
   useImperativeHandle(props.ref ?? null, instance.read, [instance]);
   const paint = primitiveStyle(props, style);
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Pressable", props, paint);
   const nativeTag = findNodeHandle(handle);
   const focusable = !props.disabled && props.focusable !== false;
   const nativeProps = pressableNativeProps(instance, focusable);
