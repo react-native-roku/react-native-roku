@@ -123,7 +123,8 @@ export function normalizeBorders(style: LayoutStyle): LayoutStyle {
 export function hasRoundedCorners(style: LayoutStyle): boolean {
   let rounded = false;
   for (const field of cornerFields) {
-    if (radius(style[field] ?? style.borderRadius ?? 0) > 0) rounded = true;
+    const value = style[field] ?? style.borderRadius;
+    if (value != null && radius(value) > 0) rounded = true;
   }
   return rounded;
 }

@@ -72,6 +72,15 @@ const warnScrollObserver = () =>
     "A scroll callback failed. Scroll state and later layout notifications continue.",
   );
 
+/** Reports an offset that names no place in the content, and scrolls to the start. */
+function warnScrollOffset() {
+  degraded(
+    "C05_SCROLL_OFFSET",
+    "A negative or nonnumeric offset scrolls to the start of that axis.",
+  );
+  return 0;
+}
+
 const warnRetiredScroll = () =>
   degraded(
     "RETIRED_VIEW",
@@ -106,16 +115,24 @@ export interface ScrollViewHandle extends NativeViewHandle {
 }
 /** A mounted scroll view, also returned by the list ref methods. */
 export type ScrollViewInstance = ScrollViewHandle;
-const scrollOffsets = new WeakMap<
-  object,
-  {
-    x: MutableValue<number>;
-    y: MutableValue<number>;
-    onFocusScroll?: (offset: number) => void;
-    observers?: Set<() => void>;
-    readonly readExtents: () => { viewport: number; content: number } | undefined;
-  }
->();
+interface ScrollOffsets {
+  readonly x: MutableValue<number>;
+  readonly y: MutableValue<number>;
+  /** The mounted view these offsets are registered for. */
+  owner?: object;
+  onFocusScroll?: (offset: number) => void;
+  observers?: Set<() => void>;
+  readonly readExtents: () => { viewport: number; content: number } | undefined;
+}
+const scrollOffsets = new WeakMap<object, ScrollOffsets>();
+
+/** Forget the view that left, and stop the observers that watched it. */
+function releaseScrollOwner(offsets: ScrollOffsets) {
+  if (!offsets.owner) return;
+  scrollOffsets.delete(offsets.owner);
+  offsets.owner = undefined;
+  if (offsets.observers) for (const release of offsets.observers) release();
+}
 
 /** Reads the committed paging dimensions even if the scroll offset stayed fixed. */
 export function readScrollViewExtents(target: ScrollViewHandle | null) {
@@ -182,12 +199,25 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     const host = useNativeHost(),
       outer = useRef<NativeViewHandle>(null),
       latest = useRef(allProps);
-    const x = useMemo(() => makeMutable(0), []),
-      y = useMemo(() => makeMutable(0), []);
-    const offsetX = useSyncExternalStore(x.subscribe, x.get),
-      offsetY = useSyncExternalStore(y.subscribe, y.get);
     const viewport = useRef<{ width: number; height: number } | null>(null),
       content = useRef<{ width: number; height: number } | null>(null);
+    // A list binds its focus listener once, even if its nativeID later changes.
+    const offsets = useMemo<ScrollOffsets>(
+      () => ({
+        x: makeMutable(0),
+        y: makeMutable(0),
+        readExtents: () => {
+          const axis = latest.current.horizontal ? "width" : "height";
+          const frame = viewport.current;
+          const extent = content.current;
+          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
+        },
+      }),
+      [],
+    );
+    const { x, y } = offsets;
+    const offsetX = useSyncExternalStore(x.subscribe, x.get),
+      offsetY = useSyncExternalStore(y.subscribe, y.get);
     const pending = useRef<{
       x?: number;
       y?: number;
@@ -293,15 +323,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       scrolls.current++;
       // React Native scrolls to the nearest valid offset, so a negative or
       // missing number goes to the start. Offsets past the end are clamped below.
-      const nearest = (value: number | undefined) =>
-        value == null || (Number.isFinite(value) && value >= 0) || value === Infinity
-          ? value
-          : (degraded(
-              "C05_SCROLL_OFFSET",
-              "A negative or nonnumeric offset scrolls to the start of that axis.",
-            ),
-            0);
-      options = { x: nearest(options.x), y: nearest(options.y), animated: options.animated };
+      let { x: toX, y: toY } = options;
+      if (toX != null && !(typeof toX === "number" && toX >= 0)) toX = warnScrollOffset();
+      if (toY != null && !(typeof toY === "number" && toY >= 0)) toY = warnScrollOffset();
+      options = { x: toX, y: toY, animated: options.animated };
       pending.current = options;
       if (!viewport.current || !content.current) return;
       const nextX = Math.min(
@@ -340,20 +365,6 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         flash();
       });
     };
-    // A list binds its focus listener once, even if its nativeID later changes.
-    const offsets = useMemo(
-      () => ({
-        x,
-        y,
-        readExtents: () => {
-          const axis = latest.current.horizontal ? "width" : "height";
-          const frame = viewport.current;
-          const extent = content.current;
-          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
-        },
-      }),
-      [x, y],
-    );
     useImperativeHandle(forwardedRef, () => {
       const owner = outer.current;
       if (!owner)
@@ -407,18 +418,11 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           host.runSync(flash);
         },
       });
+      if (offsets.owner !== handle) releaseScrollOwner(offsets);
+      offsets.owner = handle;
       scrollOffsets.set(handle, offsets);
       return handle;
     }, [host, props.nativeID, offsets]);
-    useLayoutEffect(() => {
-      const owner = outer.current;
-      return () => {
-        if (!owner) return;
-        const observers = scrollOffsets.get(owner)?.observers;
-        scrollOffsets.delete(owner);
-        if (observers) for (const release of observers) release();
-      };
-    }, [host, props.nativeID]);
     useLayoutEffect(() => {
       const token = ++generation.current;
       void host.whenCommitted().then(
@@ -449,8 +453,9 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         x.cancel();
         y.cancel();
         clearTimeout(indicatorTimer.current);
+        releaseScrollOwner(offsets);
       };
-    }, [x, y]);
+    }, [x, y, offsets]);
     // Like React Native on Android TV and tvOS, a focused descendant is scrolled
     // into view: the smallest move that shows all of it, or its start when it is
     // larger than the viewport. The focus handlers run first; when one of them
