@@ -26,6 +26,11 @@ function validated(pins) {
     validate(key, pins[key]);
   if (typeof pins.expoSdk !== "string" || !/^[1-9]\d*$/.test(pins.expoSdk))
     throw Error(`${manifestPath}: expected an Expo SDK number`);
+  // Warnings and their tests read React as three numbers, so a suffix written
+  // there could not be read back.
+  for (const key of ["react", "reactTypes"])
+    if (pins[key].includes("-"))
+      throw Error(`${manifestPath}: expected a stable ${key} version, found ${pins[key]}`);
   for (const key of ["reactNative", "reactNativeTvos", "reactNativeTooling"])
     if (lineOf(pins[key]) !== pins.line)
       throw Error(`${manifestPath}: ${key} ${pins[key]} does not belong to line ${pins.line}`);
@@ -183,6 +188,7 @@ const targets = {
     ["line", /app with React Native\s+([\d.]+) and React/],
     ["reactLine", /and React ([\d.]+) uses `react-native-roku@rn-/],
     ["line", /uses `react-native-roku@rn-([\d.]+)`\. The Expo SDK/],
+    ["reactLine", /its bundled React ([\d.]+) and reports/],
   ],
   "docs/upgrading.md": [
     ["line", /^## React Native ([\d.]+)\n\nInstall/m],

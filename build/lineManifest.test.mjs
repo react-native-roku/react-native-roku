@@ -128,6 +128,7 @@ test("a candidate uses the selected fork and coordinated versions", (t) => {
     ["19.5.2", "19.5.1"],
   );
   assert.match(read(copy, "docs/getting-started.md"), /Expo SDK 61/);
+  assert.match(read(copy, "docs/getting-started.md"), /its bundled React 19\.5 and reports/);
   assert.deepEqual(setLine(copy, "0.97.0-rc.3"), []);
 });
 
@@ -163,6 +164,24 @@ test("every manifest listed as another line still exists and still differs", () 
   }
 });
 
+test("a candidate can be set and undone without a byte of difference", (t) => {
+  const copy = checkout(t);
+  const pins = readLine(root);
+  setLine(copy, "0.97.0-rc.3", {
+    reactNativeTvos: "0.97.0-0rc2",
+    react: "19.5.2",
+    reactTypes: "19.5.1",
+    reactReconciler: "0.36.1",
+    scheduler: "0.30.1",
+    metro: "0.96.1",
+    expoSdk: "61",
+  });
+  const { line, reactNative, ...others } = pins;
+  setLine(copy, reactNative, others);
+  assert.deepEqual(checkLine(copy), []);
+  for (const file of files) assert.equal(read(copy, file), read(root, file), file);
+});
+
 test("the watch reads the manifest even before the registry is updated", (t) => {
   const copy = checkout(t);
   const pins = {
@@ -187,6 +206,8 @@ test("invalid inputs and missing markers fail before writing any file", (t) => {
     ["set", "0.97.0-rc.3"],
     ["set", "0.97.0", "--tvos", "0.96.0-0"],
     ["set", "0.97.0", "--metro", "1.0.0\n"],
+    ["set", "0.97.0", "--react", "19.5.0-rc.1"],
+    ["set", "0.97.0", "--react-types", "19.5.0-rc.1"],
     ["set", "0.97.0", "--unexpected"],
     ["check", "0.97.0"],
   ])
