@@ -188,11 +188,7 @@ export function diffSurfaces(before, after, ledgers = {}) {
     if (!(name in before.exports)) continue;
     for (const field of MEMBER_FIELDS) {
       const level = field === "props" ? "props" : "members";
-      const diff = diffRecords(
-        before.exports[name][field],
-        after.exports[name][field],
-        expanded,
-      );
+      const diff = diffRecords(before.exports[name][field], after.exports[name][field], expanded);
       for (const child of diff.added)
         push("added", level, `${name}.${field}.${child}`, {
           ...brief(after.exports[name][field][child]),

@@ -312,6 +312,17 @@ test("extractModule keeps what an unchanged name hides", () => {
     const wide = "(x: string | number): number",
       narrow = "(x: string): string";
     assert.notEqual(read("g.d.ts", wide, narrow), read("h.d.ts", narrow, wide));
+    const factory = (file, order) =>
+      hashOf(
+        file,
+        [
+          "type Wide = new (x: string | number) => { wide: true };",
+          "type Narrow = new (x: string) => { narrow: true };",
+          `type Factory = ${order};`,
+          "export declare const Settings: { current: Factory };",
+        ].join("\n"),
+      );
+    assert.notEqual(factory("i.d.ts", "Wide & Narrow"), factory("j.d.ts", "Narrow & Wide"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

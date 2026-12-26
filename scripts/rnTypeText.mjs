@@ -43,9 +43,10 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
   function expand(type, location, left) {
     if (type.isUnion() || type.isIntersection()) {
       const parts = type.types.map((part) => operand(expand(part, location, left)));
-      // In an intersection of functions the order picks the overload.
-      const ordered =
-        type.isIntersection() && type.types.some((part) => part.getCallSignatures().length);
+      // In an intersection of functions or constructors the order picks the overload.
+      const overloads = (part) =>
+        part.getCallSignatures().length || part.getConstructSignatures?.().length;
+      const ordered = type.isIntersection() && type.types.some(overloads);
       return (ordered ? parts : unique(parts)).join(type.isUnion() ? " | " : " & ");
     }
     if (!(type.flags & ts.TypeFlags.Object)) return written(type);
@@ -166,7 +167,8 @@ export function unionsInOrder(text) {
     const flush = (separator = "") => {
       const parts = members.map((member) => member.trim());
       // A leading `|` is only layout.
-      out += (parts.length > 1 ? parts.filter(Boolean).sort(compare).join("|") : parts[0]) + separator;
+      out +=
+        (parts.length > 1 ? parts.filter(Boolean).sort(compare).join("|") : parts[0]) + separator;
       members = [""];
     };
     while (at < tokens.length) {

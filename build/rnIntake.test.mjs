@@ -144,6 +144,25 @@ const newFlags = [
   "export const reshaped: Getter<boolean> = fixed(true);",
 ].join("\r\n");
 
+test("a flag declared in another shape is read or reported, never taken as gone", () => {
+  const bare = "export const demo = createJavaScriptFlagGetter('demo', true);";
+  assert.deepEqual(flagDefaults(bare), { defaults: { demo: "true" }, unread: [] });
+  const wrapped =
+    "export const demo =\n  createJavaScriptFlagGetter(\n    'demo',\n    true,\n  );";
+  assert.deepEqual(flagDefaults(wrapped), { defaults: {}, unread: ["demo"] });
+  const compare = (from, to) =>
+    buildIntake({ before, after, ledgers, flags: { before: from, after: to } });
+  const lost = compare(flag("demo", false), wrapped);
+  const ids = lost.items.flatMap((item) => item.ids);
+  assert.ok(ids.includes("demo"));
+  assert.ok(!ids.includes("demo (was false)"));
+  assert.equal(lost.flagsCompared, false);
+  assert.equal(compare("nothing here", "nothing here").flagsCompared, false);
+  const emptied = compare(flag("demo", false), "nothing here");
+  assert.equal(emptied.flagsCompared, false);
+  assert.ok(!emptied.items.some((item) => item.ids.join().includes("demo")));
+});
+
 test("changed, new, removed and unreadable feature flags are behavior items", () => {
   assert.deepEqual(flagDefaults(newFlags).unread, ["reshaped"]);
   const report = buildIntake({

@@ -126,25 +126,30 @@ function groupChanges(changes, fromLedger, toLedger) {
 
 /** Where react-native keeps the switches whose defaults change behavior without a type. */
 export const FLAG_FILE = "src/private/featureflags/ReactNativeFeatureFlags.js";
-const FLAG_LINE = /^export const (\w+): Getter</;
-const FLAG_DEFAULT = /FlagGetter\('\w+', (.*)\);$/;
+const FLAG_LINE = /^export const (\w+).*FlagGetter\('\1', (.*)\);$/;
+// Any sign of a flag, in whatever shape it is declared.
+const FLAG_NAMES = [/^export const (\w+)\s*: Getter</gm, /FlagGetter\(\s*'(\w+)'/g];
 
 /** Each flag's default, read as text. `unread` names declarations of another shape. */
 export function flagDefaults(source) {
   const defaults = {};
-  const unread = [];
   for (const line of source.split(/\r?\n/)) {
-    const name = FLAG_LINE.exec(line)?.[1];
-    if (!name) continue;
-    const value = FLAG_DEFAULT.exec(line)?.[1];
-    if (value === undefined) unread.push(name);
-    else defaults[name] = value;
+    const match = FLAG_LINE.exec(line);
+    if (match) defaults[match[1]] = match[2];
   }
+  const named = FLAG_NAMES.flatMap((pattern) => [...source.matchAll(pattern)].map((m) => m[1]));
+  const unread = [...new Set(named)].filter((name) => !Object.hasOwn(defaults, name));
   return { defaults, unread };
 }
 
+/** False when a side holds no flag this can read: the file has moved on. */
+const readable = (source) => Object.keys(flagDefaults(source).defaults).length > 0;
+
 function flagItems(before, after) {
   const [old, next] = [before, after].map(flagDefaults);
+  // A side with no sign of any flag would make every flag of the other look new or gone.
+  if ([old, next].some((side) => !Object.keys(side.defaults).length && !side.unread.length))
+    return [];
   const item = (ids, action) => ({ class: "Behavior", ids, action });
   const known = (name) => Object.hasOwn(old.defaults, name) && Object.hasOwn(next.defaults, name);
   const changed = Object.keys(next.defaults)
@@ -226,6 +231,7 @@ function toolchainItems(line, to) {
 export function buildIntake({ before, after, ledgers = {}, line = null, flags = null }) {
   const diff = diffSurfaces(before, after, ledgers);
   const { items, done } = groupChanges(diff.changes, ledgers.from, ledgers.to);
+  const flagsCompared = Boolean(flags) && readable(flags.before) && readable(flags.after);
   const all = [
     ...toolchainItems(line, diff.to),
     ...items,
@@ -244,7 +250,7 @@ export function buildIntake({ before, after, ledgers = {}, line = null, flags = 
     to: diff.to,
     warnings: diff.warnings,
     hasLedger: Boolean(ledgers.from),
-    flagsCompared: Boolean(flags),
+    flagsCompared,
     counts: Object.fromEntries(
       CLASSES.map((name) => {
         const own = all.filter((value) => value.class === name);
@@ -291,7 +297,7 @@ export function renderIntake(report) {
   for (const warning of report.warnings) lines.push(`> ${warning}`, "");
   if (!report.flagsCompared)
     lines.push(
-      "> Feature flag defaults were not compared: both react-native packages must be in the download cache that compat:surface fills.",
+      "> Feature flag defaults were not compared. Both react-native packages must be in the download cache that compat:surface fills, with a flag file in the shape this reads.",
       "",
     );
   if (!report.hasLedger)

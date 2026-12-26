@@ -309,4 +309,6 @@ test("generic bounds, type guards, constructors and overload order are kept", ()
     expand(both(callable(first), callable(second))),
     expand(both(callable(second), callable(first))),
   );
+  const made = (value) => object("Factory", {}, { getConstructSignatures: () => [value] });
+  assert.notEqual(expand(both(made(first), made(second))), expand(both(made(second), made(first))));
 });
