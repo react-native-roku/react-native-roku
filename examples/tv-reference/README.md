@@ -48,11 +48,17 @@ The first focused **row** must be Continue Watching. Check the
 `RNR_TV_SHAPE_WAVE` and `RNR_TV_SHAPE_FOCUS` console lines as well as the lab
 focus result.
 
-Run the journey on a fresh launch for each engine and TV.
+Run the journey on a fresh launch for each engine and TV. Include
+`renderer-shapes-reentry` second to test the picker after returning. Running
+that journey alone on startup would already satisfy its `profile:0` start.
+Choose a new output directory for each run. Direct is the default engine,
+and Planned is deprecated.
 
 ```sh
-RNR_ENGINE=planned pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT-PLANNED
-pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes --output=OUTPUT-DIRECT
+RNR_ENGINE=planned pnpm lab:device --app=examples/tv-reference \
+  --journey=renderer-shapes,renderer-shapes-reentry --output=OUTPUT-PLANNED
+RNR_ENGINE=direct pnpm lab:device --app=examples/tv-reference \
+  --journey=renderer-shapes,renderer-shapes-reentry --output=OUTPUT-DIRECT
 ```
 
 The lab records two screenshot checkpoints after ten seconds with no keys.
@@ -65,3 +71,8 @@ Review the two images from each TV at native resolution.
 
 When running the regular timed journeys, select those journeys explicitly so the
 text fixture does not run before them.
+
+```sh
+pnpm lab:device --app=examples/tv-reference \
+  --journey=pick-profile,open-back,row-move,row-cross,detail-modal
+```

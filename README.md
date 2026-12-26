@@ -11,6 +11,14 @@ allows development and sideloading. Streaming Store submission is unavailable du
 
 ## Library support
 
+**Before upgrading from 0.88.3**, check [these 13 libraries](docs/library-support.md#does-not-load-yet).
+The 0.88.4 candidate removes bundled adapters. Even with the companion,
+`react-native-mmkv`, `expo-video`, `@react-native-community/netinfo`,
+`@shopify/flash-list` and `@shopify/react-native-skia` threw at startup
+on the recording host. Eight more packages have gaps identified by reading
+their source. If your Roku app relies on one of those adapters, pin
+`react-native-roku@0.88.3` until you have tested a replacement.
+
 [Add Roku support to your library](docs/add-roku-support.md) shows how to
 test the native stack view from React Native Screens in Node.
 Start with the original package. If an operation needs a device binding, a
@@ -20,7 +28,7 @@ Screens, Gesture Handler, Expo Image and Expo File System run their own
 JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc2)
 and the measured memory costs before switching.
 
-**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2 (`next`), replace scoped
+**Upgrading from 0.88.4-rc.0?** With 0.88.4-rc.2, replace scoped
 ports with the original packages and add `@react-native-roku/adapters@0.88.0-rc.1`
 to the app's dependencies. Keep the scoped CSS Interop alias.
 For animation, install `react-native-reanimated@4.7.1` and
@@ -33,10 +41,15 @@ If you still need bundled adapters, stay on `react-native-roku@0.88.3`.
 
 ## Start a new Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
+Use **macOS or Linux** with Node 24.18.1 and pnpm 11.23.0. Windows fails
+the host OS check in `doctor`. Install `zip`, `unzip`, `tar` and Chrome or
+Chromium. You can preview and build without a Roku.
+
+This quick start uses the 0.88.3 release. For an unpublished candidate,
+use [the archive instructions](docs/getting-started.md#test-a-specific-archive).
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
+npx --yes react-native-roku@0.88.3 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -44,9 +57,9 @@ pnpm typecheck
 pnpm dev
 ```
 
-Open the URL printed by the terminal. The preview starter opens the catalog.
-If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
-from `src/App.tsx` to `src/Catalog.tsx` and save.
+Open the URL printed by the terminal. The 0.88.3 starter opens the catalog.
+If you see the counter, change `entry` in `roku.config.json` to
+`src/Catalog.tsx` and save.
 Use the arrow keys to move through the grid. Press Enter to open a route.
 Open its information dialog, then go back twice. Look for the highlight on the
 same card at the same scroll position.
@@ -115,12 +128,13 @@ Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
 React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
 Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
 
-You need Node 24.18.1 or later and a Roku in
-[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
-root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
+Use macOS or Linux with Node 24.18.1 or later. Only sideloading needs a
+Roku in [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku).
+For React Native 0.88, run these commands in your app directory. To try
+the candidate, [use its archive for the first step](docs/getting-started.md#add-roku-to-an-existing-app).
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 add
+npx --yes react-native-roku@0.88.3 add
 npm install
 npm run roku:doctor
 npm run roku:build
@@ -226,6 +240,9 @@ the native host. React code can extend `react-native-roku/tsconfig`. See
 
 ## Fast focus moves
 
+See the [component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+for remote examples, Roku limits and troubleshooting.
+
 A card's highlight reaches the screen in the first update after a remote key
 without any code from you, when its `Pressable` style function changes only
 `backgroundColor`, `opacity` and a `scale` transform between focused and
@@ -249,13 +266,16 @@ and the measurements](docs/tv-focus-performance.md).
 
 ## Develop the package itself
 
+Follow a screen from import to SceneGraph in the
+[architecture guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/architecture.md).
+
 This section is for contributors working in the
 [package repository](https://github.com/react-native-roku/react-native-roku). The
 commands below exist only in that checkout; they are not in your app or in the
 installed package. To build an app, use the commands in
 [getting started](docs/getting-started.md).
 
-In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
+In a clone on macOS or Linux, use Node 24.18.1 and pnpm 11.23.0.
 
 ```sh
 pnpm setup:repo

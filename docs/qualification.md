@@ -18,38 +18,66 @@ all six lanes against that tarball:
 | Metro development   | `qualify-metro-development.mjs` | A generated Metro app: types, doctor, SDK build, reload                                |
 | Fast Refresh        | `qualify-fast-refresh.mjs`      | State-preserving refresh, failure and recovery in Chromium                             |
 
-To run the lanes against an existing archive:
+## Check an existing archive
+
+Follow [repository setup](maintenance.md#setup-and-checks). Set
+`ROKU_TEST_CHROMIUM` to the browser executable if the harness cannot find it.
+Choose a fresh output directory outside the temporary workspace and run all
+six lanes in one invocation.
 
 ```sh
 node scripts/qualify-package.mjs --archive=/absolute/runtime.tgz --output=/absolute/new-directory
 ```
 
-The runner records each lane's result against the archive's SHA-256 and writes
-a combined `qualification.json`. It refuses to finish if any lane is missing,
-failed, or ran against different bytes. Use a new output directory for each
-attempt and keep failed attempts — they are useful evidence.
+The runner checks each proof against the archive's SHA-256. A successful run
+writes `qualification.json` and a file inventory named `files.json`. Save the
+printed `manifestSha256` with the run record. It identifies the inventory.
+The separate `sha256` field identifies the archive.
 
-To run lanes one at a time (for example, to debug one lane):
+The lanes share one temporary directory. The runner keeps the SDK consumer
+installed through browser development, then retains a copy without
+`node_modules`. It also retains the React consumer without its dependencies.
+On success the temporary directory goes away. On failure, keep both the output
+and the scratch path printed to stderr. Look for the failing script's log
+in the output directory, for example `qualify-development.mjs.log`.
+
+## Diagnose browser development
+
+To isolate the browser lane, keep the SDK consumer alive across both
+commands. Use a fresh diagnostic directory. The subshell limits the two
+environment variables to this attempt.
 
 ```sh
-node scripts/qualify-package.mjs --prepare-only --archive=/absolute/runtime.tgz --output=/absolute/new-directory
-# then, with ROKU_QUALIFY_ARCHIVE and ROKU_QUALIFY_EVIDENCE_DIR set to those paths,
-# run the scripts it prints, one at a time (development must follow the SDK lane)
-node scripts/qualify-package.mjs --seal-only --archive=/absolute/runtime.tgz --output=/absolute/new-directory
+(
+  export ROKU_QUALIFY_ARCHIVE=/absolute/runtime.tgz
+  export ROKU_QUALIFY_EVIDENCE_DIR=/absolute/new-diagnostic-directory
+  node scripts/qualify-sdk-consumer.mjs --keep &&
+    node scripts/qualify-development.mjs
+)
 ```
 
-To check a previously recorded result without rerunning it, pass the
-`manifestSha256` printed at the end of the run:
+The browser script reads `sdk-consumer-proof.json` and edits the installed
+project at `consumer`. If the project is missing, repeat both commands with
+`--keep` on the SDK step. Look for `development-proof.json` on success or
+`development-failure-proof.json` if the browser exercise caught an error.
+The SDK scratch directory stays on disk for inspection.
+
+Use the [full run](#check-an-existing-archive) for a combined result.
+Starting `--prepare-only`, individual lanes and `--seal-only` as separate
+top-level commands gives each its own temporary directory. Even if you keep
+the consumers, sealing checks that they belong to the current temporary tree.
+
+## Verify a saved result
+
+Use the original archive, recorded output directory and the `manifestSha256`
+you saved when the run completed. Verification checks the recorded files,
+the six proofs and the captured helpers and minimal example against the
+checkout. It does not rerun the lanes.
 
 ```sh
 node scripts/qualify-package.mjs --verify-only --archive=/absolute/runtime.tgz \
   --output=/absolute/recorded-directory --manifest-sha256=RECORDED_SHA256
 ```
-
-Each lane runs in a temporary directory that is deleted on success and kept on
-failure (see [maintenance](maintenance.md#setup-and-checks)). Completed lanes drop
-their reinstallable `node_modules` before the next lane starts, so peak disk use
-stays at roughly one consumer install.
 
 ## What the lanes do not prove
 

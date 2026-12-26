@@ -1,10 +1,9 @@
 # The development loop
 
-How to try a change to the renderer, from fastest to closest to a TV. Every loop
-runs on the same realistic app, [`examples/tv-reference`](../examples/tv-reference),
-so a result in one loop can be repeated in the next. It uses only the public API
-and has no network: local artwork and fixed timers stand in for a server, so two
-runs differ only by the renderer.
+Start with a host test. To follow a focus change from a browser to a TV, use
+[`examples/tv-reference`](../examples/tv-reference) for both. The app uses
+local artwork and fixed timers in place of a server. Host tests and
+[packed consumers](qualification.md) also exercise other fixtures.
 
 Run everything from a checkout of the repository, with the Node version in
 `.node-version` and pnpm 11.23.0 (`pnpm setup:repo` once). Times are from an Apple
@@ -25,14 +24,17 @@ so reproduce first in the preview and write the host test that pins the bug.
 
 ## 1. Host tests
 
-Vitest runs `src/**/*.test.ts` against an in-memory scene graph; `node --test` runs
-the build, CLI and lab tests in `build/`.
+Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`. By default
+`pnpm test` checks the Direct engine and runs the cases listed in
+[the Planned manifest](../scripts/direct-test-planned-only.json) with the
+Planned engine. It also runs Node tests for the build, CLI, lab and other tools.
 
 ```sh
 pnpm exec vitest run src/react-native/focusEngine.test.ts   # one renderer test file
+RNR_TEST_ENGINE=planned pnpm exec vitest run src/react-native/focusEngine.test.ts
 pnpm exec vitest                                            # watch mode
 node --test build/lab-journeys.test.mjs                     # one tool test file
-pnpm test                                                   # all of both
+pnpm test                                                   # repository test suite
 pnpm check:fast                                             # before you hand a change over
 ```
 
@@ -45,6 +47,11 @@ Host tests cannot show how a Roku lays out, draws or times anything. Use them to
 pin a bug once you know it.
 
 ## 2. Browser preview
+
+Use a dedicated example directory. `lab:dev` replaces matching entries in the
+app's `node_modules` with links to this checkout, even for an app outside the
+repository. To keep an installed consumer's own dependencies, use its
+[development command](getting-started.md) instead.
 
 ```sh
 pnpm lab:dev --app=examples/tv-reference
@@ -61,9 +68,10 @@ It shows layout, clipping, scrolling, focus order and the shape of the screens. 
 not a Roku: focus, text rasterization, image decoding and timing differ, so a preview
 that looks right says nothing about the device.
 
-`lab:dev` creates a gitignored `node_modules` inside the example with links to this
-checkout's install. It changes no tracked file; the only write is the entry file's
-modification time when the renderer changes.
+If a renderer edit fails to reload, check the entry in `roku.config.json`.
+`lab:dev` installs its extra watcher only if that file exists at startup.
+For the TV reference the entry is `src/Entry.tsx`. Changes to renderer test
+files and `.d.ts` declarations do not trigger the extra watcher.
 
 ## 3. Device
 
@@ -102,14 +110,23 @@ that cannot be checked this way are rejected before any device is touched.
 
 ### Journeys are data
 
-`examples/tv-reference/journeys.json`:
+This pair from [the reference journeys](../examples/tv-reference/journeys.json)
+can also run as a separate file. Save it as `.local/picker.json` and pass
+`--journeys=.local/picker.json --journey=open-back` to `lab:device`.
 
 ```json
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
+    "pick-profile": {
+      "start": "profile:0",
+      "steps": [
+        { "key": "Right", "expect": "profile:1", "label": "profile-move" },
+        { "key": "Left", "expect": "profile:0", "label": "profile-move" },
+        { "key": "Select", "expect": "card:0:0", "label": "enter-home", "timeoutMs": 10000 }
+      ]
+    },
     "open-back": {
-      "description": "Open a card's detail screen, let its waves land, go Back",
       "requires": ["pick-profile"],
       "start": "card:0:0",
       "repeat": 3,
@@ -144,19 +161,39 @@ After Home focus returns, a standalone `{ "playback": "closed" }` step confirms
 that the stream stopped. HDCP errors, including error 020, fail the journey.
 The JSON report records the sampled states and positions.
 
-The reference app's journeys:
+The reference app runs these journeys in file order by default.
 
-| Journey        | Does                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `pick-profile` | Moves across the profile cards, picks one, waits for Home's first row to arrive               |
-| `open-back`    | Select on a card, wait for the detail screen's three data waves, Back to the hidden Home (3x) |
-| `row-move`     | Six moves right along a row (the row scrolls), six back                                       |
-| `row-cross`    | Three moves down through the rows (the page scrolls), three back up                           |
-| `detail-modal` | Opens the detail screen and its modal, moves inside it, closes it, goes Back                  |
+| Journey                   | Does                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `renderer-shapes`         | Picks the fourth profile, captures Home and detail, then returns to the picker                |
+| `renderer-shapes-reentry` | Moves right and left on the picker after the text fixture                                     |
+| `pick-profile`            | Moves across the profile cards, picks one, waits for Home's first row to arrive               |
+| `open-back`               | Select on a card, wait for the detail screen's three data waves, Back to the hidden Home (3x) |
+| `row-move`                | Six moves right along a row (the row scrolls), six back                                       |
+| `row-cross`               | Three moves down through the rows (the page scrolls), three back up                           |
+| `detail-modal`            | Opens the detail screen and its modal, moves inside it, closes it, goes Back                  |
 
-To add one, edit `journeys.json`, run `--dry-run`, then run it alone with `--journey`.
-An app of your own needs `roku.config.json`, a `journeys.json` and an entry under
-`examples/`; every control a journey names needs a `nativeID`.
+To test reentry, request **both** journeys in order. On a fresh launch the
+picker already has `profile:0`, so selecting only `renderer-shapes-reentry`
+skips its prerequisite. To measure regular navigation from a fresh launch,
+select only the timed journeys. Run each command in a separate session.
+
+```sh
+pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes,renderer-shapes-reentry
+pnpm lab:device --app=examples/tv-reference --journey=pick-profile,open-back,row-move,row-cross,detail-modal
+```
+
+For a screenshot, add a name like `"screenshot": "tight-labels"` to a `wait`
+step with an exact focus expectation. The runner checks focus after the wait
+and again after capture. Inspect the images listed in `report.json` against
+the [visual checklist](../examples/tv-reference/README.md#text-and-late-home-focus).
+Passing the focus checks alone cannot tell you whether the last word clipped.
+
+For another example, supply `roku.config.json` and a `journeys.json` beside
+it, or pass a separate file with `--journeys=FILE`. Give each named control
+a `nativeID`. Use `--dry-run` first. It checks the journey definitions and
+builds the example unless you provide a ZIP. It cannot confirm that the
+controls actually receive focus on the device.
 
 ### Reading the report
 

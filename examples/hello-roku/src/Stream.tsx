@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Image, Pressable, Text, View } from "react-native";
-import { SceneGraphVideo, type SceneGraphVideoRef } from "react-native-roku/media";
+import { BackHandler, Image, Pressable, Text, View, useTVEventHandler } from "react-native";
+import {
+  SceneGraphVideo,
+  videoSourceError,
+  type SceneGraphVideoRef,
+} from "react-native-roku/media";
+import type { VideoSnapshot } from "react-native-roku/primitives";
 import cover from "./catalog-cover.png";
+import { isPlayPausePress, transport } from "./transport";
 
 // Use a media server the Roku can reach. See the local fixture in the examples guide.
 const origin: string = "";
@@ -68,10 +74,14 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
   const ref = useRef<SceneGraphVideoRef>(null);
   const [source] = useState(() => ({ uri: origin + episode.path, format: episode.format }));
   const [paused, pause] = useState(false);
-  const [position, seek] = useState(0);
+  const [snapshot, observe] = useState<VideoSnapshot>();
+  const [commandFailed, setCommandFailed] = useState(false);
   const [attempt, retry] = useState(0);
-  const [status, setStatus] = useState("loading");
-  const failed = status === "error";
+  const configured = Boolean(origin) && !videoSourceError(source);
+  const { status, action: label, rewindTo, restart } = transport(snapshot, paused, commandFailed);
+  useTVEventHandler((event) => {
+    if (configured && !restart && isPlayPausePress(event)) pause((value) => !value);
+  });
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       close();
@@ -81,7 +91,7 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
   }, [close]);
   return (
     <View style={{ width: 1920, height: 1080, backgroundColor: "#0d1b27", padding: 64 }}>
-      {origin ? (
+      {configured ? (
         <SceneGraphVideo
           key={attempt}
           ref={ref}
@@ -89,54 +99,53 @@ function Playback({ episode, close }: { episode: Episode; close: () => void }) {
           paused={paused}
           style={{ width: 1280, height: 720 }}
           progressUpdateInterval={500}
-          onObservation={({ snapshot }) => {
-            setStatus(snapshot.state);
-            if (snapshot.position !== undefined) seek(Math.floor(snapshot.position));
-          }}
-          onError={() => setStatus("error")}
+          onObservation={({ snapshot }) => observe(snapshot)}
+          onError={() => setCommandFailed(true)}
         />
       ) : null}
       <Text style={{ ...ink, marginVertical: 24 }}>
-        {!origin
-          ? "Set origin in src/Stream.tsx and rebuild to play on a Roku."
-          : failed
-            ? "Playback failed. Check your media server and retry."
-            : episode.name + "    /    " + status + "    /    " + position + " s"}
+        {configured
+          ? episode.name + "    /    " + status
+          : "Set origin in src/Stream.tsx to your media server URL and rebuild."}
       </Text>
       <View style={{ flexDirection: "row" }}>
-        {origin ? (
+        {configured ? (
           <Pressable
             nativeID="transport"
             hasTVPreferredFocus
             accessibilityRole="button"
             style={action}
             onPress={() => {
-              if (failed || status === "finished") {
-                setStatus("loading");
+              if (restart) {
+                observe(undefined);
+                setCommandFailed(false);
                 pause(false);
-                seek(0);
                 retry((value) => value + 1);
               } else pause((value) => !value);
             }}
           >
-            <Text style={ink}>
-              {failed ? "Retry" : status === "finished" ? "Replay" : paused ? "Resume" : "Pause"}
-            </Text>
+            <Text style={ink}>{label}</Text>
           </Pressable>
         ) : null}
-        {origin && !failed ? (
+        {configured && rewindTo !== undefined ? (
           <Pressable
             nativeID="rewind"
             accessibilityRole="button"
             style={action}
-            onPress={() => ref.current?.seek(Math.max(0, position - 10))}
+            onPress={() => {
+              try {
+                ref.current?.seek(rewindTo);
+              } catch {
+                setCommandFailed(true);
+              }
+            }}
           >
             <Text style={ink}>Back 10 s</Text>
           </Pressable>
         ) : null}
         <Pressable
           nativeID="episodes"
-          hasTVPreferredFocus={!origin}
+          hasTVPreferredFocus={!configured}
           accessibilityRole="button"
           style={action}
           onPress={close}

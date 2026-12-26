@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/react-native-roku/react-native-roku/security/advisories/new
+    about: Send a private report to the maintainers.
+  - name: Roku OS, Roku devices or Roku's JavaScript SDK
+    url: https://forum.developer.roku.com/
+    about: Ask about Roku software in the developer forum.

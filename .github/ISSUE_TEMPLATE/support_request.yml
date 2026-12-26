@@ -1,0 +1,44 @@
+name: An API or library is not supported
+description: A React Native API, prop or library that your app needs on Roku
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [React Native matrix](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/compatibility-matrix.md)
+        and [library guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/library-support.md).
+        The renderer supplies the platform. A library or companion supplies its Roku binding.
+        Omit addresses, private paths, tokens, logs, source maps and ZIPs.
+        Use [private reporting](https://github.com/react-native-roku/react-native-roku/blob/HEAD/SECURITY.md) for security concerns.
+  - type: input
+    id: name
+    attributes:
+      label: The API, prop or library, with its version
+      placeholder: "React Native 0.88.1, ScrollView stickyHeaderIndices"
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What your app does with it
+      description: Give a minimal example, the expected result on TV and what happens instead. Mention whether you tried a preview or a device.
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Which Roku binding did you try, if any?
+      description: Include the package name, version and missing native module or view if known.
+  - type: textarea
+    id: audit
+    attributes:
+      label: Relevant lines from `react-native-roku audit`, if you ran it
+      description: The audit checks React Native usage. Remove private details before sharing.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: react-native-roku version
+      placeholder: "0.88.4-rc.2"
+    validations:
+      required: true

@@ -17,23 +17,23 @@ the complete upstream React Native API is implemented; see the
 stable export also does not mean every feature behind it has run on a device;
 the [device evidence](compatibility.md#device-evidence) says what has.
 
-## What each class promises in 1.x
+## What each class promises
 
-| Class        | Patch release (1.0.x)          | Minor release (1.0 to 1.1)                   | Major release (1.x to 2.0)     |
-| ------------ | ------------------------------ | -------------------------------------------- | ------------------------------ |
-| stable       | No breaking changes            | No breaking changes; may add to the API      | May break, after a deprecation |
-| experimental | No intentional breaking change | May change; the changelog lists every change | May change or be removed       |
-| internal     | May change without notice      | May change or be removed without notice      | May change without notice      |
+A release line follows a React Native minor. For example, `0.88.x`
+targets React Native 0.88. See [versioning](versioning.md#the-scheme)
+for the rules across lines.
 
-**Stable** exports are what a normal application needs: the React Native
-subset, the bundler and Metro integration, the SDK host entry, the code that a
-generated application imports (the application launcher, the app registry, the
-host and scene types, native registration, the native system state and the image source types), the
-test and preview scene graphs, and the base TypeScript configuration. Code that
-uses only stable exports keeps compiling and running across every 1.x release.
-Only a new major version removes a stable export or changes its documented
-behavior incompatibly. A stable export may gain new optional members in a minor
-release.
+**Upgrading from 0.88.3?** The [0.88.4 beta exception](versioning.md#beta-exception-in-0884)
+moves bundled third-party adapters out of the renderer. Check the
+[missing adapters](library-support.md#does-not-load-yet) before changing
+versions. Keep the previous lockfile for rollback.
+
+**Stable** exports include the documented React Native subset, the
+bundler and Metro integration, the SDK host entry, application launcher,
+native registration, scene and image types, test and preview scene graphs
+and the base TypeScript configuration. A patch preserves their documented
+contracts. A new line may break a stable contract where React Native
+removed or changed an API and the compatibility diff records it.
 
 The promise covers the documented subset of each export, not every property of
 the upstream API it mirrors. Where an adapter marks an operation as
@@ -47,8 +47,8 @@ changelog lists it.
 
 **Experimental** exports are documented and usable, but their shape is still
 moving. They include audio and lower-level helpers
-for custom hosts and build pipelines. An experimental export can change
-in a minor release. Every such change is listed in the changelog. Third-party
+for custom hosts and build pipelines. Experimental exports may change
+within a line. Check the changelog for each patch. Third-party
 libraries own their APIs and types. Video views and observations exported by
 `react-native-roku/primitives` are covered by binding level 1.
 Use normal library imports and install a
@@ -69,15 +69,16 @@ affected.
 
 ## Deprecations
 
-A stable API is deprecated before a major release removes or changes it:
+The [deprecation process](versioning.md#the-scheme) counts React Native
+lines. Use the replacement during the overlap.
 
 1. The declaration gets a `@deprecated` JSDoc tag naming the replacement, so
    editors show the warning.
 2. The changelog lists it under the release that deprecates it, and its summary
    in `compatibility/public-api.json` names the replacement.
-3. It keeps working for the rest of that major version and for at least one
-   more minor release.
-4. The next major release removes or changes it, and the changelog says so.
+3. Keep the deprecated API available through at least one more line.
+4. Record any removal or incompatible change in the changelog and the
+   compatibility diff for the new line.
 
 Moving a stable export to experimental or internal counts as a breaking change
 and follows the same steps. Promoting an export to stable is recorded in the
@@ -98,13 +99,12 @@ that does not qualify keeps working through the ordinary path. See
 
 `unstable_tvFocusPresentation` was the name of the same prop before it was
 stable. It still works, logs one warning in a development build and carries
-`@deprecated` in its declaration. It stays for at least one more minor release
-(see the steps above).
+`@deprecated` in its declaration. Follow the deprecation steps above.
 
 ## Experimental options of stable exports
 
 These are experimental although the export that carries them is stable. They
-may change in a minor release, and the changelog lists every change.
+may change within a line. Check the changelog before upgrading.
 
 - `focusEngine` in `roku.config.json` and in the options of `createRokuHost`
   (`react-native-roku/sdk-host`), the `FocusRouter` native component
@@ -122,18 +122,18 @@ may change in a minor release, and the changelog lists every change.
 Published versions never change. A stable release uses its line's npm tag
 (`rn-0.86` or `rn-0.88`), and `latest` points to the recommended stable
 release. A published prerelease uses only `next`. Anything may
-change between prereleases of the same version. Within a line, a patch
-(0.86.0 to 0.86.1) breaks no stable export and lists any experimental change in
-the changelog; a new line (0.86.x to 0.88.0) may break a stable export only where
-React Native removed or changed the API, and the compatibility diff says so.
+change between prereleases of the same version. See the
+[line rules and beta exception](versioning.md#the-scheme) before updating.
 `pnpm release:check` fails when `publishConfig.tag` in `package.json` is not the
 tag for the version.
 
-`build/release.mjs` also refuses to release version 1.0 or later unless
-`config/release.json` has `phase: "qualified"` and `release-evidence/device.json`
-names the release commit and the SHA-256 of the archive, as described in
-[maintenance](maintenance.md#versions-and-releases). A release that fails this
-check does not become stable by being tagged.
+Under the current release policy, `build/release.mjs` requires device
+evidence for **every stable release**, including a 0.88 patch. It also
+requires evidence for any version from 1.0 onward. A prerelease on a
+0.x line is exempt from this particular check. The policy must be
+`qualified` and `release-evidence/device.json` must identify the version,
+commit, archive digest, device, firmware and receipts for smoke, navigation
+and clipping. See [maintenance](maintenance.md#versions-and-releases).
 
 Each packed archive contains `provenance.json` with the source commit, the
 release tag (if any), whether the working tree was clean, and whether it was
@@ -169,12 +169,11 @@ renderer’s React by default and report the selection in the build and in
 The esbuild peer accepts `^0.28.1`. esbuild is optional for applications that only
 use the Metro integration. The esbuild frontend and `rokuPlugin` require it.
 
-`typescript` is a regular dependency because the build helpers parse source
-with it while your application builds: they prepare Intl data for Hermes, rewrite Metro modules and audit compatibility. It is installed
-under the name `typescript` from `@typescript/typescript6` and is used only as a
-parser; it does not type-check your code. With pnpm it stays private to this
-package. With a flat `node_modules` it can be hoisted to the top level only when
-your project does not declare its own `typescript`.
+The renderer depends directly on `@typescript/typescript6`. The build
+helpers use that package to parse source when preparing Intl data,
+rewriting Metro modules and auditing apps. The generated starter also
+declares it as a development dependency. In the starter, `pnpm typecheck`
+runs `tsc6 --noEmit -p tsconfig.react.json`.
 
 ## Export list
 

@@ -41,8 +41,8 @@ react-native-macos and react-native-tvos do. A version is `0.<RN minor>.<patch>`
 - Caret ranges do what an application wants: `^0.86.0` means `>=0.86.0 <0.87.0`,
   so an application stays on its React Native minor and takes fixes.
 
-What each part may change, replacing "semver from 1.0" in
-[API stability](api-stability.md):
+Use the [API stability classes](api-stability.md#what-each-class-promises)
+to check what can change in a release.
 
 | Release                            | Stable exports                                                                  | Experimental exports       |
 | ---------------------------------- | ------------------------------------------------------------------------------- | -------------------------- |

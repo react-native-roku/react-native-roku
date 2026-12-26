@@ -1,5 +1,11 @@
 # Upgrading react-native-roku
 
+**Using 0.88.3?** Check the [13 libraries without a replacement binding](library-support.md#does-not-load-yet)
+before changing your lockfile. Five threw on the recording host and eight
+still need a run. If your app needs one of those adapters, keep the exact
+version `react-native-roku@0.88.3`. A range or a moving tag can pick up
+the [breaking change](#migrating-to-the-platform-only-candidate).
+
 ## Inherited view styles
 
 Starting with 0.88.4-rc.2,
@@ -36,7 +42,8 @@ Save your dependencies, configuration and lockfile together for rollback.
 
 Install the original libraries your app uses. Replace rc.0 scoped aliases and
 overrides except for the CSS Interop alias. To use the maintained companion,
-install both packages directly in the app.
+install both packages directly in the app. For unpublished builds use
+the two supplied tarballs in place of the registry specifiers below.
 
 ```sh
 npm install --save-exact react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
@@ -235,6 +242,10 @@ planned engine for this build, set `RNR_ENGINE=planned` or set
   with delays between keys, remove them.
 
 ### Libraries
+
+These notes describe the older bundled adapters. If you are moving on to
+0.88.4, [check each import](library-support.md#does-not-load-yet) before
+removing any Roku-specific implementation.
 
 - **Common libraries now resolve to adapters.** In the Roku build, imports of
   React Navigation's helpers (`react-native-screens`,

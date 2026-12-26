@@ -1,10 +1,17 @@
 # Build a TV screen
 
-The published 0.88.1 and 0.88.2-rc.2 packages include the catalog and counter.
-[Create the app](getting-started.md#create-and-run), set `entry` in
-`roku.config.json` to the file below and save. The 0.88.2 starter also
-includes the streaming and form examples and adds `init demo --template=stream`.
-The template option selects the initial screen. All examples stay editable.
+For a single control, start with the [component reference](components/README.md).
+
+[Create the app](getting-started.md#create-and-run) and change `entry`
+in `roku.config.json` to try each screen. Both 0.88.3 and the preview
+copy all four screens. The `--template` option chooses which one opens
+first. For example, `init demo --template=stream` opens the episode list.
+
+The source links and the keyboard cancellation and playback checks
+below describe this checkout. For the updated controls use a
+[matching archive](getting-started.md#test-a-specific-archive) or the
+checkout steps below. The [0.88.3 starter](https://github.com/react-native-roku/react-native-roku/tree/v0.88.3/examples/hello-roku)
+has earlier versions of the form and player.
 
 | Entry              | Source                                            | Try this with a remote                                                                                                                               |
 | ------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,7 +22,7 @@ The template option selects the initial screen. All examples stay editable.
 
 ## Try the examples from a checkout
 
-In a clean checkout with Node 24.18.1 and pnpm 11.23.0, run the following
+On macOS or Linux with Node 24.18.1 and pnpm 11.23.0, run the following
 commands from the repository root. Keep the archive beside the generated app.
 
 ```sh
@@ -30,23 +37,65 @@ pnpm typecheck
 pnpm dev
 ```
 
+### Edit a profile
+
+Set `entry` to `src/Settings.tsx`. Select Edit profile, then Select
+again to open the keyboard. The highlighted
+[Pressable](components/Pressable.md) takes remote focus and opens the
+[TextInput](components/TextInput.md) through its ref. The field has
+`focusable={false}` so there is only one stop on the way to Save.
+
+- Type a name and cancel the keyboard. Live changes should disappear.
+- Submit a name, reopen the keyboard and cancel a second edit. The
+  first submitted name should still be in the form.
+- Press Back in the form. The original profile should still be on
+  screen. Repeat the edit and choose Save to keep it for this session.
+  Saving a blank name restores Guest.
+
+The [form state](../examples/hello-roku/src/profile.ts) tracks the
+saved name, the last keyboard submission and the text being edited.
+The keyboard sends `onBlur` after both submission and cancellation.
+
 ### Play a local clip
 
 The episode list opens offline. To enable playback, use the
 [media generator](../benchmarks/media/README.md) from a second terminal in
-the repository root. It needs FFmpeg. Start the server on a trusted LAN.
+the repository root. It needs FFmpeg with `drawtext` and `libx264`,
+and either Menlo on macOS or DejaVu Sans Mono on Linux. Start the
+server on a trusted LAN.
 
 ```sh
 benchmarks/media/generate.sh
-node benchmarks/media/serve.mjs
+node benchmarks/media/serve.mjs --port=8099
 ```
 
 Set `origin` in `src/Stream.tsx` to the server's LAN URL including port 8099,
 without a trailing slash. The TV needs to reach that address. Both episodes use
 the same synthetic clip, one as HLS and one as MP4. Run the app on a
 [development device](getting-started.md#sideload-and-debug-on-a-roku).
-Try launching with the server stopped, start the server and select Retry.
+Use the [transport controls](../examples/hello-roku/src/transport.ts)
+to compare what the app requested with what the player reported.
+
+1. Open the episode list with `origin` empty. Select an episode and check
+   that the setup instructions and Episodes button are available. Back
+   should return to the selected episode.
+2. Set `origin` and rebuild. Start a clip with the server stopped. If
+   the player reports an error, start the server and select Retry.
+3. Watch for the first reported position. Until then, the clock and
+   Back 10 s control stay hidden. Pause changes the requested action to
+   Resume. The state label follows the player's observation.
+4. Move focus to Episodes without selecting it. Press and hold Play/Pause.
+   Check for one toggle. Release, then press again to resume. The
+   [key handler](../examples/hello-roku/src/Stream.tsx) responds only
+   to the first `playPause` down event. It leaves Retry and Replay to
+   the on-screen controls. Use the remote for this test because the
+   preview keyboard maps Space to Select.
+5. Select Back 10 s during playback. Check the next position on screen.
+   Finish the clip and select Replay. A new attempt clears the old clock.
+   A failed control has its own retry message because playback may continue.
+
 Stop the server after the test. The preview cannot validate the native media pipeline.
+See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
 
 ## Existing Expo app
 
@@ -65,6 +114,13 @@ npm run roku:dev
 
 Run `npm run roku:build` after stopping the preview. For a worked routing
 example, see [the file-based router](../examples/router-stack).
+The [focus scroll](../examples/focus-scroll), [native stack](../examples/native-stack)
+and router examples use Expo 57, React 19.2 and react-native-tvos 0.86.
+The two stack templates also name the 0.88 renderer and companion candidates.
+Use them to study the screens. For a new 0.88 app, start from the
+[matching starter](getting-started.md#create-and-run) and review
+[library versions](library-support.md) before copying dependencies.
+
 Start with a single path such as list → detail → Back. Check the focused
 item, scroll position and modal behavior on a Roku. Audit scans source files,
 including examples you kept in the project. Partial support means you need to

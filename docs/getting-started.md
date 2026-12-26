@@ -1,15 +1,22 @@
 # Build an independent Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0 (a newer Node runs with a warning; npm, Yarn
-and Bun projects work too). The 0.88 cohort uses React 19.3.0,
+Build and develop on **macOS or Linux**. Windows fails the `host OS` check
+in `doctor`. Put `zip`, `unzip` and `tar` on your `PATH`. Install Chrome or
+Chromium and set `ROKU_TEST_CHROMIUM` to its executable if `doctor` cannot
+find it. You can preview a screen and make a ZIP without a TV.
+
+Use Node 24.18.1 and pnpm 11.23.0. A newer Node major runs with a warning.
+Existing npm, Yarn and Bun projects work too. The 0.88 cohort uses React 19.3.0,
 reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
-These examples target the 0.88.4-rc.2 preview. The starter runs by itself.
+The registry quick start uses 0.88.3. The rest of this guide describes
+the 0.88.4-rc.2 preview. Use the [archive steps](#test-a-specific-archive)
+for an unpublished build. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
 install `@react-native-roku/adapters@0.88.0-rc.1` and the original packages as
-direct dependencies. Keep the stable renderer if your dependencies still rely
-on bundled implementations.
+direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
+before leaving 0.88.3.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 `react-native-roku@rn-0.86` for React Native 0.86.
 
@@ -18,7 +25,7 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
+npx --yes react-native-roku@0.88.3 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -28,8 +35,12 @@ pnpm dev
 
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
 terminal running while you edit the app. Use the `entry` in `roku.config.json`
-to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
-0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.2/docs/examples.md) for other entry points.
+to find the first screen. Both the 0.88.3 and preview generators start
+with `src/Catalog.tsx` by default. To start with a different screen,
+pass `--template=counter`, `--template=settings` or `--template=stream`
+to `init`. You can also change `entry` after installation. See
+[examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md)
+for the file names.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -40,15 +51,21 @@ and package manager versions and the first error, with credentials removed.
 
 ### Test a specific archive
 
-To verify the exact package used in a release, download the release archive into an empty
-directory. Compare its SHA-256 with the release record, then use the same steps
-as for an archive supplied for review.
+Start with the supplied renderer archive for an unpublished build. For a
+published release you can also download its tarball in an empty directory.
+For example, to get 0.88.3, run
 
 ```sh
-npm pack react-native-roku@0.88.4-rc.2
+npm pack react-native-roku@0.88.3
 ```
 
-Set `archive` to the absolute path of that file:
+To try the current stable release on the 0.88 line instead, use
+`npm pack react-native-roku@rn-0.88`. Check the version in the resulting
+filename. The line tag can move, so keep the exact archive for a repeat
+test or rollback.
+
+Set `archive` to the absolute path of the tarball. Compare its SHA-256
+with the release or review record before extracting it.
 
 ```sh
 archive=/absolute/path/to/react-native-roku-VERSION.tgz
@@ -200,10 +217,10 @@ Ordinary Labels in the same faces continue through the normal Label path.
 
 ## Navigation
 
-Most apps need nothing beyond React state: keep the current screen in state,
-render one screen at a time and let Back close the screen you opened. The
-starter's `src/Catalog.tsx` is a complete version of this with a virtualized
-grid, focus and scroll restoration, and a modal. A minimal two-screen app:
+For two screens, keep the current selection in React state. Let Back
+close the detail screen. The starter's `src/Catalog.tsx` adds a virtualized
+grid, focus and scroll restoration, and a modal. Try this smaller version
+in `src/App.tsx` with `entry` set to `"src/App.tsx"`.
 
 ```tsx
 import { useCallback, useEffect, useState } from "react";
@@ -261,7 +278,7 @@ function Detail({ item, onBack }: { item: string; onBack: () => void }) {
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       onBack();
-      return true; // handled: do not pass Back to an older handler
+      return true;
     });
     return () => subscription.remove();
   }, [onBack]);
@@ -276,17 +293,19 @@ function Detail({ item, onBack }: { item: string; onBack: () => void }) {
 }
 ```
 
-How this works:
+Open Coastal roads and press Back once to check the returning highlight.
+Press Back again on a device to check the channel exit.
 
 - `BackHandler.addEventListener("hardwareBackPress", handler)` returns a
-  subscription; call `remove()` in the effect cleanup. The most recently
-  registered handler runs first. Return `true` when the handler used the press;
-  return `false` to let an older handler (or the host) see it. Pressing Back on
-  the root screen does not close the channel on the devices measured, so the
-  root screen needs no handler (see [known platform
-  behaviour](compatibility.md#known-platform-behaviour)).
+  subscription. Call `remove()` in the effect cleanup. Back handlers run
+  in reverse registration order. Return `true` synchronously to consume
+  the press or `false` to pass it on. The SDK host requests exit on an
+  unhandled Back key down. See the [device observations](compatibility.md#known-platform-behaviour).
 - Register the handler only while the screen that owns it is mounted, as
-  `Detail` does. A `Modal` has its own Back handling through `onRequestClose`.
+  `Detail` does. If the screen stays mounted underneath a modal, suspend
+  its listener while the dialog is open, as `Catalog.tsx` does. Change
+  `visible` in the [modal’s](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Modal.md)
+  `onRequestClose` callback.
 - Give the first control of each screen `hasTVPreferredFocus`. To return focus
   to the item the user opened, remember it (`lastOpened`) and set
   `hasTVPreferredFocus` on that item when the list renders again.
@@ -387,18 +406,27 @@ With the plugin enabled, there is no root component to write. With no `src/App.t
 `roku.config.json`, the build treats the `app` folder as the app and generates the
 root from it (set `"entry": "expo-router/entry"` to ask for this when
 `src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
-Roku launch parameters can carry a URL in `url` or `contentId`. For example,
-`contentId=shelf://detail/42` opens the Expo route `/detail/42`. A web URL
-uses its path. An absolute app path such as `/detail/42` also works. The host
-passes the original string to React Native Linking and expo-linking. React
-Navigation applies the app's existing `linking.prefixes` and `linking.config`.
-A plain launch has a null initial URL. Subsequent URL launches reach listeners
-as `url` events. An opaque media ID needs an app-specific mapping.
 
-Press Select to open item 2. Press Back and check focus on the original
-button. Screens keeps the covered view mounted and excludes it from
-remote focus. Check the [current limits](library-support.md#what-changed-in-0884-rc2)
-before adding tabs, headers or custom transitions.
+#### Check incoming links
+
+The host passes a URL-shaped `url` or `contentId` to React Native
+[Linking](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Linking.md).
+Try `contentId=shelf://detail/42` and check whether your installed router
+maps it to `/detail/42`. The host also accepts an absolute path such as
+`/detail/42` and passes web URLs through unchanged. Your router decides
+which schemes, hosts and paths to handle. For React Navigation, configure
+`linking.prefixes` and `linking.config`.
+
+An ordinary launch has a null initial URL. A URL delivered during startup
+can become the initial URL. After mounting, new links arrive as `url` events.
+An opaque media ID needs an app-specific mapping.
+
+Also try a normal launch. Press Select to open item 2. Check that the
+covered button cannot take focus, then press Back and check that focus
+returns to that button. The on-screen Back action needs stack history.
+Opening a detail link first may leave no screen to pop. Check the
+[current limits](library-support.md#what-changed-in-0884-rc2) before
+adding tabs, headers or custom transitions.
 
 Migrating a custom shell from a previous preview requires a code change.
 The original Expo Router package does not provide the old `RouterStore`
@@ -412,13 +440,27 @@ each native dependency, including `react-native-screens`,
 `react-native-gesture-handler` and `react-native-safe-area-context`, has
 an implementation for Roku. The renderer does not replace these imports.
 
-Then use it as on any platform:
+With a matching native stack and its bindings installed, try this
+two-screen example. Both actions have a visible focus ring.
 
 ```tsx
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from "@react-navigation/native-stack";
+import { Button } from "react-native";
 
-const Stack = createNativeStackNavigator();
+type Routes = { Home: undefined; Details: undefined };
+const Stack = createNativeStackNavigator<Routes>();
+
+function Home({ navigation }: NativeStackScreenProps<Routes, "Home">) {
+  return <Button title="Show details" onPress={() => navigation.push("Details")} />;
+}
+
+function Details({ navigation }: NativeStackScreenProps<Routes, "Details">) {
+  return <Button title="Back to home" onPress={() => navigation.goBack()} />;
+}
 
 export default function App() {
   return (
@@ -432,27 +474,24 @@ export default function App() {
 }
 ```
 
-- Remote Back pops the stack: React Navigation registers a `BackHandler`
-  listener, and on the first screen it lets Back through, which closes the
-  channel. A listener you add yourself (a `Modal`, an open menu) runs first.
-- Screens you leave stay mounted but hidden, and the remote cannot reach them.
-  There are no slide transitions, swipe-back gestures or native headers; set
-  `headerShown: false` and draw your own header, or use React Navigation's
-  JavaScript header.
-- Focus follows the screens as on tvOS and Android TV: when the focused
-  control's screen is hidden, focus goes to the top-left control of the new
-  screen, and when that screen closes it returns to the control that opened it.
-  `hasTVPreferredFocus` or `requestTVFocus()` (for example in `useFocusEffect`)
-  choose a different control, and win because they run first.
+- Press Select on Show details. Check that focus moves to Back to home
+  and that the covered control cannot take focus. Repeat with a longer
+  list and check that Back returns to the opener.
+- Test the remote Back key separately from the on-screen button. If it
+  exits from Details, check that the installed navigator registers a Back
+  handler and that the [resolver](compatibility.md#how-roku-resolves-platform-code)
+  chose the intended platform files.
+- For links, configure `NavigationContainer` with prefixes and screen
+  paths. See [the stack example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/App.tsx)
+  for a parameterized item route. To make Back work when the first
+  screen is an item link, the example sets `initialRouteName: "Shelf"`
+  in the **linking config**. Test [a cold launch, a running channel and
+  a push](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/README.md)
+  separately.
 
-- The theme's default background is light; pass `theme={DarkTheme}` or your
-  own, as above.
-- A channel launch or running-channel input can supply a URL in `contentId`.
-  Configure the usual `NavigationContainer linking` prefixes and screen paths.
-
-[Compatibility](compatibility.md#react-navigation) lists what is and is not
-supported. The Roku build chooses React Navigation's `.native` Back, title and
-link files by itself; there is nothing to configure.
+The [earlier navigation results](compatibility.md#react-navigation)
+used bundled adapters. Review the [current binding limits](library-support.md#what-changed-in-0884-rc2)
+when selecting versions.
 
 ## Fast focus moves
 
@@ -796,13 +835,14 @@ Before you port an app, ask what it uses. `audit` reads the source (it does not
 run the app) and reports the React Native APIs it imports,
 the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components. Check third-party support separately with the installed libraries.
+Use the CLI for the version you plan to ship. These commands check 0.88.3.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.4-rc.2 audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@0.88.4-rc.2 audit --json                # for scripts
-npx --yes react-native-roku@0.88.4-rc.2 audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@0.88.4-rc.2 audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@0.88.3 audit                       # in the app's directory
+npx --yes react-native-roku@0.88.3 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@0.88.3 audit --json                # for scripts
+npx --yes react-native-roku@0.88.3 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@0.88.3 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 To audit with a specific archive, set `archive` to its absolute path and run
@@ -825,10 +865,20 @@ The full list, with limits, tests and device evidence, is the
 
 ## Add Roku to an existing app
 
-In the root of a React Native or react-native-tvos app, run:
+Use macOS or Linux. In the root of a React Native or react-native-tvos
+0.88 app, run the published CLI or choose the archive command below.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 add
+npx --yes react-native-roku@0.88.3 add
+```
+
+For an unpublished candidate, use its archive for both the CLI and the
+dependency that `add` writes to the app. Keep the archive available for
+subsequent installs.
+
+```sh
+archive=/absolute/path/to/react-native-roku-VERSION.tgz
+npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
@@ -839,7 +889,7 @@ component, is built in component mode. Pass `--entry=<file>` or
 `--name=<AppName>` to choose. It then:
 
 - writes `roku.config.json`,
-- adds `react-native-roku` and `esbuild` to `package.json`, with `roku:dev`,
+- adds missing `react-native-roku`, `esbuild` and `@types/react` dependencies, with `roku:dev`,
   `roku:build`, `roku:run` and `roku:doctor` scripts. The Roku SDK packages and
   the Inter font come from `react-native-roku`,
 - adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
@@ -959,8 +1009,11 @@ replaced.
 
 ## Porting a react-native-tvos app
 
-Most TV screens run unchanged. Checked on a Roku Ultra with an unmodified
-react-native-tvos screen installed with npm:
+Start with a screen that uses the remote. Check focus, selection,
+text entry and Back before adding navigation libraries. Compare
+[earlier device evidence](compatibility.md#device-evidence) with the
+[component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+for this candidate.
 
 - Focus starts somewhere even if no control asks for it, as on tvOS and
   Android TV: the top-left control gets it. When the focused control is
@@ -968,40 +1021,38 @@ react-native-tvos screen installed with npm:
   it and can take it again (the opener, after a screen closes), else the
   top-left one. `hasTVPreferredFocus` and `requestTVFocus()` still decide
   first; focus taken by Roku's keyboard dialog is left alone.
-- `View`, `Text`, `Image`, `ScrollView`, `FlatList` (including
-  `onEndReached`), `Pressable`, the Touchables, `Modal`, `TextInput` (focus it
-  and press Select to type, through Roku's keyboard dialog),
-  `StyleSheet`, `Dimensions`, `AppRegistry` and `BackHandler`.
-- Remote focus: `hasTVPreferredFocus`, `nextFocusUp/Down/Left/Right`,
-  `onFocus`/`onBlur`, Pressable's `focused` style state, `TVFocusGuideView`,
-  and lists that scroll the focused item into view.
-- `Animated` (`timing`, `spring`, `decay`, `loop`, `sequence`, `parallel`,
-  `stagger`, `ValueXY`, interpolation and the `Easing` curves), `Alert`,
-  `Button`, and `StatusBar`, `LogBox` and `KeyboardAvoidingView` as harmless
-  no-ops.
+- In a grid, test the first row, a disabled item and a row beyond
+  the initial viewport. Use `onFocus` and `onBlur` to track the actual
+  selection target. Draw the highlight with `Pressable`’s `focused`
+  style state. Check [focus guides](compatibility.md#tvfocusguideview)
+  before adding individual links such as `nextFocusRight`.
+- For confirmation, use [Alert](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Alert.md)
+  with up to three buttons. For a custom dialog, use `Modal`.
+  `KeyboardAvoidingView` acts as a normal `View`. The keyboard opens in
+  its own dialog. `StatusBar` and `LogBox` have no visible effect.
 
-What differs:
+Check these differences when sharing code with other platforms.
 
 - `Platform.OS` is `"roku"` and `Platform.isTV` is true (`isTVOS` is false).
-  `Platform.select` reads `roku`, then `native`, then `default`; an
-  `{ ios, android }` object without `default` gives `undefined`. React
-  Native's own types do not include `"roku"`, so for Roku-only code prefer
-  files ending in `.roku.tsx` (or `.tv.tsx` for code shared with other TV
-  platforms), which replace their shared versions in the Roku build.
-- The remote: arrows, `select`, `playPause`, `rewind` and `fastForward` arrive
-  as in react-native-tvos through `useTVEventHandler`. Back is
-  `hardwareBackPress` and the event `back` (not tvOS's `menu`); the ✱ key is
-  `options` and the Instant Replay key is `instantReplay`. A held key also
-  reports `longSelect`, `longUp` and so on once it starts repeating, as on
-  Android TV, and Pressable's `onLongPress` fires after `delayLongPress`.
+  `Platform.select` takes the first key present in the order `roku`,
+  `native`, `default`, `android`, `ios`. With just `{ ios, android }`,
+  Android wins and development builds warn once. Use a
+  [`.roku.tsx` file](compatibility.md#how-roku-resolves-platform-code)
+  to keep a mobile dependency out of the Roku bundle.
+- Use [useTVEventHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/useTVEventHandler.md)
+  for remote shortcuts. The ✱ key is `options` and Instant Replay is
+  `instantReplay`. The first repeat also reports a long event such as
+  `longSelect`. A `Pressable` has its own `delayLongPress` timer.
+  For screen navigation handle `hardwareBackPress` through
+  [BackHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/BackHandler.md).
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
   `fonts` to match your design. If using `expo-font` with the companion, list
   the same files in `fonts.assets` under the names your code uses.
-- Libraries that call native APIs need a Roku implementation. Check JavaScript
-  dependencies for unsupported APIs too. `useNativeDriver` is accepted and
-  animations run on the JavaScript frame clock.
+- Check [Animated support](compatibility.md#motion) for timing, spring,
+  decay, interpolation and composition. `useNativeDriver` is accepted
+  and animations run on the JavaScript frame clock.
 - `Switch` is available as a focusable 64x32 control with a focus ring; it
   has no rounded corners. `VirtualizedList` and `SectionList` work on top of
   `FlatList`; `VirtualizedList` is not lazy and section headers do not stick.
@@ -1010,11 +1061,9 @@ What differs:
 - Check the [provider and version](library-support.md#ownership-and-migration)
   for Video, Gradient and Image. A library or a separate companion can supply
   the native implementation. Verify the operations you use on a device.
-- When the bundle includes another library with Android or iOS code, `build`
-  and `run` print a warning that names it, the file that imports it and, for
-  well-known ones, what to use on Roku. If such a library ships source only
-  React Native's bundler can read (Flow types), the build stops with the same
-  explanation above the bundler's error.
+- For a [native library warning](compatibility.md#libraries-with-android-or-ios-code),
+  check the named package and any importer shown. A package may load
+  until a screen first calls its native module.
 - Check for library support before using device information, localization,
   network status or `expo-video`. The renderer supplies no aliases for these.
 - Apps that import named public values from `@env` can list those names in
@@ -1069,7 +1118,10 @@ Use its observations for state, position, duration and decoder format. Its ref
 supports seek, pause, resume, stop and mute; a submitted command is not playback
 evidence. Queues, admission, progress persistence and source-time mapping belong
 to the application. Playback speed and fractional volume need additional output
-mechanics. See the [compatibility boundary](compatibility.md#audio-resource).
+mechanics. For a short effect, `wav` selects a packaged PCM sound without
+headers. Pausing stops the effect and it has no position clock.
+See the [compatibility boundary](compatibility.md#audio-resource) and
+[audio example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphAudio.md).
 
 ## Existing build pipelines and Metro
 
@@ -1121,10 +1173,10 @@ source maps, SDK programs and ZIPs under `.local/metro-consumer-*` (or
 `ROKU_QUALIFY_EVIDENCE_DIR`). Host-Hermes execution links the partitioned frontend
 with esbuild for the VM; SDK builds consume the separate bounded modules.
 
-For an independent Metro application, initialize with:
+To start an independent Metro application with the 0.88.3 release, run
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init ../my-metro-app --bundler=metro
+npx --yes react-native-roku@0.88.3 init ../my-metro-app --bundler=metro
 cd ../my-metro-app
 pnpm install
 pnpm run doctor

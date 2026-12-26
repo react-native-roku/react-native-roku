@@ -12,6 +12,42 @@ for a runnable example of each packaging option.
 When a library mounts a video, [the scoped observer](compatibility.md#observing-a-video-view)
 receives each observation synchronously before the view’s own handler.
 
+## Does not load yet
+
+Moving from 0.88.3 removes the bundled adapters for these packages.
+If your app relies on one, pin `react-native-roku@0.88.3` and keep your
+working lockfile until you can replace that use on Roku. The companion
+does not supply these adapters. Check imports made by dependencies too.
+
+The first five packages built with production esbuild and threw while the
+app started on the offline recording host. That scan used
+`react-native-roku@0.88.4-rc.2` with `@react-native-roku/adapters@0.88.0-rc.1`.
+The other eight rows describe source code only. Some packages can load
+and still lack the operation you need. The scan did not compare 0.88.3
+directly or run Metro or a physical Roku.
+
+| Package                                    | What happens with the candidate                                                                         | What to do                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `react-native-mmkv` 4.3.2                  | Host threw at import. NitroModules rejects Roku.                                                        | Keep 0.88.3 for existing stores.                            |
+| `expo-video` 58.0.14                       | Host threw while reading `prototype` on an undefined value.                                             | Port the screen to `react-native-video` with the companion. |
+| `@react-native-community/netinfo` 12.0.1   | Host reported `RNCNetInfo` as null. The iOS linking advice cannot fix this on Roku.                     | Keep 0.88.3 or handle request failures in the app.          |
+| `@shopify/flash-list` 2.3.3                | Host threw at the new architecture check.                                                               | Use `FlatList` from `react-native`.                         |
+| `@shopify/react-native-skia` 2.14.0        | Host could not find `RNSkiaModule`.                                                                     | Use static images for fixed artwork.                        |
+| `react-native-webview` 14.0.1              | **Not run.** The shared view shows an unsupported-platform message.                                     | Render the content with native views.                       |
+| `react-native-youtube-iframe` 2.4.1        | **Not run.** Its native path imports WebView. Roku has no embedded browser.                             | Omit the embedded page on Roku.                             |
+| `react-native-localize` 3.8.0              | **Not run.** The native path requires `RNLocalize`. Shared locale calls read browser language settings. | Keep 0.88.3 or offer a language setting.                    |
+| `react-native-permissions` 5.7.0           | **Not run.** The shared `check` and `request` return `UNAVAILABLE`.                                     | Skip mobile permission prompts.                             |
+| `react-native-share` 12.3.1                | **Not run.** Requires `RNShare` on import.                                                              | Omit the share action on Roku.                              |
+| `@react-native-clipboard/clipboard` 1.17.1 | **Not run.** Requires `RNCClipboard`.                                                                   | Display a short code for the viewer to enter elsewhere.     |
+| `react-native-encrypted-storage` 4.0.3     | **Not run.** Throws if `RNEncryptedStorage` is absent.                                                  | Keep 0.88.3 for existing stores.                            |
+| `react-native-nitro-modules` 0.37.2        | **Not run** on its own. Native initialization needs `NitroModules`.                                     | Keep 0.88.3 if you depend on its adapter.                   |
+
+For example, move an import of FlashList into `Shelf.tsx` and put a
+`FlatList` implementation in `Shelf.roku.tsx`. Import `./Shelf` from the
+screen. A top-level import of FlashList in the screen can still run even
+if you never render the list. For video, see the
+[migration steps](upgrading.md#moving-video-integrations-from-the-preview).
+
 ## Try three libraries in the starter
 
 The [starter](getting-started.md#test-a-specific-archive) already includes
@@ -41,7 +77,7 @@ navigation on the device.
 From the rc.0 preview, replace scoped aliases covered by the companion with
 the original libraries. Keep the scoped CSS Interop package. Review the
 lockfile and build messages, then retest the operations the app calls.
-The published renderer no longer bundles legacy adapters. To roll back,
+The 0.88.4 candidate no longer bundles legacy adapters. To roll back,
 restore the renderer, dependencies, app configuration and lockfile together.
 
 For example, use `react-native-reanimated@4.7.1` and
@@ -174,7 +210,7 @@ helpers. A computed import can evade this check.
 - `react-native-roku/native` for platform types and native registration
 - `react-native-roku/react-native` for React Native types and components
 - `react-native-roku/primitives` for host hooks, device operations and views
-- `react-native-roku/drawing` for vector drawing
+- `react-native-roku/drawing` for [dynamic shapes and bitmap limits](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/DynamicSvg.md)
 - `react-native-roku/image` for images
 - `react-native-roku/motion` for animation
 - `react-native-roku/scene` for scene types and host errors
@@ -217,6 +253,8 @@ with the section fields beside it is equivalent.
 - `setup` runs after registration and before the app. `appManifest: true`
   includes evaluated app config in the bundle.
 - `nativeFiles: false` restores plain files ahead of `.native` variants.
+  See [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)
+  for the default order and app overrides.
 - `files` maps a target path without extension or platform suffix to a
   replacement, for example `{"src/device":"./roku/device.ts"}`.
 - `subpaths` maps imports below the package root. `entry` replaces the root.
