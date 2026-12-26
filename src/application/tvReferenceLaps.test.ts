@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { performance as hostPerformance } from "node:perf_hooks";
 import { getHeapCodeStatistics, setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { createElement } from "react";
@@ -315,7 +316,13 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           // Repeated calls can grow V8's compiled code even with a stable
           // scene. Keep this diagnostic out of the renderer assertions.
           if (lap === 10 || lap === 40)
-            checkpoints.push({ ...sample, v8Code: getHeapCodeStatistics() });
+            checkpoints.push({
+              ...sample,
+              v8Code: getHeapCodeStatistics(),
+              // Inspect the host timeline without storing entries or clearing other tests' data.
+              hostMarks: hostPerformance.getEntriesByType("mark").length,
+              hostMeasures: hostPerformance.getEntriesByType("measure").length,
+            });
           const counters = {
             ...sample.counts,
             ...sample.counts.rasters,
