@@ -27,9 +27,11 @@ export default function EpisodeLabel() {
 - For [plain text layout](../../src/layout/textLayout.ts), `head` and
   `middle` apply to a single line. Multi-line truncation uses the tail
   unless you choose `clip`. The default line limit is zero (unlimited).
-- Keep [mixed paragraphs](../../src/layout/inlineParagraph.ts) within
-  64 styled runs, 512 lines and 32,768 code points. Split long content
-  across paragraphs. Mixed runs can lose letter spacing and shadows.
+- On one line, nested styles use a [native mixed label](../../src/layout/nativeNodeFields.ts)
+  with wrapping off and `…` as its ellipsis. For wrapped mixed text,
+  the [paragraph layout](../../src/layout/inlineParagraph.ts) adds a tail
+  ellipsis in the last retained style. Neither honors `clip`, `head` or
+  `middle`. Mixed runs can lose letter spacing and shadows.
 - A top-level `Text` with `onPress` or `onLongPress` can take focus.
   Nested text cannot be an independent remote target. Use separate
   [Pressable](Pressable.md) controls for inline actions.
@@ -40,6 +42,13 @@ For a missing ellipsis, check the available width and `numberOfLines`.
 If wrapping differs from the design, verify the packaged font and weight
 in [text fidelity](../getting-started.md#text-fidelity). Check
 actual glyphs and line breaks on the device.
+
+For a long synopsis, distinguish the three wrapped paragraph errors.
+`C04_INLINE_RUNS` means more than 64 runs, even if many have the
+same color. `C04_INLINE_SIZE` means more than 32,768 code points.
+Both checks precede truncation. Split the source into paragraphs.
+For `C04_INLINE_LINES` (over 512 lines), a short `numberOfLines` preview
+can also help. Offer the rest on a separate screen.
 
 If a playback clock shifts as the digits change, set
 `fontVariant: ["tabular-nums"]` on the time and include

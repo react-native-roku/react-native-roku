@@ -1489,8 +1489,10 @@ output, seek accuracy or firmware cleanup. See Roku's
 ## Wrapped styled text
 
 Nested `Text` with wrapping uses whole-run font widths to break attributed text
-into lines. Its native group retains one `MultiStyleLabel` per line, preserving
-fonts, colors, explicit blank lines, authored line heights and tail ellipsis.
+into lines, preserving fonts, colors, explicit blank lines, authored line
+heights and tail ellipsis. Its native group usually retains one
+`MultiStyleLabel` per line. A line with several runs including a packaged
+`monospace` face can use separate labels to preserve spaces between runs.
 Line nodes are reused across edits and retired when a paragraph shrinks or its
 ancestor unmounts. Exact packaged fonts must finish preparation before commit.
 Single-line mixed text retains the direct native label path.
@@ -1513,10 +1515,11 @@ bold/italic or variable-font axis selection is implied. Applying italic to a
 declared physical normal face selects the group's corresponding real italic
 file at that physical weight. Conflicting mappings fail explicitly.
 
-The paragraph budget is 64 runs, 32,768 code points and 512 native lines.
-Nested and plain `Text` share one line breaker, so adding a styled run does not
-move a line break. Wrapped tracked/shadowed mixed text still needs the raster
-adapter. Native shaping, baseline alignment,
+The wrapped paragraph budget is 64 runs, 32,768 code points and 512 laid-out
+lines. Nested and plain `Text` share a line breaker, but nested text measures
+each run separately. A new style can change the measured width and move a
+line break. Wrapped mixed text can lose letter spacing and shadows
+(`C04_INLINE_RASTER`). Native shaping, baseline alignment,
 accessibility and physical font fidelity remain device-pending. Host contracts
 and independent packed-consumer checks establish layout fields and cleanup.
 
@@ -1556,13 +1559,18 @@ within the constraint. A zero-width constraint shows no text. With
 a grapheme boundary before `…`; text after a newline also counts as cut
 content. Spaces before the ellipsis are dropped.
 
-`ellipsizeMode` accepts `tail` (default), `head`, `middle` and `clip`. `head`
+For plain text, `ellipsizeMode` accepts `tail` (default), `head`, `middle` and `clip`. `head`
 and `middle` apply to single-line text (`numberOfLines={1}`), where newlines
 read as spaces; with more lines they fall back to `tail`, like React Native on
 Android. `clip` cuts the last visible line at the last grapheme that fits,
-without an ellipsis, rather than clipping a glyph at the edge. Nested styled
-text always truncates at the tail. Changing only the mode remounts the native
-label.
+without an ellipsis. Changing only the mode remounts the plain native label.
+
+For nested styles on one line, the native `MultiStyleLabel` gets the
+complete styled text, wrapping disabled and `…` as its ellipsis. Roku
+controls the cut. For wrapped styles, the paragraph layout adds `…` at the
+tail when the line limit hides content. Neither path selects a different
+cut for `head`, `middle` or `clip`. Keep a filename or channel identifier
+in a single plain string if both ends must remain visible with `middle`.
 
 Text rasters sample whole-pixel shadows directly and use bilinear sampling
 for fractional offsets. The PNG writer keeps every scanline byte, encodes long
