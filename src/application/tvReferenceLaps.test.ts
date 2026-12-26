@@ -1,0 +1,200 @@
+import { createRequire } from "node:module";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { expect, it, vi } from "vitest";
+import HeavyReference from "../../examples/tv-reference/heavy/Entry";
+import { homeRows, relatedRows } from "../../examples/tv-reference/heavy/catalog";
+import config from "../../examples/tv-reference/heavy/roku.config.json";
+import type { Element } from "../direct/node";
+import { DirectPlacements } from "../direct/placements";
+import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import { routeOf } from "../scene/focusRouterEvent";
+import { RokuKeySession } from "../services/RokuKeySession";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
+import { mountApplication } from "./mountApplication";
+import { lapRasters } from "./tvReferenceLaps.fixture";
+
+const require = createRequire(import.meta.url);
+const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
+  packagedFontMetrics(paths: Record<string, string>): Record<string, PackagedFontFace>;
+};
+const faces = packagedFontMetrics(
+  Object.fromEntries(
+    Object.entries(config.fonts.assets).map(([name, path]) => [name, require.resolve(path)]),
+  ),
+);
+const family = (style: { readonly fontWeight?: number | string }) =>
+  style.fontWeight === "700" ? "InterBold" : "InterRegular";
+const card = (row: number) => `heavy:home:card:${row}:0`;
+
+function watchRemovedElements() {
+  setFlagsFromString("--expose_gc");
+  const collect: () => void = runInNewContext("gc");
+  const nextTurn = setImmediate;
+  const refs = new Set<WeakRef<Element>>();
+  let removed = 0;
+  // A spy's argument history would keep the whole tree alive. Publication sees
+  // every detached descendant and excludes moves within the same commit.
+  const publish = DirectPlacements.prototype.publish;
+  DirectPlacements.prototype.publish = function (this: DirectPlacements, dirty, detached) {
+    for (const element of detached) refs.add(new WeakRef(element));
+    removed += detached.length;
+    return publish.call(this, dirty, detached);
+  };
+  return {
+    get removed() {
+      return removed;
+    },
+    async reachable() {
+      // WeakRef keeps its target alive for the job that created or read it.
+      // Leave virtual time fixed while V8 crosses a real job boundary.
+      await new Promise<void>((resolve) => nextTurn(resolve));
+      collect();
+      for (const ref of refs) if (ref.deref() === undefined) refs.delete(ref);
+      return refs.size;
+    },
+    restore() {
+      DirectPlacements.prototype.publish = publish;
+    },
+  };
+}
+
+function mount() {
+  const keys = new RokuKeySession();
+  const scene = new RoutedSceneGraph((event) =>
+    keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
+  );
+  const { cache, reportMasks } = lapRasters();
+  const app = mountApplication(
+    {
+      scene,
+      viewport: { width: 1920, height: 1080 },
+      graphics: { effects: true, composedMasks: true },
+      textRaster: cache,
+      packagedFontMetrics: faces,
+      text: {
+        prepare() {},
+        fontFamily: family,
+        fontAsset: (style) => `pkg:/fonts/${family(style)}.ttf`,
+        metrics: (style) => measurePackagedFace(faces[family(style)], Number(style.fontSize ?? 14)),
+      },
+    },
+    {
+      webRuntime: "host",
+      errorScreen: false,
+      createContent: () => ({ element: createElement(HeavyReference) }),
+    },
+  );
+
+  async function settle(ms: number) {
+    // Allow one frame for mask readiness and one turn for focus reports.
+    await vi.advanceTimersByTimeAsync(ms - 21);
+    await app.whenCommitted();
+    reportMasks(scene);
+    await vi.advanceTimersByTimeAsync(20);
+    await app.whenCommitted();
+    scene.router.flush();
+    await vi.advanceTimersByTimeAsync(1);
+    await app.whenCommitted();
+  }
+  const focus = () => app.inputSnapshot().focusedID;
+  async function press(key: string, ms: number) {
+    scene.router.press(key);
+    scene.router.flush();
+    scene.router.press(key, false);
+    scene.router.flush();
+    await settle(ms);
+  }
+  return { app, scene, cache, settle, focus, press };
+}
+
+for (const journey of ["Home rows", "Detail and Back"]) {
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `keeps the same owners after 10 and 40 laps of ${journey}`,
+    async () => {
+      const elements = watchRemovedElements();
+      vi.useFakeTimers();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      let fixture: ReturnType<typeof mount> | undefined;
+      try {
+        fixture = mount();
+        const { app, scene, cache, settle, focus, press } = fixture;
+        await settle(30);
+        expect(focus()).toBe("profile:0");
+        await press("OK", 1_000);
+        expect(focus()).toBe(card(0));
+        expect(app.inputSnapshot().targets).toBeGreaterThanOrEqual(homeRows.flat().length);
+        expect(cache.diagnostics().leased).toBeGreaterThan(0);
+        expect(elements.removed).toBeGreaterThan(0);
+
+        const samples = [];
+        let firstMismatch: string | undefined;
+        for (let lap = 1; lap <= 40; lap++) {
+          let missed = 0;
+          const move = async (key: string, expected: string, ms = 600) => {
+            const from = focus();
+            await press(key, ms);
+            const to = focus();
+            if (from === to) missed++;
+            if (to !== expected)
+              firstMismatch ??= `lap ${lap} ${key} ${from} to ${to}, expected ${expected}`;
+          };
+          if (journey === "Home rows") {
+            for (let row = 1; row < homeRows.length; row++) await move("down", card(row));
+            for (let row = homeRows.length - 2; row >= 0; row--) await move("up", card(row));
+          } else {
+            const before = elements.removed;
+            await move("OK", "heavy:play", 1_000);
+            const lastRow = `heavy:related:row:${relatedRows.length - 1}`;
+            expect([...scene.nodes.values()].some((n) => n.fields.id === lastRow)).toBe(true);
+            await move("back", card(0));
+            expect(elements.removed).toBeGreaterThan(before);
+          }
+
+          // Drop only recorder history. Leave all live maps, timers and
+          // subscriptions intact so the next lap can expose extra owners.
+          scene.operations.length = scene.published.length = 0;
+          scene.router.tables.length = scene.router.keyEvents.length = 0;
+          log.mockClear();
+          const reachable = await elements.reachable();
+          const { focusedID, targets, observers } = app.inputSnapshot();
+          samples.push({
+            lap,
+            missed,
+            heapBytes: process.memoryUsage().heapUsed,
+            focusedID,
+            counts: {
+              nodes: scene.nodes.size,
+              listeners: scene.listenerCount,
+              timers: vi.getTimerCount(),
+              rasters: cache.diagnostics(),
+              targets,
+              observers,
+              reachableRemovedElements: reachable,
+            },
+          });
+        }
+        console.info(journey, {
+          checkpoints: JSON.stringify([samples[9], samples[39]]),
+          heapBytes: samples.map((sample) => sample.heapBytes),
+          missed: samples.map((sample) => sample.missed),
+        });
+        expect(firstMismatch).toBeUndefined();
+        expect(samples.reduce((sum, sample) => sum + sample.missed, 0)).toBe(0);
+        expect(samples[9].focusedID).toBe(card(0));
+        expect(samples[39].focusedID).toBe(card(0));
+        expect(samples[39].counts, "lap 40 compared with lap 10").toEqual(samples[9].counts);
+      } finally {
+        try {
+          await fixture?.app.dispose();
+        } finally {
+          elements.restore();
+          log.mockRestore();
+          vi.useRealTimers();
+        }
+      }
+    },
+    120_000,
+  );
+}
