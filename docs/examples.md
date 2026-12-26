@@ -60,7 +60,10 @@ again to open the keyboard. The highlighted
 [TextInput](components/TextInput.md) through its ref. The field has
 `focusable={false}` so there is only one stop on the way to Save.
 
-- Type a name and cancel the keyboard. Live changes should disappear.
+- In the browser preview, press Enter on the field. Replace `Guest`
+  with a name and choose **Cancel** in the keyboard dialog. The form
+  should stay open and show `Guest`. While the dialog is open, the
+  browser editor handles input and preview remote keys are suspended.
 - Submit `Lake`, reopen the keyboard and cancel a second edit. Check
   that the field still says `Lake` and the button says **Save as Lake**.
 - Press Back in the form. The original profile should still be on
@@ -70,7 +73,10 @@ again to open the keyboard. The highlighted
 
 The [form state](../examples/hello-roku/src/profile.ts) tracks the
 saved name, the last keyboard submission and the text being edited.
-The keyboard sends `onBlur` after both submission and cancellation.
+The [TextInput](components/TextInput.md) can send `onBlur` after both
+submission and cancellation. The reducer copies the last submission
+back into the field on blur. This leaves **Cancel** in the form free
+to discard the entire draft, including a name submitted with **OK**.
 
 ### Play a local clip
 

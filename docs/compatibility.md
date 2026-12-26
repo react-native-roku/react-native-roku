@@ -1924,7 +1924,11 @@ This does not qualify native focus styling or a new TextInput press API.
 
 An editable `TextInput` is a remote focus target, as on react-native-tvos:
 Select on it opens the keyboard, and `autoFocus` gives it focus when it mounts
-(without opening the keyboard). `editable={false}` keeps it out of focus. Its
+(without opening the keyboard). Set `readOnly` to keep it out of remote
+focus. With `readOnly` omitted, `editable={false}` has the same effect.
+Explicit `readOnly={false}` wins over `editable={false}`. Setting
+`inputMode="none"` or `showSoftInputOnFocus={false}` blocks opening
+the dialog but can leave the remote target in place. Its
 default accessibility role is `text`. `onChange` receives
 `{ nativeEvent: { text, eventCount, target } }` with every `onChangeText`.
 The field display applies `textAlign` to the value and the placeholder.
@@ -1939,8 +1943,10 @@ One dialog is admitted at a time. SDK and Canvas ports publish observed edits to
 updates the same editor; an unchanged controlled echo preserves its draft and
 revision. Programmatic updates do not manufacture input events. OK submits the
 accepted text through `onSubmitEditing`, without repeating an already observed
-change. Cancel/Back ends editing without submission; changes already published
-to React are retained. Legacy custom ports without `subscribeText` provide only
+change. Cancel/Back ends editing without submission. Changes already published
+to React are retained. For the current session, `onEndEditing` can receive
+that draft on Cancel, followed by `onBlur`. Only `onSubmitEditing` signals
+acceptance. Legacy custom ports without `subscribeText` provide only
 accepted-value delivery. Blur, unmount, backgrounding and host retirement
 cancel the request; stale replies cannot edit a replacement field. The bridge
 limits title/text size, masks secure entry, bounds editing to ten minutes and
