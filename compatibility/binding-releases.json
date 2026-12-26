@@ -58,5 +58,11 @@
     "renderer": "0.88.4-rc.3",
     "note": "Expose synchronous reads and writes on plain storage sections, and accept a numeric placeholderTextColor.",
     "sha256": "140564dacbe6380000414d26180bb0e49d833b65b083bc5325088b4b688824ad"
+  },
+  {
+    "version": "1.10.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Let a bitmap provider tell a rounded mask from other pixel requests.",
+    "sha256": "c6c33a8a590d727a78c69b4dc1a335b92bfdeaf1a912ab842459f758e7593066"
   }
 ]

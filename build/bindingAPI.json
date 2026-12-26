@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -863,7 +863,7 @@
         "value": true,
         "type": "export declare function useNativeHost(): NativeHostContextValue;",
         "declaration": "react-native/nativeHostContext.d.ts#useNativeHost",
-        "fields": { "maskOverdue": "0.88.4-rc.3" }
+        "fields": { "kind": "0.88.4-rc.3", "maskOverdue": "0.88.4-rc.3" }
       },
       "videoEndedBeforePlayback": {
         "since": "0.88.4-rc.2",
@@ -2545,7 +2545,7 @@
       "members": ["image", "release"]
     },
     "graphics/textRaster.types.d.ts#TextRasterProvider": {
-      "type": "export interface TextRasterProvider {\n    acquire(request: TextRasterRequest): Promise<TextRasterLease>;\n    acquireInline?(request: InlineRasterRequest): Promise<TextRasterLease>;\n    resumeQueued?(): void;\n    acquirePixels?(request: {\n        key: string;\n        priority?: RasterPriority;\n        width: number;\n        height: number;\n        pixels: Uint8Array | (() => Uint8Array);\n    }): Promise<TextRasterLease>;\n    dispose(): void;\n}",
+      "type": "export interface TextRasterProvider {\n    acquire(request: TextRasterRequest): Promise<TextRasterLease>;\n    acquireInline?(request: InlineRasterRequest): Promise<TextRasterLease>;\n    resumeQueued?(): void;\n    acquirePixels?(request: {\n        key: string;\n        kind?: \"mask\";\n        priority?: RasterPriority;\n        width: number;\n        height: number;\n        pixels: Uint8Array | (() => Uint8Array);\n    }): Promise<TextRasterLease>;\n    dispose(): void;\n}",
       "references": [
         "graphics/textRaster.types.d.ts#InlineRasterRequest",
         "graphics/textRaster.types.d.ts#RasterPriority",
@@ -2559,6 +2559,7 @@
         "dispose",
         "height",
         "key",
+        "kind",
         "pixels",
         "priority",
         "resumeQueued",
