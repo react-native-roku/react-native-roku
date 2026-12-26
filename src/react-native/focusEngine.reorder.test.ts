@@ -136,6 +136,17 @@ function withSecondCardFocused(
   });
 }
 
+function cardStyle(id: string, focused: boolean) {
+  return {
+    position: "absolute" as const,
+    left: cards.indexOf(id) * 100,
+    top: 0,
+    width: 80,
+    height: 80,
+    opacity: focused ? 1 : 0.5,
+  };
+}
+
 for (const cached of [false, true]) {
   it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
     `follows the ID when two mounted cards trade places and IDs (cache ${cached})`,
@@ -150,14 +161,7 @@ for (const cached of [false, true]) {
                 key: slot,
                 nativeID: id,
                 onPress: () => picked.push(id),
-                style: ({ focused }: { focused: boolean }) => ({
-                  position: "absolute" as const,
-                  left: cards.indexOf(id) * 100,
-                  top: 0,
-                  width: 80,
-                  height: 80,
-                  opacity: focused ? 1 : 0.5,
-                }),
+                style: ({ focused }: { focused: boolean }) => cardStyle(id, focused),
               }),
             ),
           );
@@ -193,6 +197,54 @@ for (const cached of [false, true]) {
       }),
   );
 }
+
+it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  "highlights the new neighbor's background when mounted cards exchange IDs",
+  () =>
+    withFixture(false, async (f) => {
+      const other = rest[0];
+      const restingColor = "0x1C2A38FF";
+      const focusedColor = "0x87CEFAFF";
+      const render = (ids: string[]) =>
+        f.root.render(
+          ids.map((id, slot) =>
+            h(Pressable, {
+              key: slot,
+              nativeID: id,
+              tvFocusPresentation: { restingColor, focusedColor },
+              style: ({ focused }: { focused: boolean }) => ({
+                ...cardStyle(id, focused),
+                backgroundColor: focused ? focusedColor : restingColor,
+              }),
+            }),
+          ),
+        );
+      const color = (id: string) => f.node(id)!.children[0].fields.color;
+      render([first, selected, other]);
+      await f.settle();
+      expect(f.focused()).toBe(first);
+      const original = f.node(selected);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect(color(selected)).toBe(focusedColor);
+      await f.settle();
+      f.press("left");
+      await f.settle();
+      expect(f.focused()).toBe(first);
+
+      // Even an uncached lookup can find a paint name on the wrong card.
+      render([first, other, selected]);
+      await f.settle();
+      expect(f.node(other)).toBe(original);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect(f.router.physical).toBe(f.node(selected));
+      expect.soft(color(selected), "before reports").toBe(focusedColor);
+      expect.soft(color(other), "before reports").toBe(restingColor);
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      expect(color(selected)).toBe(focusedColor);
+      expect(color(other)).toBe(restingColor);
+    }),
+);
 
 it.each([false, true])(
   "targets the replacement when one commit reuses a neighbor's nativeID (cache %s)",
