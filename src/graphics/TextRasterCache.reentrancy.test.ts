@@ -389,6 +389,34 @@ it("reserves identity before an eviction callback reacquires the same new key", 
   }
 });
 
+it("tries every retired file after a delete throws and preserves the first error", async () => {
+  const { cache, pixels, transport } = fixture(1200, true);
+  const failure = Error("First deletion failed");
+  try {
+    const old = await Promise.all(
+      ["a", "b", "c"].map((key) => cache.acquirePixels({ ...pixels, key })),
+    );
+    for (const lease of old) lease.release();
+    vi.mocked(transport.delete)
+      .mockImplementationOnce(() => {
+        throw failure;
+      })
+      .mockImplementationOnce(() => {
+        throw Error("Second deletion failed");
+      });
+    const wide = { ...pixels, width: 30, pixels: () => new Uint8Array(1200) };
+    await expect(cache.acquirePixels(wide)).rejects.toBe(failure);
+    expect(vi.mocked(transport.delete).mock.calls).toEqual(old.map(({ image }) => [image.uri]));
+    expect(transport.write).toHaveBeenCalledTimes(3);
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+    const retry = await cache.acquirePixels(wide);
+    expect(transport.write).toHaveBeenCalledTimes(4);
+    retry.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("does not draw after an eviction callback retires the cache", async () => {
   const f = fixture(),
     old = await f.cache.acquirePixels({ ...f.pixels, key: "old" });

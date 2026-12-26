@@ -254,14 +254,18 @@ export class TextRasterCache implements TextRasterProvider {
         },
       );
       try {
+        let failedDelete: { error: unknown } | undefined;
         for (const uri of retired) {
-          if (this.disposed)
-            throw new RokuHostError(
-              "C04_RASTER_DISPOSED",
-              "Text raster resources retired during eviction",
-            );
-          void this.transport.delete(uri).catch(() => undefined);
+          if (this.disposed) break;
+          try {
+            void this.transport.delete(uri).catch(() => undefined);
+          } catch (error) {
+            // All these files have already left the cache. A synchronous
+            // failure on one should not skip cleanup of the remaining files.
+            failedDelete ??= { error };
+          }
         }
+        if (failedDelete) throw failedDelete.error;
         if (this.disposed)
           throw new RokuHostError(
             "C04_RASTER_DISPOSED",
