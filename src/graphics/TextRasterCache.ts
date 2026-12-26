@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { warnOnce } from "../host/degrade";
 import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type {
@@ -395,11 +396,11 @@ export class TextRasterCache implements TextRasterProvider {
   dispose(): void {
     if (this.transportDisposed || this.disposing) return;
     this.disposed = true;
-    RNR_DIRECT: this.queue?.close();
-    this.entries.clear();
-    this.bytes = 0;
     this.disposing = true;
     try {
+      RNR_DIRECT: this.queue?.close();
+      this.entries.clear();
+      this.bytes = 0;
       this.transport.dispose();
       this.transportDisposed = true;
     } finally {
@@ -570,20 +571,30 @@ class VisibleRasterQueue {
       index++;
     }
     if (firstVisible >= 0) {
-      this.resetCoveredDelay();
       this.consecutiveMasks = this.jobs[firstVisible].mask ? this.consecutiveMasks + 1 : 0;
       this.start(firstVisible);
+      this.resetCoveredDelay();
       return;
     }
     this.consecutiveMasks = 0;
     if (covered < 0) this.resetCoveredDelay();
     else if (this.coveredReady) this.start(covered);
-    else if (this.coveredTimer === undefined)
-      this.coveredTimer = setTimeout(() => {
-        this.coveredTimer = undefined;
+    else if (this.coveredTimer === undefined) {
+      try {
+        const timer = setTimeout(() => {
+          if (this.coveredTimer !== timer) return;
+          this.coveredTimer = undefined;
+          this.coveredReady = true;
+          this.resume();
+        }, coveredRasterDelay);
+        this.coveredTimer = timer;
+      } catch {
+        // The delay is optional. Recheck visibility next turn instead of
+        // leaving every covered owner waiting for a timer that never armed.
         this.coveredReady = true;
         this.resume();
-      }, coveredRasterDelay);
+      }
+    }
   };
 
   private start(index: number) {
@@ -601,9 +612,19 @@ class VisibleRasterQueue {
 
   private resetCoveredDelay() {
     this.coveredReady = false;
-    if (this.coveredTimer === undefined) return;
-    clearTimeout(this.coveredTimer);
+    const timer = this.coveredTimer;
+    if (timer === undefined) return;
+    // A late callback must not wake a newer screen's delay.
     this.coveredTimer = undefined;
+    try {
+      clearTimeout(timer);
+    } catch {
+      warnOnce(
+        "covered-raster-timer-cleanup",
+        "C04_RASTER_TIMER_CLEANUP",
+        "Roku could not cancel a covered bitmap delay. Its callback will be ignored.",
+      );
+    }
   }
 
   private finish = () => {
