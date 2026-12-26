@@ -22,7 +22,8 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 
 ## Create and run
 
-Create a project directly from the registry.
+Choose a directory that does not exist yet. If you already have a
+React Native app, see [Add Roku](#add-roku-to-an-existing-app).
 
 ```sh
 npx --yes react-native-roku@0.88.3 init my-roku-app
@@ -41,6 +42,11 @@ pass `--template=counter`, `--template=settings` or `--template=stream`
 to `init`. You can also change `entry` after installation. See
 [examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md)
 for the file names.
+
+Run the project's own scripts from the new directory. If the CLI warns
+that the app installs its own copy, check which directory you are in.
+Using a different copy of the CLI can load two runtimes and register
+the component with the wrong one.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -175,11 +181,14 @@ focus observations and performance still need device qualification.
 pnpm build
 ```
 
-This finite official SDK build writes `dist/roku-app.zip` and a generated native
-project in `.roku/`. Those paths are disposable. Do not edit generated Scene,
-Main, anchor or native helper files. `build` writes a ZIP without installing
-it. Use `react-native-roku run` or `pnpm run device` to sideload and launch
-the channel. Retain the font dependency's redistribution license.
+This command builds `dist/roku-app.zip` without installing it. The SDK
+project in `.roku/` is generated. Edit the source and `roku.config.json`
+to keep changes. Retain the font dependency's redistribution license.
+
+**Save a copy of any ZIP you need for rollback before rebuilding.**
+The packaging step removes the previous ZIP for that profile before
+writing a new one. An earlier failure can leave an old ZIP in place.
+Check the build exit status before installing a file from `dist/`.
 
 Finite builds default to the `production` React profile (`__DEV__` false and
 `NODE_ENV` production). The development preview defaults to `development`.
@@ -657,15 +666,19 @@ The benchmarked device is a Roku Ultra 4850X running Roku OS 16.0.4 build 853
 with Roku SDK 2.19.1. Use a Roku with RSG 2.0 developer support on the same
 local network as your computer. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 
+**Sideloading replaces the previous development channel.** Save the
+ZIP you need to restore it before continuing.
+
 1. Enable the Development Application Installer on the device and choose a
    password for the `rokudev` account. [Roku developer-mode setup](https://developer.roku.com/dev/docs/developer-setup)
 2. Find the Roku's address under Settings > Network > About. Build, sideload,
    launch and confirm the app in one command. The address comes from
    `--device`, then `ROKU_HOST`, then `device.host` in
-   `roku.config.json`. Without any of them, `run` in a terminal looks for
-   Rokus on the network and uses the one in developer mode;
-   `react-native-roku devices` lists them, with their addresses, models and
-   whether developer mode is on. The password comes only from the environment.
+   `roku.config.json`. Use an IPv4 address or hostname without a URL
+   scheme or port. Interactive discovery selects a device only if exactly
+   one Roku in developer mode is found. Use `react-native-roku devices`
+   to list them. Supply the address explicitly in scripts. The password
+   comes only from the environment.
    Use a secret manager or a hidden prompt to keep it out of shell history.
    For example, in Bash, substitute your device address and run
 
@@ -678,25 +691,32 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
    )
    ```
 
-   `pnpm run device` runs `react-native-roku run`. It builds the production ZIP,
-   uploads it through the developer installer (which launches the channel),
-   checks the installer page for the ZIP's MD5 when the installer's reply is
-   lost, and waits until the app is the active app and has drawn its first
-   screen. When the device console (port 8085) is free, it also waits for the
-   React host to report ready and fails with the host's error line when it
-   does not start; the console accepts one connection, so close other console
-   sessions first. A Roku has one sideload slot, so this replaces the channel you
-   sideloaded before. Use `--profile=development` for development React,
-   `--no-build` to install the ZIP already in `dist/`, `--reboot` to restart the
-   device first (a Roku stops starting apps after Perfetto tracing that
-   nothing reads, until it restarts) and
-   `--logs` to keep printing the device console until Ctrl+C. With `--watch`,
-   `run` builds, sideloads and launches again after each saved change to the
-   app's files (about 15 seconds from save to screen on a Roku Ultra) until Ctrl+C, reporting a
-   failed build and waiting for the next change. If the app is
-   foreground but never draws, the command says so and exits non-zero without
-   retrying; restart the device with `--reboot` or Settings > System > Power >
-   System restart.
+   `pnpm run device` runs `react-native-roku run`. It builds the production
+   ZIP and uploads it through the developer installer. An identical ZIP
+   can restart the installed app. If the installer reply
+   is lost, the command checks the installer page for the uploaded ZIP.
+
+   Choose options according to what you want to test.
+
+   - **An existing ZIP.** Use `--no-build` for `dist/roku-app.zip` or
+     `--profile=development --no-build` for `dist/roku-app-development.zip`.
+     The command uses the selected file without checking for newer edits.
+   - **Console output.** Use `--logs` to follow port 8085 until Ctrl+C.
+     Close other console sessions first. Only one connection is available.
+   - **Repeated edits.** Use `--watch` to build, sideload and launch again
+     after a source change. A failed build waits for the next edit.
+     `--watch` cannot be combined with `--logs` or `--no-build`.
+
+   A running result means the development channel with the expected title
+   is active and its UI tree contains a recognized node, possibly just a
+   `Scene`. If the channel stays in the foreground without one, the command
+   fails. Use `--reboot` to restart the Roku before trying again.
+
+   For JSON output, set `ROKU_JSON=1` and supply the device address.
+   `hostReady: true` means the console reported `RNR_HOST_READY`.
+   `false` means the wait timed out and `null` means the console was
+   unavailable. Both can accompany a running result. An observed host
+   or render error during that wait fails the command.
 
 3. After launch, check your app's first screen and remote controls. In the
    catalog, press Right to skip the disabled second card. Open a route and
