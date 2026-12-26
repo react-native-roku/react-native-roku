@@ -286,7 +286,11 @@ it("keeps one public ref, reads current text and retires keyboard requests on ba
     old.focus();
     old.clear();
     expect(old.isFocused()).toBe(false);
-    expect(() => old.setNativeProps({ text: "stale" })).toThrow("retired input");
+    const before = scene.operations.length;
+    old.setNativeProps({ text: "stale" });
+    old.setNativeProps({ text: "stale", style: { opacity: 0 } });
+    expect(scene.operations).toHaveLength(before);
+    expect(warnings.count("RETIRED_VIEW")).toBe(1);
     replies[2]("Late replacement edit");
     await Promise.resolve();
     await root.whenCommitted();

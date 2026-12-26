@@ -217,11 +217,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             label.current?.measureLayout(relative, success, failure),
           requestTVFocus: () => label.current?.requestTVFocus(),
           setNativeProps(values) {
-            if (!mounted.current || !host.active)
-              throw new RokuHostError(
-                "RETIRED_VIEW",
-                "A retired input cannot receive native props",
-              );
+            if (!mounted.current || !host.active) {
+              degraded("RETIRED_VIEW", "Ignoring setNativeProps after the input unmounted.");
+              return;
+            }
             const { text: next, ...rest } = values;
             if (next !== undefined) {
               if (typeof next !== "string")

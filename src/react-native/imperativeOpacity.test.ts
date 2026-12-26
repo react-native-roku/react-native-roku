@@ -284,7 +284,7 @@ it("retains raster leases on the stable path and retires superseded asynchronous
   expect(f.scene.nodes.size).toBe(1);
 });
 
-it("rejects stale handles after removal, replacement and unmount", async () => {
+it("ignores stale handles after removal, replacement and unmount", async () => {
   const f = fixture();
   const render = (key: string) =>
     f.root.render(h(View, { key, ref: f.ref, nativeID: "target", style: { opacity: 0.6 } }));
@@ -294,14 +294,19 @@ it("rejects stale handles after removal, replacement and unmount", async () => {
   old.setNativeProps({ style: { opacity: 0.2 } });
   f.root.render(null);
   await f.root.whenCommitted();
-  expect(() => old.setNativeProps({ style: { opacity: 0.9 } })).toThrow("RETIRED_VIEW");
+  const removed = f.scene.operations.length;
+  old.setNativeProps({ style: { opacity: 0.9 } });
+  expect(f.scene.operations).toHaveLength(removed);
   render("replacement");
   await f.root.whenCommitted();
   expect(f.target().fields.opacity).toBe(0.6);
-  expect(() => old.setNativeProps({ style: { opacity: 0.9 } })).toThrow("RETIRED_VIEW");
+  old.setNativeProps({ style: { opacity: 0.9 } });
+  expect(f.target().fields.opacity).toBe(0.6);
   const current = f.ref.current!;
   f.root.unmount();
-  expect(() => current.setNativeProps({ style: { opacity: 0.9 } })).toThrow("RETIRED_VIEW");
+  const unmounted = f.scene.operations.length;
+  current.setNativeProps({ style: { opacity: 0.9 } });
+  expect(f.scene.operations).toHaveLength(unmounted);
   expect(f.scene.nodes.size).toBe(1);
   expect(f.scene.listenerCount).toBe(0);
 });

@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 217 codes with 116 KEEP, 78 DEGRADE and 23 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 218 codes with 116 KEEP, 79 DEGRADE and 23 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -112,6 +112,7 @@ The table classifies 217 codes with 116 KEEP, 78 DEGRADE and 23 MIXED. Counts in
 | `C01_HOST`             | KEEP     | A primitive outside a native root is a programmer error; React Native also fails there.                                                                                                                                                                             |
 | `C03_VIEWPORT`         | KEEP     | Unknown `Dimensions` source or event and a non-positive viewport: React Native's `Dimensions` throws for the same calls, and no layout exists without a viewport.                                                                                                   |
 | `C03_VIEW_HANDLE`      | KEEP     | A handle that names no mounted view is a programmer error.                                                                                                                                                                                                          |
+| `RETIRED_VIEW`         | DEGRADE  | Calls to `setNativeProps` after a view or text input unmounts do nothing. A replacement with the same ID keeps its own props.                                                                                                                                       |
 | `C03_VIEW_ID`          | DEGRADE  | Two views with one `nativeID`, as in React Native: the first one placed keeps it, so relations and `findNodeHandle` resolve to it; later ones are placed as `id~2`, `id~3`. Pressable focus and activation follow the placed ID.                                    |
 | `C03_ACCESSIBILITY`    | KEEP     | An invalid argument to the imperative accessibility API.                                                                                                                                                                                                            |
 | `C03_POINTER_EVENTS`   | KEEP     | An invalid argument to the imperative pointer-events API.                                                                                                                                                                                                           |

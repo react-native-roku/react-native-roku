@@ -1,5 +1,5 @@
 import type { SceneHandle, SceneTreeElement } from "../renderer/sceneElements";
-import { warnOnce } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import type { NativeHostContextValue, NativePlacement } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { affineBounds, inverseAffine, multiplyAffine } from "../layout/affine";
@@ -288,8 +288,10 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
       if (active(generation)) host.requestFocus(handle.nativeID, handle, () => active(generation));
     },
     setNativeProps(props) {
-      if (!active())
-        throw new RokuHostError("RETIRED_VIEW", "A retired view cannot receive native props");
+      if (!active()) {
+        degraded("RETIRED_VIEW", "Ignoring setNativeProps after the view unmounted.");
+        return;
+      }
       host.setNativeProps(handle.nativeID, props, handle);
     },
   };
