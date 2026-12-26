@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { layoutText, type TextMetrics } from "./textLayout";
+import { layoutText, usableTextDimensions, type TextMetrics } from "./textLayout";
 
 const warnings = developmentWarnings();
 const metrics: TextMetrics = {
@@ -24,6 +24,7 @@ describe("P02 text layout consumes supplied font metrics", () => {
     { lineHeight: -4, height: 0 },
     { lineHeight: NaN, height: 40 },
     { lineHeight: Infinity, height: 40 },
+    { lineHeight: Number.MAX_VALUE, height: 40 },
   ])("uses a safe line height for $lineHeight", ({ lineHeight, height }) => {
     for (let pass = 0; pass < 2; pass++)
       expect(layoutText("a\nb", { lineHeight }, metrics).height).toBe(height);
@@ -35,6 +36,18 @@ describe("P02 text layout consumes supplied font metrics", () => {
     expect(layoutText("a", { fontSize: 0 }, metrics).height).toBe(0);
     expect(layoutText("a", { fontSize: -1, lineHeight: 18 }, metrics).height).toBe(18);
     expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+  });
+
+  it("normalizes numeric text styles before selecting a label or raster", () => {
+    const style = Object.freeze({ fontSize: "0", letterSpacing: "0" });
+    expect(usableTextDimensions(style)).toEqual({ fontSize: 1, lineHeight: 0, letterSpacing: 0 });
+    expect(layoutText("ab", style, metrics).height).toBe(0);
+    expect(layoutText("ab", { ...style, lineHeight: "18" }, metrics).height).toBe(18);
+    expect(layoutText("ab", { ...style, lineHeight: NaN }, metrics).height).toBe(0);
+    expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+    expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+    expect(usableTextDimensions({ letterSpacing: "1.5" })).toEqual({ letterSpacing: 1.5 });
+    expect(usableTextDimensions({ letterSpacing: Number.MAX_VALUE })).toEqual({ letterSpacing: 0 });
   });
 
   it("keeps a measured word on one line after Yoga rounds its own natural width to float32", () => {

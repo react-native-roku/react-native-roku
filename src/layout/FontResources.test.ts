@@ -24,6 +24,10 @@ describe("font resource ownership", () => {
       { fontSize: -4, size: 1 },
       { fontSize: NaN, size: 14 },
       { fontSize: Infinity, size: 14 },
+      { fontSize: Number.MAX_VALUE, size: 14 },
+      { fontSize: " ", size: 14 },
+      { fontSize: "0", size: 1 },
+      { fontSize: "18", size: 18 },
     ])("shares a prepared $size point resource for $fontSize", async ({ fontSize, size }) => {
       const scene = new RecordingSceneGraph();
       const fonts = new FontResources(

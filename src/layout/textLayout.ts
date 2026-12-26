@@ -126,12 +126,25 @@ export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
   );
   return "tail";
 }
+function textPoints(value: unknown): number {
+  if (typeof value === "number") return value;
+  return typeof value === "string" && value.trim() ? Number(value) : NaN;
+}
+
+function finitePoints(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(Math.fround(value));
+}
+
 /** Roku needs a positive size even to prepare a font for a zero-height line. */
 export function usableFontSize(value: unknown): number {
   if (value == null) return 14;
-  const size = typeof value === "string" ? Number(value) : value;
-  if (typeof size === "number" && Number.isFinite(size)) {
-    if (size > 0) return size;
+  const size = textPoints(value);
+  if (finitePoints(size)) {
+    if (size > 0) {
+      if (typeof value === "string")
+        degraded("C04_FONT_SIZE", "Reading a numeric fontSize as points.", "string-font");
+      return size;
+    }
     degraded("C04_FONT_SIZE", "Using a one-point font for a non-positive size.", "small-font");
     return 1;
   }
@@ -144,15 +157,9 @@ export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
   const size = style.fontSize;
   const height = style.lineHeight;
   let result = style;
-  if (size != null && !(typeof size === "number" && size > 0 && Number.isFinite(size))) {
-    result = { ...style, fontSize: usableFontSize(size) };
-    if (typeof size === "number" && Number.isFinite(size) && size <= 0 && height == null)
-      result = { ...result, lineHeight: 0 };
-  }
-  if (height != null && !(typeof height === "number" && height >= 0 && Number.isFinite(height))) {
-    const value = typeof height === "string" ? Number(height) : height;
-    const lineHeight =
-      typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : undefined;
+  if (height != null && !(finitePoints(height) && height >= 0)) {
+    const value = textPoints(height);
+    const lineHeight = finitePoints(value) ? Math.max(0, value) : undefined;
     degraded(
       "C04_TEXT_METRICS",
       lineHeight == null
@@ -162,15 +169,24 @@ export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
     );
     result = { ...result, lineHeight };
   }
+  if (size != null && !(finitePoints(size) && size > 0)) {
+    result = { ...result, fontSize: usableFontSize(size) };
+    const points = textPoints(size);
+    if (finitePoints(points) && points <= 0 && result.lineHeight == null)
+      result = { ...result, lineHeight: 0 };
+  }
   const raw = style.letterSpacing;
-  const spacing = typeof raw === "string" ? Number(raw) : raw;
-  if (spacing != null && !Number.isFinite(spacing)) {
+  if (raw != null && !finitePoints(raw)) {
+    const value = textPoints(raw);
+    const valid = finitePoints(value);
     degraded(
       "C04_LETTER_SPACING",
-      "The requested letterSpacing is invalid. Drawing the line without spacing.",
-      "C04_LETTER_SPACING:finite",
+      valid
+        ? "Reading a numeric letterSpacing as points."
+        : "The requested letterSpacing is invalid. Drawing the line without spacing.",
+      valid ? "C04_LETTER_SPACING:string" : "C04_LETTER_SPACING:finite",
     );
-    result = { ...result, letterSpacing: 0 };
+    result = { ...result, letterSpacing: valid ? value : 0 };
   }
   return result;
 }
