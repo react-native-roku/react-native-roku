@@ -474,8 +474,11 @@ export default function App() {
   chose the intended platform files.
 - For links, configure `NavigationContainer` with prefixes and screen
   paths. See [the stack example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/App.tsx)
-  for a parameterized item route. Check cold and running-channel links
-  independently.
+  for a parameterized item route. To make Back work when the first
+  screen is an item link, the example sets `initialRouteName: "Shelf"`
+  in the **linking config**. Test [a cold launch, a running channel and
+  a push](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/README.md)
+  separately.
 
 The [earlier navigation results](compatibility.md#react-navigation)
 used bundled adapters. Review the [current binding limits](library-support.md#what-changed-in-0884-rc2)
