@@ -235,6 +235,19 @@ function primitiveStyle(
       : flattened;
   if (style && (style.fontSize != null || style.lineHeight != null))
     style = usableTextDimensions(style);
+  if (style?.borderStyle != null && style.borderStyle !== "solid") {
+    for (const [, widthField, colorField] of borderEdges) {
+      const width = style[widthField] ?? style.borderWidth;
+      if (typeof width !== "number" || width <= 0) continue;
+      if (rokuColor(style[colorField] ?? style.borderColor ?? "black").endsWith("00")) continue;
+      degraded(
+        "C03_BORDER",
+        "Roku only draws solid borders. Use an image for a dashed or dotted border.",
+        "C03_BORDER:style",
+      );
+      break;
+    }
+  }
   RNR_DIRECT: if (
     style &&
     (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)

@@ -244,6 +244,28 @@ describe("transforms, gradients and colors", () => {
     expect(processColor({} as never)).toBeUndefined();
     expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
   });
+  it("warns about unsupported border patterns only when a stroke has paint", async () => {
+    const box = (borderStyle: string, borderWidth: number, borderColor: string) =>
+      h(View, { style: { width: 40, height: 40, borderStyle, borderWidth, borderColor } });
+    const f = await mount(box("dashed", 0, "red"));
+    const render = async (pattern: string, color: string) => {
+      f.root.render(box(pattern, 2, color));
+      await f.root.whenCommitted();
+    };
+    try {
+      await render("dotted", "#fff0");
+      await render("solid", "red");
+      expect(warnings.count("C03_BORDER")).toBe(0);
+      await render("dashed", "red");
+      expect(f.nodes().filter((node) => node.type === "rectangle")).toHaveLength(4);
+      await render("dotted", "red");
+      expect(warnings.count("C03_BORDER")).toBe(1);
+      expect(warnings.all()).toContainEqual(expect.stringContaining("solid borders"));
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("lays out and paints logical borders on the same side as direction changes", async () => {
     const style = Object.freeze({
       width: 40,
