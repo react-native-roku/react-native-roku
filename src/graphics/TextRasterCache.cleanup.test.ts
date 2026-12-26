@@ -193,9 +193,14 @@ it("collects the first mask while its shared image is still waiting for idle tim
 });
 
 for (const kind of ["mask", "text"]) {
-  it.each([false, true])(
-    `reports a failed held ${kind} only to the original slot (replace %s)`,
-    async (replace) => {
+  it.each([
+    { replace: false, partial: false },
+    { replace: true, partial: false },
+    { replace: false, partial: true },
+    { replace: true, partial: true },
+  ])(
+    `reports a failed held ${kind} only to its slot (replace $replace, partial write $partial)`,
+    async ({ replace, partial }) => {
       const port = new RecordingSceneGraph();
       const write = port.set.bind(port);
       const field = kind === "mask" ? "maskUri" : "rnrBitmap";
@@ -203,6 +208,7 @@ for (const kind of ["mask", "text"]) {
       vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
         if (key === field && !refused) {
           refused = true;
+          if (partial) write(ref, key, value);
           throw Error("Bitmap address refused");
         }
         write(ref, key, value);
@@ -222,7 +228,7 @@ for (const kind of ["mask", "text"]) {
         textRaster: { acquire, acquirePixels: acquire, dispose() {} },
       });
       const root = createDirectReconciler(scene);
-      const render = (hidden: boolean, next = false) => {
+      const render = (hidden: boolean, next = false, enabled = true) => {
         const layout = { style: { width: 40, height: 40 }, onRasterFailure: next ? fresh : old };
         const radiusStyle = { borderRadius: next ? 8 : 4 };
         root.render(
@@ -230,8 +236,8 @@ for (const kind of ["mask", "text"]) {
             "group",
             { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
             kind === "mask"
-              ? h("maskGroup", { layout: { ...layout, composedMask: true, radiusStyle } })
-              : h("poster", { layout: { ...layout, textRaster: true } }, next ? "B" : "A"),
+              ? h("maskGroup", { layout: { ...layout, composedMask: enabled, radiusStyle } })
+              : h("poster", { layout: { ...layout, textRaster: enabled } }, next ? "B" : "A"),
           ),
         );
       };
@@ -243,7 +249,11 @@ for (const kind of ["mask", "text"]) {
         expect(refused).toBe(false);
         render(false);
         expect(refused).toBe(true);
-        if (replace) render(false, true);
+        if (partial) expect(node.fields[field]).toBeTruthy();
+        if (replace) {
+          render(false, true);
+          if (partial) expect(node.fields[field]).toBeNull();
+        }
         await Promise.resolve();
         expect(old).toHaveBeenCalledTimes(replace ? 0 : 1);
         expect(fresh).not.toHaveBeenCalled();
@@ -253,6 +263,9 @@ for (const kind of ["mask", "text"]) {
           expect(port.root.children[0].children[0]).toBe(node);
           if (kind === "mask") expect(node.fields.maskUri).toBe("fixture:/1.png");
           else expect(node.fields.rnrBitmap).toMatchObject({ uri: "fixture:/1.png" });
+        } else if (partial) {
+          render(false, false, false);
+          expect(node.fields[field]).toBeNull();
         }
       } finally {
         root.unmount();

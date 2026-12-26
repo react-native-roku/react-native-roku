@@ -138,6 +138,7 @@ interface Slot {
   maskOffset?: SceneValue;
   held?: boolean;
   failed?: boolean;
+  uncertainField?: string;
 }
 
 function paintStyle(node: Element, style: LayoutStyle) {
@@ -148,6 +149,10 @@ function paintStyle(node: Element, style: LayoutStyle) {
 function retire(node: Element) {
   const lease = node.bitmap?.lease;
   if (lease) node.scene.releaseAfterIssue(lease);
+  // Reveal clears the scene's uncertainty set at the end of its commit.
+  // Carry a failed address into the commit that actually replaces it.
+  const field = node.bitmap?.uncertainField;
+  if (field) (node.uncertainFields ??= new Set()).add(field);
   node.bitmap = undefined;
 }
 
@@ -555,6 +560,7 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
     slot.field = undefined;
     slot.held = false;
     slot.failed = true;
+    slot.uncertainField = key;
     queueMicrotask(() => {
       if (!node.attached || node.bitmap !== slot) return;
       retireBitmap(node);
