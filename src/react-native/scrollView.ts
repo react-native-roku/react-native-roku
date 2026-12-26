@@ -120,6 +120,9 @@ interface ScrollOffsets {
   readonly y: MutableValue<number>;
   /** The mounted view these offsets are registered for. */
   owner?: object;
+  /** The view mounted now. It differs from `owner` after a nativeID change
+   * without a ref, when React creates no handle that could replace the owner. */
+  readonly outer: { readonly current: object | null };
   onFocusScroll?: (offset: number) => void;
   observers?: Set<() => void>;
   readonly readExtents: () => { viewport: number; content: number } | undefined;
@@ -136,7 +139,8 @@ function releaseScrollOwner(offsets: ScrollOffsets) {
 
 /** Reads the committed paging dimensions even if the scroll offset stayed fixed. */
 export function readScrollViewExtents(target: ScrollViewHandle | null) {
-  return target ? scrollOffsets.get(target)?.readExtents() : undefined;
+  const offsets = target ? scrollOffsets.get(target) : undefined;
+  return offsets && offsets.outer.current === target ? offsets.readExtents() : undefined;
 }
 
 /** Internal list window update for focus-driven scrolls in the current turn. */
@@ -145,7 +149,7 @@ export function bindFocusScrollOffset(
   listener: (offset: number) => void,
 ) {
   const offsets = scrollOffsets.get(target);
-  if (!offsets) return undefined;
+  if (!offsets || offsets.outer.current !== target) return undefined;
   offsets.onFocusScroll = listener;
   return offsets;
 }
@@ -153,11 +157,12 @@ export function bindFocusScrollOffset(
 /** Watch the offsets the scroll owner already publishes, independent of app event callbacks. */
 export function observeScrollOffset(target: unknown, listener: (offset: number) => void) {
   const offsets = target && typeof target === "object" ? scrollOffsets.get(target) : undefined;
-  if (!offsets) return undefined;
+  if (!offsets || offsets.outer.current !== target) return undefined;
   const observers = (offsets.observers ??= new Set());
   const update = () => {
     // Shared values may already have copied the listeners for this update.
     if (!observers.has(release)) return;
+    if (offsets.outer.current !== target) return release();
     notifyScrollObserver(listener, offsets.x.get() || offsets.y.get());
   };
   const releaseX = offsets.x.subscribe(update);
@@ -206,6 +211,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       () => ({
         x: makeMutable(0),
         y: makeMutable(0),
+        outer,
         readExtents: () => {
           const axis = latest.current.horizontal ? "width" : "height";
           const frame = viewport.current;

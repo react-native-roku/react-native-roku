@@ -12,7 +12,8 @@ import {
   type ScrollViewProps,
 } from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
-import { View, Text } from "./primitives";
+import { NativeInput } from "./NativeInput";
+import { Pressable, View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 /** Counts Yoga calculations that had pending layout changes. */
@@ -532,6 +533,65 @@ describe("native scrolling and keyed windows", () => {
       release!();
     } finally {
       root.unmount();
+    }
+  });
+
+  it("retires the previous scroll owner when nativeID changes and the ref is dropped", async () => {
+    const input = new NativeInput();
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      input,
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    const render = async (nativeID: string, attached: boolean) => {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            nativeID,
+            ...(attached && { ref }),
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          ["top", "middle", "end"].map((id) =>
+            createElement(Pressable, { key: id, nativeID: id, style: { height: 100 } }),
+          ),
+        ),
+      );
+      await settle(root);
+    };
+    const focus = async (id: string) => {
+      input.observeFocus(id, true);
+      await settle(root);
+    };
+    try {
+      await render("first", true);
+      const old = ref.current!;
+      const listener = vi.fn();
+      const release = observeScrollOffset(old, listener)!;
+      // Dropping only the ref leaves the same view mounted, so its observers stay.
+      await render("first", false);
+      await focus("middle");
+      expect(offsets.at(-1)).toBe(100);
+      expect(listener).toHaveBeenLastCalledWith(100);
+      await render("first", true);
+      expect(ref.current).toBe(old);
+      expect(readScrollViewExtents(old)).toEqual({ viewport: 100, content: 300 });
+
+      await render("second", false);
+      listener.mockClear();
+      expect(readScrollViewExtents(old)).toBeUndefined();
+      expect(observeScrollOffset(old, listener)).toBeUndefined();
+      await focus("end");
+      expect(offsets.at(-1)).toBe(200);
+      expect(listener).not.toHaveBeenCalled();
+      release();
+    } finally {
+      root.unmount();
+      input.dispose();
     }
   });
 
