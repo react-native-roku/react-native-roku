@@ -348,6 +348,9 @@ export class PortableRequest {
     if (["GET", "HEAD"].includes(this.method))
       throw new TypeError("GET and HEAD requests cannot have a body");
     this[requestBody] = body;
+    // The new request takes the body over, as in a browser. Sending both would
+    // dispatch it twice; clone() makes an independent copy.
+    if (init.body == null && previous) previous.bodyUsed = true;
   }
   async text() {
     if (this.bodyUsed) throw new TypeError("Request body was already consumed");
@@ -360,7 +363,9 @@ export class PortableRequest {
   }
   clone() {
     if (this.bodyUsed) throw new TypeError("Request body was already consumed");
-    return new PortableRequest(this);
+    const copy = new PortableRequest(this);
+    this.bodyUsed = false;
+    return copy;
   }
 }
 

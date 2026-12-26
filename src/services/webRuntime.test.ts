@@ -213,9 +213,9 @@ describe("application web API compatibility", () => {
       method: "POST",
       body: form as unknown as FormData,
     });
+    const data = await source.clone().text();
     const copy = new PortableRequest(source, { body: null });
     await fetch(copy as unknown as Request, { body: null });
-    const data = await source.text();
     expect(requests[0].body).toBe(data);
     expect(data).toContain('name="tag"\r\n\r\noriginal');
     expect(requests[0].headers["content-type"]).toBe(source.headers.get("content-type"));
@@ -225,6 +225,37 @@ describe("application web API compatibility", () => {
     );
     expect(requests).toHaveLength(1);
   });
+
+  it.each([undefined, { body: null }])(
+    "moves the body to a request built from another one, options %j",
+    async (init) => {
+      const requests: WebRequest[] = [];
+      const fetch = createPortableFetch(async (request) => {
+        requests.push(request);
+        return { status: 200, headers: {}, body: "" };
+      });
+      const source = new PortableRequest("https://fixture.invalid/items", {
+        method: "POST",
+        body: "one item",
+      });
+      const spare = source.clone();
+      expect(source.bodyUsed).toBe(false);
+      // A construction that fails leaves the body where it was.
+      expect(() => new PortableRequest(source, { ...init, method: "GET" })).toThrow(TypeError);
+      expect(source.bodyUsed).toBe(false);
+      const replaced = new PortableRequest(source, { body: "other" });
+      expect(source.bodyUsed).toBe(false);
+      expect(await replaced.text()).toBe("other");
+
+      await fetch(new PortableRequest(source, init) as unknown as Request);
+      expect(source.bodyUsed).toBe(true);
+      await expect(fetch(source as unknown as Request)).rejects.toThrow("already consumed");
+      expect(() => new PortableRequest(source, init)).toThrow("already consumed");
+      expect(requests.map(({ body }) => body)).toEqual(["one item"]);
+      expect(spare.bodyUsed).toBe(false);
+      expect(await spare.text()).toBe("one item");
+    },
+  );
 
   it("keeps missing and empty bodies distinct through method changes and clones", async () => {
     const requests: WebRequest[] = [];
