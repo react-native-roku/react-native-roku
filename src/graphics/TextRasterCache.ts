@@ -38,6 +38,7 @@ interface Entry {
 }
 interface QueuedRaster {
   readonly entry: Entry;
+  readonly mask: boolean;
   readonly run: () => Promise<void>;
   readonly reject: (error: unknown) => void;
 }
@@ -118,6 +119,7 @@ export class TextRasterCache implements TextRasterProvider {
   }
   async acquirePixels(request: {
     key: string;
+    kind?: "mask";
     priority?: RasterPriority;
     width: number;
     height: number;
@@ -176,7 +178,7 @@ export class TextRasterCache implements TextRasterProvider {
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
-    request: { readonly priority?: RasterPriority },
+    request: { readonly priority?: RasterPriority; readonly kind?: "mask" },
   ): Promise<TextRasterLease> {
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
@@ -240,6 +242,7 @@ export class TextRasterCache implements TextRasterProvider {
         RNR_DIRECT: if (this.queue) {
           this.queue.enqueue({
             entry,
+            mask: request.kind === "mask",
             run: () => {
               RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
                 console.log(`RNR_T raster-issued id=${name} ${Date.now()}`);
@@ -377,6 +380,8 @@ const coveredRasterDelay = 500;
 /** Work waits here until it can claim the serialized native raster transport. */
 class VisibleRasterQueue {
   private readonly jobs: QueuedRaster[] = [];
+  private queuedMasks = 0;
+  private consecutiveMasks = 0;
   private active = false;
   private scheduled = false;
   private closed = false;
@@ -387,6 +392,7 @@ class VisibleRasterQueue {
 
   enqueue(job: QueuedRaster) {
     this.jobs.push(job);
+    if (job.mask) this.queuedMasks++;
     this.resume();
   }
 
@@ -399,9 +405,16 @@ class VisibleRasterQueue {
   private drain = () => {
     this.scheduled = false;
     if (this.closed || this.active) return;
+    // One mask can reveal a row. Give a waiting title a turn after two.
+    const preferMask = this.consecutiveMasks < 2;
     let covered = -1;
+    let firstVisible = -1;
     for (let index = 0; index < this.jobs.length;) {
       const job = this.jobs[index];
+      if (firstVisible >= 0 && job.mask !== preferMask) {
+        index++;
+        continue;
+      }
       const { entry } = job;
       const owners = entry.owners;
       let visible = !owners;
@@ -416,6 +429,7 @@ class VisibleRasterQueue {
         owners.length = retained;
         if (!retained) {
           this.jobs.splice(index, 1);
+          if (job.mask) this.queuedMasks--;
           this.removeEntry(entry);
           job.reject(
             new RokuHostError("C04_RASTER_OBSOLETE", "Queued bitmap no longer has an owner"),
@@ -424,13 +438,20 @@ class VisibleRasterQueue {
         }
       }
       if (visible) {
-        this.resetCoveredDelay();
-        this.start(index);
-        return;
-      }
-      if (covered < 0) covered = index;
+        firstVisible = index;
+        // Avoid scanning a queue of only text or only masks on every draw.
+        if (job.mask === preferMask || !this.queuedMasks || this.queuedMasks === this.jobs.length)
+          break;
+      } else if (covered < 0) covered = index;
       index++;
     }
+    if (firstVisible >= 0) {
+      this.resetCoveredDelay();
+      this.consecutiveMasks = this.jobs[firstVisible].mask ? this.consecutiveMasks + 1 : 0;
+      this.start(firstVisible);
+      return;
+    }
+    this.consecutiveMasks = 0;
     if (covered < 0) this.resetCoveredDelay();
     else if (this.coveredReady) this.start(covered);
     else if (this.coveredTimer === undefined)
@@ -443,6 +464,7 @@ class VisibleRasterQueue {
 
   private start(index: number) {
     const [job] = this.jobs.splice(index, 1);
+    if (job.mask) this.queuedMasks--;
     job.entry.owners = undefined;
     this.active = true;
     try {
@@ -462,11 +484,13 @@ class VisibleRasterQueue {
 
   private finish = () => {
     this.active = false;
+    if (!this.jobs.length) this.consecutiveMasks = 0;
     this.resume();
   };
 
   close() {
     this.closed = true;
+    this.queuedMasks = 0;
     this.resetCoveredDelay();
     for (const job of this.jobs.splice(0))
       job.reject(new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired"));

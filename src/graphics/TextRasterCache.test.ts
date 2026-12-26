@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
-import type { TextRasterRequest, TextRasterSpec } from "./textRaster.types";
+import type { RasterPriority, TextRasterRequest, TextRasterSpec } from "./textRaster.types";
 const request = (color = "white"): TextRasterRequest => ({
   width: 10,
   height: 10,
@@ -365,6 +365,112 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
     image.release();
   } finally {
     cache.dispose();
+  }
+});
+
+function bitmapQueue() {
+  const issued: string[] = [];
+  const drawnMasks: string[] = [];
+  const cache = new TextRasterCache(
+    {
+      async draw(runs, name) {
+        issued.push(runs[0].commands[0].text);
+        return "tmp:/" + name;
+      },
+      async write(name) {
+        issued.push("mask");
+        return "tmp:/" + name;
+      },
+      async mask() {
+        throw Error("Expected native text drawing");
+      },
+      async delete() {},
+      dispose() {},
+    },
+    undefined,
+    undefined,
+    true,
+  );
+  const title = (text: string, priority?: RasterPriority) => {
+    const base = request();
+    return cache.acquire({ ...base, layout: { ...base.layout, text, lines: [text] }, priority });
+  };
+  const mask = (key: string, priority: RasterPriority = () => "visible") =>
+    cache.acquirePixels({
+      kind: "mask",
+      key,
+      priority,
+      width: 1,
+      height: 1,
+      pixels() {
+        drawnMasks.push(key);
+        return new Uint8Array(4);
+      },
+    });
+  return { cache, issued, drawnMasks, title, mask };
+}
+
+it("issues a composed clip before ten queued titles and shares it across cards", async () => {
+  const { cache, issued, title } = bitmapQueue();
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, {
+    viewport: { width: 320, height: 240 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+    textRaster: cache,
+  });
+  const root = createDirectReconciler(scene);
+  const layout = {
+    style: { width: 80, height: 50 },
+    radiusStyle: { borderRadius: 5 },
+    composedMask: true,
+  };
+  try {
+    const names = Array.from("abcdefghij");
+    const waiting = names.map((name) => title(name));
+    root.render(h("group", null, h("maskGroup", { layout }), h("maskGroup", { layout })));
+    for (const lease of await Promise.all(waiting)) lease.release();
+    expect(issued).toEqual(["mask", ...names]);
+    const [first, second] = port.root.children[0].children;
+    expect(first.fields.maskUri).toBeTruthy();
+    expect(second.fields.maskUri).toBe(first.fields.maskUri);
+    expect(cache.diagnostics().leased).toBe(1);
+  } finally {
+    root.unmount();
+    cache.dispose();
+  }
+});
+
+it("serves a title after two visible masks and preserves order within each kind", async () => {
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue();
+  try {
+    const names = Array.from("abcde");
+    const titles = names.map((key) => title(key));
+    const masks = names.map((key) => mask(key));
+    const leases = await Promise.all([...titles, ...masks]);
+    expect(issued).toEqual(["mask", "mask", "a", "mask", "mask", "b", "mask", "c", "d", "e"]);
+    expect(drawnMasks).toEqual(names);
+    for (const lease of leases) lease.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("leaves covered masks behind visible text and in covered arrival order", async () => {
+  vi.useFakeTimers();
+  const { cache, issued, title, mask } = bitmapQueue();
+  try {
+    const hidden = title("a", () => "covered");
+    const clip = mask("clip", () => "covered");
+    (await title("b")).release();
+    await vi.advanceTimersByTimeAsync(499);
+    expect(issued).toEqual(["b"]);
+    await vi.advanceTimersByTimeAsync(1);
+    (await hidden).release();
+    (await clip).release();
+    expect(issued).toEqual(["b", "a", "mask"]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
   }
 });
 

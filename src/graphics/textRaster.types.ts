@@ -48,6 +48,8 @@ export interface TextRasterProvider {
   /** Portable RGBA graphics share the same bounded native bitmap/file owner. */
   acquirePixels?(request: {
     key: string;
+    /** A composed clip can reveal several cards with one bitmap. */
+    kind?: "mask";
     priority?: RasterPriority;
     width: number;
     height: number;

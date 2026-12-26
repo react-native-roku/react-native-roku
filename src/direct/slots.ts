@@ -191,7 +191,7 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
           height,
           node.scene.options.uiResolution,
         );
-        const request = priority ? { ...shape, priority } : shape;
+        const request = { ...shape, kind: "mask" as const, priority };
         RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
           traceRasterRequest(request, node);
         return provider.acquirePixels!(request);
