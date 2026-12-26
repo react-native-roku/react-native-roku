@@ -109,3 +109,8 @@ props and [examples](../examples.md) for complete screens.
 - [drawing.Ellipse](drawing.Ellipse.md) pairs an oval outline with a center mark.
 - [drawing.G](drawing.G.md) shares color and opacity across a set of paths.
 - [drawing.Text](drawing.Text.md) places a short label at a measured anchor.
+
+## Styling and transitions
+
+- [StyleSheet](StyleSheet.md) keeps a saved marker separate from the focus highlight.
+- [LayoutAnimation](LayoutAnimation.md) keeps a program summary usable without a transition.

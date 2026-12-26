@@ -439,6 +439,10 @@ These small `react-native` APIs exist so ordinary app code runs unmodified. They
 are host contracts for the JavaScript surface, not claims about a phone or Apple
 TV behavior that Roku does not have.
 
+- [StyleSheet](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/StyleSheet.md)
+  merges style arrays from left to right. A nonzero numeric style ID
+  throws `C05_STYLE`. A custom preprocessor uses the same code for a
+  development warning and leaves the built-in converters in place by default.
 - `StatusBar` renders nothing. `setHidden`, `setBarStyle`, `setBackgroundColor`,
   `setTranslucent`, `setNetworkActivityIndicatorVisible` and the stack-entry
   calls are accepted and do nothing; `currentHeight` is `undefined`.
@@ -506,9 +510,10 @@ on a Roku. Three kinds:
   callbacks report the scroller's numeric `tag` and `target` with `eventKeyAction: -1`.
   It has run in host
   tests only.
-- **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
-  next layout applies on the next commit and the end callback of
-  `configureNext` and the presets runs asynchronously. `RefreshControl` draws
+- **Accepted and ignored (`no-op`).**
+  [LayoutAnimation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/LayoutAnimation.md)
+  applies the next layout on commit. The end callback runs asynchronously
+  without waiting for the requested duration. `RefreshControl` draws
   nothing and never refreshes, and the `refreshControl`, `refreshing` and `onRefresh`
   props of `ScrollView`, `FlatList` and `SectionList` are accepted and ignored.
   `experimental_LayoutConformance` renders its children. `DevMenu`, `DevSettings` and
