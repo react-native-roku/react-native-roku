@@ -5,6 +5,8 @@ import {
   gapValue,
   layoutAspectRatio,
   numeric,
+  POSITION_EDGES,
+  positionLength,
   type LayoutStyle,
 } from "../layout/flexLayout";
 
@@ -160,22 +162,10 @@ for (const [suffix, edge] of Object.entries(EDGES)) {
 
 // Aliases can affect multiple edges. Diff their resolved values so deleting a
 // longhand reveals the shorthand, independently of property insertion order.
-const compound = [
-  ["left", "insetInline", "inset"],
-  ["top", "insetBlockStart", "insetBlock", "inset"],
-  ["right", "insetInline", "inset"],
-  ["bottom", "insetBlockEnd", "insetBlock", "inset"],
-  ["insetInlineStart", "start"],
-  ["insetInlineEnd", "end"],
-  ["columnGap", "gap"],
-  ["rowGap", "gap"],
-];
+const compound = [...POSITION_EDGES, ["columnGap", "gap"], ["rowGap", "gap"]];
 const aliasBits: Record<string, number> = Object.create(null);
 for (const [i, keys] of compound.entries()) {
   for (const key of keys) aliasBits[key] = (aliasBits[key] ?? 0) | (1 << i);
-}
-function resolved(style: LayoutStyle, keys: string[]) {
-  for (const key of keys) if (style[key] != null) return style[key];
 }
 
 export function applyChangedStyle(
@@ -208,18 +198,16 @@ export function applyChangedStyle(
     if (!(mask & 1)) continue;
     const keys = compound[i],
       key = keys[0],
-      value = resolved(next, keys);
+      gap = i >= POSITION_EDGES.length,
+      value = gap ? (next[key] ?? next.gap ?? undefined) : positionLength(next, keys);
     if (value === applied[key]) continue;
-    if (i >= 6)
+    if (gap)
       node.setGap(
-        i === 6 ? Yoga.GUTTER_COLUMN : Yoga.GUTTER_ROW,
+        i === POSITION_EDGES.length ? Yoga.GUTTER_COLUMN : Yoga.GUTTER_ROW,
         value == null ? 0 : gapValue(value, key),
       );
-    else {
-      const length = value == null ? NaN : dimension(value, key, true);
-      if (typeof length === "string") node.setPositionPercent(i, Number.parseFloat(length));
-      else node.setPosition(i, length ?? NaN);
-    }
+    else if (typeof value === "string") node.setPositionPercent(i, Number.parseFloat(value));
+    else node.setPosition(i, typeof value === "number" ? value : NaN);
     if (value === undefined) delete applied[key];
     else applied[key] = value;
     changed |= 1;

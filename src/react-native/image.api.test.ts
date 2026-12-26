@@ -478,6 +478,7 @@ describe("Image props", () => {
     { edges: { insetBlockStart: 2, insetBlockEnd: 6 }, width: 32, height: 122 },
     { edges: { start: 5, right: 10 }, width: 205, height: 24 },
     { edges: { inset: 0, width: 50 }, width: 50, height: 130 },
+    { edges: { inset: 5, left: "bad", top: "auto" }, width: 210, height: 120 },
     { edges: { inset: "invalid" }, width: 32, height: 24 },
   ])("lets $edges size an absolute image before its source", async ({ edges, width, height }) => {
     const f = mounted();

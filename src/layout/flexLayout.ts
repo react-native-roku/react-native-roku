@@ -172,27 +172,33 @@ export function layoutAspectRatio(value: unknown): number {
 }
 
 // Old Yoga lets its start/end fallback to EDGE_ALL mask an explicit side.
-// Resolve shorthand precedence independently of object insertion order.
-function positionEdges(style: LayoutStyle) {
-  return {
-    left: style.left ?? style.insetInline ?? style.inset,
-    right: style.right ?? style.insetInline ?? style.inset,
-    top: style.top ?? style.insetBlockStart ?? style.insetBlock ?? style.inset,
-    bottom: style.bottom ?? style.insetBlockEnd ?? style.insetBlock ?? style.inset,
-    start: style.insetInlineStart ?? style.start,
-    end: style.insetInlineEnd ?? style.end,
-  };
+// In Yoga edge order, resolve the first usable value for each side.
+export const POSITION_EDGES = [
+  ["left", "insetInline", "inset"],
+  ["top", "insetBlockStart", "insetBlock", "inset"],
+  ["right", "insetInline", "inset"],
+  ["bottom", "insetBlockEnd", "insetBlock", "inset"],
+  ["insetInlineStart", "start"],
+  ["insetInlineEnd", "end"],
+] as const;
+
+export function positionLength(style: LayoutStyle, keys: readonly string[]) {
+  for (const key of keys) {
+    if (style[key] == null) continue;
+    const length = dimension(style[key], key, true);
+    if (length !== undefined) return length;
+  }
 }
 
 /** A default image size must leave room for Yoga to stretch between opposing edges. */
 export function absoluteFillAxes(style: LayoutStyle) {
-  const edges = positionEdges(resolveYogaStyle(style));
-  const set = (name: keyof typeof edges) =>
-    edges[name] != null && dimension(edges[name], name, true) !== undefined;
+  const resolved = resolveYogaStyle(style);
+  const set = (edge: number) => positionLength(resolved, POSITION_EDGES[edge]) !== undefined;
   // Both layout engines give Yoga a left-to-right containing block.
   return {
-    width: (set("start") || set("left")) && (set("end") || set("right")),
-    height: set("top") && set("bottom"),
+    width:
+      (set(Yoga.EDGE_START) || set(Yoga.EDGE_LEFT)) && (set(Yoga.EDGE_END) || set(Yoga.EDGE_RIGHT)),
+    height: set(Yoga.EDGE_TOP) && set(Yoga.EDGE_BOTTOM),
   };
 }
 
@@ -297,18 +303,8 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
     const border = style[`border${suffix}Width`];
     if (border != null) node.setBorder(edge, numeric(border, `border${suffix}Width`));
   }
-  const positions = positionEdges(style);
-  for (const [name, edge] of Object.entries({
-    left: Yoga.EDGE_LEFT,
-    right: Yoga.EDGE_RIGHT,
-    top: Yoga.EDGE_TOP,
-    bottom: Yoga.EDGE_BOTTOM,
-    start: Yoga.EDGE_START,
-    end: Yoga.EDGE_END,
-  })) {
-    const value = positions[name as keyof typeof positions];
-    if (value == null) continue;
-    const length = dimension(value, name, true);
+  for (let edge = 0; edge < POSITION_EDGES.length; edge++) {
+    const length = positionLength(style, POSITION_EDGES[edge]);
     if (typeof length === "string") node.setPositionPercent(edge, Number.parseFloat(length));
     else if (length !== undefined) node.setPosition(edge, length);
   }

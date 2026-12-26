@@ -555,6 +555,29 @@ it("diffs in-place style edits and leaves Yoga idle for paint-only changes", () 
   }
 });
 
+it("reveals lower-priority insets when an edge value becomes unreadable", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const base = { position: "absolute", inset: 4, insetInline: 8 };
+    const box = insert(root, create({ ...base, left: 24, top: 10 }));
+    verify("explicit offsets");
+    expect(box.node.rect).toEqual({ x: 24, y: 10, width: 608, height: 346 });
+    const overrides = { left: "12px", top: "invalid", insetBlockStart: "auto" };
+    style(box, { ...base, ...overrides });
+    verify("fall through to axis and overall insets");
+    expect(box.node.rect).toEqual({ x: 8, y: 4, width: 624, height: 352 });
+    style(box, { ...overrides, ...base, insetInline: "10%", insetBlockStart: 12 });
+    verify("shorthand changed behind an invalid edge");
+    expect(box.node.rect).toEqual({ x: 64, y: 12, width: 512, height: 344 });
+    style(box, { ...base, insetInlineStart: "bad", start: 12 });
+    verify("logical start");
+    expect(box.node.rect).toEqual({ x: 12, y: 4, width: 620, height: 352 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("resolves edge aliases, gap overrides and flex basis resets on the same Yoga nodes", () => {
   const { engine, create, insert, root, style, verify } = fixture();
   try {
