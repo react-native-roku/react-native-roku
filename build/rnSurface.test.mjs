@@ -350,6 +350,46 @@ test("extractModule keeps what an unchanged name hides", () => {
   }
 });
 
+test("extractModule follows the types inside an outside container such as Promise", () => {
+  const root = temporary("rn-container-");
+  try {
+    const read = (file, { name = "Size", width = "number", container = "Promise" } = {}) => {
+      write(root, {
+        [file]: `
+type ${name} = { width: ${width} };
+interface Local<T> { value: T }
+declare class Box<T> { private value: T }
+export declare const Settings: {
+  read(): ${container}<${name}>;
+  keyed: Map<string, ${name}[]>;
+  boxed: Box<${name}>;
+  local: Local<${name}>;
+  plain: Promise<string>;
+};
+`,
+      });
+      return extractModule({ entry: join(root, file) }).values.Settings.members;
+    };
+    const before = read("a.d.ts");
+    const renamed = read("b.d.ts", { name: "Dimensions" });
+    const changed = read("c.d.ts", { width: "string" });
+    assert.match(before.read.signatures[0], /Promise<Size>/);
+    assert.match(before.read.expanded, /Promise<\{ width: number \}>/);
+    for (const name of ["read", "keyed", "boxed", "local"]) {
+      assert.equal(renamed[name].expandedHash, before[name].expandedHash, name);
+      assert.notEqual(changed[name].expandedHash, before[name].expandedHash, name);
+    }
+    // The container is still part of the type.
+    assert.notEqual(
+      read("d.d.ts", { container: "PromiseLike" }).read.expandedHash,
+      before.read.expandedHash,
+    );
+    assert.equal(before.plain.expanded, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("fetchPackage verifies the registry integrity, rejects links and reuses a verified cache", async () => {
   const root = temporary("rn-fetch-");
   try {

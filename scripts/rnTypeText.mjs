@@ -114,7 +114,14 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
       const parts = items().map((item, index) => `${elementFlags[index] ?? 1}:${item}`);
       return `${readonly ? "readonly " : ""}[${parts.join(", ")}]`;
     }
-    if (keepsName(type.symbol)) return written(type);
+    if (keepsName(type.symbol)) {
+      // The name says nothing about the types it holds, as in Promise<Size>.
+      const name = written(type);
+      const holds = type.target?.typeParameters?.length ?? 0;
+      return holds && name.includes("<")
+        ? `${name.slice(0, name.indexOf("<"))}<${items().slice(0, holds).join(", ")}>`
+        : name;
+    }
     // Overloads stay in declaration order: the first that matches is the one used.
     const calls = type.getCallSignatures().map((value) => signature(value, location, left));
     const constructs = (type.getConstructSignatures?.() ?? []).map(
