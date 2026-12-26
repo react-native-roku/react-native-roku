@@ -61,3 +61,12 @@ props and [examples](../examples.md) for complete screens.
 - [SceneVideoObserver](SceneVideoObserver.md) observes a single descendant video.
 - [SceneGraphAudio](SceneGraphAudio.md) mounts nonvisual audio and packaged WAV effects.
 - [LinearGradient](LinearGradient.md) draws a title backdrop when effects are available.
+
+## Animated components
+
+- [Animated.View](Animated.View.md) moves a selection marker with an animated style.
+- [Animated.Text](Animated.Text.md) fades a label when the highlighted title changes.
+- [Animated.Image](Animated.Image.md) fades artwork without changing its source.
+- [Animated.ScrollView](Animated.ScrollView.md) maps a scroll offset to an indicator.
+- [Animated.FlatList](Animated.FlatList.md) animates a shelf while keeping card geometry stable.
+- [Animated.SectionList](Animated.SectionList.md) reveals a grouped schedule.

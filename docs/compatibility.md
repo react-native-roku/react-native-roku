@@ -226,8 +226,7 @@ durations or composition admit a replacement. Retirement removes subscriptions
 before canceling work. These are JS host semantics, including effect replay;
 they do not establish upstream UI-thread scheduling or native presentation parity.
 
-`Animated` runs on this same JS runner and follows react-native 0.86's
-semantics. `timing` lasts 500 ms by default with `Easing.inOut(Easing.ease)`
+`Animated` runs on this same JS runner. `timing` lasts 500 ms by default with `Easing.inOut(Easing.ease)`
 and honors `delay`. `spring` is the closed-form damped oscillator (`tension` and
 `friction`, `bounciness` and `speed`, or `stiffness`, `damping` and `mass`;
 `velocity`, `overshootClamping` and the two rest thresholds), and a spring that
@@ -237,11 +236,16 @@ move both axes), `Value.resetAnimation` and the `Easing` curves `back`,
 `bounce`, `elastic`, `sin`, `circle`, `exp`, `poly`, `step0` and `step1` exist.
 `interpolate` takes `easing`, `extrapolateLeft` and `extrapolateRight`, and
 string output ranges: units such as `'0deg'` to `'360deg'`, and colors, which
-come out as `rgba(r, g, b, a)`. `useNativeDriver` is accepted and ignored (it
-warns once), so nothing runs off the JS thread. Not supported: `toValue` or
-`delay` taking another Animated value to follow, `Animated.Color`, `modulo`,
-`diffClamp`, `forkEvent`, `useAnimatedValueXY` and `useAnimatedColor`. Frame
-timing on a device is unmeasured.
+come out as `rgba(r, g, b, a)`. Requesting `useNativeDriver` on an animation
+warns once in development. Springs can use elapsed time with this flag,
+but the animation still runs in JavaScript. Use numeric delays and
+concrete targets. Following another animated value as `toValue` is unsupported.
+
+The renderer exposes `Animated.Color`, `modulo`, `diffClamp`, `forkEvent`,
+`useAnimatedValueXY` and `useAnimatedColor`. Use `Animated.event` with
+`onScroll` for numeric mappings. `attachNativeEvent` does nothing.
+See the [animated components](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#animated-components)
+for examples. Device frame timing needs a separate measurement.
 
 The previous Reanimated adapter used the same runner. `withTiming`, `withSpring`,
 `withDecay`, `withDelay`, `withSequence`, `withRepeat`, `useAnimatedReaction`,
