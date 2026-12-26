@@ -143,6 +143,74 @@ it.each([
   },
 );
 
+it.each([
+  { width: "100", expected: 100 },
+  { width: "50px", expected: viewport.width },
+  { width: "max-content", expected: viewport.width },
+  { width: "calc(100% - 20px)", expected: viewport.width },
+  { width: -12, expected: 0 },
+  { width: "-10%", expected: 0 },
+])("updates a retained width to $width on both paths", ({ width, expected }) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ width: 20, height: 8 }));
+    engine.calculate();
+    style(box, { width, height: 8 });
+    verify("updated width");
+    expect(box.node.rect?.width).toBe(expected);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { width: 80, height: 8 });
+    verify("restored width");
+    expect(box.node.rect?.width).toBe(80);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it.each([
+  ["alignItems", "center", "unknown"],
+  ["flexDirection", "row", "constructor"],
+  ["padding", 10, "auto"],
+  ["maxWidth", 42, "auto"],
+  ["margin", 8, "10px"],
+  ["left", 18, "auto"],
+  ["flexGrow", 1, "unknown"],
+  ["aspectRatio", 2, "1/0"],
+] as const)("clears unsupported %s on both paths", (key, previous, invalid) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ [key]: previous }));
+    insert(box, create({ height: 10 }));
+    insert(box, create({ height: 8 }));
+    engine.calculate();
+    style(box, { [key]: invalid });
+    verify("unsupported value");
+    expect(box.node.rect).toEqual({ x: 0, y: 0, width: viewport.width, height: 18 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("uses space-around for alignContent space-evenly on both paths", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const wrap = { flexDirection: "row", flexWrap: "wrap" };
+    style(root, { ...wrap, alignContent: "space-evenly" });
+    const first = insert(root, create({ width: 400, height: 20 }));
+    const second = insert(root, create({ width: 400, height: 20 }));
+    verify("space-evenly");
+    const offsets = [first.node.rect?.y, second.node.rect?.y];
+    expect(offsets).toEqual([80, 260]);
+    style(root, { ...wrap, alignContent: "space-around" });
+    verify("space-around");
+    expect([first.node.rect?.y, second.node.rect?.y]).toEqual(offsets);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("resets a nonfinite layout style to the same value as an absent style", () => {
   const { engine, create, root, insert, style, verify } = fixture();
   try {
