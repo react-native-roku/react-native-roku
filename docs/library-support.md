@@ -330,17 +330,30 @@ To override that choice, name the provider in `roku.config.json`.
 }
 ```
 
-Views use a separate `nativeComponents` map. The build prints the selected
-provider. A missing choice, two libraries or two companions claiming the
-same name stop the build. A module declared as `null` signals absence and
-always gives way to a real factory.
+Views use a separate `nativeComponents` map. When a library and a companion
+both supply a factory, the build reports the winner and the reason. The
+override above changes only the named module. Both packages can still
+contribute setup code.
+
+- **`does not supply this name`** — Check that the selected package supplies
+  the exact native name in the right map. Remove the override when you drop
+  the companion. A module mapped to `null` declares absence and cannot win
+  over a real factory.
+- **`declared by both`** — Two libraries or two companions claim the same
+  name in one map. Keep one provider of that kind. The build rejects this
+  conflict before applying `nativeProviders`.
+- **`Multiple installed copies`** — Check the paths in the error. Resolve
+  the duplicate installations of the package declaring the binding before
+  choosing a factory.
 
 ## One companion for several libraries
 
 Put `binding` beside `libraries` under `react-native-roku`. Key each section
 by the target package name. Use an optional tilde peer per tested minor,
-such as `~2.2.0`. Missing targets contribute nothing. An installed version
-outside the tested range gets one warning. For a single target, `for`
+such as `~2.2.0`. The build looks for the target from the companion’s
+directory first, then from the app. Missing targets contribute nothing.
+If all are missing, the build warns that it skipped the companion. An installed
+version outside a readable peer range gets a warning. For a single target, `for`
 with the section fields beside it is equivalent.
 
 - `nativeModules` and `nativeComponents` map names to factories.
@@ -356,13 +369,24 @@ with the section fields beside it is equivalent.
 
 ## Review library access
 
-Packages in the app's `dependencies` need no further approval. For other providers' setup,
-manifest access or cross-package changes, review the provider and add its
-name or range to `roku.config.json`, for example
-`"trustedLibraries": ["@scope/provider@~1.2.0"]`. Check the provider and
-affected targets in the build output. Build plugins execute on the build
-machine and always require explicit selection in `buildPlugins` by the
-provider's own package name.
+Discovery follows installed dependencies, optional dependencies and peers.
+A package listed only in `devDependencies` has no discovery path through
+that list. Only the app’s `dependencies` count as direct for access checks.
+
+If you see `Unapproved Roku library access`, read the provider, target and
+requested changes in the error. A provider outside that direct list needs
+approval for setup, app manifest access or changes to another package’s
+entry, subpaths, files or `nativeFiles` order. Review the installed code.
+If approved, add the **provider** name or version range to `roku.config.json`,
+for example `"trustedLibraries": ["@scope/provider@~1.2.0"]`. The range
+applies to the provider even when its target has a different version.
+
+Build plugins run on the build machine. Select each by its own package
+name in `buildPlugins`. Adding a trusted library does not enable its plugin.
+A plugin build refuses to start with `ROKU_DEV_PASSWORD` in the environment,
+even if empty. Unset it for a standalone build. The
+[device command](getting-started.md#sideload-and-debug-on-a-roku) removes
+it from the environment it passes to the build.
 
 ## Library health
 
