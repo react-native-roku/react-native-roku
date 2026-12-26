@@ -5,7 +5,11 @@ interface RasterDisplay {
   readonly width: number;
   readonly height: number;
 }
-/** Whether a queued bitmap has an owner that can use it now. */
+/**
+ * The queue can check visibility again before drawing. Return "covered" for
+ * a request that can wait and "obsolete" when the caller no longer needs it.
+ * An obsolete request can reject while another caller still uses the image.
+ */
 export type RasterPriority = () => "visible" | "covered" | "obsolete";
 
 export interface TextRasterRequest {
@@ -48,6 +52,8 @@ export interface TextRasterProvider {
   /** Portable RGBA graphics share the same bounded native bitmap/file owner. */
   acquirePixels?(request: {
     key: string;
+    /** A scheduling hint for a composed clip. The key and size still identify the pixels. */
+    kind?: "mask";
     priority?: RasterPriority;
     width: number;
     height: number;

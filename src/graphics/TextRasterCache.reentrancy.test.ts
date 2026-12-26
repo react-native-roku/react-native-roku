@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import type { TextRasterLease } from "./textRaster.types";
 
-function fixture(maximumBytes = 400) {
+function fixture(maximumBytes = 400, prioritizeVisible = false) {
   let disposed = false;
   const transport: TextRasterTransport = {
     mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
@@ -15,10 +15,284 @@ function fixture(maximumBytes = 400) {
       disposed = true;
     }),
   };
-  const cache = new TextRasterCache(transport, maximumBytes);
+  const cache = new TextRasterCache(transport, maximumBytes, undefined, prioritizeVisible);
   const pixels = { key: "same", width: 10, height: 10, pixels: () => new Uint8Array(400) };
   return { cache, transport, pixels };
 }
+
+it("keeps drawing after a queued mask's priority check throws", async () => {
+  const { cache, pixels, transport } = fixture(800, true);
+  const failure = Error("Cannot check visibility");
+  try {
+    const next = cache.acquirePixels({ ...pixels, key: "next" });
+    const failed = cache.acquirePixels({
+      ...pixels,
+      kind: "mask",
+      priority() {
+        throw failure;
+      },
+    });
+    await expect(failed).rejects.toBe(failure);
+    const lease = await next;
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 1 });
+    const retry = await cache.acquirePixels(pixels);
+    expect(transport.write).toHaveBeenCalledTimes(2);
+    retry.release();
+    lease.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("does not enqueue a draw when reading its kind closes the queue", async () => {
+  const { cache, transport, pixels } = fixture(400, true);
+  const result = cache.acquirePixels({
+    ...pixels,
+    get kind() {
+      cache.dispose();
+      return "mask" as const;
+    },
+  });
+  await expect(result).rejects.toThrow("C04_RASTER_DISPOSED");
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+});
+
+it("shares one reservation across pixel callers with and without a mask hint", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const next = { ...pixels, key: "next" };
+  try {
+    const covered = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    const [clip, graphic] = await Promise.all([covered, cache.acquirePixels(pixels)]);
+    expect(clip.image).toBe(graphic.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    clip.release();
+    await expect(cache.acquirePixels(next)).rejects.toThrow("C04_RASTER_BUDGET");
+    expect(transport.delete).not.toHaveBeenCalled();
+    graphic.release();
+    const replacement = await cache.acquirePixels(next);
+    expect(transport.delete).toHaveBeenCalledExactlyOnceWith(clip.image.uri);
+    replacement.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
+it.each(["visible", "obsolete"] as const)(
+  "stops scanning when a priority check disposes the cache and returns %s",
+  async (priority) => {
+    const { cache, pixels, transport } = fixture(800, true);
+    const first = cache.acquirePixels({ ...pixels, key: "first" });
+    const mask = cache.acquirePixels({
+      ...pixels,
+      kind: "mask",
+      priority() {
+        cache.dispose();
+        return priority;
+      },
+    });
+    await Promise.all([
+      expect(first).rejects.toThrow("C04_RASTER_DISPOSED"),
+      expect(mask).rejects.toThrow("C04_RASTER_DISPOSED"),
+    ]);
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  },
+);
+
+it("shares a queued bitmap with a caller that joins inside the last priority check", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  let nested: Promise<TextRasterLease> | undefined;
+  try {
+    const outer = await cache.acquirePixels({
+      ...pixels,
+      priority() {
+        nested = cache.acquirePixels(pixels);
+        return "obsolete";
+      },
+    });
+    const inner = await nested!;
+    expect(inner.image).toBe(outer.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    outer.release();
+    inner.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("drops removed cards while a covered card still waits for the same mask", async () => {
+  vi.useFakeTimers();
+  const { cache, pixels, transport } = fixture(400, true);
+  const mask = { ...pixels, kind: "mask" as const };
+  let current = 0;
+  const card = (index: number) =>
+    cache.acquirePixels({
+      ...mask,
+      priority: () => (current === index ? "covered" : "obsolete"),
+    });
+  try {
+    let previous = card(0);
+    await vi.advanceTimersByTimeAsync(0);
+    while (current < 40) {
+      const removed = expect(previous).rejects.toThrow("C04_RASTER_OBSOLETE");
+      previous = card(++current);
+      await vi.advanceTimersByTimeAsync(1);
+      await removed;
+    }
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 1, leased: 1 });
+
+    const shown = cache.acquirePixels({ ...mask, priority: () => "visible" });
+    const [covered, visible] = await Promise.all([previous, shown]);
+    expect(covered.image).toBe(visible.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    covered.release();
+    visible.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("protects a covered owner when a shared mask is checked for space", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  try {
+    const removed = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "obsolete" });
+    const stale = expect(removed).rejects.toThrow("C04_RASTER_OBSOLETE");
+    const retained = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    await expect(cache.acquirePixels({ ...pixels, key: "other" })).rejects.toThrow(
+      "C04_RASTER_BUDGET",
+    );
+    await stale;
+    expect(transport.write).not.toHaveBeenCalled();
+    const [covered, shown] = await Promise.all([retained, cache.acquirePixels(pixels)]);
+    expect(covered.image).toBe(shown.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    covered.release();
+    shown.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("stops admission if checking an old reservation closes the cache", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const old = cache.acquirePixels({
+    ...pixels,
+    priority() {
+      cache.dispose();
+      return "obsolete";
+    },
+  });
+  const next = cache.acquirePixels({ ...pixels, key: "next" });
+  await Promise.all([old, next].map((job) => expect(job).rejects.toThrow("C04_RASTER_DISPOSED")));
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+});
+
+it("shares the incoming key if a visibility callback already reserved it", async () => {
+  const { cache, pixels, transport } = fixture(800, true);
+  const next = { ...pixels, key: "next" };
+  let nested: Promise<TextRasterLease> | undefined;
+  try {
+    const old = await cache.acquirePixels(pixels);
+    old.release();
+    const shared = cache.acquirePixels({
+      ...pixels,
+      key: "shared",
+      priority() {
+        nested ??= cache.acquirePixels(next);
+        return "visible";
+      },
+    });
+    const outer = cache.acquirePixels(next);
+    expect(nested).toBeDefined();
+    const [first, second, third] = await Promise.all([shared, nested!, outer]);
+    expect(second.image).toBe(third.image);
+    expect(transport.delete).toHaveBeenCalledExactlyOnceWith(old.image.uri);
+    expect(transport.write).toHaveBeenCalledTimes(3);
+    first.release();
+    second.release();
+    third.release();
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 800, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("shares one cancellation error when a whole shelf retires before its mask draws", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const mask = { ...pixels, kind: "mask" as const };
+  try {
+    const removed = Array.from({ length: 40 }, () =>
+      cache.acquirePixels({ ...mask, priority: () => "obsolete" }),
+    );
+    const results = await Promise.allSettled(removed);
+    const reasons = new Set(results.map((item) => item.status === "rejected" && item.reason));
+    expect([...reasons]).toEqual([expect.objectContaining({ code: "C04_RASTER_OBSOLETE" })]);
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("rejects only the caller whose visibility check failed on a shared image", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const failure = Error("Missing scene");
+  try {
+    const failed = cache.acquirePixels({
+      ...pixels,
+      priority() {
+        throw failure;
+      },
+    });
+    const shown = cache.acquirePixels({ ...pixels, priority: () => "visible" });
+    await expect(failed).rejects.toBe(failure);
+    const lease = await shown;
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    lease.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("returns the full budget after a shared mask write fails and lets callers retry", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const failure = Error("Bitmap write refused");
+  vi.mocked(transport.write).mockRejectedValueOnce(failure);
+  const mask = { ...pixels, kind: "mask" as const };
+  const shared = () => [
+    cache.acquirePixels({ ...mask, priority: () => "covered" }),
+    cache.acquirePixels({ ...mask, priority: () => "visible" }),
+  ];
+  try {
+    const removed = cache.acquirePixels({ ...mask, priority: () => "obsolete" });
+    await Promise.all([
+      expect(removed).rejects.toThrow("C04_RASTER_OBSOLETE"),
+      ...shared().map((job) => expect(job).rejects.toBe(failure)),
+    ]);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+
+    const [covered, visible] = await Promise.all(shared());
+    expect(covered.image).toBe(visible.image);
+    expect(transport.write).toHaveBeenCalledTimes(2);
+    expect(transport.delete).not.toHaveBeenCalled();
+    covered.release();
+    visible.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
 
 it.each([400, 800])(
   "reserves one shared entry before a reentrant same-key draw (budget=%s)",
@@ -112,6 +386,34 @@ it("reserves identity before an eviction callback reacquires the same new key", 
     second.release();
   } finally {
     f.cache.dispose();
+  }
+});
+
+it("tries every retired file after a delete throws and preserves the first error", async () => {
+  const { cache, pixels, transport } = fixture(1200, true);
+  const failure = Error("First deletion failed");
+  try {
+    const old = await Promise.all(
+      ["a", "b", "c"].map((key) => cache.acquirePixels({ ...pixels, key })),
+    );
+    for (const lease of old) lease.release();
+    vi.mocked(transport.delete)
+      .mockImplementationOnce(() => {
+        throw failure;
+      })
+      .mockImplementationOnce(() => {
+        throw Error("Second deletion failed");
+      });
+    const wide = { ...pixels, width: 30, pixels: () => new Uint8Array(1200) };
+    await expect(cache.acquirePixels(wide)).rejects.toBe(failure);
+    expect(vi.mocked(transport.delete).mock.calls).toEqual(old.map(({ image }) => [image.uri]));
+    expect(transport.write).toHaveBeenCalledTimes(3);
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+    const retry = await cache.acquirePixels(wide);
+    expect(transport.write).toHaveBeenCalledTimes(4);
+    retry.release();
+  } finally {
+    cache.dispose();
   }
 });
 

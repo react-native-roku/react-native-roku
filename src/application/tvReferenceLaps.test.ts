@@ -1,0 +1,361 @@
+import { createRequire } from "node:module";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { expect, it, vi } from "vitest";
+import HeavyReference from "../../examples/tv-reference/heavy/Entry";
+import { homeRows, relatedRows } from "../../examples/tv-reference/heavy/catalog";
+import config from "../../examples/tv-reference/heavy/roku.config.json";
+import type { Element } from "../direct/node";
+import { DirectPlacements } from "../direct/placements";
+import { createDirectReconciler } from "../direct/reconciler";
+import { DirectScene } from "../direct/scene";
+import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import { routeOf } from "../scene/focusRouterEvent";
+import { RokuKeySession } from "../services/RokuKeySession";
+import { mountApplication } from "./mountApplication";
+import {
+  LapSceneGraph,
+  lapRasters,
+  rasterizedTitles,
+  watchYogaNodes,
+} from "./tvReferenceLaps.fixture";
+
+const require = createRequire(import.meta.url);
+const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
+  packagedFontMetrics(paths: Record<string, string>): Record<string, PackagedFontFace>;
+};
+const faces = packagedFontMetrics(
+  Object.fromEntries(
+    Object.entries(config.fonts.assets).map(([name, path]) => [name, require.resolve(path)]),
+  ),
+);
+const family = (style: { readonly fontWeight?: number | string }) =>
+  style.fontWeight === "700" ? "InterBold" : "InterRegular";
+const card = (row: number) => `heavy:home:card:${row}:0`;
+
+function watchRemovedElements() {
+  setFlagsFromString("--expose_gc");
+  const collect: () => void = runInNewContext("gc");
+  const nextTurn = setImmediate;
+  const refs = new Map<WeakRef<Element>, number>();
+  let removed = 0;
+  let lap = 0;
+  // A spy's argument history would keep the whole tree alive. Publication sees
+  // every detached descendant and excludes moves within the same commit.
+  const publish = DirectPlacements.prototype.publish;
+  DirectPlacements.prototype.publish = function (this: DirectPlacements, dirty, detached) {
+    for (const element of detached) refs.set(new WeakRef(element), lap);
+    removed += detached.length;
+    return publish.call(this, dirty, detached);
+  };
+  return {
+    beginLap(index: number) {
+      lap = index;
+    },
+    get removed() {
+      return removed;
+    },
+    async reachable() {
+      // WeakRef keeps its target alive for the job that created or read it.
+      // Leave virtual time fixed while V8 crosses a real job boundary.
+      await new Promise<void>((resolve) => nextTurn(resolve));
+      collect();
+      const memory = process.memoryUsage();
+      const seen = new WeakSet<Element>();
+      const byType: Record<string, number> = Object.create(null);
+      let oldestLap: number | undefined;
+      for (const [ref, when] of refs) {
+        const element = ref.deref();
+        if (!element || element.attached || seen.has(element)) {
+          refs.delete(ref);
+          continue;
+        }
+        seen.add(element);
+        oldestLap ??= when;
+        byType[element.type] = (byType[element.type] ?? 0) + 1;
+      }
+      return { count: refs.size, byType, oldestLap, memory };
+    },
+    restore() {
+      DirectPlacements.prototype.publish = publish;
+    },
+  };
+}
+
+function mount() {
+  const keys = new RokuKeySession();
+  const scene = new LapSceneGraph((event) =>
+    keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
+  );
+  const { provider, diagnostics, traffic, reportDecodes } = lapRasters();
+  const app = mountApplication(
+    {
+      scene,
+      viewport: { width: 1920, height: 1080 },
+      graphics: { effects: true, composedMasks: true },
+      textRaster: provider,
+      packagedFontMetrics: faces,
+      text: {
+        prepare() {},
+        fontFamily: family,
+        fontAsset: (style) => `pkg:/fonts/${family(style)}.ttf`,
+        metrics: (style) => measurePackagedFace(faces[family(style)], Number(style.fontSize ?? 14)),
+      },
+    },
+    {
+      webRuntime: "host",
+      errorScreen: false,
+      createContent: () => ({ element: createElement(HeavyReference) }),
+    },
+  );
+
+  async function settle(ms: number) {
+    // Allow one frame for bitmap readiness and one turn for focus reports.
+    await vi.advanceTimersByTimeAsync(ms - 21);
+    await app.whenCommitted();
+    reportDecodes(scene);
+    await vi.advanceTimersByTimeAsync(20);
+    await app.whenCommitted();
+    scene.router.flush();
+    await vi.advanceTimersByTimeAsync(1);
+    await app.whenCommitted();
+  }
+  const focus = () => app.inputSnapshot().focusedID;
+  async function press(key: string, ms: number) {
+    scene.router.press(key);
+    scene.router.flush();
+    const received = keys.isPressed;
+    scene.router.press(key, false);
+    scene.router.flush();
+    await settle(ms);
+    return received && !keys.isPressed;
+  }
+  return { app, scene, diagnostics, traffic, settle, focus, press };
+}
+
+for (const journey of ["Home rows", "Detail and Back"]) {
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `keeps the same owners after 10 and 40 laps of ${journey}`,
+    async () => {
+      const elements = watchRemovedElements();
+      vi.useFakeTimers();
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const yoga = watchYogaNodes();
+      let fixture: ReturnType<typeof mount> | undefined;
+      try {
+        fixture = mount();
+        const { app, scene, diagnostics, traffic, settle, focus, press } = fixture;
+        await settle(30);
+        expect(focus()).toBe("profile:0");
+        expect(await press("OK", 1_000)).toBe(true);
+        expect(focus()).toBe(card(0));
+        expect(app.inputSnapshot().targets).toBeGreaterThanOrEqual(homeRows.flat().length);
+        const initial = diagnostics();
+        expect(initial.leased).toBeGreaterThan(0);
+        expect(initial.liveLeases).toBeGreaterThan(initial.leased);
+        expect(traffic().textDraws).toBeGreaterThan(0);
+        expect(traffic().pngWrites).toBeGreaterThan(0);
+        expect(elements.removed).toBeGreaterThan(0);
+        expect(scene.openSubscriptions).toBeGreaterThan(0);
+        expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
+        expect(yoga.live).toBeGreaterThan(0);
+
+        const homeObservers = app.inputSnapshot().observers;
+        const samples = [];
+        let firstMismatch: string | undefined;
+        for (let lap = 1; lap <= 40; lap++) {
+          elements.beginLap(lap);
+          let missed = 0;
+          const move = async (key: string, expected: string, ms = 600) => {
+            const from = focus();
+            if (!(await press(key, ms)))
+              firstMismatch ??= `lap ${lap} incomplete press and release for ${key}`;
+            const { focusedID: to, focusedEnabled } = app.inputSnapshot();
+            const target = scene.router.physical;
+            if (from === to) missed++;
+            if (to !== expected)
+              firstMismatch ??= `lap ${lap} ${key} ${from} to ${to}, expected ${expected}`;
+            else if (!focusedEnabled || !target || scene.nodes.get(target.id) !== target)
+              firstMismatch ??= `lap ${lap} ${key} has no live enabled target for ${expected}`;
+            else if (target.fields.id !== expected)
+              firstMismatch ??= `lap ${lap} ${key} router ${String(target.fields.id)}, JS ${to}`;
+          };
+          if (journey === "Home rows") {
+            for (let row = 1; row < homeRows.length; row++) await move("down", card(row));
+            for (let row = homeRows.length - 2; row >= 0; row--) await move("up", card(row));
+          } else {
+            const before = elements.removed;
+            await move("OK", "heavy:play", 1_000);
+            if (app.inputSnapshot().observers !== homeObservers + 1)
+              firstMismatch ??= `lap ${lap} expected one additional Detail Back handler`;
+            const lastRow = `heavy:related:row:${relatedRows.length - 1}`;
+            expect([...scene.nodes.values()].some((n) => n.fields.id === lastRow)).toBe(true);
+            await move("back", card(0));
+            if (app.inputSnapshot().observers !== homeObservers)
+              firstMismatch ??= `lap ${lap} Home observer count changed after Back`;
+            expect(elements.removed).toBeGreaterThan(before);
+          }
+
+          // Drop only recorder history. Leave all live maps, timers and
+          // subscriptions intact so the next lap can expose extra owners.
+          scene.operations.length = scene.published.length = 0;
+          scene.router.tables.length = scene.router.keyEvents.length = 0;
+          log.mockClear();
+          const reachable = await elements.reachable();
+          const { memory } = reachable;
+          const { focusedID, targets, observers } = app.inputSnapshot();
+          samples.push({
+            lap,
+            missed,
+            lostKeyEvents: scene.router.lostKeys,
+            heapBytes: memory.heapUsed,
+            externalBytes: memory.external,
+            arrayBufferBytes: memory.arrayBuffers,
+            yogaArenaBytes: yoga.arenaBytes,
+            removalsSoFar: elements.removed,
+            sceneNodesCreated: scene.created,
+            rasterCommands: traffic(),
+            oldestRetainedLap: reachable.oldestLap,
+            focusedID,
+            counts: {
+              nodes: scene.nodes.size,
+              yogaNodes: yoga.live,
+              reachableRemovedRecords: scene.reachableRemovedRecords(),
+              listeners: scene.listenerCount,
+              openSubscriptions: scene.openSubscriptions,
+              timers: vi.getTimerCount(),
+              rasters: diagnostics(),
+              rasterizedTitles: rasterizedTitles(scene),
+              targets,
+              routerEntries: scene.router.nodes?.size ?? 0,
+              pendingReports: scene.router.outbox.length,
+              observers,
+              reachableRemovedElements: reachable.count,
+              reachableRemovedByType: reachable.byType,
+            },
+          });
+        }
+        console.info(journey, {
+          checkpoints: JSON.stringify([samples[9], samples[39]]),
+          heapBytes: samples.map((sample) => sample.heapBytes),
+          missed: samples.map((sample) => sample.missed),
+          lostKeyEvents: scene.router.lostKeys,
+        });
+        expect(firstMismatch).toBeUndefined();
+        expect(samples.reduce((sum, sample) => sum + sample.missed, 0)).toBe(0);
+        expect(scene.router.lostKeys).toBe(0);
+        expect(samples[9].focusedID).toBe(card(0));
+        expect(samples[39].focusedID).toBe(card(0));
+        // Each shelf heading plus the hero title and synopsis use letter spacing.
+        // Both checkpoints could otherwise be comparing the plain text fallback.
+        expect(samples[9].counts.rasterizedTitles).toBe(homeRows.length + 2);
+        expect(samples[39].counts.rasterizedTitles).toBe(homeRows.length + 2);
+        expect(samples[39].counts, "lap 40 compared with lap 10").toEqual(samples[9].counts);
+      } finally {
+        try {
+          await fixture?.app.dispose();
+        } finally {
+          yoga.restore();
+          elements.restore();
+          log.mockRestore();
+          vi.useRealTimers();
+        }
+      }
+      const { app, scene, diagnostics } = fixture;
+      expect(yoga.live).toBe(0);
+      expect(scene.nodes.size).toBe(1);
+      expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
+      expect(scene.listenerCount).toBe(0);
+      expect(scene.openSubscriptions).toBe(0);
+      expect(scene.router.physical).toBeUndefined();
+      expect(app.inputSnapshot()).toEqual({
+        focusedID: null,
+        focusedEnabled: false,
+        targets: 0,
+        observers: 0,
+      });
+      expect(diagnostics()).toEqual({
+        entries: 0,
+        bytes: 0,
+        pending: 0,
+        leased: 0,
+        liveLeases: 0,
+        files: 0,
+      });
+    },
+    120_000,
+  );
+}
+
+// A covered screen can keep its previous native children until reveal.
+// Compare the same mask replaced alone and inside a keyed group.
+for (const grouped of [false, true]) {
+  const shape = grouped ? "grouped" : "leaf";
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `releases old leases after revealing 40 covered ${shape} mask replacements`,
+    async () => {
+      const viewport = { width: 120, height: 100 };
+      const style = { width: 40, height: 40 };
+      const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
+      const port = new LapSceneGraph(() => {});
+      const { provider, diagnostics, traffic } = lapRasters();
+      const scene = new DirectScene(port, {
+        viewport,
+        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+        textRaster: provider,
+      });
+      const root = createDirectReconciler(scene);
+      const render = (key: number, hidden: boolean) => {
+        const mask = createElement("maskGroup", { key, layout });
+        root.render(
+          createElement(
+            "group",
+            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+            grouped ? createElement("group", { key, layout: { style } }, mask) : mask,
+          ),
+        );
+      };
+      const counts = () => {
+        const screen = scene.root.children[0];
+        if (screen?.kind !== "element") throw Error("Missing cover");
+        return {
+          heldRemovals: screen.heldRemovals?.size ?? 0,
+          nodes: port.nodes.size,
+          ...diagnostics(),
+        };
+      };
+      vi.useFakeTimers();
+      try {
+        render(0, false);
+        await vi.advanceTimersByTimeAsync(0);
+        const initial = counts();
+        expect(initial.liveLeases).toBe(1);
+        render(0, true);
+        expect(port.root.children[0].fields.visible).toBe(false);
+        const covered = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          render(lap, true);
+          await vi.advanceTimersByTimeAsync(32);
+          if (lap === 10 || lap === 40) covered.push({ lap, ...counts() });
+        }
+        render(40, false);
+        await vi.advanceTimersByTimeAsync(600);
+        const revealed = counts();
+        console.info(`Covered ${shape} masks`, JSON.stringify({ initial, covered, revealed }));
+        expect(port.created).toBeGreaterThan(40);
+        expect(traffic().pngWrites).toBe(1);
+        expect(revealed).toEqual(initial);
+      } finally {
+        try {
+          root.unmount();
+        } finally {
+          provider.dispose();
+          vi.useRealTimers();
+        }
+      }
+      expect(diagnostics().liveLeases).toBe(0);
+      expect(port.nodes.size).toBe(1);
+    },
+  );
+}

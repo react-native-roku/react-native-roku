@@ -4,9 +4,10 @@ import { createDirectReconciler } from "../direct/reconciler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
+import { acquireRaster } from "./acquireRaster";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
-import type { TextRasterRequest, TextRasterSpec } from "./textRaster.types";
+import type { RasterPriority, TextRasterRequest, TextRasterSpec } from "./textRaster.types";
 const request = (color = "white"): TextRasterRequest => ({
   width: 10,
   height: 10,
@@ -41,6 +42,33 @@ it("shares equivalent rasters, protects live leases, evicts released files, and 
   provider.dispose();
   expect(transport.dispose).toHaveBeenCalledTimes(1);
   await expect(provider.acquire(request())).rejects.toThrow("retired");
+});
+
+it("keeps the byte budget intact when a measured width is not finite", async () => {
+  const base = request();
+  const spec = textRasterSpec(base, true);
+  const bytes = spec.width * spec.height * 4;
+  const transport: TextRasterTransport = {
+    draw: vi.fn(async (_runs, name) => `fixture:/${name}`),
+    mask: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(async () => {}),
+    dispose() {},
+  };
+  const cache = new TextRasterCache(transport, bytes);
+  const first = await cache.acquire(base);
+  first.release();
+  await expect(
+    cache.acquire({ ...base, layout: { ...base.layout, width: NaN } }),
+  ).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+  expect(cache.diagnostics()).toEqual({ entries: 1, bytes, pending: 0, leased: 0 });
+  expect(transport.delete).not.toHaveBeenCalled();
+  const same = await cache.acquire(base);
+  expect(same.image).toBe(first.image);
+  await expect(cache.acquire(request("red"))).rejects.toMatchObject({ code: "C04_RASTER_BUDGET" });
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  same.release();
+  cache.dispose();
 });
 
 it("keeps native font positions and alignment, admits whole non-Latin runs, and rejects unsafe tracked shaping", () => {
@@ -368,6 +396,232 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
   }
 });
 
+function bitmapQueue(holdWrites?: Promise<void>, maximumBytes?: number) {
+  const issued: string[] = [];
+  const drawnMasks: string[] = [];
+  const deleted: string[] = [];
+  const cache = new TextRasterCache(
+    {
+      async draw(runs, name) {
+        issued.push(runs[0].commands[0].text);
+        return "tmp:/" + name;
+      },
+      async write(name) {
+        issued.push("mask");
+        if (holdWrites) await holdWrites;
+        return "tmp:/" + name;
+      },
+      async mask() {
+        throw Error("Expected native text drawing");
+      },
+      async delete(uri) {
+        deleted.push(uri);
+      },
+      dispose() {},
+    },
+    maximumBytes,
+    undefined,
+    true,
+  );
+  const title = (text: string, priority?: RasterPriority) => {
+    const base = request();
+    return cache.acquire({ ...base, layout: { ...base.layout, text, lines: [text] }, priority });
+  };
+  const mask = (key: string, priority: RasterPriority = () => "visible") =>
+    cache.acquirePixels({
+      kind: "mask",
+      key,
+      priority,
+      width: 1,
+      height: 1,
+      pixels() {
+        drawnMasks.push(key);
+        return new Uint8Array(4);
+      },
+    });
+  return { cache, issued, drawnMasks, deleted, title, mask };
+}
+
+it("evicts the least recently used free mask across forty distinct keys", async () => {
+  const { cache, mask, drawnMasks, deleted } = bitmapQueue(undefined, 3 * 4);
+  try {
+    const pinned = await mask("pinned");
+    const common = await mask("common");
+    common.release();
+    const changed: string[] = [];
+    for (let lap = 1; lap <= 40; lap++) {
+      // Keep this image recent without keeping it leased during eviction.
+      const hit = await mask("common");
+      expect(hit.image).toBe(common.image);
+      hit.release();
+      const next = await mask(String(lap));
+      changed.push(next.image.uri);
+      next.release();
+      expect(cache.diagnostics()).toEqual({ entries: 3, bytes: 12, pending: 0, leased: 1 });
+    }
+    expect(drawnMasks).toHaveLength(42);
+    expect(deleted).toEqual(changed.slice(0, -1));
+    pinned.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("issues a composed clip before ten queued titles and shares it across cards", async () => {
+  const { cache, issued, title } = bitmapQueue();
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, {
+    viewport: { width: 320, height: 240 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+    textRaster: cache,
+  });
+  const root = createDirectReconciler(scene);
+  const layout = {
+    style: { width: 80, height: 50 },
+    radiusStyle: { borderRadius: 5 },
+    composedMask: true,
+  };
+  try {
+    const names = Array.from("abcdefghij");
+    const waiting = names.map((name) => title(name));
+    root.render(h("group", null, h("maskGroup", { layout }), h("maskGroup", { layout })));
+    for (const lease of await Promise.all(waiting)) lease.release();
+    expect(issued).toEqual(["mask", ...names]);
+    const [first, second] = port.root.children[0].children;
+    expect(first.fields.maskUri).toBeTruthy();
+    expect(second.fields.maskUri).toBe(first.fields.maskUri);
+    expect(cache.diagnostics().leased).toBe(1);
+  } finally {
+    root.unmount();
+    cache.dispose();
+  }
+});
+
+it("serves a title after two visible masks and preserves order within each kind", async () => {
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue();
+  try {
+    const names = Array.from("abcde");
+    const titles = names.map((key) => title(key));
+    const masks = names.map((key) => mask(key));
+    const leases = await Promise.all([...titles, ...masks]);
+    expect(issued).toEqual(["mask", "mask", "a", "mask", "mask", "b", "mask", "c", "d", "e"]);
+    expect(drawnMasks).toEqual(names);
+    for (const lease of leases) lease.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("rechecks shared and removed masks when the busy transport becomes free", async () => {
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue(busy);
+  let removed = false;
+  try {
+    const first = mask("first");
+    const waiting = title("a");
+    const old = mask("old", () => (removed ? "obsolete" : "visible"));
+    const stale = expect(old).rejects.toThrow("C04_RASTER_OBSOLETE");
+    const hidden = mask("shared", () => "covered");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(issued).toEqual(["mask"]);
+
+    removed = true;
+    const shown = mask("shared");
+    const last = mask("last");
+    const second = title("b");
+    finish();
+    await stale;
+    const leases = await Promise.all([first, waiting, hidden, shown, last, second]);
+    expect(leases[2].image).toBe(leases[3].image);
+    expect(issued).toEqual(["mask", "mask", "a", "mask", "b"]);
+    expect(drawnMasks).toEqual(["first", "shared", "last"]);
+    for (const lease of leases) lease.release();
+    expect(cache.diagnostics()).toMatchObject({ entries: 5, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    cache.dispose();
+  }
+});
+
+it("makes room for a visible clip while another write blocks the queue", async () => {
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { cache, drawnMasks, mask } = bitmapQueue(busy, 8);
+  const fallback = vi.fn();
+  const apply = vi.fn();
+  let removed = false;
+  try {
+    const first = mask("first");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(drawnMasks).toEqual(["first"]);
+    const old = mask("old", () => (removed ? "obsolete" : "covered"));
+    const stale = expect(old).rejects.toThrow("C04_RASTER_OBSOLETE");
+    await expect(mask("too early")).rejects.toThrow("C04_RASTER_BUDGET");
+    removed = true;
+    cache.resumeQueued!();
+    const visible = acquireRaster(
+      "mask",
+      () => mask("visible"),
+      () => true,
+      (lease) => {
+        apply(lease.image.uri);
+        lease.release();
+      },
+      fallback,
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(fallback).not.toHaveBeenCalled();
+    expect(drawnMasks).toEqual(["first"]);
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 8, pending: 2, leased: 2 });
+    finish();
+    (await first).release();
+    await Promise.all([visible, stale]);
+    expect(drawnMasks).toEqual(["first", "visible"]);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 8, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    cache.dispose();
+  }
+});
+
+it("gives a new screen its first mask after the previous queue finished on two masks", async () => {
+  const { cache, issued, title, mask } = bitmapQueue();
+  try {
+    for (const lease of await Promise.all([mask("one"), mask("two")])) lease.release();
+    for (const lease of await Promise.all([title("a"), mask("three")])) lease.release();
+    expect(issued).toEqual(["mask", "mask", "mask", "a"]);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("leaves covered masks behind visible text and in covered arrival order", async () => {
+  vi.useFakeTimers();
+  const { cache, issued, title, mask } = bitmapQueue();
+  try {
+    const hidden = title("a", () => "covered");
+    const clip = mask("clip", () => "covered");
+    (await title("b")).release();
+    await vi.advanceTimersByTimeAsync(499);
+    expect(issued).toEqual(["b"]);
+    await vi.advanceTimersByTimeAsync(1);
+    (await hidden).release();
+    (await clip).release();
+    expect(issued).toEqual(["b", "a", "mask"]);
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
 it("releases covered reservations that become obsolete or are disposed before issuing", async () => {
   const write = vi.fn(async () => "tmp:/queued.png");
   const cache = new TextRasterCache(
@@ -412,6 +666,40 @@ it("releases covered reservations that become obsolete or are disposed before is
   await disposed;
   expect(write).not.toHaveBeenCalled();
   expect(cache.diagnostics().entries).toBe(0);
+});
+
+it("reuses keys under pressure without inheriting an obsolete mask's idle timer", async () => {
+  vi.useFakeTimers();
+  const { cache, mask, drawnMasks } = bitmapQueue(undefined, 4);
+  let current = 0;
+  const covered = (index: number) =>
+    mask(String(index % 2), () => (index === current ? "covered" : "obsolete"));
+  try {
+    let waiting = covered(current);
+    await vi.advanceTimersByTimeAsync(499);
+    const stale = [];
+    // Reuse the old key before its rejection handler has run. That handler
+    // must not remove a newer reservation with the same name.
+    while (current < 40) {
+      stale.push(expect(waiting).rejects.toThrow("C04_RASTER_OBSOLETE"));
+      waiting = covered(++current);
+    }
+    const shared = covered(current);
+    await Promise.all(stale);
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 1, leased: 1 });
+    await vi.advanceTimersByTimeAsync(499);
+    expect(drawnMasks).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(drawnMasks).toEqual(["0"]);
+    const [first, second] = await Promise.all([waiting, shared]);
+    expect(first.image).toBe(second.image);
+    first.release();
+    second.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
 });
 
 it("lets a new visible wave take the transport and restarts the covered delay", async () => {

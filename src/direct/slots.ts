@@ -183,20 +183,18 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
   ) {
     retireBitmap(node);
     let run: Slot["run"];
-    if (mask && provider?.acquirePixels)
+    if (mask && provider?.acquirePixels) {
+      // A mask can outlive many updates to its readiness callbacks. Keep
+      // only the shape inputs from the layout that requested it.
+      const radiusStyle = layout.radiusStyle!;
       run = (priority) => {
-        const shape = roundedMask(
-          layout.radiusStyle!,
-          width,
-          height,
-          node.scene.options.uiResolution,
-        );
-        const request = priority ? { ...shape, priority } : shape;
+        const shape = roundedMask(radiusStyle, width, height, node.scene.options.uiResolution);
+        const request = { ...shape, kind: "mask" as const, priority };
         RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
           traceRasterRequest(request, node);
         return provider.acquirePixels!(request);
       };
-    else if (
+    } else if (
       !mask &&
       provider &&
       node.scene.port.createBitmapLabel &&
