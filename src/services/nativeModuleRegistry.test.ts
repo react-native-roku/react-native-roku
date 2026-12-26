@@ -8,6 +8,7 @@ import { registeredNativeModules } from "../react-native/nativeModuleTable";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorage } from "./DeviceServices";
+import { RegistryStorage } from "./RegistryStorage";
 import { registerNativeModule, type RokuPlatform } from "./nativeModuleRegistry";
 
 /** The table by any name, as a library reads it. */
@@ -145,10 +146,12 @@ it("gives platform.storage reads, writes, removals and key lists over the host's
   // The library's module is created while it loads, before any root is mounted.
   TurboModuleRegistry.getEnforcing("RNStorageUser");
   const preferences = platform.storage("preferences");
+  expect(preferences.sync).toBeUndefined();
   await expect(preferences.read("a")).rejects.toMatchObject({ code: "C01_ENVIRONMENT" });
   await expect(preferences.keys()).rejects.toMatchObject({ code: "C01_ENVIRONMENT" });
   const unbind = bindStorage(storage);
   try {
+    expect(preferences.sync).toBeUndefined();
     await expect(preferences.read("a")).resolves.toBeNull();
     await preferences.write("a", "1");
     await preferences.write("b", "2");
@@ -161,6 +164,94 @@ it("gives platform.storage reads, writes, removals and key lists over the host's
     expect(sections.get("other")!.get("a")).toBe("elsewhere");
   } finally {
     unbind();
+  }
+});
+
+it("shares sections and separates immediate write refusal from flush failure", async () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNSyncStorage", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNSyncStorage");
+  const preferences = platform.storage("preferences");
+  const sections = new Map<string, Map<string, string>>();
+  const flush = vi.fn(async () => true);
+  const unbind = bindStorage(
+    new RegistryStorage({
+      create(name) {
+        if (!sections.has(name)) sections.set(name, new Map());
+        const values = sections.get(name)!;
+        return {
+          exists: (key) => values.has(key),
+          read: (key) => values.get(key) ?? null,
+          getKeyList: () => [...values.keys()],
+          delete: (key) => values.delete(key),
+          write(key, value) {
+            if (key === "refused") return false;
+            values.set(key, value);
+            return true;
+          },
+        };
+      },
+      flush,
+    }),
+  );
+  try {
+    const sync = preferences.sync!;
+    expect(platform.storage("secure").sync).toBeUndefined();
+    expect(sync.read("name")).toBeNull();
+    const durable = sync.write("name", "first");
+    expect(sync.read("name")).toBe("first");
+    expect(flush).not.toHaveBeenCalled();
+    await durable;
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(await preferences.read("name")).toBe("first");
+    await preferences.write("name", "second");
+    expect(sync.read("name")).toBe("second");
+    expect(sync.keys()).toEqual(["name"]);
+    expect(sections.get("react-native-roku-preferences")?.get("name")).toBe("second");
+    expect(platform.storage("other").sync!.read("name")).toBeNull();
+    await sync.write("name", null);
+    expect(await preferences.keys()).toEqual([]);
+    expect(() => sync.write("refused", "value")).toThrow("C21_STORAGE_WRITE");
+    expect(sync.keys()).toEqual([]);
+    flush.mockResolvedValueOnce(false);
+    const pending = sync.write("name", "pending");
+    expect(sync.read("name")).toBe("pending");
+    await expect(pending).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+  } finally {
+    unbind();
+  }
+});
+
+it("resolves previously captured synchronous methods against the current host", () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNStorageHosts", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNStorageHosts");
+  const section = platform.storage("plain");
+  const mount = (value: string) =>
+    bindStorage({
+      ...memoryStorage().storage,
+      sync: { read: () => value, keys: () => [], write: async () => {} },
+    });
+  const first = mount("first");
+  const read = section.sync!.read;
+  try {
+    expect(read("key")).toBe("first");
+  } finally {
+    first();
+  }
+  expect(section.sync).toBeUndefined();
+  expect(() => read("key")).toThrow("C21_STORAGE_HOST");
+  const noServices = bindNativeEnvironment({ viewport: { width: 1280, height: 720 } });
+  try {
+    expect(section.sync).toBeUndefined();
+  } finally {
+    noServices();
+  }
+  const second = mount("second");
+  try {
+    expect(read("key")).toBe("second");
+  } finally {
+    second();
   }
 });
 

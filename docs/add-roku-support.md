@@ -118,6 +118,13 @@ for an unavailable position and verify that clearing a watch cancels
 pending work. This tests the factory directly. A consumer test must
 also exercise the public import and platform file selection.
 
+If a library reads preferences synchronously, check
+`platform.storage("preferences").sync` when the method runs. Test a host
+without it as well as one with it. A synchronous write takes effect at once
+or throws, and its promise reports whether the device saved the change.
+Test both failures. Use plain storage only for non-secret values. See
+[the storage contract](porting-a-library.md#what-platform-offers).
+
 ## Choose what to ship
 
 - A **binding** supplies a native module or view under the name the library

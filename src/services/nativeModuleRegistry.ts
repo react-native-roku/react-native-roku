@@ -25,6 +25,13 @@ export interface RokuStorageSection {
   read(key: string): Promise<string | null>;
   /** Writes the value; `null` removes the key. */
   write(key: string, value: string | null): Promise<void>;
+  /** Available for plain sections while a synchronous registry is mounted. */
+  readonly sync?: {
+    keys(): string[];
+    read(key: string): string | null;
+    /** Applies immediately or throws. The promise reports persistence. Pass null to remove. */
+    write(key: string, value: string | null): Promise<void>;
+  };
 }
 
 /**
@@ -116,6 +123,43 @@ async function listKeys(storage: DeviceStorage, section: string): Promise<string
   );
 }
 
+function synchronousStorage(section: string) {
+  if (section === "secure") return undefined;
+  try {
+    return nativeDeviceServices().storage.sync;
+  } catch (error) {
+    if (
+      error instanceof RokuHostError &&
+      (error.code === "C01_ENVIRONMENT" || error.code === "C21_DEVICE_SERVICES")
+    )
+      return undefined;
+    throw error;
+  }
+}
+
+function storageSection(section: string): RokuStorageSection {
+  // A module can keep the methods across root changes. Never capture the host.
+  const current = () => {
+    const port = synchronousStorage(section);
+    if (!port)
+      throw new RokuHostError("C21_STORAGE_HOST", "Synchronous storage is unavailable");
+    return port;
+  };
+  const sync: NonNullable<RokuStorageSection["sync"]> = {
+    keys: () => current().keys(section),
+    read: (key) => current().read(section, key),
+    write: (key, value) => current().write(section, key, value),
+  };
+  return {
+    keys: async () => listKeys(nativeDeviceServices().storage, section),
+    read: async (key) => nativeDeviceServices().storage.read(section, key),
+    write: async (key, value) => nativeDeviceServices().storage.write(section, key, value),
+    get sync() {
+      return synchronousStorage(section) ? sync : undefined;
+    },
+  };
+}
+
 let appManifestSource: (() => Record<string, unknown> | null) | undefined;
 let appManifest: Record<string, unknown> | null | undefined;
 const platform: RokuPlatform = {
@@ -146,11 +190,7 @@ const platform: RokuPlatform = {
     registerPackaged: nativeRegisterPackagedFont,
     has: (family) => nativeFontPackaged(family) === true,
   },
-  storage: (section) => ({
-    keys: async () => listKeys(nativeDeviceServices().storage, section),
-    read: async (key) => nativeDeviceServices().storage.read(section, key),
-    write: async (key, value) => nativeDeviceServices().storage.write(section, key, value),
-  }),
+  storage: storageSection,
   viewHandle(root, methods) {
     // A ref that is not mounted gives no view: the view's own methods then do nothing.
     const view = () => (root.current as NativeViewHandle | null | undefined) ?? null;

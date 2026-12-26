@@ -444,6 +444,20 @@ These are the capabilities:
   and `write(key, null)` removes the key. `keys()` rejects with
   `C21_STORAGE_HOST` when the host cannot list keys.
 
+  For a synchronous API, read `section.sync` inside the library method.
+  It is `undefined` before a host mounts, on hosts without synchronous
+  storage and for the reserved `secure` section. When present, `sync.keys()`
+  returns a string array and `sync.read(key)` returns a string or `null`
+  immediately. Both APIs use the same section and keys. Await an asynchronous
+  write before reading its result synchronously.
+
+  `sync.write(key, value)` changes the value immediately or throws if the
+  registry refuses it. Passing `null` removes the key. Handle the returned
+  promise even when the library's public API returns immediately. It resolves
+  when the device confirms persistence and rejects if the flush fails. A
+  value visible now may still be lost on restart. Keep secrets and credentials
+  out of plain storage.
+
 - `viewHandle(root, methods)` makes the ref handle of a native view. See
   [Supplying a native view](#supplying-a-native-view).
 
