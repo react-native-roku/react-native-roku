@@ -294,6 +294,26 @@ describe("text", () => {
 
 describe("fonts", () => {
   const assets = { Inter: "pkg:/fonts/Inter.ttf" };
+  it("normalizes non-scalar font settings before passing text to a provider", async () => {
+    const bad = Object.create(null);
+    const style = Object.freeze({ fontFamily: bad, fontWeight: bad, fontStyle: bad });
+    const metrics = vi.fn((_style: Record<string, unknown>) => text.metrics());
+    const f = await mount(h(Text, { nativeID: "title", style }, "Title"), {
+      text: { ...text, metrics },
+    });
+    try {
+      expect(f.byId("title")?.fields.text).toBe("Title");
+      expect(metrics.mock.calls.map(([value]) => value)).toContainEqual(
+        expect.objectContaining({ fontWeight: "normal", fontStyle: "normal" }),
+      );
+      expect(metrics.mock.calls.every(([value]) => value.fontFamily == null)).toBe(true);
+      expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+      expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
+      expect(warnings.count("C04_FONT_STYLE")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
   it("a family the build did not package draws the default family", () => {
     expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");
     expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");

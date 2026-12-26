@@ -147,6 +147,26 @@ export function usableFontSize(value: unknown): number {
   return 14;
 }
 
+/** Do not coerce style objects to font names or weights. The native label,
+ * packaged face and raster paths all need the same scalar values. */
+export function usableFontFace(style: LayoutStyle): LayoutStyle {
+  const { fontFamily, fontWeight, fontStyle } = style;
+  let result = style;
+  if (fontFamily != null && typeof fontFamily !== "string") {
+    degraded("C04_FONT_ASSET", "Using the default family for a non-string fontFamily.");
+    result = { ...result, fontFamily: undefined };
+  }
+  if (fontWeight != null && typeof fontWeight !== "string" && typeof fontWeight !== "number") {
+    degraded("C04_FONT_WEIGHT", "Using regular weight for an invalid fontWeight.");
+    result = { ...result, fontWeight: "normal" };
+  }
+  if (fontStyle != null && typeof fontStyle !== "string") {
+    degraded("C04_FONT_STYLE", "Using the upright face for an invalid fontStyle.");
+    result = { ...result, fontStyle: "normal" };
+  }
+  return result;
+}
+
 /** Apply before font preparation so layout, bitmap requests and labels agree. */
 export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
   const size = style.fontSize;

@@ -278,6 +278,26 @@ describe("font resource ownership", () => {
 
   describe("variant diagnostics", () => {
     const warnings = developmentWarnings();
+    it("uses the default face without coercing malformed family, style or weight", async () => {
+      const fonts = new FontResources(
+        new RecordingSceneGraph(),
+        { ready: async () => {}, metrics: () => metrics },
+        options,
+      );
+      const bad = Object.create(null);
+      const style = Object.freeze({ fontFamily: bad, fontWeight: bad, fontStyle: bad });
+      try {
+        await fonts.prepare(style);
+        expect(fonts.fontFamily(style)).toBe("Inter");
+        expect(fonts.font(style)).toBe(fonts.font({}));
+        expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+        expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
+        expect(warnings.count("C04_FONT_STYLE")).toBe(1);
+      } finally {
+        fonts.dispose();
+      }
+    });
+
     it("keeps unsupported variants on the plain face without serializing them", () => {
       const fonts = new FontResources(
         new RecordingSceneGraph(),

@@ -41,6 +41,7 @@ import { sceneAffine } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
 import {
   usableEllipsizeMode,
+  usableFontFace,
   usableNumberOfLines,
   usableTextDimensions,
 } from "../layout/textLayout";
@@ -275,6 +276,7 @@ function primitiveStyle(
     (hasBorder(flattened) || flattened.borderRadius != null || hasLogicalCorners(flattened))
       ? normalizeBorders(flattened)
       : flattened;
+  if (style) style = usableFontFace(style);
   if (style && (style.fontSize != null || style.lineHeight != null || style.letterSpacing != null))
     style = usableTextDimensions(style);
   if (style?.textAlign != null) style = labelAlignment(style);

@@ -2,7 +2,12 @@ declare const __RNR_PERF_TRACE__: boolean;
 import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import { usableFontSize, type PaintFont, type TextMetricProvider } from "./textLayout";
+import {
+  usableFontFace,
+  usableFontSize,
+  type PaintFont,
+  type TextMetricProvider,
+} from "./textLayout";
 import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
@@ -140,7 +145,7 @@ export class FontResources implements TextMetricProvider {
 
   protected preparePaintFont(style: LayoutStyle): PaintFont | Promise<PaintFont> {
     this.assertActive();
-    const face = this.loadedFaces.get(String(style.fontFamily ?? ""));
+    const face = typeof style.fontFamily === "string" && this.loadedFaces.get(style.fontFamily);
     if (face) style = { ...style, fontFamily: face };
     const read = (fonts: FontResources) => ({
       font: fonts.font(style),
@@ -370,6 +375,7 @@ export class FontResources implements TextMetricProvider {
     }
   }
   private identity(style: LayoutStyle) {
+    style = usableFontFace(style);
     const requestedFamily = String(style.fontFamily ?? this.options.defaultFamily);
     const baseFamily = fontFaceFamily(
         this.loadedFaces.get(requestedFamily) ?? requestedFamily,
