@@ -52,5 +52,11 @@
     "renderer": "0.88.4-rc.3",
     "note": "Mark the content of a rounded clip that is shown before its mask.",
     "sha256": "ffaed9572749483841ef2319d9c0f8dd4047fc339f89364ee99be914cdfd9821"
+  },
+  {
+    "version": "1.9.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Expose synchronous reads and writes on plain storage sections, and accept a numeric placeholderTextColor.",
+    "sha256": "140564dacbe6380000414d26180bb0e49d833b65b083bc5325088b4b688824ad"
   }
 ]
