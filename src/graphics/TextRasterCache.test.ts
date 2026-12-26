@@ -368,7 +368,7 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
   }
 });
 
-function bitmapQueue() {
+function bitmapQueue(holdWrites?: Promise<void>) {
   const issued: string[] = [];
   const drawnMasks: string[] = [];
   const cache = new TextRasterCache(
@@ -379,6 +379,7 @@ function bitmapQueue() {
       },
       async write(name) {
         issued.push("mask");
+        if (holdWrites) await holdWrites;
         return "tmp:/" + name;
       },
       async mask() {
@@ -450,6 +451,51 @@ it("serves a title after two visible masks and preserves order within each kind"
     expect(issued).toEqual(["mask", "mask", "a", "mask", "mask", "b", "mask", "c", "d", "e"]);
     expect(drawnMasks).toEqual(names);
     for (const lease of leases) lease.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("rechecks shared and removed masks when the busy transport becomes free", async () => {
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue(busy);
+  let removed = false;
+  try {
+    const first = mask("first");
+    const waiting = title("a");
+    const old = mask("old", () => (removed ? "obsolete" : "visible"));
+    const stale = expect(old).rejects.toThrow("C04_RASTER_OBSOLETE");
+    const hidden = mask("shared", () => "covered");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(issued).toEqual(["mask"]);
+
+    removed = true;
+    const shown = mask("shared");
+    const last = mask("last");
+    const second = title("b");
+    finish();
+    await stale;
+    const leases = await Promise.all([first, waiting, hidden, shown, last, second]);
+    expect(leases[2].image).toBe(leases[3].image);
+    expect(issued).toEqual(["mask", "mask", "a", "mask", "b"]);
+    expect(drawnMasks).toEqual(["first", "shared", "last"]);
+    for (const lease of leases) lease.release();
+    expect(cache.diagnostics()).toMatchObject({ entries: 5, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    cache.dispose();
+  }
+});
+
+it("gives a new screen its first mask after the previous queue finished on two masks", async () => {
+  const { cache, issued, title, mask } = bitmapQueue();
+  try {
+    for (const lease of await Promise.all([mask("one"), mask("two")])) lease.release();
+    for (const lease of await Promise.all([title("a"), mask("three")])) lease.release();
+    expect(issued).toEqual(["mask", "mask", "mask", "a"]);
   } finally {
     cache.dispose();
   }
