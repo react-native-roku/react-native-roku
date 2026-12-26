@@ -240,6 +240,9 @@ the native host. React code can extend `react-native-roku/tsconfig`. See
 
 ## Fast focus moves
 
+See the [component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+for remote examples, Roku limits and troubleshooting.
+
 A card's highlight reaches the screen in the first update after a remote key
 without any code from you, when its `Pressable` style function changes only
 `backgroundColor`, `opacity` and a `scale` transform between focused and

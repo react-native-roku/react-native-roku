@@ -1,5 +1,7 @@
 # Build a TV screen
 
+For a single control, start with the [component reference](components/README.md).
+
 The published 0.88.1 and 0.88.2-rc.2 packages include the catalog and counter.
 [Create the app](getting-started.md#create-and-run), set `entry` in
 `roku.config.json` to the file below and save. The 0.88.2 starter also
