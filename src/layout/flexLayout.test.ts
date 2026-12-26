@@ -37,6 +37,17 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
   });
 
+  it("accepts signed, fractional and exponential CSS percentages within the Yoga range", () => {
+    const box = node({ position: "absolute", left: "-.5%", width: "+25%", height: "5e1%" });
+    expect(calculateFlexLayout(node({}, [box]), viewport).get(box)).toEqual({
+      x: -5,
+      y: 0,
+      width: 250,
+      height: 300,
+    });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(0);
+  });
+
   it("stretches absolute insets and lets physical sides override shorthand regardless of property order", () => {
     for (const style of [
       { left: 9, top: 7, inset: 5 },

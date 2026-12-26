@@ -150,6 +150,9 @@ it.each([
   { width: "calc(100% - 20px)", expected: viewport.width },
   { width: -12, expected: 0 },
   { width: "-10%", expected: 0 },
+  { width: Number.MAX_VALUE, expected: viewport.width },
+  { width: "1e80", expected: viewport.width },
+  { width: "1e80%", expected: viewport.width },
 ])("updates a retained width to $width on both paths", ({ width, expected }) => {
   const { engine, create, root, insert, style, verify } = fixture();
   try {
@@ -175,6 +178,7 @@ it.each([
   ["margin", 8, "10px"],
   ["left", 18, "auto"],
   ["flexGrow", 1, "unknown"],
+  ["flexGrow", 1, "1e80"],
   ["aspectRatio", 2, "1/0"],
   ["aspectRatio", 2, 0],
   ["aspectRatio", 2, -1],

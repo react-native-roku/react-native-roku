@@ -97,7 +97,7 @@ export function dimension(
   name: string,
   signed = false,
 ): number | string | undefined {
-  if (typeof value === "number" && Number.isFinite(value)) {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value))) {
     if (signed || value >= 0) return value;
   } else if (typeof value === "string") {
     if (
@@ -105,15 +105,17 @@ export function dimension(
       (name === "width" || name === "height" || name === "flexBasis" || name.startsWith("margin"))
     )
       return value;
-    if (/^-?\d+(?:\.\d+)?%$/.test(value)) {
-      if (signed || !value.startsWith("-")) return value;
-    } else if (points.test(value.trim()) && Number.isFinite(Number(value))) {
-      const number = Number(value);
-      if (signed || number >= 0) {
-        degraded("C03_LAYOUT_VALUE", `${name} is a numeric string. Using points.`, "string-points");
-        return number;
-      }
-    } else return ignoredLength(name);
+    // React Native parses the same CSS number before a percent sign or on its own.
+    const percent = value.endsWith("%");
+    const token = percent ? value.slice(0, -1) : value.trim();
+    if (!points.test(token)) return ignoredLength(name);
+    const number = Number(token);
+    if (!Number.isFinite(Math.fround(number))) return ignoredLength(name);
+    if (signed || number >= 0) {
+      if (percent) return value;
+      degraded("C03_LAYOUT_VALUE", `${name} is a numeric string. Using points.`, "string-points");
+      return number;
+    }
   } else return ignoredLength(name);
   degraded("C03_LAYOUT_VALUE", `Negative ${name} is treated as 0.`, "negative-size");
   return 0;
@@ -129,12 +131,16 @@ function ignoredLength(name: string): undefined {
 }
 
 export function numeric(value: unknown, name: string): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && points.test(value.trim()) && Number.isFinite(Number(value))) {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value))) return value;
+  if (
+    typeof value === "string" &&
+    points.test(value.trim()) &&
+    Number.isFinite(Math.fround(Number(value)))
+  ) {
     degraded("C03_LAYOUT_VALUE", `Reading ${name} as a number.`, "string-number");
     return Number(value);
   }
-  degraded("C03_LAYOUT_VALUE", `Ignoring non-numeric ${name}.`, "unsupported-number");
+  degraded("C03_LAYOUT_VALUE", `Ignoring an invalid ${name}.`, "unsupported-number");
   return NaN;
 }
 
@@ -317,7 +323,7 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
 }
 
 export function gapValue(value: unknown, name: string): number {
-  if (typeof value === "string" && /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)%$/.test(value)) {
+  if (typeof value === "string" && value.endsWith("%") && points.test(value.slice(0, -1))) {
     degraded(
       "C03_GAP",
       "Yoga 2 supports point gutters only. Percentage gaps are treated as 0.",
