@@ -2608,9 +2608,14 @@ physical layout still needs device review. Other view props, including
 
 ## Pressable controls
 
-Pressable registers a remote-control target. It becomes focused only when Roku
-reports focus, then calls `onPressIn`, `onPressOut` and `onPress` for Select, or
-`onLongPress` after `delayLongPress`. Style and children functions receive
+Pressable registers a remote-control target. After observed focus, Select
+down calls `onPressIn`. A tap on the same eligible target calls `onPressOut`
+then `onPress`. A recognized hold calls `onLongPress` once and suppresses
+`onPress`. The default `delayLongPress` is 500 ms. The global `longSelect`
+event follows key repeats on a separate path. See the
+[tap and hold example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Pressable.md#distinguish-a-tap-from-a-hold).
+
+Style and children functions receive
 `{ pressed, focused, hovered }`; `hovered` is always false because there is no
 pointer. Rendering is pure: the latest props reach input callbacks through an
 effect, so StrictMode replay and unfinished concurrent renders cannot run stale

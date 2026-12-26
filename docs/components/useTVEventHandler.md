@@ -36,6 +36,10 @@ additional long event such as `longPlayPause`. That extra event has
 action 0 and `repeat: false`, just like a fresh press. Match the name
 as well as the action and repeat flag.
 
+For a focused card, use [Pressable](Pressable.md#distinguish-a-tap-from-a-hold)
+to give Select a hold threshold. Changing `delayLongPress` on the card
+doesn't change when this hook receives `longSelect`.
+
 The hook subscribes while mounted. If a covered screen stays mounted,
 guard its actions with screen visibility or unmount the controls.
 A `cancel` event can accompany focus requests, loss of foreground

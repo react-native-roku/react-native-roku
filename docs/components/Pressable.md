@@ -58,9 +58,30 @@ export default function ShowCard() {
 
 ## Troubleshooting
 
+### Distinguish a tap from a hold
+
+For this card, keep focus in place and compare two Select gestures.
+
+- Tap and release. Expect `onPressIn`, `onPressOut`, then `onPress`.
+  The saved mark changes.
+- Hold through the long press and release. Expect `onPressIn`,
+  `onLongPress`, then `onPressOut`. The details change and the saved
+  mark stays put.
+
+The [timing tests](../../src/react-native/NativeInput.test.ts) model a
+65 ms tap whose release reaches JavaScript after 550 ms. When the host
+can confirm elapsed time, the timer alone can't turn that tap into a
+hold. A long press can also be recognized on release if the reported
+duration meets the threshold before confirmation arrives.
+
+The `longSelect` event from [useTVEventHandler](useTVEventHandler.md)
+follows the first repeated key event. It doesn't follow your card's
+`delayLongPress`. Keep the action on the card to avoid running it twice.
+
+### Check the release target
+
 If the highlight moves but Select does nothing, check that the same card
 stays mounted, visible and enabled between key down and release. Opening
-a modal or moving focus in `onPressIn` can prevent activation. For a
-single action use `onPress`. Try a tap and a hold separately and watch
-the title after release. Holding should toggle the details without
-changing the saved mark. Both settings last until this card unmounts.
+a modal or moving focus in `onPressIn` can prevent activation. So can
+requesting focus elsewhere in `onPressOut`. Use `onPress` for the action.
+If a handler fails, check the [callback warning](../callback-warnings.md#select-focus-and-editing).
