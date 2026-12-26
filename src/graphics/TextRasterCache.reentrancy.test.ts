@@ -326,6 +326,63 @@ it("returns the full budget after a shared mask write fails and lets callers ret
   }
 });
 
+it.each(["ready", "failed", "disposed"])(
+  "keeps an active reservation between the last owner leaving and a new one arriving (%s)",
+  async (outcome) => {
+    const { cache, pixels, transport } = fixture(400, true);
+    const failure = Error("Write failed");
+    let finish!: () => void;
+    const busy = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(transport.write).mockImplementationOnce(async () => {
+      await busy;
+      if (outcome === "failed") throw failure;
+      return "fixture:/shared.png";
+    });
+    const mask = { ...pixels, kind: "mask" as const };
+    let current = true;
+    const card = () =>
+      cache.acquirePixels({ ...mask, priority: () => (current ? "visible" : "obsolete") });
+    try {
+      const first = card();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(transport.write).toHaveBeenCalledOnce();
+      current = false;
+      const retired = Promise.allSettled([first, card()]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 1, leased: 0 });
+      for (const result of await retired)
+        expect(result).toMatchObject({
+          status: "rejected",
+          reason: { code: "C04_RASTER_OBSOLETE" },
+        });
+      await expect(cache.acquirePixels({ ...pixels, key: "other" })).rejects.toThrow(
+        "C04_RASTER_BUDGET",
+      );
+      current = true;
+      const replacement = card();
+      if (outcome === "disposed") cache.dispose();
+      finish();
+      if (outcome === "ready") {
+        const lease = await replacement;
+        expect(lease.image.uri).toBe("fixture:/shared.png");
+        lease.release();
+        expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+      } else {
+        if (outcome === "failed") await expect(replacement).rejects.toBe(failure);
+        else await expect(replacement).rejects.toThrow("C04_RASTER_DISPOSED");
+        expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+      }
+      expect(transport.write).toHaveBeenCalledOnce();
+      expect(transport.delete).not.toHaveBeenCalled();
+    } finally {
+      finish();
+      cache.dispose();
+    }
+  },
+);
+
 it.each([400, 800])(
   "reserves one shared entry before a reentrant same-key draw (budget=%s)",
   async (maximum) => {
