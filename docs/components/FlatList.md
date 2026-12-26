@@ -52,10 +52,15 @@ export default function Episodes() {
   indices. `getItemLayout` receives the original data and a **row** index.
   See [the three-column example](../../examples/focus-scroll) for offsets
   and a remote sequence that scrolls the grid.
-- Supply `getItemLayout` for a nonzero `initialScrollIndex`. Without it
-  the list starts at the beginning. `scrollToIndex` can call
-  `onScrollToIndexFailed` for a target beyond measured rows. An
-  out-of-range index throws `C05_LIST_INDEX`.
+- `initialScrollIndex` applies once per mount. A negative, fractional or
+  unsafe index throws `C05_LIST_INDEX`. A positive safe integer beyond
+  the rows of a nonempty list, or one supplied without `getItemLayout`,
+  starts at the top with `C05_LIST_INITIAL_LAYOUT` in development.
+- `scrollToIndex` throws `C05_LIST_INDEX` for an out-of-range or
+  fractional row. For an existing row beyond measured geometry it
+  calls `onScrollToIndexFailed` if supplied. Measure more rows before
+  retrying. `scrollToItem` searches for the item itself. For objects,
+  pass the instance from the data array. A missing item does nothing.
 - Native groups in the retained window stay mounted even with
   `removeClippedSubviews`. Keep selection above the list so it survives
   row removal. For a complete grid see [Catalog](../../examples/hello-roku/src/Catalog.tsx).
@@ -64,6 +69,26 @@ export default function Episodes() {
   requires a new list `key` (`C05_LIST_VIEWABILITY_CHANGE`).
 
 ## Troubleshooting
+
+### Return to a card after opening details
+
+Try the four-column [starter catalog](../../examples/hello-roku/src/Catalog.tsx).
+From card 1 press Right twice, then Down seven times. The second card
+is disabled. Expect `32 of 72`, item index 31 and row index 7.
+
+The row starts at `7 × 200 = 1400`. To reveal the entire row at the
+bottom of the 680-unit viewport, the grid requests `1400 + 200 - 680 = 920`.
+Opening the route saves the card and the current offset in the parent.
+On return, `initialScrollIndex` brings the right row into the render
+window. The explicit `scrollToOffset` in `onLayout` restores the saved
+position and supersedes a pending initial scroll.
+
+Check that Back restores the same card at the same screen position.
+If the old card steals focus as it reappears later, clear its
+`hasTVPreferredFocus` request after its first `onFocus`. The starter
+does this with `restoreFocus`.
+
+### Diagnose grid errors
 
 Check when the error happens. At mount, `C05_LIST_COLUMNS` means an
 invalid count such as zero. `C05_LIST_AXIS` means a horizontal list was

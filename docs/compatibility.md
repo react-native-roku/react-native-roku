@@ -1607,8 +1607,9 @@ anchor a row below the viewport or below that minimum index.
 
 `numColumns` groups equal-height items into vertical rows, with
 `columnWrapperStyle` composed after the default row direction. Incomplete final
-rows retain only their actual items; this is not masonry. The mapping follows
-the pinned React Native 0.86.2-0 `FlatList.js`: `renderItem` and `keyExtractor`
+rows retain only their actual items. The
+[FlatList guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md)
+walks through a four-column restore. `renderItem` and `keyExtractor`
 receive original item indices, while `getItemLayout` receives the original data
 and a **row index**. `initialScrollIndex`, `scrollToIndex`, failed-index reports,
 initial/batch limits and separators likewise address rows. Declared offsets must
