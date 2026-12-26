@@ -178,10 +178,15 @@ and fields they use.
 
 ## Binding imports
 
-[Binding API 1.8.0](../build/bindingAPI.json) lists names, type signatures
+The [binding API report](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
-compares the generated declarations and the [release notes](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.2/compatibility/binding-releases.json).
+checks the generated declarations against the report and
+[release notes](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/binding-releases.json)
+in the same checkout. Match the report’s `version` to the corresponding
+entry in the notes. For example, API 1.6.0 lists renderer 0.88.4-rc.2,
+while 1.7.0 and 1.8.0 list 0.88.4-rc.3. When targeting a published
+renderer, use its packaged report to check each name and field.
 When changing the contract, review the diff, then run
 `pnpm bindings:record VERSION "NOTE"` with a new API version.
 

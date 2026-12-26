@@ -65,6 +65,13 @@ npm run roku:dev
 
 Run `npm run roku:build` after stopping the preview. For a worked routing
 example, see [the file-based router](../examples/router-stack).
+The [focus scroll](../examples/focus-scroll), [native stack](../examples/native-stack)
+and router examples use Expo 57, React 19.2 and react-native-tvos 0.86.
+The two stack templates also name the 0.88 renderer and companion candidates.
+Use them to study the screens. For a new 0.88 app, start from the
+[matching starter](getting-started.md#create-and-run) and review
+[library versions](library-support.md) before copying dependencies.
+
 Start with a single path such as list → detail → Back. Check the focused
 item, scroll position and modal behavior on a Roku. Audit scans source files,
 including examples you kept in the project. Partial support means you need to
