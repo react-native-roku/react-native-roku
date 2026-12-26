@@ -1,5 +1,8 @@
+import { DirectFonts } from "../direct/fonts";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
+import type { ParagraphLayoutCache } from "../layout/paragraphCache";
+import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 import Yoga, { yogaMemory, type YogaNode } from "../layout/yoga";
 import type { SceneFieldListener, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
@@ -7,6 +10,38 @@ import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const textPrefix = "fixture:/draw/";
+
+// A stable bitmap count says nothing about cached line breaks. Observe each
+// font cache once without retaining the metrics or the measured strings.
+export function watchParagraphs() {
+  const metrics = DirectFonts.prototype.metrics;
+  const seen = new WeakSet<ParagraphLayoutCache>();
+  const refs = new Set<WeakRef<ParagraphLayoutCache>>();
+  DirectFonts.prototype.metrics = function (this: DirectFonts, style) {
+    const result: PreparedTextMetrics = metrics.call(this, style);
+    const cache = result.paragraphs;
+    if (cache && !seen.has(cache)) {
+      if (typeof WeakRef === "undefined") throw Error("Counting paragraph caches needs WeakRef");
+      seen.add(cache);
+      refs.add(new WeakRef(cache));
+    }
+    return result;
+  };
+  return {
+    counts() {
+      let paragraphLayouts = 0;
+      for (const ref of refs) {
+        const cache = ref.deref();
+        if (cache) paragraphLayouts += cache.size;
+        else refs.delete(ref);
+      }
+      return { paragraphCaches: refs.size, paragraphLayouts };
+    },
+    restore() {
+      DirectFonts.prototype.metrics = metrics;
+    },
+  };
+}
 
 // Layout-only views have no recording handle. Count their allocations even
 // when the JS wrapper can collect without a matching Yoga destroy.

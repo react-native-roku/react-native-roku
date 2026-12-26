@@ -20,6 +20,7 @@ import {
   LapSceneGraph,
   lapRasters,
   rasterizedTitles,
+  watchParagraphs,
   watchYogaNodes,
 } from "./tvReferenceLaps.fixture";
 
@@ -178,6 +179,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       vi.useFakeTimers();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const yoga = watchYogaNodes();
+      const paragraphs = watchParagraphs();
       let fixture: ReturnType<typeof mount> | undefined;
       try {
         fixture = mount();
@@ -271,6 +273,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             focusedID,
             counts: {
               ...elements.ownership,
+              ...paragraphs.counts(),
               nodes: scene.nodes.size,
               yogaNodes: yoga.live,
               reachableRemovedRecords: scene.reachableRemovedRecords(),
@@ -327,6 +330,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(early.focusedID).toBe(card(0));
         expect(late.focusedID).toBe(card(0));
         expect(early.taggedRemovalsSoFar).toBeGreaterThan(0);
+        expect(early.counts.paragraphCaches).toBeGreaterThan(0);
         // Each shelf heading plus the hero title and synopsis use letter spacing.
         // Both checkpoints could otherwise be comparing the plain text fallback.
         expect(early.counts.rasterizedTitles).toBe(homeRows.length + 2);
@@ -336,6 +340,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         try {
           await fixture?.app.dispose();
         } finally {
+          paragraphs.restore();
           yoga.restore();
           elements.restore();
           log.mockRestore();
