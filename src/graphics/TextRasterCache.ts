@@ -15,7 +15,12 @@ import { inlineRasterSpecs, overlayRgba } from "./inlineRaster";
 import { textRasterSpec } from "./textRasterGeometry";
 import { paintTextMask } from "./rasterPixels";
 import { rgbaPng, whiteAlphaMaskPng } from "./png";
-import { textureScale, warnTextureReduction, type TextureBounds } from "./textureBounds";
+import {
+  maximumRasterEdge,
+  textureScale,
+  warnTextureReduction,
+  type TextureBounds,
+} from "./textureBounds";
 export interface TextRasterTransport {
   /** Alpha coverage or straight RGBA pixels with the authored opacity still unapplied. */
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
@@ -49,6 +54,15 @@ interface QueuedRaster {
   readonly run: () => Promise<void>;
   readonly reject: (error: unknown) => void;
 }
+function validRasterEdge(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= maximumRasterEdge;
+}
+function textBytes({ width, height }: TextRasterSpec) {
+  // Match newTextBitmap before a rejected draw can displace a cached image.
+  if (!validRasterEdge(width) || !validRasterEdge(height))
+    throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid text bitmap dimensions");
+  return width * height * 4;
+}
 /** Bounded whole-text rasters. Visible/committing text retains its own lease. */
 export class TextRasterCache implements TextRasterProvider {
   private readonly entries = new Map<string, Entry>();
@@ -80,19 +94,14 @@ export class TextRasterCache implements TextRasterProvider {
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
     const spec = textRasterSpec(request, true, this.bounds),
       key = JSON.stringify(spec);
-    return this.acquireImage(
-      key,
-      spec.width * spec.height * 4,
-      (name) => this.render(spec, name),
-      request,
-    );
+    return this.acquireImage(key, textBytes(spec), (name) => this.render(spec, name), request);
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
     const specs = inlineRasterSpecs(request, true, this.bounds),
       spec = specs[0];
     return this.acquireImage(
       `inline:${JSON.stringify(specs)}`,
-      spec.width * spec.height * 4,
+      textBytes(spec),
       async (name) => {
         // Mixed text never has a shadow (inlineRasterSpecs refuses one).
         if (this.transport.draw) return this.drawn(spec, await this.transport.draw(specs, name));
@@ -139,12 +148,8 @@ export class TextRasterCache implements TextRasterProvider {
   }): Promise<TextRasterLease> {
     const { key, width, height, pixels, roundedMaskScanlines, kind } = request;
     if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width < 1 ||
-      height < 1 ||
-      width > 2048 ||
-      height > 2048 ||
+      !validRasterEdge(width) ||
+      !validRasterEdge(height) ||
       (typeof pixels !== "function" && pixels.length !== width * height * 4)
     )
       throw new RokuHostError("C09_RASTER_SIZE", "Invalid vector bitmap dimensions or byte count");
@@ -375,8 +380,7 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private trim(additional: number): string[] {
-    // A non-finite measured width can survive frame calculation. Even a
-    // failed draw would leave the byte counter at NaN and disable eviction.
+    // Adding and then subtracting NaN would permanently disable eviction.
     if (!Number.isSafeInteger(additional) || additional <= 0)
       throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid raster allocation size");
     if (!Number.isFinite(this.maximumBytes))

@@ -45,7 +45,7 @@ it("shares equivalent rasters, protects live leases, evicts released files, and 
   await expect(provider.acquire(request())).rejects.toThrow("retired");
 });
 
-it("keeps the byte budget intact when a measured width is not finite", async () => {
+it("keeps the cached image and byte budget when text bitmap dimensions are invalid", async () => {
   const base = request();
   const spec = textRasterSpec(base, true);
   const bytes = spec.width * spec.height * 4;
@@ -62,6 +62,19 @@ it("keeps the byte budget intact when a measured width is not finite", async () 
   await expect(
     cache.acquire({ ...base, layout: { ...base.layout, width: NaN } }),
   ).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+  // Each pair of invalid edges still produces a positive integer byte count.
+  const runs = [{ text: "a", style: base.style, metrics: base.metrics }];
+  for (const display of [
+    { width: 10.5, height: 100, scale: 1 },
+    { width: 100, height: 10.5, scale: 1 },
+    { width: 100, height: 100, scale: -1 },
+  ]) {
+    const invalid = { ...base, display };
+    await expect(cache.acquire(invalid)).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+    await expect(cache.acquireInline({ ...invalid, runs })).rejects.toMatchObject({
+      code: "C04_RASTER_GEOMETRY",
+    });
+  }
   expect(cache.diagnostics()).toEqual({ entries: 1, bytes, pending: 0, leased: 0 });
   expect(transport.delete).not.toHaveBeenCalled();
   const same = await cache.acquire(base);
