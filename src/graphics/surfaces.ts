@@ -19,7 +19,7 @@ const cornerFields = [
 ] as const;
 
 function radius(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === "number" && Number.isFinite(Math.fround(value)) && value >= 0) return value;
   // React Native resolves percentages separately along each axis. The Roku
   // effect and the bitmap clip share a single circular radius per corner.
   if (typeof value === "string" && value.endsWith("%")) {
@@ -40,7 +40,7 @@ function radius(value: unknown): number {
 }
 
 export function borderWidth(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === "number" && Number.isFinite(Math.fround(value)) && value >= 0) return value;
   degraded("C03_BORDER", "Invalid border widths are treated as 0. Use nonnegative point values.");
   return 0;
 }
@@ -109,7 +109,10 @@ export function normalizeBorders(style: LayoutStyle): LayoutStyle {
   for (const key in style) {
     if (!key.startsWith("border")) continue;
     const value = style[key];
-    if (value == null || (typeof value === "number" && value >= 0 && Number.isFinite(value)))
+    if (
+      value == null ||
+      (typeof value === "number" && value >= 0 && Number.isFinite(Math.fround(value)))
+    )
       continue;
     if (key.endsWith("Width")) (normalized ??= { ...style })[key] = borderWidth(value);
     else if (key.endsWith("Radius")) (normalized ??= { ...style })[key] = radius(value);
