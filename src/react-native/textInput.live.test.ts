@@ -74,6 +74,46 @@ function fixture(replay?: string) {
   return { scene, ref, root, editors };
 }
 
+it("explains only the effective submit and key label requests when editing", async () => {
+  const f = fixture();
+  const events: string[] = [];
+  const edit = async (props: Record<string, unknown>) => {
+    f.root.render(
+      createElement(TextInput, {
+        ...props,
+        ref: f.ref,
+        onSubmitEditing: () => events.push("submit"),
+        onBlur: () => events.push("blur"),
+      }),
+    );
+    await f.root.whenCommitted();
+    f.ref.current!.focus();
+    f.editors.at(-1)!.finish("value");
+    await Promise.resolve();
+    await f.root.whenCommitted();
+    expect(events.splice(0)).toEqual(["submit", "blur"]);
+  };
+  try {
+    await edit({
+      submitBehavior: "newline",
+      blurOnSubmit: false,
+      enterKeyHint: "enter",
+      returnKeyType: "next",
+    });
+    await edit({ multiline: true, submitBehavior: "blurAndSubmit", returnKeyType: "default" });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+    await edit({ multiline: true, submitBehavior: "newline", enterKeyHint: "search" });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(2);
+    await edit({ submitBehavior: "submit", returnKeyType: "go" });
+    await edit({ blurOnSubmit: false, returnKeyType: "go" });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(4);
+    for (const name of ["submitBehavior", "enterKeyHint", "blurOnSubmit", "returnKeyType"])
+      expect(warnings.all()).toContainEqual(expect.stringContaining("TextInput ignores " + name));
+  } finally {
+    f.root.unmount();
+  }
+});
+
 it.each([3, 4096])("keeps whole characters at the %i-unit keyboard limit", async (limit) => {
   const f = fixture();
   const prefix = "a".repeat(limit - 2);

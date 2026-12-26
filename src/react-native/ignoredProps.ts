@@ -18,6 +18,8 @@ function hasContent(value: unknown): boolean {
 const offset = (value: unknown) =>
   !!value && typeof value === "object" && Object.values(value).some((part) => !!part);
 const shadow = "Use a border or a contrasting background to separate surfaces.";
+const submit = "OK submits and closes the dialog. Handle the result in onSubmitEditing.";
+const keyLabel = "The keyboard owns its key labels. Put the action in the field's label.";
 function visibleColor(value: unknown) {
   if (value == null) return true;
   if (typeof value === "string" && /^0x[\da-f]{8}$/i.test(value)) return !value.endsWith("00");
@@ -80,6 +82,10 @@ const ignored: Record<Component, readonly Rule[]> = {
     ["onTextLayout", "Use onLayout for the text box. Line metrics are unavailable.", callback],
   ],
   TextInput: [
+    ["submitBehavior", submit, (value) => value === "submit" || value === "newline"],
+    ["blurOnSubmit", submit, (value) => value === false],
+    ["enterKeyHint", keyLabel, (value) => !!value && value !== "enter"],
+    ["returnKeyType", keyLabel, (value) => !!value && value !== "default"],
     [
       "selection",
       "Use onSelectionChange to observe the keyboard position. Roku controls the caret.",

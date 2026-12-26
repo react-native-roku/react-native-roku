@@ -119,9 +119,17 @@ function keyboardDraft(text: string, limit: number): string {
 }
 
 function warnKeyboardProps(input: NativeTextInputProps, opening: boolean) {
+  const props = input as NativeTextInputProps & Record<string, unknown>;
+  // React Native gives the newer controls precedence and treats a single-line
+  // newline request as the normal submit-and-close behavior.
   warnIgnoredProps("TextInput", {
-    selection: "selection" in input ? input.selection : undefined,
-    selectTextOnFocus: opening && "selectTextOnFocus" in input && input.selectTextOnFocus,
+    submitBehavior:
+      props.multiline || props.submitBehavior !== "newline" ? props.submitBehavior : null,
+    blurOnSubmit: props.submitBehavior == null ? props.blurOnSubmit : null,
+    enterKeyHint: props.enterKeyHint,
+    returnKeyType: props.enterKeyHint ? null : props.returnKeyType,
+    selection: props.selection,
+    selectTextOnFocus: opening && props.selectTextOnFocus,
   });
 }
 
