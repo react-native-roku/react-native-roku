@@ -449,17 +449,24 @@ TV behavior that Roku does not have.
 - `KeyboardAvoidingView` is a plain `View`. Its keyboard props are accepted and
   ignored because the Roku keyboard is a separate dialog.
 - `LogBox` (`ignoreLogs`, `ignoreAllLogs`, `install`, `uninstall`),
-  `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
-  reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
+  `TVEventControl` and `TVMenuControl` are no-ops. `Vibration.vibrate`
+  reports `C32_PLATFORM_API` in development. Pair actions with visible feedback.
+- `I18nManager.getConstants()` returns `isRTL: false` and
+  `doLeftAndRightSwapInRTL: true` without a `localeIdentifier`.
+  `allowRTL`, `forceRTL` and `swapLeftAndRightInRTL` do nothing.
+  Both layout engines pass left-to-right direction to Yoga. Test translated
+  labels, truncation and the path through remote controls separately.
 - `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md).
   An app override takes priority over the host scheme. With neither,
   the hook returns the configured `colorDefaults` value or `null`.
   `Appearance.setColorScheme("auto")` clears the override.
-- `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
+- [Platform](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Platform.md)
+  adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
   `isTesting`, `reactNativeVersion` (0.88.1) and `osVersion` when known.
-  `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
+  `Platform.OS` stays `"roku"` even when `select` falls back to an Android
+  or iOS value. See [platform selection](#how-roku-resolves-platform-code).
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
   Android, and `undefined` for an unparseable string. Roku has no platform colors.
   `PlatformColor` uses a valid trailing `{ fallback: "color" }` option and
@@ -945,16 +952,18 @@ The preview no longer includes this adapter. Check the
 [native and shared paths](library-support.md#does-not-load-yet)
 before relying on a device locale.
 
-The previous renderer supplied `react-native-localize`. `getLocales()`
-returns the device's one locale from Roku's `currentLocale` (`en_US` becomes
-`languageTag: "en-US"`; Arabic, Hebrew, Persian and Urdu are right to left),
-`getCountry()` the device's country and `getTimeZone()` the time zone the
-device reported. `findBestLanguageTag` matches a full tag first, then the
+The [0.88.3 locale adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/localize.ts)
+used the device’s `currentLocale`. For example, `getLocales()` returned
+one entry with `languageTag: "en-US"` for `en_US`. The adapter marked
+Arabic, Hebrew, Persian and Urdu as right to left. That flag described
+the language. It did not switch the layout direction.
+`getCountry()` returned the country and `getTimeZone()` the device’s
+time zone, falling back to `Etc/UTC`. `findBestLanguageTag` matched a full tag first, then the
 language alone. `getCurrencies`, `getNumberFormatSettings`, `uses24HourClock`,
-`usesMetricSystem` and `getTemperatureUnit` come from a small country and
-language table; a country it does not list has no currency. `getCalendar` is
-`gregorian`, and `openAppLanguageSettings` resolves
-and opens nothing.
+`usesMetricSystem` and `getTemperatureUnit` used a small country and
+language table. An unlisted country had no currency entry. `getCalendar`
+returned `gregorian` and `openAppLanguageSettings` resolved without
+opening a settings screen.
 
 ## Public build settings
 
