@@ -358,11 +358,13 @@ export class FontResources implements TextMetricProvider {
   /** A fontVariant Roku has no face for (anything but tabular-nums) draws the plain face. */
   private variantFamily(baseFamily: string, variant: unknown): string {
     try {
-      return fontVariantFamily(baseFamily, variant);
+      // React Native's processFontVariant also accepts space-separated names.
+      const names = typeof variant === "string" ? variant.split(" ").filter(Boolean) : variant;
+      return fontVariantFamily(baseFamily, names);
     } catch {
       degraded(
         "C04_FONT_VARIANT",
-        `fontVariant ${JSON.stringify(variant)} is not supported on Roku, which has only a tabular-nums face; the plain face "${baseFamily}" is used.`,
+        `Only tabular-nums is supported. Using "${baseFamily}" for this fontVariant.`,
       );
       return baseFamily;
     }
@@ -383,7 +385,7 @@ export class FontResources implements TextMetricProvider {
     if (variant !== baseFamily && !this.options.assets[variant])
       degraded(
         "C04_FONT_VARIANT_ASSET",
-        `fontVariant ${JSON.stringify(style.fontVariant)} needs "${variant}", which roku.config.json does not package; the plain face "${baseFamily}" is used.`,
+        `The tabular face "${variant}" is missing. Using the plain face "${baseFamily}".`,
       );
     const family = this.options.assets[variant] ? variant : baseFamily;
     if (!this.options.assets[family])

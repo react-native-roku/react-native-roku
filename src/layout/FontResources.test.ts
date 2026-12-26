@@ -255,6 +255,14 @@ describe("font resource ownership", () => {
       expect(fonts.font(style)).not.toBe(fonts.font({ fontSize: 24 }));
       expect(fonts.fontAsset(style)).toBe("pkg:/fonts/Inter-tabular.ttf");
       expect(fonts.fontFamily(style)).toBe("Inter::tabular-nums");
+      for (const fontVariant of ["tabular-nums", "  tabular-nums   tabular-nums "]) {
+        const asText = { ...style, fontVariant };
+        expect(fonts.prepare(asText)).toBeUndefined();
+        expect(fonts.font(asText)).toBe(fonts.font(style));
+        expect(fonts.fontAsset(asText)).toBe(fonts.fontAsset(style));
+      }
+      expect(fonts.fontFamily({ fontVariant: "   " })).toBe("Inter");
+      expect(fonts.fontFamily({ fontVariant: "tabular-nums small-caps" })).toBe("Inter");
       // Rasterization carries the resolved family key after metrics preparation.
       expect(fonts.font({ fontFamily: fonts.fontFamily(style), fontSize: 24 })).toBe(
         fonts.font(style),
@@ -266,6 +274,29 @@ describe("font resource ownership", () => {
       fonts.dispose();
     }
     expect(scene.nodes.size).toBe(1);
+  });
+
+  describe("variant diagnostics", () => {
+    const warnings = developmentWarnings();
+    it("keeps unsupported variants on the plain face without serializing them", () => {
+      const fonts = new FontResources(
+        new RecordingSceneGraph(),
+        { ready: async () => undefined, metrics: () => metrics },
+        options,
+      );
+      const cyclic: unknown[] = [];
+      cyclic.push(cyclic);
+      try {
+        for (const fontVariant of [cyclic, ["small-caps"], { toJSON: () => "private" }])
+          expect(fonts.fontFamily({ fontVariant })).toBe("Inter");
+        expect(warnings.count("C04_FONT_VARIANT")).toBe(1);
+        expect(fonts.fontFamily({ fontVariant: "tabular-nums" })).toBe("Inter");
+        expect(warnings.count("C04_FONT_VARIANT_ASSET")).toBe(1);
+        expect(warnings.all().join(" ")).not.toContain("private");
+      } finally {
+        fonts.dispose();
+      }
+    });
   });
 
   it("draws the plain face for font variants it has no file for", () => {
