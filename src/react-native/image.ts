@@ -18,7 +18,7 @@ import {
 } from "../renderer/sceneElements";
 import { background, useElement, View, type NativeElementProps } from "./primitives";
 import { currentImageProbe } from "./imageProbe";
-import { rokuColor, type NativeStyle } from "./styleSheet";
+import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { hasRoundedCorners, insetBorder } from "../graphics/surfaces";
 import { nativeImage } from "./nativeLayout";
@@ -331,16 +331,30 @@ function createImageLoadSession(
   return session;
 }
 
+function sizedSource(source: ImageSourcePropType | undefined): ImageSource | undefined {
+  if (!source || typeof source !== "object") return;
+  if ("uri" in source) return source;
+  if (Array.isArray(source) && source.length === 1) return source[0];
+}
+
 declare const __DEV__: boolean;
 const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => {
   const { width, height, alt } = props;
-  const style = useMemo<NativeStyle>(
-    () =>
-      width == null && height == null
-        ? props.style
-        : [{ ...(width != null && { width }), ...(height != null && { height }) }, props.style],
-    [width, height, props.style],
-  );
+  const descriptor = sizedSource(props.src ?? props.source);
+  const sourceWidth = descriptor?.width;
+  const sourceHeight = descriptor?.height;
+  const style = useMemo<NativeStyle>(() => {
+    if (width == null && height == null && sourceWidth == null && sourceHeight == null)
+      return props.style;
+    const authored = flattenStyle(props.style);
+    // A pair of absolute insets already sizes that axis, as in ImageBackground.
+    const absolute = authored?.position === "absolute";
+    const fillX = absolute && authored.left != null && authored.right != null;
+    const fillY = absolute && authored.top != null && authored.bottom != null;
+    const w = fillX ? width : (sourceWidth ?? width);
+    const h = fillY ? height : (sourceHeight ?? height);
+    return { ...(w != null && { width: w }), ...(h != null && { height: h }), ...authored };
+  }, [width, height, sourceWidth, sourceHeight, props.style]);
   const element = useElement(
       { ...props, style, accessibilityLabel: props.accessibilityLabel ?? alt },
       ref,

@@ -453,6 +453,35 @@ describe("Image props", () => {
     expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
   });
 
+  it("takes default dimensions from one source before applying the style", async () => {
+    const f = mounted();
+    const source = { uri: "pkg:/icon.png", width: 32, height: 24, scale: 2 };
+    f.render({ source, style: undefined });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 32, height: 24 });
+    f.render({ source: [source], style: [{ width: 50 }, { width: 64 }] });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 64, height: 24 });
+    f.render({ source, style: undefined, width: 90, height: 45 });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 32, height: 24 });
+    f.render({ source, src: "pkg:/next.png", style: undefined, width: 90, height: 45 });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ uri: "pkg:/next.png", width: 90, height: 45 });
+  });
+
+  it("lets an ImageBackground fill its frame even when the asset is smaller", async () => {
+    const f = mounted();
+    f.root.render(
+      createElement(ImageBackground, {
+        source: { uri: "pkg:/tile.png", width: 32, height: 24 },
+        style: { width: 220, height: 130 },
+      }),
+    );
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 220, height: 130 });
+  });
+
   it("reads src, width and height, and picks the list entry nearest the view size", () => {
     const f = mounted();
     f.render({ src: "https://example.invalid/s.png", style: undefined, width: 40, height: 30 });
