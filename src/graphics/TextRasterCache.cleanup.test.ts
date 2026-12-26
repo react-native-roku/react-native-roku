@@ -263,13 +263,17 @@ for (const kind of ["mask", "text"]) {
   );
 }
 
-function nestedMaskPair() {
+function nestedMaskPair(refuseField?: string) {
   const viewport = { width: 120, height: 100 };
   const port = new RecordingSceneGraph();
   const activations: { batch: number; uri: string }[] = [];
   const write = port.set.bind(port);
   vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
     write(ref, key, value);
+    if (key === refuseField) {
+      refuseField = undefined;
+      throw Error("Mask field failed after mutation");
+    }
     if (key === "maskUri" && typeof value === "string" && value)
       activations.push({ batch: port.hostCommits, uri: value });
   });
@@ -335,6 +339,35 @@ function nestedMaskPair() {
     },
   };
 }
+
+it.each(["maskSize", "maskOffset", "maskUri"])(
+  "clears partial mask state when %s fails after mutation",
+  async (field) => {
+    const f = nestedMaskPair(field);
+    try {
+      f.render(false);
+      const outer = f.port.root.children[0].children[0];
+      const inner = outer.children[0].children[0];
+      f.reply.get(40)!();
+      f.reply.get(80)!();
+      await Promise.resolve();
+      expect(inner.fields[field]).toBeTruthy();
+      expect(f.failure).toHaveBeenCalledExactlyOnceWith(40);
+      expect(f.release).toHaveBeenCalledExactlyOnceWith(40);
+      f.disable(40);
+      f.render(false);
+      expect(inner.fields.maskSize).toBeNull();
+      expect(inner.fields.maskOffset).toBe(field === "maskSize" ? undefined : null);
+      expect(inner.fields.maskUri).toBe(field === "maskUri" ? null : undefined);
+      expect(outer.fields.maskUri).toBe("fixture:/80.png");
+      expect(f.requests).toBe(2);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.release).toHaveBeenCalledTimes(2);
+    expect(f.release).toHaveBeenCalledWith(80);
+  },
+);
 
 it.each([40, 80])(
   "waits for a resized child before publishing the held pair (%s px ready first)",

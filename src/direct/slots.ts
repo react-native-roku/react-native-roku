@@ -377,12 +377,25 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
   const { image } = lease;
   const { port } = node.scene;
   const ref = node.ref!;
+  let field: string | undefined;
   try {
     node.props.layout?.onMaskBitmap?.(image.width, image.height);
-    if (maskSize !== undefined) port.set(ref, "maskSize", maskSize);
-    if (maskOffset !== undefined) port.set(ref, "maskOffset", maskOffset);
-    port.set(ref, "maskUri", image.uri);
+    if (maskSize !== undefined) {
+      field = "maskSize";
+      port.set(ref, field, maskSize);
+      node.applied.maskSize = maskSize;
+    }
+    if (maskOffset !== undefined) {
+      field = "maskOffset";
+      port.set(ref, field, maskOffset);
+      node.applied.maskOffset = maskOffset;
+    }
+    field = "maskUri";
+    port.set(ref, field, image.uri);
   } catch (error) {
+    // A write can mutate the native mask before it throws. The fallback
+    // must clear even fields absent from the last successful snapshot.
+    if (field !== undefined) (node.uncertainFields ??= new Set()).add(field);
     slot.lease = undefined;
     slot.failed = true;
     node.scene.releaseLease(lease);
@@ -391,8 +404,6 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
     return;
   }
   node.maskActivated = true;
-  if (maskSize !== undefined) node.applied.maskSize = maskSize;
-  if (maskOffset !== undefined) node.applied.maskOffset = maskOffset;
   slot.field = node.applied.maskUri = image.uri;
 }
 
