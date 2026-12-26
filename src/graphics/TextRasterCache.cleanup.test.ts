@@ -196,14 +196,47 @@ it("collects the first mask while its shared image is still waiting for idle tim
   }
 });
 
-function addSharedMask(scene: DirectScene) {
-  const style = { width: 40, height: 40 };
+function addSharedMask(scene: DirectScene, size = 40) {
+  const style = { width: size, height: size };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
   const mask = scene.create("maskGroup", { layout });
   scene.insert(scene.root, mask);
   scene.flush();
   return new WeakRef(mask);
 }
+
+it("collects active and queued mask views without waiting for another owner", async () => {
+  const { cache, scene, write, dispose } = maskScene();
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  write.mockImplementationOnce(async () => {
+    await busy;
+    return "fixture:/active.png";
+  });
+  try {
+    const active = addSharedMask(scene);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(write).toHaveBeenCalledOnce();
+    const queued = addSharedMask(scene, 32);
+    expect(cache.diagnostics()).toMatchObject({ entries: 2, pending: 2, leased: 2 });
+    scene.remove(scene.root, scene.root.children[1]);
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    await expectCollected(active);
+    await expectCollected(queued);
+    // Only the already issued draw can still use the transport.
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 0 });
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(write).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    dispose();
+  }
+});
 
 it("collects the original mask before its active write finishes for a replacement", async () => {
   const { cache, scene, write, dispose } = maskScene();

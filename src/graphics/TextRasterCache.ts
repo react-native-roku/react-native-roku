@@ -1,4 +1,5 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import { pendingBitmapSlot } from "../direct/slots";
 import { warnOnce } from "../host/degrade";
 import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -297,13 +298,17 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
-      RNR_DIRECT: if (entry.owners) this.queue!.joined(entry);
+      RNR_DIRECT: if (entry.owners) this.queue!.recheck(entry);
     }
     let pending = entry.pending;
+    let slot: { recheck?: () => void } | undefined;
     RNR_DIRECT: if (entry.owners) {
       const { owners } = entry;
-      if (priority) pending = waitForImage(owners, priority);
-      else entry.owners = undefined;
+      if (priority) {
+        pending = waitForImage(owners, priority);
+        slot = pendingBitmapSlot(priority);
+        if (slot && this.queue) slot.recheck = this.queue.recheck.bind(this.queue, entry);
+      } else entry.owners = undefined;
     }
     let image: TextRasterImage;
     try {
@@ -311,6 +316,8 @@ export class TextRasterCache implements TextRasterProvider {
     } catch (error) {
       entry.references--;
       throw error;
+    } finally {
+      RNR_DIRECT: if (slot) slot.recheck = undefined;
     }
     if (this.disposed) {
       entry.references--;
@@ -475,10 +482,10 @@ class VisibleRasterQueue {
     queueMicrotask(this.drain);
   };
 
-  joined(entry: Entry) {
+  recheck(entry: Entry) {
     if (!this.active) return this.resume();
-    // Replacing cards can add callers without consuming any more bytes.
-    // While a write stalls, prune this shared draw once per turn.
+    // A card can disappear without another card requesting its image.
+    // While a write stalls, check just the affected draw once per turn.
     if (this.checking || entry.rechecking) return;
     entry.rechecking = true;
     queueMicrotask(() => {

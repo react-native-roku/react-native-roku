@@ -131,6 +131,7 @@ interface Slot {
   readonly height: number;
   readonly input: unknown;
   run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
+  recheck?: () => void;
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
@@ -139,6 +140,13 @@ interface Slot {
   held?: boolean;
   failed?: boolean;
   uncertainField?: string;
+}
+
+// Each direct slot supplies a distinct priority function. The queue can
+// leave a wakeup with that slot without changing a provider's request.
+const pendingBitmapSlots = new WeakMap<RasterPriority, Slot>();
+export function pendingBitmapSlot(priority: RasterPriority) {
+  return pendingBitmapSlots.get(priority);
 }
 
 function paintStyle(node: Element, style: LayoutStyle) {
@@ -154,13 +162,15 @@ function invalidateBitmapAddress(node: Element, key: string) {
 }
 
 function retire(node: Element) {
-  const lease = node.bitmap?.lease;
+  const slot = node.bitmap;
+  const lease = slot?.lease;
   if (lease) node.scene.releaseAfterIssue(lease);
   // Reveal clears the scene's uncertainty set at the end of its commit.
   // Carry a failed address into the commit that actually replaces it.
-  const field = node.bitmap?.uncertainField;
+  const field = slot?.uncertainField;
   if (field) invalidateBitmapAddress(node, field);
   node.bitmap = undefined;
+  slot?.recheck?.();
 }
 
 export function retireBitmap(node: Element) {
@@ -483,9 +493,11 @@ export function startBitmap(node: Element, slot: Slot) {
   const run = slot.run;
   const priority: RasterPriority = () =>
     !current() ? "obsolete" : node.scene.underCover(node) ? "covered" : "visible";
+  const queued = node.scene.options.textRaster?.resumeQueued;
+  if (queued) pendingBitmapSlots.set(priority, slot);
   void acquireRaster(
     slot.kind,
-    node.scene.options.textRaster?.resumeQueued ? () => run(priority) : run,
+    queued ? () => run(priority) : run,
     current,
     (lease) => {
       if (!current()) {
