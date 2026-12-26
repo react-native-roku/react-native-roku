@@ -181,6 +181,38 @@ it.each([3, 4096])("keeps whole characters at the %i-unit keyboard limit", async
   }
 });
 
+it("drops half a character when the limit grows while the keyboard is open", async () => {
+  const f = fixture();
+  const changes: string[] = [];
+  const submitted: string[] = [];
+  const render = async (maxLength: number) => {
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        maxLength,
+        onChangeText: (text) => changes.push(text),
+        onSubmitEditing: (event) => submitted.push(event.nativeEvent.text),
+      }),
+    );
+    await f.root.whenCommitted();
+  };
+  try {
+    await render(3);
+    f.ref.current!.focus();
+    await render(4);
+    // The open keyboard still cuts "ab🙂" at the three units it was opened with.
+    f.editors[0].emit("ab\ud83d");
+    await f.root.whenCommitted();
+    f.editors[0].finish("cd\ud83d");
+    await Promise.resolve();
+    await f.root.whenCommitted();
+    expect(changes).toEqual(["ab", "cd"]);
+    expect(submitted).toEqual(["cd"]);
+  } finally {
+    f.root.unmount();
+  }
+});
+
 it("counts edits across a label ID change and reports the new target on the same ref", async () => {
   const f = fixture();
   const changes: { eventCount: number; target: number | null; text: string }[] = [];

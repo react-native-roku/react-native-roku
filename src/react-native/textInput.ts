@@ -121,16 +121,17 @@ function textInputLimit(maxLength: unknown): number {
 }
 
 function keyboardDraft(text: string, limit: number): string {
-  if (text.length < limit) return text;
   if (limit === MAX_TEXT_ENTRY_LENGTH && text.length > limit)
     warnOnce(
       "text-input-draft-limit",
       "C07_TEXT_ENTRY_MAX_LENGTH",
       "Roku can edit up to 4096 UTF-16 units. Split longer text into smaller fields.",
     );
-  // A port may have already sliced its reply at the same UTF-16 limit.
-  const last = text.charCodeAt(limit - 1);
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
+  // A port slices its reply at the limit it opened with. That can be shorter
+  // than the present one, so look at the last unit of a short text as well.
+  const end = Math.min(text.length, limit);
+  const last = text.charCodeAt(end - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end);
 }
 
 function warnKeyboardProps(input: NativeTextInputProps, opening: boolean) {
