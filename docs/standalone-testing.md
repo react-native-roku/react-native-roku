@@ -178,53 +178,70 @@ differed by at most 1.26 times on any metric on the M2.
 
 ### Device smoke
 
-`scripts/device-smoke.mjs` takes a channel ZIP and a developer-mode Roku on the
-local network. It:
+`scripts/device-smoke.mjs` replaces the installed developer channel on a
+local Roku. **Without `--rollback` the test channel stays installed.**
+To restore the original, supply its matching ZIP. The runner rejects an
+instant-resume rollback ZIP and checks the installed channel against the
+rollback file before sideloading.
 
-1. reads `device-info`, takes the shared device lease and refuses to interrupt
-   playing media;
-2. connects to the BrightScript debug console (port 8085);
-3. sideloads the ZIP through the developer installer
-   (`POST /plugin_install`, digest auth) and waits for the installed MD5 and
-   size to match;
-4. stops the channel and launches it over ECP (`POST :8060/launch/dev`), then
-   waits until `query/active-app` shows it, its first scene renders and the
-   console shows `RNR_HOST_READY` from this launch. The generated host logs
-   that line after React's first commit. Keys sent before it are dropped,
-   even though the Scene is already on screen;
-5. sends the key presses (default `Down,Select,Select`) and checks that every
-   `--expect-text` appears in `query/app-ui`;
-6. takes a developer installer screenshot and compares it with `--reference`;
-   a pixel differs when a color channel is off by more than 32, and the run
-   fails when more than 1% of pixels differ (`--channel-tolerance`,
-   `--tolerance`);
-7. fails on any crash or error line from the console (runtime errors,
-   `BRIGHTSCRIPT: ERROR`, the Micro Debugger);
-8. reinstalls and relaunches `--rollback` if given, or returns to Home, and
-   releases the lease. If restoring fails, the lease stays so no other job
-   uses a device in an unknown state.
+1. The runner reads `device-info` and takes the shared device lease.
+   It checks for media activity in another app. A Home preview can continue
+   until launch.
+2. It connects to the BrightScript debug console on port 8085, sideloads
+   through the developer installer and waits for the installed MD5 and size
+   to match.
+3. It stops the channel for a cold launch over ECP. Before sending keys,
+   it waits for the channel in `query/active-app`, the first scene and
+   a new `RNR_HOST_READY` console line. A line from the installer’s launch
+   does not count.
+4. It sends `Down,Select,Select` by default, checks that the channel is
+   still in front and looks for each `--expect-text` in `query/app-ui`.
+   It can take a screenshot even when that text check fails.
+5. It compares the capture if you supplied `--reference`. Different image
+   sizes fail. By default, a pixel differs when any RGB channel differs
+   by more than 32 (`--channel-tolerance`). More than 1% differing pixels
+   fails the comparison (`--tolerance=0.01`).
+6. It checks retained console lines for errors such as `ROKU_HOST_ERROR`,
+   `BRIGHTSCRIPT: ERROR` and the Micro Debugger.
+7. It restores the rollback ZIP if supplied. It brings that channel back
+   to the foreground only if the developer channel was active at the start.
+   Otherwise it closes the developer channel. If restoration fails, it
+   keeps the lease. Check the device before clearing the lease.
 
 For the following smoke check, initialize the app with `--template=counter`
 or set `entry` to `src/App.tsx` before building. The catalog has different
-controls and cannot produce the counter assertion.
+controls and cannot produce the counter assertion. From the renderer
+checkout, point `COUNTER_ZIP` at the app’s built ZIP, `REFERENCE` at a
+known-good screenshot and `ROLLBACK_ZIP` at the original developer channel.
 
 ```sh
 # Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment first.
-pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \
-  --reference=hello-reference.jpg --rollback="$ROLLBACK_ZIP"
+pnpm test:device-smoke --zip="${COUNTER_ZIP:?}" --expect-text="Pressed 2 times" \
+  --reference="${REFERENCE:?}" --rollback="${ROLLBACK_ZIP:?}"
 ```
 
-`report.json`, the screenshot, `difference.png` (differing pixels in magenta)
-and the console lines go to `--output` or `.local/device-smoke/<time>`. Create a
-reference with `--write-reference=PATH` on a known-good run; references are
-specific to the device model and display resolution. `ROKU_LEASE_DIR` defaults
-to `~/.roku-leases`; point it at the directory every lab job shares. To share the
+Use a new `--output` directory or the default `.local/device-smoke/<time>`.
+Start with `report.json`, especially `failures` and `restoration`. Check
+`console.json` and the screenshot if captured. A same-size comparison adds
+`difference.png` with differing pixels in magenta.
+
+To collect a first reference, replace `--reference` with
+`--write-reference=NEW_PATH`. **Use a fresh path.** The runner can overwrite
+an existing image before it knows whether the run passed. Check the final
+report and review the capture before using it as the reference for that
+model and display resolution. Without a comparison, a passing run gives
+no pixel agreement result.
+
+`ROKU_LEASE_DIR` defaults to `~/.roku-leases`. Point it at the directory
+every lab job shares. To share the
 device with tools outside the lab, set `RNR_DEVICE_LOCK` (see the
 [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md#rules-for-a-shared-device)).
 JPEG screenshots are decoded with ffmpeg.
 
-- **Proves:** the channel installs, starts, reacts to keys, draws roughly the
-  expected screen and does not crash on that device and firmware.
+- **Proves:** the example above checks installation, launch, the counter
+  after the key sequence and agreement with the reference within tolerance
+  on this device and firmware. Check `console.droppedLines` in the report
+  for gaps in the console capture.
 - **Does not prove:** timing, memory, long sessions, other models or
   accessibility.
 
