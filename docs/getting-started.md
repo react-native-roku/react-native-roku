@@ -55,6 +55,11 @@ For example, to get 0.88.3, run
 npm pack react-native-roku@0.88.3
 ```
 
+To try the current stable release on the 0.88 line instead, use
+`npm pack react-native-roku@rn-0.88`. Check the version in the resulting
+filename. The line tag can move, so keep the exact archive for a repeat
+test or rollback.
+
 Set `archive` to the absolute path of the tarball. Compare its SHA-256
 with the release or review record before extracting it.
 
