@@ -95,6 +95,28 @@ it("skips false, empty, zero, overridden, touch and platform settings", async ()
   expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
 });
 
+it("skips shadow geometry when the final opacity or color turns the shadow off", async () => {
+  const layer = {
+    shadowRadius: 4,
+    shadowColor: "black",
+    shadowOffset: { width: 2, height: 3 },
+  };
+  await renderTwice(() =>
+    h(
+      View,
+      { style: layer },
+      h(View, { style: [layer, { shadowOpacity: 1 }, { shadowOpacity: 0 }] }),
+      h(View, { style: [layer, { shadowOpacity: 1, shadowColor: "#fff0" }] }),
+      h(View, { style: { boxShadow: [{ color: "rgba(0, 0, 0, 0)", offsetX: 2 }] } }),
+    ),
+  );
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  await renderTwice(() => h(View, { style: [layer, { elevation: 2, shadowOpacity: 0 }] }));
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(2);
+  expect(warnings.all()).toContainEqual(expect.stringContaining("style.elevation"));
+  expect(warnings.all()).toContainEqual(expect.stringContaining("style.shadowColor"));
+});
+
 it("leaves FlatList's own anchor handling and internal scroll props alone", async () => {
   await renderTwice(() =>
     h(FlatList, {

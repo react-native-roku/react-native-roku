@@ -1,3 +1,4 @@
+import normalizeColor from "@react-native/normalize-colors";
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 
@@ -12,14 +13,25 @@ const nonempty = (value: unknown) => Array.isArray(value) && value.length > 0;
 const offset = (value: unknown) =>
   !!value && typeof value === "object" && Object.values(value).some((part) => !!part);
 const shadow = "Use a border or a contrasting background to separate surfaces.";
-const shadows: readonly Rule[] = [
+function visibleColor(value: unknown) {
+  if (value == null) return true;
+  if (typeof value === "string" && /^0x[\da-f]{8}$/i.test(value)) return !value.endsWith("00");
+  if (typeof value !== "string" && typeof value !== "number") return false;
+  return ((normalizeColor(value) ?? 0) & 255) !== 0;
+}
+const independentShadows: readonly Rule[] = [
   [
     "boxShadow",
     shadow,
-    (value) => (typeof value === "string" ? !!value && value !== "none" : nonempty(value)),
+    (value) =>
+      typeof value === "string"
+        ? !!value.trim() && value.trim() !== "none"
+        : Array.isArray(value) && value.some((entry) => entry && visibleColor(entry.color)),
   ],
   ["elevation", shadow, positive],
-  ["shadowColor", shadow, (value) => !!value && value !== "transparent"],
+];
+const shadowColor: readonly Rule[] = [["shadowColor", shadow, visibleColor]];
+const layerShadow: readonly Rule[] = [
   ["shadowOpacity", shadow, positive],
   ["shadowOffset", shadow, offset],
   ["shadowRadius", shadow, positive],
@@ -59,5 +71,11 @@ export function warnIgnoredProps(component: Component, props: object, style?: La
     }
   };
   report(props as LayoutStyle, ignored[component], "");
-  if (style) report(style, shadows, "style.");
+  if (!style) return;
+  report(style, independentShadows, "style.");
+  // The layer shadow defaults to zero opacity. Android also uses shadowColor
+  // with elevation, independently of that opacity.
+  const layer = positive(style.shadowOpacity);
+  if (layer || positive(style.elevation)) report(style, shadowColor, "style.");
+  if (layer && visibleColor(style.shadowColor)) report(style, layerShadow, "style.");
 }
