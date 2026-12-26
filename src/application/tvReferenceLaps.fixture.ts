@@ -82,10 +82,17 @@ export class LapSceneGraph extends RoutedSceneGraph {
 export function lapRasters() {
   const dimensions = new Map<string, { width: number; height: number }>();
   const decoded = new WeakMap<RecordedSceneNode, string>();
+  // A steady cache size can hide repeated eviction and redrawing. Count
+  // issued commands without retaining their source bytes or text runs.
+  const totals = { textDraws: 0, pngWrites: 0, pngBytes: 0, deletes: 0 };
   const cache = new TextRasterCache(
     {
-      async draw(_runs, name) {
-        return textPrefix + name;
+      async draw(runs, name) {
+        const uri = textPrefix + name;
+        const { width, height } = runs[0];
+        dimensions.set(uri, { width, height });
+        totals.textDraws++;
+        return uri;
       },
       async mask() {
         throw Error("Expected native text drawing");
@@ -94,9 +101,12 @@ export function lapRasters() {
         const uri = `fixture:/${name}`;
         const png = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         dimensions.set(uri, { width: png.getUint32(16), height: png.getUint32(20) });
+        totals.pngWrites++;
+        totals.pngBytes += bytes.byteLength;
         return uri;
       },
       async delete(uri) {
+        totals.deletes++;
         dimensions.delete(uri);
       },
       dispose() {
@@ -131,12 +141,14 @@ export function lapRasters() {
     resumeQueued: cache.resumeQueued,
     dispose: () => cache.dispose(),
   };
-  const diagnostics = () => ({ ...cache.diagnostics(), liveLeases });
+  const diagnostics = () => ({ ...cache.diagnostics(), liveLeases, files: dimensions.size });
+  const traffic = () => ({ ...totals });
 
   function reportDecodes(scene: RecordingSceneGraph) {
     for (const node of scene.nodes.values()) {
       const text = recordedBitmapUri(node);
       if (text?.startsWith(textPrefix) && decoded.get(node) !== text) {
+        if (!dimensions.has(text)) throw Error(`Missing text bitmap ${text}`);
         decoded.set(node, text);
         scene.emit(node, "loadStatus", "ready");
       }
@@ -151,7 +163,7 @@ export function lapRasters() {
     }
   }
 
-  return { provider, diagnostics, reportDecodes };
+  return { provider, diagnostics, traffic, reportDecodes };
 }
 
 export function rasterizedTitles(scene: RecordingSceneGraph) {

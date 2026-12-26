@@ -88,7 +88,7 @@ function mount() {
   const scene = new LapSceneGraph((event) =>
     keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
   );
-  const { provider, diagnostics, reportDecodes } = lapRasters();
+  const { provider, diagnostics, traffic, reportDecodes } = lapRasters();
   const app = mountApplication(
     {
       scene,
@@ -129,7 +129,7 @@ function mount() {
     scene.router.flush();
     await settle(ms);
   }
-  return { app, scene, diagnostics, settle, focus, press };
+  return { app, scene, diagnostics, traffic, settle, focus, press };
 }
 
 for (const journey of ["Home rows", "Detail and Back"]) {
@@ -143,7 +143,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       let fixture: ReturnType<typeof mount> | undefined;
       try {
         fixture = mount();
-        const { app, scene, diagnostics, settle, focus, press } = fixture;
+        const { app, scene, diagnostics, traffic, settle, focus, press } = fixture;
         await settle(30);
         expect(focus()).toBe("profile:0");
         await press("OK", 1_000);
@@ -152,6 +152,8 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         const initial = diagnostics();
         expect(initial.leased).toBeGreaterThan(0);
         expect(initial.liveLeases).toBeGreaterThan(initial.leased);
+        expect(traffic().textDraws).toBeGreaterThan(0);
+        expect(traffic().pngWrites).toBeGreaterThan(0);
         expect(elements.removed).toBeGreaterThan(0);
         expect(scene.openSubscriptions).toBeGreaterThan(0);
         expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
@@ -210,6 +212,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             yogaArenaBytes: yoga.arenaBytes,
             removalsSoFar: elements.removed,
             sceneNodesCreated: scene.created,
+            rasterCommands: traffic(),
             oldestRetainedLap: reachable.oldestLap,
             focusedID,
             counts: {
@@ -273,6 +276,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         pending: 0,
         leased: 0,
         liveLeases: 0,
+        files: 0,
       });
     },
     120_000,
@@ -290,7 +294,7 @@ for (const grouped of [false, true]) {
       const style = { width: 40, height: 40 };
       const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
       const port = new LapSceneGraph(() => {});
-      const { provider, diagnostics } = lapRasters();
+      const { provider, diagnostics, traffic } = lapRasters();
       const scene = new DirectScene(port, {
         viewport,
         text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
@@ -335,6 +339,7 @@ for (const grouped of [false, true]) {
         const revealed = counts();
         console.info(`Covered ${shape} masks`, JSON.stringify({ initial, covered, revealed }));
         expect(port.created).toBeGreaterThan(40);
+        expect(traffic().pngWrites).toBe(1);
         expect(revealed).toEqual(initial);
       } finally {
         try {
