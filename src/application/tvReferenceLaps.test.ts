@@ -589,8 +589,8 @@ for (const removeHandler of [false, true]) {
       } finally {
         DirectScene.prototype.deferCoveredLayout = defer;
         elements.restore();
-        vi.useRealTimers();
         root.unmount();
+        vi.useRealTimers();
       }
     },
   );
