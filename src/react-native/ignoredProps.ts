@@ -39,6 +39,14 @@ const independentShadows: readonly Rule[] = [
   ["elevation", shadow, positive],
 ];
 const shadowColor: readonly Rule[] = [["shadowColor", shadow, visibleColor]];
+const decoration: readonly Rule[] = [
+  [
+    "textDecorationLine",
+    "Use a contrasting color or a separate View for a line under the text.",
+    (value) =>
+      value === "underline" || value === "line-through" || value === "underline line-through",
+  ],
+];
 const outline: readonly Rule[] = [
   [
     "outlineWidth",
@@ -88,6 +96,16 @@ export function warnIgnoredProps(component: Component, props: object, style?: La
   };
   report(props as LayoutStyle, ignored[component], "");
   if (!style) return;
+  if (
+    component === "Text" &&
+    style.textDecorationLine != null &&
+    "children" in props &&
+    props.children != null &&
+    props.children !== "" &&
+    typeof props.children !== "boolean" &&
+    visibleColor(style.textDecorationColor ?? style.color)
+  )
+    report(style, decoration, "style.");
   if (positive(style.outlineWidth) && visibleColor(style.outlineColor))
     report(style, outline, "style.");
   report(style, independentShadows, "style.");

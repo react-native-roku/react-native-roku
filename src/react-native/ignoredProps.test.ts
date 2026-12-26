@@ -96,6 +96,34 @@ it("skips false, empty, zero, overridden, touch and platform settings", async ()
   expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
 });
 
+it("warns only for visible text decorations after the style array is flattened", async () => {
+  const line = { textDecorationLine: "underline" };
+  await renderTwice(() =>
+    h(
+      View,
+      null,
+      h(Text, { style: [line, { textDecorationLine: "none" }] }, "Plain"),
+      h(Text, { style: [line, { textDecorationColor: "transparent" }] }, "Hidden line"),
+      h(Text, { style: [line, { color: "#0000" }] }, "Hidden text"),
+      h(Text, { style: line }, ""),
+      h(Text, { style: { textDecorationStyle: "dotted", verticalAlign: "middle" } }, "Plain"),
+    ),
+  );
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  await renderTwice(() =>
+    h(
+      View,
+      null,
+      h(Text, { style: line }, "Link"),
+      h(Text, { style: { textDecorationLine: "line-through" } }, "Old price"),
+    ),
+  );
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+  expect(warnings.all()).toContainEqual(
+    expect.stringContaining("Text ignores style.textDecorationLine"),
+  );
+});
+
 it("skips shadow geometry when the final opacity or color turns the shadow off", async () => {
   const layer = {
     shadowRadius: 4,
