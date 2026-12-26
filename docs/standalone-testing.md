@@ -80,7 +80,10 @@ them instead.
 script and benchmark tests listed in `scripts/checked-commands.mjs`. Run
 one file with `node --test build/dev.test.mjs`. For the standalone example
 checks, run `node --test examples/hello-roku.test.mjs` and
-`node --test examples/router-stack.test.mjs` separately.
+`node --test examples/router-stack.test.mjs` separately. Run
+`node --test examples/stream.test.mjs` to exercise the
+[episode journey](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#check-playback-and-back-in-the-lab)
+with a virtual clock.
 
 - **Proves:** the CLI, project generator, esbuild and Metro adapters, the
   development server, release and compatibility checks, the device client and
@@ -98,6 +101,39 @@ contents, public exports and toolchain versions (`check:package`,
 offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
 It also checks binding declarations, the React Native surface, the README
 compatibility table and the planned and direct performance counters.
+For a counter regression, [replay the title steps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md#replay-the-title-steps)
+and check which comparison ran. The direct check in `check:fast` covers
+six counters and includes the TV Reference journeys.
+
+### Check a generated starter
+
+To reproduce a nightly onboarding failure outside your checkout,
+choose one input for the [starter check](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/check-starter.mjs).
+Run the command from the repository root. The script creates the
+app in a temporary directory.
+
+```sh
+node scripts/check-starter.mjs /absolute/runtime.tgz
+```
+
+For a registry run, replace the path with `rn-0.88` or `next`.
+These are the two tags the script accepts. It checks that the generated
+dependency matches the installed version. For an exact archive use
+the `.tgz` path. That run checks that the default entry is `src/Catalog.tsx`.
+
+Both paths install, run doctor, type-check and run `audit --strict`.
+The script starts `pnpm dev`, waits for a ready `/__roku/status` and
+checks for HTML at the preview URL. It appends a comment to the entry
+and expects a later generation in the same session with zero failures.
+It then restores the source, builds and tests `dist/roku-app.zip` with
+`unzip`. A ready preview here doesn't establish that a card received
+focus in a browser.
+
+The archive run also generates the stream and settings configurations.
+It copies each configuration into the installed demo, rebuilds and tests
+the ZIP. Those extra builds reuse the demo's dependencies. The script
+removes its temporary directory even on failure. Save the command output
+or [create an app you can inspect](getting-started.md#test-a-specific-archive).
 
 ### Packed consumer and browser lanes
 
@@ -255,14 +291,14 @@ variables (paths on the lab machine). A manual run can save a new reference.
 
 ### Device lab journeys
 
-`pnpm lab:device --app=examples/tv-reference` builds an app from this checkout,
-sideloads it with the same lifecycle as the smoke (`scripts/lib/deviceSession.mjs`:
-lease, console, sideload, launch, restore), and runs journeys: key sequences with the
-control that must have focus after each key. It reads the focused control from
-`query/app-ui` before every key and refuses to press anything when focus is not where
-the journey says, measures the time from each key to its focus change and writes a
-JSON report, a text report and the console. The [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) describes the
-journey format, the report and how to compare two runs.
+`pnpm lab:device --app=examples/tv-reference` builds the reference app
+and checks the expected focus before and after each key. The lab shares
+the smoke runner’s [lease and rollback checks](#device-smoke). It uses
+ECP termination for cleanup. Without a rollback ZIP the lab app stays
+installed. Follow the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md#run-the-journeys)
+to check a journey file, run a specific ZIP and compare two reports.
+For a supplied ZIP, match the report’s `build.zipSha256` to your build
+record. The reported commit belongs to the checkout running the lab.
 
 - **Proves:** the reference app's real screens move focus to the intended control, in
   the measured time, on that device, without console errors.
@@ -414,8 +450,9 @@ measurement; a visible frame needs separate display evidence.
 
 - `.github/workflows/ci.yml` runs [fast CI](#the-test-layers) on Ubuntu
   with a 20-minute limit. Look for the `coverage` artifact.
-- `.github/workflows/nightly.yml` checks starter apps and runs `pnpm check`
-  on Ubuntu and macOS with Chrome. If a full check fails, look for
+- `.github/workflows/nightly.yml` checks [generated starters](#check-a-generated-starter)
+  on Ubuntu and runs `pnpm check` on Ubuntu and macOS with Chrome.
+  If a full check fails, look for
   `.local/ci-qualification/` and the retained scratch files in the
   corresponding `full-check-` artifact. Separate jobs compare host
   performance against an earlier commit and check core UI parity.

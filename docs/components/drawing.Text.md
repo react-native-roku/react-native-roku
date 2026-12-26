@@ -49,6 +49,10 @@ not use the font's measured baseline.
 
 ## Troubleshooting
 
+If a dark badge looks empty, set `fill` on the label. It defaults to
+black when there is no inherited fill. The label takes its text color
+from `fill`, so a white `stroke` alone will leave the number black.
+
 If a number shifts after the first frame, check the measured width.
 The anchor starts with width zero and updates after layout. For
 paragraphs, line limits or styled runs, use [React Native Text](Text.md)

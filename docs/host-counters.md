@@ -9,8 +9,27 @@ There are no device, network, browser, or firmware dependencies.
 The workload opens a detail route twice and sends Back to the exact opener each
 time. It measures startup and a single focus move as separate steps. TV Reference
 starts on its profile picker and includes entering Home. The title
-fixture reproduces the one Down from On Deck to My List before a first title open
-and keeps Home mounted under the title.
+fixture keeps Home mounted under the title.
+
+## Replay the title steps
+
+In the [title fixture](../examples/title-counter/App.tsx), start at
+`card-0-0` under On Deck. Follow the
+[recording script](../scripts/perf-counters/standalone.mjs) in order.
+
+1. Press Down to `card-1-0` under My List (`focus-move`). Its focus
+   handler scrolls the page to zero and prevents the default reveal.
+2. Press Select to open Night Train (`first-open`). Only this card opens
+   the title. Expect `title-play` to receive focus. Play has no playback
+   handler in this fixture.
+3. Press Back (`back`). Home becomes visible and the app requests focus
+   on `card-1-0` through the opener ref.
+4. Press Select and Back again (`warm-open` and `warm-back`). Check the
+   same two focus targets.
+
+Use [the stream example](examples.md#play-a-local-clip) for playback.
+
+## Read a counter report
 
 | Counter                           | Work counted in each step                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -43,12 +62,18 @@ bitmap transport, and time to visible focus require device measurements.
 ## Compare the commit engines
 
 ```sh
-pnpm perf:counters record --extended > planned.json
-pnpm perf:counters record --engine=direct > direct.json
+node scripts/perf-counters.mjs record --extended > planned.json
+node scripts/perf-counters.mjs record --engine=direct > direct.json
 pnpm perf:counters compare planned.json direct.json
 ```
 
-Both extended reports use schema v3 and include the existing commit, field
+The script writes the record directly to standard output. Use `--extended`
+for the planned recording so the two reports share schema v3. A plain
+planned recording uses v2 and can't be compared with the direct report.
+Keep the same workloads and steps on both sides. The comparison exits
+with status 1 if a checked count increases.
+
+Both extended reports include the existing commit, field
 write, JavaScript call, focus, and raster counters. They also report these
 operational counts.
 
@@ -153,16 +178,26 @@ If `nativeRasterFontInterfaceChecks` or `nativeDrawReplyCalls` increases with
 the same draw count, inspect the BrightScript worker or reply handler for extra
 calls on each draw.
 
-All counters currently have an exact upper bound. The report prints
-decreases as well. A change that saves layout and adds focus rebuilds exposes
-both results. A moved or missing instrumentation site and missing focus
-destinations also fail the check.
+### Why two direct checks can disagree
+
+`pnpm perf:counters --engine=direct` compares all standalone v3 counter
+totals per step. `pnpm perf:counters gate-direct` checks the six counters
+listed above for standalone steps **and** TV Reference journey phases
+and totals. For example, more `rasterRequests` by itself can fail the
+standalone comparison while passing the six-counter check. A regression
+limited to a late-reply journey can do the reverse.
+
+The [comparator](../scripts/perf-counters/report.mjs) reports decreases
+as well as increases. The current numeric tolerances are zero.
+`nodeVisitsPerCommit` is a breakdown for diagnosis. The comparison
+uses the step's total `nodeVisits`. Missing focus destinations and
+missing instrumentation sites can also fail a replay.
 
 ## Rebaseline intentionally
 
 ```sh
 pnpm perf:counters
-pnpm perf:counters record > after.json
+node scripts/perf-counters.mjs record > after.json
 pnpm perf:counters compare benchmarks/host-counters-baseline.json after.json
 pnpm perf:counters update --reason "Restore the opener without a full-scene Back refresh."
 git diff -- benchmarks/host-counters-baseline.json

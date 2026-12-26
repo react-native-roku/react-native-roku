@@ -134,14 +134,18 @@ faces. Ordinary `Text` can use `fontWeight: "bold"` or `"700"` without selecting
 an asset itself. Custom fonts declare `fonts.families`, for example
 `{ "Body": { "normal": { "400": "BodyRegular", "700": "BodyBold" } } }`,
 where both physical names exist in `fonts.assets`; set `defaultFamily: "Body"`.
-Declare real italic files under `italic` in the same map. A weight or italic the family does not declare draws with the nearest
-declared face, as browsers and Android choose (for `500`, the `400` face; for
-`600`, the `700` face), and a development build says once which face it used.
+Declare real italic files under `italic` in the same map. With the two
+upright faces above, a request for `500` selects `BodyRegular` and `600`
+selects `BodyBold`. An italic request also uses an upright face until
+you declare an italic file. A development build reports the substitution.
 The host never synthesizes bold or slanted glyphs.
 Roku has no system font for apps, so the system names libraries use
 (`System`, `system-ui`, `sans-serif`, and Android's `sans-serif-medium` and
 other suffixed names, which also choose a weight) draw in `defaultFamily`
-unless the app declares a family by that name. Other unknown names fail.
+unless the app declares a family by that name. An unknown `fontFamily`
+on ordinary `Text` falls back to the configured default with a
+`C04_FONT_ASSET` development warning. A misspelled `fonts.defaultFamily`
+itself can stop the build. Check it against the family and asset keys.
 Generated channels declare both HD and FHD SceneGraph design resolutions. The
 default React Native window is 1920 × 1080 logical points. `Dimensions` reports
 that layout size, and `PixelRatio.get()` reports the UI's pixels per point
@@ -151,12 +155,16 @@ with a separate FHD application UI. Set `"nativeUiResolution": false` in
 See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Dimensions.md)
 for a four-card layout and its HD and FHD measurements.
 
-The starter also configures `fonts.variants: ["tabular-nums"]` and shows equal-width
-digits. This prepares the font's real OpenType tabular face; it does not assume
-a native font-feature field. Custom fonts must contain the admitted static
-single-glyph `tnum` profile. Remove the variant example/configuration when your
-app does not use it; an unconfigured or unsupported requested variant fails
-explicitly. Custom pipelines can call `prepareRokuFontAssets` from the public
+The starter configures `fonts.variants: ["tabular-nums"]`. Open the
+`counter` template to see the digit sample. The build prepares a tabular
+face for **each** asset. If adding one custom font causes
+`C04_FONT_VARIANT_BUILD`, check that file for the supported static
+single-glyph `tnum` feature. If the app has no need for tabular digits,
+remove the `variants` setting and the corresponding `fontVariant` styles.
+See [Text](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Text.md)
+for runtime fallbacks.
+
+Custom pipelines can call `prepareRokuFontAssets` from the public
 `build/project` export and register its returned ordinary/variant asset map and
 `families` declaration. Custom SDK entry generation accepts `fontFamilies`.
 Optional `viewport` defaults to 1920×1080 and `dev.port` defaults to 9389.
@@ -170,6 +178,12 @@ With the Router build plugin enabled, `routes` names the folder of an [Expo Rout
 `src/app` when absent); `"entry": "expo-router/entry"` selects it explicitly.
 
 ### Check the browser preview
+
+With the preview page active and the text keyboard closed, use the arrow
+keys to move, Enter to select and Escape to go back. In the default
+catalog, Right should move from `1 of 72` to `3 of 72` because card 2
+is disabled. If you see a counter or episode list instead, check
+`entry` in `roku.config.json`.
 
 Start `pnpm dev` in the starter or `pnpm roku:dev` in a pnpm app set up
 with `add`. Open the local URL it prints. If port 9389 is busy, stop
@@ -346,7 +360,8 @@ Press Back again on a device to check the channel exit.
 
 ### Expo Router
 
-Install the original `expo-router` and `@react-native-roku/adapters`.
+For the 0.88.4 preview, install the original `expo-router` and
+`@react-native-roku/adapters`.
 The companion's build plugin creates the route context. The `add` command
 looks for an AppRegistry entry or an App component. If an existing app
 only has a routes folder, start with the Roku starter and copy your routes
@@ -433,10 +448,16 @@ export default function Details() {
 }
 ```
 
-With the plugin enabled, there is no root component to write. With no `src/App.tsx` and no `"entry"` in
-`roku.config.json`, the build treats the `app` folder as the app and generates the
-root from it (set `"entry": "expo-router/entry"` to ask for this when
-`src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
+With the plugin enabled, the build generates a root component. Leave
+`entryMode` at its default, `"component"`. A previous `"registry"`
+setting requires the entry module to register the app itself.
+
+If the preview still opens the starter catalog, replace its `entry`
+with `"expo-router/entry"`. An explicit component file takes precedence
+over automatic route discovery. With no `entry` or `src/App.tsx`, the
+plugin looks for `app` and then `src/app`. For a different folder set
+`"routes": "src/screens"` alongside the Router entry. Combining `routes`
+with a component file instead leaves no matching entry provider.
 
 #### Check incoming links
 
@@ -788,6 +809,34 @@ had content to render. Failures in setup or content creation can escape
 the error screen. Custom hosts using `mountApplication` can also set
 `errorScreen: false` to let startup render errors throw.
 
+### Reject a fallback during testing
+
+Suppose a shelf relies on two viewability callbacks. Roku uses only the
+first pair. To catch that case, add
+`"strictFallbackCodes": ["C05_LIST_VIEWABILITY_PAIRS"]` to
+`roku.config.json`, rebuild and open the shelf. The check runs when
+`FlatList` or `SectionList` receives multiple pairs. A successful build
+alone tells you nothing about which screens hit the fallback.
+
+Omit the setting or use `[]` for normal behavior. The builder accepts
+only an array of the following codes. When a selected fallback reaches
+the [strict check](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/host/degrade.ts),
+it throws in development and production, even on repeated calls.
+
+- `C05_LIST_VIEWABILITY_PAIRS` checks the list case above.
+- `C03_GAP` catches negative and percentage gaps that would become zero.
+- `C03_NATIVE_COMPONENT` catches a missing native view when rendered
+  and a dropped native command when invoked.
+- `C04_RASTER_SIZE` catches text raster reduction for the 2048-pixel
+  edge limit. A smaller device texture budget can trigger a separate
+  `C03_TEXTURE_BOUNDS` warning instead.
+- `C03_VIEW_ID` checks duplicate IDs in the planned renderer. The
+  default direct renderer still adds a suffix and warns in development.
+  Give each mounted view a unique `nativeID`.
+- `C21_MMKV_ENCRYPTION` is still accepted. This release no longer
+  bundles the MMKV adapter. Check the storage implementation you install
+  before relying on any error code.
+
 ## Launch beacon
 
 The SDK host normally signals `AppLaunchComplete` once, after the first
@@ -908,11 +957,24 @@ Use the CLI for the version you plan to ship. These commands check 0.88.3.
 
 ```sh
 npx --yes react-native-roku@0.88.3 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.3 audit apps/tv --paths=packages/ui,packages/features
 npx --yes react-native-roku@0.88.3 audit --json                # for scripts
 npx --yes react-native-roku@0.88.3 audit --strict              # exit 1 if it uses an unsupported API
 npx --yes react-native-roku@0.88.3 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
+
+For a workspace containing `apps/tv`, `packages/ui` and `packages/features`,
+run this from the workspace root. The CLI resolves `--paths` **from the
+app directory**, so go up two levels to reach the shared packages.
+
+```sh
+npx --yes react-native-roku@0.88.3 audit apps/tv --paths=../../packages/ui,../../packages/features
+```
+
+With `--json`, check `paths` and `filesScanned` before interpreting the
+results. The report shows locations relative to the common ancestor of
+the scanned directories. Include your shared source explicitly. A package
+listed in `otherLibraries` hasn't been tested for runtime compatibility
+by this command.
 
 To audit with a specific archive, set `archive` to its absolute path and run
 the CLI through npm from your app's directory. npm installs the audit tool
@@ -922,13 +984,25 @@ and its dependencies for this command.
 npx --yes --package="file:$archive" -- react-native-roku audit
 ```
 
-The report is grouped by status. **Unsupported** items say what to use
-instead (`ToastAndroid`: use `Alert`). **Partial** items show only the limits
-that apply to what the app uses. **Unknown** items are not classified yet; that
-says nothing about whether they work. A prop given through a spread
-(`<View {...props} />`) is counted as a spread and never guessed. A local
-`index.ts` that re-exports React Native names is followed one level. Tests,
-declarations and `.android`, `.ios`, `.web` and `.native` files are skipped.
+### Read the audit result
+
+An audit can report zero unsupported exports and still fail `--strict`.
+Check `privateImports` for imports under `react-native/` and inspect each
+item's `members` and `props` too. The summary counts top-level items.
+
+- **Unsupported** entries fail either strict mode. For example, replace
+  `unstable_createVirtualCollectionView` with `FlatList`.
+- **Unknown** entries also fail `--strict=unclassified`. Check the source
+  location and try the API in a small screen.
+- **No-op** entries pass both modes on their own. `ToastAndroid.show`
+  displays nothing. Use `Alert` or draw a message in the screen.
+- **Partial** entries also pass on their own. Review the limits on the
+  members and props you use.
+
+The scanner counts a spread such as `<View {...props} />` without
+expanding it. It follows one level of local re-exports. Directory scans
+skip tests, declarations and `.android`, `.ios`, `.web` and `.native`
+files. A plain file can still be scanned alongside its `.roku` variant.
 The full list, with limits, tests and device evidence, is the
 [compatibility matrix](compatibility-matrix.md).
 
@@ -943,12 +1017,20 @@ npx --yes react-native-roku@0.88.3 add
 
 For an unpublished candidate, use its archive for both the CLI and the
 dependency that `add` writes to the app. Keep the archive available for
-subsequent installs.
+subsequent installs. If `react-native-roku` already appears in either
+dependency section, `add` preserves that version even with `--package`.
+If you already have `roku.config.json`, follow [Upgrading](upgrading.md).
 
 ```sh
 archive=/absolute/path/to/react-native-roku-VERSION.tgz
 npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
+
+For **Expo Router**, 0.88.3 recognizes `"main": "expo-router/entry"`
+in `package.json`. The preview's `add` looks for files and doesn't
+enable a plugin from `main`. Use the [Router setup](#expo-router)
+if your only entry is a routes directory. Passing `--entry=expo-router/entry`
+to the preview's `add` asks it to find a file at that path.
 
 `add` checks `index.js`, `index.tsx`, `index.ts` and `index.jsx` at the
 root, then `src/index.js`, `src/index.tsx` and `src/index.ts`. Pass
@@ -1066,8 +1148,9 @@ or GPU drawing such as Skia.
 
 For a library without an adapter, the build warns and names the file that
 imports it, a missing view draws its children in a plain View and warns in
-development. Set `"strictFallbackCodes": ["C03_NATIVE_COMPONENT"]` to reject
-missing views in all builds. Unknown required native modules throw (see
+development. To reject missing views at runtime, select
+[`C03_NATIVE_COMPONENT`](#reject-a-fallback-during-testing) and rebuild.
+Unknown required native modules throw (see
 [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)). Give Roku its own version in one of two
 ways:
 
@@ -1180,9 +1263,16 @@ The host binds its environment, loads the entry and immediately looks up
 the component by `name`. Register it synchronously. In the default
 `component` mode the build registers the entry's default export for you.
 
+- **An entry calls `AppRegistry.registerConfig`.** The `add` command
+  looks for `AppRegistry.registerComponent`. If you pass a file that
+  only calls `registerConfig` with `--entry`, check the generated
+  configuration. Set `entryMode` to `"registry"` and `name` to the
+  `appKey` of a component in that config, as in the example above.
 - **`R01_APP_REGISTRY` at startup.** Check spelling and case against
-  `name`, even when `displayName` looks correct. A JavaScript runnable
-  registered under that key cannot supply a component provider.
+  `name`, even when `displayName` looks correct. If the key appears in
+  `AppRegistry.getAppKeys()`, check what registered it last. A call to
+  `registerRunnable` with the same key replaces a component provider.
+  In a `registerConfig` entry with both `run` and `component`, `run` wins.
 - **`C01_APP_REGISTRY` when mounting.** Remove the manual
   `AppRegistry.runApplication` call for a component. The host owns
   mounting and disposal. `runApplication` can invoke a function registered
@@ -1337,21 +1427,77 @@ Production-profile previews and the default esbuild frontend retain full reload.
 Finite SDK builds and device package reload do not provide native stateful hot
 reload. Native behavior and performance have separate qualification gates.
 
-A custom browser preview page can reuse the host fixtures that the default
-preview uses, from `/preview`: `bindPreviewRemote` (arrow keys, Enter, Space,
-Escape and Backspace plus optional on-screen buttons, honoring open text entry),
-`observePreviewFocus` (answers each focus request with the `focusedChild`
-observation a device would send; a host fixture, never device evidence),
-`previewSceneSnapshot` (node, listener, video and focus counts without media
-addresses) and `injectPreviewVideoSample` (developer-chosen playing or paused
-samples, since a browser decodes no Roku video). `createPreviewDeviceServices` supplies the
-device services a preview needs: namespaced storage in `sessionStorage`, browser random
-values, the preview's text entry and explicit device facts (it probes nothing).
+### Custom browser controls and services
 
-Custom preview systems can use `createRokuProjectDevServer` from
-`react-native-roku/build/project` with `root`, optional `profile`, `port` and
-`onBuild`; call its asynchronous `close()` to retire watchers and its owned
-workspace. Lower-level integrations use `createRokuMetroRefreshSession` and
+For a custom browser page, `react-native-roku/preview` exports
+[`bindPreviewRemote`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/PreviewControls.ts).
+It extends the [default preview key map](#check-the-browser-preview)
+with Space for Select and Backspace for Back. Pass `textEntry` to let
+an open editor keep its keys. Use `ownsKey` to leave Enter and Space to
+page controls. Each optional on-screen button sends a down and an up.
+Call `dispose()` to remove the listeners.
+
+For a custom [application context](#custom-application-lifetime), supply
+your own storage backend and a prefix reserved for preview data.
+
+```ts
+import { createCanvasTextEntry, createPreviewDeviceServices } from "react-native-roku/preview";
+
+const textEntry = createCanvasTextEntry();
+const services = createPreviewDeviceServices({
+  storage: sessionStorage,
+  prefix: "guide-preview:v1:",
+  textEntry,
+});
+```
+
+Pass `services` in the mount context and the same `textEntry` to
+`bindPreviewRemote`. Call `textEntry.dispose()` after the app retires.
+The [service adapter](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/PreviewServices.ts)
+stores each value under the prefix followed by `section:name`.
+A custom backend needs `length` and `key(index)` for listing keys
+(`C21_STORAGE_HOST`). Device facts are fixed samples unless supplied
+in `facts`. The default random source is the browser.
+
+To debug a missing highlight, run `observePreviewFocus` and pass its
+`observedSequence` as the second argument to `previewSceneSnapshot`.
+Compare `focus.requestSequence` and `focus.observedFixtureSequence`.
+The observer checks the newest request each frame and answers only
+for a matching focusable node. Call `stop()` when the page retires.
+These observations and any samples from `injectPreviewVideoSample`
+are browser fixtures. Verify focus and playback separately on the TV.
+
+### Custom development servers
+
+For a browser test, give the Node API an explicit `port: 0` to request
+an available loopback port. Use `server.url` for the actual address.
+The environment variable and project config still require a port
+from 1024 to 65535.
+
+```js
+import { createRokuProjectDevServer } from "react-native-roku/build/project";
+
+export async function checkPreview(root, inspectPage) {
+  const server = await createRokuProjectDevServer(root, { port: 0 });
+  try {
+    const { state, error } = server.snapshot();
+    if (state !== "ready") throw new Error(error ?? "Preview is " + state);
+    await inspectPage(server.url);
+  } finally {
+    await server.close();
+  }
+}
+```
+
+Pass the app directory and an async function that finishes its browser
+checks before returning. The server can start with a failed build.
+On later edits, use the optional `onBuild` callback to watch for
+`state === "ready"` with a higher `generation`. A failed rebuild
+can leave the previous page available. Keep test output outside
+`server.workspaceDirectory`. The server retires older builds as it
+publishes new ones and removes its workspace on close.
+
+Lower-level integrations use `createRokuMetroRefreshSession` and
 `writeRokuRefreshBootstrap` from `/build/frontend`. Keep one session and stable
 entry/generated paths across builds, pass `{session,generation}` as `refresh`
 to `buildRokuMetroModules`, and put the generated bootstrap before loading the
@@ -1368,6 +1514,8 @@ and activation journey as the default frontend. `pnpm check` and exact-archive
 candidate qualification include the Metro build/reload lanes and a separate
 `pnpm test:fast-refresh` installed-consumer browser journey locally.
 
+### Custom SDK builds
+
 For custom hosts, `createRokuHost` from `/sdk-host` owns SDK mechanics;
 `mountRegisteredApplication` from `/application` mounts a registered React app.
 React-side port types come from `/host` without SDK/Solid JSX types.
@@ -1380,9 +1528,8 @@ build the portable web runtime's transport from host ports such as
 `connectSecureTextSocket`: return `{ transport, dispose }`, return `undefined` to keep
 the host's own transport, and `dispose` runs after the content's disposal (and
 when startup fails). The mounted application also offers `select()` and a
-read-only `inputSnapshot()` for diagnostics. `bindIntlTimeZone(system)` from
-`/intl/en` configures the Intl zone from the observed device zone and follows
-later changes; call the function it returns on disposal.
+read-only `inputSnapshot()` for diagnostics. For a program guide with
+named time zones, see [Intl setup and disposal](compatibility.md#optional-intl-bootstrap).
 `prepareNativeComponents` from `/build` copies generic helpers into a generated
 tree. SDK compilation remains separate from the React frontend typecheck.
 `createRokuSdkConfiguration` includes `rokuSdkPipeline()`, which makes `rk build`
@@ -1393,31 +1540,55 @@ first call paid for the whole program's top-level bindings (about 5 ms per
 module in a large app). A `roku-config.ts` that builds its own configuration
 should set `pipeline: rokuSdkPipeline(preBuild)`. The build then refuses an
 entry that exports values or uses `import.meta` or top-level `await`.
-Load modules on first use. With Metro's inline requires a module runs when its
-import is first used, not before the first render; Hermes on a Roku runs the
-channel from source, so a large app started about 5 s sooner with them. The
-`bundler: "metro"` build turns them on when the app's Metro configuration leaves
-`transform.inlineRequires` unset, and warns when it sets `false` (as Expo's
-default does). A pipeline that runs Metro itself should set
-`transform.inlineRequires: true` in `getTransformOptions` for the Roku build.
 
-For the esbuild frontend, opt in with `"inlineRequires": true` in
-`roku.config.json`. The default is `false`. Bound imports and eligible assigned
-requires load the dependency when the build reads the imported value. Bare
-imports such as `import "./startup"` and static re-exports still evaluate eagerly.
-Top-level effects in bound dependencies can run later. Metro continues to use
-its own transform settings.
+After a successful SDK build and before making the channel ZIP, run
+[`lowerBlockScoping`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/blockScoping.mjs)
+on the SDK project's output. This step preserves loop bindings and
+variables in sibling blocks on Roku. It rewrites the directory's
+`.js` files in place and updates accompanying source maps. Pass the
+directory where you ran `rk build` as `sdkRoot`.
 
-After the SDK build, call `lowerBlockScoping` from `/build/project` on
-`dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
-JavaScript engine gives `let` and `const` function scope, so closures made in a
-loop share one variable and minified code that reuses names in sibling blocks
-breaks on the device unless they are lowered to `var` first.
+```js
+import { resolve } from "node:path";
+import { lowerBlockScoping } from "react-native-roku/build/project";
+
+export function prepareChannelScripts(sdkRoot) {
+  const directory = resolve(sdkRoot, "dist/sdk/bundle/source/compiled");
+  const files = lowerBlockScoping(directory);
+  if (!files.length) throw new Error("No compiled JavaScript in " + directory);
+  return files;
+}
+```
+
+An empty list can mean the path was wrong. The ordinary
+`react-native-roku build` command already runs this step in both profiles.
+Its SDK project root is `.roku/` for production or `.roku/development/`
+for development.
 
 Applications own routes, providers, queries, assets and product focus topology.
 The host owns native lifecycle, key transport, fonts/raster setup, native service
 adapters, retirement and exit requests. A stable `storageNamespace` keeps native
 application storage separate. Never edit installed dependency sources.
+
+### Load modules on first use
+
+Deferring a dependency can shorten startup if the app first uses it
+on a later screen. Check the first visit to that screen as well as launch.
+
+- Metro defaults to inline requires when the app leaves
+  `transform.inlineRequires` unset in `getTransformOptions`. The Roku
+  project build warns on an explicit `false`. A supplied block list
+  also survives the [Metro wrapper](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/metroFrontend.mjs).
+- For esbuild, opt in with `"inlineRequires": true` in `roku.config.json`.
+  The default is `false`. Eligible bound imports and assigned requires
+  defer evaluation until the app reads the value. Imports from `react`
+  and `react-native` are excluded. The option leaves Metro settings alone.
+
+If an app relies on a module registering something at startup, make
+that dependency explicit. With the esbuild option, a bare import such
+as `import "./startup"` still runs eagerly. Reading a named import only
+inside the detail screen can delay registration until a viewer opens it.
+See the [import order tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/inlineRequires.test.mjs).
 
 ### Custom application lifetime
 

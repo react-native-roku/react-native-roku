@@ -4,6 +4,9 @@
 
 Mark a chapter boundary in a preview of the next chapter. The colored
 and white lines leave a visible gap without relying on a dashed stroke.
+For a live progress bar, omit the played segment while its endpoints
+coincide. The stroke renderer skips a line of zero length. To show a dot
+at the starting position, draw a [Circle](drawing.Circle.md) there.
 
 ```tsx
 import { Text, View } from "react-native";

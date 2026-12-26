@@ -79,9 +79,23 @@ If your package declares a renderer peer, its range must exclude releases
 that lack any stable name your binding imports.
 
 Review [the library contract](library-support.md). Remove retired adapter
-flags. If you need the companion’s build plugin, include
-`@react-native-roku/adapters` in `buildPlugins`. Keep normal library imports.
-Retest each operation before moving the rest of your apps.
+flags. Keep normal library imports. Retest each operation before moving
+the rest of your apps.
+
+### Keep an existing Expo Router entry
+
+If 0.88.3 generated `roku.config.json` from `"main": "expo-router/entry"`,
+edit the existing file. Running `add` again stops at the existing config.
+
+1. Install the original `expo-router` and the matching companion. Add
+   `@react-native-roku/adapters` once to `buildPlugins` after reviewing
+   the plugin. This allows it to run code during builds.
+2. Keep `"entry": "expo-router/entry"` in the Roku configuration.
+   Remove an old `"entryMode": "registry"` if you previously registered
+   the app yourself. The generated root exports a component.
+3. Check the [Roku TypeScript project](getting-started.md#expo-router)
+   and run a type check. Open a detail route, return with Back and
+   [check incoming links](getting-started.md#check-incoming-links).
 
 ## Security changes after 0.88.2
 

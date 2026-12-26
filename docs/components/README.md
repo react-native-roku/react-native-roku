@@ -9,7 +9,8 @@ props, pass those from a parent screen.
 In the preview use the arrow keys, Enter and Escape for directions,
 Select and Back. Repeat the sequence on a Roku to check actual device
 behavior. See the [matrix](../compatibility-matrix.md) for individual
-props and [examples](../examples.md) for complete screens.
+props and [examples](../examples.md) for complete screens. When a
+handler fails, [look up its warning code](../callback-warnings.md).
 
 ## Remote controls
 
@@ -24,6 +25,7 @@ props and [examples](../examples.md) for complete screens.
 ## Forms and dialogs
 
 - [TextInput](TextInput.md) opens a keyboard dialog on Select.
+- [Keyboard](Keyboard.md) distinguishes a submitted search from a confirmed dialog close.
 - [Switch](Switch.md) changes a controlled setting with Select.
 - [Modal](Modal.md) contains focus and handles Back in a dialog.
 - [KeyboardAvoidingView](KeyboardAvoidingView.md) keeps shared form layout without shifting for the keyboard.
@@ -90,6 +92,7 @@ props and [examples](../examples.md) for complete screens.
 
 ## Launch and lifecycle APIs
 
+- [Platform](Platform.md) chooses remote instructions and reports the OS version when available.
 - [Linking](Linking.md) receives the launch URL and later links while a channel runs.
 - [AppState](AppState.md) hides optional artwork when the app leaves the foreground.
 - [Appearance](Appearance.md) selects a readable palette when no device scheme is available.

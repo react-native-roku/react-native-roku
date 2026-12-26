@@ -27,10 +27,15 @@ export default function ProgramInfo() {
 ## Roku limits
 
 The portal defaults to visible and fills the viewport outside parent
-clipping. `transparent` overrides `backdropColor`. An active modal
-handles Back and calls `onRequestClose`. The application changes
-`visible`. Use `animationType` of `none`, `fade` or `slide`. The animated
-paths use 300 ms timing and can keep the closing portal mounted.
+clipping. The default background is white. `style.backgroundColor` can
+change it, `backdropColor` takes precedence and `transparent` wins over
+both. A transparent portal still owns Back.
+
+Use `animationType` of `none` (default), `fade` or `slide`. The legacy
+`animated` flag doesn't select a transition. An unknown animation name
+from JavaScript falls back to `none` with `C03_MODAL_ANIMATION` by default.
+Fade and slide use 300 ms timing. `onShow` runs after opening completes.
+If you reopen while closing, the interrupted close doesn't call `onDismiss`.
 
 The modal remembers the focused control when presented. After dismissal
 it can request that target again if still present. It leaves a pending
@@ -38,7 +43,18 @@ focus request or focus already moved outside the dialog alone.
 
 ## Troubleshooting
 
-If Back seems trapped, ensure the handler actually sets `visible` to
-false. Keep a reachable close control inside the portal and the opener
-mounted behind it. When testing focus return, check for a fresh focus
-event after the close animation.
+If Back seems trapped, check `onRequestClose` on the topmost modal.
+The portal consumes Back even when you omit the callback. A closing
+portal keeps handling Back through the transition. Use `setOpen(false)`
+as above so another close request can't toggle the dialog open again.
+
+`C07_MODAL_CALLBACK` is one development warning shared by `onShow`,
+`onRequestClose` and `onDismiss`. Check each for a throw or rejected
+promise. Update `visible` before starting optional work such as logging.
+The portal won't dismiss itself if that work fails.
+
+Keep a reachable close control inside the portal and the opener mounted
+behind it. When testing focus return, check for a fresh focus event
+after the close animation. If you want a different target, request
+focus in `onDismiss` before awaiting anything. The return check follows
+that call without waiting for a promise.

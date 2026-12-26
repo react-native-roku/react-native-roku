@@ -38,11 +38,24 @@ export default function Categories() {
 
 Roku resolves animated nodes inside `style` on the JavaScript thread.
 The wrapper passes other props through. `useNativeDriver` does not move
-work to a separate thread. `Animated.timing` defaults to 500 ms.
-A scalar timing target must be a number.
+work to a separate thread. Look for `RNR_JS_ANIMATION_DRIVER` in
+development. `Animated.timing` defaults to 500 ms. A scalar timing
+target must be a number. Passing another animated value as `toValue`
+fails with `C06_ANIMATION_CONFIG` when the animation starts.
 
 ## Troubleshooting
 
-If a move restarts on each render, keep one value with `useAnimatedValue`.
-Stop the previous animation in cleanup. Check the `finished` flag on a
-completion callback before treating a cancelled transition as complete.
+If a move restarts on each render, keep one value with
+[`useAnimatedValue`](../../src/react-native/useAnimatedValue.ts).
+The hook reads the initial value only when it creates the value.
+Changing that argument later will not move the marker. Stop the
+previous animation in cleanup. Check the `finished` flag on a completion
+callback before treating a canceled transition as complete.
+
+To drive two styles from one value, [interpolate](../../src/animation/interpolation.ts)
+the second style as in the [scroll marker](Animated.ScrollView.md).
+For `C06_INTERPOLATE`, check that both ranges have the same length,
+with at least two entries and a nondecreasing numeric input range.
+Use consistent units such as `"0deg"` and `"90deg"`. Mixing degrees
+and radians in one output range fails. By default values extend past
+the range. Use `extrapolate: "clamp"` to stop at the endpoints.

@@ -37,6 +37,21 @@ pnpm typecheck
 pnpm dev
 ```
 
+### Restore a scrolled grid
+
+Switch the demo's `entry` from `src/Stream.tsx` to `src/Catalog.tsx`.
+Follow the [catalog walkthrough](../examples/hello-roku/README.md#browse-the-catalog)
+through both Back presses. Check the highlighted card **and** its position.
+If card 32 returns at the top, check the saved offset and the
+[FlatList row calculation](components/FlatList.md).
+
+Then go Up seven times and Left twice to return to card 1. Press Right
+twice and Down three times. Pause at `16 of 72`. Watch for focus jumping
+back to card 32 as the list mounts more rows. The grid clears its initial
+focus request once the target receives focus. The [device replay](../benchmarks/catalog/README.md#preferred-focus-after-row-remount)
+can also check that card 32 actually left the mounted window and returned
+while card 16 kept focus.
+
 ### Edit a profile
 
 Set `entry` to `src/Settings.tsx`. Select Edit profile, then Select
@@ -45,7 +60,10 @@ again to open the keyboard. The highlighted
 [TextInput](components/TextInput.md) through its ref. The field has
 `focusable={false}` so there is only one stop on the way to Save.
 
-- Type a name and cancel the keyboard. Live changes should disappear.
+- In the browser preview, press Enter on the field. Replace `Guest`
+  with a name and choose **Cancel** in the keyboard dialog. The form
+  should stay open and show `Guest`. While the dialog is open, the
+  browser editor handles input and preview remote keys are suspended.
 - Submit `Lake`, reopen the keyboard and cancel a second edit. Check
   that the field still says `Lake` and the button says **Save as Lake**.
 - Press Back in the form. The original profile should still be on
@@ -55,11 +73,14 @@ again to open the keyboard. The highlighted
 
 The [form state](../examples/hello-roku/src/profile.ts) tracks the
 saved name, the last keyboard submission and the text being edited.
-The keyboard sends `onBlur` after both submission and cancellation.
+The [TextInput](components/TextInput.md) can send `onBlur` after both
+submission and cancellation. The reducer copies the last submission
+back into the field on blur. This leaves **Cancel** in the form free
+to discard the entire draft, including a name submitted with **OK**.
 
 ### Play a local clip
 
-The episode list opens offline. To enable playback, use the
+Set `entry` to `src/Stream.tsx`. The episode list opens offline. To enable playback, use the
 [media generator](../benchmarks/media/README.md) from a second terminal in
 the repository root. It needs FFmpeg with `drawtext` and `libx264`,
 and either Menlo on macOS or DejaVu Sans Mono on Linux. Use a fresh
@@ -102,8 +123,8 @@ to compare what the app requested with what the player reported.
    Check for one toggle. Release, then press again to resume. The
    [key handler](../examples/hello-roku/src/Stream.tsx) responds only
    to the first `playPause` down event. It leaves Retry and Replay to
-   the on-screen controls. Use the remote for this test because the
-   preview keyboard maps Space to Select.
+   the on-screen controls. Use the remote for this test. The default
+   preview maps Enter to Select and has no Play/Pause key.
 5. Select Back 10 s during playback. Check the next position on screen.
    Finish the clip and select Replay. A new attempt clears the old clock.
    If the player refuses a control, check that **Retry** and **Episodes**
@@ -126,8 +147,40 @@ Check requests in the server terminal if the picture never appears.
   and whether the TV can reach the computer. On the TV, `localhost`
   would refer to the TV itself.
 
-Stop the server with Ctrl+C after the test. The preview cannot validate the native media pipeline.
+Stop the server with Ctrl+C after the manual test or leave it running
+for the journey below. The preview cannot validate the native media pipeline.
 See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
+
+### Check playback and Back in the lab
+
+The [episode journey](../examples/stream.journeys.json) uses the streaming
+starter with `origin` set. Build it in the generated demo directory with
+`pnpm build`. Keep the media server running. Set `demo` to the absolute
+path of that demo directory. Run the following from the renderer checkout.
+
+```sh
+pnpm lab:device --app="${demo:?}" --zip="$demo/dist/roku-app.zip" \
+  --journeys=examples/stream.journeys.json --dry-run
+```
+
+The dry run checks the journey file without contacting a TV. For a device
+run, follow the [shared device rules](dev-loop.md#rules-for-a-shared-device).
+Set `ROKU_HOST` and `ROKU_DEV_PASSWORD` in the environment and point
+`ROLLBACK_ZIP` at the currently installed developer channel without
+instant resume. This run replaces the channel and restores it afterward.
+
+```sh
+pnpm lab:device --app="${demo:?}" --zip="$demo/dist/roku-app.zip" \
+  --journeys=examples/stream.journeys.json --rollback="${ROLLBACK_ZIP:?}"
+```
+
+The journey selects the HLS episode, waits for playback to advance, presses
+Back and checks focus on `episode-0`. It waits for the player to close
+before pressing Down and repeating those checks on `episode-1` with MP4.
+In [the report](dev-loop.md#reading-the-report), inspect the `hls-stop`
+and `mp4-stop` steps under `journeys[].detail`. A successful return to the
+episode list alone cannot prove that playback stopped. Check picture,
+sound and the time display separately, then stop the server with Ctrl+C.
 
 ## Existing Expo app
 

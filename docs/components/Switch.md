@@ -34,3 +34,9 @@ If Select fires twice in your logic, avoid toggling state in both
 callbacks. If the switch never changes, feed the new value back through
 `value`. Check `disabled`, `aria-disabled` and `accessibilityState.disabled`
 if the remote skips it.
+
+If a migrated settings row lost its label or colors, put the label in a
+sibling `Text`. The switch ignores its children. Replace `onTintColor`
+and `tintColor` with `trackColor={{ true: "#15705a", false: "#50586a" }}`
+and use `thumbColor` for the thumb. `ios_backgroundColor` supplies the
+off color only when `trackColor.false` is missing.

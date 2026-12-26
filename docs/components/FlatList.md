@@ -11,16 +11,20 @@ import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 
 const episodes = Array.from({ length: 40 }, (_, i) => "Episode " + (i + 1));
+const halfVisible = { itemVisiblePercentThreshold: 50 };
 
 export default function Episodes() {
   const [selection, setSelection] = useState("Choose an episode");
+  const [visible, setVisible] = useState(0);
   return (
     <View>
-      <Text>{selection}</Text>
+      <Text style={{ color: "white" }}>{selection + " · Cards in view: " + visible}</Text>
       <FlatList
         horizontal
         style={{ height: 100, width: 600 }}
         data={episodes}
+        viewabilityConfig={halfVisible}
+        onViewableItemsChanged={({ viewableItems }) => setVisible(viewableItems.length)}
         keyExtractor={(title) => title}
         getItemLayout={(_, index) => ({ length: 200, offset: index * 200, index })}
         renderItem={({ item }) => (
@@ -67,8 +71,34 @@ export default function Episodes() {
 - Keep the viewability settings stable. Changing the configuration or
   switching between a callback and no callback for `onViewableItemsChanged`
   requires a new list `key` (`C05_LIST_VIEWABILITY_CHANGE`).
+  The counter includes a card when at least half its width is in the
+  list viewport. It doesn't tell you whether another view covers it.
+  Use the two separate props above in TypeScript. The runtime reads
+  the first pair in `viewabilityConfigCallbackPairs`, but `FlatListProps`
+  omits that field.
 
 ## Troubleshooting
+
+### Load more episodes
+
+Add `onEndReached` to the shelf above. The 40 cards span 8,000 units.
+The default threshold is two viewport widths, or 1,200 units here.
+At horizontal offset 6,200 the distance from the right edge is
+`8000 - 600 - 6200 = 1200`, so the callback can already run. Set
+`onEndReachedThreshold={0.5}` to wait until 300 units remain.
+With only eight cards, the default can trigger on the first layout.
+Without declared lengths the last card must be measured first.
+
+Guard against loading the same page twice. A change in content length
+can trigger another call while the viewer is still near the end.
+Moving away beyond the threshold and coming back can also trigger it.
+If the request fails, offer a Retry button. Staying at the edge with
+unchanged content won't retry the request.
+
+In development, `C05_LIST_EDGE_CALLBACK` means a start or end callback
+threw or returned a rejected promise. `C05_LIST_VIEWABILITY_CALLBACK`
+means the same for a viewability callback. Both warn once and allow
+later notifications. Neither replays the missed work.
 
 ### Return to a card after opening details
 

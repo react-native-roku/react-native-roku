@@ -34,6 +34,13 @@ corners. Use finite, nonnegative border widths.
 
 ## Troubleshooting
 
+If two cards share a `nativeID`, the [direct renderer](../../src/direct/placements.ts)
+can assign the second a placement ID such as `poster~2`. The development
+warning `C03_VIEW_ID` can appear only once even when many cards collide.
+Give each card a unique ID, including the shelf when the same episode
+appears on two shelves. Even with [strict checks](../getting-started.md#reject-a-fallback-during-testing),
+this path can silently assign suffixes in production.
+
 If a focus ring is cut off, move it to a wrapper outside the clipped
 artwork. For `C03_ROUNDED_SURFACE`, read the message in a development
 build. Check the values even on a device that supports rounded corners.
