@@ -162,20 +162,21 @@ export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
     );
     result = { ...result, lineHeight };
   }
-  return result;
-}
-
-/** Letter spacing that is not a finite number, and text transforms Roku lacks, draw as none. */
-function usableStyle(style: LayoutStyle): LayoutStyle {
-  let result = usableTextDimensions(style);
-  if (style.letterSpacing != null && !Number.isFinite(Number(style.letterSpacing))) {
+  const raw = style.letterSpacing;
+  const spacing = typeof raw === "string" ? Number(raw) : raw;
+  if (spacing != null && !Number.isFinite(spacing)) {
     degraded(
       "C04_LETTER_SPACING",
-      `letterSpacing ${String(style.letterSpacing)} is not a finite number; the line is drawn without spacing.`,
+      "The requested letterSpacing is invalid. Drawing the line without spacing.",
       "C04_LETTER_SPACING:finite",
     );
     result = { ...result, letterSpacing: 0 };
   }
+  return result;
+}
+
+function usableStyle(style: LayoutStyle): LayoutStyle {
+  let result = usableTextDimensions(style);
   const transform = style.textTransform;
   if (
     transform != null &&

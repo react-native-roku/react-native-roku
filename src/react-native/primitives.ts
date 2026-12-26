@@ -246,7 +246,7 @@ function primitiveStyle(
     (hasBorder(flattened) || flattened.borderRadius != null || hasLogicalCorners(flattened))
       ? normalizeBorders(flattened)
       : flattened;
-  if (style && (style.fontSize != null || style.lineHeight != null))
+  if (style && (style.fontSize != null || style.lineHeight != null || style.letterSpacing != null))
     style = usableTextDimensions(style);
   if (style?.textAlign != null) style = labelAlignment(style);
   if (style?.borderStyle != null && style.borderStyle !== "solid") {

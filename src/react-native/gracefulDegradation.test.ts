@@ -138,6 +138,25 @@ describe("text", () => {
     expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
   });
 
+  it("keeps invalid tracking out of native and bitmap renderer selection", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "plain", style: { letterSpacing: Number.NaN } }, "Plain"),
+        h(Text, { nativeID: "other", style: { letterSpacing: Infinity } }, "Other"),
+      ),
+    );
+    try {
+      expect(f.byId("plain")?.fields.text).toBe("Plain");
+      expect(f.byId("other")?.fields.text).toBe("Other");
+      expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+      expect(warnings.count("C04_TEXT_RASTER")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   const request = {
     style: { fontSize: 10 } as Record<string, unknown>,
     metrics: { lineHeight: 12, width: (value: string) => value.length * 5 },

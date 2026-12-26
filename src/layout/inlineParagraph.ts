@@ -83,16 +83,16 @@ export function layoutInlineParagraph(
   if (!source.length) return { lines: [], width: 0, height: 0, truncated: false };
   const bounded = paragraphRuns(source);
   const runs = bounded.runs.map((run, index) => {
+    const style = usableTextDimensions(run.style);
     if (
-      Number(run.style.letterSpacing ?? 0) ||
-      run.style.textShadowColor != null ||
-      run.style.textShadowRadius != null
+      Number(style.letterSpacing ?? 0) ||
+      style.textShadowColor != null ||
+      style.textShadowRadius != null
     )
       degraded(
         "C04_INLINE_RASTER",
         "Tracked or shadowed mixed text needs the multi-run raster adapter, which is not installed; its runs are drawn without letter spacing or shadow.",
       );
-    const style = usableTextDimensions(run.style);
     const metrics = provider.metrics(style);
     // layoutText folds CRLF within one run. A style change can split the pair.
     let text = run.text;

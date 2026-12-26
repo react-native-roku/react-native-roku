@@ -92,6 +92,15 @@ it("refuses invalid width but handles fractional line counts and tracking", () =
   ).not.toThrow();
 });
 
+it("removes nonfinite spacing before selecting the mixed text renderer", () => {
+  const style = Object.freeze({ letterSpacing: Infinity });
+  const result = layoutInlineParagraph([{ text: "abc", style }], provider);
+  expect(result.width).toBe(30);
+  expect(result.lines[0].runs[0].style.letterSpacing).toBe(0);
+  expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+  expect(warnings.count("C04_INLINE_RASTER")).toBe(0);
+});
+
 it("keeps all the text in the last available style without changing the input", () => {
   const runs = Array.from({ length: 70 }, (_, index) => ({
     text: String(index),
