@@ -2088,6 +2088,13 @@ Routes without a trigger still get a tab, and `BottomAccessory` draws nothing.
 
 ## React Navigation
 
+For this candidate use the [navigation setup](getting-started.md#react-navigation)
+and check the [installed bindings](library-support.md#what-changed-in-0884-rc2).
+The versions, host runs and device results below describe the earlier
+bundled adapters.
+
+### Historical behavior of the bundled navigators
+
 `@react-navigation/native` 7.5.2 with `@react-navigation/native-stack` 7.21.1
 runs on the Roku adapters, and so do `@react-navigation/stack` 7.12.2 and
 `@react-navigation/bottom-tabs` 7.22.0. Host tests render a real container and
@@ -2171,11 +2178,9 @@ What does not, or differs:
   runtime (the drawer and its screens, through the Reanimated and gesture-handler
   adapters); it has not been tried on a device. Nothing can swipe it open.
 
-The Roku build takes the React Native variants of three files in
-`@react-navigation/native` (`useBackButton`, `useDocumentTitle` and
-`useLinking`). The portable variants never listen for Back, and read `document`
-and `window.history`, which a channel does not have. Other `.native` files are
-not used: most import native modules that this package does not implement.
+The earlier build selected native variants of `useBackButton`,
+`useDocumentTitle` and `useLinking`. Check the [current file selection](#how-roku-resolves-platform-code)
+if a different version assumes a browser or misses remote Back presses.
 
 ## Focus recovery
 

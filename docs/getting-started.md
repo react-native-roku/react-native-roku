@@ -217,10 +217,10 @@ Ordinary Labels in the same faces continue through the normal Label path.
 
 ## Navigation
 
-Most apps need nothing beyond React state: keep the current screen in state,
-render one screen at a time and let Back close the screen you opened. The
-starter's `src/Catalog.tsx` is a complete version of this with a virtualized
-grid, focus and scroll restoration, and a modal. A minimal two-screen app:
+For two screens, keep the current selection in React state. Let Back
+close the detail screen. The starter's `src/Catalog.tsx` adds a virtualized
+grid, focus and scroll restoration, and a modal. Try this smaller version
+in `src/App.tsx` with `entry` set to `"src/App.tsx"`.
 
 ```tsx
 import { useCallback, useEffect, useState } from "react";
@@ -278,7 +278,7 @@ function Detail({ item, onBack }: { item: string; onBack: () => void }) {
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       onBack();
-      return true; // handled: do not pass Back to an older handler
+      return true;
     });
     return () => subscription.remove();
   }, [onBack]);
@@ -293,17 +293,19 @@ function Detail({ item, onBack }: { item: string; onBack: () => void }) {
 }
 ```
 
-How this works:
+Open Coastal roads and press Back once to check the returning highlight.
+Press Back again on a device to check the channel exit.
 
 - `BackHandler.addEventListener("hardwareBackPress", handler)` returns a
-  subscription; call `remove()` in the effect cleanup. The most recently
-  registered handler runs first. Return `true` when the handler used the press;
-  return `false` to let an older handler (or the host) see it. Pressing Back on
-  the root screen does not close the channel on the devices measured, so the
-  root screen needs no handler (see [known platform
-  behaviour](compatibility.md#known-platform-behaviour)).
+  subscription. Call `remove()` in the effect cleanup. Back handlers run
+  in reverse registration order. Return `true` synchronously to consume
+  the press or `false` to pass it on. The SDK host requests exit on an
+  unhandled Back key down. See the [device observations](compatibility.md#known-platform-behaviour).
 - Register the handler only while the screen that owns it is mounted, as
-  `Detail` does. A `Modal` has its own Back handling through `onRequestClose`.
+  `Detail` does. If the screen stays mounted underneath a modal, suspend
+  its listener while the dialog is open, as `Catalog.tsx` does. Change
+  `visible` in the [modal’s](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Modal.md)
+  `onRequestClose` callback.
 - Give the first control of each screen `hasTVPreferredFocus`. To return focus
   to the item the user opened, remember it (`lastOpened`) and set
   `hasTVPreferredFocus` on that item when the list renders again.
@@ -429,13 +431,27 @@ each native dependency, including `react-native-screens`,
 `react-native-gesture-handler` and `react-native-safe-area-context`, has
 an implementation for Roku. The renderer does not replace these imports.
 
-Then use it as on any platform:
+With a matching native stack and its bindings installed, try this
+two-screen example. Both actions have a visible focus ring.
 
 ```tsx
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from "@react-navigation/native-stack";
+import { Button } from "react-native";
 
-const Stack = createNativeStackNavigator();
+type Routes = { Home: undefined; Details: undefined };
+const Stack = createNativeStackNavigator<Routes>();
+
+function Home({ navigation }: NativeStackScreenProps<Routes, "Home">) {
+  return <Button title="Show details" onPress={() => navigation.push("Details")} />;
+}
+
+function Details({ navigation }: NativeStackScreenProps<Routes, "Details">) {
+  return <Button title="Back to home" onPress={() => navigation.goBack()} />;
+}
 
 export default function App() {
   return (
@@ -449,27 +465,21 @@ export default function App() {
 }
 ```
 
-- Remote Back pops the stack: React Navigation registers a `BackHandler`
-  listener, and on the first screen it lets Back through, which closes the
-  channel. A listener you add yourself (a `Modal`, an open menu) runs first.
-- Screens you leave stay mounted but hidden, and the remote cannot reach them.
-  There are no slide transitions, swipe-back gestures or native headers; set
-  `headerShown: false` and draw your own header, or use React Navigation's
-  JavaScript header.
-- Focus follows the screens as on tvOS and Android TV: when the focused
-  control's screen is hidden, focus goes to the top-left control of the new
-  screen, and when that screen closes it returns to the control that opened it.
-  `hasTVPreferredFocus` or `requestTVFocus()` (for example in `useFocusEffect`)
-  choose a different control, and win because they run first.
+- Press Select on Show details. Check that focus moves to Back to home
+  and that the covered control cannot take focus. Repeat with a longer
+  list and check that Back returns to the opener.
+- Test the remote Back key separately from the on-screen button. If it
+  exits from Details, check that the installed navigator registers a Back
+  handler and that the [resolver](compatibility.md#how-roku-resolves-platform-code)
+  chose the intended platform files.
+- For links, configure `NavigationContainer` with prefixes and screen
+  paths. See [the stack example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/App.tsx)
+  for a parameterized item route. Check cold and running-channel links
+  independently.
 
-- The theme's default background is light; pass `theme={DarkTheme}` or your
-  own, as above.
-- A channel launch or running-channel input can supply a URL in `contentId`.
-  Configure the usual `NavigationContainer linking` prefixes and screen paths.
-
-[Compatibility](compatibility.md#react-navigation) lists what is and is not
-supported. The Roku build chooses React Navigation's `.native` Back, title and
-link files by itself; there is nothing to configure.
+The [earlier navigation results](compatibility.md#react-navigation)
+used bundled adapters. Review the [current binding limits](library-support.md#what-changed-in-0884-rc2)
+when selecting versions.
 
 ## Fast focus moves
 
