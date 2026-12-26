@@ -32,17 +32,21 @@ function watchRemovedElements() {
   setFlagsFromString("--expose_gc");
   const collect: () => void = runInNewContext("gc");
   const nextTurn = setImmediate;
-  const refs = new Set<WeakRef<Element>>();
+  const refs = new Map<WeakRef<Element>, number>();
   let removed = 0;
+  let lap = 0;
   // A spy's argument history would keep the whole tree alive. Publication sees
   // every detached descendant and excludes moves within the same commit.
   const publish = DirectPlacements.prototype.publish;
   DirectPlacements.prototype.publish = function (this: DirectPlacements, dirty, detached) {
-    for (const element of detached) refs.add(new WeakRef(element));
+    for (const element of detached) refs.set(new WeakRef(element), lap);
     removed += detached.length;
     return publish.call(this, dirty, detached);
   };
   return {
+    beginLap(index: number) {
+      lap = index;
+    },
     get removed() {
       return removed;
     },
@@ -51,8 +55,21 @@ function watchRemovedElements() {
       // Leave virtual time fixed while V8 crosses a real job boundary.
       await new Promise<void>((resolve) => nextTurn(resolve));
       collect();
-      for (const ref of refs) if (ref.deref() === undefined) refs.delete(ref);
-      return refs.size;
+      const memory = process.memoryUsage();
+      const seen = new WeakSet<Element>();
+      const byType: Record<string, number> = Object.create(null);
+      let oldestLap: number | undefined;
+      for (const [ref, when] of refs) {
+        const element = ref.deref();
+        if (!element || element.attached || seen.has(element)) {
+          refs.delete(ref);
+          continue;
+        }
+        seen.add(element);
+        oldestLap ??= when;
+        byType[element.type] = (byType[element.type] ?? 0) + 1;
+      }
+      return { count: refs.size, byType, oldestLap, memory };
     },
     restore() {
       DirectPlacements.prototype.publish = publish;
@@ -134,6 +151,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         const samples = [];
         let firstMismatch: string | undefined;
         for (let lap = 1; lap <= 40; lap++) {
+          elements.beginLap(lap);
           let missed = 0;
           const move = async (key: string, expected: string, ms = 600) => {
             const from = focus();
@@ -170,12 +188,17 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           scene.router.tables.length = scene.router.keyEvents.length = 0;
           log.mockClear();
           const reachable = await elements.reachable();
+          const { memory } = reachable;
           const { focusedID, targets, observers } = app.inputSnapshot();
           samples.push({
             lap,
             missed,
             lostKeyEvents: scene.router.lostKeys,
-            heapBytes: process.memoryUsage().heapUsed,
+            heapBytes: memory.heapUsed,
+            externalBytes: memory.external,
+            arrayBufferBytes: memory.arrayBuffers,
+            removalsSoFar: elements.removed,
+            oldestRetainedLap: reachable.oldestLap,
             focusedID,
             counts: {
               nodes: scene.nodes.size,
@@ -185,7 +208,8 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               rasterizedTitles: rasterizedTitles(scene),
               targets,
               observers,
-              reachableRemovedElements: reachable,
+              reachableRemovedElements: reachable.count,
+              reachableRemovedByType: reachable.byType,
             },
           });
         }
