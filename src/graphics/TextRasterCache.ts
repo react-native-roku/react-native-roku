@@ -420,19 +420,34 @@ class VisibleRasterQueue {
       let visible = !owners;
       if (owners) {
         let retained = 0;
+        let failure: unknown;
         for (const owner of owners) {
-          const priority = owner();
+          let priority: ReturnType<RasterPriority>;
+          try {
+            priority = owner();
+          } catch (error) {
+            failure = error;
+            priority = "obsolete";
+          }
+          // The callback can close the queue or add an owner that needs
+          // the image immediately, even if every earlier owner has gone.
+          if (this.closed) return;
+          if (!entry.owners) {
+            visible = true;
+            break;
+          }
           if (priority === "obsolete") continue;
           owners[retained++] = owner;
           if (priority === "visible") visible = true;
         }
         owners.length = retained;
-        if (!retained) {
+        if (!retained && !visible) {
           this.jobs.splice(index, 1);
           if (job.mask) this.queuedMasks--;
           this.removeEntry(entry);
           job.reject(
-            new RokuHostError("C04_RASTER_OBSOLETE", "Queued bitmap no longer has an owner"),
+            failure ??
+              new RokuHostError("C04_RASTER_OBSOLETE", "Queued bitmap no longer has an owner"),
           );
           continue;
         }

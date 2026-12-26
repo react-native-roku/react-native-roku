@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import type { TextRasterLease } from "./textRaster.types";
 
-function fixture(maximumBytes = 400) {
+function fixture(maximumBytes = 400, prioritizeVisible = false) {
   let disposed = false;
   const transport: TextRasterTransport = {
     mask: vi.fn(async (spec) => new Uint8Array(spec.width * spec.height)),
@@ -15,10 +15,79 @@ function fixture(maximumBytes = 400) {
       disposed = true;
     }),
   };
-  const cache = new TextRasterCache(transport, maximumBytes);
+  const cache = new TextRasterCache(transport, maximumBytes, undefined, prioritizeVisible);
   const pixels = { key: "same", width: 10, height: 10, pixels: () => new Uint8Array(400) };
   return { cache, transport, pixels };
 }
+
+it("keeps drawing after a queued mask's priority check throws", async () => {
+  const { cache, pixels, transport } = fixture(800, true);
+  const failure = Error("Cannot check visibility");
+  try {
+    const next = cache.acquirePixels({ ...pixels, key: "next" });
+    const failed = cache.acquirePixels({
+      ...pixels,
+      kind: "mask",
+      priority() {
+        throw failure;
+      },
+    });
+    await expect(failed).rejects.toBe(failure);
+    const lease = await next;
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 1 });
+    const retry = await cache.acquirePixels(pixels);
+    expect(transport.write).toHaveBeenCalledTimes(2);
+    retry.release();
+    lease.release();
+  } finally {
+    cache.dispose();
+  }
+});
+
+it.each(["visible", "obsolete"] as const)(
+  "stops scanning when a priority check disposes the cache and returns %s",
+  async (priority) => {
+    const { cache, pixels, transport } = fixture(800, true);
+    const first = cache.acquirePixels({ ...pixels, key: "first" });
+    const mask = cache.acquirePixels({
+      ...pixels,
+      kind: "mask",
+      priority() {
+        cache.dispose();
+        return priority;
+      },
+    });
+    await Promise.all([
+      expect(first).rejects.toThrow("C04_RASTER_DISPOSED"),
+      expect(mask).rejects.toThrow("C04_RASTER_DISPOSED"),
+    ]);
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  },
+);
+
+it("shares a queued bitmap with a caller that joins inside the last priority check", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  let nested: Promise<TextRasterLease> | undefined;
+  try {
+    const outer = await cache.acquirePixels({
+      ...pixels,
+      priority() {
+        nested = cache.acquirePixels(pixels);
+        return "obsolete";
+      },
+    });
+    const inner = await nested!;
+    expect(inner.image).toBe(outer.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    outer.release();
+    inner.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
 
 it.each([400, 800])(
   "reserves one shared entry before a reentrant same-key draw (budget=%s)",
