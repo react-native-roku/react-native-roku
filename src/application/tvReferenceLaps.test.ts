@@ -8,6 +8,8 @@ import { homeRows, relatedRows } from "../../examples/tv-reference/heavy/catalog
 import config from "../../examples/tv-reference/heavy/roku.config.json";
 import type { Element } from "../direct/node";
 import { DirectPlacements } from "../direct/placements";
+import { createDirectReconciler } from "../direct/reconciler";
+import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
@@ -274,5 +276,76 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       });
     },
     120_000,
+  );
+}
+
+// A covered screen can keep its previous native children until reveal.
+// Compare the same mask replaced alone and inside a keyed group.
+for (const grouped of [false, true]) {
+  const shape = grouped ? "grouped" : "leaf";
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `releases old leases after revealing 40 covered ${shape} mask replacements`,
+    async () => {
+      const viewport = { width: 120, height: 100 };
+      const style = { width: 40, height: 40 };
+      const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
+      const port = new LapSceneGraph(() => {});
+      const { provider, diagnostics } = lapRasters();
+      const scene = new DirectScene(port, {
+        viewport,
+        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+        textRaster: provider,
+      });
+      const root = createDirectReconciler(scene);
+      const render = (key: number, hidden: boolean) => {
+        const mask = createElement("maskGroup", { key, layout });
+        root.render(
+          createElement(
+            "group",
+            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+            grouped ? createElement("group", { key, layout: { style } }, mask) : mask,
+          ),
+        );
+      };
+      const counts = () => {
+        const screen = scene.root.children[0];
+        if (screen?.kind !== "element") throw Error("Missing cover");
+        return {
+          heldRemovals: screen.heldRemovals?.size ?? 0,
+          nodes: port.nodes.size,
+          ...diagnostics(),
+        };
+      };
+      vi.useFakeTimers();
+      try {
+        render(0, false);
+        await vi.advanceTimersByTimeAsync(0);
+        const initial = counts();
+        expect(initial.liveLeases).toBe(1);
+        render(0, true);
+        expect(port.root.children[0].fields.visible).toBe(false);
+        const covered = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          render(lap, true);
+          await vi.advanceTimersByTimeAsync(32);
+          if (lap === 10 || lap === 40) covered.push({ lap, ...counts() });
+        }
+        render(40, false);
+        await vi.advanceTimersByTimeAsync(600);
+        const revealed = counts();
+        console.info(`Covered ${shape} masks`, JSON.stringify({ initial, covered, revealed }));
+        expect(port.created).toBeGreaterThan(40);
+        expect(revealed).toEqual(initial);
+      } finally {
+        try {
+          root.unmount();
+        } finally {
+          provider.dispose();
+          vi.useRealTimers();
+        }
+      }
+      expect(diagnostics().liveLeases).toBe(0);
+      expect(port.nodes.size).toBe(1);
+    },
   );
 }
