@@ -1801,7 +1801,10 @@ programmatic scroll does not fabricate a native drag or record interaction.
 Native drag delivery remains pending. Callback function replacement uses the
 current committed function, including pending timer delivery. Same-value configs
 are allowed; changing config values or callback nullability requires a new list
-React key. `viewabilityConfigCallbackPairs` fails explicitly. Retirement cancels
+React key. If you pass `viewabilityConfigCallbackPairs`, only the first pair
+is used. Its config and callback each fall back to the corresponding list prop
+when missing. Extra pairs trigger `C05_LIST_VIEWABILITY_PAIRS` (a warning by
+default). Retirement cancels
 pending callbacks and revokes saved interaction handles. Independent consumers
 cover 30,001 items with bounded retained work; the SDK/Canvas column fixture
 separately checks original-item token delivery. This profile does not certify
@@ -2696,14 +2699,20 @@ Row keys are the section `key` (or its index) plus the item key.
 
 The ref method `scrollToLocation({ sectionIndex, itemIndex, animated, viewOffset,
 viewPosition })` maps to `scrollToIndex`. As upstream, `itemIndex` 0 is the
-section header and 1 is the first item; the footer follows the last item. A
-slot whose header or footer is not rendered goes to the nearest row of that
-section. `getItemLayout(sections, index)` counts a header and a footer slot for
-every section, as upstream, whether or not they render.
+section header and 1 is the first item. The footer follows the last item.
+An omitted header or footer resolves to the first or last row of the section.
+If the section has no rows, the target becomes the next available row or,
+at the end, the last row of the list. A list with no rows throws `C05_LIST_INDEX`.
+
+`initialScrollIndex` addresses the flattened rows. A nonzero starting row
+needs `getItemLayout(sections, index)`, whose index counts a header and
+a footer slot for every section, even when you omit the renderers.
+See [the two-day schedule](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SectionList.md)
+for an example where the row and slot differ.
 
 `stickySectionHeadersEnabled` is accepted but headers do not stick. `inverted: true`
-draws the rows in their normal order with one warning; `refreshing` and `onRefresh` are accepted and ignored; `numColumns` and
-`initialScrollIndex` are not accepted.
+draws the rows in their normal order with one warning. `refreshing` and `onRefresh`
+are accepted and ignored. `numColumns` is unavailable.
 
 ## Windowed collections
 
@@ -2722,7 +2731,8 @@ and all items in that row share one controller, matching the pinned upstream
 cell renderer. Replaced item objects refresh `leadingItem` while retaining
 other separator state. Retired controllers cannot update a returning key.
 Measured separators can change size; declared layout remains the consumer's
-responsibility. Viewability callbacks remain outside this subset.
+responsibility. Viewability callbacks report qualifying items, with one
+configuration per list.
 
 `removeClippedSubviews` is an optimization hint: native groups remain attached
 inside the retained React window for both values. React windowing still unmounts
