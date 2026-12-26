@@ -11,6 +11,7 @@ import { DirectPlacements } from "../direct/placements";
 import { createDirectReconciler } from "../direct/reconciler";
 import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
+import { NativeSystemState } from "../react-native/NativeSystemState";
 import { viewForNativeTag } from "../react-native/nativeViewHandle";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
@@ -105,6 +106,7 @@ function watchRemovedElements() {
 
 function mount() {
   const keys = new RokuKeySession();
+  const system = new NativeSystemState({ appState: "active" });
   const scene = new LapSceneGraph((event) =>
     keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
   );
@@ -112,6 +114,7 @@ function mount() {
   const app = mountApplication(
     {
       scene,
+      system,
       viewport: { width: 1920, height: 1080 },
       graphics: { effects: true, composedMasks: true },
       textRaster: provider,
@@ -151,7 +154,7 @@ function mount() {
     await settle(ms);
     return received && !keys.isPressed;
   }
-  return { app, scene, diagnostics, traffic, settle, focus, press };
+  return { app, scene, system, diagnostics, traffic, settle, focus, press };
 }
 
 for (const journey of ["Home rows", "Detail and Back"]) {
@@ -165,7 +168,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       let fixture: ReturnType<typeof mount> | undefined;
       try {
         fixture = mount();
-        const { app, scene, diagnostics, traffic, settle, focus, press } = fixture;
+        const { app, scene, system, diagnostics, traffic, settle, focus, press } = fixture;
         await settle(30);
         expect(focus()).toBe("profile:0");
         expect(await press("OK", 1_000)).toBe(true);
@@ -178,6 +181,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(traffic().pngWrites).toBeGreaterThan(0);
         expect(elements.removed).toBeGreaterThan(0);
         expect(scene.openSubscriptions).toBeGreaterThan(0);
+        expect(system.listenerCount).toBeGreaterThan(0);
         expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
         expect(yoga.live).toBeGreaterThan(0);
 
@@ -255,6 +259,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               yogaNodes: yoga.live,
               reachableRemovedRecords: scene.reachableRemovedRecords(),
               listeners: scene.listenerCount,
+              systemListeners: system.listenerCount,
               openSubscriptions: scene.openSubscriptions,
               timers: vi.getTimerCount(),
               rasters: diagnostics(),
@@ -321,12 +326,13 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           vi.useRealTimers();
         }
       }
-      const { app, scene, diagnostics } = fixture;
+      const { app, scene, system, diagnostics } = fixture;
       expect(yoga.live).toBe(0);
       expect(scene.nodes.size).toBe(1);
       expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
       expect(scene.listenerCount).toBe(0);
       expect(scene.openSubscriptions).toBe(0);
+      expect(system.listenerCount).toBe(0);
       expect(scene.router.physical).toBeUndefined();
       expect(app.inputSnapshot()).toEqual({
         focusedID: null,
