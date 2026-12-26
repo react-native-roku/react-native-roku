@@ -518,9 +518,46 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
   }
 });
 
+it("shortens only the dialog title and keeps the draft and Unicode clusters intact", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const titles: string[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+    textEntry: {
+      open(request) {
+        validateTextEntryRequest(request);
+        titles.push(request.title);
+        expect(request.text).toBe("draft");
+        return { result: new Promise<string | null>(() => {}), close() {} };
+      },
+    },
+  });
+  const prefix = "a".repeat(254);
+  const render = async (props: NativeTextInputProps) => {
+    root.render(createElement(TextInput, { ref, defaultValue: "draft", ...props }));
+    await root.whenCommitted();
+    ref.current!.focus();
+    expect(ref.current!.isFocused()).toBe(true);
+    ref.current!.blur();
+  };
+  try {
+    await render({ "aria-label": prefix + "🙂", accessibilityLabel: "Other" });
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(0);
+    await render({ accessibilityLabel: prefix + "🙂 more" });
+    await render({ placeholder: prefix + "e\u0301 more" });
+    expect(titles).toEqual([prefix + "🙂", prefix + "…", prefix + "…"]);
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
 it.each([
   { maxLength: 0, nativeLimit: 1, logicalLimit: 0 },
   { maxLength: 5000, nativeLimit: 4096, logicalLimit: 4096 },
+  { maxLength: "auto" as unknown as number, nativeLimit: 4096, logicalLimit: 4096 },
 ])(
   "keeps the keyboard usable with maxLength $maxLength",
   async ({ maxLength, nativeLimit, logicalLimit }) => {

@@ -15,6 +15,7 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
 import { MAX_TEXT_ENTRY_LENGTH } from "../services/textEntryRequest";
+import { graphemeBoundaries } from "../layout/textSegmentation";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
@@ -72,10 +73,32 @@ function inputText(value: unknown): string | undefined {
     degraded("C04_INPUT_TEXT", "Ignoring a non-string TextInput value. Pass text as a string.");
 }
 
-function textInputLimit(maxLength: number | undefined): number {
-  return maxLength == null || Number.isNaN(maxLength)
+function keyboardTitle(input: NativeTextInputProps): string {
+  const title =
+    inputText(input["aria-label"]) ??
+    inputText(input.accessibilityLabel) ??
+    inputText(input.placeholder) ??
+    "Enter text";
+  // validateTextEntryRequest limits just the dialog title to 256 UTF-16 units.
+  if (title.length <= 256) return title;
+  degraded(
+    "C07_TEXT_ENTRY",
+    "Shortening the keyboard title to fit Roku. The field keeps its full label.",
+    "C07_TEXT_ENTRY:title",
+  );
+  let end = 0;
+  for (const boundary of graphemeBoundaries(title.slice(0, 260))) {
+    if (boundary > 255) break;
+    end = boundary;
+  }
+  return title.slice(0, end) + "…";
+}
+
+function textInputLimit(maxLength: unknown): number {
+  const value = typeof maxLength === "string" ? Number(maxLength) : maxLength;
+  return typeof value !== "number" || Number.isNaN(value)
     ? MAX_TEXT_ENTRY_LENGTH
-    : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(maxLength)));
+    : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(value)));
 }
 
 function notifyTextInput<Args extends unknown[]>(
@@ -289,11 +312,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 "Roku's keyboard accepts limits from 1 to 4096. TextInput applies its supported limit to the submitted text.",
               );
             const pending = port.open({
-              title:
-                input["aria-label"] ??
-                input.accessibilityLabel ??
-                input.placeholder ??
-                "Enter text",
+              title: keyboardTitle(input),
               text: latestValue.current.slice(0, limit === 0 ? 0 : MAX_TEXT_ENTRY_LENGTH),
               secure: input.secureTextEntry === true,
               domain: input.secureTextEntry
@@ -458,7 +477,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       canceled = true;
     };
   }, []);
-  const display = value || props.placeholder || "";
+  const display = value || inputText(props.placeholder) || "";
   const alignment = props.textAlign && resolveTextInputAlignment(props.textAlign, props.style);
   return createElement(
     Text,
