@@ -8,6 +8,8 @@ Use the [issue forms](https://github.com/react-native-roku/react-native-roku/iss
 for bugs and compatibility requests. Include a [small reproduction](docs/getting-started.md#report-an-issue)
 with public sample data. Report [security issues privately](https://github.com/react-native-roku/react-native-roku/blob/HEAD/SECURITY.md).
 
+Use the [architecture guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/architecture.md)
+to find the code that handles an import, a render or a remote key.
 Use macOS or Linux. Windows fails the host OS check in `doctor`.
 Use the pinned Node/pnpm versions and run `pnpm check`. That command validates
 runtime and SDK types, host/build contracts, package hygiene, an independent

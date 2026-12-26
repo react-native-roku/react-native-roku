@@ -263,6 +263,9 @@ and the measurements](docs/tv-focus-performance.md).
 
 ## Develop the package itself
 
+Follow a screen from import to SceneGraph in the
+[architecture guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/architecture.md).
+
 This section is for contributors working in the
 [package repository](https://github.com/react-native-roku/react-native-roku). The
 commands below exist only in that checkout; they are not in your app or in the
