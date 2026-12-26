@@ -117,6 +117,17 @@ it("skips shadow geometry when the final opacity or color turns the shadow off",
   expect(warnings.all()).toContainEqual(expect.stringContaining("style.shadowColor"));
 });
 
+it("reserves the boxShadow warning for the first visible layer in a string", async () => {
+  const show = (boxShadow: string) => renderTwice(() => h(View, { style: { boxShadow } }));
+  await show("0px 2px 4px transparent");
+  await show("transparent 1px 1px, 2px 2px rgba(1, 2, 3, 0), inset 1px 0 #0000");
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  await show("0px 2px 4px transparent, 1px 2px rgba(0, 0, 0, 0.3)");
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+  await show("1px 2px");
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+});
+
 it("leaves FlatList's own anchor handling and internal scroll props alone", async () => {
   await renderTwice(() =>
     h(FlatList, {

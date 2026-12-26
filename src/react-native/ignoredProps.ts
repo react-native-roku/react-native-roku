@@ -19,15 +19,23 @@ function visibleColor(value: unknown) {
   if (typeof value !== "string" && typeof value !== "number") return false;
   return ((normalizeColor(value) ?? 0) & 255) !== 0;
 }
+function visibleBoxShadow(value: unknown): boolean {
+  if (typeof value !== "string")
+    return Array.isArray(value) && value.some((entry) => entry && visibleColor(entry.color));
+  // Collapse color functions before splitting the list. Their own commas
+  // separate channels, not shadows. An omitted color defaults to black.
+  const input = value.toLowerCase();
+  const list = input.replace(/(?:rgba?|hsla?)\([^()]*\)|#[\da-f]+/g, (color) => {
+    const parsed = normalizeColor(color);
+    return parsed != null && (parsed & 255) === 0 ? "transparent" : "black";
+  });
+  return list.split(",").some((part) => {
+    const layer = part.trim();
+    return !!layer && layer !== "none" && !/\btransparent\b/.test(layer);
+  });
+}
 const independentShadows: readonly Rule[] = [
-  [
-    "boxShadow",
-    shadow,
-    (value) =>
-      typeof value === "string"
-        ? !!value.trim() && value.trim() !== "none"
-        : Array.isArray(value) && value.some((entry) => entry && visibleColor(entry.color)),
-  ],
+  ["boxShadow", shadow, visibleBoxShadow],
   ["elevation", shadow, positive],
 ];
 const shadowColor: readonly Rule[] = [["shadowColor", shadow, visibleColor]];
