@@ -125,9 +125,11 @@ function mount() {
   async function press(key: string, ms: number) {
     scene.router.press(key);
     scene.router.flush();
+    const received = keys.isPressed;
     scene.router.press(key, false);
     scene.router.flush();
     await settle(ms);
+    return received && !keys.isPressed;
   }
   return { app, scene, diagnostics, traffic, settle, focus, press };
 }
@@ -146,7 +148,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         const { app, scene, diagnostics, traffic, settle, focus, press } = fixture;
         await settle(30);
         expect(focus()).toBe("profile:0");
-        await press("OK", 1_000);
+        expect(await press("OK", 1_000)).toBe(true);
         expect(focus()).toBe(card(0));
         expect(app.inputSnapshot().targets).toBeGreaterThanOrEqual(homeRows.flat().length);
         const initial = diagnostics();
@@ -167,7 +169,8 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           let missed = 0;
           const move = async (key: string, expected: string, ms = 600) => {
             const from = focus();
-            await press(key, ms);
+            if (!(await press(key, ms)))
+              firstMismatch ??= `lap ${lap} incomplete press and release for ${key}`;
             const { focusedID: to, focusedEnabled } = app.inputSnapshot();
             const target = scene.router.physical;
             if (from === to) missed++;
@@ -225,6 +228,8 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               rasters: diagnostics(),
               rasterizedTitles: rasterizedTitles(scene),
               targets,
+              routerEntries: scene.router.nodes?.size ?? 0,
+              pendingReports: scene.router.outbox.length,
               observers,
               reachableRemovedElements: reachable.count,
               reachableRemovedByType: reachable.byType,
