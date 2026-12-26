@@ -453,6 +453,27 @@ describe("Image props", () => {
     expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
   });
 
+  it("keeps invalid and missing candidate sizes from hiding a sized image", () => {
+    const f = mounted();
+    const first = { uri: "pkg:/unknown.png" };
+    const sized = { uri: "pkg:/sized.png", width: 800, height: 600 };
+    const source = [
+      { uri: "pkg:/invalid.png", width: NaN, height: 60 },
+      { uri: "pkg:/invalid2.png", width: Object.create(null) as number, height: 60 },
+      first,
+      sized,
+    ];
+    f.render({ source });
+    expect(poster(f).fields.uri).toBe(sized.uri);
+    f.render({ source: [first, sized] });
+    expect(poster(f).fields.uri).toBe(sized.uri);
+    f.render({ source: [first, sized], style: { width: "100%", height: 30 } });
+    expect(poster(f).fields.uri).toBe(first.uri);
+    f.render({ source: source.slice(0, 2) });
+    expect(poster(f).fields.uri).toBe(source[0].uri);
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
   it("takes default dimensions from one source before applying the style", async () => {
     const f = mounted();
     const source = { uri: "pkg:/icon.png", width: 32, height: 24, scale: 2 };

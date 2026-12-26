@@ -151,23 +151,45 @@ function usableUri(value: unknown): value is string {
   return false;
 }
 
-/** A list picks the entry whose pixel count is closest to the view, or the first without a view size. */
+function pixelLength(value: unknown): number {
+  if (typeof value === "number") return value;
+  return typeof value === "string" ? Number(value) : NaN;
+}
+
+/** Pick the nearest known pixel count, or the first usable URI without a size match. */
 function pick(
   source: ImageSourcePropType | undefined,
   style?: { width?: unknown; height?: unknown },
 ): ImageSource | null {
   if (!Array.isArray(source)) return single(source as ImageSource | string | number | null);
-  const list = (source as readonly ImageSource[]).filter((entry) => usableUri(entry?.uri));
-  const wanted = Number(style?.width) * Number(style?.height);
-  if (!(wanted > 0)) return list[0] ?? null;
-  const area = (entry: ImageSource) => (entry.width ?? 0) * (entry.height ?? 0);
-  return (
-    list.reduce<ImageSource | null>(
-      (best, entry) =>
-        !best || Math.abs(area(entry) - wanted) < Math.abs(area(best) - wanted) ? entry : best,
-      null,
-    ) ?? null
-  );
+  const width = pixelLength(style?.width);
+  const height = pixelLength(style?.height);
+  const wanted = width * height;
+  const matchSize = width > 0 && height > 0 && Number.isFinite(wanted);
+  let best: ImageSource | null = null;
+  let distance = Infinity;
+  for (const entry of source as readonly ImageSource[]) {
+    if (!usableUri(entry?.uri)) continue;
+    best ??= entry;
+    if (!matchSize || entry.width == null || entry.height == null) continue;
+    const w = pixelLength(entry.width);
+    const h = pixelLength(entry.height);
+    const area = w * h;
+    if (!Number.isFinite(area) || w < 0 || h < 0) {
+      degraded(
+        "C08_IMAGE_ASSET",
+        "Ignoring invalid image dimensions when choosing a source. Supply positive pixel sizes.",
+        "C08_IMAGE_ASSET:size",
+      );
+      continue;
+    }
+    if (area === 0) continue;
+    const delta = Math.abs(area - wanted);
+    if (delta >= distance) continue;
+    distance = delta;
+    best = entry;
+  }
+  return best;
 }
 function ignoredHeaders(): void {
   degraded(
