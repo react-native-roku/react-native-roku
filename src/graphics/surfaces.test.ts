@@ -100,6 +100,19 @@ describe("rounded native surfaces and clipping", () => {
     expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(1);
   });
 
+  it("explains percentage radii separately from invalid points and stays quiet for zero", () => {
+    const square = normalizeBorders({ borderRadius: "0%", borderEndStartRadius: "0.0%" });
+    expect(hasRoundedCorners(square)).toBe(false);
+    expect(warnings.all()).toEqual([]);
+    expect(hasRoundedCorners({ borderRadius: -1 })).toBe(false);
+    for (const value of ["50%", "25%"]) {
+      const style = normalizeBorders({ borderRadius: 5, borderTopEndRadius: value });
+      expect(surfaceRadii(style, 32, 16)).toEqual([5, 0, 5, 5]);
+    }
+    expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(2);
+    expect(warnings.all()).toContainEqual(expect.stringContaining("half its width in points"));
+  });
+
   it.each([-1, NaN, Infinity])("treats %s as zero on each border path", (borderWidth) => {
     expect(roundedBorder({ borderWidth })).toEqual({ width: 0, asymmetric: false });
     const style = { borderWidth: 2, borderLeftWidth: borderWidth, borderRadius: 4 };

@@ -20,6 +20,17 @@ const cornerFields = [
 
 function radius(value: unknown): number {
   if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  // React Native resolves percentages separately along each axis. The Roku
+  // effect and the bitmap clip share a single circular radius per corner.
+  if (typeof value === "string" && value.endsWith("%")) {
+    if (/^[+-]?(?:0+(?:\.0*)?|\.0+)%$/.test(value)) return 0;
+    degraded(
+      "C03_ROUNDED_SURFACE",
+      "Roku uses square corners for percentage radii. For a circle, use a square View and set borderRadius to half its width in points.",
+      "percentage-radius",
+    );
+    return 0;
+  }
   degraded(
     "C03_ROUNDED_SURFACE",
     "Using square corners for invalid corner radii. Use nonnegative point values.",
