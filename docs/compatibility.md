@@ -2210,8 +2210,10 @@ The runtime supplies `navigator.product` as `"ReactNative"` when there is no
 supports `append`, `getAll` and `getParts`. Pass it as the body of a `Request`
 or `fetch` to send text fields, including repeated names. Leave `Content-Type`
 unset so the runtime can include the matching multipart boundary. A supplied
-header is preserved. If you supply a boundary, use one nonempty value that
-does not start a delimiter line in the form. Ambiguous or empty boundaries
+header is preserved. A header without a boundary triggers a development
+warning because the server may be unable to parse the form. If you supply
+a boundary, use one nonempty value that does not start a delimiter line in
+the form. Ambiguous or empty boundaries
 fail before dispatch. A file part (`{ uri, name, type }`) fails with
 `C22_FETCH_BODY` before dispatch because the transport carries text only.
 Roku has no `XMLHttpRequest`, `Blob`, `File` or `FileReader` shim. Use the

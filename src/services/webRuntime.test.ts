@@ -123,6 +123,33 @@ describe("application web API compatibility", () => {
     }
   });
 
+  it("preserves a bare content type and explains the missing boundary once", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("field", "sample-value");
+    const url = "https://fixture.invalid/form";
+    const init = { method: "POST", body: form as unknown as FormData };
+    await fetch(url, init);
+    const headers = { "Content-Type": "multipart/form-data; boundary=ok" };
+    await fetch(url, { ...init, headers });
+    expect(warnings.count("C22_FETCH_BODY")).toBe(0);
+    headers["Content-Type"] = "multipart/form-data";
+    await fetch(url, { ...init, headers });
+    const request = new PortableRequest(url, { ...init, headers });
+    await fetch(request.clone() as unknown as Request);
+    expect(requests).toHaveLength(4);
+    for (const sent of requests.slice(2)) {
+      expect(sent.headers["content-type"]).toBe("multipart/form-data");
+      expect(sent.body).toContain("sample-value");
+    }
+    expect(warnings.count("C22_FETCH_BODY")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("sample-value");
+  });
+
   it("respects a caller's multipart header and rejects files before transport", async () => {
     const transport = vi.fn(async (_request: WebRequest) => ({
       status: 200,

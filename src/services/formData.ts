@@ -1,3 +1,4 @@
+import { warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 interface FilePart {
@@ -83,6 +84,12 @@ export function multipartBody(form: PortableFormData, contentType: string | null
     return `Content-Disposition: ${disposition}\r\n\r\n${text}\r\n`;
   });
   const supplied = suppliedBoundary(contentType);
+  if (contentType != null && !supplied)
+    warnOnce(
+      "form-data-content-type",
+      "C22_FETCH_BODY",
+      "The supplied Content-Type has no multipart boundary. Leave it unset so Roku can include the boundary for this FormData body.",
+    );
   const base = supplied ?? randomBoundary();
   let boundary = base;
   for (let suffix = 1; parts.some((part) => part.includes("\r\n--" + boundary)); suffix++) {

@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 220 codes with 113 KEEP, 82 DEGRADE and 25 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 220 codes with 112 KEEP, 82 DEGRADE and 26 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -379,7 +379,7 @@ an image, wrap an absolutely positioned `Image` and its siblings in a `View`.
 | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `C22_FETCH_ABORT`    | DEGRADE  | Without native cancellation an aborted `fetch` still rejects with `AbortError` and its response is dropped; the request runs on. |
 | `C22_FETCH_BINARY`   | KEEP     | Data loss: a text-only transport cannot return a binary body.                                                                    |
-| `C22_FETCH_BODY`     | KEEP     | Data loss: only text request bodies can be sent.                                                                                 |
+| `C22_FETCH_BODY`     | MIXED    | A supplied Content-Type without a boundary warns. Files, binary bodies and invalid multipart boundaries are rejected.            |
 | `C22_FETCH_COOKIES`  | DEGRADE  | `credentials: 'include'` sends and stores no cookies; the request goes out as `omit`.                                            |
 | `C22_FETCH_HOST`     | KEEP     | The firmware fetch is unavailable.                                                                                               |
 | `C22_FETCH_METHOD`   | KEEP     | An HTTP method outside the firmware contract.                                                                                    |
