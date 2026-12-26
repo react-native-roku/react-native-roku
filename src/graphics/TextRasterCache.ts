@@ -350,6 +350,10 @@ export class TextRasterCache implements TextRasterProvider {
     };
   }
   private trim(additional: number): string[] {
+    // A non-finite measured width can survive frame calculation. Even a
+    // failed draw would leave the byte counter at NaN and disable eviction.
+    if (!Number.isSafeInteger(additional) || additional <= 0)
+      throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid raster allocation size");
     const retired: Entry[] = [];
     let retainedBytes = this.bytes;
     for (const entry of this.entries.values()) {

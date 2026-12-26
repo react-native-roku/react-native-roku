@@ -43,6 +43,33 @@ it("shares equivalent rasters, protects live leases, evicts released files, and 
   await expect(provider.acquire(request())).rejects.toThrow("retired");
 });
 
+it("keeps the byte budget intact when a measured width is not finite", async () => {
+  const base = request();
+  const spec = textRasterSpec(base, true);
+  const bytes = spec.width * spec.height * 4;
+  const transport: TextRasterTransport = {
+    draw: vi.fn(async (_runs, name) => `fixture:/${name}`),
+    mask: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(async () => {}),
+    dispose() {},
+  };
+  const cache = new TextRasterCache(transport, bytes);
+  const first = await cache.acquire(base);
+  first.release();
+  await expect(
+    cache.acquire({ ...base, layout: { ...base.layout, width: NaN } }),
+  ).rejects.toMatchObject({ code: "C04_RASTER_GEOMETRY" });
+  expect(cache.diagnostics()).toEqual({ entries: 1, bytes, pending: 0, leased: 0 });
+  expect(transport.delete).not.toHaveBeenCalled();
+  const same = await cache.acquire(base);
+  expect(same.image).toBe(first.image);
+  await expect(cache.acquire(request("red"))).rejects.toMatchObject({ code: "C04_RASTER_BUDGET" });
+  expect(transport.draw).toHaveBeenCalledTimes(1);
+  same.release();
+  cache.dispose();
+});
+
 it("keeps native font positions and alignment, admits whole non-Latin runs, and rejects unsafe tracked shaping", () => {
   const original = request();
   const tracked = textRasterSpec({
