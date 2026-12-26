@@ -210,7 +210,7 @@ helpers. A computed import can evade this check.
 - `react-native-roku/native` for platform types and native registration
 - `react-native-roku/react-native` for React Native types and components
 - `react-native-roku/primitives` for host hooks, device operations and views
-- `react-native-roku/drawing` for vector drawing
+- `react-native-roku/drawing` for [dynamic shapes and bitmap limits](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/DynamicSvg.md)
 - `react-native-roku/image` for images
 - `react-native-roku/motion` for animation
 - `react-native-roku/scene` for scene types and host errors

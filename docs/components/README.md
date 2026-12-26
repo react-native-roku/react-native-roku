@@ -61,6 +61,7 @@ props and [examples](../examples.md) for complete screens.
 - [SceneVideoObserver](SceneVideoObserver.md) observes a single descendant video.
 - [SceneGraphAudio](SceneGraphAudio.md) mounts nonvisual audio and packaged WAV effects.
 - [LinearGradient](LinearGradient.md) draws a title backdrop when effects are available.
+- [DynamicSvg](DynamicSvg.md) draws a measured icon from a library’s vector data.
 
 ## Animated components
 
