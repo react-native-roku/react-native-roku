@@ -28,9 +28,11 @@ before starting the preview or connecting a device.
 
 `pnpm dev` prints the Canvas preview URL, usually <http://127.0.0.1:9389>.
 Set `ROKU_DEV_PORT` or `dev.port` in `roku.config.json` to change the port.
-Saving a source or config file rebuilds the app and reloads the page.
-Expect local state to reset. A compile error shows an overlay and keeps
-the last good app on screen until you fix it.
+Restart the preview after changing the port. Save a file under `src/` to
+rebuild. The default esbuild preview reloads the page and resets local
+state. A development Metro preview can keep state across component edits.
+If you see an error overlay over an old screen, open `/__roku/status`
+on the preview URL and check the latest build's `state` and `error`.
 
 ### Build a ZIP
 

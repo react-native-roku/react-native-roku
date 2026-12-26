@@ -168,14 +168,31 @@ Application names must be identifiers containing letters, digits or underscores.
 With the Router build plugin enabled, `routes` names the folder of an [Expo Router](#expo-router) app (`app` or
 `src/app` when absent); `"entry": "expo-router/entry"` selects it explicitly.
 
-The browser Canvas host watches source and config and serializes/coalesces builds.
-The default esbuild frontend reloads after a completed successful build. An error overlay retains the
-last good app until the error is fixed. Configuration files remain watched after
-atomic editor replacements. `ROKU_DEV_PORT` overrides the port. This is a full
-page reload: React state and in-memory credentials reset. Apps may explicitly
-use preview-owned `sessionStorage` for their own development credentials; the
-platform does not copy credentials from another app. Native rendering, video,
-focus observations and performance still need device qualification.
+### Check the browser preview
+
+Start `pnpm dev` in the starter or `pnpm roku:dev` in a pnpm app set up
+with `add`. Open the local URL it prints. If port 9389 is busy, stop
+the other preview or try `ROKU_DEV_PORT=9390 pnpm dev` in the starter.
+The environment variable takes precedence over `dev.port`. Choose an
+integer from 1024 to 65535 and restart the preview to change ports.
+
+- **No rebuild after an edit.** The CLI watches an existing `src/` tree
+  and selected project files including `roku.config.json`, `package.json`
+  and `babel.config.cjs`. An entry like `App.tsx` at the project root or a
+  route under `app/` falls outside that tree. Restart the preview after
+  changing files outside the watch list.
+- **Old screen after a build error.** Open `/__roku/status` on the same
+  preview URL. Check `state` and `error`. The `generation` number advances
+  when a new build is published. The last good screen can remain under
+  an error overlay while you fix the source.
+- **Lost state after saving.** The default esbuild preview reloads the
+  page on a successful build. React state and in-memory credentials reset.
+  [Metro development previews](#existing-build-pipelines-and-metro)
+  can keep state across safe component edits.
+
+Check native rendering, video, focus and performance on a device.
+
+### Build a channel ZIP
 
 ```sh
 pnpm build
@@ -1212,7 +1229,12 @@ selection.
 Unsupported private React Native imports and SDK imports in frontend code fail
 explicitly. Upstream React Native types alone do not prove implementation support.
 
-An existing Metro configuration can use:
+For the built-in Metro build, set `"bundler": "metro"` in
+`roku.config.json` and install the [reviewed tools](https://github.com/react-native-roku/react-native-roku/blob/HEAD/config/toolchain.json).
+The CLI wraps the resolver and Babel transformer for this build. Skip
+the manual wrappers below when using that path.
+
+If you run your own Metro pipeline, wrap your existing configuration.
 
 ```js
 const { withRoku } = require("react-native-roku/metro");
@@ -1276,9 +1298,11 @@ entry modes, fonts, production/development profiles and SDK ZIP paths use the
 same project builder. The SDK stage still compiles native mechanics separately.
 Metro/Babel config and package manifest edits trigger full preview reloads.
 
-Custom build systems call `buildRokuMetroModules` from `/build/frontend` with
-`root`, `entry`, `outfile`, optional `profile`, `configPath` or `configuration`,
-and the entry's named `exports` (default `mountApplication`). It prepares full
+Custom build systems call `buildRokuMetroModules` from `react-native-roku/build/frontend`
+with `root`, `entry`, `outfile`, optional `profile` and the entry's named
+`exports` (default `mountApplication`). To supply Metro settings, pass either
+`configPath` or a `configuration` object. Passing both throws before bundling.
+This builder applies the Roku wrappers too. It prepares full
 collation data before Metro scans files, using the same bounded static data
 extractor as esbuild. It then writes ESM modules with one Metro require cache,
 source maps and a default 2 MiB code limit per module. An oversized module or an
