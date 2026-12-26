@@ -1755,22 +1755,20 @@ remain pending. See the upstream
 [batch configuration](https://reactnative.dev/docs/optimizing-flatlist-configuration)
 for the responsiveness/fill-rate tradeoff.
 
-`onEndReached({ distanceFromEnd })` and `onEndReachedThreshold` work as in
-React Native, so an infinite list can load its next page. The callback runs when
+Use `onEndReached({ distanceFromEnd })` to request the next page. It runs when
 the distance from the visible end to the content end is within the threshold
-(in viewport lengths, default 2), after the first layout, a scroll (including the
-scroll that moves focus into view), a content size change or new data. It runs
-once for a given content length, runs again after the data grows, and runs again
-after the list has been scrolled back beyond the threshold. Content shorter than
+(`onEndReachedThreshold` in viewport lengths, default 2). Check for a call
+on first layout, after a scroll (including one that moves focus into view)
+or when the content size changes. While within the threshold it runs once
+per content length. Moving outside and back in permits a fresh call even
+at the same length. Content shorter than
 the viewport reports a distance of 0. `onStartReached({ distanceFromStart })` and
 `onStartReachedThreshold` behave the same way at the start. Both work for
 horizontal lists, and with `numColumns` the distance is measured along the rows.
-An edge is reported only once the row there has a declared or measured length, so
-a list without `getItemLayout` waits until that row has mounted. One difference
-from React Native 0.86: when no threshold is given, this list uses the documented
-default of 2 viewport lengths, where the reference code checks only 2 points.
-Content with zero length never reports. These are host contracts; native scrolling
-is not qualified.
+For a nonempty list the row at that edge must have a declared or measured
+length. Content with zero length never reports. If the callback throws or
+returns a rejected promise, the list warns once in development and still
+counts the notification as delivered. Handle retries in the app.
 
 `onViewableItemsChanged` and one `viewabilityConfig` form a bounded JavaScript
 profile. Known row metrics in the retained range determine viewability after
@@ -1801,10 +1799,16 @@ programmatic scroll does not fabricate a native drag or record interaction.
 Native drag delivery remains pending. Callback function replacement uses the
 current committed function, including pending timer delivery. Same-value configs
 are allowed; changing config values or callback nullability requires a new list
-React key. If you pass `viewabilityConfigCallbackPairs`, only the first pair
-is used. Its config and callback each fall back to the corresponding list prop
-when missing. Extra pairs trigger `C05_LIST_VIEWABILITY_PAIRS` (a warning by
-default). Retirement cancels
+React key.
+
+For TypeScript with `FlatList` or `VirtualizedList`, pass `viewabilityConfig`
+and `onViewableItemsChanged` separately. Only `SectionList` declares
+`viewabilityConfigCallbackPairs` among these three lists. At runtime, if
+pairs reach the list, only the first pair is used. Its config and callback
+each fall back to the corresponding list prop when missing. Extra pairs
+trigger `C05_LIST_VIEWABILITY_PAIRS` (a warning by default).
+
+Retirement cancels
 pending callbacks and revokes saved interaction handles. Independent consumers
 cover 30,001 items with bounded retained work; the SDK/Canvas column fixture
 separately checks original-item token delivery. This profile does not certify
