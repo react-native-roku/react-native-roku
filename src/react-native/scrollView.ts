@@ -22,11 +22,13 @@ import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusSc
 import { coveredCollectionLayouts, type FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { degraded, warnOnce } from "../host/degrade";
+import { warnIgnoredProps } from "./ignoredProps";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeFocusEvent } from "./focusEvents";
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+declare const __DEV__: boolean;
 
 export interface ScrollEvent {
   readonly nativeEvent: {
@@ -150,6 +152,7 @@ const axes = {
 };
 const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
   (allProps, forwardedRef) => {
+    if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("ScrollView", allProps);
     const {
       tvFocusScrollPlan,
       contentInset,

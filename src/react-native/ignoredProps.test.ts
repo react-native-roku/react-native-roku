@@ -1,0 +1,114 @@
+import { createElement as h, type ReactElement } from "react";
+import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { createNativeRoot } from "./createNativeRoot";
+import { FlatList } from "./flatList";
+import { Image } from "./image";
+import { Text, View } from "./primitives";
+import { ScrollView } from "./scrollView";
+
+const warnings = developmentWarnings();
+const style = { width: 200, height: 100 };
+
+async function renderTwice(element: () => ReactElement) {
+  const root = createNativeRoot(new RecordingSceneGraph(), {
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 30 }) },
+  });
+  try {
+    for (let pass = 0; pass < 2; pass++) {
+      root.render(element());
+      await root.whenCommitted();
+    }
+  } finally {
+    root.unmount();
+  }
+}
+
+const scroll = {
+  stickyHeaderIndices: [0],
+  contentOffset: { x: 0, y: 12 },
+  pagingEnabled: true,
+  maintainVisibleContentPosition: { minIndexForVisible: 0 },
+};
+const shadows = {
+  boxShadow: [{ offsetX: 2, offsetY: 1 }],
+  elevation: 4,
+  shadowColor: "black",
+  shadowOpacity: 0.3,
+  shadowOffset: { width: 0, height: 2 },
+  shadowRadius: 3,
+};
+const text = { adjustsFontSizeToFit: true };
+const image = { capInsets: { left: 1 }, blurRadius: 2, srcSet: "pkg:/asset.png 1x" };
+const source = { uri: "pkg:/asset.png" };
+
+function screen() {
+  return h(
+    ScrollView,
+    { style, ...scroll },
+    h(View, { style: [style, shadows] }),
+    h(Text, { style: shadows, ...text }, "Title"),
+    h(Image, { source, style, ...image }),
+  );
+}
+
+it("names each ignored prop or style once across components and renders", async () => {
+  await renderTwice(screen);
+  const names = Object.keys({ ...scroll, ...shadows, ...text, ...image });
+  const messages = warnings.all().filter((message) => message.startsWith("C03_IGNORED_PROP "));
+  expect(messages).toHaveLength(names.length);
+  for (const name of names) {
+    const matches = messages.filter((message) => message.includes(name + " on Roku. "));
+    expect(matches, name).toHaveLength(1);
+    expect(matches[0].split(" on Roku. ")[1].length).toBeGreaterThan(10);
+  }
+});
+
+it("skips false, empty, zero, overridden, touch and platform settings", async () => {
+  const off = {
+    pagingEnabled: false,
+    stickyHeaderIndices: [],
+    contentOffset: { x: 0, y: 0 },
+    maintainVisibleContentPosition: null,
+    onTouchStart() {},
+    bounces: true,
+  };
+  const plain = {
+    boxShadow: [],
+    elevation: 0,
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowColor: "transparent",
+    shadowOffset: { width: 0, height: 0 },
+  };
+  await renderTwice(() =>
+    h(
+      ScrollView,
+      { ...off, style },
+      h(View, { style: [shadows, plain] }),
+      h(Text, { ...{ adjustsFontSizeToFit: false }, style }, "Title"),
+      h(Image, { ...{ capInsets: { left: 0 } }, style, source, blurRadius: 0, srcSet: "" }),
+    ),
+  );
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+});
+
+it("leaves FlatList's own anchor handling and internal scroll props alone", async () => {
+  await renderTwice(() =>
+    h(FlatList, {
+      data: [],
+      style,
+      maintainVisibleContentPosition: { minIndexForVisible: 0 },
+      renderItem: () => h(View),
+    }),
+  );
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+});
+
+it("stays silent in production", async () => {
+  vi.stubGlobal("__DEV__", false);
+  await renderTwice(screen);
+  expect(warnings.all()).toEqual([]);
+});

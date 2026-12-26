@@ -9,6 +9,7 @@ import {
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded, warnOnce } from "../host/degrade";
+import { warnIgnoredProps } from "./ignoredProps";
 import {
   generatedSceneFields,
   plainImageLayout,
@@ -265,6 +266,7 @@ function createImageLoadSession(
   return session;
 }
 
+declare const __DEV__: boolean;
 const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => {
   const { width, height, alt } = props;
   const style = useMemo<NativeStyle>(
@@ -285,6 +287,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       element.style,
     ),
     tint = props.tintColor ?? element.style.tintColor;
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Image", props, element.style);
   const rounded = hasRoundedCorners(element.style),
     border = rounded ? insetBorder(element.style) : 0;
   if (props.transition)

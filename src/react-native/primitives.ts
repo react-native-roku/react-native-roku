@@ -1,4 +1,5 @@
 import { warnOnce } from "./devWarning";
+import { warnIgnoredProps } from "./ignoredProps";
 import {
   createContext,
   createElement,
@@ -449,6 +450,7 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("View", props, element.style);
   const { input } = host;
   const { nativeTag } = element;
   const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
@@ -928,6 +930,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     (typeof props.children === "string" || typeof props.children === "number");
   const host = useNativeHost();
   const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Text", props, element.style);
   const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
