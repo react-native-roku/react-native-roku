@@ -34,8 +34,40 @@ export function borderWidth(value: unknown): number {
   return 0;
 }
 
+// Yoga consumes logical widths, but SceneGraph paints physical rectangles.
+// Resolve both here so a border reserves space on the side where it appears.
+function physicalEdges(style: LayoutStyle): LayoutStyle {
+  if (
+    style.borderStartWidth == null &&
+    style.borderEndWidth == null &&
+    style.borderStartColor == null &&
+    style.borderEndColor == null &&
+    style.borderBlockColor == null &&
+    style.borderBlockStartColor == null &&
+    style.borderBlockEndColor == null
+  )
+    return style;
+  const result = { ...style };
+  const left = style.direction === "rtl" ? "End" : "Start";
+  for (const logical of ["Start", "End"]) {
+    const side = logical === left ? "Left" : "Right";
+    const width = "border" + logical + "Width";
+    const color = "border" + logical + "Color";
+    if (style[width] != null) result["border" + side + "Width"] = style[width];
+    if (style[color] != null) result["border" + side + "Color"] ??= style[color];
+    delete result[width];
+    delete result[color];
+  }
+  const top = style.borderBlockStartColor ?? style.borderBlockColor;
+  const bottom = style.borderBlockEndColor ?? style.borderBlockColor;
+  if (top != null) result.borderTopColor = top;
+  if (bottom != null) result.borderBottomColor = bottom;
+  return result;
+}
+
 /** Keep invalid overrides at zero in Yoga as well as in the paint and mask paths. */
 export function normalizeBorders(style: LayoutStyle): LayoutStyle {
+  style = physicalEdges(style);
   let normalized: Record<string, unknown> | undefined;
   for (const key in style) {
     if (!key.startsWith("border")) continue;

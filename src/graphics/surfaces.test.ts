@@ -5,7 +5,13 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
 import { miteredBorderPixels, roundedBorderPixels } from "./RoundedBorder";
-import { hasRoundedCorners, roundedBorder, roundedMask, surfaceRadii } from "./surfaces";
+import {
+  hasRoundedCorners,
+  normalizeBorders,
+  roundedBorder,
+  roundedMask,
+  surfaceRadii,
+} from "./surfaces";
 
 const warnings = developmentWarnings();
 const text = {
@@ -13,6 +19,27 @@ const text = {
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
 };
 describe("rounded native surfaces and clipping", () => {
+  it("resolves block and inline colors and clears invalid logical widths before paint", () => {
+    const style = Object.freeze({
+      borderWidth: 2,
+      borderStartWidth: -1,
+      borderLeftColor: "white",
+      borderStartColor: "red",
+      borderBlockColor: "blue",
+      borderBlockEndColor: "green",
+    });
+    const physical = normalizeBorders(style);
+    expect(physical).toMatchObject({
+      borderLeftWidth: 0,
+      borderLeftColor: "white",
+      borderTopColor: "blue",
+      borderBottomColor: "green",
+    });
+    expect(physical.borderStartWidth).toBeUndefined();
+    expect(roundedBorder(physical)).toEqual({ width: 2, asymmetric: true });
+    expect(warnings.count("C03_BORDER")).toBe(1);
+  });
+
   it("normalizes overlapping corners", () => {
     expect(surfaceRadii({ borderRadius: 999 }, 100, 60)).toEqual([30, 30, 30, 30]);
     expect(surfaceRadii({ borderTopLeftRadius: 80, borderTopRightRadius: 40 }, 60, 200)).toEqual([

@@ -244,6 +244,39 @@ describe("transforms, gradients and colors", () => {
     expect(processColor({} as never)).toBeUndefined();
     expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
   });
+  it("lays out and paints logical borders on the same side as direction changes", async () => {
+    const style = Object.freeze({
+      width: 40,
+      height: 40,
+      borderStartWidth: 3,
+      borderEndWidth: 5,
+      borderStartColor: "red",
+      borderEndColor: "blue",
+    });
+    const card = (direction: string) =>
+      h(
+        View,
+        { style: [style, { direction }] },
+        h(View, { nativeID: "inside", style: { width: 8, height: 8 } }),
+      );
+    const f = await mount(card("ltr"));
+    const edge = (color: string) =>
+      f.nodes().find((n) => n.type === "rectangle" && n.fields.color === color)?.fields;
+    try {
+      expect(f.byId("inside")?.fields.translation).toEqual([3, 0]);
+      expect(edge("0xFF0000FF")?.width).toBe(3);
+      expect(edge("0x0000FFFF")).toMatchObject({ width: 5, translation: [35, 0] });
+      f.root.render(card("rtl"));
+      await f.root.whenCommitted();
+      expect(f.byId("inside")?.fields.translation).toEqual([5, 0]);
+      expect(edge("0x0000FFFF")?.width).toBe(5);
+      expect(edge("0xFF0000FF")).toMatchObject({ width: 3, translation: [37, 0] });
+      expect(warnings.all()).toEqual([]);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it.each([-1, Infinity, NaN])("zeros invalid border overrides (%s) before layout", async (bad) => {
     const style = Object.freeze({ width: 40, height: 40, borderWidth: 2, borderLeftWidth: bad });
     const f = await mount(

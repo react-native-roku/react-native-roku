@@ -345,6 +345,8 @@ declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
 const hasBorder = (style: LayoutStyle) =>
   style.borderWidth != null ||
+  style.borderStartWidth != null ||
+  style.borderEndWidth != null ||
   style.borderTopWidth != null ||
   style.borderBottomWidth != null ||
   style.borderLeftWidth != null ||
