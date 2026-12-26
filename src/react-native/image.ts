@@ -542,8 +542,15 @@ ImageComponent.displayName = "RokuImage";
 type SizeSuccess = (width: number, height: number) => void;
 function loadSize(url: string, purpose?: "prefetch"): Promise<ImageSize> {
   const probe = currentImageProbe();
-  if (typeof url !== "string" || !url)
+  if (typeof url !== "string" || !url.trim()) {
+    if (purpose === "prefetch")
+      warnOnce(
+        "invalid-prefetch-uri",
+        "C08_IMAGE_ASSET",
+        "Image.prefetch needs a non-empty URI for each image. Returning false.",
+      );
     return Promise.reject(new RokuHostError("C08_IMAGE_ASSET", "Image needs a non-empty URI"));
+  }
   if (!probe)
     return Promise.reject(
       new RokuHostError(
@@ -553,18 +560,21 @@ function loadSize(url: string, purpose?: "prefetch"): Promise<ImageSize> {
     );
   return probe.load(packagedImages.get(url) ?? url, purpose);
 }
+function warnSizeFailure() {
+  warnOnce(
+    "image-size-failed",
+    "C08_IMAGE_LOAD",
+    "Image.getSize failed. Pass a failure callback to handle the error.",
+  );
+}
 function answerSize(
   promise: Promise<ImageSize>,
-  url: string,
   success?: SizeSuccess,
   failure?: (error: unknown) => void,
 ): Promise<ImageSize> | void {
   if (typeof success !== "function") return promise;
   void promise
-    .then(
-      ({ width, height }) => success(width, height),
-      failure ?? (() => console.warn("Failed to get size for image: " + url)),
-    )
+    .then(({ width, height }) => success(width, height), failure ?? warnSizeFailure)
     .catch(() =>
       warnOnce(
         "image-size-callback",
@@ -574,10 +584,10 @@ function answerSize(
     );
 }
 async function prefetch(urls: string | readonly string[], _policy?: unknown): Promise<boolean> {
-  const list = typeof urls === "string" ? [urls] : urls;
+  const list = Array.isArray(urls) ? urls : [urls];
   if (!list.length) return false;
   // Success means each image loaded and decoded on the device. Any failure gives false.
-  const results = await Promise.allSettled(list.map((url) => loadSize(url, "prefetch")));
+  const results = await Promise.allSettled(Array.from(list, (url) => loadSize(url, "prefetch")));
   return results.every((result) => result.status === "fulfilled");
 }
 function warnImageCache() {
@@ -614,7 +624,7 @@ export const Image = Object.assign(ImageComponent, {
     success?: SizeSuccess,
     failure?: (error: unknown) => void,
   ): Promise<ImageSize> | void {
-    return answerSize(loadSize(url), url, success, failure);
+    return answerSize(loadSize(url), success, failure);
   },
   /** Roku cannot send request headers, so `headers` are ignored with one development warning; it is `getSize`. */
   getSizeWithHeaders(
@@ -624,7 +634,7 @@ export const Image = Object.assign(ImageComponent, {
     failure?: (error: unknown) => void,
   ): Promise<ImageSize> | void {
     if (headers && Object.keys(headers).length) ignoredHeaders();
-    return answerSize(loadSize(url), url, success, failure);
+    return answerSize(loadSize(url), success, failure);
   },
   /** True when every image loaded on the device; false when one failed or no screen is mounted. */
   prefetch,

@@ -136,6 +136,31 @@ describe("Image events", () => {
 });
 
 describe("Image.getSize and prefetch", () => {
+  it("rejects blank sizes and never counts a missing prefetch entry as a load", async () => {
+    const f = mounted();
+    await expect(Image.getSize("   ") as Promise<unknown>).rejects.toMatchObject({
+      code: "C08_IMAGE_ASSET",
+    });
+    await expect(Image.prefetch("  ")).resolves.toBe(false);
+    await expect(Image.prefetch(new Array<string>(1))).resolves.toBe(false);
+    await expect(Image.prefetch(null as never)).resolves.toBe(false);
+    expect(f.probes()).toHaveLength(0);
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
+  it("warns once without logging image addresses when no failure callback is given", async () => {
+    const f = mounted();
+    const success = vi.fn();
+    for (const suffix of ["one", "two"]) {
+      Image.getSize("https://example.invalid/size.png?token=" + suffix, success);
+      f.scene.emit(f.probes()[0], "loadStatus", "failed");
+      await Promise.resolve();
+    }
+    expect(success).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_LOAD")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("token=");
+  });
+
   it("resolves the size of the decoded bitmap and removes its Poster", async () => {
     const f = mounted();
     const size = Image.getSize("https://example.invalid/size.png") as Promise<unknown>;
