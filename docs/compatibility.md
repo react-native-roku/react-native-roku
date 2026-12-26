@@ -2628,17 +2628,18 @@ as in React Native.
 
 ### Touchables
 
-`TouchableOpacity`, `TouchableHighlight` and `TouchableWithoutFeedback` are thin
-wrappers over Pressable, so focus, Select, long press, `disabled`,
-`hasTVPreferredFocus`, `nextFocus*`, accessibility props and refs behave the
-same way. React Native on TV shows touchable feedback on focus rather than on
-touch-down, and so does this package; feedback is therefore visible while Select
-is held. As with Pressable here, `disabled` also takes the control out of
-focus, while React Native keeps disabled touchables focusable.
+The touchables use Pressable for remote input. `disabled` removes the
+control from focus. Use `hasTVPreferredFocus` and `nextFocus*` for focus
+requests. Opacity and underlay feedback follow focus, so the viewer can
+see the selected control before pressing Select.
 
 - `TouchableOpacity` sets its opacity to `activeOpacity` (default 0.2) while
   focused and enabled, and restores the style's opacity on blur. The change is
-  immediate; React Native animates it over 150–250 ms.
+  immediate.
+- [`TouchableNativeFeedback`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TouchableNativeFeedback.md)
+  renders a `TouchableOpacity` and warns in development. It drops
+  `background` and `useForeground`. The Android ripple helpers return
+  descriptors, but no ripple is drawn.
 - `TouchableHighlight` needs exactly one child. While focused, and only when it
   has a press handler, it shows `underlayColor` (default black) as its
   background, sets the child's opacity to `activeOpacity` (default 0.85) and
@@ -2649,8 +2650,8 @@ focus, while React Native keeps disabled touchables focusable.
   Pressable that sizes to its content. Its own `style` prop is not accepted,
   because React Native ignores it.
 
-Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
-`delayPressOut` are not accepted. `TouchableNativeFeedback` is not exported.
+Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn`
+and `delayPressOut` do not change how the remote selects a control.
 
 ### Switch
 
@@ -2659,10 +2660,11 @@ Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
 calls `onChange({ nativeEvent: { value, target, timestamp } })` and then
 `onValueChange(next)`. `trackColor`, `thumbColor`, `ios_backgroundColor` (the
 off-track fallback), `disabled`, `hasTVPreferredFocus`, `nextFocus*`, `testID`
-and `accessibilityLabel` work as upstream; the role is `switch` with a checked
-state. The track is a fixed 64x32 square with a 28x28 thumb, with a white ring
-while focused. Rounded corners are not drawn (they need the OS 16 effect
-capability), and the deprecated tint props are not accepted.
+and `accessibilityLabel` are supported. The default role is `switch` with a
+checked state. The track is a fixed 64 × 32 rectangle with a 28 × 28 thumb
+and a white focus ring. The [control tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/controlPropReview.test.ts)
+cover ignored children and obsolete `onTintColor`, `tintColor` and
+`thumbTintColor` props.
 
 ### VirtualizedList
 
