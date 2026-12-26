@@ -228,6 +228,21 @@ test("expansion stops at cycles, at its depth and at types from outside React Na
   assert.equal(expander()(list), "{ own: 1 }");
 });
 
+test("a shared type is expanded once for each depth, however often it is used", () => {
+  let reads = 0;
+  const counted = typeExpander({
+    ts,
+    checker: { ...checker, getPropertiesOfType: (type) => (reads++, type.properties) },
+    isExternal: () => false,
+  });
+  // Ten levels of the same child ten times over is 10^4 reads without a memo.
+  let type = named("leaf");
+  for (let level = 0; level < 10; level++)
+    type = object(`L${level}`, Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, type])));
+  counted(type);
+  assert.equal(reads, 4);
+});
+
 test("a text cut by the depth limit is not reused where more depth is left", () => {
   const expand = expander(2);
   const shared = object("Shared", { c: object("Leaf", { d: named("1") }) });

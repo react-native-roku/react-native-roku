@@ -49,7 +49,8 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
       return (ordered ? parts : unique(parts)).join(type.isUnion() ? " | " : " & ");
     }
     if (!(type.flags & ts.TypeFlags.Object)) return written(type);
-    if (left === 0 || open.has(type)) {
+    if (left === 0) return written(type);
+    if (open.has(type)) {
       cuts++;
       return written(type);
     }
@@ -59,7 +60,8 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
     const before = cuts;
     const text = expandObject(type, location, left - 1);
     open.delete(type);
-    // A result that met a cycle or the depth limit depends on how it was reached.
+    // A result that met a cycle depends on how it was reached. The depth limit
+    // does not: the depth left is part of the key, so large types stay cheap.
     if (before === cuts) {
       if (!memo.has(type)) memo.set(type, new Map());
       memo.get(type).set(left, text);
