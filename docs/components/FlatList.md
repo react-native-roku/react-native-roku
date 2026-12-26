@@ -48,6 +48,10 @@ export default function Episodes() {
   rows. Layout and scroll indices address rows. With three columns, item
   index 7 belongs to row 2. Remount with a new `key` to change axis or
   column count. `columnWrapperStyle` needs multiple columns.
+- For a grid, `renderItem` and `keyExtractor` receive individual item
+  indices. `getItemLayout` receives the original data and a **row** index.
+  See [the three-column example](../../examples/focus-scroll) for offsets
+  and a remote sequence that scrolls the grid.
 - Supply `getItemLayout` for a nonzero `initialScrollIndex`. Without it
   the list starts at the beginning. `scrollToIndex` can call
   `onScrollToIndexFailed` for a target beyond measured rows. An
@@ -55,6 +59,9 @@ export default function Episodes() {
 - Native groups in the retained window stay mounted even with
   `removeClippedSubviews`. Keep selection above the list so it survives
   row removal. For a complete grid see [Catalog](../../examples/hello-roku/src/Catalog.tsx).
+- Keep the viewability settings stable. Changing the configuration or
+  switching between a callback and no callback for `onViewableItemsChanged`
+  requires a new list `key` (`C05_LIST_VIEWABILITY_CHANGE`).
 
 ## Troubleshooting
 

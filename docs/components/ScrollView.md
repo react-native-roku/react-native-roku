@@ -36,6 +36,13 @@ for long collections. The ordinary focus reveal moves just enough to
 show the descendant. `scrollEnabled={false}` disables that reveal.
 `horizontal` changes the axis and the content direction.
 
+To center equal-width cards on focus, set `snapToInterval` to the card
+stride and `snapToAlignment="center"`. For uneven stops, `snapToOffsets`
+takes precedence when it has a finite entry. The renderer picks the
+nearest stop, then limits the result to keep the focused target in view.
+An inset reduces the usable space for that calculation. It does not add
+scrollable content at either end. See the [worked shelf and list](../../examples/focus-scroll).
+
 The ref’s `scrollTo({ y, animated: false })` and `scrollToEnd` move content.
 Requests wait for viewport and content measurements. Offsets are limited
 to the available range. `onScroll` reports `contentOffset`, `contentSize`
@@ -47,3 +54,7 @@ Check that `style` bounds the viewport and `contentContainerStyle` styles
 the inner content. If a text-only panel has no remote target, use
 [TVTextScrollView](TVTextScrollView.md). For refresh, provide a button.
 The remote cannot perform a pull gesture.
+
+If a manual scroll seems to override automatic reveal, check for a
+`scrollTo` call in a focus handler or a call to `preventDefault()` on the
+focus event. Both can suppress the default move for that event.
