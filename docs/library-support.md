@@ -260,8 +260,62 @@ library needs a new native capability, it must wait for a renderer release.
 
 ## Testing in Node
 
-The [Node test helper](add-roku-support.md) at `react-native-roku/testing/binding`
-runs in the library's test process. Keep it out of channel code.
+Use `loadBinding` only with trusted source. It bundles and executes code
+in the test process. Keep it out of channel code. Install the renderer
+and `esbuild@0.28.1` as development dependencies. For an unpublished
+renderer, use its [local archive](getting-started.md#test-a-specific-archive).
+
+For [the caption example](porting-a-library.md#save-a-caption-preference),
+use option A and save this as `library/roku.test.mjs`. Run
+`node --test roku.test.mjs` from `library/`. The test supplies only the
+storage methods the factory calls. It checks that removing a preference
+and failing to save one give the caller different results.
+
+```js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadBinding } from "react-native-roku/testing/binding";
+
+test("caption preference reports failed writes", async () => {
+  const { modules } = loadBinding();
+  const values = new Map();
+  let writable = true;
+  const captions = modules.RNCaptionPreference({
+    storage(section) {
+      assert.equal(section, "rn-caption-preference");
+      return {
+        async read(key) {
+          return values.get(key) ?? null;
+        },
+        async write(key, value) {
+          if (!writable) throw new Error("write refused");
+          if (value === null) values.delete(key);
+          else values.set(key, value);
+        },
+      };
+    },
+  });
+  assert.equal(await captions.read(), null);
+  await captions.write("fr");
+  assert.equal(values.get("language"), "fr");
+  assert.equal(await captions.read(), "fr");
+  await captions.write(null);
+  assert.equal(await captions.read(), null);
+  writable = false;
+  await assert.rejects(captions.write("es"), /write refused/);
+});
+```
+
+`loadBinding()` starts in the working directory. Pass a package directory
+to test another checkout. It returns that package’s selected factories in
+`modules` and `components`, plus discovery `warnings`. See the
+[view factory test](add-roku-support.md#run-the-behavior-in-node) for a
+component example. If you see `No native factories declared`, check the
+package path and declaration. A dependency’s factories, an entry file
+alone and a module mapped to `null` supply no factories for this check.
+
+Run the public import in a consumer too. To check persistence, save a
+language, exit the channel and read it back after a fresh launch on the TV.
 
 ## Choosing a factory
 
