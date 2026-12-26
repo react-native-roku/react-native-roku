@@ -1,11 +1,14 @@
 import { createElement, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryPort } from "../services/DeviceServices";
 
 type Selection = { start: number; end: number };
+const warnings = developmentWarnings();
+
 function fixture({
   replay,
   failRemoval = false,
@@ -71,6 +74,40 @@ function fixture({
   });
   return { scene, ref, root, editors };
 }
+
+it.each([true, false])("warns for ignored caret requests during editing (dev %s)", async (dev) => {
+  vi.stubGlobal("__DEV__", dev);
+  const f = fixture();
+  const observed: Selection[] = [];
+  const render = async (selection?: Selection) => {
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        defaultValue: "ABCD",
+        ...{ selection, selectTextOnFocus: true },
+        onSelectionChange: (event) => observed.push(event.nativeEvent.selection),
+      }),
+    );
+    await f.root.whenCommitted();
+  };
+  try {
+    await render({ start: 1, end: 3 });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+    await render();
+    f.ref.current!.focus();
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 1 : 0);
+    await render({ start: 1, end: 3 });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 2 : 0);
+    expect(observed).toEqual([]);
+    f.editors[0].emit({ start: 2, end: 2 });
+    expect(observed).toEqual([{ start: 2, end: 2 }]);
+    f.ref.current!.blur();
+    f.ref.current!.focus();
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 2 : 0);
+  } finally {
+    f.root.unmount();
+  }
+});
 
 it("delivers observed ranges to the current RN handler without inferring a position or emitting text changes", async () => {
   const f = fixture(),

@@ -118,6 +118,13 @@ function keyboardDraft(text: string, limit: number): string {
   return text.slice(0, last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit);
 }
 
+function warnKeyboardProps(input: NativeTextInputProps, opening: boolean) {
+  warnIgnoredProps("TextInput", {
+    selection: "selection" in input ? input.selection : undefined,
+    selectTextOnFocus: opening && "selectTextOnFocus" in input && input.selectTextOnFocus,
+  });
+}
+
 function notifyTextInput<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
@@ -134,8 +141,13 @@ function notifyTextInput<Args extends unknown[]>(
 
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
 const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
-  if (typeof __DEV__ !== "undefined" && __DEV__ && props.multiline)
-    warnIgnoredProps("TextInput", props);
+  if (
+    typeof __DEV__ !== "undefined" &&
+    __DEV__ &&
+    props.multiline &&
+    "onContentSizeChange" in props
+  )
+    warnIgnoredProps("TextInput", { onContentSizeChange: props.onContentSizeChange });
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
   const changeCount = useRef(0);
@@ -159,12 +171,14 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const latestValue = useRef(value);
   const mounted = useRef(true);
   const current = useRef(props);
+  const session = useRef<TextEntrySession | undefined>(undefined);
   // A suspended replacement cannot supply the visible field's draft or callbacks.
   useInsertionEffect(() => {
     latestValue.current = value;
     current.current = props;
+    if (typeof __DEV__ !== "undefined" && __DEV__ && session.current)
+      warnKeyboardProps(props, false);
   });
-  const session = useRef<TextEntrySession | undefined>(undefined);
   const requestEpoch = useRef(0);
   const editorText = useRef("");
   const textRelease = useRef<(() => void)[]>([]);
@@ -370,6 +384,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             }
             session.current = pending;
             editorText.current = draft;
+            if (typeof __DEV__ !== "undefined" && __DEV__) warnKeyboardProps(input, true);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
             void pending.result

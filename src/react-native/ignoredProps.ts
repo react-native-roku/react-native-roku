@@ -81,6 +81,12 @@ const ignored: Record<Component, readonly Rule[]> = {
   ],
   TextInput: [
     [
+      "selection",
+      "Use onSelectionChange to observe the keyboard position. Roku controls the caret.",
+      (value) => typeof value === "object" && value !== null && "start" in value,
+    ],
+    ["selectTextOnFocus", "Provide a clear action to replace the entire draft.", enabled],
+    [
       "onContentSizeChange",
       "Use onLayout for the field size. The keyboard does not report content size.",
       callback,
