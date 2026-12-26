@@ -196,6 +196,46 @@ it("collects the first mask while its shared image is still waiting for idle tim
   }
 });
 
+function addSharedMask(scene: DirectScene) {
+  const style = { width: 40, height: 40 };
+  const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
+  const mask = scene.create("maskGroup", { layout });
+  scene.insert(scene.root, mask);
+  scene.flush();
+  return new WeakRef(mask);
+}
+
+it("collects the original mask before its active write finishes for a replacement", async () => {
+  const { cache, scene, write, dispose } = maskScene();
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  write.mockImplementationOnce(async () => {
+    await busy;
+    return "fixture:/shared.png";
+  });
+  try {
+    const first = addSharedMask(scene);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(write).toHaveBeenCalledOnce();
+    scene.remove(scene.root, scene.root.children[0]);
+    const second = addSharedMask(scene);
+    await expectCollected(first);
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 1 });
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(second.deref()?.applied.maskUri).toBe("fixture:/shared.png");
+    expect(write).toHaveBeenCalledOnce();
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    finish();
+    dispose();
+  }
+});
+
 it.each([false, true])(
   "collects temporary metrics while the text image stays published (inline %s)",
   async (inlineRaster) => {
