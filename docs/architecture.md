@@ -86,6 +86,8 @@ them. When reporting a difference, include the engine and bundler.
 - For a prop, start with the component in [react-native](../src/react-native/).
   Check the [matrix](compatibility-matrix.md) and [failure policy](failure-policy.md).
   Add a focused test for the operation and its cleanup.
+- For an event that reached the app but didn't update its state, check
+  [callback warnings](callback-warnings.md) for the dispatch site.
 - For paint, see [graphics](../src/graphics/) and [vector](../src/vector/).
   For timing and media events, see [animation](../src/animation/) and
   [media](../src/media/). A submitted command and an observed state are

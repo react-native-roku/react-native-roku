@@ -9,7 +9,8 @@ props, pass those from a parent screen.
 In the preview use the arrow keys, Enter and Escape for directions,
 Select and Back. Repeat the sequence on a Roku to check actual device
 behavior. See the [matrix](../compatibility-matrix.md) for individual
-props and [examples](../examples.md) for complete screens.
+props and [examples](../examples.md) for complete screens. When a
+handler fails, [look up its warning code](../callback-warnings.md).
 
 ## Remote controls
 
