@@ -452,11 +452,14 @@ function result(
   metrics: TextMetrics,
   maxWidth: number,
 ): TextLayout {
+  // Plain text has no line cap. Spreading all widths can exceed the VM's argument limit.
+  let widest = 0;
+  for (const line of lines) widest = Math.max(widest, metrics.width(line));
   return {
     text: lines.join("\n"),
     lines,
     // A grapheme wider than the whole line overflows; the frame stays within the constraint.
-    width: Math.min(maxWidth, Math.max(0, ...lines.map((line) => metrics.width(line)))),
+    width: Math.min(maxWidth, widest),
     height: Math.max(1, lines.length) * lineHeight,
   };
 }

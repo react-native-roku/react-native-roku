@@ -10,6 +10,16 @@ const metrics: TextMetrics = {
 };
 
 describe("P02 text layout consumes supplied font metrics", () => {
+  it("measures the widest line even after more breaks than fit in a function call", () => {
+    const breaks = 150_000;
+    const text = "i\n".repeat(breaks) + "end";
+    const layout = layoutText(text, {}, metrics);
+    expect(layout.width).toBe(metrics.width("end"));
+    expect(layout.height).toBe((breaks + 1) * metrics.lineHeight);
+    expect(layout.text).toBe(text);
+    expect(warnings.all()).toEqual([]);
+  });
+
   it.each([
     { lineHeight: -4, height: 0 },
     { lineHeight: NaN, height: 40 },
