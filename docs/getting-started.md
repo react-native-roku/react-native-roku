@@ -728,14 +728,25 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 
 ## Errors on the device
 
-When rendering fails with an uncaught error, or a native commit fails (for
-example an unsupported style), the app shows an error screen instead of a blank
-one, as React Native does. A development build shows the message; a production
-build shows only the error code (for example `C03_ROUNDED_SURFACE`). Select
-on Reload renders the app again; Back closes it. The device console (port 8085)
-and `react-native-roku run` report the full error either way. Custom hosts that
-mount with `mountApplication` can pass `errorScreen: false` to keep the old
-behavior, where a render error during startup throws.
+After an uncaught render or native commit error, the default host shows
+**Render error** with the message in development. In production it shows
+**Something went wrong** and adds a code if it finds one in the message.
+For example, a negative `borderWidth` can produce `Error C03_BORDER`.
+Press Select on **Reload** to render the app again or Back to close it.
+Reload uses the same app content. A bad style will fail again until you
+fix it and rebuild.
+
+Check the device console on port 8085 for `ROKU_RENDER_ERROR` or
+`ROKU_HOST_ERROR`. Run `pnpm run device --profile=development --logs`
+to follow the console while you reproduce the problem. When connected
+to the console, the launch check can report an error before
+`RNR_HOST_READY`. A successful launch check can still be followed by
+a render failure after a remote key press.
+
+If you never see Reload, check whether startup failed before the host
+had content to render. Failures in setup or content creation can escape
+the error screen. Custom hosts using `mountApplication` can also set
+`errorScreen: false` to let startup render errors throw.
 
 ## Launch beacon
 

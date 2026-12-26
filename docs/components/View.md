@@ -35,5 +35,14 @@ corners. Use finite, nonnegative border widths.
 ## Troubleshooting
 
 If a focus ring is cut off, move it to a wrapper outside the clipped
-artwork. For `C03_ROUNDED_SURFACE` check host capabilities before changing
-radii. Keep the layout readable with square corners.
+artwork. Check where `C03_ROUNDED_SURFACE` appeared.
+
+- **Render error.** Check `borderRadius` and all four individual corner
+  values. The [surface code](../../src/graphics/surfaces.ts) requires
+  finite, nonnegative numbers. Use `8` instead of `"8px"`.
+- **Development warning with square corners.** The host lacks the
+  OpenGL effect. Keep the layout readable with square corners.
+
+`C03_ROUNDED_CLIP` can appear separately when the renderer lacks
+corner masks. Check whether a poster still covers the corners of its
+parent even when the background itself looks rounded.
