@@ -4,7 +4,7 @@ import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList } from "./flatList";
-import { Image } from "./image";
+import { Image, ImageBackground } from "./image";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
 import { ScrollView } from "./scrollView";
@@ -94,6 +94,26 @@ it("skips false, empty, zero, overridden, touch and platform settings", async ()
     ),
   );
   expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+});
+
+it("warns about dropped Image children but keeps ImageBackground overlays", async () => {
+  await renderTwice(() => h(Image, { style, source }, false, null, []));
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 640, height: 360 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 30 }) },
+  });
+  try {
+    root.render(h(ImageBackground, { style, source }, h(Text, null, "Caption")));
+    await root.whenCommitted();
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "Caption")).toBe(true);
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  } finally {
+    root.unmount();
+  }
+  await renderTwice(() => h(Image, { style, source }, h(Text, null, "Caption")));
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(1);
+  expect(warnings.all()).toContainEqual(expect.stringContaining("Image ignores children"));
 });
 
 it("warns only for visible text decorations after the style array is flattened", async () => {

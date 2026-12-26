@@ -10,6 +10,10 @@ type Rule = readonly [string, string, (value: unknown) => boolean];
 const enabled = (value: unknown) => value === true;
 const positive = (value: unknown) => typeof value === "number" && value > 0;
 const nonempty = (value: unknown) => Array.isArray(value) && value.length > 0;
+function hasContent(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasContent);
+  return value != null && value !== "" && typeof value !== "boolean";
+}
 const offset = (value: unknown) =>
   !!value && typeof value === "object" && Object.values(value).some((part) => !!part);
 const shadow = "Use a border or a contrasting background to separate surfaces.";
@@ -72,6 +76,7 @@ const ignored: Record<Component, readonly Rule[]> = {
   ],
   Text: [["adjustsFontSizeToFit", "Choose a fontSize that fits or allow text to wrap.", enabled]],
   Image: [
+    ["children", "Place an absolute Image and its overlay together in a View.", hasContent],
     ["capInsets", "Provide artwork sized for the destination.", offset],
     ["blurRadius", "Provide a blurred source image.", positive],
     ["srcSet", "Choose a single image with source or src.", (value) => !!value],
@@ -100,9 +105,7 @@ export function warnIgnoredProps(component: Component, props: object, style?: La
     component === "Text" &&
     style.textDecorationLine != null &&
     "children" in props &&
-    props.children != null &&
-    props.children !== "" &&
-    typeof props.children !== "boolean" &&
+    hasContent(props.children) &&
     visibleColor(style.textDecorationColor ?? style.color)
   )
     report(style, decoration, "style.");

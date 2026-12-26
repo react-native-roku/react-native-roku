@@ -297,18 +297,21 @@ asks the native Poster to decode to its layout box, bounded by the viewport.
 Prefetch limits its hidden decode to the viewport. Intrinsic size queries
 continue to return the original dimensions.
 
-| Code                   | Decision | Reason or fallback                                                                                                                                                                                                     |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C08_IMAGE_ASSET`      | MIXED    | Blank image sources are skipped. resolveAssetSource gives an empty URI for an unusable list or object and null for numeric IDs. Bad raster registration, empty getSize and unresolved Asset.fromModule still throw.    |
-| `C08_IMAGE_CACHE`      | DEGRADE  | Cache queries return no entries and clears return false. Cache-only HTTP images are skipped to avoid a network load. Other policies use the device default.                                                            |
-| `C08_IMAGE_FIT`        | DEGRADE  | Unknown resizeMode or contentFit draws cover. Unknown objectFit leaves resizeMode in charge. Repeat shows one image because the Poster cannot tile.                                                                    |
-| `C08_IMAGE_HEADERS`    | DEGRADE  | Source `headers` are dropped because the Poster cannot send them; the image may fail to load and `onError` says so. The request is sent without the credential, never with a wrong one.                                |
-| `C08_IMAGE_LOAD`       | MIXED    | HTTP images requiring a body or a method other than GET are skipped with an error callback. Native load errors still reach onError or a rejected promise.                                                              |
-| `C08_IMAGE_NO_ROOT`    | KEEP     | A rejected promise: `getSize` cannot run without a mounted root.                                                                                                                                                       |
-| `C08_IMAGE_POSITION`   | DEGRADE  | A non-center `contentPosition` draws centered.                                                                                                                                                                         |
-| `C08_IMAGE_RETIRED`    | KEEP     | A rejected promise when the screen closed during loading.                                                                                                                                                              |
-| `C08_IMAGE_TIMEOUT`    | KEEP     | A rejected promise: the image did not load.                                                                                                                                                                            |
-| `C08_IMAGE_TRANSITION` | DEGRADE  | `transition` draws the image without the fade.                                                                                                                                                                         |
+`Image` ignores children and warns once in development. To place content over
+an image, wrap an absolutely positioned `Image` and its siblings in a `View`.
+
+| Code                   | Decision | Reason or fallback                                                                                                                                                                                                  |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `C08_IMAGE_ASSET`      | MIXED    | Blank image sources are skipped. resolveAssetSource gives an empty URI for an unusable list or object and null for numeric IDs. Bad raster registration, empty getSize and unresolved Asset.fromModule still throw. |
+| `C08_IMAGE_CACHE`      | DEGRADE  | Cache queries return no entries and clears return false. Cache-only HTTP images are skipped to avoid a network load. Other policies use the device default.                                                         |
+| `C08_IMAGE_FIT`        | DEGRADE  | Unknown resizeMode or contentFit draws cover. Unknown objectFit leaves resizeMode in charge. Repeat shows one image because the Poster cannot tile.                                                                 |
+| `C08_IMAGE_HEADERS`    | DEGRADE  | Source `headers` are dropped because the Poster cannot send them; the image may fail to load and `onError` says so. The request is sent without the credential, never with a wrong one.                             |
+| `C08_IMAGE_LOAD`       | MIXED    | HTTP images requiring a body or a method other than GET are skipped with an error callback. Native load errors still reach onError or a rejected promise.                                                           |
+| `C08_IMAGE_NO_ROOT`    | KEEP     | A rejected promise: `getSize` cannot run without a mounted root.                                                                                                                                                    |
+| `C08_IMAGE_POSITION`   | DEGRADE  | A non-center `contentPosition` draws centered.                                                                                                                                                                      |
+| `C08_IMAGE_RETIRED`    | KEEP     | A rejected promise when the screen closed during loading.                                                                                                                                                           |
+| `C08_IMAGE_TIMEOUT`    | KEEP     | A rejected promise: the image did not load.                                                                                                                                                                         |
+| `C08_IMAGE_TRANSITION` | DEGRADE  | `transition` draws the image without the fade.                                                                                                                                                                      |
 
 ### Navigation and linking
 
