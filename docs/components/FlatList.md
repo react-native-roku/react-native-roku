@@ -65,6 +65,13 @@ export default function Episodes() {
 
 ## Troubleshooting
 
+Check when the error happens. At mount, `C05_LIST_COLUMNS` means an
+invalid count such as zero. `C05_LIST_AXIS` means a horizontal list was
+given multiple columns. After mounting, `C05_LIST_COLUMNS_CHANGE` and
+`C05_LIST_AXIS_CHANGE` mean a prop changed that requires a new list key.
+The column check compares the supplied prop, so even switching from
+omitted `numColumns` to an explicit `1` counts as a change.
+
 For `C05_LIST_GEOMETRY` check lengths and offsets for finite, ordered,
 non-overlapping [frames](../../src/react-native/flatListFrames.ts).
 Include separator space in the stride. If rows change identity after a

@@ -40,9 +40,12 @@ pnpm exec vitest run src/react-native/focusScrollExample.test.ts
 
 ## If a move goes wrong
 
-- If Select fails when switching from grid to list, check the React
-  `key`. Changing `numColumns` on a mounted [FlatList](../../docs/components/FlatList.md)
-  throws `C05_LIST_COLUMNS`. The fixture gives each layout a different key.
+- If switching from grid to list throws `C05_LIST_COLUMNS_CHANGE`, give
+  each [FlatList](../../docs/components/FlatList.md) a different React
+  `key`. The fixture uses `"grid"` and `"list"` to remount the list when
+  the column count changes.
+- If the first render throws `C05_LIST_COLUMNS`, fix the value of
+  `numColumns`. Use a positive safe integer. Omit it for a single column.
 - If grid rows jump too far, check the index used in `getItemLayout`.
   It receives a row number. `renderItem` receives an item index.
 - If a target stops short of center, check the available scroll range.
