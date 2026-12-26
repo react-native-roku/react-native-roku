@@ -1476,7 +1476,14 @@ function registerPressTarget(
       return latest.props.onLongPress ? () => notify(latest.props.onLongPress) : undefined;
     },
     get longPressDelay() {
-      return latest.props.delayLongPress;
+      const delay = latest.props.delayLongPress;
+      if (delay == null || (Number.isFinite(delay) && delay >= 0)) return delay;
+      if (!latest.props.onLongPress) return undefined;
+      degraded(
+        "C07_INPUT_DELAY",
+        "A negative delayLongPress uses 10 ms. Other invalid delays use the 500 ms default.",
+      );
+      return Number.isFinite(delay) ? 10 : undefined;
     },
   });
 }

@@ -651,6 +651,46 @@ describe("animation", () => {
   });
 });
 
+describe("press targets", () => {
+  it.each([
+    { delay: -1, threshold: 10 },
+    { delay: Number.NaN, threshold: 500 },
+    { delay: Infinity, threshold: 500 },
+  ])("handles delayLongPress $delay on Pressable and Text", async ({ delay, threshold }) => {
+    const input = new NativeInput();
+    const press = vi.fn();
+    const long = vi.fn();
+    const props = { delayLongPress: delay, onLongPress: long, onPress: press };
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Pressable, { ...props, nativeID: "button" }, h(Text, null, "Button")),
+        h(Text, { ...props, nativeID: "link" }, "Link"),
+      ),
+      { input },
+    );
+    const select = (elapsedMs: number) => {
+      input.dispatch({ key: "select", phase: "down" });
+      input.dispatch({ key: "select", phase: "up", selectTiming: { elapsedMs } });
+    };
+    try {
+      for (const id of ["button", "link"]) {
+        input.observeFocus(id, true);
+        select(threshold - 1);
+        select(threshold);
+        input.observeFocus(id, false);
+      }
+      expect(press).toHaveBeenCalledTimes(2);
+      expect(long).toHaveBeenCalledTimes(2);
+      expect(warnings.count("C07_INPUT_DELAY")).toBe(1);
+    } finally {
+      f.root.unmount();
+      input.dispose();
+    }
+  });
+});
+
 describe("Pressable stays strict where React Native is", () => {
   it("still throws without an input port", async () => {
     await expect(mount(h(Pressable, null), { input: undefined })).rejects.toThrow("C07_INPUT_HOST");

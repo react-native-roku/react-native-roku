@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 220 codes with 112 KEEP, 82 DEGRADE and 26 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 220 codes with 111 KEEP, 82 DEGRADE and 27 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -280,7 +280,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C07_BACK_EVENT`            | DEGRADE  | An unknown `BackHandler` event gives a subscription that never fires.                                                                                                                    |
 | `C07_EXIT`                  | DEGRADE  | `BackHandler.exitApp` does nothing without an exit capability, as on iOS.                                                                                                                |
-| `C07_INPUT_DELAY`           | KEEP     | An invalid long-press delay is an invalid argument.                                                                                                                                      |
+| `C07_INPUT_DELAY`           | MIXED    | Pressable and Text use 10 ms for negative delays and the 500 ms default for nonfinite delays. A raw input target still requires a valid delay.                                           |
 | `C07_INPUT_DISPOSED`        | KEEP     | Using a disposed input port is a lifecycle error.                                                                                                                                        |
 | `C07_INPUT_HOST`            | KEEP     | Pressable, TV events and pressable Text need an input port; a root without one is a host setup mistake.                                                                                  |
 | `C07_INPUT_ID`              | MIXED    | Mounted Pressables use their distinct native tags and the placement IDs assigned under C03_VIEW_ID. Direct input-port registrations with no distinct placement still require unique IDs. |
