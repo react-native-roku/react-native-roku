@@ -45,6 +45,54 @@ it("does not replay successful transport cleanup during reentrant disposal", () 
   expect(dispose).toHaveBeenCalledTimes(1);
 });
 
+async function expectCollected(ref: WeakRef<object>) {
+  setFlagsFromString("--expose_gc");
+  const collect: () => void = runInNewContext("gc");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    collect();
+    if (!ref.deref()) return;
+  }
+  expect(ref.deref()).toBeUndefined();
+}
+
+function requestImage(cache: TextRasterCache) {
+  const pixels = new Uint8Array(32 * 32 * 4);
+  return {
+    source: new WeakRef(pixels),
+    granted: cache.acquirePixels({ key: "tile", width: 32, height: 32, pixels }),
+  };
+}
+
+it.each([false, true])(
+  "collects source pixels while the displayed image still has a lease (queued %s)",
+  async (queued) => {
+    const cache = new TextRasterCache(
+      {
+        mask: async () => new Uint8Array(),
+        write: async () => "fixture:/tile.png",
+        delete: async () => {},
+        dispose() {},
+      },
+      undefined,
+      undefined,
+      queued,
+    );
+    try {
+      const { source, granted } = requestImage(cache);
+      const lease = await granted;
+      await expectCollected(source);
+      expect(cache.diagnostics().leased).toBe(1);
+      expect(lease.image.uri).toBe("fixture:/tile.png");
+      lease.release();
+      lease.release();
+      expect(cache.diagnostics().leased).toBe(0);
+    } finally {
+      cache.dispose();
+    }
+  },
+);
+
 function removeFirstMask(scene: DirectScene) {
   const style = { width: 40, height: 40 };
   const layout = { style, composedMask: true, radiusStyle: { borderRadius: 4 } };
@@ -69,8 +117,6 @@ function removeFirstMask(scene: DirectScene) {
 }
 
 it("collects the first mask while its shared image is still waiting for idle time", async () => {
-  setFlagsFromString("--expose_gc");
-  const collect: () => void = runInNewContext("gc");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const write = vi.fn(async () => "fixture:/shared.png");
   const cache = new TextRasterCache(
@@ -85,15 +131,9 @@ it("collects the first mask while its shared image is still waiting for idle tim
     textRaster: cache,
   });
   try {
-    const removed = removeFirstMask(scene);
-    for (let attempt = 0; attempt < 4; attempt++) {
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      collect();
-      if (!removed.deref()) break;
-    }
+    await expectCollected(removeFirstMask(scene));
     expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1 });
     expect(write).not.toHaveBeenCalled();
-    expect(removed.deref()).toBeUndefined();
 
     await vi.advanceTimersByTimeAsync(500);
     expect(write).toHaveBeenCalledTimes(1);

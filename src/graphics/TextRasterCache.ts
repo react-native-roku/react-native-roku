@@ -299,15 +299,7 @@ export class TextRasterCache implements TextRasterProvider {
         "Text raster resources retired during preparation",
       );
     }
-    let active = true;
-    return {
-      image,
-      release: () => {
-        if (!active) return;
-        active = false;
-        entry!.references--;
-      },
-    };
+    return imageLease(entry, image);
   }
   private async render(spec: TextRasterSpec, name: string): Promise<TextRasterImage> {
     // Text is drawn, shadowed and encoded natively where the transport can:
@@ -391,6 +383,20 @@ export class TextRasterCache implements TextRasterProvider {
       this.disposing = false;
     }
   }
+}
+
+// A closure created beside the queued draw can keep its source pixels alive
+// for as long as a caller holds the lease, even after release.
+function imageLease(entry: Entry, image: TextRasterImage): TextRasterLease {
+  let held: Entry | undefined = entry;
+  return {
+    image,
+    release() {
+      if (!held) return;
+      held.references--;
+      held = undefined;
+    },
+  };
 }
 
 function waitForImage(owners: Set<QueuedOwner>, priority: RasterPriority) {
