@@ -5,10 +5,8 @@ interface FilePart {
   readonly name?: string;
   readonly type?: string;
 }
-type Part = { fieldName: string; headers: Record<string, string> } & (
-  | { string: string }
-  | FilePart
-);
+type PartValue = { string: string } | FilePart;
+type Part = { fieldName: string; headers: Record<string, string> } & PartValue;
 
 function quotedName(name: string): string {
   return name.replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll('"', "%22");
@@ -34,7 +32,10 @@ export class PortableFormData {
       };
       if (typeof value === "string") return { fieldName, headers, string: value };
       if (typeof value.name === "string") {
-        const filename = encodeURIComponent(value.name.replaceAll("/", "_"));
+        // encodeURIComponent rejects lone surrogates. Keep the file descriptor
+        // readable so fetch can report its normal unsupported-upload error.
+        const name = value.name.replaceAll("/", "_").replace(/[\ud800-\udfff]/gu, "\ufffd");
+        const filename = encodeURIComponent(name);
         headers["content-disposition"] += `; filename="${filename}"`;
       }
       if (typeof value.type === "string") headers["content-type"] = value.type;
@@ -45,8 +46,10 @@ export class PortableFormData {
 
 function randomBoundary() {
   let value = "----RokuForm";
-  for (let i = 0; i < 3; i++)
-    value += Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, "0");
+  for (let i = 0; i < 3; i++) {
+    const word = Math.floor(Math.random() * 0x100000000);
+    value += word.toString(16).padStart(8, "0");
+  }
   return value;
 }
 
@@ -66,11 +69,10 @@ export function multipartBody(form: PortableFormData, contentType: string | null
   const base = supplied ? (supplied[1] ?? supplied[2]) : randomBoundary();
   let boundary = base;
   for (let suffix = 1; parts.some((part) => part.includes("--" + boundary)); suffix++) {
-    if (supplied)
-      throw new RokuHostError(
-        "C22_FETCH_BODY",
-        "The supplied multipart boundary occurs in a field.",
-      );
+    if (supplied) {
+      const message = "The supplied multipart boundary occurs in a field.";
+      throw new RokuHostError("C22_FETCH_BODY", message);
+    }
     boundary = base + "-" + suffix;
   }
   return {

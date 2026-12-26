@@ -24,6 +24,15 @@ it("retains repeated text fields and React Native file descriptors in order", ()
   expect(form.getParts()[0].headers["content-disposition"]).toBe('form-data; name="tag"');
 });
 
+it("reports unsupported uploads even when a file name has an unmatched surrogate", () => {
+  const form = new PortableFormData();
+  form.append("photo", { uri: "file:///test", name: "🙂\ud800_\udfff.png" });
+  expect(form.getParts()[0].headers["content-disposition"]).toBe(
+    'form-data; name="photo"; filename="%F0%9F%99%82%EF%BF%BD_%EF%BF%BD.png"',
+  );
+  expect(() => multipartBody(form, null)).toThrow(/C22_FETCH_BODY.*file uploads/);
+});
+
 it("escapes quotes and line breaks in names and normalizes text line endings", () => {
   const form = new PortableFormData();
   form.append('name"\r\nnext', "a\rb\nc\r\nd");
