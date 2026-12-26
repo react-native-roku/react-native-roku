@@ -58,7 +58,14 @@ export default function Clip({ uri }: { uri: string }) {
 ## Troubleshooting
 
 `getCurrentPosition()` can reject with `C30_VIDEO_POSITION` before the
-first position. Wait for observations. For playback errors inspect
-`snapshot.state` and `snapshot.error` as well as the command error
-callback. Check [the local clip](../examples.md#play-a-local-clip) on a
-real device. Browser samples cannot validate decoding.
+first position. Wait for observations. Handle playback failures in
+`onObservation` when `snapshot.state === "error"`. The state can arrive
+before the details. Offer Retry immediately. A later `error-details`
+observation can refine the advice for the same failure.
+
+For example, the [starter controls](../../examples/hello-roku/src/transport.ts)
+suggest checking the server address and clip path for `http`. The
+[error fields](../../src/media/videoErrorDetails.ts) keep a bounded
+category and numeric codes. Avoid printing media URLs, headers or raw
+diagnostics. Test [the local clip](../examples.md#play-a-local-clip)
+on a real device. Browser samples cannot validate decoding.

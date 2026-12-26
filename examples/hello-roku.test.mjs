@@ -81,6 +81,27 @@ test("a failed command and an observed error have distinct retry messages", () =
   }
 });
 
+test("a late playback category updates the recovery advice without exposing diagnostics", () => {
+  const initial = transport({ state: "error" }, false, false);
+  assert.match(initial.status, /Retry or choose another episode/);
+  for (const [category, advice] of [
+    ["http", /server address and clip path/],
+    ["mediaerror", /clip format/],
+    ["drm", /unprotected test clip/],
+    ["mediaplayer", /Retry or choose another episode/],
+  ]) {
+    const error = { category, internalCode: 503, dbgmsg: "diagnostic text" };
+    const late = transport({ state: "error", error }, false, false);
+    assert.match(late.status, advice);
+    assert.doesNotMatch(late.status, /503|diagnostic text/);
+    assert.equal(late.action, "Retry");
+    assert.equal(late.restart, true);
+    assert.equal(late.rewindTo, undefined);
+    const playing = transport({ state: "playing", position: 12, error }, false, false);
+    assert.equal(playing.restart, false);
+  }
+});
+
 test("terminal observations offer replay without a seek into the old session", () => {
   for (const state of ["finished", "stopped"]) {
     const ended = transport({ state, position: 47 }, true, false);

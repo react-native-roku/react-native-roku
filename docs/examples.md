@@ -82,6 +82,8 @@ to compare what the app requested with what the player reported.
    should return to the selected episode.
 2. Set `origin` and rebuild. Start a clip with the server stopped. If
    the player reports an error, start the server and select Retry.
+   An HTTP error can add a reminder to check the address and clip
+   path. The action should remain Retry as details arrive.
 3. Watch for the first reported position. Until then, the clock and
    Back 10 s control stay hidden. Pause changes the requested action to
    Resume. The state label follows the player's observation.

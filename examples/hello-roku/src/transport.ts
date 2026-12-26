@@ -1,5 +1,5 @@
 import type { SceneGraphVideoRef } from "react-native-roku/media";
-import type { VideoSnapshot } from "react-native-roku/primitives";
+import type { NativeVideoErrorDetails, VideoSnapshot } from "react-native-roku/primitives";
 
 export function isPlayPausePress(event: {
   eventType: string;
@@ -24,6 +24,19 @@ export function togglePause(
   }
 }
 
+function playbackFailure(category: NativeVideoErrorDetails["category"]) {
+  switch (category) {
+    case "http":
+      return "Playback failed. Check the server address and clip path.";
+    case "mediaerror":
+      return "Playback failed. Check the clip format.";
+    case "drm":
+      return "Playback failed. Use an unprotected test clip.";
+    default:
+      return "Playback failed. Retry or choose another episode.";
+  }
+}
+
 export function transport(
   snapshot: VideoSnapshot | undefined,
   paused: boolean,
@@ -32,7 +45,7 @@ export function transport(
   if (commandFailed || snapshot?.state === "error") {
     const status = commandFailed
       ? "Video control failed. Retry to restart the clip."
-      : "Playback failed. Check your media server and retry.";
+      : playbackFailure(snapshot?.error?.category);
     return { status, action: "Retry", restart: true };
   }
   if (snapshot?.state === "finished" || snapshot?.state === "stopped") {
