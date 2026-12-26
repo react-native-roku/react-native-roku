@@ -383,10 +383,12 @@ applies to the provider even when its target has a different version.
 
 Build plugins run on the build machine. Select each by its own package
 name in `buildPlugins`. Adding a trusted library does not enable its plugin.
-A plugin build refuses to start with `ROKU_DEV_PASSWORD` in the environment,
-even if empty. Unset it for a standalone build. The
+The CLI keeps `ROKU_DEV_PASSWORD` away from plugins. `build` and `dev` remove
+it from their environment, and the
 [device command](getting-started.md#sideload-and-debug-on-a-roku) removes
-it from the environment it passes to the build.
+it from the environment it passes to the build. If your own script calls the
+build functions with plugins selected, unset the variable first. They refuse
+to start while it is set, even if it is empty.
 
 ## Library health
 
