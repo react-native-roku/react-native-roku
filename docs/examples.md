@@ -47,8 +47,23 @@ Set `origin` in `src/Stream.tsx` to the server's LAN URL including port 8099,
 without a trailing slash. The TV needs to reach that address. Both episodes use
 the same synthetic clip, one as HLS and one as MP4. Run the app on a
 [development device](getting-started.md#sideload-and-debug-on-a-roku).
-Try launching with the server stopped, start the server and select Retry.
+Use the [transport controls](../examples/hello-roku/src/transport.ts)
+to compare what the app requested with what the player reported.
+
+1. Open the episode list with `origin` empty. Select an episode and check
+   that the setup instructions and Episodes button are available. Back
+   should return to the selected episode.
+2. Set `origin` and rebuild. Start a clip with the server stopped. If
+   the player reports an error, start the server and select Retry.
+3. Watch for the first reported position. Until then, the clock and
+   Back 10 s control stay hidden. Pause changes the requested action to
+   Resume. The state label follows the player's observation.
+4. Select Back 10 s during playback. Check the next position on screen.
+   Finish the clip and select Replay. A new attempt clears the old clock.
+   A failed control has its own retry message because playback may continue.
+
 Stop the server after the test. The preview cannot validate the native media pipeline.
+See [SceneGraphVideo](components/SceneGraphVideo.md) for source and seek limits.
 
 ## Existing Expo app
 
