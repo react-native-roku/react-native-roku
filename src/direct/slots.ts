@@ -462,10 +462,14 @@ export function startBitmap(node: Element, slot: Slot) {
   slot.started = true;
   const ref = node.ref!;
   const current = () => node.attached && node.ref === ref && node.bitmap === slot;
+  const run = slot.run;
+  // A text retry uses this local draw function. The poster needs only
+  // the result, even if it stays hidden or both attempts fail.
+  if (slot.kind === "text") slot.run = undefined;
   // Assigning the native drawing font can switch the provider to its system
   // fallback between field preparation and the end of this batch.
   if (
-    !slot.run ||
+    !run ||
     (slot.kind === "text" &&
       typeof node.applied.font === "string" &&
       node.scene.options.text.usesSystemFont?.())
@@ -490,7 +494,6 @@ export function startBitmap(node: Element, slot: Slot) {
         return traceVisibility(node);
     });
   }
-  const run = slot.run;
   const priority: RasterPriority = () =>
     !current() ? "obsolete" : node.scene.underCover(node) ? "covered" : "visible";
   const queued = node.scene.options.textRaster?.resumeQueued;
@@ -555,7 +558,6 @@ export function startBitmap(node: Element, slot: Slot) {
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
-      slot.run = undefined;
       node.props.layout?.onRasterSource?.(image.uri);
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         performanceTrace(node.scene.port).checkpoint("slot");

@@ -291,15 +291,24 @@ it("collects the original mask before its active write finishes for a replacemen
   }
 });
 
-it.each([false, true])(
-  "collects temporary metrics while the text image stays published (inline %s)",
-  async (inlineRaster) => {
+it.each([
+  { inlineRaster: false, outcome: "published" },
+  { inlineRaster: true, outcome: "published" },
+  { inlineRaster: false, outcome: "held" },
+  { inlineRaster: true, outcome: "held" },
+  { inlineRaster: false, outcome: "failed" },
+  { inlineRaster: true, outcome: "failed" },
+])(
+  "collects temporary metrics on a mounted poster ($outcome, inline $inlineRaster)",
+  async ({ inlineRaster, outcome }) => {
     const port = new RecordingSceneGraph();
     const release = vi.fn();
+    const onRasterFailure = vi.fn();
     const image = { uri: "fixture:/title.png", width: 40, height: 40, inset: 0 };
     const sources: WeakRef<object>[] = [];
     const draw = async (metrics: object) => {
       sources.push(new WeakRef(metrics));
+      if (outcome === "failed") throw Error("Text drawing failed");
       return { image, release };
     };
     const scene = new DirectScene(port, {
@@ -313,17 +322,38 @@ it.each([false, true])(
     });
     const root = createDirectReconciler(scene);
     const style = { width: 40, height: 40, fontSize: 14 };
-    const layout = { style, textRaster: true, inlineRaster };
+    const layout = { style, textRaster: true, inlineRaster, onRasterFailure };
+    const poster = h("poster", { layout }, "A");
+    const render = (hidden: boolean) => {
+      const viewport = { width: 120, height: 100 };
+      const screen = hidden ? { ...viewport, display: "none" } : viewport;
+      root.render(outcome === "held" ? h("group", { layout: { style: screen } }, poster) : poster);
+    };
     try {
-      root.render(h("poster", { layout }, "A"));
+      render(false);
       expect(sources).toHaveLength(1);
+      if (outcome === "held") render(true);
       await expectCollected(sources[0]);
-      expect(port.root.children[0].fields.rnrBitmap).toMatchObject({ uri: image.uri });
+      const first = port.root.children[0];
+      const node = outcome === "held" ? first.children[0] : first;
+      if (outcome === "held") {
+        expect(node.fields.rnrBitmap).toBeUndefined();
+        render(false);
+      }
+      if (outcome === "failed") {
+        expect(sources).toHaveLength(2);
+        expect(sources[1].deref()).toBeUndefined();
+        expect(onRasterFailure).toHaveBeenCalledOnce();
+      } else {
+        expect(sources).toHaveLength(1);
+        expect(node.fields.rnrBitmap).toMatchObject({ uri: image.uri });
+        expect(onRasterFailure).not.toHaveBeenCalled();
+      }
       expect(release).not.toHaveBeenCalled();
     } finally {
       root.unmount();
     }
-    expect(release).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledTimes(outcome === "failed" ? 0 : 1);
   },
 );
 
