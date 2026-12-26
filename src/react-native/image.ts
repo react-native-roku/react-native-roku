@@ -140,13 +140,24 @@ function single(source: ImageSource | string | number | null | undefined): Image
   if (typeof source === "object" && !Array.isArray(source)) return source;
   return unresolvedAsset();
 }
+
+function usableUri(value: unknown): value is string {
+  if (typeof value === "string" && value.trim().length > 0) return true;
+  degraded(
+    "C08_IMAGE_ASSET",
+    "Skipping an image source without a non-empty URI. Supply a URI or a packaged image.",
+    "C08_IMAGE_ASSET:uri",
+  );
+  return false;
+}
+
 /** A list picks the entry whose pixel count is closest to the view, or the first without a view size. */
 function pick(
   source: ImageSourcePropType | undefined,
   style?: { width?: unknown; height?: unknown },
 ): ImageSource | null {
   if (!Array.isArray(source)) return single(source as ImageSource | string | number | null);
-  const list = (source as readonly ImageSource[]).filter((entry) => typeof entry?.uri === "string");
+  const list = (source as readonly ImageSource[]).filter((entry) => usableUri(entry?.uri));
   const wanted = Number(style?.width) * Number(style?.height);
   if (!(wanted > 0)) return list[0] ?? null;
   const area = (entry: ImageSource) => (entry.width ?? 0) * (entry.height ?? 0);
@@ -167,7 +178,7 @@ function ignoredHeaders(): void {
 function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof pick>[1]): string {
   const chosen = pick(source, style);
   if (chosen == null) return "";
-  if (typeof chosen.uri !== "string") return unresolvedAsset() ?? "";
+  if (!usableUri(chosen.uri)) return "";
   if (chosen.headers && Object.keys(chosen.headers).length) ignoredHeaders();
   return packagedImages.get(chosen.uri) ?? chosen.uri;
 }
@@ -314,7 +325,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       ref,
     ),
     host = useNativeHost(),
-    source = uri(props.source ?? props.src, element.style),
+    source = uri(props.src ?? props.source, element.style),
     placeholder = uri(
       props.placeholder ?? props.defaultSource ?? props.loadingIndicatorSource,
       element.style,

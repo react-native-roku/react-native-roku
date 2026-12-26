@@ -361,6 +361,20 @@ describe("Image props", () => {
     }
   });
 
+  it("uses src ahead of source and skips empty candidates before choosing by size", () => {
+    const f = mounted();
+    const valid = { uri: "pkg:/valid.png", width: 40, height: 30 };
+    f.render({ src: "pkg:/preferred.png", source: valid });
+    expect(poster(f).fields.uri).toBe("pkg:/preferred.png");
+    const source = [{ uri: "", width: 80, height: 60 }, {}, valid];
+    f.render({ source });
+    expect(poster(f).fields.uri).toBe(valid.uri);
+    expect(Image.resolveAssetSource(source).uri).toBe(valid.uri);
+    f.render({ source: { uri: "   " } });
+    expect(poster(f)).toBeUndefined();
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
   it("reads src, width and height, and picks the list entry nearest the view size", () => {
     const f = mounted();
     f.render({ src: "https://example.invalid/s.png", style: undefined, width: 40, height: 30 });
