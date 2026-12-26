@@ -27,8 +27,9 @@ export default function EpisodeLabel() {
 - For [plain text layout](../../src/layout/textLayout.ts), `head` and
   `middle` apply to a single line. Multi-line truncation uses the tail
   unless you choose `clip`. The default line limit is zero (unlimited).
-- On one line, nested styles use a [native mixed label](../../src/layout/nativeNodeFields.ts)
-  with wrapping off and `…` as its ellipsis. For wrapped mixed text,
+- Without letter spacing or shadows on the outer `Text`, nested styles
+  on one line use a [native mixed label](../../src/layout/nativeNodeFields.ts)
+  with wrapping off and `…` as its ellipsis. For wrapped mixed labels,
   the [paragraph layout](../../src/layout/inlineParagraph.ts) adds a tail
   ellipsis in the last retained style. Neither honors `clip`, `head` or
   `middle`. Mixed runs can lose letter spacing and shadows.
@@ -42,6 +43,14 @@ For a missing ellipsis, check the available width and `numberOfLines`.
 If wrapping differs from the design, verify the packaged font and weight
 in [text fidelity](../getting-started.md#text-fidelity). Check
 actual glyphs and line breaks on the device.
+
+If the episode number loses its bold face, remove `letterSpacing`,
+`textShadowColor` and `textShadowRadius` from the outer `Text` and try
+again. With a raster provider those styles can request a [mixed bitmap](../../src/graphics/inlineRaster.ts)
+even with `numberOfLines={1}`. The runs must fit one line
+(`C04_INLINE_WRAP`) with compatible bitmap geometry and no visible
+shadow (`C04_INLINE_RASTER`). If drawing fails twice, look for
+`C04_TEXT_RASTER` in development and a plain label in place of the spans.
 
 For a long synopsis, distinguish the three wrapped paragraph errors.
 `C04_INLINE_RUNS` means more than 64 runs, even if many have the

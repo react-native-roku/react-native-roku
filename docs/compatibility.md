@@ -1488,14 +1488,23 @@ output, seek accuracy or firmware cleanup. See Roku's
 
 ## Wrapped styled text
 
-Nested `Text` with wrapping uses whole-run font widths to break attributed text
+Without outer letter spacing or shadows, nested `Text` with wrapping uses
+whole-run font widths to break attributed text
 into lines, preserving fonts, colors, explicit blank lines, authored line
 heights and tail ellipsis. Its native group usually retains one
 `MultiStyleLabel` per line. A line with several runs including a packaged
 `monospace` face can use separate labels to preserve spaces between runs.
 Line nodes are reused across edits and retired when a paragraph shrinks or its
 ancestor unmounts. Exact packaged fonts must finish preparation before commit.
-Single-line mixed text retains the direct native label path.
+In this case, `numberOfLines={1}` uses a single native mixed label.
+
+With a raster provider, nonzero `letterSpacing`, a `textShadowColor` or
+a `textShadowRadius` on the outer mixed `Text` requests a bitmap first,
+even with `numberOfLines={1}`. The [mixed bitmap renderer](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/graphics/inlineRaster.ts)
+requires 1–64 runs that fit one line, share bitmap geometry and have no
+visible shadow. Overflow rejects the request with `C04_INLINE_WRAP`.
+If a current request still fails after a retry, the renderer can fall
+back to a plain label (`C04_TEXT_RASTER`), losing the nested styles.
 
 `FontResources` and both project builders select explicit physical font files
 from `fonts.families` before measurement, native Labels or raster work. Each
@@ -1565,7 +1574,8 @@ read as spaces; with more lines they fall back to `tail`, like React Native on
 Android. `clip` cuts the last visible line at the last grapheme that fits,
 without an ellipsis. Changing only the mode remounts the plain native label.
 
-For nested styles on one line, the native `MultiStyleLabel` gets the
+For nested styles on the [native label path](#wrapped-styled-text),
+the single-line `MultiStyleLabel` gets the
 complete styled text, wrapping disabled and `…` as its ellipsis. Roku
 controls the cut. For wrapped styles, the paragraph layout adds `…` at the
 tail when the line limit hides content. Neither path selects a different
