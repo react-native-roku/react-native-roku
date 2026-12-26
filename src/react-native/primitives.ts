@@ -194,6 +194,19 @@ export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeVi
   return useNativeElement(useNativeHost(), props, ref, props.style);
 }
 
+function labelAlignment(style: LayoutStyle): LayoutStyle {
+  const align = style.textAlign;
+  if (align === "left" || align === "center" || align === "right") return style;
+  if (align === "start" || align === "end")
+    return { ...style, textAlign: resolveTextInputAlignment(align, style) };
+  if (align !== "auto")
+    degraded(
+      "C04_TEXT_ALIGN",
+      "Roku cannot draw this textAlign. Using left alignment. Choose left, center or right.",
+    );
+  return { ...style, textAlign: "left" };
+}
+
 function createNativeIdentity(host: NativeHostContextValue, id: string) {
   const handle = createNativeViewHandle(id, host);
   return {
@@ -235,6 +248,7 @@ function primitiveStyle(
       : flattened;
   if (style && (style.fontSize != null || style.lineHeight != null))
     style = usableTextDimensions(style);
+  if (style?.textAlign != null) style = labelAlignment(style);
   if (style?.borderStyle != null && style.borderStyle !== "solid") {
     for (const [, widthField, colorField] of borderEdges) {
       const width = style[widthField] ?? style.borderWidth;

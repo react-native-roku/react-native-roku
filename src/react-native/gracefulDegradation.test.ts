@@ -69,6 +69,45 @@ async function mount(element: unknown, options: Record<string, unknown> = {}) {
 }
 
 describe("text", () => {
+  it.each([
+    { textAlign: "start", direction: "ltr", expected: "left" },
+    { textAlign: "end", direction: "ltr", expected: "right" },
+    { textAlign: "start", direction: "rtl", expected: "right" },
+    { textAlign: "end", direction: "rtl", expected: "left" },
+    { textAlign: "auto", direction: "ltr", expected: "left" },
+  ])("resolves $textAlign in $direction before painting labels", async (entry) => {
+    const { textAlign, direction, expected } = entry;
+    const style = Object.freeze({ direction, textAlign });
+    const f = await mount(h(Text, { nativeID: "title", style }, "Title"));
+    try {
+      expect(f.byId("title")?.fields.horizAlign).toBe(expected);
+      expect(warnings.count("C04_TEXT_ALIGN")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("uses left alignment for justified native text and warns once across label types", async () => {
+    const style = { textAlign: "justify", width: 200 };
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "plain", style }, "Plain"),
+        h(Text, { style, numberOfLines: 1 }, "A ", h(Text, null, "title")),
+      ),
+      { text: { ...text, fontAsset: () => "fixture:/normal.ttf" } },
+    );
+    try {
+      expect(f.byId("plain")?.fields.horizAlign).toBe("left");
+      const mixed = f.nodes().find((node) => node.type === "multiStyleLabel");
+      expect(mixed?.fields.horizAlign).toBe("left");
+      expect(warnings.count("C04_TEXT_ALIGN")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("numberOfLines that is fractional, negative or not a number does not throw", () => {
     const style = {};
     expect(layoutText("one two three", style, units, 6, 1.5).lines).toHaveLength(1);
