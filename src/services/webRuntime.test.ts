@@ -10,11 +10,29 @@ import {
   type WebRequest,
 } from "./webRuntime";
 import { installWebRuntime } from "./installWebRuntime";
+import * as language from "./languageRuntime";
 import { PortableFormData } from "./formData";
 
 const warnings = developmentWarnings();
 
 describe("application web API compatibility", () => {
+  it("releases the language runtime if inspecting a host global fails", () => {
+    const release = vi.fn();
+    const install = vi.spyOn(language, "installLanguageRuntime").mockReturnValueOnce(release);
+    const target = {
+      get Intl(): never {
+        throw new Error("Intl unavailable");
+      },
+    };
+    try {
+      expect(() => installWebRuntime(undefined, target)).toThrow("Intl unavailable");
+      expect(release).toHaveBeenCalledOnce();
+      expect(Reflect.ownKeys(target)).toEqual(["Intl"]);
+    } finally {
+      install.mockRestore();
+    }
+  });
+
   it("leases FormData and navigator through overlapping installs and restores host globals", () => {
     const target: Record<string, unknown> = {};
     const first = installWebRuntime(undefined, target);
