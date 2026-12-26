@@ -796,6 +796,34 @@ had content to render. Failures in setup or content creation can escape
 the error screen. Custom hosts using `mountApplication` can also set
 `errorScreen: false` to let startup render errors throw.
 
+### Reject a fallback during testing
+
+Suppose a shelf relies on two viewability callbacks. Roku uses only the
+first pair. To catch that case, add
+`"strictFallbackCodes": ["C05_LIST_VIEWABILITY_PAIRS"]` to
+`roku.config.json`, rebuild and open the shelf. The check runs when
+`FlatList` or `SectionList` receives multiple pairs. A successful build
+alone tells you nothing about which screens hit the fallback.
+
+Omit the setting or use `[]` for normal behavior. The builder accepts
+only an array of the following codes. When a selected fallback reaches
+the [strict check](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/host/degrade.ts),
+it throws in development and production, even on repeated calls.
+
+- `C05_LIST_VIEWABILITY_PAIRS` checks the list case above.
+- `C03_GAP` catches negative and percentage gaps that would become zero.
+- `C03_NATIVE_COMPONENT` catches a missing native view when rendered
+  and a dropped native command when invoked.
+- `C04_RASTER_SIZE` catches text raster reduction for the 2048-pixel
+  edge limit. A smaller device texture budget can trigger a separate
+  `C03_TEXTURE_BOUNDS` warning instead.
+- `C03_VIEW_ID` checks duplicate IDs in the planned renderer. The
+  default direct renderer still adds a suffix and warns in development.
+  Give each mounted view a unique `nativeID`.
+- `C21_MMKV_ENCRYPTION` is still accepted. This release no longer
+  bundles the MMKV adapter. Check the storage implementation you install
+  before relying on any error code.
+
 ## Launch beacon
 
 The SDK host normally signals `AppLaunchComplete` once, after the first
@@ -1074,8 +1102,9 @@ or GPU drawing such as Skia.
 
 For a library without an adapter, the build warns and names the file that
 imports it, a missing view draws its children in a plain View and warns in
-development. Set `"strictFallbackCodes": ["C03_NATIVE_COMPONENT"]` to reject
-missing views in all builds. Unknown required native modules throw (see
+development. To reject missing views at runtime, select
+[`C03_NATIVE_COMPONENT`](#reject-a-fallback-during-testing) and rebuild.
+Unknown required native modules throw (see
 [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)). Give Roku its own version in one of two
 ways:
 
