@@ -146,13 +146,20 @@ function paintStyle(node: Element, style: LayoutStyle) {
   return style.fontFamily === family ? style : Object.assign({}, style, { fontFamily: family });
 }
 
+function invalidateBitmapAddress(node: Element, key: string) {
+  // A previous empty address could otherwise suppress another clear when
+  // a write mutates the native Poster and then throws.
+  delete node.applied[key];
+  (node.uncertainFields ??= new Set()).add(key);
+}
+
 function retire(node: Element) {
   const lease = node.bitmap?.lease;
   if (lease) node.scene.releaseAfterIssue(lease);
   // Reveal clears the scene's uncertainty set at the end of its commit.
   // Carry a failed address into the commit that actually replaces it.
   const field = node.bitmap?.uncertainField;
-  if (field) (node.uncertainFields ??= new Set()).add(field);
+  if (field) invalidateBitmapAddress(node, field);
   node.bitmap = undefined;
 }
 
@@ -516,9 +523,10 @@ export function startBitmap(node: Element, slot: Slot) {
         const { port } = node.scene;
         port.batch(() => port.set(ref, key, field));
       } catch (error) {
+        if (current()) invalidateBitmapAddress(node, key);
         node.scene.releaseLease(lease);
         warnRasterFallback(slot.kind, error);
-        node.props.layout?.onRasterFailure?.();
+        if (current()) node.props.layout?.onRasterFailure?.();
         RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
           performanceTrace(node.scene.port).complete(slot);
         return;

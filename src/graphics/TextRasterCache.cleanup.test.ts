@@ -192,6 +192,61 @@ it("collects the first mask while its shared image is still waiting for idle tim
   }
 });
 
+it.each([false, true])(
+  "clears a failed visible text write before recycling the poster (previous image %s)",
+  async (previous) => {
+    const port = new RecordingSceneGraph();
+    const write = port.set.bind(port);
+    let refuse = false;
+    vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+      write(ref, key, value);
+      if (key === "rnrBitmap" && refuse) throw Error("Text field failed after mutation");
+    });
+    const release = vi.fn();
+    const failure = vi.fn();
+    const scene = new DirectScene(port, {
+      viewport: { width: 120, height: 100 },
+      text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+      textRaster: {
+        acquire: async ({ layout }) => ({
+          image: { uri: `fixture:/${layout.text}.png`, width: 40, height: 40, inset: 0 },
+          release: () => release(layout.text),
+        }),
+        dispose() {},
+      },
+    });
+    const root = createDirectReconciler(scene);
+    const render = (text: string) => {
+      const style = { width: 40, height: 40 };
+      const layout = { style, textRaster: true, onRasterFailure: () => failure(text) };
+      root.render(h("poster", { layout }, text));
+    };
+    try {
+      if (previous) {
+        render("P");
+        await Promise.resolve();
+      }
+      render("A");
+      const poster = port.root.children[0];
+      refuse = true;
+      await Promise.resolve();
+      refuse = false;
+      expect(poster.fields.rnrBitmap).toMatchObject({ uri: "fixture:/A.png" });
+      expect(failure).toHaveBeenCalledExactlyOnceWith("A");
+      expect(release).toHaveBeenCalledWith("A");
+      render("B");
+      expect(port.root.children[0]).toBe(poster);
+      expect(poster.fields.rnrBitmap).toBeNull();
+      await Promise.resolve();
+      expect(poster.fields.rnrBitmap).toMatchObject({ uri: "fixture:/B.png" });
+      expect(failure).toHaveBeenCalledOnce();
+    } finally {
+      root.unmount();
+    }
+    expect(release.mock.calls).toEqual(previous ? [["P"], ["A"], ["B"]] : [["A"], ["B"]]);
+  },
+);
+
 for (const kind of ["mask", "text"]) {
   it.each([
     { replace: false, partial: false },
