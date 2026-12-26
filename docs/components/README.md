@@ -28,3 +28,13 @@ props and [examples](../examples.md) for complete screens.
 - [Modal](Modal.md) contains focus and handles Back in a dialog.
 - [KeyboardAvoidingView](KeyboardAvoidingView.md) keeps shared form layout without shifting for the keyboard.
 - [InputAccessoryView](InputAccessoryView.md) leaves keyboard accessories out of the TV layout.
+
+## Lists and scrolling
+
+- [FlatList](FlatList.md) windows a shelf or grid of focusable cards.
+- [ScrollView](ScrollView.md) reveals focused controls within a bounded panel.
+- [TVTextScrollView](TVTextScrollView.md) pages through text and releases the remote at either end.
+- [VirtualizedList](VirtualizedList.md) reads a custom collection into a windowed list.
+- [SectionList](SectionList.md) groups items under scrolling headers.
+- [VirtualizedSectionList](VirtualizedSectionList.md) uses the same section model as SectionList.
+- [RefreshControl](RefreshControl.md) needs a separate remote action for refresh.
