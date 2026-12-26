@@ -2213,8 +2213,10 @@ unset so the runtime can include the matching multipart boundary. A supplied
 header is preserved. A header without a boundary triggers a development
 warning because the server may be unable to parse the form. If you supply
 a boundary, use one nonempty value that does not start a delimiter line in
-the form. Ambiguous or empty boundaries
-fail before dispatch. A file part (`{ uri, name, type }`) fails with
+the form. Ambiguous or empty boundaries fail before dispatch. When forwarding
+a request, omitting `body` or passing `body: null` keeps its original text,
+including an encoded form. An empty string replaces the body.
+A file part (`{ uri, name, type }`) fails with
 `C22_FETCH_BODY` before dispatch because the transport carries text only.
 Roku has no `XMLHttpRequest`, `Blob`, `File` or `FileReader` shim. Use the
 fetch path in HTTP libraries. Firmware delivery of multipart forms is unverified.

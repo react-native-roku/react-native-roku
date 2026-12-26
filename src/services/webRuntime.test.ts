@@ -123,6 +123,51 @@ describe("application web API compatibility", () => {
     }
   });
 
+  it("keeps the multipart bytes when forwarding a request with a null body option", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("tag", "original");
+    const source = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      body: form as unknown as FormData,
+    });
+    const copy = new PortableRequest(source, { body: null });
+    await fetch(copy as unknown as Request, { body: null });
+    const data = await source.text();
+    expect(requests[0].body).toBe(data);
+    expect(data).toContain('name="tag"\r\n\r\noriginal');
+    expect(requests[0].headers["content-type"]).toBe(source.headers.get("content-type"));
+    expect(() => new PortableRequest(source)).toThrow("already consumed");
+    await expect(fetch(source as unknown as Request, { body: null })).rejects.toThrow(
+      "already consumed",
+    );
+    expect(requests).toHaveLength(1);
+  });
+
+  it("keeps missing and empty bodies distinct through method changes and clones", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const url = "https://fixture.invalid/form";
+    const empty = new PortableRequest(url, { method: "POST", body: "" });
+    const absent = new PortableRequest(url, { method: "POST" });
+    expect(await absent.text()).toBe("");
+    expect(absent.bodyUsed).toBe(false);
+    await fetch(absent.clone() as unknown as Request, { method: "GET" });
+    await fetch(empty.clone() as unknown as Request);
+    expect(requests[0]).not.toHaveProperty("body");
+    expect(requests[1].body).toBe("");
+    expect(() => new PortableRequest(empty, { method: "GET" })).toThrow(TypeError);
+    await expect(fetch(empty as unknown as Request, { method: "GET" })).rejects.toThrow(TypeError);
+    expect(requests).toHaveLength(2);
+  });
+
   it("preserves a bare content type and explains the missing boundary once", async () => {
     const requests: WebRequest[] = [];
     const fetch = createPortableFetch(async (request) => {
