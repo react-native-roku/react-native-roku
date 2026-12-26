@@ -333,7 +333,7 @@ an image, wrap an absolutely positioned `Image` and its siblings in a `View`.
 | Code                | Decision | Reason or fallback                                                                                                                                  |
 | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C09_RASTER_BUDGET` | KEEP     | An SVG over the raster budget; memory safety.                                                                                                       |
-| `C09_RASTER_PORT`   | DEGRADE  | Graphics without a bitmap port leave the decoration empty.                                                                                          |
+| `C09_RASTER_PORT`   | DEGRADE  | Without a bitmap port, complex borders draw straight sides. Other bitmap decorations leave their space empty.                                       |
 | `C09_RASTER_SIZE`   | KEEP     | Invalid vector bitmap sizes.                                                                                                                        |
 | `C09_SVG_CHILD`     | DEGRADE  | Svg children that are not vector shapes are left out.                                                                                               |
 | `C09_SVG_CONTEXT`   | KEEP     | A shape outside `Svg` is a programmer error.                                                                                                        |

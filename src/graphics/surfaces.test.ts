@@ -137,6 +137,43 @@ describe("rounded native surfaces and clipping", () => {
     expect(warnings.count("C03_BORDER")).toBe(1);
   });
 
+  it("keeps each visible edge without a bitmap provider", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, {
+      text,
+      viewport: { width: 100, height: 100 },
+      graphics: { effects: true },
+    });
+    try {
+      const style = {
+        width: 40,
+        height: 30,
+        borderWidth: 2,
+        borderLeftWidth: 0,
+        borderBottomColor: "transparent",
+        borderColor: "red",
+        borderRightColor: "blue",
+      };
+      for (const borderRadius of [0, 8]) {
+        root.render(createElement(View, { style: { ...style, borderRadius } }));
+        await root.whenCommitted();
+        const sides = [...scene.nodes.values()]
+          .filter((node) => node.type === "rectangle" && node.fields.visible !== false)
+          .map((node) => node.fields);
+        expect(sides).toHaveLength(2);
+        expect(sides).toContainEqual(
+          expect.objectContaining({ width: 40, height: 2, color: "0xFF0000FF" }),
+        );
+        expect(sides).toContainEqual(
+          expect.objectContaining({ width: 2, height: 30, color: "0x0000FFFF" }),
+        );
+      }
+      expect(warnings.count("C09_RASTER_PORT")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("keeps numeric colors on both border bitmap paths", () => {
     const style = { borderWidth: 3, borderRightWidth: 1, borderRadius: 4 };
     for (const draw of [miteredBorderPixels, roundedBorderPixels]) {

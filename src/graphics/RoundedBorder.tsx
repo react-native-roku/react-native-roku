@@ -1,4 +1,4 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
 import { borderWidth, surfaceRadii } from "./surfaces";
@@ -7,6 +7,7 @@ import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";
 import { rokuColor } from "../react-native/styleSheet";
+import { useNativeHost } from "../react-native/nativeHostContext";
 const edges = ["Top", "Right", "Bottom", "Left"] as const;
 function rounded(
   x: number,
@@ -157,11 +158,30 @@ function BorderBitmap({
   style: LayoutStyle;
   paint: (style: LayoutStyle, width: number, height: number) => Uint8Array;
 }) {
+  const host = useNativeHost();
   const id = useId(),
     [size, setSize] = useState<{ width: number; height: number }>();
   // Only resolved paint inputs belong in the bitmap key. An unrecognized
   // color object can contain cycles or a throwing toJSON method.
   const widths = sideWidths(style);
+  const colors = sideColors(style, widths);
+  if (!host.raster?.acquirePixels) {
+    if (colors.every((color) => color.endsWith("00"))) return null;
+    warnOnce(
+      "border-without-bitmap",
+      "C09_RASTER_PORT",
+      "This border needs a bitmap provider for exact corners. Drawing straight sides instead.",
+    );
+    return edges.map((edge, index) =>
+      colors[index].endsWith("00")
+        ? null
+        : createElement("rectangle", {
+            key: edge,
+            fields: { color: colors[index] },
+            layout: { decoration: edge, thickness: widths[index] },
+          } satisfies SceneElementProps & { key: string }),
+    );
+  }
   return createElement<SceneElementProps>(
     "group",
     {
@@ -188,7 +208,7 @@ function BorderBitmap({
           identity: JSON.stringify({
             size,
             widths,
-            colors: sideColors(style, widths),
+            colors,
             radii:
               paint === roundedBorderPixels
                 ? surfaceRadii(style, size.width, size.height)
