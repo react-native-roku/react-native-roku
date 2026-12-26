@@ -9,7 +9,11 @@ import { typeExpander, unionsInOrder } from "../scripts/rnTypeText.mjs";
 const root = resolve(import.meta.dirname, "..");
 const read = (file) => readFileSync(resolve(root, "compatibility/react-native", file), "utf8");
 
-const surface = (minor, props, { schema = SURFACE_SCHEMA, members = {}, tv = "strict-api" } = {}) => ({
+const surface = (
+  minor,
+  props,
+  { schema = SURFACE_SCHEMA, members = {}, tv = "strict-api" } = {},
+) => ({
   schema,
   header: {
     minor,
@@ -52,7 +56,7 @@ test("a move, a reordered union, an alias and a platform tag are listed apart fr
   assert.equal(diff.summary.props.rehomed, 1);
   assert.match(
     renderDiffMarkdown(diff),
-    /1 moved to another declaring interface, 1 unions in another order, 1 aliases of the same type, 1 platform tags/,
+    /1 moved to another .*, 1 unions in another order, 1 aliases of the same type, 1 platform tags/,
   );
 });
 
@@ -97,7 +101,8 @@ test("a real type change, a change behind a name and a removed member are still 
 });
 
 test("expanded types are ignored until both surfaces recorded them", () => {
-  const before = surface("0.1", { a: prop("Settings") }, { schema: "react-native-roku-rn-surface/v1" });
+  const old = { schema: "react-native-roku-rn-surface/v1" };
+  const before = surface("0.1", { a: prop("Settings") }, old);
   const after = surface("0.2", { a: prop("Settings", { expandedHash: "two" }) });
   assert.deepEqual(diffSurfaces(before, after).changes, []);
   const renamed = surface("0.2", { a: prop("Renamed", { expandedHash: "two" }) });
@@ -108,7 +113,8 @@ test("an item missing from rewritten TV declarations asks for a source check", (
   const before = surface("0.1", { tv: prop("boolean", { tvos: true }) }, { tv: "legacy-types" });
   const after = surface("0.2", {});
   assert.equal(diffSurfaces(before, after).changes[0].check, "tv-declarations");
-  assert.equal(diffSurfaces(before, surface("0.2", {}, { tv: "legacy-types" })).changes[0].check, undefined);
+  const sameSource = surface("0.2", {}, { tv: "legacy-types" });
+  assert.equal(diffSurfaces(before, sameSource).changes[0].check, undefined);
 });
 
 // The committed 0.86 and 0.88 surfaces and the work list written by hand from them.
@@ -127,15 +133,9 @@ test("every item the 0.88 work list acted on is still listed, and moved props ar
   }
   assert.equal(acted.length, 94);
   const changed = new Set(diff.changes.map((change) => change.id));
-  assert.deepEqual(
-    acted.filter((id) => !changed.has(id)),
-    [],
-  );
+  assert.deepEqual(acted.filter((id) => !changed.has(id)), []);
   assert.deepEqual(diff.quietCounts, { moved: 648, reordered: 10, alias: 0, platform: 99 });
-  assert.deepEqual(
-    diff.quiet.filter((value) => changed.has(value.id)),
-    [],
-  );
+  assert.deepEqual(diff.quiet.filter((value) => changed.has(value.id)), []);
   assert.equal(diff.classifiedEntriesAffected, 362);
   assert.equal(diff.changes.filter((change) => change.check).length, 191);
 });

@@ -295,8 +295,8 @@ function values(pins) {
     patch,
     prerelease: JSON.stringify(suffix ?? null),
     versionExpression: suffix
-      ? '`${major}.${minor}.${patch}-${prerelease}`'
-      : '`${major}.${minor}.${patch}`',
+      ? "`${major}.${minor}.${patch}-${prerelease}`"
+      : "`${major}.${minor}.${patch}`",
     distTag: `rn-${pins.line}`,
     publishTag: `rn-${pins.line}`,
     nextPatch: `${pins.line}.${Number(patch) + 1}`,
