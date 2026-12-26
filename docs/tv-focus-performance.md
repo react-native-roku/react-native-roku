@@ -287,6 +287,14 @@ restores those offsets with the row when it limits the scroll.
 
 ## Hints in a development build
 
+The direct renderer warns once with `C03_ROUNDED_BUDGET` above 220 visible
+rounded rectangles. It samples after commits settle, at most once a second,
+and names up to three groups with the most rounded descendants. Check those
+groups for overlapping backgrounds and borders. Use fewer rounded boxes on
+screen. On the tested devices, earlier draws could turn black near 248 in one
+frame. This count estimates visibility from committed bounds and clips. It
+cannot predict a particular device's limit or account for occlusion by siblings.
+
 A development build (`__DEV__` true, see the build profiles in
 [getting started](getting-started.md)) explains why a move was not drawn early.
 It prints one `console.warn` line, once for each reason on each card, and at

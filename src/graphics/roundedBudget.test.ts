@@ -1,0 +1,167 @@
+import { createElement as h } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { createDirectReconciler } from "../direct/reconciler";
+import { DirectScene } from "../direct/scene";
+import { developmentWarnings } from "../host/degrade.fixture";
+import type { SceneFields } from "../scene/sceneGraph.types";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { countRoundedRectangles } from "./roundedBudget";
+
+const warnings = developmentWarnings();
+const viewport = { width: 200, height: 100 };
+const text = { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 10 }) };
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("counts only painted rounded rectangles inside visible transformed clips", () => {
+  const scene = new RecordingSceneGraph();
+  function add(type: string, fields: SceneFields, parent = scene.root) {
+    const node = scene.create(type);
+    scene.insert(parent, node);
+    for (const [name, value] of Object.entries(fields)) scene.set(node, name, value);
+    return node;
+  }
+  const effect = add("effect", { borderRadius: [4, 4, 4, 4] });
+  const box = { effect, color: "0xFFFFFFFF", width: 10, height: 10 };
+  const row = add("group", {
+    id: "row",
+    translation: [160, 0],
+    scale: [2, 1],
+    clippingRect: [0, 0, 50, 20],
+  });
+  add("rectangle", box, row);
+  add("rectangle", { ...box, translation: [19, 0] }, row);
+  add("rectangle", { ...box, translation: [20, 0] }, row);
+  add("rectangle", { ...box, translation: [0, 20] }, row);
+  add("rectangle", { ...box, visible: false }, row);
+  add("rectangle", { ...box, opacity: 0 }, row);
+  add("rectangle", { ...box, width: 0 }, row);
+  add("rectangle", { ...box, color: "0x00000000" }, row);
+  add("rectangle", box, add("group", { visible: false }));
+  add("rectangle", box, add("group", { opacity: 0 }));
+  add("rectangle", { width: 10, height: 10 });
+  add("rectangle", { ...box, effect: add("effect", {}) });
+  const ring = add("effect", { borderRadius: [5, 5, 5, 5], borderWidth: 2 });
+  add("rectangle", { ...box, effect: ring, color: "0x00000000" }, add("group", { id: "ring" }));
+  expect(countRoundedRectangles(scene.root, viewport)).toEqual({
+    count: 3,
+    groups: [
+      { id: "row", count: 2 },
+      { id: "ring", count: 1 },
+    ],
+  });
+});
+
+it("agrees with the physical scene for a single rectangle and a border decoration", () => {
+  vi.useFakeTimers();
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { text, viewport });
+  const root = createDirectReconciler(scene);
+  const style = { width: 20, height: 20, borderRadius: 5 };
+  const fields = { color: "0x00000000" };
+  const color = "0xFFFFFFFF";
+  try {
+    root.render(
+      h(
+        "group",
+        { fields: { id: "frame" }, layout: { style } },
+        h("rectangle", {
+          fields,
+          layout: {
+            decoration: "surface",
+            border: 2,
+            radiusStyle: style,
+            compactPaint: { kind: "border", color },
+          },
+        }),
+        h("rectangle", {
+          fields,
+          layout: {
+            style,
+            border: 1,
+            roundedSurfaceRect: true,
+            compactPaint: { kind: "surface", color, fill: fields.color },
+          },
+        }),
+      ),
+    );
+    const recorded = countRoundedRectangles(port.root, viewport);
+    expect(recorded.count).toBe(2);
+    expect(countRoundedRectangles(scene.root, viewport)).toEqual(recorded);
+  } finally {
+    root.unmount();
+  }
+});
+
+function fixture() {
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { text, viewport });
+  const root = createDirectReconciler(scene);
+  const render = (count: number) => {
+    const style = { position: "absolute", width: 10, height: 10, borderRadius: 4 };
+    root.render(
+      h(
+        "group",
+        { fields: { id: "shelf" }, layout: { style: viewport } },
+        Array.from({ length: count }, (_, key) =>
+          h("group", {
+            key,
+            layout: { style, compactPaint: { kind: "surface", fill: "red", color: "white" } },
+          }),
+        ),
+      ),
+    );
+    const recorded = countRoundedRectangles(port.root, viewport);
+    expect(recorded.count).toBe(count);
+    expect(countRoundedRectangles(scene.root, viewport)).toEqual(recorded);
+  };
+  return { render, root };
+}
+
+it("warns once above 220, after commits settle and at most once a second", () => {
+  vi.useFakeTimers();
+  const { render, root } = fixture();
+  try {
+    render(219);
+    vi.advanceTimersByTime(200);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+    render(221);
+    vi.advanceTimersByTime(400);
+    render(220);
+    vi.advanceTimersByTime(600);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+    render(221);
+    vi.advanceTimersByTime(500);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+    vi.advanceTimersByTime(500);
+    expect(warnings.all()).toContainEqual(expect.stringContaining("shelf (221)"));
+    render(222);
+    vi.advanceTimersByTime(1000);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
+it("drops a pending sample when the screen unmounts", () => {
+  vi.useFakeTimers();
+  const { render, root } = fixture();
+  render(221);
+  root.unmount();
+  vi.advanceTimersByTime(1000);
+  expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+});
+
+it("does not warn for a production commit", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("__DEV__", false);
+  const { render, root } = fixture();
+  try {
+    render(221);
+    vi.advanceTimersByTime(1000);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
