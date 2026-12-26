@@ -49,17 +49,26 @@ function shelves(top: string[]) {
   });
 }
 
-function fixture() {
+function fixture(cacheNativeNodes = false) {
   const input = new NativeInput();
   const keys = new RokuKeySession();
-  const scene = new RoutedSceneGraph((event) => {
-    keys.handle(String(event.key), event.press === true, (i) => input.dispatch(i), routeOf(event));
-  });
+  const scene = new RoutedSceneGraph(
+    (event) => {
+      keys.handle(
+        String(event.key),
+        event.press === true,
+        (intent) => input.dispatch(intent),
+        routeOf(event),
+      );
+    },
+    { cacheNativeNodes },
+  );
   const root = createNativeRoot(scene, { input, text, viewport });
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
   function press(key: string) {
-    scene.router.press(key);
+    const event = scene.router.press(key);
     scene.router.press(key, false);
+    return event;
   }
   async function settle() {
     for (let turn = 0; turn < 10; turn++) {
@@ -88,6 +97,51 @@ function fixture() {
   }
   return { root, input, node, press, settle, focused };
 }
+
+it("routes to a remounted neighbor after repeated refreshes move the selection", async () => {
+  vi.useFakeTimers();
+  const f = fixture(true);
+  const neighbor = rest[0];
+  try {
+    f.root.render(shelves(cards));
+    await f.settle();
+    expect(f.focused()).toBe(first);
+    f.press("right");
+    await f.settle();
+    expect(f.focused()).toBe(selected);
+    const kept = f.node(selected);
+
+    const moveRight = async () => {
+      // A prepared Right makes the router look up and cache the neighbor.
+      expect(f.press("right")).toMatchObject({ moved: true, focus: neighbor });
+      await f.settle();
+      expect(f.focused()).toBe(neighbor);
+    };
+    await moveRight();
+    for (let refresh = 0; refresh < 4; refresh++) {
+      f.press("left");
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      const previous = f.node(neighbor);
+
+      f.root.render(shelves([selected, ...rest.slice(1)]));
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      expect(f.node(neighbor)).toBeUndefined();
+      f.root.render(shelves(cards));
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      expect(f.node(selected)).toBe(kept);
+      expect(f.node(neighbor)).toBeDefined();
+      expect(f.node(neighbor)).not.toBe(previous);
+      await moveRight();
+    }
+  } finally {
+    f.root.unmount();
+    f.input.dispose();
+    vi.useRealTimers();
+  }
+});
 
 for (const timing of ["no key", "Right before the update", "Right after the update"]) {
   it.each(changes)(
