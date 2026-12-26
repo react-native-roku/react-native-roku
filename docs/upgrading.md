@@ -42,7 +42,8 @@ Save your dependencies, configuration and lockfile together for rollback.
 
 Install the original libraries your app uses. Replace rc.0 scoped aliases and
 overrides except for the CSS Interop alias. To use the maintained companion,
-install both packages directly in the app.
+install both packages directly in the app. For unpublished builds use
+the two supplied tarballs in place of the registry specifiers below.
 
 ```sh
 npm install --save-exact react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1

@@ -41,10 +41,15 @@ If you still need bundled adapters, stay on `react-native-roku@0.88.3`.
 
 ## Start a new Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0. You can try this without a Roku.
+Use **macOS or Linux** with Node 24.18.1 and pnpm 11.23.0. Windows fails
+the host OS check in `doctor`. Install `zip`, `unzip`, `tar` and Chrome or
+Chromium. You can preview and build without a Roku.
+
+This quick start uses the 0.88.3 release. For an unpublished candidate,
+use [the archive instructions](docs/getting-started.md#test-a-specific-archive).
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
+npx --yes react-native-roku@0.88.3 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -123,12 +128,13 @@ Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
 React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
 Native 0.86 and React 19.2, including the Expo SDK 57 `with-tv` template.
 
-You need Node 24.18.1 or later and a Roku in
-[developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku). In the
-root of a React Native or react-native-tvos app, with npm, Yarn, pnpm or Bun:
+Use macOS or Linux with Node 24.18.1 or later. Only sideloading needs a
+Roku in [developer mode](docs/getting-started.md#sideload-and-debug-on-a-roku).
+For React Native 0.88, run these commands in your app directory. To try
+the candidate, [use its archive for the first step](docs/getting-started.md#add-roku-to-an-existing-app).
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 add
+npx --yes react-native-roku@0.88.3 add
 npm install
 npm run roku:doctor
 npm run roku:build
@@ -263,7 +269,7 @@ commands below exist only in that checkout; they are not in your app or in the
 installed package. To build an app, use the commands in
 [getting started](docs/getting-started.md).
 
-In a clone of the repository, use Node 24.18.1 and pnpm 11.23.0:
+In a clone on macOS or Linux, use Node 24.18.1 and pnpm 11.23.0.
 
 ```sh
 pnpm setup:repo

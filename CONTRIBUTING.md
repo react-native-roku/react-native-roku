@@ -3,6 +3,7 @@
 The project uses the [MIT License](LICENSE). See [maintenance](docs/maintenance.md)
 for release qualification and the owner approval step.
 
+Use macOS or Linux. Windows fails the host OS check in `doctor`.
 Use the pinned Node/pnpm versions and run `pnpm check`. That command validates
 runtime and SDK types, host/build contracts, package hygiene, an independent
 packed React consumer, a complete independent SDK example build, and a fresh

@@ -1,15 +1,22 @@
 # Build an independent Roku app
 
-Use Node 24.18.1 and pnpm 11.23.0 (a newer Node runs with a warning; npm, Yarn
-and Bun projects work too). The 0.88 cohort uses React 19.3.0,
+Build and develop on **macOS or Linux**. Windows fails the `host OS` check
+in `doctor`. Put `zip`, `unzip` and `tar` on your `PATH`. Install Chrome or
+Chromium and set `ROKU_TEST_CHROMIUM` to its executable if `doctor` cannot
+find it. You can preview a screen and make a ZIP without a TV.
+
+Use Node 24.18.1 and pnpm 11.23.0. A newer Node major runs with a warning.
+Existing npm, Yarn and Bun projects work too. The 0.88 cohort uses React 19.3.0,
 reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The package ships
 TypeScript source and public build adapters and requires only its declared dependencies.
 
-These examples target the 0.88.4-rc.2 preview. The starter runs by itself.
+The registry quick start uses 0.88.3. The rest of this guide describes
+the 0.88.4-rc.2 preview. Use the [archive steps](#test-a-specific-archive)
+for an unpublished build. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
 install `@react-native-roku/adapters@0.88.0-rc.1` and the original packages as
-direct dependencies. Keep the stable renderer if your dependencies still rely
-on bundled implementations.
+direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
+before leaving 0.88.3.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 `react-native-roku@rn-0.86` for React Native 0.86.
 
@@ -18,7 +25,7 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 Create a project directly from the registry.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init my-roku-app
+npx --yes react-native-roku@0.88.3 init my-roku-app
 cd my-roku-app
 pnpm install
 pnpm run doctor
@@ -29,7 +36,7 @@ pnpm dev
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
 terminal running while you edit the app. Use the `entry` in `roku.config.json`
 to find the first screen. Set it to `src/Catalog.tsx` to try the grid on
-0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/v0.88.4-rc.2/docs/examples.md) for other entry points.
+0.88.1 or 0.88.2-rc.2. The preview starts there. See [examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md) for other entry points.
 
 The SDK development tools can report transitive deprecation warnings during
 installation. The published starter can report ESLint 9, glob and uuid.
@@ -40,15 +47,16 @@ and package manager versions and the first error, with credentials removed.
 
 ### Test a specific archive
 
-To verify the exact package used in a release, download the release archive into an empty
-directory. Compare its SHA-256 with the release record, then use the same steps
-as for an archive supplied for review.
+Start with the supplied renderer archive for an unpublished build. For a
+published release you can also download its tarball in an empty directory.
+For example, to get 0.88.3, run
 
 ```sh
-npm pack react-native-roku@0.88.4-rc.2
+npm pack react-native-roku@0.88.3
 ```
 
-Set `archive` to the absolute path of that file:
+Set `archive` to the absolute path of the tarball. Compare its SHA-256
+with the release or review record before extracting it.
 
 ```sh
 archive=/absolute/path/to/react-native-roku-VERSION.tgz
@@ -796,13 +804,14 @@ Before you port an app, ask what it uses. `audit` reads the source (it does not
 run the app) and reports the React Native APIs it imports,
 the members it reads (`Animated.Color`, `Platform.isTV`) and the props it sets
 on their components. Check third-party support separately with the installed libraries.
+Use the CLI for the version you plan to ship. These commands check 0.88.3.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 audit                       # in the app's directory
-npx --yes react-native-roku@0.88.4-rc.2 audit apps/tv --paths=packages/ui,packages/features
-npx --yes react-native-roku@0.88.4-rc.2 audit --json                # for scripts
-npx --yes react-native-roku@0.88.4-rc.2 audit --strict              # exit 1 if it uses an unsupported API
-npx --yes react-native-roku@0.88.4-rc.2 audit --strict=unclassified # also exit 1 for what is not classified yet
+npx --yes react-native-roku@0.88.3 audit                       # in the app's directory
+npx --yes react-native-roku@0.88.3 audit apps/tv --paths=packages/ui,packages/features
+npx --yes react-native-roku@0.88.3 audit --json                # for scripts
+npx --yes react-native-roku@0.88.3 audit --strict              # exit 1 if it uses an unsupported API
+npx --yes react-native-roku@0.88.3 audit --strict=unclassified # also exit 1 for what is not classified yet
 ```
 
 To audit with a specific archive, set `archive` to its absolute path and run
@@ -825,10 +834,20 @@ The full list, with limits, tests and device evidence, is the
 
 ## Add Roku to an existing app
 
-In the root of a React Native or react-native-tvos app, run:
+Use macOS or Linux. In the root of a React Native or react-native-tvos
+0.88 app, run the published CLI or choose the archive command below.
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 add
+npx --yes react-native-roku@0.88.3 add
+```
+
+For an unpublished candidate, use its archive for both the CLI and the
+dependency that `add` writes to the app. Keep the archive available for
+subsequent installs.
+
+```sh
+archive=/absolute/path/to/react-native-roku-VERSION.tgz
+npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
 
 `add` finds the app's `AppRegistry.registerComponent` entry (`index.js`,
@@ -839,7 +858,7 @@ component, is built in component mode. Pass `--entry=<file>` or
 `--name=<AppName>` to choose. It then:
 
 - writes `roku.config.json`,
-- adds `react-native-roku` and `esbuild` to `package.json`, with `roku:dev`,
+- adds missing `react-native-roku`, `esbuild` and `@types/react` dependencies, with `roku:dev`,
   `roku:build`, `roku:run` and `roku:doctor` scripts. The Roku SDK packages and
   the Inter font come from `react-native-roku`,
 - adds `.roku/` and `dist/roku-app*.zip` to `.gitignore`.
@@ -1121,10 +1140,10 @@ source maps, SDK programs and ZIPs under `.local/metro-consumer-*` (or
 `ROKU_QUALIFY_EVIDENCE_DIR`). Host-Hermes execution links the partitioned frontend
 with esbuild for the VM; SDK builds consume the separate bounded modules.
 
-For an independent Metro application, initialize with:
+To start an independent Metro application with the 0.88.3 release, run
 
 ```sh
-npx --yes react-native-roku@0.88.4-rc.2 init ../my-metro-app --bundler=metro
+npx --yes react-native-roku@0.88.3 init ../my-metro-app --bundler=metro
 cd ../my-metro-app
 pnpm install
 pnpm run doctor
