@@ -72,6 +72,13 @@ const warnScrollObserver = () =>
     "A scroll callback failed. Scroll state and later layout notifications continue.",
   );
 
+const warnRetiredScroll = () =>
+  degraded(
+    "RETIRED_VIEW",
+    "Ignoring a scroll command after the ScrollView was replaced or unmounted.",
+    "retired-scroll",
+  );
+
 export function notifyScrollObserver<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
@@ -351,23 +358,14 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       const owner = outer.current;
       if (!owner)
         throw new RokuHostError("C05_SCROLL_ATTACHMENT", "The scroll owner has not attached");
-      const current = () => host.active && outer.current === owner;
-      const attached = () => {
-        if (current()) return true;
-        degraded(
-          "RETIRED_VIEW",
-          "Ignoring a scroll command after the ScrollView was replaced or unmounted.",
-          "retired-scroll",
-        );
-        return false;
-      };
+      // Keep the live focus-move path free of extra function calls.
       const handle = Object.assign(owner, {
         scrollTo(
           options: { x?: number; y?: number; animated?: boolean } | number = {},
           legacyY?: number,
           animated?: boolean,
         ) {
-          if (!attached()) return;
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
           if (typeof options === "number") {
             if (typeof __DEV__ !== "undefined" && __DEV__)
               warnOnce(
@@ -392,7 +390,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           );
         },
         scrollToEnd(options: { animated?: boolean } = {}) {
-          if (!attached()) return;
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
           apply({
             [latest.current.horizontal ? "x" : "y"]: Number.MAX_SAFE_INTEGER,
             animated: options?.animated,
@@ -402,10 +400,11 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           return handle;
         },
         getScrollableNode() {
-          return current() ? findNodeHandle(owner) : null;
+          return host.active && outer.current === owner ? findNodeHandle(owner) : null;
         },
         flashScrollIndicators() {
-          if (attached()) host.runSync(flash);
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
+          host.runSync(flash);
         },
       });
       scrollOffsets.set(handle, offsets);

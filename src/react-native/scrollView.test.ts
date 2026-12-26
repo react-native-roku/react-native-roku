@@ -552,11 +552,14 @@ describe("native scrolling and keyed windows", () => {
     };
     const commands = (handle: ScrollViewHandle) => {
       const before = scene.operations.length;
+      expect(handle.getScrollableNode()).toBeNull();
+      handle.scrollTo(70);
       handle.scrollTo({ y: 100, animated: false });
       handle.scrollToEnd({ animated: true });
       handle.flashScrollIndicators();
       expect(scene.operations).toHaveLength(before);
       expect(warnings.count("RETIRED_VIEW")).toBe(1);
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(0);
     };
     let current: ScrollViewHandle;
     try {
