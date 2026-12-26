@@ -247,6 +247,21 @@ warns once in development. Springs can use elapsed time with this flag,
 but the animation still runs in JavaScript. Use numeric delays and
 concrete targets. Following another animated value as `toValue` is unsupported.
 
+When a viewer moves to the next card during a fade, update the selection
+immediately. Stopping a running `timing` animation, even during its
+`delay`, can call its completion handler with `finished: false`. For a
+[group of animations](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.composition.test.ts),
+check how the group handles interruption.
+
+- `sequence` stops at the interrupted step. Call `reset()` before
+  restarting a stopped sequence from the beginning.
+- `parallel` normally stops the remaining animations when one is
+  interrupted. With `stopTogether: false`, the others can finish. The
+  group reports the last completion result, so `finished: true` can
+  still follow an interrupted child.
+- `loop` repeats indefinitely by default and resets its child before
+  each iteration. Stop it when the screen no longer needs it.
+
 The renderer exposes `Animated.Color`, `modulo`, `diffClamp`, `forkEvent`,
 `useAnimatedValueXY` and `useAnimatedColor`. Use `Animated.event` with
 `onScroll` for numeric mappings. `attachNativeEvent` does nothing.
