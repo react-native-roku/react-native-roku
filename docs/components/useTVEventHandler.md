@@ -32,19 +32,28 @@ The [key session](../../src/services/RokuKeySession.ts) maps the device’s
 `play` key to `playPause`. A press has `eventKeyAction` 0 and release
 has 1. Repeats also have action 0. On the first repeat the
 [input dispatcher](../../src/react-native/NativeInput.ts) sends an
-additional long event such as `longPlayPause`. Match the name as well
-as the action and repeat flag.
+additional long event such as `longPlayPause`. That extra event has
+action 0 and `repeat: false`, just like a fresh press. Match the name
+as well as the action and repeat flag.
 
 The hook subscribes while mounted. If a covered screen stays mounted,
 guard its actions with screen visibility or unmount the controls.
 A `cancel` event can accompany focus requests, loss of foreground
 or text entry. Clear any held-key state then.
 
+For a subscription outside a component, `TVEventHandler.addListener`
+uses the latest mounted host binding at the time of the call. Keep
+the returned subscription and call `remove()` when done. If you see
+`C07_INPUT_HOST`, check that a root with an input port is mounted.
+Register again once the port is available.
+
 ## Troubleshooting
 
 If Select triggers an action twice, check for a global observer and
 a focused [Pressable](Pressable.md) handling the same key. For Back
-use [BackHandler](BackHandler.md). The [preview keyboard](../../src/testing/PreviewControls.ts)
-maps Enter and Space to Select. Check Play/Pause on a device. See
+use [BackHandler](BackHandler.md). The [default preview](../../build/project.mjs)
+maps Enter to Select and Escape to Back. It has no Play/Pause key.
+Custom previews using [`bindPreviewRemote`](../../src/testing/PreviewControls.ts)
+also map Space to Select and Backspace to Back. Check Play/Pause on a device. See
 [the streaming example](../examples.md#play-a-local-clip) for an app
 that keeps requested and reported state separate.

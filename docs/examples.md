@@ -123,8 +123,8 @@ to compare what the app requested with what the player reported.
    Check for one toggle. Release, then press again to resume. The
    [key handler](../examples/hello-roku/src/Stream.tsx) responds only
    to the first `playPause` down event. It leaves Retry and Replay to
-   the on-screen controls. Use the remote for this test because the
-   preview keyboard maps Space to Select.
+   the on-screen controls. Use the remote for this test. The default
+   preview maps Enter to Select and has no Play/Pause key.
 5. Select Back 10 s during playback. Check the next position on screen.
    Finish the clip and select Replay. A new attempt clears the old clock.
    If the player refuses a control, check that **Retry** and **Episodes**

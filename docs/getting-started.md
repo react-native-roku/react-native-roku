@@ -1387,16 +1387,20 @@ Production-profile previews and the default esbuild frontend retain full reload.
 Finite SDK builds and device package reload do not provide native stateful hot
 reload. Native behavior and performance have separate qualification gates.
 
-A custom browser preview page can reuse the host fixtures that the default
-preview uses, from `/preview`: `bindPreviewRemote` (arrow keys, Enter, Space,
-Escape and Backspace plus optional on-screen buttons, honoring open text entry),
-`observePreviewFocus` (answers each focus request with the `focusedChild`
-observation a device would send; a host fixture, never device evidence),
-`previewSceneSnapshot` (node, listener, video and focus counts without media
-addresses) and `injectPreviewVideoSample` (developer-chosen playing or paused
-samples, since a browser decodes no Roku video). `createPreviewDeviceServices` supplies the
-device services a preview needs: namespaced storage in `sessionStorage`, browser random
-values, the preview's text entry and explicit device facts (it probes nothing).
+For a custom browser page, `react-native-roku/preview` exports
+[`bindPreviewRemote`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/testing/PreviewControls.ts).
+It extends the [default preview key map](#check-the-browser-preview)
+with Space for Select and Backspace for Back. Pass `textEntry` to let
+an open editor keep its keys. Use `ownsKey` to leave Enter and Space to
+page controls. Each optional on-screen button sends a down and an up.
+Call `dispose()` to remove the listeners.
+
+The same entry exports `observePreviewFocus` for simulated focus observations,
+`previewSceneSnapshot` for counts without media addresses and
+`injectPreviewVideoSample` for developer-chosen playback samples.
+`createPreviewDeviceServices` supplies namespaced storage in `sessionStorage`,
+browser random values, the preview's text entry and explicit device facts.
+These fixtures cannot confirm native focus or playback.
 
 Custom preview systems can use `createRokuProjectDevServer` from
 `react-native-roku/build/project` with `root`, optional `profile`, `port` and
