@@ -267,6 +267,46 @@ it.each(["new", null])("rejects an edit to %s lost to an older rollback", async 
   }
 });
 
+it("checks durability on the accepting host and sends later calls to the new host", async () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNStorageHandoff", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNStorageHandoff");
+  const mount = () => {
+    const { storage, sections } = memoryStorage();
+    const sync = {
+      keys: (name: string) => [...(sections.get(name)?.keys() ?? [])],
+      read: vi.fn((name: string, key: string) => sections.get(name)?.get(key) ?? null),
+      write: storage.write,
+    };
+    return { sync, release: bindStorage({ ...storage, sync }) };
+  };
+  const section = platform.storage("plain");
+  const first = mount();
+  const { write, keys } = section.sync!;
+  const accepted = write("item", "first");
+  first.release();
+  const second = mount();
+  try {
+    expect(keys()).toEqual([]);
+    const replacement = write("item", "second");
+    expect(keys()).toEqual(["item"]);
+    await Promise.all([accepted, replacement]);
+    expect(first.sync.read).toHaveBeenCalledExactlyOnceWith("plain", "item");
+    expect(second.sync.read).toHaveBeenCalledExactlyOnceWith("plain", "item");
+    expect(await section.read("item")).toBe("second");
+    const failure = new RokuHostError("C21_STORAGE_RECOVERY", "Read failed after flush");
+    second.sync.read.mockImplementationOnce(() => {
+      throw failure;
+    });
+    await expect(write("item", null)).rejects.toBe(failure);
+    expect(keys()).toEqual([]);
+  } finally {
+    second.release();
+  }
+  expect(() => keys()).toThrow("C21_STORAGE_HOST");
+  expect(() => write("item", "late")).toThrow("C21_STORAGE_HOST");
+});
+
 it("resolves previously captured synchronous methods against the current host", () => {
   let platform!: RokuPlatform;
   registerNativeModule("RNStorageHosts", (given) => ((platform = given), {}));

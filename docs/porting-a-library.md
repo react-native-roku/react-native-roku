@@ -455,8 +455,10 @@ These are the capabilities:
   `sync.write(key, value)` changes the value immediately or throws if the
   registry refuses it. Passing `null` removes the key. Handle the returned
   promise even when the library's public API returns immediately. It resolves
-  when the device confirms persistence and rejects if the flush fails or
-  the key already holds a different value at confirmation. Serialize writes
+  when the device confirms persistence. It rejects if the flush fails,
+  the value cannot be read back or the key already holds a different value.
+  Confirmation uses the host that accepted the write, even if a new host
+  mounts before the promise settles. Later calls use the new host. Serialize writes
   to the same key when each value must persist. A failed asynchronous write
   can roll back an overlapping synchronous edit. Keep secrets and credentials
   out of plain storage.
