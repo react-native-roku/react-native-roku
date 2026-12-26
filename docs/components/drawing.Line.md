@@ -4,6 +4,9 @@
 
 Mark a chapter boundary in a preview of the next chapter. The colored
 and white lines leave a visible gap without relying on a dashed stroke.
+For a live progress bar, omit the played segment while its endpoints
+coincide. The stroke renderer skips a line of zero length. To show a dot
+at the starting position, draw a [Circle](drawing.Circle.md) there.
 
 ```tsx
 import { Text, View } from "react-native";
@@ -43,6 +46,5 @@ at its endpoints. [DynamicSvg](DynamicSvg.md) does not forward a
 ## Troubleshooting
 
 If chapter marks touch, check the end caps and leave a gap in drawing
-coordinates. Here the first line ends at 72 and the second starts at
-88. If the marks disappear on a smaller UI, check the scaled width
+coordinates. Here the first line ends at 72 and the second starts at 88. If the marks disappear on a smaller UI, check the scaled width
 and the contrast against the background.

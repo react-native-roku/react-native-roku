@@ -14,7 +14,9 @@ import { useElement } from "react-native-roku/primitives";
 const icon = shapes(
   <>
     <Rect width={144} height={72} fill="#3258ac" />
-    <DrawingText x={72} y={56} textAnchor="middle" fontSize={40} fill="white">12</DrawingText>
+    <DrawingText x={72} y={56} textAnchor="middle" fontSize={40} fill="white">
+      12
+    </DrawingText>
   </>,
 );
 const box = [0, 0, 144, 72];
@@ -46,6 +48,10 @@ top is `y - fontSize`, or 16 in this example. This calculation does
 not use the font's measured baseline.
 
 ## Troubleshooting
+
+If a dark badge looks empty, set `fill` on the label. It defaults to
+black when there is no inherited fill. The label takes its text color
+from `fill`, so a white `stroke` alone will leave the number black.
 
 If a number shifts after the first frame, check the measured width.
 The anchor starts with width zero and updates after layout. For
