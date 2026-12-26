@@ -198,6 +198,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       const yoga = watchYogaNodes();
       const paragraphs = watchParagraphs();
       let fixture: ReturnType<typeof mount> | undefined;
+      let timersAfterDisposal: number;
       try {
         fixture = mount();
         const { app, scene, system, diagnostics, traffic, settle, focus, press } = fixture;
@@ -363,6 +364,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       } finally {
         try {
           await fixture?.app.dispose();
+          // Drain next-turn callbacks without waiting out a scroll indicator
+          // or a bitmap deadline that should have been cancelled on unmount.
+          await vi.advanceTimersByTimeAsync(1);
+          timersAfterDisposal = vi.getTimerCount();
         } finally {
           paragraphs.restore();
           yoga.restore();
@@ -372,6 +377,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         }
       }
       const { app, scene, system, diagnostics } = fixture;
+      expect(timersAfterDisposal).toBe(0);
       expect(yoga.live).toBe(0);
       expect(scene.nodes.size).toBe(1);
       expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
