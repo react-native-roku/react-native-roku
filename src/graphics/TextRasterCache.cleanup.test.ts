@@ -307,8 +307,8 @@ function nestedMaskPair() {
       radiusStyle: { borderRadius: 4 },
     },
   });
-  const pair = (disabled?: number) =>
-    h("maskGroup", mask(80, disabled), h("group", null, h("maskGroup", mask(40, disabled))));
+  const pair = (disabled?: number, inner = 40) =>
+    h("maskGroup", mask(80, disabled), h("group", null, h("maskGroup", mask(inner, disabled))));
   let content = pair();
   const render = (hidden: boolean, insert = false) => {
     const style = hidden ? { ...viewport, display: "none" } : viewport;
@@ -330,8 +330,41 @@ function nestedMaskPair() {
     disable(width: number) {
       content = pair(width);
     },
+    resizeChild(width: number) {
+      content = pair(undefined, width);
+    },
   };
 }
+
+it.each([40, 80])(
+  "waits for a resized child before publishing the held pair (%s px ready first)",
+  async (first) => {
+    const f = nestedMaskPair();
+    try {
+      f.render(false);
+      f.reply.get(first)!();
+      await Promise.resolve();
+      f.render(true);
+      f.reply.get(first === 40 ? 80 : 40)!();
+      await Promise.resolve();
+      f.resizeChild(32);
+      f.render(false);
+      await Promise.resolve();
+      expect(f.activations).toEqual([]);
+      expect(f.release).toHaveBeenCalledExactlyOnceWith(40);
+      expect(f.requests).toBe(3);
+      f.reply.get(32)!();
+      await Promise.resolve();
+      expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/32.png", "fixture:/80.png"]);
+      expect(f.activations[0].batch).toBe(f.activations[1].batch);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.release).toHaveBeenCalledTimes(3);
+    expect(f.release).toHaveBeenCalledWith(32);
+    expect(f.release).toHaveBeenCalledWith(80);
+  },
+);
 
 it.each([
   { pending: 80, timing: "visible" },
