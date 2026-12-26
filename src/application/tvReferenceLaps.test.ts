@@ -324,6 +324,9 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               0,
             ),
             heapBytes: sample.heapBytes,
+            externalBytes: sample.externalBytes,
+            arrayBufferBytes: sample.arrayBufferBytes,
+            yogaArenaBytes: sample.yogaArenaBytes,
             missed,
           };
           for (const [name, value] of Object.entries(counters)) {
