@@ -65,13 +65,13 @@ function mount() {
   const scene = new RoutedSceneGraph((event) =>
     keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
   );
-  const { cache, reportDecodes } = lapRasters();
+  const { provider, diagnostics, reportDecodes } = lapRasters();
   const app = mountApplication(
     {
       scene,
       viewport: { width: 1920, height: 1080 },
       graphics: { effects: true, composedMasks: true },
-      textRaster: cache,
+      textRaster: provider,
       packagedFontMetrics: faces,
       text: {
         prepare() {},
@@ -106,7 +106,7 @@ function mount() {
     scene.router.flush();
     await settle(ms);
   }
-  return { app, scene, cache, settle, focus, press };
+  return { app, scene, diagnostics, settle, focus, press };
 }
 
 for (const journey of ["Home rows", "Detail and Back"]) {
@@ -119,13 +119,15 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       let fixture: ReturnType<typeof mount> | undefined;
       try {
         fixture = mount();
-        const { app, scene, cache, settle, focus, press } = fixture;
+        const { app, scene, diagnostics, settle, focus, press } = fixture;
         await settle(30);
         expect(focus()).toBe("profile:0");
         await press("OK", 1_000);
         expect(focus()).toBe(card(0));
         expect(app.inputSnapshot().targets).toBeGreaterThanOrEqual(homeRows.flat().length);
-        expect(cache.diagnostics().leased).toBeGreaterThan(0);
+        const initial = diagnostics();
+        expect(initial.leased).toBeGreaterThan(0);
+        expect(initial.liveLeases).toBeGreaterThan(initial.leased);
         expect(elements.removed).toBeGreaterThan(0);
 
         const samples = [];
@@ -168,7 +170,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               nodes: scene.nodes.size,
               listeners: scene.listenerCount,
               timers: vi.getTimerCount(),
-              rasters: cache.diagnostics(),
+              rasters: diagnostics(),
               rasterizedTitles: rasterizedTitles(scene),
               targets,
               observers,
@@ -199,6 +201,13 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           vi.useRealTimers();
         }
       }
+      expect(fixture?.diagnostics()).toEqual({
+        entries: 0,
+        bytes: 0,
+        pending: 0,
+        leased: 0,
+        liveLeases: 0,
+      });
     },
     120_000,
   );

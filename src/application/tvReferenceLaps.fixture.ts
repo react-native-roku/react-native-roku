@@ -1,10 +1,11 @@
 import { TextRasterCache } from "../graphics/TextRasterCache";
+import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const textPrefix = "fixture:/draw/";
 
-/** Keep the actual cache, leases and queue. Only the file transport is simulated. */
+/** Keep the actual cache and queue. Only the file transport is simulated. */
 export function lapRasters() {
   const dimensions = new Map<string, { width: number; height: number }>();
   const decoded = new WeakMap<RecordedSceneNode, string>();
@@ -34,6 +35,31 @@ export function lapRasters() {
     true,
   );
 
+  // The cache counts a shared mask once, even if a hundred cards still
+  // hold it. Count outstanding releases without keeping a list of owners.
+  let liveLeases = 0;
+  function track(lease: TextRasterLease): TextRasterLease {
+    liveLeases++;
+    let active = true;
+    return {
+      image: lease.image,
+      release() {
+        if (!active) return;
+        lease.release();
+        active = false;
+        liveLeases--;
+      },
+    };
+  }
+  const provider: TextRasterProvider = {
+    acquire: (request) => cache.acquire(request).then(track),
+    acquireInline: (request) => cache.acquireInline(request).then(track),
+    acquirePixels: (request) => cache.acquirePixels(request).then(track),
+    resumeQueued: cache.resumeQueued,
+    dispose: () => cache.dispose(),
+  };
+  const diagnostics = () => ({ ...cache.diagnostics(), liveLeases });
+
   function reportDecodes(scene: RecordingSceneGraph) {
     for (const node of scene.nodes.values()) {
       const text = recordedBitmapUri(node);
@@ -52,7 +78,7 @@ export function lapRasters() {
     }
   }
 
-  return { cache, reportDecodes };
+  return { provider, diagnostics, reportDecodes };
 }
 
 export function rasterizedTitles(scene: RecordingSceneGraph) {
