@@ -1,6 +1,8 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
+import { createElement as h } from "react";
 import { expect, it, vi } from "vitest";
+import { createDirectReconciler } from "../direct/reconciler";
 import { DirectScene } from "../direct/scene";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { TextRasterCache } from "./TextRasterCache";
@@ -189,3 +191,74 @@ it("collects the first mask while its shared image is still waiting for idle tim
     vi.useRealTimers();
   }
 });
+
+for (const kind of ["mask", "text"]) {
+  it.each([false, true])(
+    `reports a failed held ${kind} only to the original slot (replace %s)`,
+    async (replace) => {
+      const port = new RecordingSceneGraph();
+      const write = port.set.bind(port);
+      const field = kind === "mask" ? "maskUri" : "rnrBitmap";
+      let refused = false;
+      vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+        if (key === field && !refused) {
+          refused = true;
+          throw Error("Bitmap address refused");
+        }
+        write(ref, key, value);
+      });
+      const old = vi.fn();
+      const fresh = vi.fn();
+      const releases = [vi.fn(), vi.fn()];
+      const viewport = { width: 120, height: 100 };
+      let issued = 0;
+      const acquire = async () => ({
+        image: { uri: `fixture:/${issued}.png`, width: 40, height: 40, inset: 0 },
+        release: releases[issued++],
+      });
+      const scene = new DirectScene(port, {
+        viewport,
+        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+        textRaster: { acquire, acquirePixels: acquire, dispose() {} },
+      });
+      const root = createDirectReconciler(scene);
+      const render = (hidden: boolean, next = false) => {
+        const layout = { style: { width: 40, height: 40 }, onRasterFailure: next ? fresh : old };
+        const radiusStyle = { borderRadius: next ? 8 : 4 };
+        root.render(
+          h(
+            "group",
+            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+            kind === "mask"
+              ? h("maskGroup", { layout: { ...layout, composedMask: true, radiusStyle } })
+              : h("poster", { layout: { ...layout, textRaster: true } }, next ? "B" : "A"),
+          ),
+        );
+      };
+      try {
+        render(false);
+        const node = port.root.children[0].children[0];
+        render(true);
+        await Promise.resolve();
+        expect(refused).toBe(false);
+        render(false);
+        expect(refused).toBe(true);
+        if (replace) render(false, true);
+        await Promise.resolve();
+        expect(old).toHaveBeenCalledTimes(replace ? 0 : 1);
+        expect(fresh).not.toHaveBeenCalled();
+        expect(releases[0]).toHaveBeenCalledOnce();
+        expect(releases[1]).not.toHaveBeenCalled();
+        if (replace) {
+          expect(port.root.children[0].children[0]).toBe(node);
+          if (kind === "mask") expect(node.fields.maskUri).toBe("fixture:/1.png");
+          else expect(node.fields.rnrBitmap).toMatchObject({ uri: "fixture:/1.png" });
+        }
+      } finally {
+        root.unmount();
+      }
+      expect(releases[0]).toHaveBeenCalledOnce();
+      expect(releases[1]).toHaveBeenCalledTimes(replace ? 1 : 0);
+    },
+  );
+}

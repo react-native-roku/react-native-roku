@@ -462,11 +462,19 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
   try {
     node.scene.port.set(node.ref!, key, value);
   } catch (error) {
-    retireBitmap(node);
-    warnRasterFallback(slot.kind, error);
+    // Release in this batch, but keep the failed slot as the identity of
+    // the reply. A synchronous replacement must not inherit its fallback.
+    node.scene.releaseAfterIssue(lease);
+    slot.lease = undefined;
+    slot.field = undefined;
+    slot.held = false;
+    slot.failed = true;
     queueMicrotask(() => {
-      if (node.attached) node.props.layout?.onRasterFailure?.();
+      if (!node.attached || node.bitmap !== slot) return;
+      retireBitmap(node);
+      node.props.layout?.onRasterFailure?.();
     });
+    warnRasterFallback(slot.kind, error);
     return false;
   }
   slot.held = false;
