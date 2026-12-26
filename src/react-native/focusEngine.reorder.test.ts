@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { createElement as h } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
@@ -198,27 +200,28 @@ for (const cached of [false, true]) {
   );
 }
 
+const restingColor = "0x1C2A38FF";
+const focusedColor = "0x87CEFAFF";
+function paintedCard(id: string, key: number | string, position = id) {
+  return h(Pressable, {
+    key,
+    nativeID: id,
+    tvFocusPresentation: { restingColor, focusedColor },
+    style: ({ focused }: { focused: boolean }) => ({
+      ...cardStyle(position, focused),
+      backgroundColor: focused ? focusedColor : restingColor,
+    }),
+  });
+}
+
 it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
   "highlights the new neighbor's background when mounted cards exchange IDs",
   () =>
     withFixture(false, async (f) => {
       const other = rest[0];
-      const restingColor = "0x1C2A38FF";
-      const focusedColor = "0x87CEFAFF";
-      const render = (ids: string[]) =>
-        f.root.render(
-          ids.map((id, slot) =>
-            h(Pressable, {
-              key: slot,
-              nativeID: id,
-              tvFocusPresentation: { restingColor, focusedColor },
-              style: ({ focused }: { focused: boolean }) => ({
-                ...cardStyle(id, focused),
-                backgroundColor: focused ? focusedColor : restingColor,
-              }),
-            }),
-          ),
-        );
+      const render = (ids: string[]) => {
+        f.root.render(ids.map((id, slot) => paintedCard(id, slot)));
+      };
       const color = (id: string) => f.node(id)!.children[0].fields.color;
       render([first, selected, other]);
       await f.settle();
@@ -245,6 +248,63 @@ it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
       expect(color(other)).toBe(restingColor);
     }),
 );
+
+// A prepared move looks up both the focus target and its background.
+// Only the target has its own entry in the next focus table's drop list.
+const nextTurn = setImmediate;
+for (const cached of [false, true]) {
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `releases removed backgrounds across 40 neighbor replacements (cache ${cached})`,
+    () =>
+      withFixture(cached, async (f) => {
+        setFlagsFromString("--expose_gc");
+        const collect: () => void = runInNewContext("gc");
+        const backgrounds: WeakRef<object>[] = [];
+        const retained = async () => {
+          let count = 0;
+          for (let attempt = 0; attempt < 4; attempt++) {
+            await new Promise<void>((resolve) => nextTurn(resolve));
+            collect();
+            count = backgrounds.filter((ref) => ref.deref()).length;
+            if (!count) break;
+          }
+          return count;
+        };
+        const render = async (id?: string) => {
+          f.root.render([paintedCard(first, first), id ? paintedCard(id, id, selected) : null]);
+          await f.settle();
+          expect(f.focused()).toBe(first);
+        };
+        await render();
+        const samples = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          const id = `tile-next-${lap}`;
+          const paint = `${id}#paint`;
+          await render(id);
+          expect(f.node(paint)?.fields.color).toBe(restingColor);
+          expect(f.press("right")).toMatchObject({ moved: true, focus: id });
+          expect(f.node(paint)?.fields.color).toBe(focusedColor);
+          backgrounds.push(new WeakRef(f.node(paint)!));
+          await f.settle();
+          expect(f.focused()).toBe(id);
+          f.press("left");
+          await f.settle();
+          expect(f.focused()).toBe(first);
+          await render();
+          expect(f.node(paint)).toBeUndefined();
+          expect(f.router.nodes?.has(id)).toBe(false);
+          if (lap === 10 || lap === 40) samples.push(await retained());
+        }
+        f.root.unmount();
+        expect(f.router.nodes?.size).toBe(0);
+        const afterReset = await retained();
+        console.info("Removed focus backgrounds", { cached, samples, afterReset });
+        expect(afterReset).toBe(0);
+        expect(samples[1], "removed backgrounds at lap 40 compared with lap 10").toBe(samples[0]);
+      }),
+    30_000,
+  );
+}
 
 it.each([false, true])(
   "targets the replacement when one commit reuses a neighbor's nativeID (cache %s)",
