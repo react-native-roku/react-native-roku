@@ -343,13 +343,34 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           animated?: boolean,
         ) {
           if (!attached()) return;
-          apply(typeof options === "number" ? { x: options, y: legacyY, animated } : options);
+          if (typeof options === "number") {
+            if (typeof __DEV__ !== "undefined" && __DEV__)
+              warnOnce(
+                "legacy-scroll-to",
+                "C05_SCROLL_OFFSET",
+                "Numeric scrollTo is deprecated. Roku takes two offsets in x, y order. " +
+                  "Use scrollTo({ x, y, animated }) instead.",
+              );
+            // One number scrolls along the view's axis, as TVTextScrollView expects.
+            // Keep the published Roku order for callers passing both offsets.
+            apply(
+              legacyY == null && !latest.current.horizontal
+                ? { y: options, animated }
+                : { x: options, y: legacyY, animated },
+            );
+            return;
+          }
+          apply(
+            options?.x == null && options?.y == null
+              ? { x: 0, y: 0, animated: options?.animated }
+              : options,
+          );
         },
         scrollToEnd(options: { animated?: boolean } = {}) {
           if (!attached()) return;
           apply({
             [latest.current.horizontal ? "x" : "y"]: Number.MAX_SAFE_INTEGER,
-            animated: options.animated,
+            animated: options?.animated,
           });
         },
         getScrollResponder(): ScrollViewHandle {

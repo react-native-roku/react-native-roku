@@ -308,6 +308,52 @@ it.each(["scroll", "list"] as const)(
 );
 
 describe("native scrolling and keyed windows", () => {
+  it.each([true, false])("scrolls by one offset, horizontal %s", async (horizontal) => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            ref,
+            horizontal,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            showsHorizontalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) =>
+              offsets.push(nativeEvent.contentOffset[horizontal ? "x" : "y"]),
+          },
+          createElement(View, { style: horizontal ? { width: 400 } : { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      const handle = ref.current!;
+      handle.scrollTo(60);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(60);
+      handle.scrollTo();
+      await settle(root);
+      expect(offsets.at(-1)).toBe(0);
+      handle.scrollTo(80, 90, false);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(horizontal ? 80 : 90);
+      handle.scrollToEnd(null as never);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(300);
+      handle.scrollTo(null as never);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(0);
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("ignores saved scroll commands after replacement and root disposal", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { text, viewport: { width: 400, height: 100 } });

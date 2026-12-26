@@ -256,7 +256,7 @@ state and focus. The provider still checks invalid and oversized bitmaps.
 | `C05_LIST_VIEWABILITY_CONFIG` | KEEP     | An invalid viewability threshold is an invalid argument.                                                                                                      |
 | `C05_LIST_VIEWABILITY_PAIRS`  | DEGRADE  | A list tracks one viewability configuration: the first pair of `viewabilityConfigCallbackPairs` is honored and the others are never called, with one warning. |
 | `C05_SCROLL_ATTACHMENT`       | KEEP     | Scrolling before the scroll owner attached is an internal ordering error.                                                                                     |
-| `C05_SCROLL_OFFSET`           | DEGRADE  | A negative or non-numeric offset scrolls to the start; offsets past the end were already clamped.                                                             |
+| `C05_SCROLL_OFFSET`           | DEGRADE  | Bad offsets go to the start. One number scrolls on the active axis. Two numbers use Roku's x, y order with a warning to use named offsets.                    |
 
 ### Animation
 
