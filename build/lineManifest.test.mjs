@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { runLine } from "../scripts/line.mjs";
-import { checkLine, lineFiles, manifestPath, readLine, setLine } from "../scripts/lineManifest.mjs";
+import {
+  checkLine,
+  lineFiles,
+  manifestPath,
+  otherLines,
+  readLine,
+  setLine,
+} from "../scripts/lineManifest.mjs";
 import { readPinned } from "../scripts/upstreamWatch.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -93,6 +100,8 @@ test("a candidate uses the selected fork and coordinated versions", (t) => {
     "0.97.0-0rc2",
     "--react",
     "19.5.2",
+    "--react-types",
+    "19.5.1",
     "--reconciler",
     "0.36.1",
     "--scheduler",
@@ -112,8 +121,46 @@ test("a candidate uses the selected fork and coordinated versions", (t) => {
   const metro = toolchain.optionalPackages.metro;
   assert.equal(metro["react-native"], "npm:react-native-tvos@0.97.0-0rc2");
   assert.equal(json(copy, "package.json").dependencies.react, "19.5.2");
+  assert.equal(json(copy, "package.json").devDependencies["@types/react"], "19.5.1");
+  const shelf = json(copy, "benchmarks/shelf/react/package.json");
+  assert.deepEqual(
+    [shelf.dependencies.react, shelf.devDependencies["@types/react"]],
+    ["19.5.2", "19.5.1"],
+  );
   assert.match(read(copy, "docs/getting-started.md"), /Expo SDK 61/);
   assert.deepEqual(setLine(copy, "0.97.0-rc.3"), []);
+});
+
+test("a package manifest with its own pin fails the check until it follows or is listed", (t) => {
+  const copy = checkout(t);
+  const write = (file, value) => {
+    mkdirSync(dirname(resolve(copy, file)), { recursive: true });
+    writeFileSync(resolve(copy, file), JSON.stringify(value, null, 2));
+  };
+  const stale = {
+    dependencies: { react: "~19.1.0", "react-native": "npm:react-native-tvos@0.80.0-0" },
+  };
+  write("examples/new-app/package.template.json", stale);
+  write("examples/new-app/node_modules/dependency/package.json", stale);
+  write("docs/releases/sample/package.json", stale);
+  write(Object.keys(otherLines)[0], stale);
+  write("examples/ranges/package.json", {
+    dependencies: { react: "*", scheduler: "file:../scheduler.tgz", metro: ">=0.80 <1" },
+    devDependencies: { "@types/react": `^${readLine(copy).reactTypes}` },
+  });
+  assert.deepEqual(checkLine(copy), [
+    `examples/new-app/package.template.json:3: react expected ${readLine(copy).react}, found 19.1.0`,
+    "examples/new-app/package.template.json:4: reactNativeTvos expected " +
+      `${readLine(copy).reactNativeTvos}, found 0.80.0-0`,
+  ]);
+});
+
+test("every manifest listed as another line still exists and still differs", () => {
+  const pins = readLine(root);
+  for (const file of Object.keys(otherLines)) {
+    const manifest = json(root, file);
+    assert.notEqual(manifest.dependencies.react, pins.react, `Remove ${file} from otherLines`);
+  }
 });
 
 test("the watch reads the manifest even before the registry is updated", (t) => {

@@ -1,6 +1,6 @@
 // All targets are local text. Keep npm, the build and the compiler out of this path.
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 export const manifestPath = "config/line.json";
 const version =
@@ -17,6 +17,7 @@ function validated(pins) {
     "reactNative",
     "reactNativeTvos",
     "react",
+    "reactTypes",
     "reactReconciler",
     "scheduler",
     "metro",
@@ -69,6 +70,7 @@ const platform = [
   ["patch", /patch: (\d+),/],
   ["prerelease", /prerelease: (null|"[^"]*")/],
 ];
+const reactTypes = field("reactTypes", "@types/react");
 const renderer = ["line", /"react-native-roku": "(\d+\.\d+)\./];
 const reactWarning = ["react", /will use the renderer's React ([\d.]+\d)\./];
 const targets = {
@@ -78,6 +80,7 @@ const targets = {
     ["line", /"compatibility\/react-native\/([^/]+)\/status.json"/],
     ...react,
     field("reactNativeTooling", "@react-native/normalize-colors"),
+    reactTypes,
   ],
   "config/toolchain.json": [
     ...react,
@@ -102,7 +105,8 @@ const targets = {
     ["line", /The (\S+) status ledger records/],
     ["line", /See compatibility\/react-native\/([^/]+)\/status.json/],
   ],
-  "examples/hello-roku/package.template.json": [renderer, field("react", "react")],
+  "examples/hello-roku/package.template.json": [renderer, field("react", "react"), reactTypes],
+  "benchmarks/shelf/react/package.json": [field("react", "react"), reactTypes],
   "src/react-native/environment.ts": platform,
   "src/react-native/platformFacts.test.ts": platform,
   "src/react-native/utilities.test.ts": [
@@ -113,7 +117,7 @@ const targets = {
     ["reactNative", /expect\(version\)\.toBe\("([^"]+)"\)/],
   ],
   "src/node/react-dom.cjs": [["react", /version: "([^"]+)"/]],
-  "scripts/qualify-consumer.mjs": [["react", /react: "([^"]+)"/]],
+  "scripts/qualify-consumer.mjs": [["react", /react: "([^"]+)"/], reactTypes],
   "scripts/check-starter.mjs": [
     ["line", /archive \|\| \["rn-([^"]+)"/],
     ["line", /Supply rn-([^,]+), next/],
@@ -135,11 +139,18 @@ const targets = {
     ["reactPattern", /React 19\\.2\\.3\.\*React ([\d\\.]+)\.\*rendererReact/],
   ],
   "build/project.test.mjs": [reactWarning, ["react", /built for React ([^,]+), so update/]],
-  "build/add.test.mjs": [["reactPattern", /React ([\d\\.]+); this app uses/]],
+  "build/add.test.mjs": [
+    ["reactPattern", /React ([\d\\.]+); this app uses/],
+    ["reactTypes", /devDependencies\["@types\/react"\], "([^"]+)"/],
+  ],
   "docs/maintenance.md": [
     ["line", /and `([\d.]+)\.x` supports React Native/],
     ["line", /and `[\d.]+\.x` supports React Native ([\d.]+)\. The/],
     ["line", /`rn-([\d.]+)`\. Published prereleases/],
+  ],
+  "docs/examples.md": [
+    ["line", /For React Native ([\d.]+) run/],
+    ["line", /react-native-roku@rn-([\d.]+) add/],
   ],
   "docs/stable-release.md": [
     ["line", /entire release\. The (\S+) line/],
@@ -151,6 +162,7 @@ const targets = {
   "docs/api-stability.md": [
     ["line", /The (\S+) renderer is pinned/],
     ["react", /renderer is pinned to React (\S+)\./],
+    ["line", /\(`rn-0\.86` or `rn-([\d.]+)`\)/],
   ],
   "docs/compatibility.md": [
     ["line", /compatibility\/react-native\/([^/]+)\/status.json/],
@@ -201,18 +213,71 @@ const targets = {
 // Never retarget a release, an observation, or another line's ledger. The
 // generated compatibility block in README.md belongs to compat:docs.
 const history = [
-  "CHANGELOG.md",
-  "docs/releases/",
-  "compatibility/device-records/",
-  "compatibility/react-native/diffs/",
-  "compatibility/react-native/",
-  "benchmarks/navigation/results/",
-  "build/bindingAPI.json",
-  "compatibility/binding-releases.json",
+  "benchmarks/navigation/results",
+  "compatibility/device-records",
+  "compatibility/react-native",
+  "docs/releases",
 ];
-export const lineFiles = Object.keys(targets).filter(
-  (file) => !history.some((prefix) => file.startsWith(prefix)),
-);
+export const lineFiles = Object.keys(targets);
+
+// A new example or test app with its own pin is the usual forgotten number, so
+// every package manifest follows the line or is listed here with the reason.
+export const otherLines = {
+  "examples/focus-scroll/package.template.json": "still an example of the 0.86 line",
+  "examples/native-stack/package.template.json": "still an example of the 0.86 line",
+  "examples/router-stack/package.template.json": "still an example of the 0.86 line",
+};
+const manifestNames = ["package.json", "package.template.json"];
+const packageKeys = {
+  react: "react",
+  "@types/react": "reactTypes",
+  "react-reconciler": "reactReconciler",
+  scheduler: "scheduler",
+  metro: "metro",
+  "metro-config": "metro",
+};
+
+function manifests(root, folder = "") {
+  return readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
+    const file = folder ? `${folder}/${entry.name}` : entry.name;
+    if (entry.name.startsWith(".") || ["node_modules", "dist"].includes(entry.name)) return [];
+    if (history.includes(file)) return [];
+    if (entry.isDirectory()) return manifests(root, file);
+    return manifestNames.includes(entry.name) ? [file] : [];
+  });
+}
+
+function pinKey(name, value) {
+  if (name === "react-native")
+    return value.startsWith("npm:react-native-tvos@") ? "reactNativeTvos" : "reactNative";
+  if (name === "react-native-tvos") return "reactNativeTvos";
+  if (name.startsWith("@react-native/")) return "reactNativeTooling";
+  return Object.hasOwn(packageKeys, name) ? packageKeys[name] : null;
+}
+
+// Exact versions, with or without a range mark. Paths, tags and wider ranges are
+// not copies of a version.
+const pinned = /^(?:npm:react-native-tvos@)?[~^]?(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/;
+
+function strayPins(root, pins) {
+  return manifests(root)
+    .filter((file) => !Object.hasOwn(otherLines, file))
+    .flatMap((file) => {
+      const source = readFileSync(resolve(root, file), "utf8");
+      const manifest = JSON.parse(source);
+      const sections = ["dependencies", "devDependencies", "peerDependencies", "overrides"];
+      return sections.flatMap((section) =>
+        Object.entries(manifest[section] ?? {}).flatMap(([name, value]) => {
+          const key = pinKey(name, String(value));
+          const found = pinned.exec(value)?.[1];
+          if (!key || !found || found === pins[key]) return [];
+          const at = source.indexOf(`"${name}"`, source.indexOf(`"${section}"`));
+          const line = source.slice(0, at).split("\n").length;
+          return [`${file}:${line}: ${key} expected ${pins[key]}, found ${found}`];
+        }),
+      );
+    });
+}
 
 function values(pins) {
   const [, major, minor, patch, suffix] = version.exec(pins.reactNative);
@@ -276,8 +341,12 @@ function plan(root, pins) {
 }
 
 export function checkLine(root) {
-  const { issues, mismatches } = plan(root, readLine(root));
-  return [...issues, ...mismatches];
+  const pins = readLine(root);
+  const { issues, mismatches } = plan(root, pins);
+  // A marked copy is already reported above; a stray one is any other.
+  const found = [...issues, ...mismatches];
+  const places = new Set(found.map((issue) => issue.split(" ")[0]));
+  return [...found, ...strayPins(root, pins).filter((pin) => !places.has(pin.split(" ")[0]))];
 }
 
 export function setLine(root, reactNative, overrides = {}) {

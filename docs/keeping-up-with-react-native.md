@@ -123,8 +123,8 @@ an explicit fork version, for example
 surfaces with `--no-tvos` before adopting the line.
 
 Other versions stay pinned unless you provide `--react`, `--reconciler`,
-`--scheduler`, `--metro` or `--expo` (an SDK number). Review the React group
-together. The renderer depends on React directly. The build selects an app's
+`--react-types`, `--scheduler`, `--metro` or `--expo` (an SDK number). Review
+the React group together. The renderer depends on React directly. The build selects an app's
 React when its minor matches. Node, pnpm, the Roku SDK and esbuild remain in
 `config/toolchain.json`.
 
@@ -135,8 +135,11 @@ suffix. Release preparation still owns promotion and the choice of `latest`.
 The setter checks every marker before writing files. A missing or duplicate
 marker needs review. The same table drives `line:check` in `check:fast`,
 which prints mismatches with file and line. Add a marker for each new pin.
-Older lines, release notes, device records and generated reports keep their
-original versions.
+The check also reads every `package.json` and `package.template.json`: a pin of
+React, the reconciler, Scheduler, Metro or a React Native package that differs
+from the line fails it, unless `otherLines` in the same script lists the file
+with its reason. Older lines, release notes, device records and generated
+reports keep their original versions.
 
 Review the diff, refresh the dependency lock and follow the
 [surface and ledger steps](rn-surface.md#adopting-a-new-react-native-minor).

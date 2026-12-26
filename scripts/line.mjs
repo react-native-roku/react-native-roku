@@ -5,6 +5,7 @@ import { checkLine, setLine } from "./lineManifest.mjs";
 const overrides = {
   tvos: "reactNativeTvos",
   react: "react",
+  "react-types": "reactTypes",
   reconciler: "reactReconciler",
   scheduler: "scheduler",
   metro: "metro",

@@ -3,6 +3,7 @@
   "reactNative": "0.88.1",
   "reactNativeTvos": "0.88.1-0",
   "react": "19.3.0",
+  "reactTypes": "19.3.3",
   "reactReconciler": "0.34.0",
   "scheduler": "0.28.0",
   "metro": "0.87.3",

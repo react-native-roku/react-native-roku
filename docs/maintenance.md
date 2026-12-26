@@ -25,7 +25,7 @@ pnpm check          # ~10-20 min: check:fast plus every packed-consumer lane
 touch a device or publish anything. Set `ROKU_TEST_CHROMIUM` when Chrome or
 Chromium is not in a standard location.
 
-`check:fast` runs on any machine with a checkout. Its package check also
+`check:fast` needs only a macOS or Linux checkout, with no Roku. Its package check also
 validates `native/components` as a BrightScript project, so a missing function
 or `onChange` callback fails before packing. `check` packs the package
 once and runs the six packed-consumer lanes against that tarball (see
