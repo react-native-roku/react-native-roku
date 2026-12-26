@@ -304,18 +304,21 @@ function resumeNestedMask(node: Element, slot: Slot) {
   });
 }
 
+function holdReadyMask(mask: Element, screen?: Element) {
+  const slot = mask.bitmap;
+  if (!mask.attached || mask.maskActivated || slot?.kind !== "mask") return;
+  if (!slot.lease || slot.held || slot.field) return;
+  if (screen && mask.scene.boundary(mask) !== screen) return;
+  if (!mask.scene.holdReply(mask)) return;
+  slot.held = true;
+  slot.field = slot.lease.image.uri;
+}
+
 // An idle layout pass can consume held fields before reveal. Include the
 // leases that were already waiting for this family when the cover arrived.
 function holdInitialMasks(node: Element, screen: Element) {
   const outer = initialMaskOwner(node);
   const content = outer.children[0];
-  const hold = (mask: Element) => {
-    const slot = mask.bitmap;
-    if (!mask.attached || mask.maskActivated || !slot?.lease || slot.held || slot.field) return;
-    if (mask.scene.boundary(mask) !== screen || !mask.scene.holdReply(mask)) return;
-    slot.held = true;
-    slot.field = slot.lease.image.uri;
-  };
   // A final failure can unblock the other masks just like a ready lease.
   if (
     (outer === node || (outer.bitmap?.lease && !outer.bitmap.field)) &&
@@ -323,9 +326,9 @@ function holdInitialMasks(node: Element, screen: Element) {
     content?.kind === "element" &&
     content.relativeMasks
   )
-    for (const child of content.relativeMasks) hold(child);
-  if (node !== outer) hold(node);
-  hold(outer);
+    for (const child of content.relativeMasks) holdReadyMask(child, screen);
+  if (node !== outer) holdReadyMask(node, screen);
+  holdReadyMask(outer, screen);
 }
 
 function pendingMask(node: Element): Slot | undefined {
@@ -377,7 +380,12 @@ function publishMaskFamily(node: Element) {
   node.scene.port.batch(() => {
     for (const mask of group) {
       const slot = pendingMask(mask);
-      if (!slot?.lease) continue;
+      if (!slot?.lease) {
+        // An earlier callback can hide the screen mid-batch. The remaining
+        // bitmaps already arrived, so only reveal can resume their writes.
+        holdReadyMask(mask);
+        continue;
+      }
       publishMask(mask, slot, slot.lease);
       if (mask.bitmap !== slot) return;
     }

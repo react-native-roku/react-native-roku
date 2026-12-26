@@ -527,6 +527,31 @@ it.each([false, true])(
   },
 );
 
+it("finishes the outer mask on reveal when the inner callback hides the screen", async () => {
+  const f = nestedMaskPair();
+  f.issued.mockImplementationOnce(() => f.render(true));
+  try {
+    f.render(false);
+    f.reply.get(40)!();
+    f.reply.get(80)!();
+    await Promise.resolve();
+    expect(f.port.root.children[0].fields.visible).toBe(false);
+    expect(f.issued).toHaveBeenCalledExactlyOnceWith(40, 40);
+    expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png"]);
+    f.render(false);
+    await Promise.resolve();
+    expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png", "fixture:/80.png"]);
+    expect(f.issued).toHaveBeenCalledTimes(2);
+    expect(f.issued).toHaveBeenLastCalledWith(80, 80);
+    expect(f.requests).toBe(2);
+    expect(f.failure).not.toHaveBeenCalled();
+    expect(f.release).not.toHaveBeenCalled();
+  } finally {
+    f.root.unmount();
+  }
+  expect(f.release).toHaveBeenCalledTimes(2);
+});
+
 it.each(["maskSize", "maskOffset", "maskUri"])(
   "clears partial mask state when %s fails after mutation",
   async (field) => {
