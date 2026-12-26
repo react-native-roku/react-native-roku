@@ -44,6 +44,15 @@ it("escapes quotes and line breaks in names and normalizes text line endings", (
   );
 });
 
+it("recognizes a delimiter only at the beginning of a line", () => {
+  const form = new PortableFormData();
+  const type = "multipart/form-data; boundary=part";
+  form.append("tag", "a--part");
+  expect(multipartBody(form, type).body).toContain("\r\na--part\r\n--part--\r\n");
+  form.append("tag", "a\n--part");
+  expect(() => multipartBody(form, type)).toThrow("C22_FETCH_BODY");
+});
+
 it("does not let a field become a boundary, even with a constant random source", () => {
   const random = vi.spyOn(Math, "random").mockReturnValue(0);
   try {

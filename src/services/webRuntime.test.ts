@@ -107,6 +107,45 @@ describe("application web API compatibility", () => {
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
+  it("uses the actual boundary in a cloned request with other quoted parameters", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const type = 'multipart/form-data; note="a; boundary=wrong"; BOUNDARY = "a:b"; charset=utf-8';
+    const form = new PortableFormData();
+    form.append("tag", "value");
+    const request = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: form as unknown as FormData,
+    });
+    await fetch(request.clone() as unknown as Request);
+    expect(requests[0].headers["content-type"]).toBe(type);
+    expect(requests[0].body).toBe(
+      '--a:b\r\nContent-Disposition: form-data; name="tag"\r\n\r\nvalue\r\n--a:b--\r\n',
+    );
+    expect(await request.text()).toBe(requests[0].body);
+  });
+
+  it.each(["", '""', '"unfinished', "one; boundary=two"])(
+    "does not dispatch a form with a malformed boundary %s",
+    async (boundary) => {
+      const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "" }));
+      const fetch = createPortableFetch(transport);
+      const url = "https://fixture.invalid/form";
+      const init = {
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data; boundary=" + boundary },
+        body: new PortableFormData() as unknown as FormData,
+      };
+      expect(() => new PortableRequest(url, init)).toThrow("C22_FETCH_BODY");
+      await expect(fetch(url, init)).rejects.toThrow("C22_FETCH_BODY");
+      expect(transport).not.toHaveBeenCalled();
+    },
+  );
+
   it("publishes a standard timeout reason once and retires its timer", async () => {
     vi.useFakeTimers();
     try {

@@ -53,6 +53,24 @@ function randomBoundary() {
   return value;
 }
 
+function suppliedBoundary(contentType: string | null): string | undefined {
+  if (!contentType) return;
+  // Consume quoted parameters whole. A semicolon inside another parameter
+  // does not start a boundary, even when the following text looks like one.
+  const parameters = /;\s*([^;=\s]+)\s*=\s*("(?:\\.|[^"\\])*"\s*(?=;|$)|[^;]*)/g;
+  let result: string | undefined;
+  for (let match = parameters.exec(contentType); match; match = parameters.exec(contentType)) {
+    if (match[1].toLowerCase() !== "boundary") continue;
+    const raw = match[2].trim();
+    const value =
+      raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).replace(/\\(.)/g, "$1") : raw;
+    if (result != null || !value.trim() || /["\r\n]/.test(value))
+      throw new RokuHostError("C22_FETCH_BODY", "Supply one nonempty multipart boundary.");
+    result = value;
+  }
+  return result;
+}
+
 export function multipartBody(form: PortableFormData, contentType: string | null) {
   const parts = form.getParts().map((part) => {
     if ("uri" in part)
@@ -64,11 +82,10 @@ export function multipartBody(form: PortableFormData, contentType: string | null
     const text = part.string.replace(/\r\n?|\n/g, "\r\n");
     return `Content-Disposition: ${disposition}\r\n\r\n${text}\r\n`;
   });
-  // Respect a boundary supplied with a caller's content type, including a quoted one.
-  const supplied = /;\s*boundary\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(contentType ?? "");
-  const base = supplied ? (supplied[1] ?? supplied[2]) : randomBoundary();
+  const supplied = suppliedBoundary(contentType);
+  const base = supplied ?? randomBoundary();
   let boundary = base;
-  for (let suffix = 1; parts.some((part) => part.includes("--" + boundary)); suffix++) {
+  for (let suffix = 1; parts.some((part) => part.includes("\r\n--" + boundary)); suffix++) {
     if (supplied) {
       const message = "The supplied multipart boundary occurs in a field.";
       throw new RokuHostError("C22_FETCH_BODY", message);
