@@ -70,3 +70,13 @@ props and [examples](../examples.md) for complete screens.
 - [Animated.ScrollView](Animated.ScrollView.md) maps a scroll offset to an indicator.
 - [Animated.FlatList](Animated.FlatList.md) animates a shelf while keeping card geometry stable.
 - [Animated.SectionList](Animated.SectionList.md) reveals a grouped schedule.
+
+## Experimental imports in shared components
+
+- [experimental_LayoutConformance](experimental_LayoutConformance.md) passes its children through in either mode.
+- [unstable_NativeView](unstable_NativeView.md) is the renderer’s View under a second name.
+- [unstable_NativeText](unstable_NativeText.md) shares Text layout and line limits.
+- [unstable_TextAncestorContext](unstable_TextAncestorContext.md) tells a label when it is inside Text.
+- [unstable_VirtualView](unstable_VirtualView.md) draws a column of children without a rendering window.
+- [unstable_VirtualColumn](unstable_VirtualColumn.md) lays out a small group from top to bottom.
+- [unstable_VirtualRow](unstable_VirtualRow.md) lays out a row without horizontal scrolling.

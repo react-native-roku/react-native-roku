@@ -38,5 +38,5 @@ export default function EpisodeLabel() {
 
 For a missing ellipsis, check the available width and `numberOfLines`.
 If wrapping differs from the design, verify the packaged font and weight
-in [font setup](../getting-started.md#test-a-specific-archive). Check
+in [text fidelity](../getting-started.md#text-fidelity). Check
 actual glyphs and line breaks on the device.

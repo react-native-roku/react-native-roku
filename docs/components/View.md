@@ -9,7 +9,8 @@ Pass a watched fraction from your screen state.
 import { Text, View } from "react-native";
 
 export default function WatchProgress({ fraction }: { fraction: number }) {
-  const progress = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+  if (!Number.isFinite(fraction)) return <Text>Progress unavailable</Text>;
+  const progress = Math.min(1, Math.max(0, fraction));
   return (
     <View style={{ padding: 16 }}>
       <Text>{Math.round(progress * 100)}% watched</Text>
