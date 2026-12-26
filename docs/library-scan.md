@@ -1,17 +1,33 @@
 # Library compatibility scan
 
-The scan measures how many popular React Native libraries an app can import, build and start for
-Roku today. It is a release metric: the product goal is that an established React Native app adds
-Roku and keeps its libraries. The latest results are in
-[`compatibility/library-scan/REPORT.md`](../compatibility/library-scan/REPORT.md) and `results.json`
-beside it.
+**Check the renderer version first.** The [checked-in report](../compatibility/library-scan/REPORT.md)
+records a December 1, 2026 run of `0.86.0-rc.1`. It predates the removal
+of bundled adapters. For the 0.88 candidate see the
+[library startup findings](library-support.md#does-not-load-yet).
 
-What it proves, per library: the library's JavaScript bundles with the Roku frontend build (esbuild,
-and Metro for the most downloaded ones), a static read of the bundled files finds no top-level call
-that still throws without a native module, and the app that imports the library **loads and draws a
-screen** on the host test runtime. What it does not prove: that the library works on a Roku. The
-render step runs on Node with a recording scene graph, a failing app fetch transport and no remote
-input. It does not install anything on a device.
+The scanner builds a small app for each selected library. Read the
+[result file](../compatibility/library-scan/results.json) in three steps.
+
+1. Match `meta.rnr.version` and `meta.rnr.archiveSha256` to the renderer
+   you want to test. Check `meta.bundler`, `meta.render.enabled` and
+   `meta.complete`. A complete run covers the selected libraries, which
+   can be a subset of the catalog.
+2. Check each row's `class` and `reasonCode`. A successful bundle can
+   still omit the library as unused (`not-bundled`).
+3. Check `render.status` separately. A build can pass and then throw
+   during startup. An `ok` means the test app committed on a Node
+   recording host. A successful import leaves operations like opening
+   a player or making a storage write untested.
+
+The broad scan supplies no remote input or device evidence. Use the
+operation probes below for supported interactions and check the
+actual screen on a Roku before relying on it.
+
+For example, in the [0.88 candidate startup checks](library-support.md#does-not-load-yet),
+FlashList 2.3.3 had class `builds-pure-js` but threw when the app
+loaded. Expo Video 58.0.14 produced a bundle too. Its class was
+`fails-resolution` because the scan flagged a native lookup at import.
+Both rows had `render.status` set to `throws`.
 
 ## Test a library before publishing
 
@@ -67,6 +83,25 @@ compatibility score.
 
 ## Run it
 
+Run these commands from a renderer checkout. For a trial, choose an
+unused output directory so you keep the checked-in report intact.
+This example uses the same archive and selection for both frontends.
+
+```sh
+archive=/absolute/path/to/react-native-roku-VERSION.tgz
+trial=$(mktemp -d)
+pnpm scan:libraries --archive="$archive" --only=axios,zustand --out="$trial"
+pnpm scan:libraries --archive="$archive" --only=axios,zustand --out="$trial" --bundler=metro
+```
+
+Use exact names from the [catalog](../compatibility/library-scan/libraries.json).
+An unknown name stops the scan. A normal scan can exit successfully
+with failed rows. Check the results even if the process exits zero.
+
+Without `--out`, broad scans write into `compatibility/library-scan/`.
+An `--only` scan defaults to `.local/library-scan/only/`. Another scan
+in the same location can replace the corresponding output files.
+
 ```sh
 pnpm scan:libraries                               # this checkout, all libraries, render on, about 25 min
 pnpm scan:libraries --rnr=/path/to/checkout       # pack another checkout and scan it
@@ -83,7 +118,7 @@ Useful options: `--resume` (reuse finished rows from the same archive and scan m
 scratch consumers), `--no-render` (build only), `--no-dev-warnings`, `--top=N` (the N most downloaded),
 `--report-only` (rebuild `REPORT.md` from `results.json`).
 Run `node scripts/library-scan.mjs --help` for all of them. A full scan takes about 25 minutes
-and needs the network for the installs; use `heavy` on a shared machine. It writes a package store of
+and needs the network for installs. It writes a package store of
 about 1 GiB under `.local/library-scan`, which it deletes when a full scan finishes, and each scratch
 consumer is deleted after measuring it. The render step adds about 1 s per library to
 a scan (two builds and two runs of a small app, no install). A Metro run installs the Metro tool
@@ -159,12 +194,11 @@ the scan also builds the development profile once and runs it, because only a de
 prints the `RNR_*` and `C0n_*` degradation warnings (`degraded` and `warnOnce`). `devWarnings` is the
 number of distinct warnings (by code and message) and their codes.
 
-What the render does not prove: that the library does anything useful. Its native calls are stubs, so
-a camera library "renders" with a camera that does nothing; no input, focus, timing, fonts, images or
-real network ran; code that only runs after a press or after data arrives never ran; and Node is not
-Hermes, so a library that needs a global Node has and Roku lacks can pass here. A render `ok` after a
-`builds-degraded` build says "loads and draws", which is the bar for a phone-only library and half the
-bar for any other.
+A render can succeed with a registered binding, a fallback view or
+an import that never reaches the native call. For example, a camera
+button can draw without ever opening a camera. Node can also supply
+globals missing on the device. Check the exact operation you need
+before treating a library as usable.
 
 ## Stubs and the `native-at-import` rule
 
@@ -205,15 +239,25 @@ ones. When both files exist (either run can come first, or run `--report-only`),
 a `metro` entry for each library that has one (class, reason, render) and `REPORT.md` shows it in an
 extra column and in a Metro section, with the libraries on which the two bundlers differ.
 
+The merge matches library names even if the renderer archives differ.
+Check `meta.metro.sameArchive` in the combined `results.json`. If it
+is false, repeat both runs with the same tarball before attributing a
+difference to Metro. Check the library versions and render policies too.
+
 ## Classes
 
-| Class              | Meaning                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `builds-adapted`   | rnr has an adapter for the library (`compatibility/registry.json`)                                                       |
-| `builds-pure-js`   | builds from the library's own JavaScript; no native code reached the bundle                                              |
-| `builds-degraded`  | builds, but bundles Android or iOS code; calls into it fail, with the build's warning                                    |
-| `fails-resolution` | no build, or a throw on import: platform-only files, Node built-ins, a native module the runtime does not stub at import |
-| `fails-other`      | no build for another reason: syntax the bundler cannot read, install failure, timeout                                    |
+- `builds-adapted` covers an adapter or an installed package with a
+  native registration. Check the registration when identifying the provider.
+- `builds-pure-js` covers the ordinary JavaScript path and the
+  `not-bundled` case. In the latter the library was never exercised.
+- `builds-degraded` can indicate an import covered by a stub, bundled
+  native dependencies or an unguarded native lookup. Check the render
+  and the operation before concluding which calls fail.
+- `fails-resolution` includes unresolved imports and strong native
+  lookups the static scan flags at module load. Check the recorded
+  render before reporting an observed exception.
+- `fails-other` covers failures such as installation errors, unsupported
+  syntax or a build timeout.
 
 Each result also records the error, the modules it needed (unresolved imports, adapters
 used, native module and view names found in the package), whether the package has
