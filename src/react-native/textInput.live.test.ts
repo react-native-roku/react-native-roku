@@ -359,6 +359,7 @@ it("publishes uncontrolled edits before Cancel, keeps edited text, and fences re
 it("cleans a synchronous draft replay that retires its input before subscription returns", async () => {
   const f = fixture("observed early"),
     changes: string[] = [],
+    targets: (number | null)[] = [],
     submits: string[] = [];
   try {
     f.root.render(
@@ -368,18 +369,23 @@ it("cleans a synchronous draft replay that retires its input before subscription
           changes.push(text);
           f.root.unmount();
         },
+        onChange: (event) => targets.push(event.nativeEvent.target),
         onSubmitEditing: (event) => submits.push(event.nativeEvent.text),
       }),
     );
     await f.root.whenCommitted();
+    const target = findNodeHandle(f.ref.current);
+    expect(target).toBeTypeOf("number");
     f.ref.current!.focus();
     expect(changes).toEqual(["observed early"]);
+    expect(targets).toEqual([target]);
     expect(f.editors[0].listeners.size).toBe(0);
     expect(f.editors[0].closes).toBe(1);
     f.editors[0].emit("late");
     f.editors[0].finish("late");
     await Promise.resolve();
     expect(changes).toEqual(["observed early"]);
+    expect(targets).toEqual([target]);
     expect(submits).toEqual([]);
     expect(f.scene.nodes.size).toBe(1);
     expect(f.scene.listenerCount).toBe(0);

@@ -163,15 +163,12 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const emitChange = (text: string) => {
     // Count the editor's changes even before an onChange listener is attached.
     const eventCount = ++changeCount.current;
-    const { onChange } = current.current;
-    if (onChange)
-      notifyTextInput(onChange, {
-        nativeEvent: {
-          text,
-          eventCount,
-          target: findNodeHandle(label.current),
-        },
-      });
+    // The first callback can synchronously remove or replace the label.
+    // Both notifications describe the same edit on the original target.
+    const { onChange, onChangeText } = current.current;
+    const target = onChange ? findNodeHandle(label.current) : null;
+    notifyTextInput(onChangeText, text);
+    if (onChange) notifyTextInput(onChange, { nativeEvent: { text, eventCount, target } });
   };
   const [text, setText] = useState(() => inputText(props.defaultValue) ?? "");
   const [editCount, setEditCount] = useState(0);
@@ -414,10 +411,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   if (next !== undefined) {
                     setText(next);
                     if (typeof current.current.value !== "string") latestValue.current = next;
-                    if (changed) {
-                      notifyTextInput(current.current.onChangeText, next);
-                      emitChange(next);
-                    }
+                    if (changed) emitChange(next);
                     if (!currentRequest()) return;
                     notifyTextInput(current.current.onSubmitEditing, {
                       nativeEvent: { text: next },
@@ -482,7 +476,6 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   setText(next);
                   setEditCount((count) => count + 1);
                   if (typeof current.current.value !== "string") latestValue.current = next;
-                  notifyTextInput(current.current.onChangeText, next);
                   emitChange(next);
                 });
               });
