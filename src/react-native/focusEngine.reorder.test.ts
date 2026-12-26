@@ -102,7 +102,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function withSecondCardFocused(
+async function withFixture(
   cacheNativeNodes: boolean,
   check: (f: ReturnType<typeof fixture>) => Promise<void>,
 ) {
@@ -111,12 +111,6 @@ async function withSecondCardFocused(
   try {
     const f = fixture(input, cacheNativeNodes);
     try {
-      f.root.render(shelves(cards));
-      await f.settle();
-      expect(f.focused()).toBe(first);
-      f.press("right");
-      await f.settle();
-      expect(f.focused()).toBe(selected);
       await check(f);
     } finally {
       f.root.unmount();
@@ -124,6 +118,79 @@ async function withSecondCardFocused(
   } finally {
     input.dispose();
   }
+}
+
+function withSecondCardFocused(
+  cacheNativeNodes: boolean,
+  check: (f: ReturnType<typeof fixture>) => Promise<void>,
+) {
+  return withFixture(cacheNativeNodes, async (f) => {
+    f.root.render(shelves(cards));
+    await f.settle();
+    expect(f.focused()).toBe(first);
+    f.press("right");
+    await f.settle();
+    expect(f.focused()).toBe(selected);
+    await check(f);
+  });
+}
+
+for (const cached of [false, true]) {
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `follows the ID when two mounted cards trade places and IDs (cache ${cached})`,
+    () =>
+      withFixture(cached, async (f) => {
+        const other = rest[0];
+        const picked: string[] = [];
+        const render = (ids: string[]) =>
+          f.root.render(
+            ids.map((id, slot) =>
+              h(Pressable, {
+                key: slot,
+                nativeID: id,
+                onPress: () => picked.push(id),
+                style: ({ focused }: { focused: boolean }) => ({
+                  position: "absolute" as const,
+                  left: cards.indexOf(id) * 100,
+                  top: 0,
+                  width: 80,
+                  height: 80,
+                  opacity: focused ? 1 : 0.5,
+                }),
+              }),
+            ),
+          );
+        render([first, selected, other]);
+        await f.settle();
+        expect(f.focused()).toBe(first);
+        expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+        await f.settle();
+        expect(f.focused()).toBe(selected);
+        const original = f.node(selected)!;
+        f.press("left");
+        await f.settle();
+        expect(f.focused()).toBe(first);
+
+        // Geometry by ID stays constant. Both old handles remain attached.
+        render([first, other, selected]);
+        await f.settle();
+        expect(f.focused()).toBe(first);
+        expect(f.node(other)).toBe(original);
+        expect(original.fields.id).toBe(other);
+        const target = f.node(selected)!;
+        expect(target.id).not.toBe(original.id);
+        expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+        expect.soft(f.router.physical?.id).toBe(target.id);
+        expect.soft(f.router.physical?.fields.id).toBe(selected);
+        expect.soft(target.fields.opacity, "gain before focus reports").toBe(1);
+        expect.soft(original.fields.opacity, "previous handle").toBe(0.5);
+        await f.settle();
+        f.press("OK");
+        await f.settle();
+        expect.soft(picked).toEqual([selected]);
+        expect(f.focused()).toBe(selected);
+      }),
+  );
 }
 
 it.each([false, true])(
