@@ -1,0 +1,138 @@
+import { createElement as h } from "react";
+import { expect, it, vi } from "vitest";
+import { routeOf } from "../scene/focusRouterEvent";
+import { RokuKeySession } from "../services/RokuKeySession";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
+import { createNativeRoot } from "./createNativeRoot";
+import { FlatList } from "./flatList";
+import { NativeInput } from "./NativeInput";
+import { Pressable } from "./primitives";
+
+const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
+const viewport = { width: 500, height: 200 };
+const cards = Array.from({ length: 32 }, (_, index) => `tile-${index}`);
+const below = cards.map((id) => `${id}-below`);
+const [first, selected, ...rest] = cards;
+const changes = [
+  { change: "moves to the front", next: [selected, first, ...rest] },
+  { change: "moves beyond the mounted window", next: [first, ...rest, selected] },
+  { change: "is removed", next: [first, ...rest] },
+  { change: "is replaced along with its row", next: cards.map((id) => `${id}-new`) },
+];
+
+function shelves(top: string[]) {
+  const layout = (_: unknown, index: number) => ({ index, length: 100, offset: index * 100 });
+  return h(FlatList<string[]>, {
+    style: viewport,
+    data: [top, below],
+    // Keep the shelf itself mounted even when all of its card keys change.
+    keyExtractor: (_, row) => `shelf-${row}`,
+    getItemLayout: layout,
+    renderItem: ({ item: row }) =>
+      h(FlatList<string>, {
+        horizontal: true,
+        style: { width: viewport.width, height: 100 },
+        data: row,
+        keyExtractor: String,
+        getItemLayout: layout,
+        windowSize: 3,
+        renderItem: ({ item }) =>
+          h(Pressable, {
+            nativeID: item,
+            style: ({ focused }: { focused: boolean }) => ({
+              width: 100,
+              height: 80,
+              opacity: focused ? 1 : 0.5,
+            }),
+          }),
+      }),
+  });
+}
+
+function fixture() {
+  const input = new NativeInput();
+  const keys = new RokuKeySession();
+  const scene = new RoutedSceneGraph((event) => {
+    keys.handle(String(event.key), event.press === true, (i) => input.dispatch(i), routeOf(event));
+  });
+  const root = createNativeRoot(scene, { input, text, viewport });
+  const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
+  function press(key: string) {
+    scene.router.press(key);
+    scene.router.press(key, false);
+  }
+  async function settle() {
+    for (let turn = 0; turn < 10; turn++) {
+      scene.router.flush();
+      await vi.advanceTimersByTimeAsync(20);
+      root.flush();
+    }
+    await root.whenCommitted();
+  }
+  function focused() {
+    const id = input.focusedID;
+    if (!id) throw Error("No focused card after the list settled");
+    expect(input.isTargetEnabled(id)).toBe(true);
+    expect(input.focusRequestPending).toBe(false);
+    expect(scene.router.onRouter).toBe(false);
+    expect(scene.router.lostKeys).toBe(0);
+    expect(node(id)).toBeDefined();
+    expect(scene.router.physical).toBe(node(id));
+    // Check what was painted too. A second card can still look focused even
+    // when the router and the input registry agree on the new selection.
+    const lit = [...scene.nodes.values()]
+      .filter(({ fields }) => String(fields.id).startsWith("tile-") && fields.opacity === 1)
+      .map(({ fields }) => fields.id);
+    expect(lit).toEqual([id]);
+    return id;
+  }
+  return { root, input, node, press, settle, focused };
+}
+
+for (const timing of ["no key", "Right before the update", "Right after the update"]) {
+  it.each(changes)(
+    `keeps one card focused and accepts the next arrow when the selected card $change (${timing})`,
+    async ({ next }) => {
+      vi.useFakeTimers();
+      const f = fixture();
+      try {
+        f.root.render(shelves(cards));
+        await f.settle();
+        expect(f.focused()).toBe(first);
+        f.press("right");
+        await f.settle();
+        expect(f.focused()).toBe(selected);
+        const original = f.node(selected);
+        expect(f.node(cards.at(-1)!)).toBeUndefined();
+
+        // Let the router see the key on either side of the commit. Deliver
+        // its observations only after the update, in the same turn.
+        if (timing === "Right before the update") f.press("right");
+        f.root.render(shelves(next));
+        if (timing === "Right after the update") f.press("right");
+        await f.settle();
+
+        const current = f.focused();
+        if (next[0] === selected) {
+          expect(f.node(selected)).toBe(original);
+          if (timing === "no key") expect(current).toBe(selected);
+        } else {
+          expect(f.node(selected)).toBeUndefined();
+        }
+        const row = below.includes(current) ? below : next;
+        const index = row.indexOf(current);
+        expect(index).toBeGreaterThanOrEqual(0);
+        const step = index === 0 ? 1 : -1;
+        const neighbor = row[index + step];
+        expect(f.node(neighbor)).toBeDefined();
+        f.press(step === 1 ? "right" : "left");
+        await f.settle();
+        expect(f.focused()).toBe(neighbor);
+      } finally {
+        f.root.unmount();
+        f.input.dispose();
+        vi.useRealTimers();
+      }
+    },
+  );
+}
