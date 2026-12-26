@@ -291,10 +291,9 @@ function holdInitialMasks(node: Element, screen: Element) {
     slot.held = true;
     slot.field = slot.lease.image.uri;
   };
-  // Scan the children only as the outer lease joins the held work.
+  // A final failure can unblock the other masks just like a ready lease.
   if (
-    outer.bitmap?.lease &&
-    !outer.bitmap.field &&
+    (outer === node || (outer.bitmap?.lease && !outer.bitmap.field)) &&
     outer.scene.boundary(outer) === screen &&
     content?.kind === "element" &&
     content.relativeMasks
@@ -498,7 +497,11 @@ export function startBitmap(node: Element, slot: Slot) {
     },
     () => {
       slot.failed = true;
-      if (slot.kind === "mask") publishMaskFamily(node);
+      if (slot.kind === "mask") {
+        const screen = node.scene.coveredScreens && node.scene.boundary(node);
+        if (screen && !node.maskActivated) holdInitialMasks(node, screen);
+        publishMaskFamily(node);
+      }
       node.props.layout?.onRasterFailure?.();
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         performanceTrace(node.scene.port).checkpoint("slot");

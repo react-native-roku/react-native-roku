@@ -269,8 +269,10 @@ it.each([
   { first: 80, timing: "cover again" },
   { first: 40, timing: "idle layout" },
   { first: 80, timing: "idle layout" },
+  { first: 40, timing: "outer failure" },
+  { first: 80, timing: "inner failure" },
 ])(
-  "activates nested masks together when a cover splits their replies ($first px first, $timing)",
+  "activates ready nested masks when a cover splits their replies ($first px first, $timing)",
   async ({ first, timing }) => {
     const viewport = { width: 120, height: 100 };
     const port = new RecordingSceneGraph();
@@ -282,6 +284,10 @@ it.each([
         activations.push({ batch: port.hostCommits, uri: value });
     });
     const reply = new Map<number, () => void>();
+    const refuse = new Map<number, () => void>();
+    const failure = vi.fn();
+    const fails = timing.endsWith("failure");
+    const second = first === 80 ? 40 : 80;
     const release = vi.fn();
     let requests = 0;
     const scene = new DirectScene(port, {
@@ -290,8 +296,9 @@ it.each([
       textRaster: {
         acquire: vi.fn(),
         acquirePixels: ({ width, height }) =>
-          new Promise((resolve) => {
+          new Promise((resolve, reject) => {
             requests++;
+            refuse.set(width, () => reject(Error("Mask draw refused")));
             reply.set(width, () =>
               resolve({
                 image: { uri: `fixture:/${width}.png`, width, height, inset: 0 },
@@ -304,18 +311,21 @@ it.each([
       },
     });
     const root = createDirectReconciler(scene);
-    const mask = (width: number) => ({
+    const mask = (width: number, disabled?: number) => ({
       layout: {
-        composedMask: true,
+        composedMask: disabled !== width,
+        onRasterFailure: () => failure(width),
         style: { width, height: width },
         radiusStyle: { borderRadius: 4 },
       },
     });
-    const pair = h("maskGroup", mask(80), h("group", null, h("maskGroup", mask(40))));
+    const pair = (disabled?: number) =>
+      h("maskGroup", mask(80, disabled), h("group", null, h("maskGroup", mask(40, disabled))));
+    let content = pair();
     const render = (hidden: boolean, insert = false) => {
       const style = hidden ? { ...viewport, display: "none" } : viewport;
       const extra = insert ? h("group", { layout: { style: { width: 4, height: 4 } } }) : null;
-      root.render(h("group", { layout: { style } }, pair, extra));
+      root.render(h("group", { layout: { style } }, content, extra));
     };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -325,7 +335,17 @@ it.each([
       await Promise.resolve();
       expect(activations).toEqual([]);
       render(true);
-      reply.get(first === 80 ? 40 : 80)!();
+      if (fails) {
+        refuse.get(second)!();
+        await Promise.resolve();
+        expect(failure).not.toHaveBeenCalled();
+        refuse.get(second)!();
+        await Promise.resolve();
+        expect(failure).toHaveBeenCalledExactlyOnceWith(second);
+        // The fallback disables the failed clip without remounting its children.
+        content = pair(second);
+        render(true);
+      } else reply.get(second)!();
       await Promise.resolve();
       expect(activations).toEqual([]);
       if (timing === "idle layout") {
@@ -342,9 +362,13 @@ it.each([
       }
       render(false, timing === "idle layout");
       await Promise.resolve();
-      expect(requests).toBe(2);
-      expect(activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png", "fixture:/80.png"]);
-      expect(activations[0].batch).toBe(activations[1].batch);
+      expect(requests).toBe(fails ? 3 : 2);
+      const addresses = activations.map(({ uri }) => uri);
+      if (fails) expect(addresses).toEqual([`fixture:/${first}.png`]);
+      else {
+        expect(addresses).toEqual(["fixture:/40.png", "fixture:/80.png"]);
+        expect(activations[0].batch).toBe(activations[1].batch);
+      }
       expect(release).not.toHaveBeenCalled();
     } finally {
       try {
@@ -353,8 +377,8 @@ it.each([
         vi.useRealTimers();
       }
     }
-    expect(release).toHaveBeenCalledTimes(2);
-    expect(release).toHaveBeenCalledWith(40);
-    expect(release).toHaveBeenCalledWith(80);
+    expect(release).toHaveBeenCalledTimes(fails ? 1 : 2);
+    expect(release).toHaveBeenCalledWith(first);
+    if (!fails) expect(release).toHaveBeenCalledWith(second);
   },
 );
