@@ -231,6 +231,31 @@ function useNativeIdentity(
   return identity;
 }
 
+function shadowLength(value: unknown, signed: boolean) {
+  const length = typeof value === "string" ? Number(value) : value;
+  if (length == null) return length;
+  if (typeof length === "number" && Number.isFinite(length) && (signed || length >= 0))
+    return length;
+  degraded(
+    "C04_TEXT_SHADOW",
+    "Using zero for invalid text shadow dimensions. Use finite offsets and a nonnegative radius.",
+    "text-shadow-dimensions",
+  );
+  return 0;
+}
+
+function textShadowStyle(style: LayoutStyle): LayoutStyle {
+  const radius = shadowLength(style.textShadowRadius, false);
+  const offset = style.textShadowOffset as { width?: unknown; height?: unknown } | undefined;
+  const width = shadowLength(offset?.width, true);
+  const height = shadowLength(offset?.height, true);
+  let result = style;
+  if (radius !== style.textShadowRadius) result = { ...style, textShadowRadius: radius };
+  if (width !== offset?.width || height !== offset?.height)
+    result = { ...result, textShadowOffset: { width, height } };
+  return result;
+}
+
 function primitiveStyle(
   props: Pick<NativeElementProps, "className">,
   nativeStyle: NativeStyle,
@@ -249,6 +274,8 @@ function primitiveStyle(
   if (style && (style.fontSize != null || style.lineHeight != null || style.letterSpacing != null))
     style = usableTextDimensions(style);
   if (style?.textAlign != null) style = labelAlignment(style);
+  if (style && (style.textShadowRadius != null || style.textShadowOffset != null))
+    style = textShadowStyle(style);
   if (style?.borderStyle != null && style.borderStyle !== "solid") {
     for (const [, widthField, colorField] of borderEdges) {
       const width = style[widthField] ?? style.borderWidth;

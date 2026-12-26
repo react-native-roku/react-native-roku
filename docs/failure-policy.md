@@ -201,7 +201,7 @@ The table classifies 220 codes with 113 KEEP, 82 DEGRADE and 25 MIXED. Counts in
 | `C04_TEXT_METRICS`       | MIXED    | Negative line heights use 0. Non-finite heights use the font height. Missing or invalid host metrics and constraints still fail.                                                                                               |
 | `C04_TEXT_RASTER`        | DEGRADE  | Letter spacing or a text shadow on a root without a raster provider draws plain text.                                                                                                                                          |
 | `C04_TEXT_RUNS`          | KEEP     | Internal: styled runs on a plain label.                                                                                                                                                                                        |
-| `C04_TEXT_SHADOW`        | DEGRADE  | `textShadowRadius` above 32 draws with 32.                                                                                                                                                                                     |
+| `C04_TEXT_SHADOW`        | DEGRADE  | Invalid shadow offsets and negative or nonfinite radii become zero. Bitmap blur is limited to 32. Native labels keep the offset and omit blur.                                                                                 |
 | `C04_TEXT_TRANSFORM`     | DEGRADE  | An unknown `textTransform` draws the text as written.                                                                                                                                                                          |
 
 ### Text rasters and bitmaps
