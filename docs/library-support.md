@@ -190,6 +190,32 @@ If you explicitly write `"binding": 1`, require at least
 and generated peers. Packages omitting the key keep the floors of the names
 and fields they use.
 
+### Choosing a renderer peer
+
+For example, a binding imports `SceneGraphVideo` and its ref type from
+`react-native-roku/primitives`. Both names date to `0.88.4-rc.1`. If the
+binding sets `source.subtitleTracks`, it needs `0.88.4-rc.2`, even if a
+helper builds the source object. For a package targeting the rest of the
+0.88 line, add these keys alongside the binding declaration in `package.json`.
+
+```json
+{
+  "peerDependencies": { "react-native-roku": ">=0.88.4-rc.2 <0.89.0-0" },
+  "peerDependenciesMeta": { "react-native-roku": { "optional": true } }
+}
+```
+
+If the build says “Raise the lower bound”, check every alternative separated
+by `||`. Marking the peer optional still leaves the range check in place.
+Look in the named file for type imports and re-exports too. A namespace
+import, `export *` or `require` with a literal module name can count every
+export in that entry. Use named imports to show which names you need.
+
+If the build only warns about the installed renderer version, compare it
+with the declared range. Test against a matching version before relying on
+the binding. Omitting the renderer peer skips the version checks on imports
+and fields, so a clean build alone cannot tell you which versions work.
+
 ## Binding imports
 
 The [binding API report](../build/bindingAPI.json) lists names, type signatures
