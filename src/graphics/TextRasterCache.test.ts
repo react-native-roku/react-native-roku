@@ -639,6 +639,40 @@ it("releases covered reservations that become obsolete or are disposed before is
   expect(cache.diagnostics().entries).toBe(0);
 });
 
+it("reuses keys under pressure without inheriting an obsolete mask's idle timer", async () => {
+  vi.useFakeTimers();
+  const { cache, mask, drawnMasks } = bitmapQueue(undefined, 4);
+  let current = 0;
+  const covered = (index: number) =>
+    mask(String(index % 2), () => (index === current ? "covered" : "obsolete"));
+  try {
+    let waiting = covered(current);
+    await vi.advanceTimersByTimeAsync(499);
+    const stale = [];
+    // Reuse the old key before its rejection handler has run. That handler
+    // must not remove a newer reservation with the same name.
+    while (current < 40) {
+      stale.push(expect(waiting).rejects.toThrow("C04_RASTER_OBSOLETE"));
+      waiting = covered(++current);
+    }
+    const shared = covered(current);
+    await Promise.all(stale);
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 1, leased: 1 });
+    await vi.advanceTimersByTimeAsync(499);
+    expect(drawnMasks).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(drawnMasks).toEqual(["0"]);
+    const [first, second] = await Promise.all([waiting, shared]);
+    expect(first.image).toBe(second.image);
+    first.release();
+    second.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 4, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+    vi.useRealTimers();
+  }
+});
+
 it("lets a new visible wave take the transport and restarts the covered delay", async () => {
   vi.useFakeTimers();
   const draws: number[] = [];
