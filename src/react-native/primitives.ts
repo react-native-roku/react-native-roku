@@ -1167,8 +1167,7 @@ function textNode(
   { onRasterFailure, plainFallback, decode, posterKey, shadow }: TextPaintOptions = {},
 ) {
   const numberOfLines = usableNumberOfLines(props.numberOfLines ?? 0);
-  const mode = usableEllipsizeMode(props.ellipsizeMode);
-  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  let mode = usableEllipsizeMode(props.ellipsizeMode);
   const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
   let transform = element.style.textTransform;
@@ -1188,6 +1187,18 @@ function textNode(
     });
   }
   const directText = raster ? undefined : scalarText;
+  // Both native mixed labels and paragraph lines use a trailing ellipsis.
+  // An ignored mode change should not remount the nested Text components.
+  if (inline && !raster && !plainFallback && mode !== "tail") {
+    if (numberOfLines > 0)
+      degraded(
+        "C04_TEXT_ELLIPSIS",
+        "Styled runs use tail truncation. Use a single plain Text line for head, middle or clip.",
+        "mixed-ellipsis",
+      );
+    mode = "tail";
+  }
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
   // The single native label measures and paints raw runs. For case changes
   // the paragraph path applies each run's transform before fitting one line.
   const type =

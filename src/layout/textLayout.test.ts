@@ -224,6 +224,17 @@ describe("text layout follows React Native line breaking and truncation", () => 
     expect(layoutText("🇨🇦XY", {}, units, 4, 1).text).toBe("🇨🇦XY");
   });
 
+  it("warns about a multiline mode fallback only when the text is cut", () => {
+    for (const mode of ["head", "middle"] as const) {
+      expect(layoutText("abc", {}, units, 3, 2, mode).text).toBe("abc");
+      expect(layoutText("abcde", {}, units, 3, 1, mode).text).toContain("…");
+    }
+    expect(warnings.all()).toEqual([]);
+    for (const mode of ["head", "middle"] as const)
+      expect(layoutText("abcdefgh", {}, units, 3, 2, mode).text).toBe("abc\nde…");
+    expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+  });
+
   it("supports head, middle and clip truncation for single-line text", () => {
     const text = "one two three four";
     expect(layoutText(text, {}, units, 9, 1, "tail").text).toBe("one two…");

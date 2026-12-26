@@ -465,7 +465,13 @@ function computeLayout(
       break;
     }
   }
-  if (cut && maxWidth > 0)
+  if (cut && maxWidth > 0) {
+    if (ellipsizeMode === "head" || ellipsizeMode === "middle")
+      degraded(
+        "C04_TEXT_ELLIPSIS",
+        "Multiple lines use tail truncation. Use numberOfLines={1} for head or middle.",
+        "multiline-ellipsis",
+      );
     lines[lines.length - 1] = cutTail(
       last.paragraph.slice(last.start),
       metrics,
@@ -473,6 +479,7 @@ function computeLayout(
       last.length,
       ellipsizeMode === "clip",
     );
+  }
   return result(lines, lineHeight, metrics, maxWidth);
 }
 

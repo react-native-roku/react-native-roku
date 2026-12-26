@@ -276,6 +276,30 @@ describe("text", () => {
     }
   });
 
+  it("keeps the styled label mounted across ignored ellipsis mode changes", async () => {
+    const render = (ellipsizeMode: "middle" | "clip" | "tail", numberOfLines = 1) =>
+      h(Text, { style: { width: 50 }, numberOfLines, ellipsizeMode }, "abc", h(Text, null, "def"));
+    const f = await mount(render("middle", 0), {
+      text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" },
+    });
+    const label = () => f.nodes().find((node) => node.type === "multiStyleLabel");
+    try {
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(0);
+      f.root.render(render("tail"));
+      await f.root.whenCommitted();
+      const first = label();
+      expect(first).toBeDefined();
+      for (const mode of ["middle", "clip", "tail"] as const) {
+        f.root.render(render(mode));
+        await f.root.whenCommitted();
+        expect(label()).toBe(first);
+      }
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("an unknown ellipsizeMode on Text renders", async () => {
     const f = await mount(h(Text, { ellipsizeMode: "start" as never }, "x"));
     f.root.unmount();
