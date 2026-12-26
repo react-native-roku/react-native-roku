@@ -20,6 +20,21 @@ function fixture(maximumBytes = 400, prioritizeVisible = false) {
   return { cache, transport, pixels };
 }
 
+it.each([NaN, Infinity, -Infinity])("rejects a byte budget of %s", async (limit) => {
+  const { cache, pixels, transport } = fixture(limit, true);
+  const draw = vi.fn(pixels.pixels);
+  try {
+    await expect(cache.acquirePixels({ ...pixels, pixels: draw })).rejects.toMatchObject({
+      code: "C04_RASTER_BUDGET",
+    });
+    expect(draw).not.toHaveBeenCalled();
+    expect(transport.write).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("keeps drawing after a queued mask's priority check throws", async () => {
   const { cache, pixels, transport } = fixture(800, true);
   const failure = Error("Cannot check visibility");

@@ -379,6 +379,8 @@ export class TextRasterCache implements TextRasterProvider {
     // failed draw would leave the byte counter at NaN and disable eviction.
     if (!Number.isSafeInteger(additional) || additional <= 0)
       throw new RokuHostError("C04_RASTER_GEOMETRY", "Invalid raster allocation size");
+    if (!Number.isFinite(this.maximumBytes))
+      throw new RokuHostError("C04_RASTER_BUDGET", "The bitmap byte budget must be finite");
     const retired: Entry[] = [];
     let retainedBytes = this.bytes;
     for (const entry of this.entries.values()) {
