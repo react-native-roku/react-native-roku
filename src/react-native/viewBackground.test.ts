@@ -1,11 +1,13 @@
 import { createElement as h, useEffect } from "react";
 import { expect, it } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, View } from "./primitives";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
+const warnings = developmentWarnings();
 
 // A View that turned black behind a video replaced the video, which then
 // started again from its first position.
@@ -14,6 +16,14 @@ it.each([
   { name: "several children", count: 3, style: {} },
   { name: "a border", count: 1, style: { borderWidth: 2, borderColor: "white" } },
   { name: "rounded corners", count: 1, style: { borderRadius: 8 } },
+  { name: "square fallback", count: 1, style: { borderRadius: 8 }, effects: false },
+  {
+    name: "a bordered Pressable without effects",
+    count: 1,
+    style: { borderRadius: 8, borderWidth: 2, borderColor: "white" },
+    type: Pressable,
+    effects: false,
+  },
   { name: "a press observer", count: 2, style: {}, props: { onPressIn() {} } },
   {
     name: "a bordered Pressable",
@@ -28,7 +38,7 @@ it.each([
     input,
     text,
     viewport: { width: 640, height: 360 },
-    graphics: { effects: true },
+    graphics: { effects: entry.effects ?? true },
   });
   const events: string[] = [];
   const Child = ({ id }: { id: string }) => {
@@ -65,10 +75,15 @@ it.each([
     // The background is drawn behind the children.
     const parent = before[0]!.parent!;
     expect(parent.children[0].type).toBe("rectangle");
+    if (entry.effects === false) {
+      expect(parent.children[0].fields.color).toBe("0x112233FF");
+      expect(nodes()[0]).toBe(before[0]);
+    }
     await render();
     expect(painted()).toBe(false);
     expect(nodes()).toEqual(before);
     expect(events).toEqual(ids.map((id) => `mount ${id}`));
+    if (entry.effects === false) expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(1);
   } finally {
     root.unmount();
     input.dispose();

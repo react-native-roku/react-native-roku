@@ -595,21 +595,22 @@ export const ScrollViewLayer = forwardRef<
   }
   // The scene owns a square background. As a React child it would shift the
   // authored children when it appears or leaves, and React would remount them.
-  const square = !hasRoundedCorners(style);
+  const rounded = hasRoundedCorners(style);
+  const square = !rounded || !host.graphics?.effects;
   const backgroundFields =
     square && style.backgroundColor != null
       ? plainBackgroundFields(style.backgroundColor)
       : undefined;
   if (backgroundFields) nativeProps.backgroundFields = backgroundFields;
   const paint =
-    omitTransparentPaint || (square && !hasBorder(style))
+    omitTransparentPaint || (!rounded && !hasBorder(style))
       ? []
       : background(
           backgroundFields ? { ...style, backgroundColor: undefined } : style,
           host.graphics,
         );
   const children =
-    clips && hasRoundedCorners(style)
+    clips && rounded
       ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
   if (!observePress) return createElement("group", nativeProps, ...paint, children);
@@ -1659,7 +1660,7 @@ function pressableElement(
   const layout = presentation ? { ...base, focusPresentation: presentation } : base;
   const rounded = hasRoundedCorners(paint);
   const backgroundFields =
-    !rounded && paint.backgroundColor != null
+    (!rounded || !host.graphics?.effects) && paint.backgroundColor != null
       ? plainBackgroundFields(paint.backgroundColor)
       : undefined;
   const decorations =
