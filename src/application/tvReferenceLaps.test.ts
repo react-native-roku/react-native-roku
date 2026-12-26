@@ -162,7 +162,10 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(yoga.live).toBeGreaterThan(0);
 
         const homeObservers = app.inputSnapshot().observers;
-        const samples = [];
+        // Growing a list of diagnostic objects would add to the heap slope
+        // we are trying to measure. Keep full records only at checkpoints.
+        const checkpoints = [];
+        const history: Record<string, Float64Array> = Object.create(null);
         let firstMismatch: string | undefined;
         for (let lap = 1; lap <= 40; lap++) {
           elements.beginLap(lap);
@@ -205,7 +208,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           const reachable = await elements.reachable();
           const { memory } = reachable;
           const { focusedID, targets, observers } = app.inputSnapshot();
-          samples.push({
+          const sample = {
             lap,
             missed,
             lostKeyEvents: scene.router.lostKeys,
@@ -234,24 +237,47 @@ for (const journey of ["Home rows", "Detail and Back"]) {
               reachableRemovedElements: reachable.count,
               reachableRemovedByType: reachable.byType,
             },
-          });
+          };
+          if (lap === 10 || lap === 40) checkpoints.push(sample);
+          const counters = {
+            ...sample.counts,
+            ...sample.counts.rasters,
+            retiredHandles: Object.values(sample.counts.reachableRemovedRecords).reduce(
+              (sum, value) => sum + value,
+              0,
+            ),
+            heapBytes: sample.heapBytes,
+            missed,
+          };
+          for (const [name, value] of Object.entries(counters)) {
+            if (typeof value !== "number") continue;
+            (history[name] ??= new Float64Array(40))[lap - 1] = value;
+          }
         }
+        const [early, late] = checkpoints;
+        const { heapBytes, missed, ...owners } = history;
+        // A transient rise after warmup can disappear by the last lap.
+        const changed: Record<string, number[]> = {};
+        for (const [name, values] of Object.entries(owners))
+          if (values.some((value, index) => index > 9 && value !== values[9]))
+            changed[name] = Array.from(values);
         console.info(journey, {
-          checkpoints: JSON.stringify([samples[9], samples[39]]),
-          heapBytes: samples.map((sample) => sample.heapBytes),
-          missed: samples.map((sample) => sample.missed),
+          checkpoints: JSON.stringify(checkpoints),
+          heapBytes: Array.from(heapBytes),
+          missed: Array.from(missed),
+          changedAfterWarmup: JSON.stringify(changed),
           lostKeyEvents: scene.router.lostKeys,
         });
         expect(firstMismatch).toBeUndefined();
-        expect(samples.reduce((sum, sample) => sum + sample.missed, 0)).toBe(0);
+        expect(missed.reduce((sum, value) => sum + value, 0)).toBe(0);
         expect(scene.router.lostKeys).toBe(0);
-        expect(samples[9].focusedID).toBe(card(0));
-        expect(samples[39].focusedID).toBe(card(0));
+        expect(early.focusedID).toBe(card(0));
+        expect(late.focusedID).toBe(card(0));
         // Each shelf heading plus the hero title and synopsis use letter spacing.
         // Both checkpoints could otherwise be comparing the plain text fallback.
-        expect(samples[9].counts.rasterizedTitles).toBe(homeRows.length + 2);
-        expect(samples[39].counts.rasterizedTitles).toBe(homeRows.length + 2);
-        expect(samples[39].counts, "lap 40 compared with lap 10").toEqual(samples[9].counts);
+        expect(early.counts.rasterizedTitles).toBe(homeRows.length + 2);
+        expect(late.counts.rasterizedTitles).toBe(homeRows.length + 2);
+        expect(late.counts, "lap 40 compared with lap 10").toEqual(early.counts);
       } finally {
         try {
           await fixture?.app.dispose();
