@@ -11,9 +11,8 @@ import { DirectPlacements } from "../direct/placements";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
-import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { mountApplication } from "./mountApplication";
-import { lapRasters, rasterizedTitles } from "./tvReferenceLaps.fixture";
+import { LapSceneGraph, lapRasters, rasterizedTitles } from "./tvReferenceLaps.fixture";
 
 const require = createRequire(import.meta.url);
 const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
@@ -79,7 +78,7 @@ function watchRemovedElements() {
 
 function mount() {
   const keys = new RokuKeySession();
-  const scene = new RoutedSceneGraph((event) =>
+  const scene = new LapSceneGraph((event) =>
     keys.handle(String(event.key), event.press === true, app.remote, routeOf(event)),
   );
   const { provider, diagnostics, reportDecodes } = lapRasters();
@@ -146,6 +145,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(initial.leased).toBeGreaterThan(0);
         expect(initial.liveLeases).toBeGreaterThan(initial.leased);
         expect(elements.removed).toBeGreaterThan(0);
+        expect(scene.openSubscriptions).toBeGreaterThan(0);
 
         const homeObservers = app.inputSnapshot().observers;
         const samples = [];
@@ -203,6 +203,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             counts: {
               nodes: scene.nodes.size,
               listeners: scene.listenerCount,
+              openSubscriptions: scene.openSubscriptions,
               timers: vi.getTimerCount(),
               rasters: diagnostics(),
               rasterizedTitles: rasterizedTitles(scene),
@@ -238,7 +239,19 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           vi.useRealTimers();
         }
       }
-      expect(fixture?.diagnostics()).toEqual({
+      const { app, scene, diagnostics } = fixture;
+      expect(scene.nodes.size).toBe(1);
+      expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
+      expect(scene.listenerCount).toBe(0);
+      expect(scene.openSubscriptions).toBe(0);
+      expect(scene.router.physical).toBeUndefined();
+      expect(app.inputSnapshot()).toEqual({
+        focusedID: null,
+        focusedEnabled: false,
+        targets: 0,
+        observers: 0,
+      });
+      expect(diagnostics()).toEqual({
         entries: 0,
         bytes: 0,
         pending: 0,

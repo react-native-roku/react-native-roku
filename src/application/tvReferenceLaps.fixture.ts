@@ -1,9 +1,29 @@
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
+import type { SceneFieldListener, SceneNodeRef } from "../scene/sceneGraph.types";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const textPrefix = "fixture:/draw/";
+
+// RecordingSceneGraph removes listeners along with their node. Count the
+// renderer's own cleanup independently, without keeping retired callbacks.
+export class LapSceneGraph extends RoutedSceneGraph {
+  openSubscriptions = 0;
+
+  override subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener) {
+    const release = super.subscribe(node, field, listener);
+    this.openSubscriptions++;
+    let active = true;
+    return () => {
+      if (!active) return;
+      release();
+      active = false;
+      this.openSubscriptions--;
+    };
+  }
+}
 
 /** Keep the actual cache and queue. Only the file transport is simulated. */
 export function lapRasters() {
