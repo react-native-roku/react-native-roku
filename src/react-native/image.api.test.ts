@@ -253,8 +253,15 @@ describe("Image.getSize and prefetch", () => {
   });
 
   it("makes no claim about what the device cache holds", async () => {
-    mounted();
+    const f = mounted();
+    expect(await Image.queryCache([])).toEqual({});
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(0);
     expect(await Image.queryCache(["https://example.invalid/a.png"])).toEqual({});
+    expect(await Image.clearMemoryCache()).toBe(false);
+    expect(await Image.clearDiskCache()).toBe(false);
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("example.invalid");
+    expect(f.probes()).toHaveLength(0);
   });
 });
 

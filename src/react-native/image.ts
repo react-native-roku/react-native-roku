@@ -500,6 +500,14 @@ async function prefetch(urls: string | readonly string[], _policy?: unknown): Pr
   const results = await Promise.allSettled(list.map((url) => loadSize(url, "prefetch")));
   return results.every((result) => result.status === "fulfilled");
 }
+function warnImageCache() {
+  warnOnce(
+    "image-cache",
+    "C08_IMAGE_CACHE",
+    "Roku cannot inspect or clear the image cache. Queries return no entries and clears " +
+      "return false. Use onLoad to observe a loaded image.",
+  );
+}
 function resolveAssetSource(source: null | undefined): null;
 function resolveAssetSource(source: NonNullable<ImageSourcePropType>): ImageResolvedAssetSource;
 function resolveAssetSource(
@@ -544,13 +552,22 @@ export const Image = Object.assign(ImageComponent, {
   /** Roku cannot say what its image cache holds, so this always resolves `{}`. */
   queryCache: async (
     _urls: readonly string[],
-  ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => ({}),
+  ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => {
+    if (_urls?.length) warnImageCache();
+    return {};
+  },
   resolveAssetSource,
   // No positive cache claim is made without a corresponding native capability.
   /** @deprecated Use the installed image library for cache operations. */
-  clearMemoryCache: async (): Promise<boolean> => false,
+  clearMemoryCache: async (): Promise<boolean> => {
+    warnImageCache();
+    return false;
+  },
   /** @deprecated Use the installed image library for cache operations. */
-  clearDiskCache: async (): Promise<boolean> => false,
+  clearDiskCache: async (): Promise<boolean> => {
+    warnImageCache();
+    return false;
+  },
 });
 /** @deprecated In React Native 0.88. Compose an Image and its overlay inside a View. */
 export const ImageBackground = forwardRef<
