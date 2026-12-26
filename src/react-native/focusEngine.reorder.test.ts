@@ -188,7 +188,11 @@ it("routes to a remounted neighbor after repeated refreshes move the selection",
 for (const { timing, press, keyFirst } of [
   { timing: "no key", press: "none" },
   { timing: "Right before the update", press: "before", keyFirst: false },
-  { timing: "Right before the update with the key reported first", press: "before", keyFirst: true },
+  {
+    timing: "Right before the update with the key reported first",
+    press: "before",
+    keyFirst: true,
+  },
   { timing: "Right after the update", press: "after" },
 ]) {
   it.each(changes)(

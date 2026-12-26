@@ -247,7 +247,10 @@ test("the remote review fixture still exercises each component on this line", ()
     const inherited = name === "TVTextScrollView" ? surface.exports.ScrollView.props : {};
     const props = { ...inherited, ...own };
     const keys = groups.flatMap((group) => [...group.callbacks, ...Object.keys(group.settings)]);
-    assert.ok(keys.some((key) => Object.hasOwn(props, key)), `No review cases for ${name}`);
+    assert.ok(
+      keys.some((key) => Object.hasOwn(props, key)),
+      `No review cases for ${name}`,
+    );
   }
   assert.deepEqual(pending, ["TVTextScrollView.Context"]);
 });

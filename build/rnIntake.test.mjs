@@ -243,7 +243,10 @@ test("the committed 0.86 to 0.88 intake loses nothing", () => {
     if (id && section !== "No change") acted.push(id);
   }
   const open = new Set(listed);
-  assert.deepEqual(acted.filter((id) => !open.has(id)), []);
+  assert.deepEqual(
+    acted.filter((id) => !open.has(id)),
+    [],
+  );
 });
 
 test("the command reads two surfaces by path and writes the report where asked", (t) => {

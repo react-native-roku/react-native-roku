@@ -22,8 +22,7 @@ right ID and still be partly outside the visible area.
    offset of 300. Press Left once, then Select.
 2. **Grid.** Press Right once and Down three times. Expect `grid-1`,
    `grid-4`, `grid-7` and `grid-10`. The grid fits two rows of three.
-   Item 10 lies in row 3 at 240, so the vertical offset should reach
-   160. Press Up once, then Select.
+   Item 10 lies in row 3 at 240, so the vertical offset should reach 160. Press Up once, then Select.
 3. **List.** Press Down twelve times, then Up once. Expect `list-11`.
    Rows alternate between heights of 50 and 70. Each pair takes 120.
    The top of row 12 is 720. To show its bottom at 132 in a viewport of

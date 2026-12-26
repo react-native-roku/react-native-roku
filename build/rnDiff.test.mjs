@@ -133,9 +133,15 @@ test("every item the 0.88 work list acted on is still listed, and moved props ar
   }
   assert.equal(acted.length, 94);
   const changed = new Set(diff.changes.map((change) => change.id));
-  assert.deepEqual(acted.filter((id) => !changed.has(id)), []);
+  assert.deepEqual(
+    acted.filter((id) => !changed.has(id)),
+    [],
+  );
   assert.deepEqual(diff.quietCounts, { moved: 648, reordered: 10, alias: 0, platform: 99 });
-  assert.deepEqual(diff.quiet.filter((value) => changed.has(value.id)), []);
+  assert.deepEqual(
+    diff.quiet.filter((value) => changed.has(value.id)),
+    [],
+  );
   assert.equal(diff.classifiedEntriesAffected, 362);
   assert.equal(diff.changes.filter((change) => change.check).length, 191);
 });
@@ -191,14 +197,18 @@ test("an alias expands to the same text whatever it and its members are called",
   const number = named("number"),
     string = named("string");
   const call = (parameter, result) =>
-    object("Handler", {}, {
-      getCallSignatures: () => [
-        {
-          getParameters: () => [{ name: parameter, type: union(string, number), flags: 0 }],
-          getReturnType: () => result,
-        },
-      ],
-    });
+    object(
+      "Handler",
+      {},
+      {
+        getCallSignatures: () => [
+          {
+            getParameters: () => [{ name: parameter, type: union(string, number), flags: 0 }],
+            getReturnType: () => result,
+          },
+        ],
+      },
+    );
   assert.equal(expand(call("event", number)), "(number | string) => number");
   assert.equal(expand(call("e", number)), expand(call("event", number)));
   assert.equal(expand(object("Old", { b: string, a: number })), "{ a: number; b: string }");
@@ -214,14 +224,22 @@ test("expansion stops at cycles, at its depth and at types from outside React Na
   assert.equal(expander()(node), "{ next?: Node }");
   const deep = object("Outer", { a: object("Middle", { b: object("Inner", { c: named("1") }) }) });
   assert.equal(expander(2)(deep), "{ a: { b: Inner } }");
-  const element = object("ReactElement", { key: named("string") }, {
-    symbol: { flags: 4, external: true },
-  });
+  const element = object(
+    "ReactElement",
+    { key: named("string") },
+    {
+      symbol: { flags: 4, external: true },
+    },
+  );
   assert.equal(expander()(element), "ReactElement");
   // Readonly<...> is declared by the language, but its shape is React Native's.
-  const mapped = object("Readonly<Props>", { a: named("1") }, {
-    symbol: { flags: 0, external: true },
-  });
+  const mapped = object(
+    "Readonly<Props>",
+    { a: named("1") },
+    {
+      symbol: { flags: 0, external: true },
+    },
+  );
   assert.equal(expander()(mapped), "{ a: 1 }");
   const list = object("List", { own: named("1") });
   list.properties.push({ name: "push", type: named("Push"), flags: 0, external: true });
