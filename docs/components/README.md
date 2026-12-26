@@ -94,3 +94,8 @@ props and [examples](../examples.md) for complete screens.
 - [AppState](AppState.md) hides optional artwork when the app leaves the foreground.
 - [Appearance](Appearance.md) selects a readable palette when no device scheme is available.
 - [Dimensions](Dimensions.md) sizes cards in layout units and rounds edges to the UI pixel grid.
+
+## Accessibility and focus requests
+
+- [AccessibilityInfo](AccessibilityInfo.md) respects reduced motion when opening a program guide.
+- [findNodeHandle](findNodeHandle.md) requests focus on a mounted control and observes where focus lands.

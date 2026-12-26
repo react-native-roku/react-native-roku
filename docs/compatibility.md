@@ -2302,8 +2302,12 @@ same native request; they do not simulate a separate OS reader
 cursor or certify accessibility traversal. Unknown/retired tags cannot select a
 replacement node. Retired refs cannot measure, focus or mutate a later mount
 with the same authored ID, including through a delayed font/native commit.
-Only the `focus` accessibility event is implemented; other event types fail
-explicitly. Committed accessibility hiding and ordinary native focus admission
+Only the `focus` accessibility event is implemented. By default,
+`AccessibilityInfo.sendAccessibilityEvent` ignores other event types
+and warns in development (`C25_ACCESSIBILITY_EVENT`). See the
+[focus shortcut](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/findNodeHandle.md)
+and [motion preference example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AccessibilityInfo.md).
+Committed accessibility hiding and ordinary native focus admission
 still apply. A TextInput ref resolves its current backing host for tag lookup
 and accessibility requests, without invoking editing `focus()` or opening its
 keyboard. Its non-focusable display label does not become a separately movable
