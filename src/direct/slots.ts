@@ -130,7 +130,7 @@ interface Slot {
   readonly width: number;
   readonly height: number;
   readonly input: unknown;
-  readonly run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
+  run?: (priority?: RasterPriority) => Promise<TextRasterLease>;
   started?: boolean;
   lease?: TextRasterLease;
   field?: SceneValue;
@@ -422,6 +422,8 @@ function publishMask(node: Element, slot: Slot, lease: TextRasterLease) {
   }
   node.maskActivated = true;
   slot.field = node.applied.maskUri = image.uri;
+  // The published mask can outlive the style that requested it.
+  slot.run = undefined;
 }
 
 function canPrimeCoveredMask(node: Element) {
@@ -578,7 +580,10 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
     return false;
   }
   slot.held = false;
-  if (slot.kind === "mask") node.maskActivated = true;
+  if (slot.kind === "mask") {
+    node.maskActivated = true;
+    slot.run = undefined;
+  }
   queueMicrotask(() => {
     if (!node.attached || node.bitmap !== slot) return;
     if (slot.kind === "mask")

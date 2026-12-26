@@ -127,17 +127,21 @@ function replaceMaskCallback(scene: DirectScene, ready: () => void) {
   scene.flush();
   const slot = mask.bitmap;
   expect(slot?.started).toBe(true);
-  scene.update(mask, { layout: { ...layout, onMaskBitmap: ready } });
+  scene.update(mask, {
+    layout: { ...layout, radiusStyle: { ...layout.radiusStyle }, onMaskBitmap: ready },
+  });
   scene.flush();
   expect(mask.bitmap).toBe(slot);
-  return new WeakRef(old);
+  return { callback: new WeakRef(old), style: new WeakRef(layout.radiusStyle) };
 }
 
-it("forgets an old readiness callback while the same mask stays on screen", async () => {
+it("forgets the old callback and radius style while the same mask stays on screen", async () => {
   const ready = vi.fn();
   const { cache, scene, write, dispose } = maskScene();
   try {
-    await expectCollected(replaceMaskCallback(scene, ready));
+    const previous = replaceMaskCallback(scene, ready);
+    await expectCollected(previous.callback);
+    await expectCollected(previous.style);
     expect(write).toHaveBeenCalledTimes(1);
     expect(ready).toHaveBeenCalledExactlyOnceWith(40, 40);
     expect(cache.diagnostics().leased).toBe(1);
