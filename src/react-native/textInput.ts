@@ -70,6 +70,13 @@ const warnTextInputObserver = () =>
     "A TextInput callback failed. The current editor and other notifications can still continue.",
   );
 
+const warnEditorCleanup = () =>
+  warnOnce(
+    "text-input-cleanup",
+    "C07_TEXT_ENTRY",
+    "TextInput stopped using a keyboard session after a cleanup failure. Check the keyboard port.",
+  );
+
 // Like React Native, only a string controls the editor. Never log the draft.
 function inputText(value: unknown): string | undefined {
   if (typeof value === "string") return value;
@@ -198,23 +205,26 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const requestEpoch = useRef(0);
   const editorText = useRef("");
   const textRelease = useRef<(() => void)[]>([]);
-  const releaseText = () => {
+  const keyboardRelease = useRef<(() => void) | undefined>(undefined);
+  // A failed remover must not drop an accepted result or interrupt a React
+  // commit. Explicit blur still reports a synchronous port error to its caller.
+  const releaseEditor = (pending?: TextEntrySession, imperative = false) => {
     const releases = textRelease.current;
     textRelease.current = [];
-    let failure: unknown;
-    for (const release of releases) {
-      try {
-        release();
-      } catch (error) {
-        failure ??= error;
-      }
-    }
-    if (failure) throw failure;
-  };
-  const keyboardRelease = useRef<(() => void) | undefined>(undefined);
-  const releaseKeyboard = () => {
     keyboardRelease.current?.();
     keyboardRelease.current = undefined;
+    if (pending) releases.push(() => pending.close());
+    let failure: { error: unknown } | undefined;
+    for (const release of releases) {
+      try {
+        void Promise.resolve(release()).catch(warnEditorCleanup);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (!failure) return;
+    if (imperative) throw failure.error;
+    warnEditorCleanup();
   };
   useLayoutEffect(() => {
     mounted.current = true;
@@ -224,33 +234,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       const pending = session.current;
       session.current = undefined;
       editorText.current = "";
-      try {
-        releaseKeyboard();
-      } finally {
-        try {
-          releaseText();
-        } finally {
-          pending?.close();
-        }
-      }
+      releaseEditor(pending);
     };
   }, []);
-  const blur = () => {
+  const blur = (imperative = false) => {
     const pending = session.current;
     if (!pending) return;
     const epoch = ++requestEpoch.current;
     const finalText = editorText.current;
     session.current = undefined;
     editorText.current = "";
-    try {
-      releaseKeyboard();
-    } finally {
-      try {
-        releaseText();
-      } finally {
-        pending.close();
-      }
-    }
+    releaseEditor(pending, imperative);
     notifyTextInput(current.current.onEndEditing, { nativeEvent: { text: finalText } });
     if (mounted.current && requestEpoch.current === epoch)
       notifyTextInput(current.current.onBlur, { nativeEvent: {} });
@@ -433,8 +427,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 const changed = next !== editorText.current;
                 session.current = undefined;
                 editorText.current = "";
-                releaseKeyboard();
-                releaseText();
+                releaseEditor();
+                if (!currentRequest()) return;
                 host.runSync(() => {
                   if (next !== undefined) {
                     setText(next);
@@ -541,7 +535,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               throw error;
             }
           },
-          blur,
+          blur: () => blur(true),
           isFocused: () => mounted.current && session.current !== undefined,
         },
         () => label.current,
