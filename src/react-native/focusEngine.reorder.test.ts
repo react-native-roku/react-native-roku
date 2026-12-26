@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
@@ -230,14 +231,26 @@ it("keeps the prepared neighbor after only the case of its ID changes", () =>
     expect(f.focused()).toBe(selected);
     expect(f.router.nodes?.get(selected)?.dirs[3]).toBe(next);
 
-    // Replay the actual publications in the native router's order. Its
-    // associative array treats both spellings as the same key.
+    // Replay the actual publications in the order the native router's source
+    // applies them. Its associative array treats both spellings as the same key.
+    const source = readFileSync(
+      new URL("../../native/components/RNRFocusRouter.brs", import.meta.url),
+      "utf8",
+    );
+    const adds = source.indexOf("for each id in table.nodes");
+    const drops = source.indexOf("for each id in table.drop");
+    expect(Math.min(adds, drops)).toBeGreaterThan(0);
     type Entry = (typeof f.router.tables)[number]["nodes"][string];
     const entries = new Map<string, Entry>();
     for (const table of f.router.tables) {
       if (table.full) entries.clear();
-      for (const [id, entry] of Object.entries(table.nodes)) entries.set(id.toLowerCase(), entry);
-      for (const id of table.drop ?? []) entries.delete(id.toLowerCase());
+      const add = () => {
+        for (const [id, entry] of Object.entries(table.nodes)) entries.set(id.toLowerCase(), entry);
+      };
+      const drop = () => {
+        for (const id of table.drop ?? []) entries.delete(id.toLowerCase());
+      };
+      for (const apply of adds < drops ? [add, drop] : [drop, add]) apply();
     }
     const expected = f.router.nodes?.get(next);
     expect(expected?.dirs[3]).toBe(rest[1]);
