@@ -122,6 +122,54 @@ describe("rounded native surfaces and clipping", () => {
     expect(warnings.count("C03_BORDER")).toBe(1);
   });
 
+  it("keeps numeric colors on both border bitmap paths", () => {
+    const style = { borderWidth: 3, borderRightWidth: 1, borderRadius: 4 };
+    for (const draw of [miteredBorderPixels, roundedBorderPixels]) {
+      const pixels = draw({ ...style, borderColor: 0xff0000ff }, 16, 12);
+      expect(pixels).toEqual(draw({ ...style, borderColor: "red" }, 16, 12));
+      expect(Array.from(pixels.slice(8 * 4, 9 * 4))).toEqual([255, 0, 0, 255]);
+    }
+    expect(warnings.all()).toEqual([]);
+  });
+
+  it("keys the border bitmap without converting or serializing an invalid color", async () => {
+    const received: Uint8Array[] = [];
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+      textRaster: {
+        acquire: vi.fn(),
+        acquirePixels: async ({ width, height, pixels }) => {
+          received.push(typeof pixels === "function" ? pixels() : pixels);
+          return { image: { uri: "fixture:/border.png", width, height, inset: 0 }, release() {} };
+        },
+        dispose() {},
+      },
+    });
+    const bad = Object.create(null);
+    bad.toJSON = () => {
+      throw Error("unexpected serialization");
+    };
+    const style = {
+      width: 20,
+      height: 20,
+      borderWidth: 3,
+      borderColor: 0xff0000ff,
+      borderLeftColor: bad,
+    };
+    try {
+      root.render(createElement(View, { style }));
+      await root.whenCommitted();
+      await vi.waitFor(() => expect(received.length).toBeGreaterThan(0));
+      expect(received[0]).toEqual(
+        miteredBorderPixels({ ...style, borderLeftColor: "transparent" }, 20, 20),
+      );
+      expect(warnings.count("C05_COLOR")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
   it("composes radii in the same alpha bitmap and preserves the interior and square corners", () => {
     const style = { borderRadius: 18, borderBottomLeftRadius: 0 };
     const mask = roundedMask(style, 64, 40);
