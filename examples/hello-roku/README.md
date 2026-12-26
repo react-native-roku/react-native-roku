@@ -90,6 +90,19 @@ bundled image and 72 routes in a four-column virtualized list.
 4. Press Back again. Check that the grid restored both the selected card
    and the scroll offset. The example saves them together when a card opens.
 
+## Check the screen reader
+
+With the device screen reader on, compare cards 3 and 10. They have
+the same long title. Each card's accessibility label starts with its
+position so you can tell them apart even when the title wraps. After
+returning from a detail screen, compare the spoken position with the
+counter above the grid.
+
+Switch `entry` to `src/App.tsx` and rebuild. The counter button has a
+fixed label, **Increase count**, and a numeric accessibility value.
+Press Select twice. Check that the displayed count reaches 2 and that
+the spoken value follows it. Verify speech on a Roku.
+
 ## Try a form or the video player
 
 - In `src/Settings.tsx` choose Edit profile, then Select on the name
