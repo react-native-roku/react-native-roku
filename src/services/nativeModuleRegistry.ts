@@ -148,7 +148,18 @@ function storageSection(section: string): RokuStorageSection {
   const sync: NonNullable<RokuStorageSection["sync"]> = {
     keys: () => current().keys(section),
     read: (key) => current().read(section, key),
-    write: (key, value) => current().write(section, key, value),
+    write(key, value) {
+      const port = current();
+      // A failed earlier write can roll back this key before our flush runs.
+      // Check the same registry, even if a different root has mounted since.
+      return port.write(section, key, value).then(() => {
+        if (port.read(section, key) !== value)
+          throw new RokuHostError(
+            "C21_STORAGE_FLUSH",
+            "The value changed before the registry confirmed persistence",
+          );
+      });
+    },
   };
   return {
     keys: async () => listKeys(nativeDeviceServices().storage, section),

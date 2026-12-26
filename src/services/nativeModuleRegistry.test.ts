@@ -222,6 +222,51 @@ it("shares sections and separates immediate write refusal from flush failure", a
   }
 });
 
+it.each(["new", null])("rejects an edit to %s lost to an older rollback", async (edit) => {
+  let platform!: RokuPlatform;
+  const module = edit === null ? "RNStorageRemoval" : "RNStorageReplacement";
+  registerNativeModule(module, (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing(module);
+  let buffered: string | null = "old";
+  let finish!: (ok: boolean) => void;
+  const first = new Promise<boolean>((resolve) => {
+    finish = resolve;
+  });
+  const flush = vi.fn(async () => true).mockReturnValueOnce(first);
+  const unbind = bindStorage(
+    new RegistryStorage({
+      create: () => ({
+        exists: () => buffered !== null,
+        read: () => buffered,
+        write: (_key, value) => {
+          buffered = value;
+          return true;
+        },
+        delete: () => {
+          buffered = null;
+          return true;
+        },
+      }),
+      flush,
+    }),
+  );
+  try {
+    const section = platform.storage("plain");
+    const earlier = section.write("theme", "pending");
+    await Promise.resolve();
+    expect(flush).toHaveBeenCalledTimes(1);
+    const later = section.sync!.write("theme", edit);
+    expect(section.sync!.read("theme")).toBe(edit);
+    finish(false);
+    await expect(earlier).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+    await expect(later).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+    expect(await section.read("theme")).toBe("old");
+  } finally {
+    finish(false);
+    unbind();
+  }
+});
+
 it("resolves previously captured synchronous methods against the current host", () => {
   let platform!: RokuPlatform;
   registerNativeModule("RNStorageHosts", (given) => ((platform = given), {}));

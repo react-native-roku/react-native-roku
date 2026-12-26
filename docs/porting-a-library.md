@@ -454,8 +454,10 @@ These are the capabilities:
   `sync.write(key, value)` changes the value immediately or throws if the
   registry refuses it. Passing `null` removes the key. Handle the returned
   promise even when the library's public API returns immediately. It resolves
-  when the device confirms persistence and rejects if the flush fails. A
-  value visible now may still be lost on restart. Keep secrets and credentials
+  when the device confirms persistence and rejects if the flush fails or
+  the key already holds a different value at confirmation. Serialize writes
+  to the same key when each value must persist. A failed asynchronous write
+  can roll back an overlapping synchronous edit. Keep secrets and credentials
   out of plain storage.
 
 - `viewHandle(root, methods)` makes the ref handle of a native view. See
