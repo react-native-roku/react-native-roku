@@ -1169,6 +1169,7 @@ function textNode(
   const ellipsizeMode = mode === "tail" ? undefined : mode;
   const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
+  let transform = element.style.textTransform;
   const children = props.children;
   const scalarText =
     typeof children === "string"
@@ -1178,13 +1179,18 @@ function textNode(
         : undefined;
   if (children != null && scalarText === undefined) {
     Children.forEach(children, (child) => {
-      if (isValidElement(child)) inline = true;
+      if (!isValidElement<NativeTextProps>(child)) return;
+      inline = true;
+      if (numberOfLines === 1 && child.type === Text && (transform == null || transform === "none"))
+        transform = flattenStyle(child.props.style)?.textTransform;
     });
   }
   const directText = raster ? undefined : scalarText;
+  // The single native label measures and paints raw runs. For case changes
+  // the paragraph path applies each run's transform before fitting one line.
   const type =
     inline && !raster && !plainFallback
-      ? numberOfLines === 1
+      ? numberOfLines === 1 && (transform == null || transform === "none")
         ? "multiStyleLabel"
         : "inlineText"
       : raster

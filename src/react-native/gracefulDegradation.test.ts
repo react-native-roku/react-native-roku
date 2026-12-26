@@ -137,6 +137,38 @@ describe("text", () => {
     }
   });
 
+  it("applies inherited and overridden case changes to single-line styled text", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(
+          Text,
+          { numberOfLines: 1, style: { textTransform: "uppercase" } },
+          "straße ",
+          h(Text, { style: { textTransform: "none" } }, "City"),
+        ),
+        h(
+          Text,
+          { numberOfLines: 1 },
+          "Stop ",
+          h(Text, { style: [{ color: "red" }, { textTransform: "lowercase" }] }, "HERE"),
+        ),
+      ),
+      { text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" } },
+    );
+    try {
+      const labels = f
+        .nodes()
+        .filter((node) => node.type === "multiStyleLabel")
+        .map((node) => String(node.fields.text).replace(/<[^>]*>/g, ""));
+      expect(labels).toEqual(["STRASSE City", "Stop here"]);
+      expect(warnings.count("C04_TEXT_TRANSFORM")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("draws text without coercing unreadable layout options in diagnostics", async () => {
     const invalid = Object.create(null) as never;
     const f = await mount(
