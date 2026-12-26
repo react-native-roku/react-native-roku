@@ -262,3 +262,72 @@ for (const kind of ["mask", "text"]) {
     },
   );
 }
+
+it.each([80, 40])(
+  "activates nested masks together when a cover splits their replies (%spx first)",
+  async (first) => {
+    const viewport = { width: 120, height: 100 };
+    const port = new RecordingSceneGraph();
+    const activations: { batch: number; uri: string }[] = [];
+    const write = port.set.bind(port);
+    vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+      write(ref, key, value);
+      if (key === "maskUri" && typeof value === "string" && value)
+        activations.push({ batch: port.hostCommits, uri: value });
+    });
+    const reply = new Map<number, () => void>();
+    const release = vi.fn();
+    const scene = new DirectScene(port, {
+      viewport,
+      text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+      textRaster: {
+        acquire: vi.fn(),
+        acquirePixels: ({ width, height }) =>
+          new Promise((resolve) => {
+            reply.set(width, () =>
+              resolve({
+                image: { uri: `fixture:/${width}.png`, width, height, inset: 0 },
+                release: () => release(width),
+              }),
+            );
+          }),
+        resumeQueued() {},
+        dispose() {},
+      },
+    });
+    const root = createDirectReconciler(scene);
+    const mask = (width: number) => ({
+      layout: {
+        composedMask: true,
+        style: { width, height: width },
+        radiusStyle: { borderRadius: 4 },
+      },
+    });
+    const pair = h("maskGroup", mask(80), h("group", null, h("maskGroup", mask(40))));
+    const render = (hidden: boolean) => {
+      const style = hidden ? { ...viewport, display: "none" } : viewport;
+      root.render(h("group", { layout: { style } }, pair));
+    };
+    try {
+      render(false);
+      expect(reply.size).toBe(2);
+      reply.get(first)!();
+      await Promise.resolve();
+      expect(activations).toEqual([]);
+      render(true);
+      reply.get(first === 80 ? 40 : 80)!();
+      await Promise.resolve();
+      expect(activations).toEqual([]);
+      render(false);
+      await Promise.resolve();
+      expect(activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png", "fixture:/80.png"]);
+      expect(activations[0].batch).toBe(activations[1].batch);
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(release).toHaveBeenCalledWith(40);
+    expect(release).toHaveBeenCalledWith(80);
+  },
+);

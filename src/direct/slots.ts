@@ -204,6 +204,8 @@ export function prepareBitmap(node: Element, fields: Record<string, SceneValue>)
     slot = node.bitmap = { kind, width, height, input, run };
   }
   const key = mask ? "maskUri" : "rnrBitmap";
+  if (mask && slot.held && !node.maskActivated && !node.scene.underCover(node))
+    resumeNestedMask(node, slot);
   if (mask && slot.run && !slot.field) {
     // Keep the native compositor's first frame and its bitmap in one batch.
     slot.maskSize = fields.maskSize;
@@ -256,6 +258,25 @@ function initialMaskOwner(node: Element, native = !node.parent) {
     if (at.props.layout?.composedMask) outer = at;
   }
   return outer;
+}
+
+function resumeNestedMask(node: Element, slot: Slot) {
+  const content = node.children[0];
+  const nested = content?.kind === "element" && content.relativeMasks?.size;
+  if (!nested && initialMaskOwner(node) === node) return;
+  // A sibling may have replied before the cover and still be waiting for
+  // this lease. Finish the first batch together after reveal updates layout.
+  slot.held = false;
+  slot.field = undefined;
+  queueMicrotask(() => {
+    if (node.bitmap !== slot || !node.attached || !slot.lease || slot.field) return;
+    if (node.scene.holdReply(node)) {
+      slot.held = true;
+      slot.field = slot.lease.image.uri;
+      return;
+    }
+    publishMaskFamily(node);
+  });
 }
 
 function pendingMask(node: Element): Slot | undefined {
