@@ -46,3 +46,11 @@ props and [examples](../examples.md) for complete screens.
 - [Text](Text.md) fits titles and labels into a measured width.
 - [Image](Image.md) loads artwork and reports bitmap readiness.
 - [ImageBackground](ImageBackground.md) layers content over a poster.
+
+## Progress, platform fallbacks and context
+
+- [ActivityIndicator](ActivityIndicator.md) shows pending work, with optional space reserved.
+- [ProgressBarAndroid](ProgressBarAndroid.md) falls back to a spinner for indeterminate work.
+- [DrawerLayoutAndroid](DrawerLayoutAndroid.md) renders children without a sliding drawer.
+- [StatusBar](StatusBar.md) has no visual effect in a Roku channel.
+- [RootTagContext](RootTagContext.md) exposes a numeric context for integrations.
