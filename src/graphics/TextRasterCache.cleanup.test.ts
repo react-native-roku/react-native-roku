@@ -205,16 +205,46 @@ function addSharedMask(scene: DirectScene, size = 40) {
   return new WeakRef(mask);
 }
 
-it("collects active and queued mask views without waiting for another owner", async () => {
-  const { cache, scene, write, dispose } = maskScene();
+function blockedMaskScene() {
+  const fixture = maskScene();
   let finish!: () => void;
   const busy = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  write.mockImplementationOnce(async () => {
+  fixture.write.mockImplementationOnce(async () => {
     await busy;
-    return "fixture:/active.png";
+    return "fixture:/shared.png";
   });
+  return { ...fixture, finish };
+}
+
+it("collects a mask removed before the first visible write starts", async () => {
+  const { cache, scene, write, finish, dispose } = blockedMaskScene();
+  try {
+    const first = addSharedMask(scene);
+    const removed = addSharedMask(scene, 32);
+    expect(cache.diagnostics()).toMatchObject({ entries: 2, pending: 2, leased: 2 });
+    scene.remove(scene.root, scene.root.children[1]);
+    scene.flush();
+    expect(write).not.toHaveBeenCalled();
+    await expectCollected(removed);
+    expect(write).toHaveBeenCalledOnce();
+    expect(cache.diagnostics()).toMatchObject({ entries: 1, pending: 1, leased: 1 });
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(first.deref()?.applied.maskUri).toBe("fixture:/shared.png");
+    expect(write).toHaveBeenCalledOnce();
+    scene.remove(scene.root, scene.root.children[0]);
+    scene.flush();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    finish();
+    dispose();
+  }
+});
+
+it("collects active and queued mask views without waiting for another owner", async () => {
+  const { cache, scene, write, finish, dispose } = blockedMaskScene();
   try {
     const active = addSharedMask(scene);
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -239,15 +269,7 @@ it("collects active and queued mask views without waiting for another owner", as
 });
 
 it("collects the original mask before its active write finishes for a replacement", async () => {
-  const { cache, scene, write, dispose } = maskScene();
-  let finish!: () => void;
-  const busy = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  write.mockImplementationOnce(async () => {
-    await busy;
-    return "fixture:/shared.png";
-  });
+  const { cache, scene, write, finish, dispose } = blockedMaskScene();
   try {
     const first = addSharedMask(scene);
     await new Promise<void>((resolve) => setImmediate(resolve));

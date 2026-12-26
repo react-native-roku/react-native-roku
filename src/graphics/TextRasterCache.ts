@@ -298,7 +298,7 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
-      RNR_DIRECT: if (entry.owners) this.queue!.recheck(entry);
+      RNR_DIRECT: if (entry.owners) this.queue!.joined(entry);
     }
     let pending = entry.pending;
     let slot: { recheck?: () => void } | undefined;
@@ -482,23 +482,28 @@ class VisibleRasterQueue {
     queueMicrotask(this.drain);
   };
 
-  recheck(entry: Entry) {
+  joined(entry: Entry) {
     if (!this.active) return this.resume();
-    // A card can disappear without another card requesting its image.
-    // While a write stalls, check just the affected draw once per turn.
-    if (this.checking || entry.rechecking) return;
+    if (!this.checking) this.recheck(entry);
+  }
+
+  recheck(entry: Entry) {
+    // A scheduled drain can stop at any earlier visible image. Keep the
+    // removed slot's own check even if no write has started yet.
+    if (this.closed || entry.rechecking) return;
     entry.rechecking = true;
     queueMicrotask(() => {
       entry.rechecking = false;
-      if (!this.active || this.closed || !entry.owners) return;
-      if (entry === this.active.entry) {
+      if (this.closed || !entry.owners) return;
+      if (entry === this.active?.entry) {
         // A write already issued still owns its reservation, even when
         // every caller leaves. A new caller can join until it completes.
         this.inspectOwners(entry);
         return;
       }
       const index = this.jobs.findIndex((job) => job.entry === entry);
-      if (index >= 0) this.inspect(index);
+      if (index >= 0 && this.inspect(index) === "removed" && !this.jobs.length)
+        this.resetCoveredDelay();
     });
   }
 
