@@ -4,7 +4,7 @@ import { warnOnce } from "../host/degrade";
 import { affineBounds, identityAffine, sceneWorld, type Affine } from "../layout/affine";
 import type { LayoutRect } from "../layout/flexLayout";
 import type { SceneFields, SceneNodeRef } from "../scene/sceneGraph.types";
-import { paintsNothing } from "./surfaces";
+import { paintsNothing, surfaceRadii } from "./surfaces";
 
 declare const __DEV__: boolean;
 
@@ -29,6 +29,25 @@ function roundedEffect(node: Element | PaintedNode): SceneFields | undefined {
   }
   const effect = node.fields.effect as PaintedNode | undefined;
   return effect?.type === "effect" ? effect.fields : undefined;
+}
+
+function compactHasRadius(node: Element): boolean {
+  const layout = node.props.layout;
+  const leaf = layout?.compactPaint?.kind === "surface";
+  const style = leaf ? layout?.style : layout?.radiusStyle;
+  const owner = leaf ? node.rect : node.layoutOwner?.rect;
+  if (!owner || !style) return false;
+  // Compact paint subtracts the border from the fitted corner radii.
+  const border = layout?.border ?? 0;
+  return surfaceRadii(style, owner.width, owner.height).some((radius) => radius > border);
+}
+
+function hasRadius(value: unknown) {
+  return Array.isArray(value) ? value.some((r) => r > 0) : typeof value === "number" && value > 0;
+}
+
+function paintsGradient(colors: unknown) {
+  return Array.isArray(colors) && colors.some((c) => typeof c === "string" && !c.endsWith("00"));
 }
 
 /** Count visible draws, not distinct Effects. Many Rectangles can share one Effect. */
@@ -70,14 +89,19 @@ export function countRoundedRectangles(
       const inset = density ? Math.round(border * density) / density : border;
       const width = node.rect.width - 2 * inset;
       const height = node.rect.height - 2 * inset;
-      if (width > 0 && height > 0 && !paintsNothing(paint.fill, border, paint.color)) {
+      if (
+        width > 0 &&
+        height > 0 &&
+        !paintsNothing(paint.fill, border, paint.color) &&
+        compactHasRadius(node)
+      ) {
         const surface = sceneWorld(world, { translation: [inset, inset] });
         if (intersection(clip, affineBounds(surface, width, height))) count++;
       }
     } else if (node.type === "rectangle") {
       const compact = paint && paint.kind !== "corners" ? paint : undefined;
       const effect = compact ? undefined : roundedEffect(node);
-      if (compact || effect?.borderRadius != null) {
+      if (direct && compact ? compactHasRadius(node) : hasRadius(effect?.borderRadius)) {
         const width = Number(fields.width);
         const height = Number(fields.height);
         const border = Number(layout?.border ?? effect?.borderWidth ?? 0);
@@ -85,7 +109,8 @@ export function countRoundedRectangles(
         if (
           width > 0 &&
           height > 0 &&
-          !paintsNothing(String(fields.color ?? "0xFFFFFFFF"), border, color) &&
+          (paintsGradient(effect?.gradientColors) ||
+            !paintsNothing(String(fields.color ?? "0xFFFFFFFF"), border, color)) &&
           intersection(clip, affineBounds(world, width, height))
         )
           count++;

@@ -53,6 +53,36 @@ it("counts only painted rounded rectangles inside visible transformed clips", ()
   });
 });
 
+it("counts rounded gradients with visible stops over a transparent base", () => {
+  vi.useFakeTimers();
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { text, viewport });
+  const root = createDirectReconciler(scene);
+  const clear = "0x00000000";
+  const gradient = (borderRadius: number, end: string) =>
+    h(
+      "rectangle",
+      { fields: { color: clear }, layout: { style: { width: 12, height: 12 } } },
+      h("effect", {
+        fields: { gradientStyle: "linear", gradientColors: [clear, end] },
+        layout: { resource: true, radiusStyle: { borderRadius } },
+      }),
+    );
+  try {
+    for (const [radius, end, count] of [
+      [4, "0xFFFFFFFF", 1],
+      [0, "0xFFFFFFFF", 0],
+      [4, clear, 0],
+    ] as const) {
+      root.render(gradient(radius, end));
+      expect(countRoundedRectangles(port.root, viewport).count).toBe(count);
+      expect(countRoundedRectangles(scene.root, viewport).count).toBe(count);
+    }
+  } finally {
+    root.unmount();
+  }
+});
+
 it("agrees with the physical scene for a single rectangle and a border decoration", () => {
   vi.useFakeTimers();
   const port = new RecordingSceneGraph();
@@ -89,6 +119,17 @@ it("agrees with the physical scene for a single rectangle and a border decoratio
     const recorded = countRoundedRectangles(port.root, viewport);
     expect(recorded.count).toBe(2);
     expect(countRoundedRectangles(scene.root, viewport)).toEqual(recorded);
+    root.render(
+      h("group", {
+        layout: {
+          style: { ...style, borderRadius: 2 },
+          border: 2,
+          compactPaint: { kind: "surface", fill: color, color },
+        },
+      }),
+    );
+    expect(countRoundedRectangles(port.root, viewport).count).toBe(0);
+    expect(countRoundedRectangles(scene.root, viewport).count).toBe(0);
   } finally {
     root.unmount();
   }

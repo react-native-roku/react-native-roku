@@ -292,8 +292,10 @@ rounded rectangles. It samples after commits settle, at most once a second,
 and names up to three groups with the most rounded descendants. Check those
 groups for overlapping backgrounds and borders. Use fewer rounded boxes on
 screen. On the tested devices, earlier draws could turn black near 248 in one
-frame. This count estimates visibility from committed bounds and clips. It
-cannot predict a particular device's limit or account for occlusion by siblings.
+frame. The count includes rounded gradients drawn over a transparent base
+and skips effects whose fitted corner radii are all zero. It estimates
+visibility from committed bounds and clips. It cannot predict a particular
+device's limit or account for occlusion by siblings.
 
 A development build (`__DEV__` true, see the build profiles in
 [getting started](getting-started.md)) explains why a move was not drawn early.
