@@ -750,10 +750,19 @@ the error screen. Custom hosts using `mountApplication` can also set
 
 ## Launch beacon
 
-Roku measures an app's launch time up to its `AppLaunchComplete` beacon. The
-host signals it once your first React commit is on screen. If your first
-screen is a placeholder (a splash or a loading view while data arrives), hold
-it with `expo-splash-screen` and the companion installed together.
+The SDK host normally signals `AppLaunchComplete` once, after the first
+native commit. Decide whether that first screen is ready for the viewer.
+
+- **Home is ready.** Let the host signal automatically.
+- **A placeholder is loading.** Hold the beacon before the first commit.
+  Release it when the first usable screen is ready, including a recovery
+  screen if loading fails.
+- **The viewer must choose a profile or sign in.** Mark the interactive
+  step with [launchDialogRef](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/launchDialogRef.md).
+  This lets the host report time spent in the dialog separately.
+
+For an Expo app using a compatible `expo-splash-screen` adapter, request
+the hold in the entry and release it from the ready screen.
 
 ```tsx
 import * as SplashScreen from "expo-splash-screen";
@@ -763,16 +772,21 @@ SplashScreen.preventAutoHideAsync();
 SplashScreen.hideAsync();
 ```
 
-`expo-splash-screen` and Expo Router's `SplashScreen` hold the beacon from
-`preventAutoHideAsync` until `hideAsync` or `hide`; nothing is drawn over the
-app. If the beacon is still held 15 s after the first screen, the console says
-so. A custom host can instead set `"launchCompleteBeacon": false` in
+The renderer's hold controls timing only. Render your own loading UI.
+Library authors can call `holdLaunchComplete()` and `releaseLaunchComplete()`
+from `react-native-roku/primitives`. The hold is a single flag shared
+across the app. One release clears it even if two libraries requested it.
+Use one owner. A hold after the signal returns `false`. If a hold remains
+15 seconds after the first commit, the console warns and the host keeps
+waiting. Check both the loading success and failure paths.
+
+A custom host can instead set `"launchCompleteBeacon": false` in
 `roku.config.json` and signal it itself
 (`getSignalBeacon().signal("AppLaunchComplete")` from
 `@roku-sdk/runtime/signal-beacon`).
 
-If viewers must choose a profile, sign in or accept an agreement before Home,
-set `launchDialogRef()` as the dialog view's ref:
+For a profile picker, attach the ref to a view that unmounts when the
+viewer makes a choice.
 
 ```tsx
 import { View } from "react-native";
@@ -955,10 +969,10 @@ Three things change on a TV:
   a name that is missing fails at runtime. For build warnings about literal
   font names, include `"@react-native-roku/adapters"` in `buildPlugins`.
   List it only once if you also use Expo Router.
-- **The splash screen holds the launch beacon.** `SplashScreen.preventAutoHideAsync()`
-  keeps Roku from recording the launch as complete until
-  `SplashScreen.hideAsync()`; Roku draws its own splash, not yours (see
-  [Launch beacon](#launch-beacon)).
+- **The splash adapter can hold the launch beacon.** If you call
+  `SplashScreen.preventAutoHideAsync()`, release the hold with
+  `SplashScreen.hideAsync()` when the screen is ready. Draw your
+  own loading view (see [Launch beacon](#launch-beacon)).
 - **There is no web browser.** `WebBrowser.openBrowserAsync` and
   `openAuthSessionAsync` reject; show an address or QR code for a phone, and
   sign in with a device code flow.

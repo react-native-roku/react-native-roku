@@ -114,3 +114,7 @@ props and [examples](../examples.md) for complete screens.
 
 - [StyleSheet](StyleSheet.md) keeps a saved marker separate from the focus highlight.
 - [LayoutAnimation](LayoutAnimation.md) keeps a program summary usable without a transition.
+
+## Startup
+
+- [launchDialogRef](launchDialogRef.md) marks the time spent choosing a profile before Home.
