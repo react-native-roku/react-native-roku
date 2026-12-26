@@ -35,13 +35,17 @@ corners. Use finite, nonnegative border widths.
 ## Troubleshooting
 
 If a focus ring is cut off, move it to a wrapper outside the clipped
-artwork. Check where `C03_ROUNDED_SURFACE` appeared.
+artwork. For `C03_ROUNDED_SURFACE`, read the message in a development
+build. Check the values even on a device that supports rounded corners.
 
-- **Render error.** Check `borderRadius` and all four individual corner
-  values. The [surface code](../../src/graphics/surfaces.ts) requires
-  finite, nonnegative numbers. Use `8` instead of `"8px"`.
-- **Development warning with square corners.** The host lacks the
-  OpenGL effect. Keep the layout readable with square corners.
+- **Invalid radius.** Check `borderRadius` and each corner override.
+  Use finite, nonnegative numbers in layout units. To draw a circle
+  in a 64-by-64 view, use `borderRadius: 32`. Avoid `"50%"` and `"32px"`.
+  Correct invalid values even if a build draws square corners and
+  continues. The [surface code](../../src/graphics/surfaces.ts) scales
+  radii down when adjacent corners would overlap.
+- **Missing OpenGL effect.** A valid radius can still produce square
+  corners. Keep the layout readable without rounding.
 
 `C03_ROUNDED_CLIP` can appear separately when the renderer lacks
 corner masks. Check whether a poster still covers the corners of its

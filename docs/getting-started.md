@@ -731,7 +731,9 @@ local network as your computer. [Roku developer-mode setup](https://developer.ro
 After an uncaught render or native commit error, the default host shows
 **Render error** with the message in development. In production it shows
 **Something went wrong** and adds a code if it finds one in the message.
-For example, a negative `borderWidth` can produce `Error C03_BORDER`.
+For example, passing a nonzero numeric style ID to `StyleSheet.flatten`
+during render throws `C05_STYLE`. If uncaught, this appears in production
+as `Error C05_STYLE`. Pass a style object or array instead.
 Press Select on **Reload** to render the app again or Back to close it.
 Reload uses the same app content. A bad style will fail again until you
 fix it and rebuild.
