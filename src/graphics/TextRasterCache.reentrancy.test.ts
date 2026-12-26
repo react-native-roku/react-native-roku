@@ -59,6 +59,27 @@ it("does not enqueue a draw when reading its kind closes the queue", async () =>
   expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
 });
 
+it("shares one reservation across pixel callers with and without a mask hint", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const next = { ...pixels, key: "next" };
+  try {
+    const covered = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    const [clip, graphic] = await Promise.all([covered, cache.acquirePixels(pixels)]);
+    expect(clip.image).toBe(graphic.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    clip.release();
+    await expect(cache.acquirePixels(next)).rejects.toThrow("C04_RASTER_BUDGET");
+    expect(transport.delete).not.toHaveBeenCalled();
+    graphic.release();
+    const replacement = await cache.acquirePixels(next);
+    expect(transport.delete).toHaveBeenCalledExactlyOnceWith(clip.image.uri);
+    replacement.release();
+    expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it.each(["visible", "obsolete"] as const)(
   "stops scanning when a priority check disposes the cache and returns %s",
   async (priority) => {
