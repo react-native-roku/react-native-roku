@@ -1474,6 +1474,8 @@ and activation journey as the default frontend. `pnpm check` and exact-archive
 candidate qualification include the Metro build/reload lanes and a separate
 `pnpm test:fast-refresh` installed-consumer browser journey locally.
 
+### Custom SDK builds
+
 For custom hosts, `createRokuHost` from `/sdk-host` owns SDK mechanics;
 `mountRegisteredApplication` from `/application` mounts a registered React app.
 React-side port types come from `/host` without SDK/Solid JSX types.
@@ -1498,31 +1500,55 @@ first call paid for the whole program's top-level bindings (about 5 ms per
 module in a large app). A `roku-config.ts` that builds its own configuration
 should set `pipeline: rokuSdkPipeline(preBuild)`. The build then refuses an
 entry that exports values or uses `import.meta` or top-level `await`.
-Load modules on first use. With Metro's inline requires a module runs when its
-import is first used, not before the first render; Hermes on a Roku runs the
-channel from source, so a large app started about 5 s sooner with them. The
-`bundler: "metro"` build turns them on when the app's Metro configuration leaves
-`transform.inlineRequires` unset, and warns when it sets `false` (as Expo's
-default does). A pipeline that runs Metro itself should set
-`transform.inlineRequires: true` in `getTransformOptions` for the Roku build.
 
-For the esbuild frontend, opt in with `"inlineRequires": true` in
-`roku.config.json`. The default is `false`. Bound imports and eligible assigned
-requires load the dependency when the build reads the imported value. Bare
-imports such as `import "./startup"` and static re-exports still evaluate eagerly.
-Top-level effects in bound dependencies can run later. Metro continues to use
-its own transform settings.
+After a successful SDK build and before making the channel ZIP, run
+[`lowerBlockScoping`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/blockScoping.mjs)
+on the SDK project's output. This step preserves loop bindings and
+variables in sibling blocks on Roku. It rewrites the directory's
+`.js` files in place and updates accompanying source maps. Pass the
+directory where you ran `rk build` as `sdkRoot`.
 
-After the SDK build, call `lowerBlockScoping` from `/build/project` on
-`dist/sdk/bundle/source/compiled` (as `react-native-roku build` does): Roku's
-JavaScript engine gives `let` and `const` function scope, so closures made in a
-loop share one variable and minified code that reuses names in sibling blocks
-breaks on the device unless they are lowered to `var` first.
+```js
+import { resolve } from "node:path";
+import { lowerBlockScoping } from "react-native-roku/build/project";
+
+export function prepareChannelScripts(sdkRoot) {
+  const directory = resolve(sdkRoot, "dist/sdk/bundle/source/compiled");
+  const files = lowerBlockScoping(directory);
+  if (!files.length) throw new Error("No compiled JavaScript in " + directory);
+  return files;
+}
+```
+
+An empty list can mean the path was wrong. The ordinary
+`react-native-roku build` command already runs this step in both profiles.
+Its SDK project root is `.roku/` for production or `.roku/development/`
+for development.
 
 Applications own routes, providers, queries, assets and product focus topology.
 The host owns native lifecycle, key transport, fonts/raster setup, native service
 adapters, retirement and exit requests. A stable `storageNamespace` keeps native
 application storage separate. Never edit installed dependency sources.
+
+### Load modules on first use
+
+Deferring a dependency can shorten startup if the app first uses it
+on a later screen. Check the first visit to that screen as well as launch.
+
+- Metro defaults to inline requires when the app leaves
+  `transform.inlineRequires` unset in `getTransformOptions`. The Roku
+  project build warns on an explicit `false`. A supplied block list
+  also survives the [Metro wrapper](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/metroFrontend.mjs).
+- For esbuild, opt in with `"inlineRequires": true` in `roku.config.json`.
+  The default is `false`. Eligible bound imports and assigned requires
+  defer evaluation until the app reads the value. Imports from `react`
+  and `react-native` are excluded. The option leaves Metro settings alone.
+
+If an app relies on a module registering something at startup, make
+that dependency explicit. With the esbuild option, a bare import such
+as `import "./startup"` still runs eagerly. Reading a named import only
+inside the detail screen can delay registration until a viewer opens it.
+See the [import order tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/inlineRequires.test.mjs).
 
 ### Custom application lifetime
 
