@@ -38,3 +38,11 @@ props and [examples](../examples.md) for complete screens.
 - [SectionList](SectionList.md) groups items under scrolling headers.
 - [VirtualizedSectionList](VirtualizedSectionList.md) uses the same section model as SectionList.
 - [RefreshControl](RefreshControl.md) needs a separate remote action for refresh.
+
+## Layout, text and artwork
+
+- [View](View.md) lays out and clips the pieces of a card.
+- [SafeAreaView](SafeAreaView.md) uses the padding you supply.
+- [Text](Text.md) fits titles and labels into a measured width.
+- [Image](Image.md) loads artwork and reports bitmap readiness.
+- [ImageBackground](ImageBackground.md) layers content over a poster.
