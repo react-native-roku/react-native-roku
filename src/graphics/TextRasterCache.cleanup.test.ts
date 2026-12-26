@@ -333,35 +333,53 @@ function nestedMaskPair() {
   };
 }
 
-it.each([false, true])(
-  "publishes a ready child when its outer mask is disabled before replying (hidden %s)",
-  async (hidden) => {
+it.each([
+  { pending: 80, timing: "visible" },
+  { pending: 80, timing: "reveal" },
+  { pending: 80, timing: "idle layout" },
+  { pending: 40, timing: "idle layout" },
+])(
+  "publishes the ready mask when the pending $pending px clip is disabled during $timing",
+  async ({ pending, timing }) => {
     const f = nestedMaskPair();
+    const ready = pending === 80 ? 40 : 80;
+    const idle = timing === "idle layout";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       f.render(false);
-      f.reply.get(40)!();
+      f.reply.get(ready)!();
       await Promise.resolve();
       expect(f.activations).toEqual([]);
-      f.disable(80);
-      f.render(hidden);
-      if (hidden) {
+      if (idle) f.render(true);
+      f.disable(pending);
+      if (timing !== "visible") {
+        f.render(true, idle);
+        if (idle) {
+          await vi.advanceTimersByTimeAsync(64);
+          expect(f.port.root.children[0].children).toHaveLength(2);
+          expect(vi.getTimerCount()).toBe(0);
+        }
         await Promise.resolve();
         expect(f.activations).toEqual([]);
-        f.render(false);
       }
+      f.render(false, idle);
       await Promise.resolve();
-      expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png"]);
-      f.reply.get(80)!();
+      expect(f.activations.map(({ uri }) => uri)).toEqual([`fixture:/${ready}.png`]);
+      f.reply.get(pending)!();
       await Promise.resolve();
       expect(f.requests).toBe(2);
       expect(f.failure).not.toHaveBeenCalled();
       expect(f.activations).toHaveLength(1);
-      expect(f.release).toHaveBeenCalledExactlyOnceWith(80);
+      expect(f.release).toHaveBeenCalledExactlyOnceWith(pending);
     } finally {
-      f.root.unmount();
+      try {
+        f.root.unmount();
+      } finally {
+        vi.useRealTimers();
+      }
     }
     expect(f.release).toHaveBeenCalledTimes(2);
-    expect(f.release).toHaveBeenCalledWith(40);
+    expect(f.release).toHaveBeenCalledWith(ready);
   },
 );
 

@@ -156,20 +156,21 @@ export function retireBitmap(node: Element) {
   const outer =
     node.bitmap.kind === "mask" && !node.maskActivated ? initialMaskOwner(node) : undefined;
   retire(node);
-  if (outer && outer !== node && pendingMask(outer)?.lease)
-    queueMicrotask(() => publishMaskFamily(outer));
-  if (outer === node && !node.props.layout?.composedMask) {
-    // A clip can be disabled before its first reply. Its children can
-    // still be mounted and waiting for a batch that will never arrive.
+  if (!outer) return;
+  // The remaining leases can be waiting for this clip's first reply.
+  // Idle layout can retire either side of the pair behind a cover.
+  if (outer === node) {
+    if (node.props.layout?.composedMask) return;
     const content = node.children[0];
-    if (content?.kind === "element" && content.relativeMasks?.size)
-      queueMicrotask(() => {
-        if (!node.attached || node.bitmap || node.props.layout?.composedMask) return;
-        const screen = node.scene.coveredScreens && node.scene.boundary(node);
-        if (screen) holdInitialMasks(node, screen);
-        else publishMaskFamily(node);
-      });
-  }
+    if (content?.kind !== "element" || !content.relativeMasks?.size) return;
+  } else if (!outer.bitmap?.lease || outer.bitmap.field) return;
+  queueMicrotask(() => {
+    if (!outer.attached || (outer === node && (node.bitmap || node.props.layout?.composedMask)))
+      return;
+    const screen = outer.scene.coveredScreens && outer.scene.boundary(outer);
+    if (!screen) publishMaskFamily(outer);
+    else if (!node.bitmap) holdInitialMasks(outer, screen);
+  });
 }
 
 export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
