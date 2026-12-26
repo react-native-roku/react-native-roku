@@ -582,6 +582,32 @@ it("reveals lower-priority insets when an edge value becomes unreadable", () => 
   }
 });
 
+it.each([
+  ["row", "columnGap", "x"],
+  ["column", "rowGap", "y"],
+] as const)("reveals the current gap under an invalid %s gutter", (flexDirection, key, axis) => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ flexDirection, gap: 3, [key]: 8 }));
+    insert(box, create({ width: 10, height: 10 }));
+    const second = insert(box, create({ width: 10, height: 10 }));
+    verify("valid override");
+    expect(second.node.rect?.[axis]).toBe(18);
+    for (const gap of [3, 7, undefined]) {
+      style(box, { flexDirection, gap, [key]: "12px" });
+      verify("gap changed under an invalid override");
+      expect(second.node.rect?.[axis]).toBe(10 + (gap ?? 0));
+    }
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { flexDirection, gap: 7, [key]: "2%" });
+    verify("unsupported percentage still means zero");
+    expect(second.node.rect?.[axis]).toBe(10);
+    expect(warnings.count("C03_GAP")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("resolves edge aliases, gap overrides and flex basis resets on the same Yoga nodes", () => {
   const { engine, create, insert, root, style, verify } = fixture();
   try {

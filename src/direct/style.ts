@@ -198,13 +198,20 @@ export function applyChangedStyle(
     if (!(mask & 1)) continue;
     const keys = compound[i],
       key = keys[0],
-      gap = i >= POSITION_EDGES.length,
-      value = gap ? (next[key] ?? next.gap ?? undefined) : positionLength(next, keys);
+      gap = i >= POSITION_EDGES.length;
+    let value = gap ? (next[key] ?? next.gap ?? undefined) : positionLength(next, keys);
+    // An unreadable override can stay the same while its fallback changes.
+    if (
+      gap &&
+      value != null &&
+      (typeof value !== "number" || value < 0 || !Number.isFinite(Math.fround(value)))
+    )
+      value = gapValue(next[key], key, next.gap);
     if (value === applied[key]) continue;
     if (gap)
       node.setGap(
         i === POSITION_EDGES.length ? Yoga.GUTTER_COLUMN : Yoga.GUTTER_ROW,
-        value == null ? 0 : gapValue(value, key),
+        typeof value === "number" ? value : 0,
       );
     else if (typeof value === "string") node.setPositionPercent(i, Number.parseFloat(value));
     else node.setPosition(i, typeof value === "number" ? value : NaN);

@@ -316,13 +316,14 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
   }
   // Yoga's gutters: a column gap separates items along a row, a row gap
   // separates lines, as in React Native.
-  const columnGap = style.columnGap ?? style.gap,
-    rowGap = style.rowGap ?? style.gap;
-  if (columnGap != null) node.setGap(Yoga.GUTTER_COLUMN, gapValue(columnGap, "columnGap"));
-  if (rowGap != null) node.setGap(Yoga.GUTTER_ROW, gapValue(rowGap, "rowGap"));
+  if (style.columnGap != null || style.gap != null)
+    node.setGap(Yoga.GUTTER_COLUMN, gapValue(style.columnGap, "columnGap", style.gap));
+  if (style.rowGap != null || style.gap != null)
+    node.setGap(Yoga.GUTTER_ROW, gapValue(style.rowGap, "rowGap", style.gap));
 }
 
-export function gapValue(value: unknown, name: string): number {
+export function gapValue(value: unknown, name: string, shorthand?: unknown): number {
+  if (value == null) return shorthand == null ? 0 : gapValue(shorthand, "gap");
   if (typeof value === "string" && value.endsWith("%") && points.test(value.slice(0, -1))) {
     degraded(
       "C03_GAP",
@@ -332,7 +333,7 @@ export function gapValue(value: unknown, name: string): number {
     return 0;
   }
   const gap = numeric(value, name);
-  if (Number.isNaN(gap)) return 0;
+  if (Number.isNaN(gap)) return shorthand == null ? 0 : gapValue(shorthand, "gap");
   if (gap < 0) {
     // Yoga treats a negative gap as none, as React Native does.
     degraded(
