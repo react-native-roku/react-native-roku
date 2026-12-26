@@ -130,6 +130,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(initial.liveLeases).toBeGreaterThan(initial.leased);
         expect(elements.removed).toBeGreaterThan(0);
 
+        const homeObservers = app.inputSnapshot().observers;
         const samples = [];
         let firstMismatch: string | undefined;
         for (let lap = 1; lap <= 40; lap++) {
@@ -137,10 +138,15 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           const move = async (key: string, expected: string, ms = 600) => {
             const from = focus();
             await press(key, ms);
-            const to = focus();
+            const { focusedID: to, focusedEnabled } = app.inputSnapshot();
+            const target = scene.router.physical;
             if (from === to) missed++;
             if (to !== expected)
               firstMismatch ??= `lap ${lap} ${key} ${from} to ${to}, expected ${expected}`;
+            else if (!focusedEnabled || !target || scene.nodes.get(target.id) !== target)
+              firstMismatch ??= `lap ${lap} ${key} has no live enabled target for ${expected}`;
+            else if (target.fields.id !== expected)
+              firstMismatch ??= `lap ${lap} ${key} router ${String(target.fields.id)}, JS ${to}`;
           };
           if (journey === "Home rows") {
             for (let row = 1; row < homeRows.length; row++) await move("down", card(row));
@@ -148,9 +154,13 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           } else {
             const before = elements.removed;
             await move("OK", "heavy:play", 1_000);
+            if (app.inputSnapshot().observers !== homeObservers + 1)
+              firstMismatch ??= `lap ${lap} expected one additional Detail Back handler`;
             const lastRow = `heavy:related:row:${relatedRows.length - 1}`;
             expect([...scene.nodes.values()].some((n) => n.fields.id === lastRow)).toBe(true);
             await move("back", card(0));
+            if (app.inputSnapshot().observers !== homeObservers)
+              firstMismatch ??= `lap ${lap} Home observer count changed after Back`;
             expect(elements.removed).toBeGreaterThan(before);
           }
 
@@ -164,6 +174,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           samples.push({
             lap,
             missed,
+            lostKeyEvents: scene.router.lostKeys,
             heapBytes: process.memoryUsage().heapUsed,
             focusedID,
             counts: {
@@ -182,9 +193,11 @@ for (const journey of ["Home rows", "Detail and Back"]) {
           checkpoints: JSON.stringify([samples[9], samples[39]]),
           heapBytes: samples.map((sample) => sample.heapBytes),
           missed: samples.map((sample) => sample.missed),
+          lostKeyEvents: scene.router.lostKeys,
         });
         expect(firstMismatch).toBeUndefined();
         expect(samples.reduce((sum, sample) => sum + sample.missed, 0)).toBe(0);
+        expect(scene.router.lostKeys).toBe(0);
         expect(samples[9].focusedID).toBe(card(0));
         expect(samples[39].focusedID).toBe(card(0));
         // Each shelf heading plus the hero title and synopsis use letter spacing.
