@@ -1,5 +1,5 @@
 import { createElement as h } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
@@ -50,8 +50,7 @@ function shelves(top: string[], replace?: string) {
   });
 }
 
-function fixture(cacheNativeNodes = false) {
-  const input = new NativeInput();
+function fixture(input: NativeInput, cacheNativeNodes: boolean) {
   const keys = new RokuKeySession();
   const scene = new RoutedSceneGraph(
     (event) => {
@@ -96,15 +95,21 @@ function fixture(cacheNativeNodes = false) {
     expect(lit).toEqual([id]);
     return id;
   }
-  return { root, input, node, press, settle, focused, physical: () => scene.router.physical };
+  return { root, node, press, settle, focused, physical: () => scene.router.physical };
 }
 
-it.each([false, true])(
-  "targets the replacement when one commit reuses a neighbor's nativeID (cache %s)",
-  async (cacheNativeNodes) => {
-    vi.useFakeTimers();
-    const f = fixture(cacheNativeNodes);
-    const neighbor = rest[0];
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function withSecondCardFocused(
+  cacheNativeNodes: boolean,
+  check: (f: ReturnType<typeof fixture>) => Promise<void>,
+) {
+  vi.useFakeTimers();
+  const input = new NativeInput();
+  try {
+    const f = fixture(input, cacheNativeNodes);
     try {
       f.root.render(shelves(cards));
       await f.settle();
@@ -112,6 +117,20 @@ it.each([false, true])(
       f.press("right");
       await f.settle();
       expect(f.focused()).toBe(selected);
+      await check(f);
+    } finally {
+      f.root.unmount();
+    }
+  } finally {
+    input.dispose();
+  }
+}
+
+it.each([false, true])(
+  "targets the replacement when one commit reuses a neighbor's nativeID (cache %s)",
+  (cacheNativeNodes) =>
+    withSecondCardFocused(cacheNativeNodes, async (f) => {
+      const neighbor = rest[0];
       expect(f.press("right")).toMatchObject({ moved: true, focus: neighbor });
       await f.settle();
       expect(f.focused()).toBe(neighbor);
@@ -131,25 +150,12 @@ it.each([false, true])(
       await f.settle();
       expect.soft(f.physical()?.id, "after focus reports").toBe(replacement.id);
       expect(f.focused()).toBe(neighbor);
-    } finally {
-      f.root.unmount();
-      f.input.dispose();
-      vi.useRealTimers();
-    }
-  },
+    }),
 );
 
-it("routes to a remounted neighbor after repeated refreshes move the selection", async () => {
-  vi.useFakeTimers();
-  const f = fixture(true);
-  const neighbor = rest[0];
-  try {
-    f.root.render(shelves(cards));
-    await f.settle();
-    expect(f.focused()).toBe(first);
-    f.press("right");
-    await f.settle();
-    expect(f.focused()).toBe(selected);
+it("routes to a remounted neighbor after repeated refreshes move the selection", () =>
+  withSecondCardFocused(true, async (f) => {
+    const neighbor = rest[0];
     const kept = f.node(selected);
 
     const moveRight = async () => {
@@ -177,26 +183,13 @@ it("routes to a remounted neighbor after repeated refreshes move the selection",
       expect(f.node(neighbor)).not.toBe(previous);
       await moveRight();
     }
-  } finally {
-    f.root.unmount();
-    f.input.dispose();
-    vi.useRealTimers();
-  }
-});
+  }));
 
 for (const timing of ["no key", "Right before the update", "Right after the update"]) {
   it.each(changes)(
     `keeps one card focused and accepts the next arrow when the selected card $change (${timing})`,
-    async ({ next }) => {
-      vi.useFakeTimers();
-      const f = fixture();
-      try {
-        f.root.render(shelves(cards));
-        await f.settle();
-        expect(f.focused()).toBe(first);
-        f.press("right");
-        await f.settle();
-        expect(f.focused()).toBe(selected);
+    ({ next }) =>
+      withSecondCardFocused(false, async (f) => {
         const original = f.node(selected);
         expect(f.node(cards.at(-1)!)).toBeUndefined();
 
@@ -223,11 +216,6 @@ for (const timing of ["no key", "Right before the update", "Right after the upda
         f.press(step === 1 ? "right" : "left");
         await f.settle();
         expect(f.focused()).toBe(neighbor);
-      } finally {
-        f.root.unmount();
-        f.input.dispose();
-        vi.useRealTimers();
-      }
-    },
+      }),
   );
 }
