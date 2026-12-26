@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import {
   FontResources,
@@ -16,6 +17,36 @@ const metrics = { lineHeight: 20, width: (text: string) => text.length * 8 };
 afterEach(() => vi.useRealTimers());
 
 describe("font resource ownership", () => {
+  describe("font size fallback", () => {
+    const warnings = developmentWarnings();
+    it.each([
+      { fontSize: 0, size: 1 },
+      { fontSize: -4, size: 1 },
+      { fontSize: NaN, size: 14 },
+      { fontSize: Infinity, size: 14 },
+      { fontSize: Number.MAX_VALUE, size: 14 },
+      { fontSize: " ", size: 14 },
+      { fontSize: "0", size: 1 },
+      { fontSize: "18", size: 18 },
+    ])("shares a prepared $size point resource for $fontSize", async ({ fontSize, size }) => {
+      const scene = new RecordingSceneGraph();
+      const fonts = new FontResources(
+        scene,
+        { ready: async () => {}, metrics: () => metrics },
+        options,
+      );
+      try {
+        await fonts.prepare({ fontSize });
+        const font = fonts.font({ fontSize });
+        expect(scene.nodes.get(font.id)?.fields.size).toBe(size);
+        expect(fonts.font({ fontSize: size })).toBe(font);
+        expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+      } finally {
+        fonts.dispose();
+      }
+    });
+  });
+
   it("keeps prepared and newly sized fonts on the captured physical asset map", async () => {
     const scene = new RecordingSceneGraph(),
       assets = { Inter: "pkg:/original.ttf" };
@@ -224,6 +255,14 @@ describe("font resource ownership", () => {
       expect(fonts.font(style)).not.toBe(fonts.font({ fontSize: 24 }));
       expect(fonts.fontAsset(style)).toBe("pkg:/fonts/Inter-tabular.ttf");
       expect(fonts.fontFamily(style)).toBe("Inter::tabular-nums");
+      for (const fontVariant of ["tabular-nums", "  tabular-nums   tabular-nums "]) {
+        const asText = { ...style, fontVariant };
+        expect(fonts.prepare(asText)).toBeUndefined();
+        expect(fonts.font(asText)).toBe(fonts.font(style));
+        expect(fonts.fontAsset(asText)).toBe(fonts.fontAsset(style));
+      }
+      expect(fonts.fontFamily({ fontVariant: "   " })).toBe("Inter");
+      expect(fonts.fontFamily({ fontVariant: "tabular-nums small-caps" })).toBe("Inter");
       // Rasterization carries the resolved family key after metrics preparation.
       expect(fonts.font({ fontFamily: fonts.fontFamily(style), fontSize: 24 })).toBe(
         fonts.font(style),
@@ -235,6 +274,49 @@ describe("font resource ownership", () => {
       fonts.dispose();
     }
     expect(scene.nodes.size).toBe(1);
+  });
+
+  describe("variant diagnostics", () => {
+    const warnings = developmentWarnings();
+    it("uses the default face without coercing malformed family, style or weight", async () => {
+      const fonts = new FontResources(
+        new RecordingSceneGraph(),
+        { ready: async () => {}, metrics: () => metrics },
+        options,
+      );
+      const bad = Object.create(null);
+      const style = Object.freeze({ fontFamily: bad, fontWeight: bad, fontStyle: bad });
+      try {
+        await fonts.prepare(style);
+        expect(fonts.fontFamily(style)).toBe("Inter");
+        expect(fonts.font(style)).toBe(fonts.font({}));
+        expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+        expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
+        expect(warnings.count("C04_FONT_STYLE")).toBe(1);
+      } finally {
+        fonts.dispose();
+      }
+    });
+
+    it("keeps unsupported variants on the plain face without serializing them", () => {
+      const fonts = new FontResources(
+        new RecordingSceneGraph(),
+        { ready: async () => undefined, metrics: () => metrics },
+        options,
+      );
+      const cyclic: unknown[] = [];
+      cyclic.push(cyclic);
+      try {
+        for (const fontVariant of [cyclic, ["small-caps"], { toJSON: () => "private" }])
+          expect(fonts.fontFamily({ fontVariant })).toBe("Inter");
+        expect(warnings.count("C04_FONT_VARIANT")).toBe(1);
+        expect(fonts.fontFamily({ fontVariant: "tabular-nums" })).toBe("Inter");
+        expect(warnings.count("C04_FONT_VARIANT_ASSET")).toBe(1);
+        expect(warnings.all().join(" ")).not.toContain("private");
+      } finally {
+        fonts.dispose();
+      }
+    });
   });
 
   it("draws the plain face for font variants it has no file for", () => {

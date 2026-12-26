@@ -2,7 +2,12 @@ declare const __RNR_PERF_TRACE__: boolean;
 import { degraded } from "../host/degrade";
 import { RokuHostError, type SceneGraphPort, type SceneNodeRef } from "../scene/sceneGraph.types";
 import type { LayoutStyle } from "./flexLayout";
-import type { PaintFont, TextMetricProvider } from "./textLayout";
+import {
+  usableFontFace,
+  usableFontSize,
+  type PaintFont,
+  type TextMetricProvider,
+} from "./textLayout";
 import type { PreparedTextMetrics } from "./preparedTextMetrics";
 import { ParagraphLayoutCache } from "./paragraphCache";
 import { fontVariantFamily } from "./fontVariants.mjs";
@@ -140,7 +145,7 @@ export class FontResources implements TextMetricProvider {
 
   protected preparePaintFont(style: LayoutStyle): PaintFont | Promise<PaintFont> {
     this.assertActive();
-    const face = this.loadedFaces.get(String(style.fontFamily ?? ""));
+    const face = typeof style.fontFamily === "string" && this.loadedFaces.get(style.fontFamily);
     if (face) style = { ...style, fontFamily: face };
     const read = (fonts: FontResources) => ({
       font: fonts.font(style),
@@ -358,16 +363,19 @@ export class FontResources implements TextMetricProvider {
   /** A fontVariant Roku has no face for (anything but tabular-nums) draws the plain face. */
   private variantFamily(baseFamily: string, variant: unknown): string {
     try {
-      return fontVariantFamily(baseFamily, variant);
+      // React Native's processFontVariant also accepts space-separated names.
+      const names = typeof variant === "string" ? variant.split(" ").filter(Boolean) : variant;
+      return fontVariantFamily(baseFamily, names);
     } catch {
       degraded(
         "C04_FONT_VARIANT",
-        `fontVariant ${JSON.stringify(variant)} is not supported on Roku, which has only a tabular-nums face; the plain face "${baseFamily}" is used.`,
+        `Only tabular-nums is supported. Using "${baseFamily}" for this fontVariant.`,
       );
       return baseFamily;
     }
   }
   private identity(style: LayoutStyle) {
+    style = usableFontFace(style);
     const requestedFamily = String(style.fontFamily ?? this.options.defaultFamily);
     const baseFamily = fontFaceFamily(
         this.loadedFaces.get(requestedFamily) ?? requestedFamily,
@@ -377,19 +385,17 @@ export class FontResources implements TextMetricProvider {
         this.options.defaultFamily,
       ),
       variant = this.variantFamily(baseFamily, style.fontVariant),
-      size = Number(style.fontSize ?? 14);
+      size = usableFontSize(style.fontSize);
     // A variant (tabular digits) whose file the build did not package draws
     // in the plain face; React Native also ignores a variant a font lacks.
     if (variant !== baseFamily && !this.options.assets[variant])
       degraded(
         "C04_FONT_VARIANT_ASSET",
-        `fontVariant ${JSON.stringify(style.fontVariant)} needs "${variant}", which roku.config.json does not package; the plain face "${baseFamily}" is used.`,
+        `The tabular face "${variant}" is missing. Using the plain face "${baseFamily}".`,
       );
     const family = this.options.assets[variant] ? variant : baseFamily;
     if (!this.options.assets[family])
       throw new RokuHostError("C04_FONT_ASSET", `No packaged font asset for ${family}`);
-    if (!(Number.isFinite(size) && size > 0))
-      throw new RokuHostError("C04_FONT_SIZE", "Font size must be positive and finite");
     return { key: `${family}\u0000${size}`, family, size };
   }
   private assertCurrent(entry: Entry, signal?: FontCancellation): void {

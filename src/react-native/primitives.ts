@@ -1,4 +1,5 @@
 import { warnOnce } from "./devWarning";
+import { warnIgnoredProps } from "./ignoredProps";
 import {
   createContext,
   createElement,
@@ -38,7 +39,12 @@ import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { sceneAffine } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
-import { usableEllipsizeMode } from "../layout/textLayout";
+import {
+  usableEllipsizeMode,
+  usableFontFace,
+  usableNumberOfLines,
+  usableTextDimensions,
+} from "../layout/textLayout";
 import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
@@ -54,7 +60,10 @@ import {
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import {
+  borderWidth,
   hasRoundedCorners,
+  hasLogicalCorners,
+  normalizeBorders,
   paintsNothing,
   roundedBorder,
   type NativeGraphics,
@@ -190,6 +199,19 @@ export function useElement(props: NativeElementProps, ref: ForwardedRef<NativeVi
   return useNativeElement(useNativeHost(), props, ref, props.style);
 }
 
+function labelAlignment(style: LayoutStyle): LayoutStyle {
+  const align = style.textAlign;
+  if (align === "left" || align === "center" || align === "right") return style;
+  if (align === "start" || align === "end")
+    return { ...style, textAlign: resolveTextInputAlignment(align, style) };
+  if (align !== "auto")
+    degraded(
+      "C04_TEXT_ALIGN",
+      "Roku cannot draw this textAlign. Using left alignment. Choose left, center or right.",
+    );
+  return { ...style, textAlign: "left" };
+}
+
 function createNativeIdentity(host: NativeHostContextValue, id: string) {
   const handle = createNativeViewHandle(id, host);
   return {
@@ -214,6 +236,31 @@ function useNativeIdentity(
   return identity;
 }
 
+function shadowLength(value: unknown, signed: boolean) {
+  const length = typeof value === "string" ? Number(value) : value;
+  if (length == null) return length;
+  if (typeof length === "number" && Number.isFinite(length) && (signed || length >= 0))
+    return length;
+  degraded(
+    "C04_TEXT_SHADOW",
+    "Using zero for invalid text shadow dimensions. Use finite offsets and a nonnegative radius.",
+    "text-shadow-dimensions",
+  );
+  return 0;
+}
+
+function textShadowStyle(style: LayoutStyle): LayoutStyle {
+  const radius = shadowLength(style.textShadowRadius, false);
+  const offset = style.textShadowOffset as { width?: unknown; height?: unknown } | undefined;
+  const width = shadowLength(offset?.width, true);
+  const height = shadowLength(offset?.height, true);
+  let result = style;
+  if (radius !== style.textShadowRadius) result = { ...style, textShadowRadius: radius };
+  if (width !== offset?.width || height !== offset?.height)
+    result = { ...result, textShadowOffset: { width, height } };
+  return result;
+}
+
 function primitiveStyle(
   props: Pick<NativeElementProps, "className">,
   nativeStyle: NativeStyle,
@@ -221,9 +268,33 @@ function primitiveStyle(
   if (props.className)
     degraded(
       "C05_NATIVEWIND",
-      `className "${props.className}" reached a primitive without style interop and is ignored. Check your styling plugin or use the style prop. See docs/library-support.md.`,
+      "Ignoring className without style interop. Check your styling plugin or use the style prop. See docs/library-support.md.",
     );
-  const style = flattenStyle(nativeStyle);
+  const flattened = flattenStyle(nativeStyle);
+  let style =
+    flattened &&
+    (hasBorder(flattened) || flattened.borderRadius != null || hasLogicalCorners(flattened))
+      ? normalizeBorders(flattened)
+      : flattened;
+  if (style) style = usableFontFace(style);
+  if (style && (style.fontSize != null || style.lineHeight != null || style.letterSpacing != null))
+    style = usableTextDimensions(style);
+  if (style?.textAlign != null) style = labelAlignment(style);
+  if (style && (style.textShadowRadius != null || style.textShadowOffset != null))
+    style = textShadowStyle(style);
+  if (style?.borderStyle != null && style.borderStyle !== "solid") {
+    for (const [, widthField, colorField] of borderEdges) {
+      const width = style[widthField] ?? style.borderWidth;
+      if (typeof width !== "number" || width <= 0) continue;
+      if (rokuColor(style[colorField] ?? style.borderColor ?? "black").endsWith("00")) continue;
+      degraded(
+        "C03_BORDER",
+        "Roku only draws solid borders. Use an image for a dashed or dotted border.",
+        "C03_BORDER:style",
+      );
+      break;
+    }
+  }
   RNR_DIRECT: if (
     style &&
     (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)
@@ -336,6 +407,8 @@ declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 
 const hasBorder = (style: LayoutStyle) =>
   style.borderWidth != null ||
+  style.borderStartWidth != null ||
+  style.borderEndWidth != null ||
   style.borderTopWidth != null ||
   style.borderBottomWidth != null ||
   style.borderLeftWidth != null ||
@@ -355,7 +428,9 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
       "Rounded corners need the OS 16 OpenGL Effect capability, which this device lacks; the surface is drawn with square corners.",
     );
   if (rounded && graphics?.effects) {
-    const { width: border, asymmetric } = roundedBorder(style);
+    const { width, asymmetric } = roundedBorder(style);
+    // A transparent side of the bitmap cannot erase a uniform stroke below it.
+    const border = asymmetric ? 0 : width;
     RNR_DIRECT: if (
       typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
       __RNR_EXPERIMENT_DIRECT_COMMIT__
@@ -409,18 +484,11 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
   // Adjacent sides of different colours meet along the corner's diagonal (the
   // CSS triangle among them), which separate edge rectangles cannot draw.
   if (needsMiteredBorder(style)) {
-    for (const [, widthField] of borderEdges) {
-      const border = style[widthField] ?? style.borderWidth ?? 0;
-      if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
-        throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
-    }
     result.push(createElement(MiteredBorder, { key: "mitered-border", style }));
     return result;
   }
   for (const [edge, widthField, colorField] of borderEdges) {
-    const border = style[widthField] ?? style.borderWidth ?? 0;
-    if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
-      throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+    const border = borderWidth(style[widthField] ?? style.borderWidth ?? 0);
     if (border > 0) {
       result.push(
         createElement("rectangle", {
@@ -446,6 +514,7 @@ export const ScrollViewLayer = forwardRef<
 >((props, ref) => {
   const element = useElement(props, ref),
     host = useNativeHost();
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("View", props, element.style);
   const { input } = host;
   const { nativeTag } = element;
   const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
@@ -595,32 +664,37 @@ export const ScrollViewLayer = forwardRef<
   }
   // The scene owns a square background. As a React child it would shift the
   // authored children when it appears or leaves, and React would remount them.
-  const square = !hasRoundedCorners(style);
+  const rounded = hasRoundedCorners(style);
+  const square = !rounded || !host.graphics?.effects;
   const backgroundFields =
     square && style.backgroundColor != null
       ? plainBackgroundFields(style.backgroundColor)
       : undefined;
   if (backgroundFields) nativeProps.backgroundFields = backgroundFields;
   const paint =
-    omitTransparentPaint || (square && !hasBorder(style))
-      ? []
+    omitTransparentPaint || (!rounded && !hasBorder(style))
+      ? undefined
       : background(
           backgroundFields ? { ...style, backgroundColor: undefined } : style,
           host.graphics,
         );
   const children =
-    clips && hasRoundedCorners(style)
+    clips && rounded
       ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
-  if (!observePress) return createElement("group", nativeProps, ...paint, children);
+  // A border can change from four edges to a single bitmap or no paint.
+  // Give all its pieces one position so the content keeps its React identity.
+  const decoration = paint?.length === 1 ? paint[0] : paint;
+  if (!observePress)
+    return paint
+      ? createElement("group", nativeProps, decoration, children)
+      : createElement("group", nativeProps, children);
   // Preserve the existing React child list when the observer mounts or retires.
-  const content =
-    paint.length === 0 &&
-    children != null &&
-    typeof children === "object" &&
-    Symbol.iterator in children
+  const content = paint
+    ? [decoration, children]
+    : children != null && typeof children === "object" && Symbol.iterator in children
       ? [...children]
-      : [...paint, children];
+      : [children];
   return createElement(
     "group",
     {
@@ -652,6 +726,18 @@ interface LateClips {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 let lateClips: LateClips | undefined;
+
+function maskPixels(value: unknown): number {
+  if (value == null) return 0;
+  const pixels = typeof value === "string" ? Number(value) : value;
+  if (typeof pixels === "number" && Number.isSafeInteger(pixels) && pixels >= 0) return pixels;
+  warnOnce(
+    "mask-dimension",
+    "C03_ROUNDED_CLIP",
+    "Ignoring an invalid mask dimension. Waiting for the bitmap or the unclipped fallback.",
+  );
+  return 0;
+}
 
 export function SurfaceClip({
   style,
@@ -775,11 +861,11 @@ export function SurfaceClip({
   }, [host, composed, masks, complete, attempt, displayMask]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      if (load === "clear" || maskFailed) return;
       // A retired bitmap can finish decoding after its replacement was submitted.
       // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
-      const decoded = Number(value);
-      if (maskSize.current && decoded !== maskSize.current[axis]) return;
+      const decoded = maskPixels(value);
+      if (!decoded || (maskSize.current && decoded !== maskSize.current[axis])) return;
       composedDimensions.current[axis] = decoded;
       const dimensions = composedDimensions.current;
       if (dimensions.width > 0 && dimensions.height > 0) {
@@ -856,7 +942,7 @@ export function SurfaceClip({
             ready: complete,
             enabled: !maskFailed && load !== "clear",
             observe(corner, axis, value) {
-              if (complete || load === "clear" || !(Number(value) > 0)) return;
+              if (complete || load === "clear" || !maskPixels(value)) return;
               const seen = dimensions.current;
               let entry = seen.get(corner);
               if (!entry) seen.set(corner, (entry = { width: false, height: false }));
@@ -885,7 +971,7 @@ export function SurfaceClip({
   for (let corner = 3; corner >= 0; corner--) {
     const current = corner;
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      if (load === "clear" || complete || !maskPixels(value)) return;
       const entry = dimensions.current.get(current) ?? {
         width: false,
         height: false,
@@ -924,6 +1010,7 @@ export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) =
     (typeof props.children === "string" || typeof props.children === "number");
   const host = useNativeHost();
   const element = useNativeElement(host, props, ref, props.style, props.disabled, plain);
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Text", props, element.style);
   const wantsRaster =
     Number(element.style.letterSpacing ?? 0) !== 0 ||
     element.style.textShadowColor != null ||
@@ -1095,10 +1182,11 @@ function textNode(
   element: ReturnType<typeof useNativeElement>,
   { onRasterFailure, plainFallback, decode, posterKey, shadow }: TextPaintOptions = {},
 ) {
-  const mode = usableEllipsizeMode(props.ellipsizeMode);
-  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  const numberOfLines = usableNumberOfLines(props.numberOfLines ?? 0);
+  let mode = usableEllipsizeMode(props.ellipsizeMode);
   const raster = onRasterFailure !== undefined && !plainFallback;
   let inline = false;
+  let transform = element.style.textTransform;
   const children = props.children;
   const scalarText =
     typeof children === "string"
@@ -1108,13 +1196,30 @@ function textNode(
         : undefined;
   if (children != null && scalarText === undefined) {
     Children.forEach(children, (child) => {
-      if (isValidElement(child)) inline = true;
+      if (!isValidElement<NativeTextProps>(child)) return;
+      inline = true;
+      if (numberOfLines === 1 && child.type === Text && (transform == null || transform === "none"))
+        transform = flattenStyle(child.props.style)?.textTransform;
     });
   }
   const directText = raster ? undefined : scalarText;
+  // Both native mixed labels and paragraph lines use a trailing ellipsis.
+  // An ignored mode change should not remount the nested Text components.
+  if (inline && !raster && !plainFallback && mode !== "tail") {
+    if (numberOfLines > 0)
+      degraded(
+        "C04_TEXT_ELLIPSIS",
+        "Styled runs use tail truncation. Use a single plain Text line for head, middle or clip.",
+        "mixed-ellipsis",
+      );
+    mode = "tail";
+  }
+  const ellipsizeMode = mode === "tail" ? undefined : mode;
+  // The single native label measures and paints raw runs. For case changes
+  // the paragraph path applies each run's transform before fitting one line.
   const type =
     inline && !raster && !plainFallback
-      ? props.numberOfLines === 1
+      ? numberOfLines === 1 && (transform == null || transform === "none")
         ? "multiStyleLabel"
         : "inlineText"
       : raster
@@ -1135,7 +1240,7 @@ function textNode(
           },
         }
       : {}),
-    numberOfLines: props.numberOfLines ?? 0,
+    numberOfLines,
     scalarText: directText,
     ...(ellipsizeMode ? { ellipsizeMode } : {}),
   });
@@ -1411,7 +1516,14 @@ function registerPressTarget(
       return latest.props.onLongPress ? () => notify(latest.props.onLongPress) : undefined;
     },
     get longPressDelay() {
-      return latest.props.delayLongPress;
+      const delay = latest.props.delayLongPress;
+      if (delay == null || (Number.isFinite(delay) && delay >= 0)) return delay;
+      if (!latest.props.onLongPress) return undefined;
+      degraded(
+        "C07_INPUT_DELAY",
+        "A negative delayLongPress uses 10 ms. Other invalid delays use the 500 ms default.",
+      );
+      return Number.isFinite(delay) ? 10 : undefined;
     },
   });
 }
@@ -1659,7 +1771,7 @@ function pressableElement(
   const layout = presentation ? { ...base, focusPresentation: presentation } : base;
   const rounded = hasRoundedCorners(paint);
   const backgroundFields =
-    !rounded && paint.backgroundColor != null
+    (!rounded || !host.graphics?.effects) && paint.backgroundColor != null
       ? plainBackgroundFields(paint.backgroundColor)
       : undefined;
   const decorations =
@@ -1678,15 +1790,14 @@ function pressableElement(
     instance,
     !props.disabled && props.focusable !== false,
   );
-  if (!decorations?.length)
+  if (!decorations)
     return sceneElement("group", { fields, layout, events, backgroundFields, children: child });
-  decorations.push(child);
   return sceneElementWithChildren("group", {
     fields,
     layout,
     events,
     backgroundFields,
-    children: decorations,
+    children: [decorations.length === 1 ? decorations[0] : decorations, child],
   });
 }
 
@@ -1713,7 +1824,14 @@ export function Pressable(props: PressableProps) {
     // The instance follows the host and ID; later props reach it through `latest`.
     [host, props.nativeID],
   );
-  const state = presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  const observed =
+    presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  // React Native's test override affects render props only. Keep the physical
+  // gesture independent so removing the override reveals the current state.
+  const state =
+    "testOnly_pressed" in props && props.testOnly_pressed === true && !observed.pressed
+      ? { ...observed, pressed: true }
+      : observed;
   const style = typeof props.style === "function" ? props.style(state) : props.style;
   const { latest, handle } = instance;
   // Only an effect publishes props, so an unfinished render cannot expose its
@@ -1734,6 +1852,7 @@ export function Pressable(props: PressableProps) {
   useLayoutEffect(instance.bind, [instance]);
   useImperativeHandle(props.ref ?? null, instance.read, [instance]);
   const paint = primitiveStyle(props, style);
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Pressable", props, paint);
   const nativeTag = findNodeHandle(handle);
   const focusable = !props.disabled && props.focusable !== false;
   const nativeProps = pressableNativeProps(instance, focusable);

@@ -1,11 +1,14 @@
 import { createElement, createRef } from "react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextEntryPort } from "../services/DeviceServices";
 
 type Selection = { start: number; end: number };
+const warnings = developmentWarnings();
+
 function fixture({
   replay,
   failRemoval = false,
@@ -17,6 +20,7 @@ function fixture({
     selectionListeners: Set<(selection: Selection) => void>;
     lateSelection?: (selection: Selection) => void;
     closes: number;
+    finish(text: string | null): void;
     emit(selection: Selection): void;
   }[] = [];
   const port: TextEntryPort = {
@@ -29,6 +33,7 @@ function fixture({
         textListeners: new Set(),
         selectionListeners: new Set(),
         closes: 0,
+        finish,
         emit(selection) {
           for (const listener of [...editor.selectionListeners])
             if (editor.selectionListeners.has(listener)) listener(selection);
@@ -71,6 +76,40 @@ function fixture({
   });
   return { scene, ref, root, editors };
 }
+
+it.each([true, false])("warns for ignored caret requests during editing (dev %s)", async (dev) => {
+  vi.stubGlobal("__DEV__", dev);
+  const f = fixture();
+  const observed: Selection[] = [];
+  const render = async (selection?: Selection) => {
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        defaultValue: "ABCD",
+        ...{ selection, selectTextOnFocus: true },
+        onSelectionChange: (event) => observed.push(event.nativeEvent.selection),
+      }),
+    );
+    await f.root.whenCommitted();
+  };
+  try {
+    await render({ start: 1, end: 3 });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+    await render();
+    f.ref.current!.focus();
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 1 : 0);
+    await render({ start: 1, end: 3 });
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 2 : 0);
+    expect(observed).toEqual([]);
+    f.editors[0].emit({ start: 2, end: 2 });
+    expect(observed).toEqual([{ start: 2, end: 2 }]);
+    f.ref.current!.blur();
+    f.ref.current!.focus();
+    expect(warnings.count("C03_IGNORED_PROP")).toBe(dev ? 2 : 0);
+  } finally {
+    f.root.unmount();
+  }
+});
 
 it("delivers observed ranges to the current RN handler without inferring a position or emitting text changes", async () => {
   const f = fixture(),
@@ -174,6 +213,44 @@ it("fences stale callbacks after blur, replacement and unmount", async () => {
   expect(f.editors.map((editor) => editor.selectionListeners.size)).toEqual([0, 0]);
   expect(f.editors.map((editor) => editor.closes)).toEqual([1, 1]);
   expect(f.scene.listenerCount).toBe(0);
+});
+
+it("keeps accepted text and drains listeners despite a failing remover", async () => {
+  const f = fixture({ failRemoval: true });
+  const events: string[] = [];
+  const render = async (editable: boolean) => {
+    f.root.render(
+      createElement(TextInput, {
+        ref: f.ref,
+        editable,
+        onChangeText: (value) => events.push("change " + value),
+        onSubmitEditing: (event) => events.push("submit " + event.nativeEvent.text),
+        onEndEditing: (event) => events.push("end " + event.nativeEvent.text),
+      }),
+    );
+    await f.root.whenCommitted();
+  };
+  try {
+    await render(true);
+    f.ref.current!.focus();
+    f.editors[0].finish("accepted");
+    await Promise.resolve();
+    await f.root.whenCommitted();
+    expect(events).toEqual(["change accepted", "submit accepted", "end accepted"]);
+    f.ref.current!.focus();
+    await render(false);
+    expect(f.ref.current!.isFocused()).toBe(false);
+    expect(f.editors[1].closes).toBe(1);
+    expect(events.slice(3)).toEqual(["end accepted"]);
+    for (const editor of f.editors) {
+      expect(editor.textListeners.size).toBe(0);
+      expect(editor.selectionListeners.size).toBe(0);
+    }
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("text removal failed");
+  } finally {
+    f.root.unmount();
+  }
 });
 
 it("drains every observation remover and closes the editor when one remover throws", async () => {

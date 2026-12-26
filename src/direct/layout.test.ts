@@ -143,6 +143,82 @@ it.each([
   },
 );
 
+it.each([
+  { width: "100", expected: 100 },
+  { width: "50px", expected: viewport.width },
+  { width: "max-content", expected: viewport.width },
+  { width: "calc(100% - 20px)", expected: viewport.width },
+  { width: -12, expected: 0 },
+  { width: "-10%", expected: 0 },
+  { width: Number.MAX_VALUE, expected: viewport.width },
+  { width: "1e80", expected: viewport.width },
+  { width: "1e80%", expected: viewport.width },
+])("updates a retained width to $width on both paths", ({ width, expected }) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ width: 20, height: 8 }));
+    engine.calculate();
+    style(box, { width, height: 8 });
+    verify("updated width");
+    expect(box.node.rect?.width).toBe(expected);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { width: 80, height: 8 });
+    verify("restored width");
+    expect(box.node.rect?.width).toBe(80);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it.each([
+  ["alignItems", "center", "unknown"],
+  ["flexDirection", "row", "constructor"],
+  ["padding", 10, "auto"],
+  ["maxWidth", 42, "auto"],
+  ["margin", 8, "10px"],
+  ["left", 18, "auto"],
+  ["flexGrow", 1, "unknown"],
+  ["flexGrow", 1, "1e80"],
+  ["aspectRatio", 2, "1/0"],
+  ["aspectRatio", 2, 0],
+  ["aspectRatio", 2, -1],
+  ["aspectRatio", 2, Number.MIN_VALUE],
+  ["aspectRatio", 2, "1e100"],
+] as const)("clears unsupported %s on both paths", (key, previous, invalid) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ [key]: previous }));
+    insert(box, create({ height: 10 }));
+    insert(box, create({ height: 8 }));
+    engine.calculate();
+    style(box, { [key]: invalid });
+    verify("unsupported value");
+    expect(box.node.rect).toEqual({ x: 0, y: 0, width: viewport.width, height: 18 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("uses space-around for alignContent space-evenly on both paths", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const wrap = { flexDirection: "row", flexWrap: "wrap" };
+    style(root, { ...wrap, alignContent: "space-evenly" });
+    const first = insert(root, create({ width: 400, height: 20 }));
+    const second = insert(root, create({ width: 400, height: 20 }));
+    verify("space-evenly");
+    const offsets = [first.node.rect?.y, second.node.rect?.y];
+    expect(offsets).toEqual([80, 260]);
+    style(root, { ...wrap, alignContent: "space-around" });
+    verify("space-around");
+    expect([first.node.rect?.y, second.node.rect?.y]).toEqual(offsets);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("resets a nonfinite layout style to the same value as an absent style", () => {
   const { engine, create, root, insert, style, verify } = fixture();
   try {
@@ -478,6 +554,55 @@ it("diffs in-place style edits and leaves Yoga idle for paint-only changes", () 
     expect(engine.calculate()).toEqual([]);
     expect(engine.calculations).toBe(before);
     expect(engine.visits).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("reveals lower-priority insets when an edge value becomes unreadable", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const base = { position: "absolute", inset: 4, insetInline: 8 };
+    const box = insert(root, create({ ...base, left: 24, top: 10 }));
+    verify("explicit offsets");
+    expect(box.node.rect).toEqual({ x: 24, y: 10, width: 608, height: 346 });
+    const overrides = { left: "12px", top: "invalid", insetBlockStart: "auto" };
+    style(box, { ...base, ...overrides });
+    verify("fall through to axis and overall insets");
+    expect(box.node.rect).toEqual({ x: 8, y: 4, width: 624, height: 352 });
+    style(box, { ...overrides, ...base, insetInline: "10%", insetBlockStart: 12 });
+    verify("shorthand changed behind an invalid edge");
+    expect(box.node.rect).toEqual({ x: 64, y: 12, width: 512, height: 344 });
+    style(box, { ...base, insetInlineStart: "bad", start: 12 });
+    verify("logical start");
+    expect(box.node.rect).toEqual({ x: 12, y: 4, width: 620, height: 352 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it.each([
+  ["row", "columnGap", "x"],
+  ["column", "rowGap", "y"],
+] as const)("reveals the current gap under an invalid %s gutter", (flexDirection, key, axis) => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ flexDirection, gap: 3, [key]: 8 }));
+    insert(box, create({ width: 10, height: 10 }));
+    const second = insert(box, create({ width: 10, height: 10 }));
+    verify("valid override");
+    expect(second.node.rect?.[axis]).toBe(18);
+    for (const gap of [3, 7, undefined]) {
+      style(box, { flexDirection, gap, [key]: "12px" });
+      verify("gap changed under an invalid override");
+      expect(second.node.rect?.[axis]).toBe(10 + (gap ?? 0));
+    }
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { flexDirection, gap: 7, [key]: "2%" });
+    verify("unsupported percentage still means zero");
+    expect(second.node.rect?.[axis]).toBe(10);
+    expect(warnings.count("C03_GAP")).toBe(1);
   } finally {
     engine.dispose();
   }

@@ -69,6 +69,45 @@ async function mount(element: unknown, options: Record<string, unknown> = {}) {
 }
 
 describe("text", () => {
+  it.each([
+    { textAlign: "start", direction: "ltr", expected: "left" },
+    { textAlign: "end", direction: "ltr", expected: "right" },
+    { textAlign: "start", direction: "rtl", expected: "right" },
+    { textAlign: "end", direction: "rtl", expected: "left" },
+    { textAlign: "auto", direction: "ltr", expected: "left" },
+  ])("resolves $textAlign in $direction before painting labels", async (entry) => {
+    const { textAlign, direction, expected } = entry;
+    const style = Object.freeze({ direction, textAlign });
+    const f = await mount(h(Text, { nativeID: "title", style }, "Title"));
+    try {
+      expect(f.byId("title")?.fields.horizAlign).toBe(expected);
+      expect(warnings.count("C04_TEXT_ALIGN")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("uses left alignment for justified native text and warns once across label types", async () => {
+    const style = { textAlign: "justify", width: 200 };
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "plain", style }, "Plain"),
+        h(Text, { style, numberOfLines: 1 }, "A ", h(Text, null, "title")),
+      ),
+      { text: { ...text, fontAsset: () => "fixture:/normal.ttf" } },
+    );
+    try {
+      expect(f.byId("plain")?.fields.horizAlign).toBe("left");
+      const mixed = f.nodes().find((node) => node.type === "multiStyleLabel");
+      expect(mixed?.fields.horizAlign).toBe("left");
+      expect(warnings.count("C04_TEXT_ALIGN")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("numberOfLines that is fractional, negative or not a number does not throw", () => {
     const style = {};
     expect(layoutText("one two three", style, units, 6, 1.5).lines).toHaveLength(1);
@@ -78,6 +117,72 @@ describe("text", () => {
       1,
     );
     expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+  });
+
+  it("chooses a single-line label after normalizing the requested line count", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { numberOfLines: "1" as never }, "a", h(Text, null, "b")),
+        h(Text, { numberOfLines: 1.5 }, "c", h(Text, null, "d")),
+      ),
+      { text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" } },
+    );
+    try {
+      expect(f.nodes().filter((node) => node.type === "multiStyleLabel")).toHaveLength(2);
+      expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("applies inherited and overridden case changes to single-line styled text", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(
+          Text,
+          { numberOfLines: 1, style: { textTransform: "uppercase" } },
+          "straße ",
+          h(Text, { style: { textTransform: "none" } }, "City"),
+        ),
+        h(
+          Text,
+          { numberOfLines: 1 },
+          "Stop ",
+          h(Text, { style: [{ color: "red" }, { textTransform: "lowercase" }] }, "HERE"),
+        ),
+      ),
+      { text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" } },
+    );
+    try {
+      const labels = f
+        .nodes()
+        .filter((node) => node.type === "multiStyleLabel")
+        .map((node) => String(node.fields.text).replace(/<[^>]*>/g, ""));
+      expect(labels).toEqual(["STRASSE City", "Stop here"]);
+      expect(warnings.count("C04_TEXT_TRANSFORM")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("draws text without coercing unreadable layout options in diagnostics", async () => {
+    const invalid = Object.create(null) as never;
+    const f = await mount(
+      h(Text, { nativeID: "text", numberOfLines: invalid, ellipsizeMode: invalid }, "Visible"),
+    );
+    try {
+      expect(f.byId("text")?.fields.text).toBe("Visible");
+      expect(layoutText("Mixed", { textTransform: invalid }, units).text).toBe("Mixed");
+      expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+      expect(warnings.count("C04_TEXT_TRANSFORM")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
   });
 
   it("an unknown ellipsizeMode cuts with tail", () => {
@@ -97,6 +202,25 @@ describe("text", () => {
     const plain = layoutText("abc", {}, units, 100);
     expect(layoutText("abc", { letterSpacing: Number.NaN }, units, 100)).toEqual(plain);
     expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+  });
+
+  it("keeps invalid tracking out of native and bitmap renderer selection", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { nativeID: "plain", style: { letterSpacing: Number.NaN } }, "Plain"),
+        h(Text, { nativeID: "other", style: { letterSpacing: Infinity } }, "Other"),
+      ),
+    );
+    try {
+      expect(f.byId("plain")?.fields.text).toBe("Plain");
+      expect(f.byId("other")?.fields.text).toBe("Other");
+      expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+      expect(warnings.count("C04_TEXT_RASTER")).toBe(0);
+    } finally {
+      f.root.unmount();
+    }
   });
 
   const request = {
@@ -152,6 +276,30 @@ describe("text", () => {
     }
   });
 
+  it("keeps the styled label mounted across ignored ellipsis mode changes", async () => {
+    const render = (ellipsizeMode: "middle" | "clip" | "tail", numberOfLines = 1) =>
+      h(Text, { style: { width: 50 }, numberOfLines, ellipsizeMode }, "abc", h(Text, null, "def"));
+    const f = await mount(render("middle", 0), {
+      text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" },
+    });
+    const label = () => f.nodes().find((node) => node.type === "multiStyleLabel");
+    try {
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(0);
+      f.root.render(render("tail"));
+      await f.root.whenCommitted();
+      const first = label();
+      expect(first).toBeDefined();
+      for (const mode of ["middle", "clip", "tail"] as const) {
+        f.root.render(render(mode));
+        await f.root.whenCommitted();
+        expect(label()).toBe(first);
+      }
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("an unknown ellipsizeMode on Text renders", async () => {
     const f = await mount(h(Text, { ellipsizeMode: "start" as never }, "x"));
     f.root.unmount();
@@ -170,6 +318,26 @@ describe("text", () => {
 
 describe("fonts", () => {
   const assets = { Inter: "pkg:/fonts/Inter.ttf" };
+  it("normalizes non-scalar font settings before passing text to a provider", async () => {
+    const bad = Object.create(null);
+    const style = Object.freeze({ fontFamily: bad, fontWeight: bad, fontStyle: bad });
+    const metrics = vi.fn((_style: Record<string, unknown>) => text.metrics());
+    const f = await mount(h(Text, { nativeID: "title", style }, "Title"), {
+      text: { ...text, metrics },
+    });
+    try {
+      expect(f.byId("title")?.fields.text).toBe("Title");
+      expect(metrics.mock.calls.map(([value]) => value)).toContainEqual(
+        expect.objectContaining({ fontWeight: "normal", fontStyle: "normal" }),
+      );
+      expect(metrics.mock.calls.every(([value]) => value.fontFamily == null)).toBe(true);
+      expect(warnings.count("C04_FONT_ASSET")).toBe(1);
+      expect(warnings.count("C04_FONT_WEIGHT")).toBe(1);
+      expect(warnings.count("C04_FONT_STYLE")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
   it("a family the build did not package draws the default family", () => {
     expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");
     expect(fontFaceFamily("Roboto-Bold", {}, assets, {}, "Inter")).toBe("Inter");
@@ -243,6 +411,74 @@ describe("transforms, gradients and colors", () => {
     expect(PlatformColor("label")).toBe("transparent");
     expect(processColor({} as never)).toBeUndefined();
     expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
+  });
+  it("warns about unsupported border patterns only when a stroke has paint", async () => {
+    const box = (borderStyle: string, borderWidth: number, borderColor: string) =>
+      h(View, { style: { width: 40, height: 40, borderStyle, borderWidth, borderColor } });
+    const f = await mount(box("dashed", 0, "red"));
+    const render = async (pattern: string, color: string) => {
+      f.root.render(box(pattern, 2, color));
+      await f.root.whenCommitted();
+    };
+    try {
+      await render("dotted", "#fff0");
+      await render("solid", "red");
+      expect(warnings.count("C03_BORDER")).toBe(0);
+      await render("dashed", "red");
+      expect(f.nodes().filter((node) => node.type === "rectangle")).toHaveLength(4);
+      await render("dotted", "red");
+      expect(warnings.count("C03_BORDER")).toBe(1);
+      expect(warnings.all()).toContainEqual(expect.stringContaining("solid borders"));
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("lays out and paints logical borders on the same side as direction changes", async () => {
+    const style = Object.freeze({
+      width: 40,
+      height: 40,
+      borderStartWidth: 3,
+      borderEndWidth: 5,
+      borderStartColor: "red",
+      borderEndColor: "blue",
+    });
+    const card = (direction: string) =>
+      h(
+        View,
+        { style: [style, { direction }] },
+        h(View, { nativeID: "inside", style: { width: 8, height: 8 } }),
+      );
+    const f = await mount(card("ltr"));
+    const edge = (color: string) =>
+      f.nodes().find((n) => n.type === "rectangle" && n.fields.color === color)?.fields;
+    try {
+      expect(f.byId("inside")?.fields.translation).toEqual([3, 0]);
+      expect(edge("0xFF0000FF")?.width).toBe(3);
+      expect(edge("0x0000FFFF")).toMatchObject({ width: 5, translation: [35, 0] });
+      f.root.render(card("rtl"));
+      await f.root.whenCommitted();
+      expect(f.byId("inside")?.fields.translation).toEqual([5, 0]);
+      expect(edge("0x0000FFFF")?.width).toBe(5);
+      expect(edge("0xFF0000FF")).toMatchObject({ width: 3, translation: [37, 0] });
+      expect(warnings.all()).toEqual([]);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it.each([-1, Infinity, NaN])("zeros invalid border overrides (%s) before layout", async (bad) => {
+    const style = Object.freeze({ width: 40, height: 40, borderWidth: 2, borderLeftWidth: bad });
+    const f = await mount(
+      h(View, { style }, h(View, { nativeID: "inside", style: { width: 8, height: 8 } })),
+    );
+    try {
+      expect(f.byId("inside")?.fields.translation).toEqual([0, 2]);
+      expect(f.nodes().filter((node) => node.type === "rectangle")).toHaveLength(3);
+      expect(warnings.all()).toEqual([expect.stringContaining("C03_BORDER")]);
+    } finally {
+      f.root.unmount();
+    }
   });
   it("rounded corners without the Effect capability are square, and borders still draw", async () => {
     const f = await mount(
@@ -348,6 +584,22 @@ describe("controls", () => {
     const f = await mount(h(View, { nativeID: "c", className: "p-4" } as never));
     f.root.unmount();
     expect(warnings.count("C05_NATIVEWIND")).toBe(1);
+  });
+  it("does not stringify className while rendering a Pressable and its text", async () => {
+    const f = await mount(
+      h(Pressable, {
+        className: Object.create(null),
+        style: () => ({ width: 180, height: 40 }),
+        children: () => h(Text, { nativeID: "title", className: "title-class" }, "Title"),
+      }),
+    );
+    try {
+      expect(f.byId("title")?.fields.text).toBe("Title");
+      expect(warnings.count("C05_NATIVEWIND")).toBe(1);
+      expect(warnings.all().join(" ")).not.toContain("title-class");
+    } finally {
+      f.root.unmount();
+    }
   });
   it("setNativeProps with a style Roku does not bind is ignored", async () => {
     const ref = { current: null as null | { setNativeProps(props: object): void } };
@@ -522,6 +774,46 @@ describe("animation", () => {
     const value = Animated.divide(new Animated.Value(1), new Animated.Value(0));
     expect((value as unknown as { __getValue(): number }).__getValue()).toBe(0);
     expect(warnings.count("C06_ANIMATION_VALUE")).toBe(1);
+  });
+});
+
+describe("press targets", () => {
+  it.each([
+    { delay: -1, threshold: 10 },
+    { delay: Number.NaN, threshold: 500 },
+    { delay: Infinity, threshold: 500 },
+  ])("handles delayLongPress $delay on Pressable and Text", async ({ delay, threshold }) => {
+    const input = new NativeInput();
+    const press = vi.fn();
+    const long = vi.fn();
+    const props = { delayLongPress: delay, onLongPress: long, onPress: press };
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Pressable, { ...props, nativeID: "button" }, h(Text, null, "Button")),
+        h(Text, { ...props, nativeID: "link" }, "Link"),
+      ),
+      { input },
+    );
+    const select = (elapsedMs: number) => {
+      input.dispatch({ key: "select", phase: "down" });
+      input.dispatch({ key: "select", phase: "up", selectTiming: { elapsedMs } });
+    };
+    try {
+      for (const id of ["button", "link"]) {
+        input.observeFocus(id, true);
+        select(threshold - 1);
+        select(threshold);
+        input.observeFocus(id, false);
+      }
+      expect(press).toHaveBeenCalledTimes(2);
+      expect(long).toHaveBeenCalledTimes(2);
+      expect(warnings.count("C07_INPUT_DELAY")).toBe(1);
+    } finally {
+      f.root.unmount();
+      input.dispose();
+    }
   });
 });
 

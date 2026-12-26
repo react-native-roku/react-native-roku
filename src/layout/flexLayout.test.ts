@@ -11,6 +11,18 @@ const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): 
 const viewport = { width: 1000, height: 600 };
 
 describe("P02 admitted flex layout (host evidence)", () => {
+  it("uses the natural height for invalid ratios and preserves automatic and valid ratios", () => {
+    const height = (aspectRatio: unknown) => {
+      const box = node({ width: 100, aspectRatio }, [node({ height: 18 })]);
+      return calculateFlexLayout(node({}, [box]), viewport).get(box)?.height;
+    };
+    expect(height("auto")).toBe(18);
+    expect(height("5 / 2")).toBe(40);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(0);
+    for (const ratio of [0, -1, Number.MIN_VALUE, "1e100", "1/0"]) expect(height(ratio)).toBe(18);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  });
+
   it("warns once when ignoring nonfinite dimensions, offsets and gutters", () => {
     const meter = node({
       width: "NaN%",
@@ -23,6 +35,17 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(layout.get(meter)).toEqual({ x: 0, y: 0, width: 0, height: 20 });
     expect(layout.get(overlay)?.x).toBe(4);
     expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  });
+
+  it("accepts signed, fractional and exponential CSS percentages within the Yoga range", () => {
+    const box = node({ position: "absolute", left: "-.5%", width: "+25%", height: "5e1%" });
+    expect(calculateFlexLayout(node({}, [box]), viewport).get(box)).toEqual({
+      x: -5,
+      y: 0,
+      width: 250,
+      height: 300,
+    });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(0);
   });
 
   it("stretches absolute insets and lets physical sides override shorthand regardless of property order", () => {
@@ -50,7 +73,7 @@ describe("P02 admitted flex layout (host evidence)", () => {
     const layout = calculateFlexLayout(node({}, [child]), { width: 100, height: 200 });
     expect(layout.get(child)).toEqual({ x: 8, y: 7, width: 82, height: 181 });
   });
-  it("retains negative inset overflow and rejects invalid inset values", () => {
+  it("retains negative inset overflow and ignores unreadable insets", () => {
     const child = node({ position: "absolute", inset: -5 });
     expect(calculateFlexLayout(node({}, [child]), { width: 100, height: 200 }).get(child)).toEqual({
       x: -5,
@@ -58,9 +81,14 @@ describe("P02 admitted flex layout (host evidence)", () => {
       width: 110,
       height: 210,
     });
-    expect(() => calculateFlexLayout(node({}, [node({ inset: "invalid" })]), viewport)).toThrow(
-      /C03_LAYOUT_VALUE/,
-    );
+    const box = node({ inset: "invalid", width: 12, height: 15 });
+    expect(calculateFlexLayout(node({}, [box]), viewport).get(box)).toEqual({
+      x: 0,
+      y: 0,
+      width: 12,
+      height: 15,
+    });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
   });
   it("admits explicit automatic flex bases and Yoga's view baseline alignment", () => {
     const first = node({ width: 80, height: 20, flexBasis: "auto" }),
@@ -144,11 +172,8 @@ describe("P02 admitted flex layout (host evidence)", () => {
     expect(warnings.count("C03_GAP")).toBe(1);
   });
 
-  it("refuses invalid metrics and dimensions rather than fabricating layout", () => {
+  it("refuses missing or invalid metrics", () => {
     expect(() => calculateFlexLayout(node({}, [], "text"), viewport)).toThrow(/C04_TEXT_METRICS/);
-    expect(() => calculateFlexLayout(node({ width: "calc(100% - 20px)" }), viewport)).toThrow(
-      /C03_LAYOUT_VALUE/,
-    );
     expect(() =>
       calculateFlexLayout(node({}, [node({}, [], "text")]), viewport, () => ({
         width: NaN,
@@ -175,8 +200,8 @@ describe("P02 admitted flex layout (host evidence)", () => {
   it("releases partially built layout trees after a rejected child and can continue rendering", () => {
     for (let index = 0; index < 100; index++) {
       expect(() =>
-        calculateFlexLayout(node({}, [node({}), node({ width: "unsupported" })]), viewport),
-      ).toThrow();
+        calculateFlexLayout(node({}, [node({}), node({}, [], "missing metrics")]), viewport),
+      ).toThrow(/C04_TEXT_METRICS/);
     }
     const child = node({ width: 80, height: 90 });
     expect(calculateFlexLayout(node({}, [child]), viewport).get(child)).toEqual({

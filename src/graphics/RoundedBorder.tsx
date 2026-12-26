@@ -1,13 +1,13 @@
-import { degraded } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
-import { surfaceRadii } from "./surfaces";
+import { borderWidth, surfaceRadii } from "./surfaces";
 import type { SceneElementProps } from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";
 import { rokuColor } from "../react-native/styleSheet";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import { useNativeHost } from "../react-native/nativeHostContext";
 const edges = ["Top", "Right", "Bottom", "Left"] as const;
 function rounded(
   x: number,
@@ -33,15 +33,9 @@ function rounded(
   return [...points, points[0]];
 }
 export function roundedBorderPixels(style: LayoutStyle, width: number, height: number) {
-  const borders = edges.map((edge) =>
-    Number(style[`border${edge}Width`] ?? style.borderWidth ?? 0),
-  );
-  if (borders.some((value) => !Number.isFinite(value) || value < 0))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
-  const colors = edges
-    .filter((_, index) => borders[index] > 0)
-    .map((edge) => String(style[`border${edge}Color`] ?? style.borderColor ?? "black"));
-  if (new Set(colors.map(rokuColor)).size > 1)
+  const borders = sideWidths(style);
+  const colors = sideColors(style, borders).filter((_, index) => borders[index] > 0);
+  if (new Set(colors).size > 1)
     degraded(
       "C03_ROUNDED_BORDER",
       "A rounded border with sides of different colors is drawn in the color of its first side.",
@@ -80,10 +74,12 @@ export function roundedBorderPixels(style: LayoutStyle, width: number, height: n
   ]);
 }
 const sideWidths = (style: LayoutStyle) =>
-  edges.map((edge) => Number(style[`border${edge}Width`] ?? style.borderWidth ?? 0));
-const sideColors = (style: LayoutStyle) =>
-  edges.map((edge) =>
-    rokuColor(String(style[`border${edge}Color`] ?? style.borderColor ?? "black")),
+  edges.map((edge) => borderWidth(style[`border${edge}Width`] ?? style.borderWidth ?? 0));
+const sideColors = (style: LayoutStyle, widths: number[]) =>
+  edges.map((edge, index) =>
+    widths[index] > 0
+      ? rokuColor(style[`border${edge}Color`] ?? style.borderColor ?? "black")
+      : "0x00000000",
   );
 
 /** True when two adjacent sides both have width and differ in colour (transparent
@@ -92,7 +88,7 @@ const sideColors = (style: LayoutStyle) =>
  * common CSS triangle. */
 export function needsMiteredBorder(style: LayoutStyle): boolean {
   const widths = sideWidths(style),
-    colors = sideColors(style);
+    colors = sideColors(style, widths);
   return edges.some((_, side) => {
     const next = (side + 1) % 4;
     return widths[side] > 0 && widths[next] > 0 && colors[side] !== colors[next];
@@ -103,12 +99,8 @@ export function needsMiteredBorder(style: LayoutStyle): boolean {
  * mitred where it meets the next. A side without width or colour paints nothing. */
 export function miteredBorderPixels(style: LayoutStyle, width: number, height: number) {
   const widths = sideWidths(style);
-  if (widths.some((value) => !Number.isFinite(value) || value < 0))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
   const [top, right, bottom, left] = widths,
-    colors = edges.map((edge) =>
-      String(style[`border${edge}Color`] ?? style.borderColor ?? "black"),
-    );
+    colors = sideColors(style, widths);
   // Inner corners, clamped so oversized borders still meet inside the box.
   const innerLeft = Math.min(left, width),
     innerTop = Math.min(top, height),
@@ -145,7 +137,7 @@ export function miteredBorderPixels(style: LayoutStyle, width: number, height: n
     Math.ceil(height),
     sides
       .map((points, side) => ({ points, side }))
-      .filter(({ side }) => widths[side] > 0 && (Number(rokuColor(colors[side])) & 255) !== 0)
+      .filter(({ side }) => !colors[side].endsWith("00"))
       .map(({ points, side }) => ({ paths: [[...points, points[0]]], fill: colors[side] })),
   );
 }
@@ -166,12 +158,30 @@ function BorderBitmap({
   style: LayoutStyle;
   paint: (style: LayoutStyle, width: number, height: number) => Uint8Array;
 }) {
+  const host = useNativeHost();
   const id = useId(),
     [size, setSize] = useState<{ width: number; height: number }>();
-  const identity = JSON.stringify({
-    style: Object.fromEntries(Object.entries(style).filter(([key]) => key.startsWith("border"))),
-    size,
-  });
+  // Only resolved paint inputs belong in the bitmap key. An unrecognized
+  // color object can contain cycles or a throwing toJSON method.
+  const widths = sideWidths(style);
+  const colors = sideColors(style, widths);
+  if (!host.raster?.acquirePixels) {
+    if (colors.every((color) => color.endsWith("00"))) return null;
+    warnOnce(
+      "border-without-bitmap",
+      "C09_RASTER_PORT",
+      "This border needs a bitmap provider for exact corners. Drawing straight sides instead.",
+    );
+    return edges.map((edge, index) =>
+      colors[index].endsWith("00")
+        ? null
+        : createElement("rectangle", {
+            key: edge,
+            fields: { color: colors[index] },
+            layout: { decoration: edge, thickness: widths[index] },
+          } satisfies SceneElementProps & { key: string }),
+    );
+  }
   return createElement<SceneElementProps>(
     "group",
     {
@@ -195,7 +205,15 @@ function BorderBitmap({
     },
     size
       ? createElement(BitmapLayer, {
-          identity,
+          identity: JSON.stringify({
+            size,
+            widths,
+            colors,
+            radii:
+              paint === roundedBorderPixels
+                ? surfaceRadii(style, size.width, size.height)
+                : undefined,
+          }),
           width: Math.ceil(size.width),
           height: Math.ceil(size.height),
           pixels: () => paint(style, size.width, size.height),

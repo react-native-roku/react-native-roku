@@ -19,6 +19,11 @@
 - Show a screen hidden with `display: "none"` again when the same update removes
   a view whose own child went away while it was hidden. That stopped the app with
   `STALE_NODE`.
+- Add an optional `sync` view to the storage sections that library bindings
+  receive, for libraries with a synchronous API. It is `undefined` for the
+  `secure` section and on hosts without synchronous storage.
+- Accept a number for the `TextInput` prop `placeholderTextColor`, as React
+  Native does.
 
 ## [0.88.4-rc.2] - 2026-12-24
 

@@ -28,6 +28,7 @@ import {
 } from "./surfaces";
 import { startBitmap, retireBitmap, startSystemFit, issueHeldBitmap } from "./slots";
 import type { TextRasterLease } from "../graphics/textRaster.types";
+import { checkRoundedBudget } from "../graphics/roundedBudget";
 import { warnOnce } from "../host/degrade";
 import { DirectFonts } from "./fonts";
 import type { PaintEffects } from "./compactPaint";
@@ -44,6 +45,7 @@ import {
 
 declare const __RNR_PERF_TRACE__: boolean;
 declare const __RNR_HOST_COMMIT_COUNTERS__: boolean;
+declare const __DEV__: boolean;
 
 type ComparableLayout = Parameters<typeof sameLayout>[0];
 const isGenerated = generatedFields.has.bind(generatedFields);
@@ -1427,6 +1429,8 @@ export class DirectScene {
       if (node.uncertainFields && !node.earlyFields) node.uncertainFields = undefined;
       node.pendingOrder = undefined;
     }
+    if (issued && typeof __DEV__ !== "undefined" && __DEV__)
+      checkRoundedBudget(this, this.creating, this.retiring);
     this.fieldNodes.length =
       this.dirty.length =
       this.removed.length =

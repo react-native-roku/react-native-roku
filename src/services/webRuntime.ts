@@ -1,5 +1,6 @@
 import { degraded, warnOnce } from "../host/degrade";
 import { encodeUtf8 } from "./utf8";
+import { multipartBody, PortableFormData } from "./formData";
 import { RokuHostError } from "../scene/sceneGraph.types";
 
 export class PortableDOMException extends Error {
@@ -301,12 +302,20 @@ export class PortableResponse {
 }
 
 function encodeSearchBody(body: RequestInit["body"], headers: PortableHeaders) {
+  if (body instanceof PortableFormData) {
+    const form = multipartBody(body, headers.get("content-type"));
+    if (!headers.has("content-type")) headers.set("content-type", form.contentType);
+    return form.body;
+  }
   if (typeof URLSearchParams !== "function" || !(body instanceof URLSearchParams)) return body;
   if (!headers.has("content-type"))
     headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8");
   return body.toString();
 }
 
+// Keep an absent body distinct from an explicitly empty text body without
+// exposing a string as the public Request.body stream.
+const requestBody = Symbol("requestBody");
 export class PortableRequest {
   readonly url: string;
   readonly method: string;
@@ -315,7 +324,7 @@ export class PortableRequest {
   readonly credentials: RequestCredentials;
   readonly redirect: RequestRedirect;
   bodyUsed = false;
-  private readonly data: string;
+  readonly [requestBody]?: string;
   constructor(input: string | URL | PortableRequest, init: RequestInit = {}) {
     const previous = input instanceof PortableRequest ? input : undefined;
     this.url = new URL(previous?.url ?? String(input)).href;
@@ -330,17 +339,21 @@ export class PortableRequest {
       throw new TypeError("Unsupported Request credential or redirect policy");
     const signal = init.signal === undefined ? previous?.signal : init.signal;
     this.signal = signal ?? (new PortableAbortController().signal as unknown as AbortSignal);
-    const body = encodeSearchBody(init.body ?? previous?.data ?? "", this.headers);
+    if (init.body == null && previous?.bodyUsed)
+      throw new TypeError("Request body was already consumed");
+    const body = encodeSearchBody(init.body ?? previous?.[requestBody], this.headers);
+    if (body == null) return;
     if (typeof body !== "string")
       throw new RokuHostError("C22_FETCH_BODY", "Request admits text bodies only");
-    if (["GET", "HEAD"].includes(this.method) && (init.body != null || body))
+    if (["GET", "HEAD"].includes(this.method))
       throw new TypeError("GET and HEAD requests cannot have a body");
-    this.data = body;
+    this[requestBody] = body;
   }
   async text() {
     if (this.bodyUsed) throw new TypeError("Request body was already consumed");
+    if (this[requestBody] === undefined) return "";
     this.bodyUsed = true;
-    return this.data;
+    return this[requestBody];
   }
   async json() {
     return JSON.parse(await this.text());
@@ -417,8 +430,19 @@ export function createPortableFetch(transport: WebTransport) {
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) throw abortReason(signal);
       let body = init.body;
-      if (body === undefined && request && !["GET", "HEAD"].includes(request.method))
-        body = await wait(request.clone().text());
+      if (
+        body == null &&
+        request &&
+        !["GET", "HEAD"].includes(request.method) &&
+        (request instanceof PortableRequest ? request[requestBody] != null : request.body !== null)
+      ) {
+        if (["GET", "HEAD"].includes(method))
+          throw new TypeError("GET and HEAD requests cannot have a body");
+        // Sending a portable request consumes its body. A caller that needs
+        // another copy can clone it before dispatch, including for FormData.
+        const source = request instanceof PortableRequest ? request : request.clone();
+        body = await wait(source.text());
+      }
       body = encodeSearchBody(body, headers);
       if (body != null && typeof body !== "string")
         throw new RokuHostError(

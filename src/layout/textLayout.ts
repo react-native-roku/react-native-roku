@@ -105,47 +105,116 @@ type Fits = (width: number) => boolean;
 export function usableNumberOfLines(numberOfLines: unknown): number {
   if (Number.isInteger(numberOfLines) && (numberOfLines as number) >= 0)
     return numberOfLines as number;
+  const count = textPoints(numberOfLines);
+  const limit = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   degraded(
     "C04_TEXT_LINES",
-    `numberOfLines ${String(numberOfLines)} is not a nonnegative integer; ${
-      typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
-        ? "it is rounded down"
-        : "the text is not limited"
-    }.`,
+    limit
+      ? "Using the whole number of lines from numberOfLines."
+      : "Ignoring an invalid numberOfLines. The text has no line limit.",
   );
-  return typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
-    ? Math.floor(numberOfLines)
-    : 0;
+  return limit;
 }
 /** An ellipsizeMode React Native does not know draws as its default, "tail". */
 export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
   if (mode === undefined || ellipsizeModes.includes(mode)) return mode ?? "tail";
-  degraded(
-    "C04_TEXT_ELLIPSIS",
-    `ellipsizeMode ${String(mode)} is not tail, head, middle or clip; the text is cut with "tail".`,
-  );
+  degraded("C04_TEXT_ELLIPSIS", "Using tail truncation for an unknown ellipsizeMode.");
   return "tail";
 }
-/** Letter spacing that is not a finite number, and text transforms Roku lacks, draw as none. */
-function usableStyle(style: LayoutStyle): LayoutStyle {
+function textPoints(value: unknown): number {
+  if (typeof value === "number") return value;
+  return typeof value === "string" && value.trim() ? Number(value) : NaN;
+}
+
+function finitePoints(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(Math.fround(value));
+}
+
+/** Roku needs a positive size even to prepare a font for a zero-height line. */
+export function usableFontSize(value: unknown): number {
+  if (value == null) return 14;
+  const size = textPoints(value);
+  if (finitePoints(size)) {
+    if (size > 0) {
+      if (typeof value === "string")
+        degraded("C04_FONT_SIZE", "Reading a numeric fontSize as points.", "string-font");
+      return size;
+    }
+    degraded("C04_FONT_SIZE", "Using a one-point font for a non-positive size.", "small-font");
+    return 1;
+  }
+  degraded("C04_FONT_SIZE", "Using the default font size of 14 for an invalid size.");
+  return 14;
+}
+
+/** Do not coerce style objects to font names or weights. The native label,
+ * packaged face and raster paths all need the same scalar values. */
+export function usableFontFace(style: LayoutStyle): LayoutStyle {
+  const { fontFamily, fontWeight, fontStyle } = style;
   let result = style;
-  if (style.letterSpacing != null && !Number.isFinite(Number(style.letterSpacing))) {
+  if (fontFamily != null && typeof fontFamily !== "string") {
+    degraded("C04_FONT_ASSET", "Using the default family for a non-string fontFamily.");
+    result = { ...result, fontFamily: undefined };
+  }
+  if (fontWeight != null && typeof fontWeight !== "string" && typeof fontWeight !== "number") {
+    degraded("C04_FONT_WEIGHT", "Using regular weight for an invalid fontWeight.");
+    result = { ...result, fontWeight: "normal" };
+  }
+  if (fontStyle != null && typeof fontStyle !== "string") {
+    degraded("C04_FONT_STYLE", "Using the upright face for an invalid fontStyle.");
+    result = { ...result, fontStyle: "normal" };
+  }
+  return result;
+}
+
+/** Apply before font preparation so layout, bitmap requests and labels agree. */
+export function usableTextDimensions(style: LayoutStyle): LayoutStyle {
+  const size = style.fontSize;
+  const height = style.lineHeight;
+  let result = style;
+  if (height != null && !(finitePoints(height) && height >= 0)) {
+    const value = textPoints(height);
+    const lineHeight = finitePoints(value) ? Math.max(0, value) : undefined;
+    degraded(
+      "C04_TEXT_METRICS",
+      lineHeight == null
+        ? "Using the font's line height for an invalid lineHeight."
+        : "Using a nonnegative point value for lineHeight.",
+      "invalid-line-height",
+    );
+    result = { ...result, lineHeight };
+  }
+  if (size != null && !(finitePoints(size) && size > 0)) {
+    result = { ...result, fontSize: usableFontSize(size) };
+    const points = textPoints(size);
+    if (finitePoints(points) && points <= 0 && result.lineHeight == null)
+      result = { ...result, lineHeight: 0 };
+  }
+  const raw = style.letterSpacing;
+  if (raw != null && !finitePoints(raw)) {
+    const value = textPoints(raw);
+    const valid = finitePoints(value);
     degraded(
       "C04_LETTER_SPACING",
-      `letterSpacing ${String(style.letterSpacing)} is not a finite number; the line is drawn without spacing.`,
-      "C04_LETTER_SPACING:finite",
+      valid
+        ? "Reading a numeric letterSpacing as points."
+        : "The requested letterSpacing is invalid. Drawing the line without spacing.",
+      valid ? "C04_LETTER_SPACING:string" : "C04_LETTER_SPACING:finite",
     );
-    result = { ...result, letterSpacing: 0 };
+    result = { ...result, letterSpacing: valid ? value : 0 };
   }
+  return result;
+}
+
+function usableStyle(style: LayoutStyle): LayoutStyle {
+  let result = usableTextDimensions(style);
   const transform = style.textTransform;
   if (
     transform != null &&
-    !["none", "uppercase", "lowercase", "capitalize"].includes(String(transform))
+    (typeof transform !== "string" ||
+      !["none", "uppercase", "lowercase", "capitalize"].includes(transform))
   ) {
-    degraded(
-      "C04_TEXT_TRANSFORM",
-      `textTransform ${String(transform)} is not none, uppercase, lowercase or capitalize; the text is drawn as written.`,
-    );
+    degraded("C04_TEXT_TRANSFORM", "Ignoring an unknown textTransform. Drawing text as written.");
     result = { ...result, textTransform: "none" };
   }
   return result;
@@ -396,7 +465,13 @@ function computeLayout(
       break;
     }
   }
-  if (cut && maxWidth > 0)
+  if (cut && maxWidth > 0) {
+    if (ellipsizeMode === "head" || ellipsizeMode === "middle")
+      degraded(
+        "C04_TEXT_ELLIPSIS",
+        "Multiple lines use tail truncation. Use numberOfLines={1} for head or middle.",
+        "multiline-ellipsis",
+      );
     lines[lines.length - 1] = cutTail(
       last.paragraph.slice(last.start),
       metrics,
@@ -404,6 +479,7 @@ function computeLayout(
       last.length,
       ellipsizeMode === "clip",
     );
+  }
   return result(lines, lineHeight, metrics, maxWidth);
 }
 
@@ -413,11 +489,14 @@ function result(
   metrics: TextMetrics,
   maxWidth: number,
 ): TextLayout {
+  // Plain text has no line cap. Spreading all widths can exceed the VM's argument limit.
+  let widest = 0;
+  for (const line of lines) widest = Math.max(widest, metrics.width(line));
   return {
     text: lines.join("\n"),
     lines,
     // A grapheme wider than the whole line overflows; the frame stays within the constraint.
-    width: Math.min(maxWidth, Math.max(0, ...lines.map((line) => metrics.width(line)))),
+    width: Math.min(maxWidth, widest),
     height: Math.max(1, lines.length) * lineHeight,
   };
 }

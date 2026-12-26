@@ -1,6 +1,5 @@
 import { degraded } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { RokuHostError } from "../scene/sceneGraph.types";
 import type { TextureBounds } from "./textureBounds";
 export interface NativeGraphics {
   /** Actual firmware UI pixel size, independent of the app's logical layout viewport. */
@@ -19,16 +18,113 @@ const cornerFields = [
   "borderBottomLeftRadius",
 ] as const;
 
+function radius(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value)) && value >= 0) return value;
+  // React Native resolves percentages separately along each axis. The Roku
+  // effect and the bitmap clip share a single circular radius per corner.
+  if (typeof value === "string" && value.endsWith("%")) {
+    if (/^[+-]?(?:0+(?:\.0*)?|\.0+)%$/.test(value)) return 0;
+    degraded(
+      "C03_ROUNDED_SURFACE",
+      "Roku uses square corners for percentage radii. For a circle, use a square View and set borderRadius to half its width in points.",
+      "percentage-radius",
+    );
+    return 0;
+  }
+  degraded(
+    "C03_ROUNDED_SURFACE",
+    "Using square corners for invalid corner radii. Use nonnegative point values.",
+    "invalid-radius",
+  );
+  return 0;
+}
+
+export function borderWidth(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value)) && value >= 0) return value;
+  degraded("C03_BORDER", "Invalid border widths are treated as 0. Use nonnegative point values.");
+  return 0;
+}
+
+export function hasLogicalCorners(style: LayoutStyle): boolean {
+  return (
+    style.borderTopStartRadius != null ||
+    style.borderTopEndRadius != null ||
+    style.borderBottomStartRadius != null ||
+    style.borderBottomEndRadius != null ||
+    style.borderStartStartRadius != null ||
+    style.borderStartEndRadius != null ||
+    style.borderEndStartRadius != null ||
+    style.borderEndEndRadius != null
+  );
+}
+
+// Yoga consumes logical widths, but SceneGraph paints physical rectangles.
+// Resolve both here so a border reserves space on the side where it appears.
+function physicalEdges(style: LayoutStyle): LayoutStyle {
+  if (
+    style.borderStartWidth == null &&
+    style.borderEndWidth == null &&
+    style.borderStartColor == null &&
+    style.borderEndColor == null &&
+    style.borderBlockColor == null &&
+    style.borderBlockStartColor == null &&
+    style.borderBlockEndColor == null &&
+    !hasLogicalCorners(style)
+  )
+    return style;
+  const result = { ...style };
+  const left = style.direction === "rtl" ? "End" : "Start";
+  for (const logical of ["Start", "End"]) {
+    const side = logical === left ? "Left" : "Right";
+    const width = "border" + logical + "Width";
+    const color = "border" + logical + "Color";
+    if (style[width] != null) result["border" + side + "Width"] = style[width];
+    if (style[color] != null) result["border" + side + "Color"] ??= style[color];
+    // Physical corners win, then top/bottom aliases, then block start/end.
+    const top = style[`borderTop${logical}Radius`] ?? style[`borderStart${logical}Radius`];
+    const bottom = style[`borderBottom${logical}Radius`] ?? style[`borderEnd${logical}Radius`];
+    if (top != null) result[`borderTop${side}Radius`] ??= top;
+    if (bottom != null) result[`borderBottom${side}Radius`] ??= bottom;
+    delete result[`borderTop${logical}Radius`];
+    delete result[`borderBottom${logical}Radius`];
+    delete result[`borderStart${logical}Radius`];
+    delete result[`borderEnd${logical}Radius`];
+    delete result[width];
+    delete result[color];
+  }
+  const top = style.borderBlockStartColor ?? style.borderBlockColor;
+  const bottom = style.borderBlockEndColor ?? style.borderBlockColor;
+  if (top != null) result.borderTopColor = top;
+  if (bottom != null) result.borderBottomColor = bottom;
+  delete result.borderBlockColor;
+  delete result.borderBlockStartColor;
+  delete result.borderBlockEndColor;
+  return result;
+}
+
+/** Keep invalid overrides at zero in Yoga as well as in the paint and mask paths. */
+export function normalizeBorders(style: LayoutStyle): LayoutStyle {
+  style = physicalEdges(style);
+  let normalized: Record<string, unknown> | undefined;
+  for (const key in style) {
+    if (!key.startsWith("border")) continue;
+    const value = style[key];
+    if (
+      value == null ||
+      (typeof value === "number" && value >= 0 && Number.isFinite(Math.fround(value)))
+    )
+      continue;
+    if (key.endsWith("Width")) (normalized ??= { ...style })[key] = borderWidth(value);
+    else if (key.endsWith("Radius")) (normalized ??= { ...style })[key] = radius(value);
+  }
+  return normalized ?? style;
+}
+
 export function hasRoundedCorners(style: LayoutStyle): boolean {
   let rounded = false;
   for (const field of cornerFields) {
-    const value = style[field] ?? style.borderRadius ?? 0;
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Corner radii must be finite nonnegative numbers",
-      );
-    if (value > 0) rounded = true;
+    const value = style[field] ?? style.borderRadius;
+    if (value != null && radius(value) > 0) rounded = true;
   }
   return rounded;
 }
@@ -44,15 +140,7 @@ export function surfaceRadii(
   width: number,
   height: number,
 ): [number, number, number, number] {
-  const radii = cornerFields.map((field) => {
-    const value = style[field] ?? style.borderRadius ?? 0;
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Corner radii must be finite nonnegative numbers",
-      );
-    return value;
-  });
+  const radii = cornerFields.map((field) => radius(style[field] ?? style.borderRadius ?? 0));
   const factor = Math.min(
     1,
     ...[
@@ -139,12 +227,10 @@ export function roundedMask(
  * then uses `borderWidth`, the closest uniform value.
  */
 export function roundedBorder(style: LayoutStyle): { width: number; asymmetric: boolean } {
-  const width = style.borderWidth ?? 0;
-  if (typeof width !== "number" || width < 0 || !Number.isFinite(width))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+  const width = borderWidth(style.borderWidth ?? 0);
   const asymmetric = ["Top", "Right", "Bottom", "Left"].some(
     (edge) =>
-      (style[`border${edge}Width`] != null && style[`border${edge}Width`] !== width) ||
+      borderWidth(style[`border${edge}Width`] ?? width) !== width ||
       (style[`border${edge}Color`] != null && style[`border${edge}Color`] !== style.borderColor),
   );
   return { width, asymmetric };

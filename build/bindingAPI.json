@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "levels": { "1": "0.88.4-rc.1" },
   "entries": {
     "react-native-roku/drawing": {
@@ -506,31 +506,36 @@
         "since": "0.88.2-rc.1",
         "value": false,
         "type": "export type RokuNativeComponentFactory = (platform: RokuPlatform) => ComponentType<any>;",
-        "declaration": "services/nativeModuleRegistry.d.ts#RokuNativeComponentFactory"
+        "declaration": "services/nativeModuleRegistry.d.ts#RokuNativeComponentFactory",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "RokuNativeModuleFactory": {
         "since": "0.88.2-rc.1",
         "value": false,
         "type": "export type RokuNativeModuleFactory = (platform: RokuPlatform) => object;",
-        "declaration": "services/nativeModuleRegistry.d.ts#RokuNativeModuleFactory"
+        "declaration": "services/nativeModuleRegistry.d.ts#RokuNativeModuleFactory",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "RokuPlatform": {
         "since": "0.88.2-rc.1",
         "value": false,
         "type": "export interface RokuPlatform {\n    storage(section: string): RokuStorageSection;\n    readonly appManifest: Record<string, unknown> | null;\n    readonly linking: RokuLinking;\n    readonly launch: RokuLaunch;\n    readonly fonts: RokuFonts;\n    viewHandle<T extends object>(root: {\n        readonly current: unknown;\n    }, methods: T): T & RokuViewHandle;\n}",
-        "declaration": "services/nativeModuleRegistry.d.ts#RokuPlatform"
+        "declaration": "services/nativeModuleRegistry.d.ts#RokuPlatform",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "RokuSetup": {
         "since": "0.88.2-rc.1",
         "value": false,
         "type": "export type RokuSetup = (platform: RokuPlatform) => void;",
-        "declaration": "services/nativeModuleRegistry.d.ts#RokuSetup"
+        "declaration": "services/nativeModuleRegistry.d.ts#RokuSetup",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "RokuStorageSection": {
         "since": "0.88.2-rc.1",
         "value": false,
-        "type": "export interface RokuStorageSection {\n    keys(): Promise<string[]>;\n    read(key: string): Promise<string | null>;\n    write(key: string, value: string | null): Promise<void>;\n}",
-        "declaration": "services/nativeModuleRegistry.d.ts#RokuStorageSection"
+        "type": "export interface RokuStorageSection {\n    keys(): Promise<string[]>;\n    read(key: string): Promise<string | null>;\n    write(key: string, value: string | null): Promise<void>;\n    readonly sync?: {\n        keys(): string[];\n        read(key: string): string | null;\n        write(key: string, value: string | null): Promise<void>;\n    };\n}",
+        "declaration": "services/nativeModuleRegistry.d.ts#RokuStorageSection",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "RokuViewHandle": {
         "since": "0.88.2-rc.1",
@@ -566,13 +571,15 @@
         "since": "0.88.2-rc.1",
         "value": true,
         "type": "export declare function registerNativeComponent(name: string, factory: RokuNativeComponentFactory): void;",
-        "declaration": "services/nativeModuleRegistry.d.ts#registerNativeComponent"
+        "declaration": "services/nativeModuleRegistry.d.ts#registerNativeComponent",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "registerNativeModule": {
         "since": "0.88.2-rc.1",
         "value": true,
         "type": "export declare function registerNativeModule(name: string, factory: RokuNativeModuleFactory): void;",
-        "declaration": "services/nativeModuleRegistry.d.ts#registerNativeModule"
+        "declaration": "services/nativeModuleRegistry.d.ts#registerNativeModule",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "rokuColor": {
         "since": "0.88.4-rc.0",
@@ -584,7 +591,8 @@
         "since": "0.88.2-rc.1",
         "value": true,
         "type": "export declare function runNativeSetup(owner: string, load: () => RokuSetup): void;",
-        "declaration": "services/nativeModuleRegistry.d.ts#runNativeSetup"
+        "declaration": "services/nativeModuleRegistry.d.ts#runNativeSetup",
+        "fields": { "sync": "0.88.4-rc.3" }
       },
       "styleComponent": {
         "since": "0.88.4-rc.0",
@@ -5795,7 +5803,7 @@
       ]
     },
     "react-native/textInput.d.ts#NativeTextInputProps": {
-      "type": "export interface NativeTextInputProps extends NativeTextProps {\n    readonly value?: string;\n    readonly defaultValue?: string;\n    readonly editable?: boolean;\n    readonly readOnly?: boolean;\n    readonly showSoftInputOnFocus?: boolean;\n    readonly inputMode?: \"none\" | \"text\" | \"decimal\" | \"numeric\" | \"tel\" | \"search\" | \"email\" | \"url\";\n    readonly onEndEditing?: (event: {\n        nativeEvent: {\n            text: string;\n        };\n    }) => void;\n    readonly placeholder?: string;\n    readonly placeholderTextColor?: string;\n    readonly textAlign?: \"left\" | \"right\" | \"center\" | \"start\" | \"end\";\n    readonly secureTextEntry?: boolean;\n    readonly multiline?: boolean;\n    readonly allowFontScaling?: boolean;\n    readonly onChangeText?: (text: string) => void;\n    readonly onSelectionChange?: (event: {\n        nativeEvent: {\n            selection: {\n                start: number;\n                end: number;\n            };\n        };\n    }) => void;\n    readonly keyboardType?: string;\n    readonly maxLength?: number;\n    readonly onFocus?: (event: unknown) => void;\n    readonly onBlur?: (event: unknown) => void;\n    readonly onSubmitEditing?: (event: {\n        nativeEvent: {\n            text: string;\n        };\n    }) => void;\n    readonly autoFocus?: boolean;\n    readonly onChange?: (event: {\n        nativeEvent: {\n            text: string;\n            eventCount: number;\n            target: number | null;\n        };\n    }) => void;\n}",
+      "type": "export interface NativeTextInputProps extends NativeTextProps {\n    readonly value?: string;\n    readonly defaultValue?: string;\n    readonly editable?: boolean;\n    readonly readOnly?: boolean;\n    readonly showSoftInputOnFocus?: boolean;\n    readonly inputMode?: \"none\" | \"text\" | \"decimal\" | \"numeric\" | \"tel\" | \"search\" | \"email\" | \"url\";\n    readonly onEndEditing?: (event: {\n        nativeEvent: {\n            text: string;\n        };\n    }) => void;\n    readonly placeholder?: string;\n    readonly placeholderTextColor?: string | number;\n    readonly textAlign?: \"left\" | \"right\" | \"center\" | \"start\" | \"end\";\n    readonly secureTextEntry?: boolean;\n    readonly multiline?: boolean;\n    readonly allowFontScaling?: boolean;\n    readonly onChangeText?: (text: string) => void;\n    readonly onSelectionChange?: (event: {\n        nativeEvent: {\n            selection: {\n                start: number;\n                end: number;\n            };\n        };\n    }) => void;\n    readonly keyboardType?: string;\n    readonly maxLength?: number;\n    readonly onFocus?: (event: unknown) => void;\n    readonly onBlur?: (event: unknown) => void;\n    readonly onSubmitEditing?: (event: {\n        nativeEvent: {\n            text: string;\n        };\n    }) => void;\n    readonly autoFocus?: boolean;\n    readonly onChange?: (event: {\n        nativeEvent: {\n            text: string;\n            eventCount: number;\n            target: number | null;\n        };\n    }) => void;\n}",
       "references": ["react-native/primitives.d.ts#NativeTextProps"],
       "members": [
         "accessibilityElementsHidden",
@@ -6854,8 +6862,8 @@
       "references": ["services/nativeModuleRegistry.d.ts#RokuPlatform"]
     },
     "services/nativeModuleRegistry.d.ts#RokuStorageSection": {
-      "type": "export interface RokuStorageSection {\n    keys(): Promise<string[]>;\n    read(key: string): Promise<string | null>;\n    write(key: string, value: string | null): Promise<void>;\n}",
-      "members": ["keys", "read", "write"]
+      "type": "export interface RokuStorageSection {\n    keys(): Promise<string[]>;\n    read(key: string): Promise<string | null>;\n    write(key: string, value: string | null): Promise<void>;\n    readonly sync?: {\n        keys(): string[];\n        read(key: string): string | null;\n        write(key: string, value: string | null): Promise<void>;\n    };\n}",
+      "members": ["keys", "read", "sync", "write"]
     },
     "services/nativeModuleRegistry.d.ts#RokuViewHandle": {
       "type": "export type RokuViewHandle = NativeViewHandle;",

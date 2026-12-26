@@ -1,4 +1,5 @@
 import { PortableTextDecoder } from "./textDecoder";
+import { PortableFormData } from "./formData";
 import { URL, URLSearchParams } from "./vendor/portableURL.mjs";
 import { portableStructuredClone } from "./structuredClone";
 import { installLanguageRuntime } from "./languageRuntime";
@@ -42,17 +43,15 @@ function setGlobal(target: Record<string, unknown>, key: string, descriptor: Pro
   else Object.defineProperty(target, key, descriptor);
 }
 
-/** Install before the product graph is initialized. Returning a lease also
- * lets host qualification restore its original globals without leaking state. */
-export function installWebRuntime(
+function webGlobals(
+  target: Record<string, unknown>,
   transport?: WebTransport,
-  target: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
   timeZone?: string | null,
-): () => void {
-  const releaseLanguage = installLanguageRuntime();
+) {
   const values: Record<string, unknown> = {
     URL,
     URLSearchParams,
+    FormData: PortableFormData,
     Headers: PortableHeaders,
     Request: PortableRequest,
     Response: PortableResponse,
@@ -60,6 +59,20 @@ export function installWebRuntime(
     AbortController: PortableAbortController,
     AbortSignal: PortableAbortSignal,
   };
+  const leasedNavigator = owners.get(target)?.get("navigator")?.leases.at(-1)?.value;
+  // A host getter may initialize native services or throw. Leave it untouched,
+  // including when it replaces a navigator installed by an earlier root.
+  const navigator = Object.getOwnPropertyDescriptor(target, "navigator");
+  if (
+    !("navigator" in target) ||
+    (navigator &&
+      "value" in navigator &&
+      navigator.value === undefined &&
+      (navigator.writable || navigator.configurable))
+  )
+    values.navigator = { product: "ReactNative" };
+  else if (leasedNavigator !== undefined && navigator?.value === leasedNavigator)
+    values.navigator = leasedNavigator;
   const currentIntl = target.Intl;
   const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
   if (leasedIntl !== undefined && currentIntl === leasedIntl) values.Intl = currentIntl;
@@ -80,6 +93,17 @@ export function installWebRuntime(
     values.TextEncoder = PortableTextEncoder;
   if (typeof target.WebSocket !== "function" || target.WebSocket === UnavailableWebSocket)
     values.WebSocket = UnavailableWebSocket;
+  return values;
+}
+
+/** Install before the product graph is initialized. Returning a lease also
+ * lets host qualification restore its original globals without leaking state. */
+export function installWebRuntime(
+  transport?: WebTransport,
+  target: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
+  timeZone?: string | null,
+): () => void {
+  const releaseLanguage = installLanguageRuntime();
   let entries = owners.get(target);
   if (!entries) owners.set(target, (entries = new Map()));
   const releases = new Set<() => void>([releaseLanguage]);
@@ -98,6 +122,9 @@ export function installWebRuntime(
     if (failures.length) throw failures[0];
   };
   try {
+    // Reading host globals or validating transport capabilities can fail
+    // before the first web global is written. The language lease is live.
+    const values = webGlobals(target, transport, timeZone);
     for (const [key, value] of Object.entries(values)) {
       const entry = entries.get(key) ?? {
         previous: Object.getOwnPropertyDescriptor(target, key),
@@ -122,7 +149,8 @@ export function installWebRuntime(
               configurable: true,
             });
           else if (entry.previous) setGlobal(target, key, entry.previous);
-          else Reflect.deleteProperty(target, key);
+          else if (!Reflect.deleteProperty(target, key))
+            throw new TypeError(`Cannot release web global ${key}`);
         }
         entry.leases.splice(index, 1);
         if (!entry.leases.length) entries.delete(key);

@@ -8,6 +8,7 @@ import { registeredNativeModules } from "../react-native/nativeModuleTable";
 import { TurboModuleRegistry } from "../react-native/nativeModules";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { DeviceStorage } from "./DeviceServices";
+import { RegistryStorage } from "./RegistryStorage";
 import { registerNativeModule, type RokuPlatform } from "./nativeModuleRegistry";
 
 /** The table by any name, as a library reads it. */
@@ -145,10 +146,12 @@ it("gives platform.storage reads, writes, removals and key lists over the host's
   // The library's module is created while it loads, before any root is mounted.
   TurboModuleRegistry.getEnforcing("RNStorageUser");
   const preferences = platform.storage("preferences");
+  expect(preferences.sync).toBeUndefined();
   await expect(preferences.read("a")).rejects.toMatchObject({ code: "C01_ENVIRONMENT" });
   await expect(preferences.keys()).rejects.toMatchObject({ code: "C01_ENVIRONMENT" });
   const unbind = bindStorage(storage);
   try {
+    expect(preferences.sync).toBeUndefined();
     await expect(preferences.read("a")).resolves.toBeNull();
     await preferences.write("a", "1");
     await preferences.write("b", "2");
@@ -164,6 +167,195 @@ it("gives platform.storage reads, writes, removals and key lists over the host's
   }
 });
 
+it("shares sections and separates immediate write refusal from flush failure", async () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNSyncStorage", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNSyncStorage");
+  const preferences = platform.storage("preferences");
+  const sections = new Map<string, Map<string, string>>();
+  const flush = vi.fn(async () => true);
+  const unbind = bindStorage(
+    new RegistryStorage({
+      create(name) {
+        if (!sections.has(name)) sections.set(name, new Map());
+        const values = sections.get(name)!;
+        return {
+          exists: (key) => values.has(key),
+          read: (key) => values.get(key) ?? null,
+          getKeyList: () => [...values.keys()],
+          delete: (key) => values.delete(key),
+          write(key, value) {
+            if (key === "refused") return false;
+            values.set(key, value);
+            return true;
+          },
+        };
+      },
+      flush,
+    }),
+  );
+  try {
+    const sync = preferences.sync!;
+    expect(platform.storage("secure").sync).toBeUndefined();
+    expect(sync.read("name")).toBeNull();
+    const durable = sync.write("name", "first");
+    expect(sync.read("name")).toBe("first");
+    expect(flush).not.toHaveBeenCalled();
+    await durable;
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(await preferences.read("name")).toBe("first");
+    await preferences.write("name", "second");
+    expect(sync.read("name")).toBe("second");
+    expect(sync.keys()).toEqual(["name"]);
+    expect(sections.get("react-native-roku-preferences")?.get("name")).toBe("second");
+    expect(platform.storage("other").sync!.read("name")).toBeNull();
+    await sync.write("name", null);
+    expect(await preferences.keys()).toEqual([]);
+    expect(() => sync.write("refused", "value")).toThrow("C21_STORAGE_WRITE");
+    expect(sync.keys()).toEqual([]);
+
+    flush.mockClear();
+    const replaced = sync.write("name", "draft");
+    const independent = sync.write("language", "en");
+    const latest = sync.write("name", "final");
+    expect(sync.read("name")).toBe("final");
+    expect(sync.read("language")).toBe("en");
+    await expect(Promise.allSettled([replaced, independent, latest])).resolves.toMatchObject([
+      { status: "rejected", reason: { code: "C21_STORAGE_FLUSH" } },
+      { status: "fulfilled" },
+      { status: "fulfilled" },
+    ]);
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(await preferences.read("name")).toBe("final");
+    expect(await preferences.read("language")).toBe("en");
+
+    flush.mockResolvedValueOnce(false);
+    const pending = sync.write("name", "pending");
+    expect(sync.read("name")).toBe("pending");
+    await expect(pending).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+  } finally {
+    unbind();
+  }
+});
+
+it.each(["new", null])("rejects an edit to %s lost to an older rollback", async (edit) => {
+  let platform!: RokuPlatform;
+  const module = edit === null ? "RNStorageRemoval" : "RNStorageReplacement";
+  registerNativeModule(module, (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing(module);
+  let buffered: string | null = "old";
+  let finish!: (ok: boolean) => void;
+  const first = new Promise<boolean>((resolve) => {
+    finish = resolve;
+  });
+  const flush = vi.fn(async () => true).mockReturnValueOnce(first);
+  const unbind = bindStorage(
+    new RegistryStorage({
+      create: () => ({
+        exists: () => buffered !== null,
+        read: () => buffered,
+        write: (_key, value) => {
+          buffered = value;
+          return true;
+        },
+        delete: () => {
+          buffered = null;
+          return true;
+        },
+      }),
+      flush,
+    }),
+  );
+  try {
+    const section = platform.storage("plain");
+    const earlier = section.write("theme", "pending");
+    await Promise.resolve();
+    expect(flush).toHaveBeenCalledTimes(1);
+    const later = section.sync!.write("theme", edit);
+    expect(section.sync!.read("theme")).toBe(edit);
+    finish(false);
+    await expect(earlier).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+    await expect(later).rejects.toMatchObject({ code: "C21_STORAGE_FLUSH" });
+    expect(await section.read("theme")).toBe("old");
+  } finally {
+    finish(false);
+    unbind();
+  }
+});
+
+it("checks durability on the accepting host and sends later calls to the new host", async () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNStorageHandoff", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNStorageHandoff");
+  const mount = () => {
+    const { storage, sections } = memoryStorage();
+    const sync = {
+      keys: (name: string) => [...(sections.get(name)?.keys() ?? [])],
+      read: vi.fn((name: string, key: string) => sections.get(name)?.get(key) ?? null),
+      write: storage.write,
+    };
+    return { sync, release: bindStorage({ ...storage, sync }) };
+  };
+  const section = platform.storage("plain");
+  const first = mount();
+  const { write, keys } = section.sync!;
+  const accepted = write("item", "first");
+  first.release();
+  const second = mount();
+  try {
+    expect(keys()).toEqual([]);
+    const replacement = write("item", "second");
+    expect(keys()).toEqual(["item"]);
+    await Promise.all([accepted, replacement]);
+    expect(first.sync.read).toHaveBeenCalledExactlyOnceWith("plain", "item");
+    expect(second.sync.read).toHaveBeenCalledExactlyOnceWith("plain", "item");
+    expect(await section.read("item")).toBe("second");
+    const failure = new RokuHostError("C21_STORAGE_RECOVERY", "Read failed after flush");
+    second.sync.read.mockImplementationOnce(() => {
+      throw failure;
+    });
+    await expect(write("item", null)).rejects.toBe(failure);
+    expect(keys()).toEqual([]);
+  } finally {
+    second.release();
+  }
+  expect(() => keys()).toThrow("C21_STORAGE_HOST");
+  expect(() => write("item", "late")).toThrow("C21_STORAGE_HOST");
+});
+
+it("resolves previously captured synchronous methods against the current host", () => {
+  let platform!: RokuPlatform;
+  registerNativeModule("RNStorageHosts", (given) => ((platform = given), {}));
+  TurboModuleRegistry.getEnforcing("RNStorageHosts");
+  const section = platform.storage("plain");
+  const mount = (value: string) =>
+    bindStorage({
+      ...memoryStorage().storage,
+      sync: { read: () => value, keys: () => [], write: async () => {} },
+    });
+  const first = mount("first");
+  const read = section.sync!.read;
+  try {
+    expect(read("key")).toBe("first");
+  } finally {
+    first();
+  }
+  expect(section.sync).toBeUndefined();
+  expect(() => read("key")).toThrow("C21_STORAGE_HOST");
+  const noServices = bindNativeEnvironment({ viewport: { width: 1280, height: 720 } });
+  try {
+    expect(section.sync).toBeUndefined();
+  } finally {
+    noServices();
+  }
+  const second = mount("second");
+  try {
+    expect(read("key")).toBe("second");
+  } finally {
+    second();
+  }
+});
+
 it("lists keys through the synchronous registry port, and rejects when the host cannot list", async () => {
   let platform!: RokuPlatform;
   registerNativeModule("RNStorageKeys", (given) => ((platform = given), {}));
@@ -176,6 +368,16 @@ it("lists keys through the synchronous registry port, and rejects when the host 
   let unbind = bindStorage(sync);
   try {
     await expect(platform.storage("s").keys()).resolves.toEqual(["s:x"]);
+    expect(platform.storage("secure").sync).toBeUndefined();
+    await expect(platform.storage("secure").keys()).rejects.toMatchObject({
+      code: "C21_STORAGE_HOST",
+    });
+  } finally {
+    unbind();
+  }
+  unbind = bindStorage({ ...sync, keys: async () => ["host-key"] });
+  try {
+    await expect(platform.storage("secure").keys()).resolves.toEqual(["host-key"]);
   } finally {
     unbind();
   }

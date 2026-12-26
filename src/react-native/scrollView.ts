@@ -3,6 +3,7 @@ import {
   createElement,
   forwardRef,
   useImperativeHandle,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,11 +23,13 @@ import { clampScroll, focusScrollBounds, type FocusScrollProps } from "./focusSc
 import { coveredCollectionLayouts, type FocusScrollSource } from "./nativeLayout";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { degraded, warnOnce } from "../host/degrade";
+import { warnIgnoredProps } from "./ignoredProps";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeFocusEvent } from "./focusEvents";
 declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+declare const __DEV__: boolean;
 
 export interface ScrollEvent {
   readonly nativeEvent: {
@@ -69,6 +72,22 @@ const warnScrollObserver = () =>
     "A scroll callback failed. Scroll state and later layout notifications continue.",
   );
 
+/** Reports an offset that names no place in the content, and scrolls to the start. */
+function warnScrollOffset() {
+  degraded(
+    "C05_SCROLL_OFFSET",
+    "A negative or nonnumeric offset scrolls to the start of that axis.",
+  );
+  return 0;
+}
+
+const warnRetiredScroll = () =>
+  degraded(
+    "RETIRED_VIEW",
+    "Ignoring a scroll command after the ScrollView was replaced or unmounted.",
+    "retired-scroll",
+  );
+
 export function notifyScrollObserver<Args extends unknown[]>(
   callback: ((...args: Args) => void) | undefined,
   ...args: Args
@@ -96,15 +115,24 @@ export interface ScrollViewHandle extends NativeViewHandle {
 }
 /** A mounted scroll view, also returned by the list ref methods. */
 export type ScrollViewInstance = ScrollViewHandle;
-const scrollOffsets = new WeakMap<
-  object,
-  {
-    x: MutableValue<number>;
-    y: MutableValue<number>;
-    onFocusScroll?: (offset: number) => void;
-    readonly readExtents: () => { viewport: number; content: number } | undefined;
-  }
->();
+interface ScrollOffsets {
+  readonly x: MutableValue<number>;
+  readonly y: MutableValue<number>;
+  /** The mounted view these offsets are registered for. */
+  owner?: object;
+  onFocusScroll?: (offset: number) => void;
+  observers?: Set<() => void>;
+  readonly readExtents: () => { viewport: number; content: number } | undefined;
+}
+const scrollOffsets = new WeakMap<object, ScrollOffsets>();
+
+/** Forget the view that left, and stop the observers that watched it. */
+function releaseScrollOwner(offsets: ScrollOffsets) {
+  if (!offsets.owner) return;
+  scrollOffsets.delete(offsets.owner);
+  offsets.owner = undefined;
+  if (offsets.observers) for (const release of offsets.observers) release();
+}
 
 /** Reads the committed paging dimensions even if the scroll offset stayed fixed. */
 export function readScrollViewExtents(target: ScrollViewHandle | null) {
@@ -126,14 +154,22 @@ export function bindFocusScrollOffset(
 export function observeScrollOffset(target: unknown, listener: (offset: number) => void) {
   const offsets = target && typeof target === "object" ? scrollOffsets.get(target) : undefined;
   if (!offsets) return undefined;
-  const update = () => listener(offsets.x.get() || offsets.y.get());
+  const observers = (offsets.observers ??= new Set());
+  const update = () => {
+    // Shared values may already have copied the listeners for this update.
+    if (!observers.has(release)) return;
+    notifyScrollObserver(listener, offsets.x.get() || offsets.y.get());
+  };
   const releaseX = offsets.x.subscribe(update);
   const releaseY = offsets.y.subscribe(update);
-  update();
-  return () => {
+  const release = () => {
+    observers.delete(release);
     releaseX();
     releaseY();
   };
+  observers.add(release);
+  update();
+  return release;
 }
 const geometry = (event: unknown) =>
   (
@@ -150,6 +186,7 @@ const axes = {
 };
 const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
   (allProps, forwardedRef) => {
+    if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("ScrollView", allProps);
     const {
       tvFocusScrollPlan,
       contentInset,
@@ -162,13 +199,25 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     const host = useNativeHost(),
       outer = useRef<NativeViewHandle>(null),
       latest = useRef(allProps);
-    latest.current = allProps;
-    const x = useMemo(() => makeMutable(0), []),
-      y = useMemo(() => makeMutable(0), []);
-    const offsetX = useSyncExternalStore(x.subscribe, x.get),
-      offsetY = useSyncExternalStore(y.subscribe, y.get);
     const viewport = useRef<{ width: number; height: number } | null>(null),
       content = useRef<{ width: number; height: number } | null>(null);
+    // A list binds its focus listener once, even if its nativeID later changes.
+    const offsets = useMemo<ScrollOffsets>(
+      () => ({
+        x: makeMutable(0),
+        y: makeMutable(0),
+        readExtents: () => {
+          const axis = latest.current.horizontal ? "width" : "height";
+          const frame = viewport.current;
+          const extent = content.current;
+          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
+        },
+      }),
+      [],
+    );
+    const { x, y } = offsets;
+    const offsetX = useSyncExternalStore(x.subscribe, x.get),
+      offsetY = useSyncExternalStore(y.subscribe, y.get);
     const pending = useRef<{
       x?: number;
       y?: number;
@@ -274,15 +323,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       scrolls.current++;
       // React Native scrolls to the nearest valid offset, so a negative or
       // missing number goes to the start. Offsets past the end are clamped below.
-      const nearest = (value: number | undefined) =>
-        value == null || (Number.isFinite(value) && value >= 0) || value === Infinity
-          ? value
-          : (degraded(
-              "C05_SCROLL_OFFSET",
-              `Scroll offset ${String(value)} is negative or not a number; the view scrolls to the start of that axis.`,
-            ),
-            0);
-      options = { ...options, x: nearest(options.x), y: nearest(options.y) };
+      let { x: toX, y: toY } = options;
+      if (toX != null && !(typeof toX === "number" && toX >= 0)) toX = warnScrollOffset();
+      if (toY != null && !(typeof toY === "number" && toY >= 0)) toY = warnScrollOffset();
+      options = { x: toX, y: toY, animated: options.animated };
       pending.current = options;
       if (!viewport.current || !content.current) return;
       const nextX = Math.min(
@@ -322,44 +366,63 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       });
     };
     useImperativeHandle(forwardedRef, () => {
-      if (!outer.current)
+      const owner = outer.current;
+      if (!owner)
         throw new RokuHostError("C05_SCROLL_ATTACHMENT", "The scroll owner has not attached");
-      const handle = Object.assign(outer.current, {
+      // Keep the live focus-move path free of extra function calls.
+      const handle = Object.assign(owner, {
         scrollTo(
           options: { x?: number; y?: number; animated?: boolean } | number = {},
           legacyY?: number,
           animated?: boolean,
         ) {
-          apply(typeof options === "number" ? { x: options, y: legacyY, animated } : options);
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
+          if (typeof options === "number") {
+            if (typeof __DEV__ !== "undefined" && __DEV__)
+              warnOnce(
+                "legacy-scroll-to",
+                "C05_SCROLL_OFFSET",
+                "Numeric scrollTo is deprecated. Roku takes two offsets in x, y order. " +
+                  "Use scrollTo({ x, y, animated }) instead.",
+              );
+            // One number scrolls along the view's axis, as TVTextScrollView expects.
+            // Keep the published Roku order for callers passing both offsets.
+            apply(
+              legacyY == null && !latest.current.horizontal
+                ? { y: options, animated }
+                : { x: options, y: legacyY, animated },
+            );
+            return;
+          }
+          apply(
+            options?.x == null && options?.y == null
+              ? { x: 0, y: 0, animated: options?.animated }
+              : options,
+          );
         },
         scrollToEnd(options: { animated?: boolean } = {}) {
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
           apply({
             [latest.current.horizontal ? "x" : "y"]: Number.MAX_SAFE_INTEGER,
-            animated: options.animated,
+            animated: options?.animated,
           });
         },
         getScrollResponder(): ScrollViewHandle {
           return handle;
         },
         getScrollableNode() {
-          return findNodeHandle(outer.current);
+          return host.active && outer.current === owner ? findNodeHandle(owner) : null;
         },
         flashScrollIndicators() {
+          if (!host.active || outer.current !== owner) return warnRetiredScroll();
           host.runSync(flash);
         },
       });
-      scrollOffsets.set(handle, {
-        x,
-        y,
-        readExtents: () => {
-          const axis = latest.current.horizontal ? "width" : "height";
-          const frame = viewport.current;
-          const extent = content.current;
-          if (frame && extent) return { viewport: frame[axis], content: extent[axis] };
-        },
-      });
+      if (offsets.owner !== handle) releaseScrollOwner(offsets);
+      offsets.owner = handle;
+      scrollOffsets.set(handle, offsets);
       return handle;
-    }, [host]);
+    }, [host, props.nativeID, offsets]);
     useLayoutEffect(() => {
       const token = ++generation.current;
       void host.whenCommitted().then(
@@ -390,8 +453,9 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         x.cancel();
         y.cancel();
         clearTimeout(indicatorTimer.current);
+        releaseScrollOwner(offsets);
       };
-    }, [x, y]);
+    }, [x, y, offsets]);
     // Like React Native on Android TV and tvOS, a focused descendant is scrolled
     // into view: the smallest move that shows all of it, or its start when it is
     // larger than the viewport. The focus handlers run first; when one of them
@@ -482,7 +546,6 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
         if (next !== current) apply({ [horizontal ? "x" : "y"]: Math.max(0, next) }, true, true);
       });
     };
-    revealing.current = reveal;
     const sizeChanged = () =>
       apply(pending.current ?? { x: x.get(), y: y.get(), animated: false }, false);
     const extent = content.current,
@@ -512,7 +575,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       contentStyle?.insetInlineStart == null;
     const indicatorY = vertical ? ((frame.height - 8) * offsetY) / extent.height : 0;
     const indicatorX = horizontal ? ((frame.width - 8) * offsetX) / extent.width : 0;
-    scrollLayers.current = (nextX, nextY) => {
+    const layersForOffset = (nextX: number, nextY: number) => {
       const contentID = contentLayer.current?.nativeID;
       if (!translateContent || !contentID) return undefined;
       // The scroll shows the indicators (see `flash`), so the render that follows
@@ -548,6 +611,13 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       }
       return layers;
     };
+    // A transition can render a different axis while the old layer still
+    // receives focus and scroll commands. Publish all three together.
+    useInsertionEffect(() => {
+      latest.current = allProps;
+      revealing.current = reveal;
+      scrollLayers.current = layersForOffset;
+    });
     const onLayout = (event: unknown) => {
       const value = geometry(event);
       const previous = viewport.current;

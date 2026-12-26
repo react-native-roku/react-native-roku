@@ -9,6 +9,8 @@ import {
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded, warnOnce } from "../host/degrade";
+import { absoluteFillAxes, type LayoutStyle } from "../layout/flexLayout";
+import { warnIgnoredProps } from "./ignoredProps";
 import {
   generatedSceneFields,
   plainImageLayout,
@@ -16,7 +18,7 @@ import {
 } from "../renderer/sceneElements";
 import { background, useElement, View, type NativeElementProps } from "./primitives";
 import { currentImageProbe } from "./imageProbe";
-import { rokuColor, type NativeStyle } from "./styleSheet";
+import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import { useNativeHost } from "./nativeHostContext";
 import { hasRoundedCorners, insetBorder } from "../graphics/surfaces";
 import { nativeImage } from "./nativeLayout";
@@ -27,9 +29,9 @@ export interface ImageSource {
   readonly width?: number;
   readonly height?: number;
   readonly scale?: number;
-  /** Roku's Poster cannot send request headers. A source that sets them is rejected. */
+  /** Roku's Poster ignores headers with a development warning. */
   readonly headers?: Readonly<Record<string, string>>;
-  /** Accepted for React Native source objects; Roku ignores them. */
+  /** Accepted for React Native source objects. */
   readonly bundle?: string;
   readonly method?: string;
   readonly body?: string;
@@ -138,23 +140,56 @@ function single(source: ImageSource | string | number | null | undefined): Image
   if (typeof source === "object" && !Array.isArray(source)) return source;
   return unresolvedAsset();
 }
-/** A list picks the entry whose pixel count is closest to the view, or the first without a view size. */
+
+function usableUri(value: unknown): value is string {
+  if (typeof value === "string" && value.trim().length > 0) return true;
+  degraded(
+    "C08_IMAGE_ASSET",
+    "Skipping an image source without a non-empty URI. Supply a URI or a packaged image.",
+    "C08_IMAGE_ASSET:uri",
+  );
+  return false;
+}
+
+function pixelLength(value: unknown): number {
+  if (typeof value === "number") return value;
+  return typeof value === "string" ? Number(value) : NaN;
+}
+
+/** Pick the nearest known pixel count, or the first usable URI without a size match. */
 function pick(
   source: ImageSourcePropType | undefined,
   style?: { width?: unknown; height?: unknown },
 ): ImageSource | null {
   if (!Array.isArray(source)) return single(source as ImageSource | string | number | null);
-  const list = (source as readonly ImageSource[]).filter((entry) => typeof entry?.uri === "string");
-  const wanted = Number(style?.width) * Number(style?.height);
-  if (!(wanted > 0)) return list[0] ?? null;
-  const area = (entry: ImageSource) => (entry.width ?? 0) * (entry.height ?? 0);
-  return (
-    list.reduce<ImageSource | null>(
-      (best, entry) =>
-        !best || Math.abs(area(entry) - wanted) < Math.abs(area(best) - wanted) ? entry : best,
-      null,
-    ) ?? null
-  );
+  const width = pixelLength(style?.width);
+  const height = pixelLength(style?.height);
+  const wanted = width * height;
+  const matchSize = width > 0 && height > 0 && Number.isFinite(wanted);
+  let best: ImageSource | null = null;
+  let distance = Infinity;
+  for (const entry of source as readonly ImageSource[]) {
+    if (!usableUri(entry?.uri)) continue;
+    best ??= entry;
+    if (!matchSize || entry.width == null || entry.height == null) continue;
+    const w = pixelLength(entry.width);
+    const h = pixelLength(entry.height);
+    const area = w * h;
+    if (!Number.isFinite(area) || w < 0 || h < 0) {
+      degraded(
+        "C08_IMAGE_ASSET",
+        "Ignoring invalid image dimensions when choosing a source. Supply positive pixel sizes.",
+        "C08_IMAGE_ASSET:size",
+      );
+      continue;
+    }
+    if (area === 0) continue;
+    const delta = Math.abs(area - wanted);
+    if (delta >= distance) continue;
+    distance = delta;
+    best = entry;
+  }
+  return best;
 }
 function ignoredHeaders(): void {
   degraded(
@@ -162,10 +197,31 @@ function ignoredHeaders(): void {
     "The Roku Poster cannot send request headers; the image is requested without them and may fail to load.",
   );
 }
-function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof pick>[1]): string {
+function posterSource(source: ImageSourcePropType | undefined, style: LayoutStyle) {
   const chosen = pick(source, style);
   if (chosen == null) return "";
-  if (typeof chosen.uri !== "string") return unresolvedAsset() ?? "";
+  if (!usableUri(chosen.uri)) return "";
+  // A Poster would issue a normal network load even for a cache-only request.
+  // It cannot replace a request with a body or another method with a GET.
+  if (/^https?:/i.test(chosen.uri.trim())) {
+    if (chosen.cache === "only-if-cached") {
+      const error = "Roku cannot check the image cache. Skipping a cache-only network image.";
+      degraded("C08_IMAGE_CACHE", error, "image-cache-only");
+      return { uri: chosen.uri, error };
+    }
+    const method = chosen.method ?? "GET";
+    if (chosen.body || typeof method !== "string" || method.toUpperCase() !== "GET") {
+      const error = "Roku can only load images with GET and no body. Skipping this request.";
+      degraded("C08_IMAGE_LOAD", error, "image-request-method");
+      return { uri: chosen.uri, error };
+    }
+    if (chosen.cache && chosen.cache !== "default")
+      degraded(
+        "C08_IMAGE_CACHE",
+        "Roku controls image caching. The Poster uses its default cache policy.",
+        "image-cache-policy",
+      );
+  }
   if (chosen.headers && Object.keys(chosen.headers).length) ignoredHeaders();
   return packagedImages.get(chosen.uri) ?? chosen.uri;
 }
@@ -181,6 +237,38 @@ const modes = {
   none: "noScale",
   "scale-down": "limitSize",
 } as const;
+
+function isFit(value: unknown): value is keyof typeof modes {
+  return typeof value === "string" && Object.hasOwn(modes, value);
+}
+
+function imageFit(props: ImageProps, style: LayoutStyle): keyof typeof modes {
+  if (props.contentFit == null) {
+    // React Native resolves objectFit before either form of resizeMode.
+    if (isFit(style.objectFit))
+      return style.objectFit === "scale-down" ? "contain" : style.objectFit;
+    if (style.objectFit != null)
+      degraded(
+        "C08_IMAGE_FIT",
+        "Ignoring an unknown objectFit. Using resizeMode or the default cover.",
+        "C08_IMAGE_FIT:objectFit",
+      );
+    const mode = props.resizeMode ?? style.resizeMode ?? "cover";
+    if (mode === "stretch") return "fill";
+    if (mode === "repeat") {
+      degraded(
+        "C08_IMAGE_FIT",
+        "Roku draws one image for repeat. Use a pre-tiled source to fill the frame.",
+        "C08_IMAGE_FIT:repeat",
+      );
+      return "none";
+    }
+    if (mode === "center") return "none";
+    if (isFit(mode)) return mode;
+  } else if (isFit(props.contentFit)) return props.contentFit;
+  degraded("C08_IMAGE_FIT", "Unknown image fit. Drawing the image with cover.");
+  return "cover";
+}
 
 type ImageLoadSession = Readonly<
   Record<"bitmapWidth" | "bitmapHeight" | "loadStatus", (value: unknown) => void>
@@ -205,6 +293,18 @@ function notifyImageLoadListener<Args extends unknown[]>(
   } catch {
     warnImageLoadListener();
   }
+}
+
+function observedPixels(value: unknown): number {
+  if (value == null || value === "") return 0;
+  const pixels = pixelLength(value);
+  if (Number.isSafeInteger(pixels) && pixels >= 0) return pixels;
+  warnOnce(
+    "invalid-poster-size",
+    "C08_IMAGE_LOAD",
+    "Ignoring an invalid Poster dimension. Waiting for a positive pixel size.",
+  );
+  return 0;
 }
 
 function createImageLoadSession(
@@ -234,13 +334,13 @@ function createImageLoadSession(
     bitmapWidth(value) {
       const props = currentProps(session);
       if (!props || loaded || failed) return;
-      width = Number(value);
+      width = observedPixels(value);
       finish(props);
     },
     bitmapHeight(value) {
       const props = currentProps(session);
       if (!props || loaded || failed) return;
-      height = Number(value);
+      height = observedPixels(value);
       finish(props);
     },
     loadStatus(value) {
@@ -265,26 +365,40 @@ function createImageLoadSession(
   return session;
 }
 
+function sizedSource(source: ImageSourcePropType | undefined): ImageSource | undefined {
+  if (!source || typeof source !== "object") return;
+  if ("uri" in source) return source;
+  if (Array.isArray(source) && source.length === 1) return source[0];
+}
+
+declare const __DEV__: boolean;
 const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => {
   const { width, height, alt } = props;
-  const style = useMemo<NativeStyle>(
-    () =>
-      width == null && height == null
-        ? props.style
-        : [{ ...(width != null && { width }), ...(height != null && { height }) }, props.style],
-    [width, height, props.style],
-  );
+  const descriptor = sizedSource(props.src ?? props.source);
+  const sourceWidth = descriptor?.width;
+  const sourceHeight = descriptor?.height;
+  const style = useMemo<NativeStyle>(() => {
+    if (width == null && height == null && sourceWidth == null && sourceHeight == null)
+      return props.style;
+    const authored = flattenStyle(props.style);
+    const fill = authored?.position === "absolute" ? absoluteFillAxes(authored) : undefined;
+    const w = fill?.width ? width : (sourceWidth ?? width);
+    const h = fill?.height ? height : (sourceHeight ?? height);
+    return { ...(w != null && { width: w }), ...(h != null && { height: h }), ...authored };
+  }, [width, height, sourceWidth, sourceHeight, props.style]);
   const element = useElement(
       { ...props, style, accessibilityLabel: props.accessibilityLabel ?? alt },
       ref,
     ),
     host = useNativeHost(),
-    source = uri(props.source ?? props.src, element.style),
-    placeholder = uri(
+    request = posterSource(props.src ?? props.source, element.style),
+    source = typeof request === "string" ? request : "",
+    placeholder = posterSource(
       props.placeholder ?? props.defaultSource ?? props.loadingIndicatorSource,
       element.style,
     ),
     tint = props.tintColor ?? element.style.tintColor;
+  if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("Image", props, element.style);
   const rounded = hasRoundedCorners(element.style),
     border = rounded ? insetBorder(element.style) : 0;
   if (props.transition)
@@ -301,21 +415,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       "C08_IMAGE_POSITION",
       "Only centered image positioning is drawn; the image is centered instead.",
     );
-  const requestedFit =
-    props.contentFit ??
-    (props.resizeMode === "stretch"
-      ? "fill"
-      : // The Poster cannot tile, so "repeat" shows the image at its own size.
-        props.resizeMode === "center" || props.resizeMode === "repeat"
-        ? "none"
-        : (props.resizeMode ?? "cover"));
-  // React Native treats an unknown resizeMode as its default, "cover".
-  if (!(requestedFit in modes))
-    degraded(
-      "C08_IMAGE_FIT",
-      `Image fit "${String(requestedFit)}" is not available; the image is drawn with "cover".`,
-    );
-  const fit = requestedFit in modes ? requestedFit : "cover";
+  const fit = imageFit(props, element.style);
   const bounds = host.graphics?.textureBounds;
   const compactUI =
     !!bounds && (bounds.width < host.viewport.width || bounds.height < host.viewport.height);
@@ -328,15 +428,14 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
           fit !== "fill" &&
           props.resizeMethod !== "none" &&
           props.resizeMethod !== "scale")));
-  const resourceKey = JSON.stringify([props.recyclingKey ?? "", source]);
+  const resourceKey = JSON.stringify([props.recyclingKey ?? "", request]);
+  const rejection = typeof request === "string" ? undefined : request.error;
   const live = useRef(false);
-  useLayoutEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-  const committed = useRef<{ props: ImageProps; session: ImageLoadSession } | null>(null);
+  const committed = useRef<{
+    props: ImageProps;
+    session: ImageLoadSession;
+    rejected?: boolean;
+  } | null>(null);
   // The Poster key and event lifetime change together. Pending React renders
   // keep the prior mounted Poster and its committed callbacks authoritative.
   const session = useMemo(
@@ -349,16 +448,29 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     [host, resourceKey, source],
   );
   useInsertionEffect(() => {
-    committed.current = { props, session };
+    if (committed.current?.session === session) committed.current.props = props;
+    else committed.current = { props, session };
   }, [props, session]);
+  useLayoutEffect(() => {
+    live.current = true;
+    const current = committed.current;
+    if (rejection && current && !current.rejected && host.active) {
+      current.rejected = true;
+      notifyImageLoadListener(current.props.onError, imageError(rejection));
+      if (live.current && host.active && committed.current?.session === session)
+        notifyImageLoadListener(current.props.onLoadEnd);
+    }
+    return () => {
+      live.current = false;
+    };
+  }, [host, rejection, session]);
   const paint = background(element.style, host.graphics);
   const posterFields = source
     ? {
         // The field planner fills in the bounds before uri starts decoding.
         ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
-        loadDisplayMode:
-          compactUI && fit === "none" ? "limitSize" : modes[fit as keyof typeof modes],
-        loadingBitmapUri: placeholder,
+        loadDisplayMode: compactUI && fit === "none" ? "limitSize" : modes[fit],
+        loadingBitmapUri: typeof placeholder === "string" ? placeholder : "",
         ...(tint != null && { blendColor: rokuColor(tint) }),
         shaderCompatible: rounded,
         uri: source,
@@ -430,8 +542,15 @@ ImageComponent.displayName = "RokuImage";
 type SizeSuccess = (width: number, height: number) => void;
 function loadSize(url: string, purpose?: "prefetch"): Promise<ImageSize> {
   const probe = currentImageProbe();
-  if (typeof url !== "string" || !url)
+  if (typeof url !== "string" || !url.trim()) {
+    if (purpose === "prefetch")
+      warnOnce(
+        "invalid-prefetch-uri",
+        "C08_IMAGE_ASSET",
+        "Image.prefetch needs a non-empty URI for each image. Returning false.",
+      );
     return Promise.reject(new RokuHostError("C08_IMAGE_ASSET", "Image needs a non-empty URI"));
+  }
   if (!probe)
     return Promise.reject(
       new RokuHostError(
@@ -441,18 +560,21 @@ function loadSize(url: string, purpose?: "prefetch"): Promise<ImageSize> {
     );
   return probe.load(packagedImages.get(url) ?? url, purpose);
 }
+function warnSizeFailure() {
+  warnOnce(
+    "image-size-failed",
+    "C08_IMAGE_LOAD",
+    "Image.getSize failed. Pass a failure callback to handle the error.",
+  );
+}
 function answerSize(
   promise: Promise<ImageSize>,
-  url: string,
   success?: SizeSuccess,
   failure?: (error: unknown) => void,
 ): Promise<ImageSize> | void {
   if (typeof success !== "function") return promise;
   void promise
-    .then(
-      ({ width, height }) => success(width, height),
-      failure ?? (() => console.warn("Failed to get size for image: " + url)),
-    )
+    .then(({ width, height }) => success(width, height), failure ?? warnSizeFailure)
     .catch(() =>
       warnOnce(
         "image-size-callback",
@@ -462,11 +584,19 @@ function answerSize(
     );
 }
 async function prefetch(urls: string | readonly string[], _policy?: unknown): Promise<boolean> {
-  const list = typeof urls === "string" ? [urls] : urls;
+  const list = Array.isArray(urls) ? urls : [urls];
   if (!list.length) return false;
   // Success means each image loaded and decoded on the device. Any failure gives false.
-  const results = await Promise.allSettled(list.map((url) => loadSize(url, "prefetch")));
+  const results = await Promise.allSettled(Array.from(list, (url) => loadSize(url, "prefetch")));
   return results.every((result) => result.status === "fulfilled");
+}
+function warnImageCache() {
+  warnOnce(
+    "image-cache",
+    "C08_IMAGE_CACHE",
+    "Roku cannot inspect or clear the image cache. Queries return no entries and clears " +
+      "return false. Use onLoad to observe a loaded image.",
+  );
 }
 function resolveAssetSource(source: null | undefined): null;
 function resolveAssetSource(source: NonNullable<ImageSourcePropType>): ImageResolvedAssetSource;
@@ -475,13 +605,15 @@ function resolveAssetSource(
 ): ImageResolvedAssetSource | null;
 function resolveAssetSource(source: ImageSourcePropType | undefined) {
   const chosen = pick(source);
-  if (chosen == null) return null;
-  if (typeof chosen.uri !== "string") return unresolvedAsset() as never;
+  if (!chosen && !Array.isArray(source)) return null;
+  // Callers read .uri directly from a descriptor or list. An empty URI
+  // represents no drawable candidate, just as it does for the Poster.
+  const address = chosen?.uri;
   return {
-    uri: packagedImages.get(chosen.uri) ?? chosen.uri,
-    width: chosen.width ?? 0,
-    height: chosen.height ?? 0,
-    scale: chosen.scale ?? 1,
+    uri: usableUri(address) ? (packagedImages.get(address) ?? address) : "",
+    width: chosen?.width ?? 0,
+    height: chosen?.height ?? 0,
+    scale: chosen?.scale ?? 1,
   };
 }
 export const Image = Object.assign(ImageComponent, {
@@ -492,7 +624,7 @@ export const Image = Object.assign(ImageComponent, {
     success?: SizeSuccess,
     failure?: (error: unknown) => void,
   ): Promise<ImageSize> | void {
-    return answerSize(loadSize(url), url, success, failure);
+    return answerSize(loadSize(url), success, failure);
   },
   /** Roku cannot send request headers, so `headers` are ignored with one development warning; it is `getSize`. */
   getSizeWithHeaders(
@@ -502,7 +634,7 @@ export const Image = Object.assign(ImageComponent, {
     failure?: (error: unknown) => void,
   ): Promise<ImageSize> | void {
     if (headers && Object.keys(headers).length) ignoredHeaders();
-    return answerSize(loadSize(url), url, success, failure);
+    return answerSize(loadSize(url), success, failure);
   },
   /** True when every image loaded on the device; false when one failed or no screen is mounted. */
   prefetch,
@@ -510,13 +642,22 @@ export const Image = Object.assign(ImageComponent, {
   /** Roku cannot say what its image cache holds, so this always resolves `{}`. */
   queryCache: async (
     _urls: readonly string[],
-  ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => ({}),
+  ): Promise<Record<string, "memory" | "disk" | "disk/memory">> => {
+    if (_urls?.length) warnImageCache();
+    return {};
+  },
   resolveAssetSource,
   // No positive cache claim is made without a corresponding native capability.
   /** @deprecated Use the installed image library for cache operations. */
-  clearMemoryCache: async (): Promise<boolean> => false,
+  clearMemoryCache: async (): Promise<boolean> => {
+    warnImageCache();
+    return false;
+  },
   /** @deprecated Use the installed image library for cache operations. */
-  clearDiskCache: async (): Promise<boolean> => false,
+  clearDiskCache: async (): Promise<boolean> => {
+    warnImageCache();
+    return false;
+  },
 });
 /** @deprecated In React Native 0.88. Compose an Image and its overlay inside a View. */
 export const ImageBackground = forwardRef<

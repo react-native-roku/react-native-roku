@@ -89,26 +89,123 @@ const JUSTIFY = {
   "space-evenly": Yoga.JUSTIFY_SPACE_EVENLY,
 };
 
-function dimension(value: unknown, name: string): number | string {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && (value === "auto" || /^-?\d+(?:\.\d+)?%$/.test(value)))
-    return value;
-  throw new RokuHostError(
-    "C03_LAYOUT_VALUE",
-    `${name}=${String(value)} is not a supported dimension`,
-  );
-}
-function numeric(value: unknown, name: string): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  throw new RokuHostError("C03_LAYOUT_VALUE", `${name} must be finite`);
-}
-function enumValue<T extends Record<string, number>>(
-  values: T,
+const points = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+/** Both writers must clear a rejected value, including on a reused Yoga node. */
+export function dimension(
   value: unknown,
   name: string,
-): T[keyof T] {
-  if (typeof value === "string" && value in values) return values[value] as T[keyof T];
-  throw new RokuHostError("C03_LAYOUT_VALUE", `${name}=${String(value)} is not implemented`);
+  signed = false,
+): number | string | undefined {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value))) {
+    if (signed || value >= 0) return value;
+  } else if (typeof value === "string") {
+    if (
+      value === "auto" &&
+      (name === "width" || name === "height" || name === "flexBasis" || name.startsWith("margin"))
+    )
+      return value;
+    // React Native parses the same CSS number before a percent sign or on its own.
+    const percent = value.endsWith("%");
+    const token = percent ? value.slice(0, -1) : value.trim();
+    if (!points.test(token)) return ignoredLength(name);
+    const number = Number(token);
+    if (!Number.isFinite(Math.fround(number))) return ignoredLength(name);
+    if (signed || number >= 0) {
+      if (percent) return value;
+      degraded("C03_LAYOUT_VALUE", `${name} is a numeric string. Using points.`, "string-points");
+      return number;
+    }
+  } else return ignoredLength(name);
+  degraded("C03_LAYOUT_VALUE", `Negative ${name} is treated as 0.`, "negative-size");
+  return 0;
+}
+
+function ignoredLength(name: string): undefined {
+  degraded(
+    "C03_LAYOUT_VALUE",
+    `Ignoring unsupported ${name}. Use points or a percentage.`,
+    "unsupported-length",
+  );
+  return undefined;
+}
+
+export function numeric(value: unknown, name: string): number {
+  if (typeof value === "number" && Number.isFinite(Math.fround(value))) return value;
+  if (
+    typeof value === "string" &&
+    points.test(value.trim()) &&
+    Number.isFinite(Math.fround(Number(value)))
+  ) {
+    degraded("C03_LAYOUT_VALUE", `Reading ${name} as a number.`, "string-number");
+    return Number(value);
+  }
+  degraded("C03_LAYOUT_VALUE", `Ignoring an invalid ${name}.`, "unsupported-number");
+  return NaN;
+}
+
+export function enumValue(
+  values: Record<string, number>,
+  value: unknown,
+  name: string,
+  fallback: number,
+): number {
+  if (typeof value === "string" && typeof values[value] === "number") return values[value];
+  if (name === "alignContent" && value === "space-evenly") {
+    degraded(
+      "C03_LAYOUT_VALUE",
+      "Yoga 2 uses space-around for alignContent: space-evenly.",
+      "align-content-evenly",
+    );
+    return Yoga.ALIGN_SPACE_AROUND;
+  }
+  degraded("C03_LAYOUT_VALUE", `Using the default for unsupported ${name}.`, "enum-" + name);
+  return fallback;
+}
+
+export function layoutAspectRatio(value: unknown): number {
+  if (value == null || value === "auto") return NaN;
+  try {
+    const ratio = yogaAspectRatio(value);
+    // Yoga divides by this value after converting it to single precision.
+    const native = Math.fround(ratio);
+    if (native > 0 && Number.isFinite(native)) return ratio;
+  } catch (error) {
+    if (!(error instanceof RokuHostError) || error.code !== "C03_LAYOUT_VALUE") throw error;
+  }
+  degraded("C03_LAYOUT_VALUE", "Ignoring an invalid aspectRatio.", "aspect-ratio");
+  return NaN;
+}
+
+// Old Yoga lets its start/end fallback to EDGE_ALL mask an explicit side.
+// In Yoga edge order, resolve the first usable value for each side.
+export const POSITION_EDGES = [
+  ["left", "insetInline", "inset"],
+  ["top", "insetBlockStart", "insetBlock", "inset"],
+  ["right", "insetInline", "inset"],
+  ["bottom", "insetBlockEnd", "insetBlock", "inset"],
+  ["insetInlineStart", "start"],
+  ["insetInlineEnd", "end"],
+] as const;
+
+export function positionLength(style: LayoutStyle, keys: readonly string[]) {
+  for (const key of keys) {
+    if (style[key] == null) continue;
+    const length = dimension(style[key], key, true);
+    if (length !== undefined) return length;
+  }
+}
+
+/** A default image size must leave room for Yoga to stretch between opposing edges. */
+export function absoluteFillAxes(style: LayoutStyle) {
+  const resolved = resolveYogaStyle(style);
+  const set = (edge: number) => positionLength(resolved, POSITION_EDGES[edge]) !== undefined;
+  // Both layout engines give Yoga a left-to-right containing block.
+  return {
+    width:
+      (set(Yoga.EDGE_START) || set(Yoga.EDGE_LEFT)) && (set(Yoga.EDGE_END) || set(Yoga.EDGE_RIGHT)),
+    height: set(Yoga.EDGE_TOP) && set(Yoga.EDGE_BOTTOM),
+  };
 }
 
 function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
@@ -117,29 +214,39 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
     const authored = style[name];
     if (authored == null) continue;
     const value = dimension(authored, name);
+    if (value === undefined) continue;
     if (value === "auto") {
       if (name === "width") node.setWidthAuto();
       else if (name === "height") node.setHeightAuto();
-      else if (name !== "flexBasis")
-        throw new RokuHostError("C03_LAYOUT_VALUE", `${name} does not admit auto`);
       // Styles are applied to a freshly reset node. Its default flex basis is
       // already auto; the old JS setter accepts numbers/percentages but rejects this token.
     } else if (typeof value === "string") node[percentSetter](Number.parseFloat(value));
     else node[setter](value);
   }
-  node.setFlexDirection(enumValue(DIRECTIONS, style.flexDirection ?? "column", "flexDirection"));
+  node.setFlexDirection(
+    enumValue(
+      DIRECTIONS,
+      style.flexDirection ?? "column",
+      "flexDirection",
+      Yoga.FLEX_DIRECTION_COLUMN,
+    ),
+  );
   if (style.flex != null) node.setFlex(numeric(style.flex, "flex"));
   if (style.flexGrow != null) node.setFlexGrow(numeric(style.flexGrow, "flexGrow"));
   if (style.flexShrink != null) node.setFlexShrink(numeric(style.flexShrink, "flexShrink"));
-  if (style.aspectRatio != null) node.setAspectRatio(yogaAspectRatio(style.aspectRatio));
+  if (style.aspectRatio != null) node.setAspectRatio(layoutAspectRatio(style.aspectRatio));
   if (style.alignItems != null)
-    node.setAlignItems(enumValue(ALIGNMENTS, style.alignItems, "alignItems"));
+    node.setAlignItems(enumValue(ALIGNMENTS, style.alignItems, "alignItems", Yoga.ALIGN_STRETCH));
   if (style.alignSelf != null)
-    node.setAlignSelf(enumValue(ALIGNMENTS, style.alignSelf, "alignSelf"));
+    node.setAlignSelf(enumValue(ALIGNMENTS, style.alignSelf, "alignSelf", Yoga.ALIGN_AUTO));
   if (style.alignContent != null)
-    node.setAlignContent(enumValue(ALIGNMENTS, style.alignContent, "alignContent"));
+    node.setAlignContent(
+      enumValue(ALIGNMENTS, style.alignContent, "alignContent", Yoga.ALIGN_FLEX_START),
+    );
   if (style.justifyContent != null)
-    node.setJustifyContent(enumValue(JUSTIFY, style.justifyContent, "justifyContent"));
+    node.setJustifyContent(
+      enumValue(JUSTIFY, style.justifyContent, "justifyContent", Yoga.JUSTIFY_FLEX_START),
+    );
   node.setFlexWrap(
     enumValue(
       {
@@ -149,6 +256,7 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
       },
       style.flexWrap ?? "nowrap",
       "flexWrap",
+      Yoga.WRAP_NO_WRAP,
     ),
   );
   node.setPositionType(
@@ -159,11 +267,17 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
       },
       style.position ?? "relative",
       "position",
+      Yoga.POSITION_TYPE_RELATIVE,
     ),
   );
   if (style.display != null)
     node.setDisplay(
-      enumValue({ flex: Yoga.DISPLAY_FLEX, none: Yoga.DISPLAY_NONE }, style.display, "display"),
+      enumValue(
+        { flex: Yoga.DISPLAY_FLEX, none: Yoga.DISPLAY_NONE },
+        style.display,
+        "display",
+        Yoga.DISPLAY_FLEX,
+      ),
     );
   if (style.overflow != null)
     node.setOverflow(
@@ -175,65 +289,42 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
         },
         style.overflow,
         "overflow",
+        Yoga.OVERFLOW_VISIBLE,
       ),
     );
   for (const [suffix, edge] of Object.entries(EDGES)) {
     const margin = style[`margin${suffix}`];
     if (margin != null) {
-      const value = dimension(margin, `margin${suffix}`);
+      const value = dimension(margin, `margin${suffix}`, true);
       if (value === "auto") node.setMarginAuto(edge);
       else if (typeof value === "string") node.setMarginPercent(edge, Number.parseFloat(value));
-      else node.setMargin(edge, value);
+      else if (value !== undefined) node.setMargin(edge, value);
     }
     const padding = style[`padding${suffix}`];
     if (padding != null) {
       const value = dimension(padding, `padding${suffix}`);
-      if (value === "auto")
-        throw new RokuHostError("C03_LAYOUT_VALUE", `padding${suffix} does not admit auto`);
       if (typeof value === "string") node.setPaddingPercent(edge, Number.parseFloat(value));
-      else node.setPadding(edge, value);
+      else if (value !== undefined) node.setPadding(edge, value);
     }
     const border = style[`border${suffix}Width`];
     if (border != null) node.setBorder(edge, numeric(border, `border${suffix}Width`));
   }
-  // Resolve shorthand precedence independently of object insertion order.
-  // Old Yoga otherwise lets its start/end fallback to EDGE_ALL mask an explicit
-  // physical side. RN's inline aliases override start/end, while physical
-  // top/bottom override the corresponding block aliases.
-  const positions = {
-    left: style.left ?? style.insetInline ?? style.inset,
-    right: style.right ?? style.insetInline ?? style.inset,
-    top: style.top ?? style.insetBlockStart ?? style.insetBlock ?? style.inset,
-    bottom: style.bottom ?? style.insetBlockEnd ?? style.insetBlock ?? style.inset,
-    start: style.insetInlineStart ?? style.start,
-    end: style.insetInlineEnd ?? style.end,
-  };
-  for (const [name, edge] of Object.entries({
-    left: Yoga.EDGE_LEFT,
-    right: Yoga.EDGE_RIGHT,
-    top: Yoga.EDGE_TOP,
-    bottom: Yoga.EDGE_BOTTOM,
-    start: Yoga.EDGE_START,
-    end: Yoga.EDGE_END,
-  })) {
-    const value = positions[name as keyof typeof positions];
-    if (value == null) continue;
-    const length = dimension(value, name);
-    if (length === "auto")
-      throw new RokuHostError("C03_LAYOUT_VALUE", `${name} does not admit auto`);
+  for (let edge = 0; edge < POSITION_EDGES.length; edge++) {
+    const length = positionLength(style, POSITION_EDGES[edge]);
     if (typeof length === "string") node.setPositionPercent(edge, Number.parseFloat(length));
-    else node.setPosition(edge, length);
+    else if (length !== undefined) node.setPosition(edge, length);
   }
   // Yoga's gutters: a column gap separates items along a row, a row gap
   // separates lines, as in React Native.
-  const columnGap = style.columnGap ?? style.gap,
-    rowGap = style.rowGap ?? style.gap;
-  if (columnGap != null) node.setGap(Yoga.GUTTER_COLUMN, gapValue(columnGap, "columnGap"));
-  if (rowGap != null) node.setGap(Yoga.GUTTER_ROW, gapValue(rowGap, "rowGap"));
+  if (style.columnGap != null || style.gap != null)
+    node.setGap(Yoga.GUTTER_COLUMN, gapValue(style.columnGap, "columnGap", style.gap));
+  if (style.rowGap != null || style.gap != null)
+    node.setGap(Yoga.GUTTER_ROW, gapValue(style.rowGap, "rowGap", style.gap));
 }
 
-function gapValue(value: unknown, name: string): number {
-  if (typeof value === "string" && /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)%$/.test(value)) {
+export function gapValue(value: unknown, name: string, shorthand?: unknown): number {
+  if (value == null) return shorthand == null ? 0 : gapValue(shorthand, "gap");
+  if (typeof value === "string" && value.endsWith("%") && points.test(value.slice(0, -1))) {
     degraded(
       "C03_GAP",
       "Yoga 2 supports point gutters only. Percentage gaps are treated as 0.",
@@ -242,6 +333,7 @@ function gapValue(value: unknown, name: string): number {
     return 0;
   }
   const gap = numeric(value, name);
+  if (Number.isNaN(gap)) return shorthand == null ? 0 : gapValue(shorthand, "gap");
   if (gap < 0) {
     // Yoga treats a negative gap as none, as React Native does.
     degraded(

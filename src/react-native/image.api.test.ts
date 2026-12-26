@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, ImageBackground, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
+import resolveAssetSource from "./privateImports/resolveAssetSource";
 import { View } from "./primitives";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { developmentWarnings } from "../host/degrade.fixture";
@@ -44,6 +45,84 @@ afterEach(() => {
 });
 
 describe("Image events", () => {
+  it("waits for real bitmap dimensions after malformed Poster observations", async () => {
+    const f = mounted();
+    const onLoad = vi.fn();
+    const onDisplay = vi.fn();
+    f.render({ source: "pkg:/main.png", onLoad, onDisplay });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    f.scene.emit(poster, "loadStatus", "ready");
+    f.scene.emit(poster, "bitmapHeight", 50);
+    for (const width of [0, Infinity, NaN, true, Object.create(null), 1.5]) {
+      f.scene.emit(poster, "bitmapWidth", width);
+    }
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(onDisplay).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_LOAD")).toBe(1);
+    f.scene.emit(poster, "bitmapWidth", "100");
+    expect(onLoad.mock.calls[0][0].source).toMatchObject({ width: 100, height: 50 });
+    expect(onDisplay).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { options: { cache: "only-if-cached" as const }, code: "C08_IMAGE_CACHE" },
+    { options: { method: "POST" }, code: "C08_IMAGE_LOAD" },
+    { options: { body: "private-body" }, code: "C08_IMAGE_LOAD" },
+  ])("does not silently replace $options with an ordinary GET", async ({ options, code }) => {
+    const f = mounted();
+    const uri = "https://example.invalid/a.png";
+    const calls: string[] = [];
+    const props: ImageProps = {
+      source: { uri, ...options },
+      onError: (event) => calls.push(event.nativeEvent.error),
+      onLoad: () => calls.push("load"),
+      onLoadEnd: () => calls.push("end"),
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      f.render(props);
+      await f.root.whenCommitted();
+      expect([...f.scene.nodes.values()].some((node) => node.type === "poster")).toBe(false);
+    }
+    expect(calls).toEqual([expect.stringContaining("Skipping"), "end"]);
+    expect(warnings.count(code)).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("private-body");
+    f.render({ ...props, source: { uri, method: "get" } });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    expect(poster.fields.uri).toBe(uri);
+    f.finish(poster);
+    expect(calls.slice(2)).toEqual(["load", "end"]);
+  });
+
+  it("skips a cache-only remote placeholder without blocking the main image", async () => {
+    const f = mounted();
+    const onError = vi.fn();
+    f.render({
+      source: "pkg:/main.png",
+      placeholder: { uri: "https://example.invalid/banner.png", cache: "only-if-cached" },
+      onError,
+    });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    expect(poster.fields.uri).toBe("pkg:/main.png");
+    expect(poster.fields.loadingBitmapUri ?? "").toBe("");
+    expect(onError).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(1);
+  });
+
+  it("leaves cache preferences to the Poster when a network load is allowed", async () => {
+    const f = mounted();
+    const uri = "https://example.invalid/a.png";
+    for (const cache of ["default", "reload", "force-cache"] as const) {
+      f.render({ source: { uri, cache } });
+      await f.root.whenCommitted();
+      const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+      expect(poster.fields.uri).toBe(uri);
+      expect(warnings.count("C08_IMAGE_CACHE")).toBe(cache === "default" ? 0 : 1);
+    }
+  });
+
   it("reports a failed load in the React Native shape and keeps the old field", () => {
     const f = mounted(),
       errors: ImageErrorEvent[] = [];
@@ -57,6 +136,31 @@ describe("Image events", () => {
 });
 
 describe("Image.getSize and prefetch", () => {
+  it("rejects blank sizes and never counts a missing prefetch entry as a load", async () => {
+    const f = mounted();
+    await expect(Image.getSize("   ") as Promise<unknown>).rejects.toMatchObject({
+      code: "C08_IMAGE_ASSET",
+    });
+    await expect(Image.prefetch("  ")).resolves.toBe(false);
+    await expect(Image.prefetch(new Array<string>(1))).resolves.toBe(false);
+    await expect(Image.prefetch(null as never)).resolves.toBe(false);
+    expect(f.probes()).toHaveLength(0);
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
+  it("warns once without logging image addresses when no failure callback is given", async () => {
+    const f = mounted();
+    const success = vi.fn();
+    for (const suffix of ["one", "two"]) {
+      Image.getSize("https://example.invalid/size.png?token=" + suffix, success);
+      f.scene.emit(f.probes()[0], "loadStatus", "failed");
+      await Promise.resolve();
+    }
+    expect(success).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_LOAD")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("token=");
+  });
+
   it("resolves the size of the decoded bitmap and removes its Poster", async () => {
     const f = mounted();
     const size = Image.getSize("https://example.invalid/size.png") as Promise<unknown>;
@@ -252,8 +356,15 @@ describe("Image.getSize and prefetch", () => {
   });
 
   it("makes no claim about what the device cache holds", async () => {
-    mounted();
+    const f = mounted();
+    expect(await Image.queryCache([])).toEqual({});
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(0);
     expect(await Image.queryCache(["https://example.invalid/a.png"])).toEqual({});
+    expect(await Image.clearMemoryCache()).toBe(false);
+    expect(await Image.clearDiskCache()).toBe(false);
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("example.invalid");
+    expect(f.probes()).toHaveLength(0);
   });
 });
 
@@ -275,6 +386,18 @@ describe("Image.resolveAssetSource", () => {
     expect(Image.resolveAssetSource(null)).toBeNull();
   });
 
+  it("keeps the result readable when a descriptor or list has no usable URI", () => {
+    for (const resolve of [Image.resolveAssetSource, resolveAssetSource]) {
+      expect(resolve({ uri: " " }).uri).toBe("");
+      expect(resolve([{ uri: " " }]).uri).toBe("");
+      expect(resolve([{}, { uri: "" }]).uri).toBe("");
+      expect(resolve([])).toEqual({ uri: "", width: 0, height: 0, scale: 1 });
+      expect(resolve([{ uri: "" }, { uri: "pkg:/ok.png" }]).uri).toBe("pkg:/ok.png");
+      expect(resolve(undefined)).toBeNull();
+    }
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
   it("resolves a bare asset number to nothing, as an unknown asset does", () => {
     expect(Image.resolveAssetSource(7)).toBeNull();
   });
@@ -283,6 +406,38 @@ describe("Image.resolveAssetSource", () => {
 describe("Image props", () => {
   const poster = (f: ReturnType<typeof fixture>) =>
     [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+
+  it("resolves flattened fit styles in React Native order unless contentFit wins", () => {
+    const f = mounted();
+    const mode = (props: Partial<ImageProps>) => {
+      f.render({ source: "pkg:/a.png", ...props });
+      return poster(f).fields.loadDisplayMode;
+    };
+    const style = { width: 80, height: 60, resizeMode: "stretch" };
+    expect(mode({ style })).toBe("scaleToFill");
+    expect(mode({ style, resizeMode: "contain" })).toBe("scaleToFit");
+    const fitted = [style, { objectFit: "scale-down" }];
+    expect(mode({ style: fitted, resizeMode: "repeat" })).toBe("scaleToFit");
+    expect(mode({ style: fitted, contentFit: "scale-down" })).toBe("limitSize");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(0);
+    expect(mode({ style: [style, { objectFit: "bad" }] })).toBe("scaleToFill");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(1);
+  });
+
+  it("warns once for tiling and never sends an inherited property as a fit mode", () => {
+    const f = mounted();
+    const source = "pkg:/a.png";
+    for (const mode of ["constructor", "__proto__", "toString"]) {
+      f.render({ source, contentFit: mode as never });
+      expect(poster(f).fields.loadDisplayMode).toBe("scaleToZoom");
+    }
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(1);
+    f.render({ source, resizeMode: "repeat" });
+    f.render({ source, style: { width: 80, height: 60, resizeMode: "repeat" } });
+    expect(poster(f).fields.loadDisplayMode).toBe("noScale");
+    expect(warnings.count("C08_IMAGE_FIT")).toBe(2);
+    expect(warnings.all()).toContainEqual(expect.stringContaining("pre-tiled"));
+  });
 
   it("shows defaultSource or loadingIndicatorSource while loading", () => {
     const f = mounted();
@@ -327,6 +482,96 @@ describe("Image props", () => {
       f.render({ source: "pkg:/a.png", resizeMode: mode });
       expect(poster(f).fields.loadDisplayMode).toBe("noScale");
     }
+  });
+
+  it("uses src ahead of source and skips empty candidates before choosing by size", () => {
+    const f = mounted();
+    const valid = { uri: "pkg:/valid.png", width: 40, height: 30 };
+    f.render({ src: "pkg:/preferred.png", source: valid });
+    expect(poster(f).fields.uri).toBe("pkg:/preferred.png");
+    const source = [{ uri: "", width: 80, height: 60 }, {}, valid];
+    f.render({ source });
+    expect(poster(f).fields.uri).toBe(valid.uri);
+    expect(Image.resolveAssetSource(source).uri).toBe(valid.uri);
+    f.render({ source: { uri: "   " } });
+    expect(poster(f)).toBeUndefined();
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
+  it("keeps invalid and missing candidate sizes from hiding a sized image", () => {
+    const f = mounted();
+    const first = { uri: "pkg:/unknown.png" };
+    const sized = { uri: "pkg:/sized.png", width: 800, height: 600 };
+    const source = [
+      { uri: "pkg:/invalid.png", width: NaN, height: 60 },
+      { uri: "pkg:/invalid2.png", width: Object.create(null) as number, height: 60 },
+      first,
+      sized,
+    ];
+    f.render({ source });
+    expect(poster(f).fields.uri).toBe(sized.uri);
+    f.render({ source: [first, sized] });
+    expect(poster(f).fields.uri).toBe(sized.uri);
+    f.render({ source: [first, sized], style: { width: "100%", height: 30 } });
+    expect(poster(f).fields.uri).toBe(first.uri);
+    f.render({ source: source.slice(0, 2) });
+    expect(poster(f).fields.uri).toBe(source[0].uri);
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
+  });
+
+  it("takes default dimensions from one source before applying the style", async () => {
+    const f = mounted();
+    const source = { uri: "pkg:/icon.png", width: 32, height: 24, scale: 2 };
+    f.render({ source, style: undefined });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 32, height: 24 });
+    f.render({ source: [source], style: [{ width: 50 }, { width: 64 }] });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 64, height: 24 });
+    f.render({ source, style: undefined, width: 90, height: 45 });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 32, height: 24 });
+    f.render({ source, src: "pkg:/next.png", style: undefined, width: 90, height: 45 });
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ uri: "pkg:/next.png", width: 90, height: 45 });
+  });
+
+  it.each([
+    { edges: { inset: 0 }, width: 220, height: 130 },
+    { edges: { insetInline: 5 }, width: 210, height: 24 },
+    { edges: { insetBlock: 3 }, width: 32, height: 124 },
+    { edges: { insetInlineStart: 2, insetInlineEnd: 6 }, width: 212, height: 24 },
+    { edges: { insetBlockStart: 2, insetBlockEnd: 6 }, width: 32, height: 122 },
+    { edges: { start: 5, right: 10 }, width: 205, height: 24 },
+    { edges: { inset: 0, width: 50 }, width: 50, height: 130 },
+    { edges: { inset: 5, left: "bad", top: "auto" }, width: 210, height: 120 },
+    { edges: { inset: "invalid" }, width: 32, height: 24 },
+  ])("lets $edges size an absolute image before its source", async ({ edges, width, height }) => {
+    const f = mounted();
+    f.root.render(
+      createElement(
+        View,
+        { style: { width: 220, height: 130 } },
+        createElement(Image, {
+          style: [{ position: "absolute" }, edges],
+          source: { uri: "pkg:/tile.png", width: 32, height: 24 },
+        }),
+      ),
+    );
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width, height });
+  });
+
+  it("lets an ImageBackground fill its frame even when the asset is smaller", async () => {
+    const f = mounted();
+    f.root.render(
+      createElement(ImageBackground, {
+        source: { uri: "pkg:/tile.png", width: 32, height: 24 },
+        style: { width: 220, height: 130 },
+      }),
+    );
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width: 220, height: 130 });
   });
 
   it("reads src, width and height, and picks the list entry nearest the view size", () => {

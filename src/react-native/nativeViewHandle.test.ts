@@ -262,8 +262,10 @@ it("a retired native ref cannot focus, measure or mutate a replacement with the 
     let measurements = 0;
     old.measure(() => measurements++);
     old.measureInWindow(() => measurements++);
-    expect(() => old.setNativeProps({ style: { opacity: 0 } })).toThrow("retired view");
     const count = scene.operations.length;
+    old.setNativeProps({ style: { opacity: 0 } });
+    old.setNativeProps({ style: { width: 0 } });
+    expect(warnings.count("RETIRED_VIEW")).toBe(1);
     old.focus();
     old.requestTVFocus();
     AccessibilityInfo.setAccessibilityFocus(tag!);

@@ -442,7 +442,31 @@ These are the capabilities:
 - `storage(section)` returns `{ keys(), read(key), write(key, value) }` over
   the channel's persistent storage in a section you name. Values are strings,
   and `write(key, null)` removes the key. `keys()` rejects with
-  `C21_STORAGE_HOST` when the host cannot list keys.
+  `C21_STORAGE_HOST` when the host cannot list keys. Only plain sections can
+  fall back to the synchronous registry when the host lacks asynchronous listing.
+
+  For a synchronous API, read `section.sync` inside the library method.
+  It is `undefined` before a host mounts, on hosts without synchronous
+  storage and for the reserved `secure` section. When present, `sync.keys()`
+  returns a string array and `sync.read(key)` returns a string or `null`
+  immediately. Both APIs use the same section and keys. Await an asynchronous
+  write before reading its result synchronously.
+
+  `sync.write(key, value)` changes the value immediately or throws if the
+  registry refuses it. Passing `null` removes the key. Handle the returned
+  promise even when the library's public API returns immediately. It resolves
+  when the device confirms persistence. It rejects if the flush fails,
+  the value cannot be read back or the key already holds a different value.
+  Confirmation uses the host that accepted the write, even if a new host
+  mounts before the promise settles. Later calls use the new host.
+
+  The registry can flush several edits together. If you write `"draft"`
+  and then `"final"` to the same key before that flush, the first promise
+  rejects with `C21_STORAGE_FLUSH` even when the second succeeds. Edits to
+  other keys can still succeed. Serialize writes to the same key when each
+  value must persist. A failed asynchronous write can roll back an
+  overlapping synchronous edit. Keep secrets and credentials out of plain
+  storage.
 
 - `viewHandle(root, methods)` makes the ref handle of a native view. See
   [Supplying a native view](#supplying-a-native-view).
