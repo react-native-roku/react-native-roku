@@ -119,6 +119,40 @@ describe("text", () => {
     expect(warnings.count("C04_TEXT_LINES")).toBe(1);
   });
 
+  it("chooses a single-line label after normalizing the requested line count", async () => {
+    const f = await mount(
+      h(
+        View,
+        null,
+        h(Text, { numberOfLines: "1" as never }, "a", h(Text, null, "b")),
+        h(Text, { numberOfLines: 1.5 }, "c", h(Text, null, "d")),
+      ),
+      { text: { ...text, fontAsset: () => "pkg:/fonts/Inter.ttf" } },
+    );
+    try {
+      expect(f.nodes().filter((node) => node.type === "multiStyleLabel")).toHaveLength(2);
+      expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
+  it("draws text without coercing unreadable layout options in diagnostics", async () => {
+    const invalid = Object.create(null) as never;
+    const f = await mount(
+      h(Text, { nativeID: "text", numberOfLines: invalid, ellipsizeMode: invalid }, "Visible"),
+    );
+    try {
+      expect(f.byId("text")?.fields.text).toBe("Visible");
+      expect(layoutText("Mixed", { textTransform: invalid }, units).text).toBe("Mixed");
+      expect(warnings.count("C04_TEXT_LINES")).toBe(1);
+      expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
+      expect(warnings.count("C04_TEXT_TRANSFORM")).toBe(1);
+    } finally {
+      f.root.unmount();
+    }
+  });
+
   it("an unknown ellipsizeMode cuts with tail", () => {
     const tail = layoutText("abcdefghij", {}, units, 6, 1, "tail").lines;
     expect(layoutText("abcdefghij", {}, units, 6, 1, "start" as never).lines).toEqual(tail);

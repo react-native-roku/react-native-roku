@@ -39,7 +39,11 @@ import { useRasterLoadStatus } from "../graphics/useRasterLoadStatus";
 import { imageProbeTimeoutMs } from "./imageProbe";
 import { sceneAffine } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
-import { usableEllipsizeMode, usableTextDimensions } from "../layout/textLayout";
+import {
+  usableEllipsizeMode,
+  usableNumberOfLines,
+  usableTextDimensions,
+} from "../layout/textLayout";
 import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
 import { MiteredBorder, needsMiteredBorder, RoundedBorder } from "../graphics/RoundedBorder";
 import {
@@ -1160,6 +1164,7 @@ function textNode(
   element: ReturnType<typeof useNativeElement>,
   { onRasterFailure, plainFallback, decode, posterKey, shadow }: TextPaintOptions = {},
 ) {
+  const numberOfLines = usableNumberOfLines(props.numberOfLines ?? 0);
   const mode = usableEllipsizeMode(props.ellipsizeMode);
   const ellipsizeMode = mode === "tail" ? undefined : mode;
   const raster = onRasterFailure !== undefined && !plainFallback;
@@ -1179,7 +1184,7 @@ function textNode(
   const directText = raster ? undefined : scalarText;
   const type =
     inline && !raster && !plainFallback
-      ? props.numberOfLines === 1
+      ? numberOfLines === 1
         ? "multiStyleLabel"
         : "inlineText"
       : raster
@@ -1200,7 +1205,7 @@ function textNode(
           },
         }
       : {}),
-    numberOfLines: props.numberOfLines ?? 0,
+    numberOfLines,
     scalarText: directText,
     ...(ellipsizeMode ? { ellipsizeMode } : {}),
   });

@@ -105,25 +105,20 @@ type Fits = (width: number) => boolean;
 export function usableNumberOfLines(numberOfLines: unknown): number {
   if (Number.isInteger(numberOfLines) && (numberOfLines as number) >= 0)
     return numberOfLines as number;
+  const count = textPoints(numberOfLines);
+  const limit = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
   degraded(
     "C04_TEXT_LINES",
-    `numberOfLines ${String(numberOfLines)} is not a nonnegative integer; ${
-      typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
-        ? "it is rounded down"
-        : "the text is not limited"
-    }.`,
+    limit
+      ? "Using the whole number of lines from numberOfLines."
+      : "Ignoring an invalid numberOfLines. The text has no line limit.",
   );
-  return typeof numberOfLines === "number" && numberOfLines > 0 && Number.isFinite(numberOfLines)
-    ? Math.floor(numberOfLines)
-    : 0;
+  return limit;
 }
 /** An ellipsizeMode React Native does not know draws as its default, "tail". */
 export function usableEllipsizeMode<T>(mode: T | undefined): T | "tail" {
   if (mode === undefined || ellipsizeModes.includes(mode)) return mode ?? "tail";
-  degraded(
-    "C04_TEXT_ELLIPSIS",
-    `ellipsizeMode ${String(mode)} is not tail, head, middle or clip; the text is cut with "tail".`,
-  );
+  degraded("C04_TEXT_ELLIPSIS", "Using tail truncation for an unknown ellipsizeMode.");
   return "tail";
 }
 function textPoints(value: unknown): number {
@@ -196,12 +191,10 @@ function usableStyle(style: LayoutStyle): LayoutStyle {
   const transform = style.textTransform;
   if (
     transform != null &&
-    !["none", "uppercase", "lowercase", "capitalize"].includes(String(transform))
+    (typeof transform !== "string" ||
+      !["none", "uppercase", "lowercase", "capitalize"].includes(transform))
   ) {
-    degraded(
-      "C04_TEXT_TRANSFORM",
-      `textTransform ${String(transform)} is not none, uppercase, lowercase or capitalize; the text is drawn as written.`,
-    );
+    degraded("C04_TEXT_TRANSFORM", "Ignoring an unknown textTransform. Drawing text as written.");
     result = { ...result, textTransform: "none" };
   }
   return result;
