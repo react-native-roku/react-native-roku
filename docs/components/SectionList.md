@@ -10,22 +10,21 @@ import { useState } from "react";
 import { Button, SectionList, Text, View } from "react-native";
 
 const days = [
-  { key: "Today", data: ["News", "Weather"] },
-  { key: "Tomorrow", data: ["News", "Sport"] },
+  { key: "Today", data: ["18:00 News", "20:00 News"] },
+  { key: "Tomorrow", data: ["18:00 News", "20:00 Sport"] },
 ];
+const label = { color: "white", fontSize: 24 };
 
 export default function Schedule() {
   const [choice, setChoice] = useState("Choose a broadcast");
   return (
     <View>
-      <Text>{choice}</Text>
+      <Text style={label}>{choice}</Text>
       <SectionList<string, { key: string }>
         style={{ height: 300, backgroundColor: "#152236" }}
         sections={days}
-        keyExtractor={(title) => title}
-        renderSectionHeader={({ section }) => (
-          <Text style={{ color: "white" }}>{section.key}</Text>
-        )}
+        keyExtractor={(showing) => showing}
+        renderSectionHeader={({ section }) => <Text style={label}>{section.key}</Text>}
         renderItem={({ item, section }) => (
           <Button title={item} onPress={() => setChoice(section.key + " · " + item)} />
         )}
@@ -38,6 +37,9 @@ export default function Schedule() {
 ## Roku limits
 
 Roku flattens the sections into [FlatList](FlatList.md) rows.
+A row key combines the section key with the extracted item key. The
+same `18:00 News` works on different days. For a schedule with multiple
+channels at the same time, use a unique showing ID within each day.
 A section can override `renderItem` and `keyExtractor`. Supply a renderer
 for every item, either locally or on the list. Headers scroll away.
 Sticky headers, inverted order and pull to refresh are unavailable.
