@@ -7,6 +7,8 @@ import { compare } from "./rnShared.mjs";
 export const EXPAND_DEPTH = 4;
 /** Beyond this an object is a host or DOM-like type, and its name says more. */
 const MAX_PROPERTIES = 400;
+/** The checker's CheckFlags.Readonly, which mapped types set on their properties. */
+const MAPPED_READONLY = 8;
 
 const unique = (texts) => [...new Set(texts)].sort(compare);
 const operand = (text) => (text.includes("=>") ? `(${text})` : text);
@@ -25,11 +27,27 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
   const optionalMark = (symbol) =>
     symbol.flags & ts.SymbolFlags.Optional || symbol.valueDeclaration?.questionToken ? "?" : "";
 
+  const isReadonly = (symbol) => {
+    const declarations = symbol.declarations ?? [];
+    return (
+      Boolean(symbol.links?.checkFlags & MAPPED_READONLY) ||
+      declarations.some((declaration) =>
+        declaration.modifiers?.some((mark) => mark.kind === ts.SyntaxKind.ReadonlyKeyword),
+      ) ||
+      // A getter with no setter.
+      (declarations.length > 0 &&
+        declarations.every((declaration) => declaration.kind === ts.SyntaxKind.GetAccessor))
+    );
+  };
+
   function expand(type, location, left) {
-    if (type.isUnion() || type.isIntersection())
-      return unique(type.types.map((part) => operand(expand(part, location, left)))).join(
-        type.isUnion() ? " | " : " & ",
-      );
+    if (type.isUnion() || type.isIntersection()) {
+      const parts = type.types.map((part) => operand(expand(part, location, left)));
+      // In an intersection of functions the order picks the overload.
+      const ordered =
+        type.isIntersection() && type.types.some((part) => part.getCallSignatures().length);
+      return (ordered ? parts : unique(parts)).join(type.isUnion() ? " | " : " & ");
+    }
     if (!(type.flags & ts.TypeFlags.Object)) return written(type);
     if (left === 0 || open.has(type)) {
       cuts++;
@@ -51,12 +69,30 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
 
   // Parameter names are left out: renaming `event` to `e` changes no API.
   function signature(value, location, left) {
+    const inner = (type) => expand(type, location, left);
+    const generics = (value.getTypeParameters?.() ?? []).map((type) => {
+      const bound = type.getConstraint?.();
+      const fallback = type.getDefault?.();
+      return (
+        written(type) +
+        (bound ? ` extends ${inner(bound)}` : "") +
+        (fallback ? ` = ${inner(fallback)}` : "")
+      );
+    });
     const parameters = value.getParameters().map((parameter) => {
       const rest = parameter.valueDeclaration?.dotDotDotToken ? "..." : "";
       const type = checker.getTypeOfSymbolAtLocation(parameter, location);
-      return rest + expand(type, location, left) + optionalMark(parameter);
+      return rest + inner(type) + optionalMark(parameter);
     });
-    return `(${parameters.join(", ")}) => ${expand(value.getReturnType(), location, left)}`;
+    const self = value.declaration?.parameters?.[0];
+    if (self?.name?.escapedText === "this")
+      parameters.unshift(`this: ${inner(checker.getTypeAtLocation(self))}`);
+    const guard = checker.getTypePredicateOfSignature?.(value);
+    const result = guard
+      ? `${guard.kind}:${guard.parameterIndex ?? "this"} is ${guard.type ? inner(guard.type) : ""}`
+      : inner(value.getReturnType());
+    const head = generics.length ? `<${generics.join(", ")}>` : "";
+    return `${head}(${parameters.join(", ")}) => ${result}`;
   }
 
   // A class or an outside interface keeps its name. Readonly, Omit and the like
@@ -66,33 +102,45 @@ export function typeExpander({ ts, checker, isExternal, format, depth = EXPAND_D
     Boolean(flags & ts.SymbolFlags.Interface && isExternal(symbol));
 
   function expandObject(type, location, left) {
-    const items = () =>
-      checker.getTypeArguments(type).map((item) => expand(item, location, left));
-    if (checker.isArrayType?.(type)) return `Array<${items()[0]}>`;
-    if (checker.isTupleType?.(type)) return `[${items().join(", ")}]`;
+    const items = () => checker.getTypeArguments(type).map((item) => expand(item, location, left));
+    if (checker.isArrayType?.(type))
+      return `${type.symbol?.name === "ReadonlyArray" ? "Readonly" : ""}Array<${items()[0]}>`;
+    if (checker.isTupleType?.(type)) {
+      // The flags say which elements are optional or a rest.
+      const { readonly, elementFlags = [] } = type.target ?? {};
+      const parts = items().map((item, index) => `${elementFlags[index] ?? 1}:${item}`);
+      return `${readonly ? "readonly " : ""}[${parts.join(", ")}]`;
+    }
     if (keepsName(type.symbol, type.symbol)) return written(type);
+    // Overloads stay in declaration order: the first that matches is the one used.
     const calls = type.getCallSignatures().map((value) => signature(value, location, left));
+    const constructs = (type.getConstructSignatures?.() ?? []).map(
+      (value) => `new ${signature(value, location, left)}`,
+    );
     // Members every array or function has say nothing about this type.
     const properties = checker
       .getPropertiesOfType(type)
       .filter((property) => !isExternal(property));
     const indexes = checker.getIndexInfosOfType(type);
     if (properties.length > MAX_PROPERTIES) return written(type);
-    if (calls.length === 1 && !properties.length && !indexes.length) return calls[0];
-    const members = [
-      ...calls,
+    if (calls.length === 1 && !constructs.length && !properties.length && !indexes.length)
+      return calls[0];
+    const fields = [
       ...indexes.map(
         (index) =>
-          `[${expand(index.keyType, location, left)}]: ${expand(index.type, location, left)}`,
+          `${index.isReadonly ? "readonly " : ""}[${expand(index.keyType, location, left)}]: ` +
+          expand(index.type, location, left),
       ),
       ...properties.map((property) => {
         // Symbol-keyed names carry an id that differs from one program to the next.
         const name = property.name.replace(/^(__@.+)@\d+$/, "$1");
         const value = checker.getTypeOfSymbolAtLocation(property, location);
-        return `${name}${optionalMark(property)}: ${expand(value, location, left)}`;
+        const mark = isReadonly(property) ? "readonly " : "";
+        return `${mark}${name}${optionalMark(property)}: ${expand(value, location, left)}`;
       }),
     ];
-    return members.length ? `{ ${members.sort(compare).join("; ")} }` : written(type);
+    const members = [...calls, ...constructs, ...fields.sort(compare)];
+    return members.length ? `{ ${members.join("; ")} }` : written(type);
   }
 
   return (type, location) => expand(type, location, depth);

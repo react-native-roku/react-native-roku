@@ -156,7 +156,11 @@ test("unions compare equal in any order and nothing else does", () => {
 });
 
 // A stand-in for the parts of the TypeScript checker the expander uses.
-const ts = { TypeFlags: { Object: 1 }, SymbolFlags: { Optional: 1, Class: 2, Interface: 4 } };
+const ts = {
+  TypeFlags: { Object: 1 },
+  SymbolFlags: { Optional: 1, Class: 2, Interface: 4 },
+  SyntaxKind: { ReadonlyKeyword: 1, GetAccessor: 2 },
+};
 const named = (text, more = {}) => ({
   text,
   flags: 0,
@@ -229,4 +233,65 @@ test("a text cut by the depth limit is not reused where more depth is left", () 
   const shared = object("Shared", { c: object("Leaf", { d: named("1") }) });
   assert.equal(expand(object("Outer", { a: shared })), "{ a: { c: Leaf } }");
   assert.equal(expand(shared), "{ c: { d: 1 } }");
+});
+
+const one = named("1"),
+  two = named("2");
+const call = (parameter, result, more = {}) => ({
+  getParameters: () => [{ name: "value", type: parameter, flags: 0 }],
+  getReturnType: () => result,
+  ...more,
+});
+const callable = (...signatures) => object("Read", {}, { getCallSignatures: () => signatures });
+
+test("a change the written name hides stays visible: readonly, getter and tuple flags", () => {
+  const expand = expander();
+  const holding = (property) =>
+    object("Options", {}, { properties: [{ name: "a", type: one, flags: 0, ...property }] });
+  const plain = expand(holding({}));
+  assert.equal(plain, "{ a: 1 }");
+  assert.equal(
+    expand(holding({ declarations: [{ modifiers: [{ kind: 1 }] }] })),
+    "{ readonly a: 1 }",
+  );
+  assert.equal(expand(holding({ declarations: [{ kind: 2 }] })), "{ readonly a: 1 }");
+  assert.equal(expand(holding({ links: { checkFlags: 8 } })), "{ readonly a: 1 }");
+  const tuples = typeExpander({
+    ts,
+    checker: { ...checker, isTupleType: () => true, getTypeArguments: () => [one, two] },
+    isExternal: () => false,
+  });
+  const tuple = (target) => tuples(object("Pair", {}, { target }));
+  assert.notEqual(tuple({ elementFlags: [1, 1] }), tuple({ elementFlags: [1, 2] }));
+  assert.notEqual(tuple({ elementFlags: [1, 1] }), tuple({ elementFlags: [1, 1], readonly: true }));
+});
+
+test("generic bounds, type guards, constructors and overload order are kept", () => {
+  const expand = expander();
+  const parameter = (bound) => named("T", { getConstraint: () => bound });
+  const generic = (bound) => {
+    const type = parameter(bound);
+    return callable(call(type, one, { getTypeParameters: () => [type] }));
+  };
+  assert.equal(expand(generic(one)), "<T extends 1>(T) => 1");
+  assert.notEqual(expand(generic(one)), expand(generic(two)));
+  const guarded = typeExpander({
+    ts,
+    checker: {
+      ...checker,
+      getTypePredicateOfSignature: () => ({ kind: 1, parameterIndex: 0, type: two }),
+    },
+    isExternal: () => false,
+  });
+  assert.equal(guarded(callable(call(one, named("boolean")))), "(1) => 1:0 is 2");
+  const constructor = object("Factory", {}, { getConstructSignatures: () => [call(one, two)] });
+  assert.equal(expand(constructor), "{ new (1) => 2 }");
+  const first = call(one, one),
+    second = call(two, two);
+  assert.notEqual(expand(callable(first, second)), expand(callable(second, first)));
+  const both = (...types) => named("both", { types, isIntersection: () => true });
+  assert.notEqual(
+    expand(both(callable(first), callable(second))),
+    expand(both(callable(second), callable(first))),
+  );
 });

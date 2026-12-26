@@ -282,6 +282,41 @@ export declare const Settings: { current: ${alias}; frozen: Readonly<${alias}> }
   }
 });
 
+test("extractModule keeps what an unchanged name hides", () => {
+  const root = temporary("rn-hidden-");
+  try {
+    const hashOf = (file, declarations, member = "current") => {
+      write(root, { [file]: `${declarations}\n` });
+      const module = extractModule({ entry: join(root, file) });
+      return module.values.Settings.members[member].expandedHash;
+    };
+    const current = (file, options) =>
+      hashOf(
+        file,
+        `type Options = ${options};\nexport declare const Settings: { current: Options };`,
+      );
+    assert.notEqual(current("a.d.ts", "{ a: number }"), current("b.d.ts", "{ readonly a: number }"));
+    assert.notEqual(current("c.d.ts", "[number, number]"), current("d.d.ts", "[number, number?]"));
+    const set = (file, bound) =>
+      hashOf(
+        file,
+        `export declare const Settings: { set<T extends ${bound}>(value: T): void };`,
+        "set",
+      );
+    assert.notEqual(set("e.d.ts", "string"), set("f.d.ts", "number"));
+    const read = (file, first, second) =>
+      hashOf(
+        file,
+        `type Read = { ${first}; ${second} };\nexport declare const Settings: { current: Read };`,
+      );
+    const wide = "(x: string | number): number",
+      narrow = "(x: string): string";
+    assert.notEqual(read("g.d.ts", wide, narrow), read("h.d.ts", narrow, wide));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("fetchPackage verifies the registry integrity, rejects links and reuses a verified cache", async () => {
   const root = temporary("rn-fetch-");
   try {
