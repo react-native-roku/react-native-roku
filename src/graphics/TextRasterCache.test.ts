@@ -513,6 +513,27 @@ it("serves a title after two visible masks and preserves order within each kind"
   }
 });
 
+it("promotes the remaining mask owner as a shelf retires during a run of titles", async () => {
+  const { cache, issued, drawnMasks, title, mask } = bitmapQueue();
+  try {
+    const names = Array.from("abcdefghij");
+    const titles = names.map((name) => title(name));
+    const removed = Array.from({ length: 39 }, () => {
+      const request = mask("shared", () => (issued.length < 5 ? "covered" : "obsolete"));
+      return expect(request).rejects.toThrow("C04_RASTER_OBSOLETE");
+    });
+    // Visibility can change between completions without another acquisition.
+    const survivor = mask("shared", () => (issued.length < 8 ? "covered" : "visible"));
+    const [leases] = await Promise.all([Promise.all([...titles, survivor]), Promise.all(removed)]);
+    expect(issued).toEqual([...names.slice(0, 8), "mask", ...names.slice(8)]);
+    expect(drawnMasks).toEqual(["shared"]);
+    for (const lease of leases) lease.release();
+    expect(cache.diagnostics()).toMatchObject({ entries: 11, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("rechecks shared and removed masks when the busy transport becomes free", async () => {
   let finish!: () => void;
   const busy = new Promise<void>((resolve) => {
