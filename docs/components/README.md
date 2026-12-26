@@ -87,3 +87,7 @@ props and [examples](../examples.md) for complete screens.
 - [Alert](Alert.md) asks for confirmation and gives Cancel initial focus.
 - [BackHandler](BackHandler.md) returns from a detail panel before leaving the channel.
 - [useTVEventHandler](useTVEventHandler.md) observes remote down, repeat and release events.
+
+## Launch and lifecycle APIs
+
+- [Linking](Linking.md) receives the launch URL and later links while a channel runs.

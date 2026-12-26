@@ -406,18 +406,27 @@ With the plugin enabled, there is no root component to write. With no `src/App.t
 `roku.config.json`, the build treats the `app` folder as the app and generates the
 root from it (set `"entry": "expo-router/entry"` to ask for this when
 `src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
-Roku launch parameters can carry a URL in `url` or `contentId`. For example,
-`contentId=shelf://detail/42` opens the Expo route `/detail/42`. A web URL
-uses its path. An absolute app path such as `/detail/42` also works. The host
-passes the original string to React Native Linking and expo-linking. React
-Navigation applies the app's existing `linking.prefixes` and `linking.config`.
-A plain launch has a null initial URL. Subsequent URL launches reach listeners
-as `url` events. An opaque media ID needs an app-specific mapping.
 
-Press Select to open item 2. Press Back and check focus on the original
-button. Screens keeps the covered view mounted and excludes it from
-remote focus. Check the [current limits](library-support.md#what-changed-in-0884-rc2)
-before adding tabs, headers or custom transitions.
+#### Check incoming links
+
+The host passes a URL-shaped `url` or `contentId` to React Native
+[Linking](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Linking.md).
+Try `contentId=shelf://detail/42` and check whether your installed router
+maps it to `/detail/42`. The host also accepts an absolute path such as
+`/detail/42` and passes web URLs through unchanged. Your router decides
+which schemes, hosts and paths to handle. For React Navigation, configure
+`linking.prefixes` and `linking.config`.
+
+An ordinary launch has a null initial URL. A URL delivered during startup
+can become the initial URL. After mounting, new links arrive as `url` events.
+An opaque media ID needs an app-specific mapping.
+
+Also try a normal launch. Press Select to open item 2. Check that the
+covered button cannot take focus, then press Back and check that focus
+returns to that button. The on-screen Back action needs stack history.
+Opening a detail link first may leave no screen to pop. Check the
+[current limits](library-support.md#what-changed-in-0884-rc2) before
+adding tabs, headers or custom transitions.
 
 Migrating a custom shell from a previous preview requires a code change.
 The original Expo Router package does not provide the old `RouterStore`
