@@ -291,7 +291,7 @@ function windowed(before, after, length = 100) {
   };
   return `${piece(a)} → ${piece(b)}`;
 }
-const changeText = (row) =>
+export const changeText = (row) =>
   cell(
     row.fields
       .filter((field) => !field.endsWith("Hash"))

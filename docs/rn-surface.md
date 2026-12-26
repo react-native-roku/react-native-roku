@@ -147,5 +147,20 @@ source before dropping support.
    the status the current ledger gave them: those need a decision first.
 3. `pnpm compat:ledger <new minor> --from <current minor>`. Entries carry over for
    items that still exist; new items arrive as `unclassified`.
-4. Classify what the diff touched, then `pnpm compat:report <new minor>`.
-5. Follow [versioning](versioning.md) for the release line.
+4. `pnpm line:report <current minor> <new minor>` prints the work list: each
+   change with its class, what Roku does with it today, what to do and the tests
+   that cover it. Items several components share are listed once.
+5. Classify what the diff touched, then `pnpm compat:report <new minor>`.
+6. Follow [versioning](versioning.md) for the release line.
+
+`line:report` reads the two surfaces and their ledgers and needs no install and
+no network, so it can be run again after each step to see what is left. To
+compare two patches of one line, keep the old `surface.json` and `status.json`
+in another folder before regenerating and pass the two `surface.json` paths.
+`--json` prints every item with all its ids, and `--out <file>` writes to a file.
+
+The classes follow the declarations, not the behavior. `New upstream` lists only
+items the new ledger has not classified. `Removed upstream` marks the items the
+owner decides about: ones applications may use today. `Behavior` lists names that
+now throw or are no longer public. A changed default with no type change shows
+in none of these: read the React Native release notes for it.

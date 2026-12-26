@@ -206,6 +206,7 @@
     "check:compat-readme": "node scripts/compat-docs.mjs --check",
     "line:check": "node scripts/line.mjs check",
     "line:set": "node scripts/line.mjs set",
+    "line:report": "node scripts/intake-report.mjs",
     "line:watch": "node scripts/upstream-watch.mjs",
     "compatibility:refresh": "node scripts/check-compatibility.mjs --write",
     "setup:repo": "node scripts/setup.mjs",
