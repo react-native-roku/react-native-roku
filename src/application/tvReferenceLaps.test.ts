@@ -42,6 +42,7 @@ function watchRemovedElements() {
   const nextTurn = setImmediate;
   const refs = new Map<WeakRef<Element>, number>();
   const retiredTags = new Set<number>();
+  const ownership = { placementOwners: 0, placedTags: 0, sharedEffects: 0, effectUsers: 0 };
   let removed = 0;
   let taggedRemovals = 0;
   let lap = 0;
@@ -58,9 +59,21 @@ function watchRemovedElements() {
       }
     }
     removed += detached.length;
-    return publish.call(this, dirty, detached);
+    const callbacks = publish.call(this, dirty, detached);
+    ownership.placementOwners = this.owners.size;
+    ownership.placedTags = this.placedTags.size;
+    const node = dirty[0] ?? detached[0];
+    if (node) {
+      // Repeated users can accumulate even when the effect keys stay fixed.
+      const effects = node.scene.paintEffects?.shared;
+      ownership.sharedEffects = effects?.size ?? 0;
+      ownership.effectUsers = 0;
+      if (effects) for (const effect of effects.values()) ownership.effectUsers += effect.users;
+    }
+    return callbacks;
   };
   return {
+    ownership,
     beginLap(index: number) {
       lap = index;
     },
@@ -180,6 +193,8 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(traffic().textDraws).toBeGreaterThan(0);
         expect(traffic().pngWrites).toBeGreaterThan(0);
         expect(elements.removed).toBeGreaterThan(0);
+        expect(elements.ownership.placementOwners).toBeGreaterThan(0);
+        expect(elements.ownership.placedTags).toBeGreaterThan(0);
         expect(scene.openSubscriptions).toBeGreaterThan(0);
         expect(system.listenerCount).toBeGreaterThan(0);
         expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
@@ -255,6 +270,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             oldestRetainedLap: reachable.oldestLap,
             focusedID,
             counts: {
+              ...elements.ownership,
               nodes: scene.nodes.size,
               yogaNodes: yoga.live,
               reachableRemovedRecords: scene.reachableRemovedRecords(),
