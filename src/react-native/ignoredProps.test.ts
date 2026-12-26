@@ -8,6 +8,7 @@ import { Image, ImageBackground } from "./image";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
 import { ScrollView } from "./scrollView";
+import { TextInput } from "./textInput";
 
 const warnings = developmentWarnings();
 const style = { width: 200, height: 100 };
@@ -94,6 +95,30 @@ it("skips false, empty, zero, overridden, touch and platform settings", async ()
     ),
   );
   expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+});
+
+it("explains missing text measurements without inventing layout events", async () => {
+  const onTextLayout = vi.fn();
+  const onContentSizeChange = vi.fn();
+  const input = { style, value: "First line", onContentSizeChange };
+  await renderTwice(() => h(TextInput, input));
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  await renderTwice(() =>
+    h(
+      View,
+      null,
+      h(Text, { style, ...{ onTextLayout } }, "Heading"),
+      h(TextInput, { ...input, multiline: true }),
+    ),
+  );
+  expect(onTextLayout).not.toHaveBeenCalled();
+  expect(onContentSizeChange).not.toHaveBeenCalled();
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(2);
+  expect(warnings.all()).toContainEqual(expect.stringContaining("Text ignores onTextLayout"));
+  expect(warnings.all()).toContainEqual(
+    expect.stringContaining("TextInput ignores onContentSizeChange"),
+  );
+  expect(warnings.all().join(" ")).not.toContain("First line");
 });
 
 it("warns about dropped Image children but keeps ImageBackground overlays", async () => {

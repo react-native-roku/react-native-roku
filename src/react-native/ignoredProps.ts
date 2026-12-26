@@ -4,10 +4,11 @@ import type { LayoutStyle } from "../layout/flexLayout";
 
 declare const __DEV__: boolean;
 
-type Component = "ScrollView" | "Image" | "View" | "Text" | "Pressable";
+type Component = "ScrollView" | "Image" | "View" | "Text" | "TextInput" | "Pressable";
 type Rule = readonly [string, string, (value: unknown) => boolean];
 
 const enabled = (value: unknown) => value === true;
+const callback = (value: unknown) => typeof value === "function";
 const positive = (value: unknown) => typeof value === "number" && value > 0;
 const nonempty = (value: unknown) => Array.isArray(value) && value.length > 0;
 function hasContent(value: unknown): boolean {
@@ -74,7 +75,17 @@ const ignored: Record<Component, readonly Rule[]> = {
       (value) => value != null && value !== false,
     ],
   ],
-  Text: [["adjustsFontSizeToFit", "Choose a fontSize that fits or allow text to wrap.", enabled]],
+  Text: [
+    ["adjustsFontSizeToFit", "Choose a fontSize that fits or allow text to wrap.", enabled],
+    ["onTextLayout", "Use onLayout for the text box. Line metrics are unavailable.", callback],
+  ],
+  TextInput: [
+    [
+      "onContentSizeChange",
+      "Use onLayout for the field size. The keyboard does not report content size.",
+      callback,
+    ],
+  ],
   Image: [
     ["children", "Place an absolute Image and its overlay together in a View.", hasContent],
     ["capInsets", "Provide artwork sized for the destination.", offset],

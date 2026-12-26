@@ -19,6 +19,9 @@ import { graphemeBoundaries } from "../layout/textSegmentation";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
+import { warnIgnoredProps } from "./ignoredProps";
+
+declare const __DEV__: boolean;
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -117,6 +120,8 @@ function notifyTextInput<Args extends unknown[]>(
 
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
 const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
+  if (typeof __DEV__ !== "undefined" && __DEV__ && props.multiline)
+    warnIgnoredProps("TextInput", props);
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
   const changeCount = useRef(0);
