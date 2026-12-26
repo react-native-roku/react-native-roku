@@ -45,6 +45,64 @@ afterEach(() => {
 });
 
 describe("Image events", () => {
+  it.each([
+    { options: { cache: "only-if-cached" as const }, code: "C08_IMAGE_CACHE" },
+    { options: { method: "POST" }, code: "C08_IMAGE_LOAD" },
+    { options: { body: "private-body" }, code: "C08_IMAGE_LOAD" },
+  ])("does not silently replace $options with an ordinary GET", async ({ options, code }) => {
+    const f = mounted();
+    const uri = "https://example.invalid/a.png";
+    const calls: string[] = [];
+    const props: ImageProps = {
+      source: { uri, ...options },
+      onError: (event) => calls.push(event.nativeEvent.error),
+      onLoad: () => calls.push("load"),
+      onLoadEnd: () => calls.push("end"),
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      f.render(props);
+      await f.root.whenCommitted();
+      expect([...f.scene.nodes.values()].some((node) => node.type === "poster")).toBe(false);
+    }
+    expect(calls).toEqual([expect.stringContaining("Skipping"), "end"]);
+    expect(warnings.count(code)).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("private-body");
+    f.render({ ...props, source: { uri, method: "get" } });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    expect(poster.fields.uri).toBe(uri);
+    f.finish(poster);
+    expect(calls.slice(2)).toEqual(["load", "end"]);
+  });
+
+  it("skips a cache-only remote placeholder without blocking the main image", async () => {
+    const f = mounted();
+    const onError = vi.fn();
+    f.render({
+      source: "pkg:/main.png",
+      placeholder: { uri: "https://example.invalid/banner.png", cache: "only-if-cached" },
+      onError,
+    });
+    await f.root.whenCommitted();
+    const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+    expect(poster.fields.uri).toBe("pkg:/main.png");
+    expect(poster.fields.loadingBitmapUri ?? "").toBe("");
+    expect(onError).not.toHaveBeenCalled();
+    expect(warnings.count("C08_IMAGE_CACHE")).toBe(1);
+  });
+
+  it("leaves cache preferences to the Poster when a network load is allowed", async () => {
+    const f = mounted();
+    const uri = "https://example.invalid/a.png";
+    for (const cache of ["default", "reload", "force-cache"] as const) {
+      f.render({ source: { uri, cache } });
+      await f.root.whenCommitted();
+      const poster = [...f.scene.nodes.values()].find((node) => node.type === "poster")!;
+      expect(poster.fields.uri).toBe(uri);
+      expect(warnings.count("C08_IMAGE_CACHE")).toBe(cache === "default" ? 0 : 1);
+    }
+  });
+
   it("reports a failed load in the React Native shape and keeps the old field", () => {
     const f = mounted(),
       errors: ImageErrorEvent[] = [];

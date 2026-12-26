@@ -29,9 +29,9 @@ export interface ImageSource {
   readonly width?: number;
   readonly height?: number;
   readonly scale?: number;
-  /** Roku's Poster cannot send request headers. A source that sets them is rejected. */
+  /** Roku's Poster ignores headers with a development warning. */
   readonly headers?: Readonly<Record<string, string>>;
-  /** Accepted for React Native source objects; Roku ignores them. */
+  /** Accepted for React Native source objects. */
   readonly bundle?: string;
   readonly method?: string;
   readonly body?: string;
@@ -175,10 +175,31 @@ function ignoredHeaders(): void {
     "The Roku Poster cannot send request headers; the image is requested without them and may fail to load.",
   );
 }
-function uri(source: ImageSourcePropType | undefined, style?: Parameters<typeof pick>[1]): string {
+function posterSource(source: ImageSourcePropType | undefined, style: LayoutStyle) {
   const chosen = pick(source, style);
   if (chosen == null) return "";
   if (!usableUri(chosen.uri)) return "";
+  // A Poster would issue a normal network load even for a cache-only request.
+  // It cannot replace a request with a body or another method with a GET.
+  if (/^https?:/i.test(chosen.uri.trim())) {
+    if (chosen.cache === "only-if-cached") {
+      const error = "Roku cannot check the image cache. Skipping a cache-only network image.";
+      degraded("C08_IMAGE_CACHE", error, "image-cache-only");
+      return { uri: chosen.uri, error };
+    }
+    const method = chosen.method ?? "GET";
+    if (chosen.body || typeof method !== "string" || method.toUpperCase() !== "GET") {
+      const error = "Roku can only load images with GET and no body. Skipping this request.";
+      degraded("C08_IMAGE_LOAD", error, "image-request-method");
+      return { uri: chosen.uri, error };
+    }
+    if (chosen.cache && chosen.cache !== "default")
+      degraded(
+        "C08_IMAGE_CACHE",
+        "Roku controls image caching. The Poster uses its default cache policy.",
+        "image-cache-policy",
+      );
+  }
   if (chosen.headers && Object.keys(chosen.headers).length) ignoredHeaders();
   return packagedImages.get(chosen.uri) ?? chosen.uri;
 }
@@ -325,8 +346,9 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       ref,
     ),
     host = useNativeHost(),
-    source = uri(props.src ?? props.source, element.style),
-    placeholder = uri(
+    request = posterSource(props.src ?? props.source, element.style),
+    source = typeof request === "string" ? request : "",
+    placeholder = posterSource(
       props.placeholder ?? props.defaultSource ?? props.loadingIndicatorSource,
       element.style,
     ),
@@ -361,15 +383,14 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
           fit !== "fill" &&
           props.resizeMethod !== "none" &&
           props.resizeMethod !== "scale")));
-  const resourceKey = JSON.stringify([props.recyclingKey ?? "", source]);
+  const resourceKey = JSON.stringify([props.recyclingKey ?? "", request]);
+  const rejection = typeof request === "string" ? undefined : request.error;
   const live = useRef(false);
-  useLayoutEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-  const committed = useRef<{ props: ImageProps; session: ImageLoadSession } | null>(null);
+  const committed = useRef<{
+    props: ImageProps;
+    session: ImageLoadSession;
+    rejected?: boolean;
+  } | null>(null);
   // The Poster key and event lifetime change together. Pending React renders
   // keep the prior mounted Poster and its committed callbacks authoritative.
   const session = useMemo(
@@ -382,15 +403,29 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     [host, resourceKey, source],
   );
   useInsertionEffect(() => {
-    committed.current = { props, session };
+    if (committed.current?.session === session) committed.current.props = props;
+    else committed.current = { props, session };
   }, [props, session]);
+  useLayoutEffect(() => {
+    live.current = true;
+    const current = committed.current;
+    if (rejection && current && !current.rejected && host.active) {
+      current.rejected = true;
+      notifyImageLoadListener(current.props.onError, imageError(rejection));
+      if (live.current && host.active && committed.current?.session === session)
+        notifyImageLoadListener(current.props.onLoadEnd);
+    }
+    return () => {
+      live.current = false;
+    };
+  }, [host, rejection, session]);
   const paint = background(element.style, host.graphics);
   const posterFields = source
     ? {
         // The field planner fills in the bounds before uri starts decoding.
         ...(limitDecode ? { loadWidth: 0, loadHeight: 0 } : {}),
         loadDisplayMode: compactUI && fit === "none" ? "limitSize" : modes[fit],
-        loadingBitmapUri: placeholder,
+        loadingBitmapUri: typeof placeholder === "string" ? placeholder : "",
         ...(tint != null && { blendColor: rokuColor(tint) }),
         shaderCompatible: rounded,
         uri: source,
