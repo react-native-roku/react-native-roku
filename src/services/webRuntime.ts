@@ -435,8 +435,14 @@ export function createPortableFetch(transport: WebTransport) {
         request &&
         !["GET", "HEAD"].includes(request.method) &&
         (request instanceof PortableRequest ? request[requestBody] != null : request.body !== null)
-      )
-        body = await wait(request.clone().text());
+      ) {
+        if (["GET", "HEAD"].includes(method))
+          throw new TypeError("GET and HEAD requests cannot have a body");
+        // Sending a portable request consumes its body. A caller that needs
+        // another copy can clone it before dispatch, including for FormData.
+        const source = request instanceof PortableRequest ? request : request.clone();
+        body = await wait(source.text());
+      }
       body = encodeSearchBody(body, headers);
       if (body != null && typeof body !== "string")
         throw new RokuHostError(

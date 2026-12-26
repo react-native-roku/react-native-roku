@@ -2215,7 +2215,9 @@ warning because the server may be unable to parse the form. If you supply
 a boundary, use one nonempty value that does not start a delimiter line in
 the form. Ambiguous or empty boundaries fail before dispatch. When forwarding
 a request, omitting `body` or passing `body: null` keeps its original text,
-including an encoded form. An empty string replaces the body.
+including an encoded form. An empty string replaces the body. Sending a
+portable request with its own body consumes that body. Call `request.clone()`
+before sending if you need another copy.
 A file part (`{ uri, name, type }`) fails with
 `C22_FETCH_BODY` before dispatch because the transport carries text only.
 Roku has no `XMLHttpRequest`, `Blob`, `File` or `FileReader` shim. Use the

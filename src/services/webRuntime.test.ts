@@ -172,6 +172,35 @@ describe("application web API compatibility", () => {
     }
   });
 
+  it("consumes the submitted form request once and leaves its clone independent", async () => {
+    const sent: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      sent.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("tag", "first");
+    const source = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      body: form as unknown as FormData,
+    });
+    const copy = source.clone();
+    const request = source as unknown as Request;
+    await expect(fetch(request, { method: "GET" })).rejects.toThrow(TypeError);
+    expect(source.bodyUsed).toBe(false);
+    const first = fetch(request);
+    expect(source.bodyUsed).toBe(true);
+    expect(copy.bodyUsed).toBe(false);
+    await expect(fetch(request)).rejects.toThrow("already consumed");
+    await first;
+    expect(() => source.clone()).toThrow("already consumed");
+    expect(sent).toHaveLength(1);
+    await fetch(copy as unknown as Request);
+    expect(copy.bodyUsed).toBe(true);
+    expect(sent[1].body).toBe(sent[0].body);
+    expect(sent[1].headers).toEqual(sent[0].headers);
+  });
+
   it("keeps the multipart bytes when forwarding a request with a null body option", async () => {
     const requests: WebRequest[] = [];
     const fetch = createPortableFetch(async (request) => {
