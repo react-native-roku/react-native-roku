@@ -280,6 +280,7 @@ function nestedMaskPair(refuseField?: string) {
   const reply = new Map<number, () => void>();
   const refuse = new Map<number, () => void>();
   const failure = vi.fn();
+  const issued = vi.fn();
   const release = vi.fn();
   let requests = 0;
   const scene = new DirectScene(port, {
@@ -306,6 +307,7 @@ function nestedMaskPair(refuseField?: string) {
   const mask = (width: number, disabled?: number) => ({
     layout: {
       composedMask: disabled !== width,
+      onMaskBitmap: issued,
       onRasterFailure: () => failure(width),
       style: { width, height: width },
       radiusStyle: { borderRadius: 4 },
@@ -327,6 +329,7 @@ function nestedMaskPair(refuseField?: string) {
     reply,
     refuse,
     failure,
+    issued,
     release,
     get requests() {
       return requests;
@@ -339,6 +342,42 @@ function nestedMaskPair(refuseField?: string) {
     },
   };
 }
+
+async function finishResizedPair(f: ReturnType<typeof nestedMaskPair>) {
+  expect(f.activations).toEqual([]);
+  expect(f.failure).not.toHaveBeenCalled();
+  expect(f.release).toHaveBeenCalledExactlyOnceWith(40);
+  expect(f.requests).toBe(3);
+  f.reply.get(32)!();
+  await Promise.resolve();
+  expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/32.png", "fixture:/80.png"]);
+  expect(f.activations[0].batch).toBe(f.activations[1].batch);
+}
+
+it.each([false, true])(
+  "stops the old batch when a mask callback replaces its own lease (throws %s)",
+  async (throws) => {
+    const f = nestedMaskPair();
+    f.issued.mockImplementationOnce(() => {
+      f.resizeChild(32);
+      f.render(false);
+      if (throws) throw Error("Old mask callback failed");
+    });
+    try {
+      f.render(false);
+      f.reply.get(40)!();
+      f.reply.get(80)!();
+      await Promise.resolve();
+      expect(f.issued).toHaveBeenCalledExactlyOnceWith(40, 40);
+      await finishResizedPair(f);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.release).toHaveBeenCalledTimes(3);
+    expect(f.release).toHaveBeenCalledWith(32);
+    expect(f.release).toHaveBeenCalledWith(80);
+  },
+);
 
 it.each(["maskSize", "maskOffset", "maskUri"])(
   "clears partial mask state when %s fails after mutation",
@@ -383,13 +422,7 @@ it.each([40, 80])(
       f.resizeChild(32);
       f.render(false);
       await Promise.resolve();
-      expect(f.activations).toEqual([]);
-      expect(f.release).toHaveBeenCalledExactlyOnceWith(40);
-      expect(f.requests).toBe(3);
-      f.reply.get(32)!();
-      await Promise.resolve();
-      expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/32.png", "fixture:/80.png"]);
-      expect(f.activations[0].batch).toBe(f.activations[1].batch);
+      await finishResizedPair(f);
     } finally {
       f.root.unmount();
     }
