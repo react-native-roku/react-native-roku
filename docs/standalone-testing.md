@@ -101,6 +101,9 @@ contents, public exports and toolchain versions (`check:package`,
 offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
 It also checks binding declarations, the React Native surface, the README
 compatibility table and the planned and direct performance counters.
+For a counter regression, [replay the title steps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md#replay-the-title-steps)
+and check which comparison ran. The direct check in `check:fast` covers
+six counters and includes the TV Reference journeys.
 
 ### Packed consumer and browser lanes
 
