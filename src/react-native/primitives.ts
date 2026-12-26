@@ -727,6 +727,18 @@ interface LateClips {
 }
 let lateClips: LateClips | undefined;
 
+function maskPixels(value: unknown): number {
+  if (value == null) return 0;
+  const pixels = typeof value === "string" ? Number(value) : value;
+  if (typeof pixels === "number" && Number.isSafeInteger(pixels) && pixels >= 0) return pixels;
+  warnOnce(
+    "mask-dimension",
+    "C03_ROUNDED_CLIP",
+    "Ignoring an invalid mask dimension. Waiting for the bitmap or the unclipped fallback.",
+  );
+  return 0;
+}
+
 export function SurfaceClip({
   style,
   children,
@@ -849,11 +861,11 @@ export function SurfaceClip({
   }, [host, composed, masks, complete, attempt, displayMask]);
   if (composed) {
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      if (load === "clear" || maskFailed) return;
       // A retired bitmap can finish decoding after its replacement was submitted.
       // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
-      const decoded = Number(value);
-      if (maskSize.current && decoded !== maskSize.current[axis]) return;
+      const decoded = maskPixels(value);
+      if (!decoded || (maskSize.current && decoded !== maskSize.current[axis])) return;
       composedDimensions.current[axis] = decoded;
       const dimensions = composedDimensions.current;
       if (dimensions.width > 0 && dimensions.height > 0) {
@@ -930,7 +942,7 @@ export function SurfaceClip({
             ready: complete,
             enabled: !maskFailed && load !== "clear",
             observe(corner, axis, value) {
-              if (complete || load === "clear" || !(Number(value) > 0)) return;
+              if (complete || load === "clear" || !maskPixels(value)) return;
               const seen = dimensions.current;
               let entry = seen.get(corner);
               if (!entry) seen.set(corner, (entry = { width: false, height: false }));
@@ -959,7 +971,7 @@ export function SurfaceClip({
   for (let corner = 3; corner >= 0; corner--) {
     const current = corner;
     const observe = (axis: "width" | "height", value: unknown) => {
-      if (load === "clear" || maskFailed || !(Number(value) > 0)) return;
+      if (load === "clear" || complete || !maskPixels(value)) return;
       const entry = dimensions.current.get(current) ?? {
         width: false,
         height: false,

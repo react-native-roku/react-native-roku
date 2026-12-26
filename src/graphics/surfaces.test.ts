@@ -271,6 +271,10 @@ describe("rounded native surfaces and clipping", () => {
       root.runSync(() => scene.emit(mask, "maskBitmapWidth", 64));
       await root.whenCommitted();
       expect(gate.fields.visible).toBe(false);
+      root.runSync(() => scene.emit(mask, "maskBitmapHeight", Object.create(null)));
+      await root.whenCommitted();
+      expect(gate.fields.visible).toBe(false);
+      expect(warnings.count("C03_ROUNDED_CLIP")).toBe(1);
       root.runSync(() => scene.emit(mask, "maskBitmapHeight", 40));
       await root.whenCommitted();
       expect(gate.fields.visible).toBe(true);
@@ -416,6 +420,16 @@ describe("rounded native surfaces and clipping", () => {
     expect(masks[1].fields.maskOffset).toEqual([180, 0]);
     expect(masks[1].fields.maskSize).toEqual([(257 * 20) / 256, (257 * 20) / 256]);
     expect(child.fields.translation).toEqual([10, 10]);
+    root.runSync(() => {
+      for (const node of masks) {
+        scene.emit(node, "maskBitmapWidth", "257");
+        for (const bad of [true, Infinity, 1.5, Object.create(null)]) {
+          scene.emit(node, "maskBitmapHeight", bad);
+        }
+      }
+    });
+    expect(gate.fields.visible).toBe(false);
+    expect(warnings.count("C03_ROUNDED_CLIP")).toBe(1);
     root.runSync(() => {
       masks.forEach((node) => {
         scene.emit(node, "maskBitmapWidth", 257);
