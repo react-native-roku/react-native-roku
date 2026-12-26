@@ -1180,9 +1180,16 @@ The host binds its environment, loads the entry and immediately looks up
 the component by `name`. Register it synchronously. In the default
 `component` mode the build registers the entry's default export for you.
 
+- **An entry calls `AppRegistry.registerConfig`.** The `add` command
+  looks for `AppRegistry.registerComponent`. If you pass a file that
+  only calls `registerConfig` with `--entry`, check the generated
+  configuration. Set `entryMode` to `"registry"` and `name` to the
+  `appKey` of a component in that config, as in the example above.
 - **`R01_APP_REGISTRY` at startup.** Check spelling and case against
-  `name`, even when `displayName` looks correct. A JavaScript runnable
-  registered under that key cannot supply a component provider.
+  `name`, even when `displayName` looks correct. If the key appears in
+  `AppRegistry.getAppKeys()`, check what registered it last. A call to
+  `registerRunnable` with the same key replaces a component provider.
+  In a `registerConfig` entry with both `run` and `component`, `run` wins.
 - **`C01_APP_REGISTRY` when mounting.** Remove the manual
   `AppRegistry.runApplication` call for a component. The host owns
   mounting and disposal. `runApplication` can invoke a function registered
