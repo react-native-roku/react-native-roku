@@ -4,7 +4,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
-import { Pressable, Text, View } from "./primitives";
+import { Pressable, Text, View, type PressableState } from "./primitives";
 
 const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
 function fixture(strictMode: boolean) {
@@ -337,6 +337,49 @@ it.each(["disabled", "focusable"] as const)(
     }
   },
 );
+
+it("applies testOnly_pressed to render props independently of remote input", async () => {
+  const f = fixture(false);
+  const events: string[] = [];
+  const render = async (forced: boolean) => {
+    f.root.render(
+      h(Pressable, {
+        nativeID: "card",
+        ...{ testOnly_pressed: forced },
+        style: ({ pressed }: PressableState) => ({
+          width: 120,
+          height: 40,
+          opacity: pressed ? 0.5 : 1,
+        }),
+        children: ({ pressed, focused }: PressableState) =>
+          h(Text, { nativeID: "state" }, `${focused}/${pressed}`),
+        onPressIn: () => events.push("in"),
+        onPressOut: () => events.push("out"),
+        onPress: () => events.push("press"),
+      }),
+    );
+    await f.root.whenCommitted();
+  };
+  try {
+    await render(true);
+    expect(f.field("state", "text")).toBe("false/true");
+    expect(f.field("card", "opacity")).toBe(0.5);
+    await render(false);
+    expect(f.field("state", "text")).toBe("false/false");
+    expect(events).toEqual([]);
+    f.input.observeFocus("card", true);
+    await render(true);
+    f.input.dispatch({ key: "select", phase: "down" });
+    await render(false);
+    expect(f.field("state", "text")).toBe("true/true");
+    f.input.dispatch({ key: "select", phase: "up" });
+    await f.root.whenCommitted();
+    expect(f.field("state", "text")).toBe("true/false");
+    expect(events).toEqual(["in", "out", "press"]);
+  } finally {
+    f.dispose();
+  }
+});
 
 it("resets focused and pressed presentation when a Pressable changes nativeID", async () => {
   const f = fixture(false);

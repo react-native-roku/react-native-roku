@@ -1796,7 +1796,14 @@ export function Pressable(props: PressableProps) {
     // The instance follows the host and ID; later props reach it through `latest`.
     [host, props.nativeID],
   );
-  const state = presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  const observed =
+    presentation?.instance === instance ? presentation.state : INITIAL_PRESSABLE_STATE;
+  // React Native's test override affects render props only. Keep the physical
+  // gesture independent so removing the override reveals the current state.
+  const state =
+    "testOnly_pressed" in props && props.testOnly_pressed === true && !observed.pressed
+      ? { ...observed, pressed: true }
+      : observed;
   const style = typeof props.style === "function" ? props.style(state) : props.style;
   const { latest, handle } = instance;
   // Only an effect publishes props, so an unfinished render cannot expose its
