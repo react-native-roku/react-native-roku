@@ -179,6 +179,12 @@ With the Router build plugin enabled, `routes` names the folder of an [Expo Rout
 
 ### Check the browser preview
 
+With the preview page active and the text keyboard closed, use the arrow
+keys to move, Enter to select and Escape to go back. In the default
+catalog, Right should move from `1 of 72` to `3 of 72` because card 2
+is disabled. If you see a counter or episode list instead, check
+`entry` in `roku.config.json`.
+
 Start `pnpm dev` in the starter or `pnpm roku:dev` in a pnpm app set up
 with `add`. Open the local URL it prints. If port 9389 is busy, stop
 the other preview or try `ROKU_DEV_PORT=9390 pnpm dev` in the starter.

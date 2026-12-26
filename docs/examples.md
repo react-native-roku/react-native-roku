@@ -37,6 +37,21 @@ pnpm typecheck
 pnpm dev
 ```
 
+### Restore a scrolled grid
+
+Switch the demo's `entry` from `src/Stream.tsx` to `src/Catalog.tsx`.
+Follow the [catalog walkthrough](../examples/hello-roku/README.md#browse-the-catalog)
+through both Back presses. Check the highlighted card **and** its position.
+If card 32 returns at the top, check the saved offset and the
+[FlatList row calculation](components/FlatList.md).
+
+Then go Up seven times and Left twice to return to card 1. Press Right
+twice and Down three times. Pause at `16 of 72`. Watch for focus jumping
+back to card 32 as the list mounts more rows. The grid clears its initial
+focus request once the target receives focus. The [device replay](../benchmarks/catalog/README.md#preferred-focus-after-row-remount)
+can also check that card 32 actually left the mounted window and returned
+while card 16 kept focus.
+
 ### Edit a profile
 
 Set `entry` to `src/Settings.tsx`. Select Edit profile, then Select
@@ -59,7 +74,7 @@ The keyboard sends `onBlur` after both submission and cancellation.
 
 ### Play a local clip
 
-The episode list opens offline. To enable playback, use the
+Set `entry` to `src/Stream.tsx`. The episode list opens offline. To enable playback, use the
 [media generator](../benchmarks/media/README.md) from a second terminal in
 the repository root. It needs FFmpeg with `drawtext` and `libx264`,
 and either Menlo on macOS or DejaVu Sans Mono on Linux. Use a fresh
