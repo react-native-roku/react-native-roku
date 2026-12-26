@@ -197,6 +197,42 @@ it("collects the first mask while its shared image is still waiting for idle tim
 });
 
 it.each([false, true])(
+  "collects temporary metrics while the text image stays published (inline %s)",
+  async (inlineRaster) => {
+    const port = new RecordingSceneGraph();
+    const release = vi.fn();
+    const image = { uri: "fixture:/title.png", width: 40, height: 40, inset: 0 };
+    const sources: WeakRef<object>[] = [];
+    const draw = async (metrics: object) => {
+      sources.push(new WeakRef(metrics));
+      return { image, release };
+    };
+    const scene = new DirectScene(port, {
+      viewport: { width: 120, height: 100 },
+      text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+      textRaster: {
+        acquire: ({ metrics }) => draw(metrics),
+        acquireInline: ({ runs }) => draw(runs[0].metrics),
+        dispose() {},
+      },
+    });
+    const root = createDirectReconciler(scene);
+    const style = { width: 40, height: 40, fontSize: 14 };
+    const layout = { style, textRaster: true, inlineRaster };
+    try {
+      root.render(h("poster", { layout }, "A"));
+      expect(sources).toHaveLength(1);
+      await expectCollected(sources[0]);
+      expect(port.root.children[0].fields.rnrBitmap).toMatchObject({ uri: image.uri });
+      expect(release).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+    }
+    expect(release).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([false, true])(
   "clears a failed visible text write before recycling the poster (previous image %s)",
   async (previous) => {
     const port = new RecordingSceneGraph();

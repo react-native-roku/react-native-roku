@@ -535,6 +535,7 @@ export function startBitmap(node: Element, slot: Slot) {
       }
       slot.lease = lease;
       slot.field = node.applied[key] = field;
+      slot.run = undefined;
       node.props.layout?.onRasterSource?.(image.uri);
       RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
         performanceTrace(node.scene.port).checkpoint("slot");
@@ -580,10 +581,8 @@ export function issueHeldBitmap(node: Element, slot: Slot, key: string, value: S
     return false;
   }
   slot.held = false;
-  if (slot.kind === "mask") {
-    node.maskActivated = true;
-    slot.run = undefined;
-  }
+  slot.run = undefined;
+  if (slot.kind === "mask") node.maskActivated = true;
   queueMicrotask(() => {
     if (!node.attached || node.bitmap !== slot) return;
     if (slot.kind === "mask")
