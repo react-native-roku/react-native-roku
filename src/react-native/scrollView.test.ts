@@ -308,6 +308,43 @@ it.each(["scroll", "list"] as const)(
 );
 
 describe("native scrolling and keyed windows", () => {
+  it("ignores saved scroll commands after replacement and root disposal", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 400, height: 100 } });
+    const ref = createRef<ScrollViewHandle>();
+    const render = async (key: string) => {
+      root.render(
+        createElement(
+          ScrollView,
+          { key, ref, nativeID: "scroller", style: { width: 200, height: 100 } },
+          createElement(View, { style: { width: 200, height: 400 } }),
+        ),
+      );
+      await settle(root);
+      return ref.current!;
+    };
+    const commands = (handle: ScrollViewHandle) => {
+      const before = scene.operations.length;
+      handle.scrollTo({ y: 100, animated: false });
+      handle.scrollToEnd({ animated: true });
+      handle.flashScrollIndicators();
+      expect(scene.operations).toHaveLength(before);
+      expect(warnings.count("RETIRED_VIEW")).toBe(1);
+    };
+    let current: ScrollViewHandle;
+    try {
+      const old = await render("first");
+      current = await render("second");
+      expect(current).not.toBe(old);
+      commands(old);
+      current.scrollTo({ y: 50, animated: false });
+      await settle(root);
+    } finally {
+      root.unmount();
+    }
+    commands(current);
+  });
+
   it("reuses stable geometry and lays out content that shrinks during a scroll update", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { text, viewport: { width: 800, height: 100 } });

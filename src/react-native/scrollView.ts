@@ -327,15 +327,26 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
     useImperativeHandle(forwardedRef, () => {
       if (!outer.current)
         throw new RokuHostError("C05_SCROLL_ATTACHMENT", "The scroll owner has not attached");
+      const attached = () => {
+        if (host.active && outer.current) return true;
+        degraded(
+          "RETIRED_VIEW",
+          "Ignoring a scroll command after the ScrollView unmounted.",
+          "retired-scroll",
+        );
+        return false;
+      };
       const handle = Object.assign(outer.current, {
         scrollTo(
           options: { x?: number; y?: number; animated?: boolean } | number = {},
           legacyY?: number,
           animated?: boolean,
         ) {
+          if (!attached()) return;
           apply(typeof options === "number" ? { x: options, y: legacyY, animated } : options);
         },
         scrollToEnd(options: { animated?: boolean } = {}) {
+          if (!attached()) return;
           apply({
             [latest.current.horizontal ? "x" : "y"]: Number.MAX_SAFE_INTEGER,
             animated: options.animated,
@@ -348,7 +359,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
           return findNodeHandle(outer.current);
         },
         flashScrollIndicators() {
-          host.runSync(flash);
+          if (attached()) host.runSync(flash);
         },
       });
       scrollOffsets.set(handle, {
