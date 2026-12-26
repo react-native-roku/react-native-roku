@@ -1840,7 +1840,7 @@ observations. Null/empty recycling keys share the default identity. This follows
 the [Expo recycling intent](https://docs.expo.dev/versions/latest/sdk/image/#recyclingkey)
 within the existing Poster subset, rather than claiming the entire Image API.
 
-Success requires observed readiness and positive intrinsic dimensions. Public
+Success requires observed readiness and positive decoded dimensions. Public
 callback chains stop if a callback retires or replaces the image owner.
 `onDisplay` here describes a loaded renderable Poster raster; it does not
 acknowledge a physical device frame. Host fields and independent packed-consumer
@@ -1868,8 +1868,11 @@ them (`C08_IMAGE_HEADERS` warning), because the Poster cannot send headers.
 
 `Image.getSize`, `getSizeWithHeaders` and `prefetch` load the image through a
 Poster that is attached with zero opacity and removed afterwards, and wait for
-the Poster to report that the bitmap is ready and its size. Callers of the same
-address share one load. They need a mounted native root; without one, or if
+the Poster to report that the bitmap is ready and its size. On the same
+root, concurrent size queries for a resolved URI share one load. Concurrent
+prefetches of that URI share a separate load with bounded decode dimensions.
+The [image probe](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/imageProbe.ts)
+belongs to the most recently mounted native root. Without a root, or if
 the root unmounts, or after 30 seconds, `getSize` rejects (`C08_IMAGE_NO_ROOT`,
 `C08_IMAGE_RETIRED`, `C08_IMAGE_TIMEOUT`) and `prefetch` resolves `false`, as it
 does when any image fails to load. Whether the device keeps the bitmap after
@@ -1877,14 +1880,24 @@ the Poster is removed is not verified, so `queryCache` always resolves `{}` and
 `clearMemoryCache`/`clearDiskCache` resolve `false`. `resolveAssetSource`
 returns `{ uri, width, height, scale }` (0 and 1 when the source does not say).
 
-`defaultSource`, `loadingIndicatorSource` and `placeholder` set the Poster's
-loading bitmap. `tintColor` (prop or style) sets `blendColor`, which multiplies
+The loading bitmap comes from `placeholder`, then `defaultSource`, then
+`loadingIndicatorSource`, using the first non-null value.
+`tintColor` (prop or style) sets `blendColor`, which multiplies
 the image color, so it matches a tint only for white or transparent artwork.
 `src`, `width`, `height` and `alt` work. `blurRadius`, `fadeDuration`,
 `progressiveRenderingEnabled`, `crossOrigin`, `referrerPolicy`, `srcSet`,
-`resizeMethod` and `onProgress` are accepted and have no effect (the Poster has
-no blur, fade, CORS or progress report). `resizeMode="repeat"` cannot tile and
-shows the image at its own size. Device behavior of all of this is pending.
+`resizeMultiplier` and `onProgress` are accepted and have no effect (the Poster has
+no blur, fade, CORS or progress report).
+
+`resizeMode` controls how the image fits the frame. `repeat` and `center`
+request no scaling, with no tiling. When the texture bounds are smaller
+than the viewport, even these modes use `limitSize`. `resizeMethod="resize"`
+requests decode bounds from the laid-out frame for scaled images unless
+`allowDownscaling={false}`. A smaller texture budget can independently
+require bounds. The direct renderer with a UI resolution also bounds
+`cover`, `contain` and `stretch` in physical pixels. A bounded Poster
+with zero width or height gets no image URI until the frame has room.
+Actual device decoding remains unverified.
 
 ## Clipboard text
 

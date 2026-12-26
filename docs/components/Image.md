@@ -19,6 +19,7 @@ export default function Artwork() {
         source={cover}
         style={{ width: 360, height: 160 }}
         resizeMode="contain"
+        resizeMethod="resize"
         onLoad={() => setFailed(false)}
         onError={() => setFailed(true)}
       />
@@ -42,9 +43,27 @@ export default function Artwork() {
   signals a renderable bitmap. It cannot confirm a physical frame.
   `queryCache` always resolves to an empty object.
 
+`contain` keeps the whole poster visible. `resizeMethod="resize"`
+asks for a decode sized to the frame. The decoded dimensions can
+differ from the source file. Use [`Image.getSize`](../compatibility.md#image-api)
+for a separate size lookup with a mounted root. A simultaneous
+`prefetch` uses a different, bounded load.
+
 ## Troubleshooting
 
 For missing posters, check the resolved URI, frame dimensions and
 whether the origin requires headers. Use `onError` to distinguish a
 failed load from cropping. Try `contain` to see the complete image.
 An empty cache result says nothing about whether it loaded.
+
+If a card stays blank, check its measured size first. A bounded
+Poster with an empty frame gets no URI. A missing source also creates
+no load, so avoid requiring `onError` to show a fallback in that case.
+
+When recycling a card, change `recyclingKey` to the new item ID if the
+URI stays the same. This [resets the Poster](../../src/react-native/image.lifetimes.test.ts),
+including an earlier failure. Reset any local failure label too, for
+example by rendering `<Artwork key={episode.id} />` in the parent.
+`onLoadStart` depends on a native loading report. Once the source is
+replaced, the old load can stop without `onLoadEnd`. Clear the previous
+spinner when switching items.
