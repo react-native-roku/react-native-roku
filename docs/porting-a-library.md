@@ -550,12 +550,12 @@ the ref:
 
 ```tsx
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import { View } from "react-native";
+import { View, type NativeViewHandle } from "react-native";
 import type { RokuPlatform } from "react-native-roku/native";
 
 export default function createView(platform: RokuPlatform) {
   return forwardRef<object, { label?: string }>(function SomeView(props, ref) {
-    const root = useRef<View>(null);
+    const root = useRef<NativeViewHandle>(null);
     useImperativeHandle(
       ref,
       () =>
