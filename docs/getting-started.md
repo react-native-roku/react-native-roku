@@ -1429,10 +1429,35 @@ are browser fixtures. Verify focus and playback separately on the TV.
 
 ### Custom development servers
 
-Custom preview systems can use `createRokuProjectDevServer` from
-`react-native-roku/build/project` with `root`, optional `profile`, `port` and
-`onBuild`; call its asynchronous `close()` to retire watchers and its owned
-workspace. Lower-level integrations use `createRokuMetroRefreshSession` and
+For a browser test, give the Node API an explicit `port: 0` to request
+an available loopback port. Use `server.url` for the actual address.
+The environment variable and project config still require a port
+from 1024 to 65535.
+
+```js
+import { createRokuProjectDevServer } from "react-native-roku/build/project";
+
+export async function checkPreview(root, inspectPage) {
+  const server = await createRokuProjectDevServer(root, { port: 0 });
+  try {
+    const { state, error } = server.snapshot();
+    if (state !== "ready") throw new Error(error ?? "Preview is " + state);
+    await inspectPage(server.url);
+  } finally {
+    await server.close();
+  }
+}
+```
+
+Pass the app directory and an async function that finishes its browser
+checks before returning. The server can start with a failed build.
+On later edits, use the optional `onBuild` callback to watch for
+`state === "ready"` with a higher `generation`. A failed rebuild
+can leave the previous page available. Keep test output outside
+`server.workspaceDirectory`. The server retires older builds as it
+publishes new ones and removes its workspace on close.
+
+Lower-level integrations use `createRokuMetroRefreshSession` and
 `writeRokuRefreshBootstrap` from `/build/frontend`. Keep one session and stable
 entry/generated paths across builds, pass `{session,generation}` as `refresh`
 to `buildRokuMetroModules`, and put the generated bootstrap before loading the
