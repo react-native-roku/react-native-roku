@@ -97,6 +97,21 @@ it("skips false, empty, zero, overridden, touch and platform settings", async ()
   expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
 });
 
+it("explains ignored ScrollView refs without publishing a wrong handle", async () => {
+  const scrollViewRef = vi.fn();
+  const innerViewRef = { current: null };
+  const props = { style, scrollViewRef, innerViewRef };
+  const empty = { style, scrollViewRef: null, innerViewRef: null };
+  await renderTwice(() => h(ScrollView, empty));
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(0);
+  await renderTwice(() => h(ScrollView, props, h(View, { style })));
+  expect(scrollViewRef).not.toHaveBeenCalled();
+  expect(innerViewRef.current).toBeNull();
+  expect(warnings.count("C03_IGNORED_PROP")).toBe(2);
+  expect(warnings.all()).toContainEqual(expect.stringContaining("Use ref on ScrollView"));
+  expect(warnings.all()).toContainEqual(expect.stringContaining("View around the content"));
+});
+
 it("explains missing text measurements without inventing layout events", async () => {
   const onTextLayout = vi.fn();
   const onContentSizeChange = vi.fn();

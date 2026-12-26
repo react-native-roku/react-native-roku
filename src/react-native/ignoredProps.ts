@@ -8,6 +8,8 @@ type Component = "ScrollView" | "Image" | "View" | "Text" | "TextInput" | "Press
 type Rule = readonly [string, string, (value: unknown) => boolean];
 
 const enabled = (value: unknown) => value === true;
+const ref = (value: unknown) =>
+  typeof value === "function" || (value != null && typeof value === "object" && "current" in value);
 const callback = (value: unknown) => typeof value === "function";
 const positive = (value: unknown) => typeof value === "number" && value > 0;
 const nonempty = (value: unknown) => Array.isArray(value) && value.length > 0;
@@ -68,6 +70,8 @@ const layerShadow: readonly Rule[] = [
 ];
 const ignored: Record<Component, readonly Rule[]> = {
   ScrollView: [
+    ["scrollViewRef", "Use ref on ScrollView to measure or scroll it.", ref],
+    ["innerViewRef", "Put a ref on a View around the content to measure it.", ref],
     ["stickyHeaderIndices", "Place fixed headers outside the ScrollView.", nonempty],
     ["contentOffset", "Call scrollTo after layout to set the initial position.", offset],
     ["pagingEnabled", "Use snapToInterval with the page size for focus scrolling.", enabled],
