@@ -32,6 +32,25 @@ pnpm typecheck
 pnpm dev
 ```
 
+### Edit a profile
+
+Set `entry` to `src/Settings.tsx`. Select Edit profile, then Select
+again to open the keyboard. The highlighted
+[Pressable](components/Pressable.md) takes remote focus and opens the
+[TextInput](components/TextInput.md) through its ref. The field has
+`focusable={false}` so there is only one stop on the way to Save.
+
+- Type a name and cancel the keyboard. Live changes should disappear.
+- Submit a name, reopen the keyboard and cancel a second edit. The
+  first submitted name should still be in the form.
+- Press Back in the form. The original profile should still be on
+  screen. Repeat the edit and choose Save to keep it for this session.
+  Saving a blank name restores Guest.
+
+The [form state](../examples/hello-roku/src/profile.ts) tracks the
+saved name, the last keyboard submission and the text being edited.
+The keyboard sends `onBlur` after both submission and cancellation.
+
 ### Play a local clip
 
 The episode list opens offline. To enable playback, use the

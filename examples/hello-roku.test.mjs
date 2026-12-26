@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { editProfile, initialProfile } from "./hello-roku/src/profile.ts";
 import { transport } from "./hello-roku/src/transport.ts";
 
 test("the clock and rewind wait for a sample, including after a restart", () => {
@@ -42,4 +43,30 @@ test("terminal observations offer replay without a seek into the old session", (
     assert.equal(ended.restart, true);
     assert.equal(ended.rewindTo, undefined);
   }
+});
+
+test("cancelling the keyboard rolls back live text to the last submitted name", () => {
+  const opened = editProfile(initialProfile, { type: "open" });
+  const submitted = editProfile(opened, { type: "submit", text: "River" });
+  const typing = editProfile(submitted, { type: "change", text: "Lake" });
+  assert.equal(typing.draft.text, "Lake");
+  const cancelled = editProfile(typing, { type: "blur" });
+  assert.equal(cancelled.draft.text, "River");
+  assert.equal(cancelled.saved, "Guest");
+  assert.deepEqual(editProfile(cancelled, { type: "save" }), { saved: "River" });
+});
+
+test("only Save commits an edit and closing the form retires the draft", () => {
+  const opened = editProfile(initialProfile, { type: "open" });
+  const submitted = editProfile(opened, { type: "submit", text: "  Lake  " });
+  const ended = editProfile(submitted, { type: "blur" });
+  const cancelled = editProfile(ended, { type: "cancel" });
+  assert.deepEqual(cancelled, initialProfile);
+  assert.equal(editProfile(cancelled, { type: "blur" }), cancelled);
+  const saved = editProfile(ended, { type: "save" });
+  assert.deepEqual(saved, { saved: "Lake" });
+  const again = editProfile(saved, { type: "open" });
+  assert.equal(again.draft.text, "Lake");
+  const blank = editProfile(again, { type: "submit", text: "   " });
+  assert.deepEqual(editProfile(blank, { type: "save" }), initialProfile);
 });
