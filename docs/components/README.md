@@ -20,3 +20,11 @@ props and [examples](../examples.md) for complete screens.
 - [TouchableHighlight](TouchableHighlight.md) puts an underlay behind one focused child.
 - [TouchableWithoutFeedback](TouchableWithoutFeedback.md) lets the child draw its own focus state.
 - [TouchableNativeFeedback](TouchableNativeFeedback.md) uses opacity in place of an Android ripple.
+
+## Forms and dialogs
+
+- [TextInput](TextInput.md) opens a keyboard dialog on Select.
+- [Switch](Switch.md) changes a controlled setting with Select.
+- [Modal](Modal.md) contains focus and handles Back in a dialog.
+- [KeyboardAvoidingView](KeyboardAvoidingView.md) keeps shared form layout without shifting for the keyboard.
+- [InputAccessoryView](InputAccessoryView.md) leaves keyboard accessories out of the TV layout.
