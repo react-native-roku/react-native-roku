@@ -63,8 +63,19 @@ export function installWebRuntime(
     AbortSignal: PortableAbortSignal,
   };
   const leasedNavigator = owners.get(target)?.get("navigator")?.leases.at(-1)?.value;
-  if (target.navigator === undefined) values.navigator = { product: "ReactNative" };
-  else if (target.navigator === leasedNavigator) values.navigator = leasedNavigator;
+  // A host getter may initialize native services or throw. Leave it untouched,
+  // including when it replaces a navigator installed by an earlier root.
+  const navigator = Object.getOwnPropertyDescriptor(target, "navigator");
+  if (
+    !("navigator" in target) ||
+    (navigator &&
+      "value" in navigator &&
+      navigator.value === undefined &&
+      (navigator.writable || navigator.configurable))
+  )
+    values.navigator = { product: "ReactNative" };
+  else if (leasedNavigator !== undefined && navigator?.value === leasedNavigator)
+    values.navigator = leasedNavigator;
   const currentIntl = target.Intl;
   const leasedIntl = owners.get(target)?.get("Intl")?.leases.at(-1)?.value;
   if (leasedIntl !== undefined && currentIntl === leasedIntl) values.Intl = currentIntl;

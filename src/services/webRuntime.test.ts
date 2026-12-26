@@ -48,6 +48,47 @@ describe("application web API compatibility", () => {
     expect(target.FormData).toBe(HostFormData);
   });
 
+  it("does not probe a host navigator getter or replace one between leases", () => {
+    const get = vi.fn(() => {
+      throw new Error("Native navigator is not ready");
+    });
+    const prototype = Object.defineProperty({}, "navigator", { get });
+    const inherited = Object.create(prototype) as Record<string, unknown>;
+    const release = installWebRuntime(undefined, inherited);
+    try {
+      expect(Object.hasOwn(inherited, "navigator")).toBe(false);
+    } finally {
+      release();
+    }
+    const target: Record<string, unknown> = {};
+    const first = installWebRuntime(undefined, target);
+    try {
+      Object.defineProperty(target, "navigator", { get });
+      const second = installWebRuntime(undefined, target);
+      first();
+      second();
+    } finally {
+      first();
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(Object.getOwnPropertyDescriptor(target, "navigator")?.get).toBe(get);
+  });
+
+  it("restores an undefined navigator slot after overlapping roots close in reverse order", () => {
+    const target: Record<string, unknown> = {};
+    Object.defineProperty(target, "navigator", { value: undefined, writable: true });
+    const previous = Object.getOwnPropertyDescriptor(target, "navigator");
+    const first = installWebRuntime(undefined, target);
+    try {
+      const second = installWebRuntime(undefined, target);
+      second();
+      expect(target.navigator).toEqual({ product: "ReactNative" });
+    } finally {
+      first();
+    }
+    expect(Object.getOwnPropertyDescriptor(target, "navigator")).toEqual(previous);
+  });
+
   it.each(["fetch", "Request"])("posts exact text multipart bytes through %s", async (via) => {
     const requests: WebRequest[] = [];
     const target: Record<string, unknown> = {};
