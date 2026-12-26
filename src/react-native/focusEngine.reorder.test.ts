@@ -90,12 +90,12 @@ function fixture(input: NativeInput, cacheNativeNodes: boolean) {
     // Check what was painted too. A second card can still look focused even
     // when the router and the input registry agree on the new selection.
     const lit = [...scene.nodes.values()]
-      .filter(({ fields }) => String(fields.id).startsWith("tile-") && fields.opacity === 1)
+      .filter(({ fields }) => /^tile-/i.test(String(fields.id)) && fields.opacity === 1)
       .map(({ fields }) => fields.id);
     expect(lit).toEqual([id]);
     return id;
   }
-  return { root, node, press, settle, focused, physical: () => scene.router.physical };
+  return { root, node, press, settle, focused, router: scene.router };
 }
 
 afterEach(() => {
@@ -146,12 +146,42 @@ it.each([false, true])(
       const replacement = f.node(neighbor)!;
       expect(replacement.id).not.toBe(old.id);
       expect(f.press("right")).toMatchObject({ moved: true, focus: neighbor });
-      expect.soft(f.physical()?.id, "before focus reports").toBe(replacement.id);
+      expect.soft(f.router.physical?.id, "before focus reports").toBe(replacement.id);
       await f.settle();
-      expect.soft(f.physical()?.id, "after focus reports").toBe(replacement.id);
+      expect.soft(f.router.physical?.id, "after focus reports").toBe(replacement.id);
       expect(f.focused()).toBe(neighbor);
     }),
 );
+
+it("keeps the prepared neighbor after only the case of its ID changes", () =>
+  withSecondCardFocused(false, async (f) => {
+    const old = rest[0];
+    const next = old.toUpperCase();
+    expect(f.router.nodes?.get(selected)?.dirs[3]).toBe(old);
+    f.root.render(shelves([first, selected, next, ...rest.slice(1)]));
+    await f.settle();
+    expect(f.focused()).toBe(selected);
+    expect(f.router.nodes?.get(selected)?.dirs[3]).toBe(next);
+
+    // Replay the actual publications in the native router's order. Its
+    // associative array treats both spellings as the same key.
+    type Entry = (typeof f.router.tables)[number]["nodes"][string];
+    const entries = new Map<string, Entry>();
+    for (const table of f.router.tables) {
+      if (table.full) entries.clear();
+      for (const [id, entry] of Object.entries(table.nodes)) entries.set(id.toLowerCase(), entry);
+      for (const id of table.drop ?? []) entries.delete(id.toLowerCase());
+    }
+    const expected = f.router.nodes?.get(next);
+    expect(expected?.dirs[3]).toBe(rest[1]);
+    expect.soft(entries.get(next.toLowerCase())).toEqual(expected);
+    expect(f.press("right")).toMatchObject({ moved: true, focus: next });
+    await f.settle();
+    expect(f.focused()).toBe(next);
+    expect(f.press("right")).toMatchObject({ moved: true, focus: rest[1] });
+    await f.settle();
+    expect(f.focused()).toBe(rest[1]);
+  }));
 
 it("routes to a remounted neighbor after repeated refreshes move the selection", () =>
   withSecondCardFocused(true, async (f) => {
