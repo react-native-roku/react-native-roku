@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 217 codes with 122 KEEP, 74 DEGRADE and 21 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 217 codes with 121 KEEP, 76 DEGRADE and 20 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -135,8 +135,8 @@ The table classifies 217 codes with 122 KEEP, 74 DEGRADE and 21 MIXED. Counts in
 
 | Code                  | Decision | Reason or fallback                                                                                                                                                                                                                                                                        |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `C03_BORDER`          | KEEP     | A negative or non-finite border width is an invalid value.                                                                                                                                                                                                                                |
-| `C03_ROUNDED_SURFACE` | MIXED    | A device without the OS 16 OpenGL Effect draws square corners (DEGRADE); a negative or non-finite radius is an invalid value (KEEP).                                                                                                                                                      |
+| `C03_BORDER`          | DEGRADE  | A negative, non-finite or unsupported border width uses 0 for layout and paint. Other sides still draw.                                                                                                                                                                                   |
+| `C03_ROUNDED_SURFACE` | DEGRADE  | An invalid radius makes that corner square. Devices without the OS 16 OpenGL Effect draw square corners.                                                                                                                                                                                  |
 | `C03_ROUNDED_BORDER`  | DEGRADE  | Sides that differ in color or width: the inset uses `borderWidth` and a rounded border draws in the color of its first side.                                                                                                                                                              |
 | `C03_ROUNDED_CLIP`    | DEGRADE  | Without the corner-mask assets or a bitmap provider, children are not clipped to the rounded corners.                                                                                                                                                                                     |
 | `C03_GRADIENT`        | MIXED    | No Effect capability: the view is filled with the average of the colors; more than 8 colors keep 8; stops that do not match are spread evenly; out-of-range or unordered stops and equal endpoints are clamped, ordered or drawn top to bottom (DEGRADE). Fewer than two colors draw one. |

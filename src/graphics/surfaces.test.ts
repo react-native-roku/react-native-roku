@@ -1,21 +1,42 @@
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { View } from "../react-native/primitives";
-import { hasRoundedCorners, roundedMask, surfaceRadii } from "./surfaces";
+import { miteredBorderPixels, roundedBorderPixels } from "./RoundedBorder";
+import { hasRoundedCorners, roundedBorder, roundedMask, surfaceRadii } from "./surfaces";
 
+const warnings = developmentWarnings();
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
 };
 describe("rounded native surfaces and clipping", () => {
-  it("normalizes overlapping corners and rejects invalid radii", () => {
+  it("normalizes overlapping corners", () => {
     expect(surfaceRadii({ borderRadius: 999 }, 100, 60)).toEqual([30, 30, 30, 30]);
     expect(surfaceRadii({ borderTopLeftRadius: 80, borderTopRightRadius: 40 }, 60, 200)).toEqual([
       40, 20, 0, 0,
     ]);
-    expect(() => hasRoundedCorners({ borderRadius: -1 })).toThrow(/finite nonnegative/);
+  });
+
+  it.each([-1, NaN, Infinity, "50%"])("squares only invalid corners for %s", (borderRadius) => {
+    const style = { borderRadius, borderTopLeftRadius: 4 };
+    expect(hasRoundedCorners({ borderRadius })).toBe(false);
+    expect(hasRoundedCorners(style)).toBe(true);
+    expect(surfaceRadii(style, 16, 12)).toEqual([4, 0, 0, 0]);
+    const square = roundedMask({ borderTopLeftRadius: 4 }, 16, 12);
+    expect(roundedMask(style, 16, 12).key).toBe(square.key);
+    expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(1);
+  });
+
+  it.each([-1, NaN, Infinity])("treats %s as zero on each border path", (borderWidth) => {
+    expect(roundedBorder({ borderWidth })).toEqual({ width: 0, asymmetric: false });
+    const style = { borderWidth: 2, borderLeftWidth: borderWidth, borderRadius: 4 };
+    const expected = { ...style, borderLeftWidth: 0 };
+    for (const draw of [miteredBorderPixels, roundedBorderPixels])
+      expect(draw(style, 16, 12)).toEqual(draw(expected, 16, 12));
+    expect(warnings.count("C03_BORDER")).toBe(1);
   });
 
   it("composes radii in the same alpha bitmap and preserves the interior and square corners", () => {

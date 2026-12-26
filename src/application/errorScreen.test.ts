@@ -61,7 +61,7 @@ it("shows an error screen instead of a blank one after a render error, and reloa
   expect(f.scene.nodes.size).toBe(1);
 });
 
-it("shows the error screen for a failure in the native commit too", async () => {
+it("keeps drawing the app when a border width is negative", async () => {
   const f = fixture();
   const app = mountApplication(f.context, {
     webRuntime: "host",
@@ -73,8 +73,38 @@ it("shows the error screen for a failure in the native commit too", async () => 
   });
   try {
     await settle(app);
-    expect(f.errors.some((error) => /^uncaught: .*C03_BORDER/.test(error))).toBe(true);
-    expect(f.texts()).toEqual(expect.arrayContaining(["Something went wrong", "Error C03_BORDER"]));
+    expect(f.errors).toEqual([]);
+    expect(f.texts()).toEqual([]);
+    expect([...f.scene.nodes.values()].some((node) => node.fields.color === "0xFF0000FF")).toBe(
+      true,
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+it("shows the error screen for a failure in the native commit too", async () => {
+  const f = fixture();
+  const set = f.scene.set.bind(f.scene);
+  f.scene.set = (node, field, value) => {
+    if (field === "color" && value === "0xFF0000FF")
+      throw Error("[Roku C99_NATIVE_WRITE] native color write failed");
+    set(node, field, value);
+  };
+  const app = mountApplication(f.context, {
+    webRuntime: "host",
+    createContent: () => ({
+      element: createElement(View, {
+        style: { width: 20, height: 20, backgroundColor: "red" },
+      }),
+    }),
+  });
+  try {
+    await settle(app);
+    expect(f.errors.some((error) => /^uncaught: .*C99_NATIVE_WRITE/.test(error))).toBe(true);
+    expect(f.texts()).toEqual(
+      expect.arrayContaining(["Something went wrong", "Error C99_NATIVE_WRITE"]),
+    );
   } finally {
     await app.dispose();
   }

@@ -244,6 +244,19 @@ describe("transforms, gradients and colors", () => {
     expect(processColor({} as never)).toBeUndefined();
     expect(warnings.count("C05_PLATFORM_COLOR")).toBe(2);
   });
+  it.each([-1, Infinity, NaN])("zeros invalid border overrides (%s) before layout", async (bad) => {
+    const style = Object.freeze({ width: 40, height: 40, borderWidth: 2, borderLeftWidth: bad });
+    const f = await mount(
+      h(View, { style }, h(View, { nativeID: "inside", style: { width: 8, height: 8 } })),
+    );
+    try {
+      expect(f.byId("inside")?.fields.translation).toEqual([0, 2]);
+      expect(f.nodes().filter((node) => node.type === "rectangle")).toHaveLength(3);
+      expect(warnings.all()).toEqual([expect.stringContaining("C03_BORDER")]);
+    } finally {
+      f.root.unmount();
+    }
+  });
   it("rounded corners without the Effect capability are square, and borders still draw", async () => {
     const f = await mount(
       h(View, {

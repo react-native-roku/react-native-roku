@@ -1,13 +1,12 @@
 import { degraded } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
-import { surfaceRadii } from "./surfaces";
+import { borderWidth, surfaceRadii } from "./surfaces";
 import type { SceneElementProps } from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";
 import { rokuColor } from "../react-native/styleSheet";
-import { RokuHostError } from "../scene/sceneGraph.types";
 const edges = ["Top", "Right", "Bottom", "Left"] as const;
 function rounded(
   x: number,
@@ -33,11 +32,7 @@ function rounded(
   return [...points, points[0]];
 }
 export function roundedBorderPixels(style: LayoutStyle, width: number, height: number) {
-  const borders = edges.map((edge) =>
-    Number(style[`border${edge}Width`] ?? style.borderWidth ?? 0),
-  );
-  if (borders.some((value) => !Number.isFinite(value) || value < 0))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+  const borders = sideWidths(style);
   const colors = edges
     .filter((_, index) => borders[index] > 0)
     .map((edge) => String(style[`border${edge}Color`] ?? style.borderColor ?? "black"));
@@ -80,7 +75,7 @@ export function roundedBorderPixels(style: LayoutStyle, width: number, height: n
   ]);
 }
 const sideWidths = (style: LayoutStyle) =>
-  edges.map((edge) => Number(style[`border${edge}Width`] ?? style.borderWidth ?? 0));
+  edges.map((edge) => borderWidth(style[`border${edge}Width`] ?? style.borderWidth ?? 0));
 const sideColors = (style: LayoutStyle) =>
   edges.map((edge) =>
     rokuColor(String(style[`border${edge}Color`] ?? style.borderColor ?? "black")),
@@ -103,8 +98,6 @@ export function needsMiteredBorder(style: LayoutStyle): boolean {
  * mitred where it meets the next. A side without width or colour paints nothing. */
 export function miteredBorderPixels(style: LayoutStyle, width: number, height: number) {
   const widths = sideWidths(style);
-  if (widths.some((value) => !Number.isFinite(value) || value < 0))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
   const [top, right, bottom, left] = widths,
     colors = edges.map((edge) =>
       String(style[`border${edge}Color`] ?? style.borderColor ?? "black"),

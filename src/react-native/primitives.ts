@@ -54,7 +54,9 @@ import {
 } from "./nativeViewHandle";
 import { flattenStyle, rokuColor, type NativeStyle } from "./styleSheet";
 import {
+  borderWidth,
   hasRoundedCorners,
+  normalizeBorders,
   paintsNothing,
   roundedBorder,
   type NativeGraphics,
@@ -223,7 +225,11 @@ function primitiveStyle(
       "C05_NATIVEWIND",
       `className "${props.className}" reached a primitive without style interop and is ignored. Check your styling plugin or use the style prop. See docs/library-support.md.`,
     );
-  const style = flattenStyle(nativeStyle);
+  const flattened = flattenStyle(nativeStyle);
+  const style =
+    flattened && (hasBorder(flattened) || flattened.borderRadius != null)
+      ? normalizeBorders(flattened)
+      : flattened;
   RNR_DIRECT: if (
     style &&
     (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)
@@ -409,18 +415,11 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
   // Adjacent sides of different colours meet along the corner's diagonal (the
   // CSS triangle among them), which separate edge rectangles cannot draw.
   if (needsMiteredBorder(style)) {
-    for (const [, widthField] of borderEdges) {
-      const border = style[widthField] ?? style.borderWidth ?? 0;
-      if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
-        throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
-    }
     result.push(createElement(MiteredBorder, { key: "mitered-border", style }));
     return result;
   }
   for (const [edge, widthField, colorField] of borderEdges) {
-    const border = style[widthField] ?? style.borderWidth ?? 0;
-    if (typeof border !== "number" || !Number.isFinite(border) || border < 0)
-      throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+    const border = borderWidth(style[widthField] ?? style.borderWidth ?? 0);
     if (border > 0) {
       result.push(
         createElement("rectangle", {

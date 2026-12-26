@@ -1,6 +1,5 @@
 import { degraded } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { RokuHostError } from "../scene/sceneGraph.types";
 import type { TextureBounds } from "./textureBounds";
 export interface NativeGraphics {
   /** Actual firmware UI pixel size, independent of the app's logical layout viewport. */
@@ -19,16 +18,40 @@ const cornerFields = [
   "borderBottomLeftRadius",
 ] as const;
 
+function radius(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  degraded(
+    "C03_ROUNDED_SURFACE",
+    "Using square corners for invalid corner radii. Use nonnegative point values.",
+    "invalid-radius",
+  );
+  return 0;
+}
+
+export function borderWidth(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  degraded("C03_BORDER", "Invalid border widths are treated as 0. Use nonnegative point values.");
+  return 0;
+}
+
+/** Keep invalid overrides at zero in Yoga as well as in the paint and mask paths. */
+export function normalizeBorders(style: LayoutStyle): LayoutStyle {
+  let normalized: Record<string, unknown> | undefined;
+  for (const key in style) {
+    if (!key.startsWith("border")) continue;
+    const value = style[key];
+    if (value == null || (typeof value === "number" && value >= 0 && Number.isFinite(value)))
+      continue;
+    if (key.endsWith("Width")) (normalized ??= { ...style })[key] = borderWidth(value);
+    else if (key.endsWith("Radius")) (normalized ??= { ...style })[key] = radius(value);
+  }
+  return normalized ?? style;
+}
+
 export function hasRoundedCorners(style: LayoutStyle): boolean {
   let rounded = false;
   for (const field of cornerFields) {
-    const value = style[field] ?? style.borderRadius ?? 0;
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Corner radii must be finite nonnegative numbers",
-      );
-    if (value > 0) rounded = true;
+    if (radius(style[field] ?? style.borderRadius ?? 0) > 0) rounded = true;
   }
   return rounded;
 }
@@ -44,15 +67,7 @@ export function surfaceRadii(
   width: number,
   height: number,
 ): [number, number, number, number] {
-  const radii = cornerFields.map((field) => {
-    const value = style[field] ?? style.borderRadius ?? 0;
-    if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-      throw new RokuHostError(
-        "C03_ROUNDED_SURFACE",
-        "Corner radii must be finite nonnegative numbers",
-      );
-    return value;
-  });
+  const radii = cornerFields.map((field) => radius(style[field] ?? style.borderRadius ?? 0));
   const factor = Math.min(
     1,
     ...[
@@ -139,12 +154,10 @@ export function roundedMask(
  * then uses `borderWidth`, the closest uniform value.
  */
 export function roundedBorder(style: LayoutStyle): { width: number; asymmetric: boolean } {
-  const width = style.borderWidth ?? 0;
-  if (typeof width !== "number" || width < 0 || !Number.isFinite(width))
-    throw new RokuHostError("C03_BORDER", "Border widths must be finite and nonnegative");
+  const width = borderWidth(style.borderWidth ?? 0);
   const asymmetric = ["Top", "Right", "Bottom", "Left"].some(
     (edge) =>
-      (style[`border${edge}Width`] != null && style[`border${edge}Width`] !== width) ||
+      borderWidth(style[`border${edge}Width`] ?? width) !== width ||
       (style[`border${edge}Color`] != null && style[`border${edge}Color`] !== style.borderColor),
   );
   return { width, asymmetric };
