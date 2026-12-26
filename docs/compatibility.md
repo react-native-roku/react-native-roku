@@ -945,22 +945,24 @@ or iOS file cannot provide that platform's native runtime.
   (`android` first), and a development build warns once, naming the keys, so you
   can add a `roku`, `native` or `default` key. Values are returned as given: a
   function is not called and a nested object is not merged.
-- Platform files are chosen in this order: `.roku` (or `.tv`), then the plain
-  file or a `.native` file, then `.android`, then `.ios`. A library that ships
-  only `Foo.ios.js` and `Foo.android.js` builds with `Foo.android.js`; a library
-  that ships `Foo.js` and `Foo.android.js` uses `Foo.js`. This applies inside
-  `node_modules`, in the esbuild and Metro frontends alike, and also to a
-  package entry (`"main": "src/index"`) or a folder's `index` file. The build
-  warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is used when there is no plain file. If an app's plain file
-  renders an HTML element and a native sibling exists, Roku uses the native
-  sibling for relative imports and bundler-resolved aliases.
-- One package is the exception for now: inside `react-native-drawer-layout` a
-  `.native` file beats the plain one, then `.android` does (its web `Drawer`
-  calls `addEventListener` on a view, and its plain `GestureHandler` does
-  nothing). `@react-navigation/drawer` takes its `.native` `addCancelListener`,
-  so Back closes the drawer. The general order above is unchanged; whether
-  `.native` should outrank the plain file everywhere is still the owner's decision.
+- For a relative import such as `./Card`, the [shared resolver](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/resolution.mjs)
+  normally tries `Card.roku`, `Card.tv` and `Card`, then the same variants
+  of `Card/index`. In app code a plain file that renders a recognized HTML
+  element can give way to a `.native` sibling. This also applies to
+  resolved app aliases.
+- For packages supplying Roku bindings and libraries served by a
+  companion, the default order is `.roku`, `.tv`, `.native`, then plain.
+  A [binding declaration](library-support.md) can set `nativeFiles: false`
+  to keep the usual order.
+- A dependency's plain file with a runtime import of `unstable_createElement`
+  from `react-native` or `react-native-web`, or a `react-native-web/` subpath,
+  can also select a native or mobile sibling. An explicit dependency order
+  disables this check. See [fallback selection](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/platformFallback.mjs).
+- When ordinary resolution fails, esbuild checks for a `.native` sibling
+  before mobile fallbacks. By default the mobile fallback order is
+  Android then iOS. For example, with just `Card.android.js` and
+  `Card.ios.js`, Android wins. The fallback warning identifies the first
+  such choice per package.
 - To prefer native siblings for relative imports in app and workspace source, set
   `"platformFileOrder": {"app": ["roku", "tv", "native", "android", "default"]}` in
   `roku.config.json`. A separate `dependencies` list applies to files under
@@ -972,16 +974,21 @@ or iOS file cannot provide that platform's native runtime.
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
-- Unknown native modules return `null` from `TurboModuleRegistry.get` and
-  `undefined` from `NativeModules`. Required lookup with `getEnforcing` throws.
-  RNSound, RNCClipboard and RNBootSplash have limited compatibility helpers
-  for loading libraries. Unsupported operations throw or reject.
-  Register real modules for storage, payments, authentication and consent.
+- The [starter TypeScript configuration](https://github.com/react-native-roku/react-native-roku/blob/HEAD/tsconfig.consumer.json)
+  uses `moduleSuffixes: [".roku", ""]` and the `roku` custom condition.
+  It does not mirror every bundler fallback. Use a `.roku.tsx` file
+  beside the shared screen when the editor and build disagree.
+- For an unregistered module, `TurboModuleRegistry.get` returns `null`,
+  `NativeModules` returns `undefined` for that property and
+  `getEnforcing` throws. This includes `RNSound`, `RNCClipboard` and
+  `RNBootSplash` in the [unbound renderer](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeModules.test.ts).
+  Check [library bindings](library-support.md) before importing a package
+  that requires one of these modules at startup.
 
 ## Packages, Node modules and fonts
 
-Both builds (esbuild and Metro) choose a package's files the way React Native
-does, so a library that works in a React Native app resolves without changes.
+Both esbuild and Metro recognize React Native package entries. Check
+which entry your package supplies and whether it calls a native module.
 
 - **Entries.** A package's `react-native` entry is used first, then `browser`,
   then the ordinary ones. For `exports` the conditions are `roku`, `react-native`,

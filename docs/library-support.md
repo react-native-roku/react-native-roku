@@ -253,6 +253,8 @@ with the section fields beside it is equivalent.
 - `setup` runs after registration and before the app. `appManifest: true`
   includes evaluated app config in the bundle.
 - `nativeFiles: false` restores plain files ahead of `.native` variants.
+  See [how Roku resolves platform code](compatibility.md#how-roku-resolves-platform-code)
+  for the default order and app overrides.
 - `files` maps a target path without extension or platform suffix to a
   replacement, for example `{"src/device":"./roku/device.ts"}`.
 - `subpaths` maps imports below the package root. `entry` replaces the root.
