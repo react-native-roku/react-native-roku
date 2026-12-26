@@ -9,6 +9,7 @@ import config from "../../examples/tv-reference/heavy/roku.config.json";
 import type { Element } from "../direct/node";
 import { DirectPlacements } from "../direct/placements";
 import { createDirectReconciler } from "../direct/reconciler";
+import { createDirectRoot } from "../direct/root";
 import { DirectScene } from "../direct/scene";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
 import { NativeSystemState } from "../react-native/NativeSystemState";
@@ -484,6 +485,79 @@ for (const grouped of [false, true]) {
       expect(port.nodes.size).toBe(1);
       expect(port.listenerCount).toBe(0);
       expect(port.openSubscriptions).toBe(0);
+    },
+  );
+}
+
+// A hidden child can leave the native tree while the screen still has
+// its layout saved for reveal. Compare removing its handler first with
+// keeping the handler until the child leaves.
+for (const removeHandler of [false, true]) {
+  const action = removeHandler ? "clearing" : "keeping";
+  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+    `checks removed leaves after ${action} their layout handlers under cover`,
+    async () => {
+      const viewport = { width: 120, height: 100 };
+      const style = { width: 20, height: 10 };
+      const port = new RecordingSceneGraph();
+      const root = createDirectRoot(port, {
+        viewport,
+        text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+      });
+      const onLayout = vi.fn();
+      const render = (hidden: boolean, key?: number, measure = true) => {
+        const layout = { style, onLayout: measure ? onLayout : undefined };
+        root.render(
+          createElement(
+            "group",
+            { layout: { style: hidden ? { ...viewport, display: "none" } : viewport } },
+            key === undefined ? null : createElement("rectangle", { key, layout }),
+          ),
+        );
+      };
+      const elements = watchRemovedElements();
+      const defer = DirectScene.prototype.deferCoveredLayout;
+      let prepared = 0;
+      DirectScene.prototype.deferCoveredLayout = function (this: DirectScene, node, rect) {
+        const saved = defer.call(this, node, rect);
+        if (saved) prepared++;
+        return saved;
+      };
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        render(false);
+        await root.whenCommitted();
+        const covered = [];
+        for (let lap = 1; lap <= 40; lap++) {
+          elements.beginLap(lap);
+          render(true, lap);
+          await vi.advanceTimersByTimeAsync(32);
+          if (removeHandler) render(true, lap, false);
+          render(true);
+          await vi.advanceTimersByTimeAsync(32);
+          if (lap === 10 || lap === 40) {
+            expect(port.nodes.size).toBe(2);
+            expect(elements.removed).toBe(lap);
+            const { count, oldestLap } = await elements.reachable();
+            covered.push({ lap, count, oldestLap });
+          }
+        }
+        expect(prepared).toBe(40);
+        render(false);
+        await root.whenCommitted();
+        const revealed = await elements.reachable();
+        console.info(
+          `Covered leaves ${action} handlers`,
+          JSON.stringify({ covered, revealed: revealed.count }),
+        );
+        expect(onLayout).not.toHaveBeenCalled();
+        expect(revealed.count).toBe(0);
+      } finally {
+        DirectScene.prototype.deferCoveredLayout = defer;
+        elements.restore();
+        vi.useRealTimers();
+        root.unmount();
+      }
     },
   );
 }
