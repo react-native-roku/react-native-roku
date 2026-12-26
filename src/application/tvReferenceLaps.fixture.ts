@@ -7,11 +7,32 @@ import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/Recordin
 
 const textPrefix = "fixture:/draw/";
 
-// RecordingSceneGraph removes listeners along with their node. Count the
-// renderer's own cleanup independently, without keeping retired callbacks.
 export class LapSceneGraph extends RoutedSceneGraph {
+  private readonly records = new Set<WeakRef<RecordedSceneNode>>();
+  created = 0;
   openSubscriptions = 0;
 
+  override create(type: string) {
+    const node = super.create(type);
+    this.records.add(new WeakRef(node));
+    this.created++;
+    return node;
+  }
+
+  // A field or router can still hold a handle after removal from the scene
+  // map. Sample after the same collection as the renderer Elements.
+  reachableRemovedRecords() {
+    const byType: Record<string, number> = Object.create(null);
+    for (const ref of this.records) {
+      const node = ref.deref();
+      if (!node) this.records.delete(ref);
+      else if (this.nodes.get(node.id) !== node) byType[node.type] = (byType[node.type] ?? 0) + 1;
+    }
+    return byType;
+  }
+
+  // RecordingSceneGraph removes listeners along with their node. Count the
+  // renderer's own cleanup independently, without keeping retired callbacks.
   override subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener) {
     const release = super.subscribe(node, field, listener);
     this.openSubscriptions++;

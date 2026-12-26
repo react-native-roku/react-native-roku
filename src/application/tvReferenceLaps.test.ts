@@ -146,6 +146,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(initial.liveLeases).toBeGreaterThan(initial.leased);
         expect(elements.removed).toBeGreaterThan(0);
         expect(scene.openSubscriptions).toBeGreaterThan(0);
+        expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
 
         const homeObservers = app.inputSnapshot().observers;
         const samples = [];
@@ -198,10 +199,12 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             externalBytes: memory.external,
             arrayBufferBytes: memory.arrayBuffers,
             removalsSoFar: elements.removed,
+            sceneNodesCreated: scene.created,
             oldestRetainedLap: reachable.oldestLap,
             focusedID,
             counts: {
               nodes: scene.nodes.size,
+              reachableRemovedRecords: scene.reachableRemovedRecords(),
               listeners: scene.listenerCount,
               openSubscriptions: scene.openSubscriptions,
               timers: vi.getTimerCount(),
