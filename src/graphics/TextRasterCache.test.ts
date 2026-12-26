@@ -4,6 +4,7 @@ import { createDirectReconciler } from "../direct/reconciler";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
+import { acquireRaster } from "./acquireRaster";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
 import type { RasterPriority, TextRasterRequest, TextRasterSpec } from "./textRaster.types";
@@ -395,7 +396,7 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
   }
 });
 
-function bitmapQueue(holdWrites?: Promise<void>) {
+function bitmapQueue(holdWrites?: Promise<void>, maximumBytes?: number) {
   const issued: string[] = [];
   const drawnMasks: string[] = [];
   const cache = new TextRasterCache(
@@ -415,7 +416,7 @@ function bitmapQueue(holdWrites?: Promise<void>) {
       async delete() {},
       dispose() {},
     },
-    undefined,
+    maximumBytes,
     undefined,
     true,
   );
@@ -511,6 +512,51 @@ it("rechecks shared and removed masks when the busy transport becomes free", asy
     expect(drawnMasks).toEqual(["first", "shared", "last"]);
     for (const lease of leases) lease.release();
     expect(cache.diagnostics()).toMatchObject({ entries: 5, pending: 0, leased: 0 });
+  } finally {
+    finish();
+    cache.dispose();
+  }
+});
+
+it("makes room for a visible clip while another write blocks the queue", async () => {
+  let finish!: () => void;
+  const busy = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { cache, drawnMasks, mask } = bitmapQueue(busy, 8);
+  const fallback = vi.fn();
+  const apply = vi.fn();
+  let removed = false;
+  try {
+    const first = mask("first");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(drawnMasks).toEqual(["first"]);
+    const old = mask("old", () => (removed ? "obsolete" : "covered"));
+    const stale = expect(old).rejects.toThrow("C04_RASTER_OBSOLETE");
+    await expect(mask("too early")).rejects.toThrow("C04_RASTER_BUDGET");
+    removed = true;
+    cache.resumeQueued!();
+    const visible = acquireRaster(
+      "mask",
+      () => mask("visible"),
+      () => true,
+      (lease) => {
+        apply(lease.image.uri);
+        lease.release();
+      },
+      fallback,
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(fallback).not.toHaveBeenCalled();
+    expect(drawnMasks).toEqual(["first"]);
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 8, pending: 2, leased: 2 });
+    finish();
+    (await first).release();
+    await Promise.all([visible, stale]);
+    expect(drawnMasks).toEqual(["first", "visible"]);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 8, pending: 0, leased: 0 });
   } finally {
     finish();
     cache.dispose();

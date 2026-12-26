@@ -159,6 +159,73 @@ it("drops removed cards while a covered card still waits for the same mask", asy
   }
 });
 
+it("protects a covered owner when a shared mask is checked for space", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  try {
+    const removed = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "obsolete" });
+    const stale = expect(removed).rejects.toThrow("C04_RASTER_OBSOLETE");
+    const retained = cache.acquirePixels({ ...pixels, kind: "mask", priority: () => "covered" });
+    await expect(cache.acquirePixels({ ...pixels, key: "other" })).rejects.toThrow(
+      "C04_RASTER_BUDGET",
+    );
+    await stale;
+    expect(transport.write).not.toHaveBeenCalled();
+    const [covered, shown] = await Promise.all([retained, cache.acquirePixels(pixels)]);
+    expect(covered.image).toBe(shown.image);
+    expect(transport.write).toHaveBeenCalledTimes(1);
+    covered.release();
+    shown.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("stops admission if checking an old reservation closes the cache", async () => {
+  const { cache, pixels, transport } = fixture(400, true);
+  const old = cache.acquirePixels({
+    ...pixels,
+    priority() {
+      cache.dispose();
+      return "obsolete";
+    },
+  });
+  const next = cache.acquirePixels({ ...pixels, key: "next" });
+  await Promise.all([old, next].map((job) => expect(job).rejects.toThrow("C04_RASTER_DISPOSED")));
+  expect(transport.write).not.toHaveBeenCalled();
+  expect(cache.diagnostics()).toEqual({ entries: 0, bytes: 0, pending: 0, leased: 0 });
+});
+
+it("shares the incoming key if a visibility callback already reserved it", async () => {
+  const { cache, pixels, transport } = fixture(800, true);
+  const next = { ...pixels, key: "next" };
+  let nested: Promise<TextRasterLease> | undefined;
+  try {
+    const old = await cache.acquirePixels(pixels);
+    old.release();
+    const shared = cache.acquirePixels({
+      ...pixels,
+      key: "shared",
+      priority() {
+        nested ??= cache.acquirePixels(next);
+        return "visible";
+      },
+    });
+    const outer = cache.acquirePixels(next);
+    expect(nested).toBeDefined();
+    const [first, second, third] = await Promise.all([shared, nested!, outer]);
+    expect(second.image).toBe(third.image);
+    expect(transport.delete).toHaveBeenCalledExactlyOnceWith(old.image.uri);
+    expect(transport.write).toHaveBeenCalledTimes(3);
+    first.release();
+    second.release();
+    third.release();
+    expect(cache.diagnostics()).toEqual({ entries: 2, bytes: 800, pending: 0, leased: 0 });
+  } finally {
+    cache.dispose();
+  }
+});
+
 it("shares one cancellation error when a whole shelf retires before its mask draws", async () => {
   const { cache, pixels, transport } = fixture(400, true);
   const mask = { ...pixels, kind: "mask" as const };

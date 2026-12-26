@@ -190,7 +190,15 @@ export class TextRasterCache implements TextRasterProvider {
     // Read scheduling inputs before reserving space. A request getter may
     // dispose the cache, and a closed queue cannot accept another draw.
     let priority: RasterPriority | undefined;
-    RNR_DIRECT: if (this.queue && !this.disposed) priority = request.priority;
+    RNR_DIRECT: if (this.queue && !this.disposed) {
+      priority = request.priority;
+      // A busy transport cannot drain obsolete requests before the renderer
+      // retries a refused draw. Recheck them before looking up this key,
+      // since a visibility callback can itself acquire it or close the cache.
+      const needed = this.bytes + size - this.maximumBytes;
+      if (needed > 0 && size <= this.maximumBytes && !this.entries.has(key))
+        this.queue.reclaim(needed);
+    }
     if (this.disposed)
       throw new RokuHostError("C04_RASTER_DISPOSED", "Text raster resources have retired");
     let entry = this.entries.get(key);
@@ -423,6 +431,7 @@ class VisibleRasterQueue {
   private queuedMasks = 0;
   private consecutiveMasks = 0;
   private active = false;
+  private checking = false;
   private scheduled = false;
   private closed = false;
   private coveredTimer?: ReturnType<typeof setTimeout>;
@@ -442,6 +451,68 @@ class VisibleRasterQueue {
     queueMicrotask(this.drain);
   };
 
+  reclaim(bytes: number) {
+    // A nested acquisition cannot rescan or splice the job being checked.
+    if (this.checking || this.closed) return;
+    let index = 0;
+    for (let left = this.jobs.length; left && bytes > 0; left--) {
+      const job = this.jobs[index];
+      const state = this.inspect(index);
+      if (state === "closed") return;
+      if (state === "removed") bytes -= job.entry.size;
+      else index++;
+    }
+    if (!this.jobs.length) this.resetCoveredDelay();
+  }
+
+  private inspect(index: number) {
+    const job = this.jobs[index];
+    const { entry } = job;
+    const owners = entry.owners;
+    if (!owners) return "visible";
+    let visible = false;
+    let failure: unknown;
+    let obsolete: RokuHostError | undefined;
+    for (const owner of owners) {
+      let priority: ReturnType<RasterPriority>;
+      const check = owner.priority;
+      this.checking = true;
+      try {
+        priority = check();
+      } catch (error) {
+        if (this.closed) return "closed";
+        failure = error;
+        owners.delete(owner);
+        owner.reject(error);
+        if (!entry.owners) return "visible";
+        continue;
+      } finally {
+        this.checking = false;
+      }
+      // The callback can close the queue or add an owner that needs
+      // the image immediately, even if every earlier owner has gone.
+      if (this.closed) return "closed";
+      if (!entry.owners) return "visible";
+      if (priority === "obsolete") {
+        owners.delete(owner);
+        // A whole screen can drop the same mask at once. Capture one
+        // error stack for this draw instead of one for every card.
+        obsolete ??= new RokuHostError(
+          "C04_RASTER_OBSOLETE",
+          "Bitmap request no longer has an owner",
+        );
+        owner.reject(obsolete);
+      }
+      if (priority === "visible") visible = true;
+    }
+    if (owners.size) return visible ? "visible" : "covered";
+    this.jobs.splice(index, 1);
+    if (job.mask) this.queuedMasks--;
+    this.removeEntry(entry);
+    job.reject(obsolete ?? failure);
+    return "removed";
+  }
+
   private drain = () => {
     this.scheduled = false;
     if (this.closed || this.active) return;
@@ -455,51 +526,10 @@ class VisibleRasterQueue {
         index++;
         continue;
       }
-      const { entry } = job;
-      const owners = entry.owners;
-      let visible = !owners;
-      if (owners) {
-        let failure: unknown;
-        let obsolete: RokuHostError | undefined;
-        for (const owner of owners) {
-          let priority: ReturnType<RasterPriority>;
-          const check = owner.priority;
-          try {
-            priority = check();
-          } catch (error) {
-            if (this.closed) return;
-            failure = error;
-            owners.delete(owner);
-            owner.reject(error);
-            if (!entry.owners) break;
-            continue;
-          }
-          // The callback can close the queue or add an owner that needs
-          // the image immediately, even if every earlier owner has gone.
-          if (this.closed) return;
-          if (!entry.owners) break;
-          if (priority === "obsolete") {
-            owners.delete(owner);
-            // A whole screen can drop the same mask at once. Capture one
-            // error stack for this draw instead of one for every card.
-            obsolete ??= new RokuHostError(
-              "C04_RASTER_OBSOLETE",
-              "Bitmap request no longer has an owner",
-            );
-            owner.reject(obsolete);
-          }
-          if (priority === "visible") visible = true;
-        }
-        if (!entry.owners) visible = true;
-        else if (!owners.size) {
-          this.jobs.splice(index, 1);
-          if (job.mask) this.queuedMasks--;
-          this.removeEntry(entry);
-          job.reject(obsolete ?? failure);
-          continue;
-        }
-      }
-      if (visible) {
+      const state = this.inspect(index);
+      if (state === "closed") return;
+      if (state === "removed") continue;
+      if (state === "visible") {
         firstVisible = index;
         // Avoid scanning a queue of only text or only masks on every draw.
         if (job.mask === preferMask || !this.queuedMasks || this.queuedMasks === this.jobs.length)
