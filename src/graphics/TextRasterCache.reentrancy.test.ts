@@ -124,6 +124,38 @@ it("shares a queued bitmap with a caller that joins inside the last priority che
   }
 });
 
+it.each(["obsolete", "throws"])(
+  "keeps a new visible owner when the last priority check changes the shared mask (%s)",
+  async (outcome) => {
+    const { cache, pixels, transport } = fixture(400, true);
+    const mask = { ...pixels, kind: "mask" as const };
+    const failure = Error("Old view failed");
+    let incoming: Promise<TextRasterLease> | undefined;
+    try {
+      const old = cache.acquirePixels({
+        ...mask,
+        priority() {
+          incoming = cache.acquirePixels({ ...mask, priority: () => "visible" });
+          if (outcome === "throws") throw failure;
+          return "obsolete";
+        },
+      });
+      if (outcome === "throws") await expect(old).rejects.toBe(failure);
+      else await expect(old).rejects.toThrow("C04_RASTER_OBSOLETE");
+      const lease = await incoming!;
+      expect(transport.write).toHaveBeenCalledTimes(1);
+      const next = { ...pixels, key: "next" };
+      await expect(cache.acquirePixels(next)).rejects.toThrow("C04_RASTER_BUDGET");
+      lease.release();
+      (await cache.acquirePixels(next)).release();
+      expect(transport.delete).toHaveBeenCalledExactlyOnceWith(lease.image.uri);
+      expect(cache.diagnostics()).toEqual({ entries: 1, bytes: 400, pending: 0, leased: 0 });
+    } finally {
+      cache.dispose();
+    }
+  },
+);
+
 it("drops removed cards while a covered card still waits for the same mask", async () => {
   vi.useFakeTimers();
   const { cache, pixels, transport } = fixture(400, true);
