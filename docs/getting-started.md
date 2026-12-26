@@ -360,7 +360,8 @@ Press Back again on a device to check the channel exit.
 
 ### Expo Router
 
-Install the original `expo-router` and `@react-native-roku/adapters`.
+For the 0.88.4 preview, install the original `expo-router` and
+`@react-native-roku/adapters`.
 The companion's build plugin creates the route context. The `add` command
 looks for an AppRegistry entry or an App component. If an existing app
 only has a routes folder, start with the Roku starter and copy your routes
@@ -447,10 +448,16 @@ export default function Details() {
 }
 ```
 
-With the plugin enabled, there is no root component to write. With no `src/App.tsx` and no `"entry"` in
-`roku.config.json`, the build treats the `app` folder as the app and generates the
-root from it (set `"entry": "expo-router/entry"` to ask for this when
-`src/App.tsx` exists, or `"routes": "src/screens"` for another folder).
+With the plugin enabled, the build generates a root component. Leave
+`entryMode` at its default, `"component"`. A previous `"registry"`
+setting requires the entry module to register the app itself.
+
+If the preview still opens the starter catalog, replace its `entry`
+with `"expo-router/entry"`. An explicit component file takes precedence
+over automatic route discovery. With no `entry` or `src/App.tsx`, the
+plugin looks for `app` and then `src/app`. For a different folder set
+`"routes": "src/screens"` alongside the Router entry. Combining `routes`
+with a component file instead leaves no matching entry provider.
 
 #### Check incoming links
 
@@ -1010,12 +1017,20 @@ npx --yes react-native-roku@0.88.3 add
 
 For an unpublished candidate, use its archive for both the CLI and the
 dependency that `add` writes to the app. Keep the archive available for
-subsequent installs.
+subsequent installs. If `react-native-roku` already appears in either
+dependency section, `add` preserves that version even with `--package`.
+If you already have `roku.config.json`, follow [Upgrading](upgrading.md).
 
 ```sh
 archive=/absolute/path/to/react-native-roku-VERSION.tgz
 npx --yes --package="file:$archive" -- react-native-roku add --package="file:$archive"
 ```
+
+For **Expo Router**, 0.88.3 recognizes `"main": "expo-router/entry"`
+in `package.json`. The preview's `add` looks for files and doesn't
+enable a plugin from `main`. Use the [Router setup](#expo-router)
+if your only entry is a routes directory. Passing `--entry=expo-router/entry`
+to the preview's `add` asks it to find a file at that path.
 
 `add` checks `index.js`, `index.tsx`, `index.ts` and `index.jsx` at the
 root, then `src/index.js`, `src/index.tsx` and `src/index.ts`. Pass
