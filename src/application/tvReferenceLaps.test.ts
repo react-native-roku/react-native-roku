@@ -16,6 +16,7 @@ import { NativeSystemState } from "../react-native/NativeSystemState";
 import { viewForNativeTag } from "../react-native/nativeViewHandle";
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
+import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { mountApplication } from "./mountApplication";
 import {
   LapSceneGraph,
