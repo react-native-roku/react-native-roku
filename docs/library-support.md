@@ -50,20 +50,34 @@ if you never render the list. For video, see the
 
 ## Try three libraries in the starter
 
-The [starter](getting-started.md#test-a-specific-archive) already includes
-the renderer. It disables automatic peer installation. For Screens,
-Gesture Handler and Expo Image, install their peers too.
+Start in the [app created from the renderer archive](getting-started.md#test-a-specific-archive).
+Use the matching companion archive for the `0.88.4-rc.2` renderer and
+`0.88.0-rc.1` companion trial. Keep both files available for reinstalls.
+The starter disables automatic peer installation, so include the peers
+for Screens, Gesture Handler and Expo Image.
 
 ```sh
-pnpm add -E @react-native-roku/adapters@0.88.0-rc.1 \
+adapters=/absolute/path/to/adapters.tgz
+pnpm add -E "@react-native-roku/adapters@file:$adapters" \
   react-native@0.88.1 react-native-screens@4.30.1 react-native-gesture-handler@3.1.0 \
   expo@58.1.1 expo-modules-core@58.2.1 expo-image@58.0.19
 ```
 
-For an archive trial, replace the companion package specifier above with
-`@react-native-roku/adapters@file:/absolute/path/to/adapters.tgz`.
-In `tsconfig.react.json`, change `extends` to
-`"@react-native-roku/adapters/tsconfig.json"`. Keep `include` unchanged.
+Check `package.json` for both packages under `dependencies`. If the
+renderer is still on 0.88.3, keep that app separate and create a new
+trial from the candidate archive. Check the lockfile for duplicate
+renderer versions before testing.
+
+For the starter, use the following `tsconfig.react.json`. In an existing
+app, apply this change to the Roku TypeScript project only.
+
+```json
+{
+  "extends": "@react-native-roku/adapters/tsconfig.json",
+  "include": ["src"]
+}
+```
+
 Set the new screen as `entry` in `roku.config.json`.
 These three operations need no build plugin. Try a `GestureHandlerRootView`
 containing a `ScreenStack` and render the starter’s `catalog-cover.png`

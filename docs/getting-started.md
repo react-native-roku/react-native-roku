@@ -14,8 +14,9 @@ The registry quick start uses 0.88.3. The rest of this guide describes
 the 0.88.4-rc.2 preview. Use the [archive steps](#test-a-specific-archive)
 for an unpublished build. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
-install `@react-native-roku/adapters@0.88.0-rc.1` and the original packages as
-direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
+use the [matching companion archive](library-support.md#try-three-libraries-in-the-starter)
+for `@react-native-roku/adapters@0.88.0-rc.1` and install the original
+libraries as direct dependencies. Check the [library list](library-support.md#does-not-load-yet)
 before leaving 0.88.3.
 Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 `react-native-roku@rn-0.86` for React Native 0.86.
