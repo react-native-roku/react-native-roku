@@ -255,6 +255,33 @@ test("extractModule classifies exports and tags each prop with its declaring int
   }
 });
 
+test("extractModule expands aliases, so a rename matches and a new field does not", () => {
+  const root = temporary("rn-expand-");
+  try {
+    const settings = (file, alias, fields) => {
+      write(root, {
+        [file]: `
+type Mode = "on" | "off";
+type ${alias} = { ${fields} };
+export declare const Settings: { current: ${alias}; frozen: Readonly<${alias}> };
+`,
+      });
+      return extractModule({ entry: join(root, file) }).values.Settings.members;
+    };
+    const before = settings("before.d.ts", "Options", "b?: Mode; a: number");
+    const renamed = settings("renamed.d.ts", "Choices", "a: number; b?: Mode");
+    const grown = settings("grown.d.ts", "Options", "b?: Mode; a: number; c: string");
+    assert.equal(before.current.type, "Options");
+    assert.match(before.current.expanded, /a: number.*b\?: .*"off".*"on"/);
+    for (const name of ["current", "frozen"]) {
+      assert.equal(renamed[name].expandedHash, before[name].expandedHash, name);
+      assert.notEqual(grown[name].expandedHash, before[name].expandedHash, name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("fetchPackage verifies the registry integrity, rejects links and reuses a verified cache", async () => {
   const root = temporary("rn-fetch-");
   try {

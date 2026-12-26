@@ -113,6 +113,33 @@ Native view and module registration fails with the existing
 `C03_NATIVE_COMPONENT` and `C03_NATIVE_MODULE`, and platform colors with
 `C05_PLATFORM_COLOR`.
 
+## What the diff lists
+
+`changes` holds API differences. Each has one class: `new`, `removed`,
+`types only` (only deprecation, stability or optionality moved) or `runtime`.
+Declarations cannot show that a new type needs no new behavior, so every other
+change is `runtime` until someone reads it.
+
+Differences of spelling or tags are under `quiet` with their reason, and the
+summary counts them:
+
+- `moved`: another interface declares the prop;
+- `reordered`: a union lists the same members in another order. A type text cut
+  for length cannot be compared this way and stays a change;
+- `alias`: the types are written differently and expand to the same text;
+- `platform`: only the platform tag differs, possibly with a move.
+
+Props and members record `expandedHash`, a hash of the type with its aliases
+followed four levels deep, and `expanded` where that text differs from the
+written one. The diff compares them only when both surfaces have schema
+`react-native-roku-rn-surface/v2`, so an alias that changed behind the same name
+shows up too. Older surfaces are still read. The committed 0.86 and 0.88
+surfaces are older: regenerate both to get this comparison.
+
+A removed item with `check: "tv-declarations"` belongs to react-native-tvos, and
+the two sides read its declarations from different sources. Look in the fork's
+source before dropping support.
+
 ## Adopting a new React Native minor
 
 1. `pnpm compat:surface <new version>`.
