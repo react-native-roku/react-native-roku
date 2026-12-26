@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createNativeRoot } from "./createNativeRoot";
 import { Image, ImageBackground, type ImageErrorEvent, type ImageProps } from "./image";
 import { imageProbeTimeoutMs } from "./imageProbe";
+import resolveAssetSource from "./privateImports/resolveAssetSource";
 import { View } from "./primitives";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { developmentWarnings } from "../host/degrade.fixture";
@@ -273,6 +274,18 @@ describe("Image.resolveAssetSource", () => {
     );
     expect(Image.resolveAssetSource([{ uri: "a" }, { uri: "b" }]).uri).toBe("a");
     expect(Image.resolveAssetSource(null)).toBeNull();
+  });
+
+  it("keeps the result readable when a descriptor or list has no usable URI", () => {
+    for (const resolve of [Image.resolveAssetSource, resolveAssetSource]) {
+      expect(resolve({ uri: " " }).uri).toBe("");
+      expect(resolve([{ uri: " " }]).uri).toBe("");
+      expect(resolve([{}, { uri: "" }]).uri).toBe("");
+      expect(resolve([])).toEqual({ uri: "", width: 0, height: 0, scale: 1 });
+      expect(resolve([{ uri: "" }, { uri: "pkg:/ok.png" }]).uri).toBe("pkg:/ok.png");
+      expect(resolve(undefined)).toBeNull();
+    }
+    expect(warnings.count("C08_IMAGE_ASSET")).toBe(1);
   });
 
   it("resolves a bare asset number to nothing, as an unknown asset does", () => {

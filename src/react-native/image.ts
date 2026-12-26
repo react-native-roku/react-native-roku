@@ -507,13 +507,15 @@ function resolveAssetSource(
 ): ImageResolvedAssetSource | null;
 function resolveAssetSource(source: ImageSourcePropType | undefined) {
   const chosen = pick(source);
-  if (chosen == null) return null;
-  if (typeof chosen.uri !== "string") return unresolvedAsset() as never;
+  if (!chosen && !Array.isArray(source)) return null;
+  // Callers read .uri directly from a descriptor or list. An empty URI
+  // represents no drawable candidate, just as it does for the Poster.
+  const address = chosen?.uri;
   return {
-    uri: packagedImages.get(chosen.uri) ?? chosen.uri,
-    width: chosen.width ?? 0,
-    height: chosen.height ?? 0,
-    scale: chosen.scale ?? 1,
+    uri: usableUri(address) ? (packagedImages.get(address) ?? address) : "",
+    width: chosen?.width ?? 0,
+    height: chosen?.height ?? 0,
+    scale: chosen?.scale ?? 1,
   };
 }
 export const Image = Object.assign(ImageComponent, {
