@@ -131,6 +131,7 @@ interface Sampling {
   next: number;
   effects: Set<Element>;
   timer?: ReturnType<typeof setTimeout>;
+  warned?: boolean;
 }
 const samples = /* @__PURE__ */ new WeakMap<DirectScene, Sampling>();
 
@@ -142,6 +143,7 @@ export function checkRoundedBudget(
 ): void {
   if (typeof __DEV__ === "undefined" || !__DEV__ || scene.raw) return;
   let sample = samples.get(scene);
+  if (sample?.warned) return;
   if (!sample) samples.set(scene, (sample = { next: 0, effects: new Set() }));
   const state = sample;
   if (state.timer !== undefined) {
@@ -149,7 +151,8 @@ export function checkRoundedBudget(
     state.timer = undefined;
   }
   if (!scene.root.children.length) {
-    samples.delete(scene);
+    // Rendering null between screens does not reset the scene's cooldown.
+    state.effects.clear();
     return;
   }
   // Compact surfaces use the shared pool. Ordinary Rectangle children have
@@ -164,6 +167,8 @@ export function checkRoundedBudget(
       state.next = Date.now() + 1000;
       const { count, groups } = countRoundedRectangles(scene.root, scene.options.viewport);
       if (count <= 220) return;
+      state.warned = true;
+      state.effects.clear();
       const largest = groups.map(({ id, count }) => `${id} (${count})`).join(", ");
       warnOnce(
         "rounded-budget",

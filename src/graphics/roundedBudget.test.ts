@@ -226,6 +226,25 @@ it("warns once above 220, after commits settle and at most once a second", () =>
   }
 });
 
+it("keeps the sample interval across an empty root and stops sampling after warning", () => {
+  vi.useFakeTimers();
+  const { render, root } = fixture();
+  try {
+    render(220);
+    vi.advanceTimersByTime(150);
+    root.render(null);
+    render(221);
+    vi.advanceTimersByTime(999);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(warnings.count("C03_ROUNDED_BUDGET")).toBe(1);
+    render(222);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("drops a pending sample when the screen unmounts", () => {
   vi.useFakeTimers();
   const { render, root } = fixture();
