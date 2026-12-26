@@ -12,7 +12,12 @@ import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFo
 import { routeOf } from "../scene/focusRouterEvent";
 import { RokuKeySession } from "../services/RokuKeySession";
 import { mountApplication } from "./mountApplication";
-import { LapSceneGraph, lapRasters, rasterizedTitles } from "./tvReferenceLaps.fixture";
+import {
+  LapSceneGraph,
+  lapRasters,
+  rasterizedTitles,
+  watchYogaNodes,
+} from "./tvReferenceLaps.fixture";
 
 const require = createRequire(import.meta.url);
 const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
@@ -132,6 +137,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
       const elements = watchRemovedElements();
       vi.useFakeTimers();
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
+      const yoga = watchYogaNodes();
       let fixture: ReturnType<typeof mount> | undefined;
       try {
         fixture = mount();
@@ -147,6 +153,7 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         expect(elements.removed).toBeGreaterThan(0);
         expect(scene.openSubscriptions).toBeGreaterThan(0);
         expect(scene.created).toBeGreaterThan(scene.nodes.size - 1);
+        expect(yoga.live).toBeGreaterThan(0);
 
         const homeObservers = app.inputSnapshot().observers;
         const samples = [];
@@ -198,12 +205,14 @@ for (const journey of ["Home rows", "Detail and Back"]) {
             heapBytes: memory.heapUsed,
             externalBytes: memory.external,
             arrayBufferBytes: memory.arrayBuffers,
+            yogaArenaBytes: yoga.arenaBytes,
             removalsSoFar: elements.removed,
             sceneNodesCreated: scene.created,
             oldestRetainedLap: reachable.oldestLap,
             focusedID,
             counts: {
               nodes: scene.nodes.size,
+              yogaNodes: yoga.live,
               reachableRemovedRecords: scene.reachableRemovedRecords(),
               listeners: scene.listenerCount,
               openSubscriptions: scene.openSubscriptions,
@@ -237,12 +246,14 @@ for (const journey of ["Home rows", "Detail and Back"]) {
         try {
           await fixture?.app.dispose();
         } finally {
+          yoga.restore();
           elements.restore();
           log.mockRestore();
           vi.useRealTimers();
         }
       }
       const { app, scene, diagnostics } = fixture;
+      expect(yoga.live).toBe(0);
       expect(scene.nodes.size).toBe(1);
       expect(scene.nodes.get(scene.root.id)).toBe(scene.root);
       expect(scene.listenerCount).toBe(0);

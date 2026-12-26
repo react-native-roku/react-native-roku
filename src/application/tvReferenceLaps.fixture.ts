@@ -1,11 +1,43 @@
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
+import Yoga, { yogaMemory, type YogaNode } from "../layout/yoga";
 import type { SceneFieldListener, SceneNodeRef } from "../scene/sceneGraph.types";
 import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { recordedBitmapUri } from "../testing/recordedBitmap.fixture";
 import type { RecordedSceneNode, RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 const textPrefix = "fixture:/draw/";
+
+// Layout-only views have no recording handle. Count their allocations even
+// when the JS wrapper can collect without a matching Yoga destroy.
+export function watchYogaNodes() {
+  const { createWithConfig, destroy } = Yoga.Node;
+  const active = new WeakSet<YogaNode>();
+  let live = 0;
+  Yoga.Node.createWithConfig = (config) => {
+    const node = createWithConfig(config);
+    active.add(node);
+    live++;
+    return node;
+  };
+  Yoga.Node.destroy = (node) => {
+    if (!active.delete(node)) throw Error("Unexpected or repeated Yoga node destruction");
+    destroy(node);
+    live--;
+  };
+  return {
+    get live() {
+      return live;
+    },
+    get arenaBytes() {
+      return yogaMemory.HEAP32.byteLength;
+    },
+    restore() {
+      Yoga.Node.createWithConfig = createWithConfig;
+      Yoga.Node.destroy = destroy;
+    },
+  };
+}
 
 export class LapSceneGraph extends RoutedSceneGraph {
   private readonly records = new Set<WeakRef<RecordedSceneNode>>();
