@@ -6,6 +6,12 @@ pnpm 11.23.0 and public registry access. Device work also needs a
 developer-mode Roku. Tests use package-owned screens, assets, expected results
 and scoring code; nothing depends on a private application.
 
+Use a clone with full Git history. The test runner checks the history of
+`scripts/direct-test-planned-only.json` against an approved ancestor. If
+`git merge-base --is-ancestor` fails before Vitest starts, check whether
+the clone is shallow and whether your branch contains the revision named
+in `scripts/check-direct-tests.mjs`.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm check:fast
@@ -20,40 +26,49 @@ warm pnpm store; hosted CI runners are usually slower.
 
 | Layer                             | Command                                | Typical time                                                                                          | Runs in             |
 | --------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------- |
-| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                                                                                                  | every push          |
-| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                                                                                                   | every push          |
-| Fast check: the above plus checks | `pnpm check:fast`                      | 35–60 s                                                                                               | every push          |
+| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                                                                                                  | fast CI             |
+| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                                                                                                   | fast CI             |
+| Fast checks                       | `pnpm check:fast`                      | 35–60 s                                                                                               | fast CI             |
 | Packed consumer and browser lanes | `pnpm check`                           | tens of minutes                                                                                       | nightly             |
 | Parity with React Native Web      | `pnpm test:parity`                     | 35 s                                                                                                  | nightly             |
 | Host performance trend            | `node scripts/host-performance.mjs …`  | 45 s, or 70 s with a base                                                                             | nightly             |
-| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)                                                                              | nightly, lab runner |
+| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)                                                                              | manual, self-hosted |
 | Device lab journeys               | `pnpm lab:device --app=…`              | see the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) | by hand             |
 | Device campaigns                  | `node benchmarks/navigation/lab.mjs …` | minutes to hours                                                                                      | by hand             |
 
+Fast CI runs on pull requests and pushes to `main` and `standalone-main`.
+It runs `pnpm check:fast` and then `pnpm test:coverage` as a separate step.
+
 ### Unit host tests
 
-Vitest runs `src/**/*.test.ts` against in-memory scene graphs
-(`RecordingSceneGraph`, synthetic native ports and fake timers).
+Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`.
+Host tests can use `RecordingSceneGraph`, synthetic native ports and fake timers.
+By default, `pnpm test` runs cases on the direct engine except for the
+planned cases in `scripts/direct-test-planned-only.json`. The runner checks
+that each case ran on its assigned engine. A single Vitest invocation
+uses one engine and skips that audit. To reproduce a planned failure,
+set `RNR_TEST_ENGINE=planned` for the individual test run.
 
 - **Proves:** the React renderer, layout, focus, input, text, media and service
   adapters behave as specified on the host, including cleanup and error paths.
 - **Does not prove:** anything about real SceneGraph nodes, BrightScript,
   firmware timing or pixels.
-- **Run:** `pnpm test` runs these and the build tests. `pnpm test:coverage`
-  runs only Vitest with V8 coverage and writes `coverage/index.html`,
-  `coverage/coverage-summary.json` and a text summary. It fails if total
-  statements, branches, functions or lines fall below the thresholds in
-  `vitest.config.ts`, which sit just under the measured totals (November 2026:
-  84.7% lines, 81.5% branches). Raise them when coverage goes up.
+- **Run:** `pnpm test` includes the Node tests below. `pnpm test:coverage`
+  runs the planned Vitest suite and collects the direct runs as well.
+  The merged V8 report produces `coverage/index.html`,
+  `coverage/coverage-summary.json` and a text summary. Check the thresholds
+  in `vitest.config.ts` against the merged totals.
 
 The focus router (`native/components/RNRFocusRouter.brs`) cannot run on the
 host. `FocusRouterModel` and `RoutedSceneGraph` in `src/testing/FocusRouterModel.ts`
-are a line-for-line model of it that tests drive with key presses and flush in
-the order they choose, to check what JavaScript does with the router's reports
-and tables. The build tests compile the BrightScript and check its structure.
+model its behavior. Tests control the order of key presses and reports
+to check how JavaScript responds. The build tests compile the BrightScript
+and check its structure.
 Neither says how the real component behaves on a device.
 
-Coverage includes everything under `src/` except tests and declaration files.
+Coverage includes `.ts`, `.tsx`, `.mts` and `.mjs` under `src/` except tests,
+declaration files and the original `src/layout/yogaAssembly.mjs` used to check
+the inlined build.
 `src/testing` is included on purpose: `RecordingSceneGraph` and the Canvas
 preview are public exports. The Canvas preview's text entry and much of
 `CanvasSceneGraph` show low unit coverage because the browser lanes exercise
@@ -61,8 +76,11 @@ them instead.
 
 ### Build tests
 
-`node --test` runs `build/*.test.mjs` and `build/testing/node.test.mjs`. Run
-one file with `node --test build/dev.test.mjs`.
+`pnpm test` runs `build/*.test.mjs`, `build/testing/node.test.mjs` and the
+script and benchmark tests listed in `scripts/checked-commands.mjs`. Run
+one file with `node --test build/dev.test.mjs`. For the standalone example
+checks, run `node --test examples/hello-roku.test.mjs` and
+`node --test examples/router-stack.test.mjs` separately.
 
 - **Proves:** the CLI, project generator, esbuild and Metro adapters, the
   development server, release and compatibility checks, the device client and
@@ -78,17 +96,20 @@ one file with `node --test build/dev.test.mjs`.
 contents, public exports and toolchain versions (`check:package`,
 `check:compatibility`), source independence (`check:independence`) and the
 offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
+It also checks binding declarations, the React Native surface, the README
+compatibility table and the planned and direct performance counters.
 
 ### Packed consumer and browser lanes
 
 `pnpm check` runs `check:fast`, packs the package once and runs six lanes
-against that exact archive, each in a fresh temporary project: the npm
+against that exact archive in a temporary workspace. They cover the npm
 consumer, the official SDK channel build, the browser development loop
 (edit, compile error, fix, activation), the Metro consumer, Metro development
-and Fast Refresh. [Exact-archive lanes](qualification.md) describes running
-them one at a time.
+and Fast Refresh. Browser development reuses the SDK consumer. Follow
+[exact-archive qualification](qualification.md) to check an existing tarball
+and preserve the evidence.
 
-- **Proves:** the published bytes install from a clean project, type-check,
+- **Proves:** the packed bytes install from a clean project, type-check,
   build a channel ZIP with the pinned Roku SDK, and run in the Canvas preview
   in a real Chromium with live reload.
 - **Does not prove:** device rendering, focus, performance or memory.
@@ -207,8 +228,9 @@ JPEG screenshots are decoded with ffmpeg.
 - **Does not prove:** timing, memory, long sessions, other models or
   accessibility.
 
-`.github/workflows/device-smoke.yml` runs this nightly on a self-hosted runner
-labelled `roku-lab`. It builds `hello-roku` from this commit's packed archive
+`.github/workflows/device-smoke.yml` requires manual dispatch from protected
+`main` in a private repository. It uses the `roku-lab` environment and a
+self-hosted runner labelled `roku-lab`. It builds the counter template from the packed archive
 with the package CLI (as in [getting started](getting-started.md)), then runs
 the smoke. Set the `ROKU_HOST` and `ROKU_DEV_PASSWORD` secrets, and optionally
 the `ROKU_LEASE_DIR`, `ROKU_SMOKE_REFERENCE` and `ROKU_ROLLBACK_ZIP` repository
@@ -373,17 +395,18 @@ measurement; a visible frame needs separate display evidence.
 
 ## Continuous integration
 
-- `.github/workflows/ci.yml`: `pnpm check:fast` and `pnpm test:coverage` on
-  Ubuntu for every push to `standalone-main` and every pull request, with a
-  10-minute limit. The coverage report is uploaded as the `coverage` artifact.
-- `.github/workflows/nightly.yml`: `pnpm check` on Ubuntu and macOS with
-  Chrome, uploading `.local/ci-qualification/` and any kept temporary
-  directories (without `node_modules`) when it fails; the host performance
-  trend against the commit from a day earlier; and `pnpm test:parity`. It can
-  also be started by hand.
-- `.github/workflows/device-smoke.yml`: the device smoke on the lab runner.
-- `.github/workflows/release.yml`: release preparation; see
-  [maintenance](maintenance.md).
+- `.github/workflows/ci.yml` runs [fast CI](#the-test-layers) on Ubuntu
+  with a 20-minute limit. Look for the `coverage` artifact.
+- `.github/workflows/nightly.yml` checks starter apps and runs `pnpm check`
+  on Ubuntu and macOS with Chrome. If a full check fails, look for
+  `.local/ci-qualification/` and the retained scratch files in the
+  corresponding `full-check-` artifact. Separate jobs compare host
+  performance against an earlier commit and check core UI parity.
+  You can also start this workflow by hand.
+- `.github/workflows/device-smoke.yml` runs the [manual smoke](#device-smoke)
+  on the lab runner.
+- `.github/workflows/release.yml` handles release preparation and staging.
+  See [maintenance](maintenance.md).
 
 A workflow file is not a result. Link the run and its artifacts when you
 report a remote pass.
@@ -406,8 +429,8 @@ result for the selected archive and target.
 ## Direct engine parity
 
 Vitest uses the direct engine by default. Set `RNR_TEST_ENGINE=planned` to
-run a suite under the planned engine. The existing `pnpm test:coverage`
-thresholds are measured under planned.
+run a suite under the planned engine. The [coverage thresholds](#unit-host-tests)
+apply to the merged results.
 
 Run `pnpm test:direct --output=/path/to/test-matrix.json` for the full host
 matrix. Without an output path it writes `.local/direct-test-matrix.json`.
