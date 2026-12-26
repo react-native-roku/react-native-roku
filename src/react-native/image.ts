@@ -9,7 +9,7 @@ import {
 } from "react";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { degraded, warnOnce } from "../host/degrade";
-import type { LayoutStyle } from "../layout/flexLayout";
+import { absoluteFillAxes, type LayoutStyle } from "../layout/flexLayout";
 import { warnIgnoredProps } from "./ignoredProps";
 import {
   generatedSceneFields,
@@ -347,12 +347,9 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
     if (width == null && height == null && sourceWidth == null && sourceHeight == null)
       return props.style;
     const authored = flattenStyle(props.style);
-    // A pair of absolute insets already sizes that axis, as in ImageBackground.
-    const absolute = authored?.position === "absolute";
-    const fillX = absolute && authored.left != null && authored.right != null;
-    const fillY = absolute && authored.top != null && authored.bottom != null;
-    const w = fillX ? width : (sourceWidth ?? width);
-    const h = fillY ? height : (sourceHeight ?? height);
+    const fill = authored?.position === "absolute" ? absoluteFillAxes(authored) : undefined;
+    const w = fill?.width ? width : (sourceWidth ?? width);
+    const h = fill?.height ? height : (sourceHeight ?? height);
     return { ...(w != null && { width: w }), ...(h != null && { height: h }), ...authored };
   }, [width, height, sourceWidth, sourceHeight, props.style]);
   const element = useElement(

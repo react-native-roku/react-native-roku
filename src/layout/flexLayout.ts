@@ -167,6 +167,31 @@ export function layoutAspectRatio(value: unknown): number {
   }
 }
 
+// Old Yoga lets its start/end fallback to EDGE_ALL mask an explicit side.
+// Resolve shorthand precedence independently of object insertion order.
+function positionEdges(style: LayoutStyle) {
+  return {
+    left: style.left ?? style.insetInline ?? style.inset,
+    right: style.right ?? style.insetInline ?? style.inset,
+    top: style.top ?? style.insetBlockStart ?? style.insetBlock ?? style.inset,
+    bottom: style.bottom ?? style.insetBlockEnd ?? style.insetBlock ?? style.inset,
+    start: style.insetInlineStart ?? style.start,
+    end: style.insetInlineEnd ?? style.end,
+  };
+}
+
+/** A default image size must leave room for Yoga to stretch between opposing edges. */
+export function absoluteFillAxes(style: LayoutStyle) {
+  const edges = positionEdges(resolveYogaStyle(style));
+  const set = (name: keyof typeof edges) =>
+    edges[name] != null && dimension(edges[name], name, true) !== undefined;
+  // Both layout engines give Yoga a left-to-right containing block.
+  return {
+    width: (set("start") || set("left")) && (set("end") || set("right")),
+    height: set("top") && set("bottom"),
+  };
+}
+
 function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
   const style = resolveYogaStyle(authoredStyle);
   for (const [name, setter, percentSetter] of DIMENSIONS) {
@@ -268,18 +293,7 @@ function applyStyle(node: YogaNode, authoredStyle: LayoutStyle): void {
     const border = style[`border${suffix}Width`];
     if (border != null) node.setBorder(edge, numeric(border, `border${suffix}Width`));
   }
-  // Resolve shorthand precedence independently of object insertion order.
-  // Old Yoga otherwise lets its start/end fallback to EDGE_ALL mask an explicit
-  // physical side. RN's inline aliases override start/end, while physical
-  // top/bottom override the corresponding block aliases.
-  const positions = {
-    left: style.left ?? style.insetInline ?? style.inset,
-    right: style.right ?? style.insetInline ?? style.inset,
-    top: style.top ?? style.insetBlockStart ?? style.insetBlock ?? style.inset,
-    bottom: style.bottom ?? style.insetBlockEnd ?? style.insetBlock ?? style.inset,
-    start: style.insetInlineStart ?? style.start,
-    end: style.insetInlineEnd ?? style.end,
-  };
+  const positions = positionEdges(style);
   for (const [name, edge] of Object.entries({
     left: Yoga.EDGE_LEFT,
     right: Yoga.EDGE_RIGHT,

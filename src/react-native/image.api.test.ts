@@ -470,6 +470,31 @@ describe("Image props", () => {
     expect(poster(f).fields).toMatchObject({ uri: "pkg:/next.png", width: 90, height: 45 });
   });
 
+  it.each([
+    { edges: { inset: 0 }, width: 220, height: 130 },
+    { edges: { insetInline: 5 }, width: 210, height: 24 },
+    { edges: { insetBlock: 3 }, width: 32, height: 124 },
+    { edges: { insetInlineStart: 2, insetInlineEnd: 6 }, width: 212, height: 24 },
+    { edges: { insetBlockStart: 2, insetBlockEnd: 6 }, width: 32, height: 122 },
+    { edges: { start: 5, right: 10 }, width: 205, height: 24 },
+    { edges: { inset: 0, width: 50 }, width: 50, height: 130 },
+    { edges: { inset: "invalid" }, width: 32, height: 24 },
+  ])("lets $edges size an absolute image before its source", async ({ edges, width, height }) => {
+    const f = mounted();
+    f.root.render(
+      createElement(
+        View,
+        { style: { width: 220, height: 130 } },
+        createElement(Image, {
+          style: [{ position: "absolute" }, edges],
+          source: { uri: "pkg:/tile.png", width: 32, height: 24 },
+        }),
+      ),
+    );
+    await f.root.whenCommitted();
+    expect(poster(f).fields).toMatchObject({ width, height });
+  });
+
   it("lets an ImageBackground fill its frame even when the asset is smaller", async () => {
     const f = mounted();
     f.root.render(
