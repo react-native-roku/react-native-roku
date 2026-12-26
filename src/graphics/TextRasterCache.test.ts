@@ -399,6 +399,7 @@ it("downscales generated text and portable bitmaps inside 720p with one warning"
 function bitmapQueue(holdWrites?: Promise<void>, maximumBytes?: number) {
   const issued: string[] = [];
   const drawnMasks: string[] = [];
+  const deleted: string[] = [];
   const cache = new TextRasterCache(
     {
       async draw(runs, name) {
@@ -413,7 +414,9 @@ function bitmapQueue(holdWrites?: Promise<void>, maximumBytes?: number) {
       async mask() {
         throw Error("Expected native text drawing");
       },
-      async delete() {},
+      async delete(uri) {
+        deleted.push(uri);
+      },
       dispose() {},
     },
     maximumBytes,
@@ -436,8 +439,34 @@ function bitmapQueue(holdWrites?: Promise<void>, maximumBytes?: number) {
         return new Uint8Array(4);
       },
     });
-  return { cache, issued, drawnMasks, title, mask };
+  return { cache, issued, drawnMasks, deleted, title, mask };
 }
+
+it("evicts the least recently used free mask across forty distinct keys", async () => {
+  const { cache, mask, drawnMasks, deleted } = bitmapQueue(undefined, 3 * 4);
+  try {
+    const pinned = await mask("pinned");
+    const common = await mask("common");
+    common.release();
+    const changed: string[] = [];
+    for (let lap = 1; lap <= 40; lap++) {
+      // Keep this image recent without keeping it leased during eviction.
+      const hit = await mask("common");
+      expect(hit.image).toBe(common.image);
+      hit.release();
+      const next = await mask(String(lap));
+      changed.push(next.image.uri);
+      next.release();
+      expect(cache.diagnostics()).toEqual({ entries: 3, bytes: 12, pending: 0, leased: 1 });
+    }
+    expect(drawnMasks).toHaveLength(42);
+    expect(deleted).toEqual(changed.slice(0, -1));
+    pinned.release();
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
+    cache.dispose();
+  }
+});
 
 it("issues a composed clip before ten queued titles and shares it across cards", async () => {
   const { cache, issued, title } = bitmapQueue();
