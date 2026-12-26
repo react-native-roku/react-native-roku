@@ -90,23 +90,24 @@ pnpm lab:device --app=examples/tv-reference --dry-run             # build and ch
 pnpm lab:device --app=DIR --timeout-ms=120000                     # a large app: allow more time to sideload and first render
 ```
 
-It builds the app (the package CLI, from a copy of the package files in the example's
-`node_modules`, as a consumer's install would hold them; the first build also writes
-`dist/types`, about a minute), takes the shared device lease, sideloads over the
-installer's digest login, launches the channel and waits for `RNR_HOST_READY`, runs
-the journeys, then puts the device back: with `--rollback=ZIP` it reinstalls that
-channel (it must not use instant resume), otherwise it ends the lab channel and leaves
-the Roku on Home. Output goes to `.local/lab-device/<time>/`: `report.json`,
-`report.txt` and `console.json`. Use `--zip=PATH` to run a ZIP you built yourself.
-The exit status is 1 if a journey or the console shows a failure, and with
-`--fail-on-regression` also when `--compare` finds a slower step.
+The default production build for a checkout example can replace packages in
+its `node_modules` with links to the checkout and a copy of the renderer.
+This also happens with `--dry-run`. Use `--zip=PATH` to skip the build.
+You still need the app config and journeys. A dry run validates the selection
+and creates the output directory, then exits without a device report. Give
+the real run a fresh `--output` directory.
 
-The runner never presses a key blindly. Before every key it reads the focused control
-from `query/app-ui` and compares it with what the journey expects; if focus is
-anywhere else it stops, records what it found and presses nothing more. It presses
-Select only where the journey names the focused control exactly. It never presses
-Home. It ends a channel it does not control with ECP, not with Back keys. Journeys
-that cannot be checked this way are rejected before any device is touched.
+**Without `--rollback` the lab ZIP stays installed.** To restore the
+developer channel, pass its matching ZIP without instant resume. See the
+[rollback checks](standalone-testing.md#device-smoke). The lab takes the
+lease, sideloads the app and waits for `RNR_HOST_READY` on a fresh launch.
+It ends a channel with ECP and never sends Home.
+
+For the reference app, the runner checks focus before each key. A mismatch
+stops the journey before sending that key. Select requires an exact control
+name. A media journey can also require advancing playback before Back.
+The report goes to `.local/lab-device/<time>/` by default. Look for
+`report.json`, `report.txt` and, if captured, `console.json`.
 
 ### Journeys are data
 
@@ -197,7 +198,18 @@ controls actually receive focus on the device.
 
 ### Reading the report
 
-`report.txt` is the summary; `report.json` has every step:
+`report.txt` is the summary. Use `report.json` to check `status`, `failures`,
+`restoration` and the individual steps under `journeys[].detail`. A failed
+step can disappear from the timing summary because only successful steps
+with a numeric `ms` contribute to it.
+
+For an existing ZIP, `build.profile` is `"given"` and `build.buildMs` is
+`null`. Match `build.zipSha256` against the artifact you meant to test.
+`build.commit` identifies the checkout running the lab. It cannot establish
+which commit produced a supplied ZIP. `build.dirty` checks only `src`,
+`examples`, `native` and `build`. Keep the original build record with the ZIP.
+
+Here is an earlier summary from the reference app.
 
 ```text
 Lab device report: TvReference (passed)
@@ -218,13 +230,21 @@ row-move: passed
 (A real run on a Roku Ultra, 1080p. These are the reference app's numbers on one
 device, not a benchmark of the renderer.)
 
-A time runs from the moment the key request is sent to the first poll of `app-ui`
-that shows the expected control focused. That is an **upper bound**: ECP polling has
-a resolution of tens of milliseconds (`report.json` has `lowMs`, the lower bound,
-and `firstChange`, the first different focus seen). A comparison marks a step slower
-only when its median grew by both 25% and 40 ms, so noise does not raise alarms; run
-the same journeys on the same device and firmware, and repeat a surprising result.
-It does not show when a frame was drawn, only when the tree said focus had moved.
+A focus step’s `ms` runs from sending the key through receiving the first
+matching focus poll. This upper bound includes the query time. `lowMs`
+uses the previous poll’s start, or zero for a match on the first poll.
+`firstChange` records an intermediate change seen before the match. It
+can be absent when focus moves straight to the expected control. These
+times tell you when the tree reported focus. Frame timing needs a separate
+measurement.
+
+`--compare` matches steps by journey name and label. Use the same device,
+firmware, polling interval and trace settings. A step is `slower` when
+its median rises by at least 40 ms and reaches at least 1.25 times the
+previous median. For a previous median of zero only the 40 ms test applies.
+Inspect `comparison.rows` for `new` and `missing` steps too. Only `slower`
+rows count toward `--fail-on-regression`. That option can return exit code 1
+even when `report.status` is `"passed"`. A failed report always returns 1.
 
 `--trace` compiles instrumentation into the renderer. With `--zip`, provide a ZIP built
 with `perfTrace: true` or `RNR_PERF_TRACE=1`. The report counts React commits and layout
