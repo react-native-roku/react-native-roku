@@ -263,6 +263,108 @@ for (const kind of ["mask", "text"]) {
   );
 }
 
+function nestedMaskPair() {
+  const viewport = { width: 120, height: 100 };
+  const port = new RecordingSceneGraph();
+  const activations: { batch: number; uri: string }[] = [];
+  const write = port.set.bind(port);
+  vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+    write(ref, key, value);
+    if (key === "maskUri" && typeof value === "string" && value)
+      activations.push({ batch: port.hostCommits, uri: value });
+  });
+  const reply = new Map<number, () => void>();
+  const refuse = new Map<number, () => void>();
+  const failure = vi.fn();
+  const release = vi.fn();
+  let requests = 0;
+  const scene = new DirectScene(port, {
+    viewport,
+    text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
+    textRaster: {
+      acquire: vi.fn(),
+      acquirePixels: ({ width, height }) =>
+        new Promise((resolve, reject) => {
+          requests++;
+          refuse.set(width, () => reject(Error("Mask draw refused")));
+          reply.set(width, () =>
+            resolve({
+              image: { uri: `fixture:/${width}.png`, width, height, inset: 0 },
+              release: () => release(width),
+            }),
+          );
+        }),
+      resumeQueued() {},
+      dispose() {},
+    },
+  });
+  const root = createDirectReconciler(scene);
+  const mask = (width: number, disabled?: number) => ({
+    layout: {
+      composedMask: disabled !== width,
+      onRasterFailure: () => failure(width),
+      style: { width, height: width },
+      radiusStyle: { borderRadius: 4 },
+    },
+  });
+  const pair = (disabled?: number) =>
+    h("maskGroup", mask(80, disabled), h("group", null, h("maskGroup", mask(40, disabled))));
+  let content = pair();
+  const render = (hidden: boolean, insert = false) => {
+    const style = hidden ? { ...viewport, display: "none" } : viewport;
+    const extra = insert ? h("group", { layout: { style: { width: 4, height: 4 } } }) : null;
+    root.render(h("group", { layout: { style } }, content, extra));
+  };
+  return {
+    root,
+    port,
+    render,
+    activations,
+    reply,
+    refuse,
+    failure,
+    release,
+    get requests() {
+      return requests;
+    },
+    disable(width: number) {
+      content = pair(width);
+    },
+  };
+}
+
+it.each([false, true])(
+  "publishes a ready child when its outer mask is disabled before replying (hidden %s)",
+  async (hidden) => {
+    const f = nestedMaskPair();
+    try {
+      f.render(false);
+      f.reply.get(40)!();
+      await Promise.resolve();
+      expect(f.activations).toEqual([]);
+      f.disable(80);
+      f.render(hidden);
+      if (hidden) {
+        await Promise.resolve();
+        expect(f.activations).toEqual([]);
+        f.render(false);
+      }
+      await Promise.resolve();
+      expect(f.activations.map(({ uri }) => uri)).toEqual(["fixture:/40.png"]);
+      f.reply.get(80)!();
+      await Promise.resolve();
+      expect(f.requests).toBe(2);
+      expect(f.failure).not.toHaveBeenCalled();
+      expect(f.activations).toHaveLength(1);
+      expect(f.release).toHaveBeenCalledExactlyOnceWith(80);
+    } finally {
+      f.root.unmount();
+    }
+    expect(f.release).toHaveBeenCalledTimes(2);
+    expect(f.release).toHaveBeenCalledWith(40);
+  },
+);
+
 it.each([
   { first: 80, timing: "reveal" },
   { first: 40, timing: "reveal" },
@@ -274,59 +376,10 @@ it.each([
 ])(
   "activates ready nested masks when a cover splits their replies ($first px first, $timing)",
   async ({ first, timing }) => {
-    const viewport = { width: 120, height: 100 };
-    const port = new RecordingSceneGraph();
-    const activations: { batch: number; uri: string }[] = [];
-    const write = port.set.bind(port);
-    vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
-      write(ref, key, value);
-      if (key === "maskUri" && typeof value === "string" && value)
-        activations.push({ batch: port.hostCommits, uri: value });
-    });
-    const reply = new Map<number, () => void>();
-    const refuse = new Map<number, () => void>();
-    const failure = vi.fn();
+    const f = nestedMaskPair();
+    const { root, port, render, activations, reply, refuse, failure, release } = f;
     const fails = timing.endsWith("failure");
     const second = first === 80 ? 40 : 80;
-    const release = vi.fn();
-    let requests = 0;
-    const scene = new DirectScene(port, {
-      viewport,
-      text: { prepare() {}, metrics: () => ({ lineHeight: 16, width: () => 8 }) },
-      textRaster: {
-        acquire: vi.fn(),
-        acquirePixels: ({ width, height }) =>
-          new Promise((resolve, reject) => {
-            requests++;
-            refuse.set(width, () => reject(Error("Mask draw refused")));
-            reply.set(width, () =>
-              resolve({
-                image: { uri: `fixture:/${width}.png`, width, height, inset: 0 },
-                release: () => release(width),
-              }),
-            );
-          }),
-        resumeQueued() {},
-        dispose() {},
-      },
-    });
-    const root = createDirectReconciler(scene);
-    const mask = (width: number, disabled?: number) => ({
-      layout: {
-        composedMask: disabled !== width,
-        onRasterFailure: () => failure(width),
-        style: { width, height: width },
-        radiusStyle: { borderRadius: 4 },
-      },
-    });
-    const pair = (disabled?: number) =>
-      h("maskGroup", mask(80, disabled), h("group", null, h("maskGroup", mask(40, disabled))));
-    let content = pair();
-    const render = (hidden: boolean, insert = false) => {
-      const style = hidden ? { ...viewport, display: "none" } : viewport;
-      const extra = insert ? h("group", { layout: { style: { width: 4, height: 4 } } }) : null;
-      root.render(h("group", { layout: { style } }, content, extra));
-    };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       render(false);
@@ -343,7 +396,7 @@ it.each([
         await Promise.resolve();
         expect(failure).toHaveBeenCalledExactlyOnceWith(second);
         // The fallback disables the failed clip without remounting its children.
-        content = pair(second);
+        f.disable(second);
         render(true);
       } else reply.get(second)!();
       await Promise.resolve();
@@ -362,7 +415,7 @@ it.each([
       }
       render(false, timing === "idle layout");
       await Promise.resolve();
-      expect(requests).toBe(fails ? 3 : 2);
+      expect(f.requests).toBe(fails ? 3 : 2);
       const addresses = activations.map(({ uri }) => uri);
       if (fails) expect(addresses).toEqual([`fixture:/${first}.png`]);
       else {

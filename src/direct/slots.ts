@@ -158,6 +158,18 @@ export function retireBitmap(node: Element) {
   retire(node);
   if (outer && outer !== node && pendingMask(outer)?.lease)
     queueMicrotask(() => publishMaskFamily(outer));
+  if (outer === node && !node.props.layout?.composedMask) {
+    // A clip can be disabled before its first reply. Its children can
+    // still be mounted and waiting for a batch that will never arrive.
+    const content = node.children[0];
+    if (content?.kind === "element" && content.relativeMasks?.size)
+      queueMicrotask(() => {
+        if (!node.attached || node.bitmap || node.props.layout?.composedMask) return;
+        const screen = node.scene.coveredScreens && node.scene.boundary(node);
+        if (screen) holdInitialMasks(node, screen);
+        else publishMaskFamily(node);
+      });
+  }
 }
 
 export function prepareBitmap(node: Element, fields: Record<string, SceneValue>) {
