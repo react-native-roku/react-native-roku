@@ -247,17 +247,9 @@ const isOutsideReactNative = (declaration) =>
  * already says the same.
  */
 function expandedFields(checker, type, location) {
-  if (!expanders.has(checker))
-    expanders.set(
-      checker,
-      typeExpander({
-        ts,
-        checker,
-        format: FORMAT,
-        isExternal: (symbol) => Boolean(symbol.declarations?.every(isOutsideReactNative)),
-      }),
-    );
-  const text = expanders.get(checker)(type, location);
+  const expand = expanders.get(checker);
+  if (!expand) return {};
+  const text = expand(type, location);
   return {
     ...(text === checker.typeToString(type, undefined, FORMAT) ? {} : { expanded: cap(text, 600) }),
     expandedHash: hash(text),
@@ -437,19 +429,36 @@ export function extractModule({ entry, paths = {} }) {
   const source = program.getSourceFile(resolve(entry));
   const moduleSymbol = source && checker.getSymbolAtLocation(source);
   if (!moduleSymbol) throw Error(`Cannot read declarations from ${entry}`);
-  const values = [];
-  const types = [];
-  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-    const name = exported.name;
-    if (name === "default" || name === "export=") continue;
-    const typeOnly = isTypeOnlyAlias(exported);
-    const target =
-      exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
-    const location = target.valueDeclaration ?? target.declarations?.[0] ?? source;
-    if (!typeOnly && target.flags & ts.SymbolFlags.Value)
-      values.push([name, describeValue(checker, name, target, location)]);
-    else types.push(name);
-  }
+  const read = () => {
+    const values = [];
+    const types = [];
+    for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+      const name = exported.name;
+      if (name === "default" || name === "export=") continue;
+      const typeOnly = isTypeOnlyAlias(exported);
+      const target =
+        exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      const location = target.valueDeclaration ?? target.declarations?.[0] ?? source;
+      if (!typeOnly && target.flags & ts.SymbolFlags.Value)
+        values.push([name, describeValue(checker, name, target, location)]);
+      else types.push(name);
+    }
+    return { values, types };
+  };
+  // The compiler writes union members in the order it first met them. Expanding an
+  // alias meets members early and would reorder the written types that follow, so
+  // the first pass writes every type before anything is expanded.
+  read();
+  expanders.set(
+    checker,
+    typeExpander({
+      ts,
+      checker,
+      format: FORMAT,
+      isExternal: (symbol) => Boolean(symbol.declarations?.every(isOutsideReactNative)),
+    }),
+  );
+  const { values, types } = read();
   return {
     values: sortedObject(values),
     types: [...new Set(types)].sort(compare),

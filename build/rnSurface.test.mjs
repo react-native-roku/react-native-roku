@@ -282,6 +282,25 @@ export declare const Settings: { current: ${alias}; frozen: Readonly<${alias}> }
   }
 });
 
+test("extractModule writes unions in declaration order although an alias is expanded first", () => {
+  const root = temporary("rn-order-");
+  try {
+    write(root, {
+      "order.d.ts": `
+type Last = { edge: "end" };
+export declare const Settings: { first: Last; second: "start" | "center" | "end" };
+`,
+    });
+    const { first, second } = extractModule({ entry: join(root, "order.d.ts") }).values.Settings
+      .members;
+    assert.equal(first.type, "Last");
+    assert.match(first.expanded, /"end"/);
+    assert.equal(second.type, '"start" | "center" | "end"');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("extractModule keeps what an unchanged name hides", () => {
   const root = temporary("rn-hidden-");
   try {
@@ -295,7 +314,10 @@ test("extractModule keeps what an unchanged name hides", () => {
         file,
         `type Options = ${options};\nexport declare const Settings: { current: Options };`,
       );
-    assert.notEqual(current("a.d.ts", "{ a: number }"), current("b.d.ts", "{ readonly a: number }"));
+    assert.notEqual(
+      current("a.d.ts", "{ a: number }"),
+      current("b.d.ts", "{ readonly a: number }"),
+    );
     assert.notEqual(current("c.d.ts", "[number, number]"), current("d.d.ts", "[number, number?]"));
     const set = (file, bound) =>
       hashOf(
