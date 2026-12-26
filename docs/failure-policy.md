@@ -102,7 +102,7 @@ closest reasonable thing with one development warning, and `MIXED` has both:
 the reason says which case is which. Some codes are raised in several places;
 the decision covers each place named in its reason.
 
-The table classifies 219 codes with 116 KEEP, 80 DEGRADE and 23 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
+The table classifies 219 codes with 115 KEEP, 81 DEGRADE and 23 MIXED. Counts include a few codes that are not thrown with `RokuHostError`: the font face codes in `fontFaces.mjs`, `C05_LIST_KEY` (already a warning) and `C32_PLATFORM_API`.
 
 ### Host and environment
 
@@ -193,7 +193,7 @@ The table classifies 219 codes with 116 KEEP, 80 DEGRADE and 23 MIXED. Counts in
 | `C04_INLINE_RUNS`        | MIXED    | Mixed paragraphs use the 64th style for later runs. The native raster port still requires 1 to 64 runs per draw.                                                                                                               |
 | `C04_INLINE_SIZE`        | DEGRADE  | A mixed paragraph keeps up to 32,768 code points, ending at a grapheme boundary.                                                                                                                                               |
 | `C04_INLINE_WRAP`        | MIXED    | Mixed text on one line that has a newline or is wider than its box draws on one line, clipped (DEGRADE); a raster line that cannot fit one line is internal (KEEP).                                                            |
-| `C04_INPUT_TEXT`         | KEEP     | A non-string `TextInput` update is an invalid argument.                                                                                                                                                                        |
+| `C04_INPUT_TEXT`         | DEGRADE  | TextInput ignores non-string values, defaults and native text updates. A string default or the current uncontrolled draft remains usable.                                                                                      |
 | `C04_LETTER_SPACING`     | DEGRADE  | Spacing that is not finite, that would reverse a glyph, or that has no glyph-run renderer: the line is drawn whole, without spacing.                                                                                           |
 | `C04_TEXT_ALIGN`         | DEGRADE  | `textAlign: justify` aligns left.                                                                                                                                                                                              |
 | `C04_TEXT_ELLIPSIS`      | DEGRADE  | An unknown `ellipsizeMode` cuts with `tail`.                                                                                                                                                                                   |

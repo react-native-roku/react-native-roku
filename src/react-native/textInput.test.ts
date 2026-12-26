@@ -48,6 +48,54 @@ it("updates an imperative read-only clock label and masks secure values", async 
 
 const warnings = developmentWarnings();
 
+it("ignores non-string values and keeps an active draft editable", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const updates: string[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+    textEntry: {
+      open(request) {
+        validateTextEntryRequest(request);
+        updates.push(request.text);
+        return {
+          result: new Promise<string | null>(() => {}),
+          setText(text) {
+            updates.push(text);
+            return true;
+          },
+          close() {},
+        };
+      },
+    },
+  });
+  const render = async (key: string, props: Record<string, unknown>) => {
+    root.render(createElement(TextInput, { ref, key, secureTextEntry: true, ...props }));
+    await root.whenCommitted();
+  };
+  try {
+    await render("first", { defaultValue: 123456 });
+    ref.current!.focus();
+    expect(updates).toEqual([""]);
+    await render("second", { defaultValue: "safe", value: 123456 });
+    ref.current!.focus();
+    expect(updates).toEqual(["", "safe"]);
+    ref.current!.setNativeProps({ text: 123456 });
+    ref.current!.setNativeProps({ text: "draft" });
+    await render("second", { value: null });
+    expect(ref.current!.isFocused()).toBe(true);
+    expect(updates).toEqual(["", "safe", "draft"]);
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "•••••")).toBe(true);
+    await render("second", { value: "controlled" });
+    expect(updates.at(-1)).toBe("controlled");
+    expect(warnings.count("C04_INPUT_TEXT")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("123456");
+  } finally {
+    root.unmount();
+  }
+});
+
 it("resolves TextInput alignment for the placeholder and entered text in either direction", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {

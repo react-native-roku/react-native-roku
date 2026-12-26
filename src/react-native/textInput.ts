@@ -65,6 +65,13 @@ const warnTextInputObserver = () =>
     "A TextInput callback failed. The current editor and other notifications can still continue.",
   );
 
+// Like React Native, only a string controls the editor. Never log the draft.
+function inputText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value != null)
+    degraded("C04_INPUT_TEXT", "Ignoring a non-string TextInput value. Pass text as a string.");
+}
+
 function textInputLimit(maxLength: number | undefined): number {
   return maxLength == null || Number.isNaN(maxLength)
     ? MAX_TEXT_ENTRY_LENGTH
@@ -102,9 +109,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
         },
       });
   };
-  const [text, setText] = useState(props.defaultValue ?? "");
+  const [text, setText] = useState(() => inputText(props.defaultValue) ?? "");
   const [editCount, setEditCount] = useState(0);
-  const value = props.value ?? text;
+  const controlled = inputText(props.value);
+  const value = controlled ?? text;
   const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
   const latestValue = useRef(value);
   latestValue.current = value;
@@ -194,8 +202,8 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
     if (!editable) blur();
   }, [editable]);
   useLayoutEffect(() => {
-    if (props.value !== undefined) updateEditor(props.value);
-  }, [props.value, editCount]);
+    if (controlled !== undefined) updateEditor(controlled);
+  }, [controlled, editCount]);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "background" || state === "inactive") blur();
@@ -221,10 +229,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               degraded("RETIRED_VIEW", "Ignoring setNativeProps after the input unmounted.");
               return;
             }
-            const { text: next, ...rest } = values;
+            const { text, ...rest } = values;
+            const next = inputText(text);
             if (next !== undefined) {
-              if (typeof next !== "string")
-                throw new RokuHostError("C04_INPUT_TEXT", "Text input updates require a string");
               updateEditor(next);
               host.runSync(() => setText(next));
             }
@@ -319,7 +326,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 host.runSync(() => {
                   if (next !== undefined) {
                     setText(next);
-                    if (current.current.value === undefined) latestValue.current = next;
+                    if (typeof current.current.value !== "string") latestValue.current = next;
                     if (changed) {
                       notifyTextInput(current.current.onChangeText, next);
                       emitChange(next);
@@ -380,7 +387,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 host.runSync(() => {
                   setText(next);
                   setEditCount((count) => count + 1);
-                  if (current.current.value === undefined) latestValue.current = next;
+                  if (typeof current.current.value !== "string") latestValue.current = next;
                   notifyTextInput(current.current.onChangeText, next);
                   emitChange(next);
                 });
