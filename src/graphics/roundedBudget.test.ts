@@ -53,6 +53,38 @@ it("counts only painted rounded rectangles inside visible transformed clips", ()
   });
 });
 
+it("includes the visible part of an outer stroke at a clipped edge", () => {
+  vi.useFakeTimers();
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { text, viewport });
+  const root = createDirectReconciler(scene);
+  const white = "0xFFFFFFFF";
+  const clear = "0x00000000";
+  const box = (left: number, color: string, fill: string) =>
+    h("group", {
+      layout: {
+        style: { position: "absolute", left, width: 20, height: 20, borderRadius: 8 },
+        border: 3,
+        compactPaint: { kind: "surface", color, fill },
+      },
+    });
+  try {
+    for (const [left, color, fill, count] of [
+      [199, white, clear, 1],
+      [200, white, clear, 0],
+      [199, clear, white, 0],
+      [-19, white, clear, 1],
+      [-20, white, clear, 0],
+    ] as const) {
+      root.render(h("group", { layout: { style: viewport } }, box(left, color, fill)));
+      expect(countRoundedRectangles(port.root, viewport).count).toBe(count);
+      expect(countRoundedRectangles(scene.root, viewport).count).toBe(count);
+    }
+  } finally {
+    root.unmount();
+  }
+});
+
 it("counts rounded gradients with visible stops over a transparent base", () => {
   vi.useFakeTimers();
   const port = new RecordingSceneGraph();

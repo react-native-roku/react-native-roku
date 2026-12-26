@@ -50,6 +50,14 @@ function paintsGradient(colors: unknown) {
   return Array.isArray(colors) && colors.some((c) => typeof c === "string" && !c.endsWith("00"));
 }
 
+// An Effect strokes outside the Rectangle. A visible border can still be
+// on screen after the inset fill has passed the edge of the viewport.
+function paintBounds(world: Affine, width: number, height: number, border: number, color: string) {
+  if (!(border > 0) || color.endsWith("00")) return affineBounds(world, width, height);
+  const outer = sceneWorld(world, { translation: [-border, -border] });
+  return affineBounds(outer, width + 2 * border, height + 2 * border);
+}
+
 /** Count visible draws, not distinct Effects. Many Rectangles can share one Effect. */
 export function countRoundedRectangles(
   root: PaintedNode | Element,
@@ -96,7 +104,7 @@ export function countRoundedRectangles(
         compactHasRadius(node)
       ) {
         const surface = sceneWorld(world, { translation: [inset, inset] });
-        if (intersection(clip, affineBounds(surface, width, height))) count++;
+        if (intersection(clip, paintBounds(surface, width, height, border, paint.color))) count++;
       }
     } else if (node.type === "rectangle") {
       const compact = paint && paint.kind !== "corners" ? paint : undefined;
@@ -111,7 +119,7 @@ export function countRoundedRectangles(
           height > 0 &&
           (paintsGradient(effect?.gradientColors) ||
             !paintsNothing(String(fields.color ?? "0xFFFFFFFF"), border, color)) &&
-          intersection(clip, affineBounds(world, width, height))
+          intersection(clip, paintBounds(world, width, height, border, color))
         )
           count++;
       }
