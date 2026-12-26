@@ -138,7 +138,8 @@ export function installWebRuntime(
               configurable: true,
             });
           else if (entry.previous) setGlobal(target, key, entry.previous);
-          else Reflect.deleteProperty(target, key);
+          else if (!Reflect.deleteProperty(target, key))
+            throw new TypeError(`Cannot release web global ${key}`);
         }
         entry.leases.splice(index, 1);
         if (!entry.leases.length) entries.delete(key);

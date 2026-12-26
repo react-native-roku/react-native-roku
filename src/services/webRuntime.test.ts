@@ -48,6 +48,37 @@ describe("application web API compatibility", () => {
     expect(target.FormData).toBe(HostFormData);
   });
 
+  it.each(["navigator", "FormData"])("retries a refused deletion of %s on release", (name) => {
+    let blocked = true;
+    const target = new Proxy<Record<string, unknown>>(
+      {},
+      {
+        deleteProperty(object, key) {
+          if (blocked && key === name) return false;
+          return Reflect.deleteProperty(object, key);
+        },
+      },
+    );
+    const release = installWebRuntime(undefined, target);
+    try {
+      expect(release).toThrow("Cannot release web global " + name);
+      expect(Reflect.ownKeys(target)).toEqual([name]);
+      blocked = false;
+      release();
+      expect(Reflect.ownKeys(target)).toEqual([]);
+      const successor = installWebRuntime(undefined, target);
+      try {
+        release();
+        expect(Object.hasOwn(target, name)).toBe(true);
+      } finally {
+        successor();
+      }
+    } finally {
+      blocked = false;
+      release();
+    }
+  });
+
   it("does not probe a host navigator getter or replace one between leases", () => {
     const get = vi.fn(() => {
       throw new Error("Native navigator is not ready");
