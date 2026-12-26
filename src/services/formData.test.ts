@@ -24,6 +24,31 @@ it("retains repeated text fields and React Native file descriptors in order", ()
   expect(form.getParts()[0].headers["content-disposition"]).toBe('form-data; name="tag"');
 });
 
+it("copies file metadata without letting it replace generated part fields", () => {
+  const form = new PortableFormData();
+  const file = { uri: "file:///test", size: 17, fieldName: "other", headers: {} };
+  form.append("photo", file);
+  expect(form.getParts()[0]).toStrictEqual({
+    uri: file.uri,
+    size: 17,
+    fieldName: "photo",
+    headers: { "content-disposition": 'form-data; name="photo"' },
+  });
+  expect(form.getAll("photo")[0]).toBe(file);
+  expect(() => multipartBody(form, null)).toThrow(/C22_FETCH_BODY.*file uploads/);
+});
+
+it("keeps original form entries while sending valid Unicode in names and values", () => {
+  const form = new PortableFormData();
+  const key = "tag\ud800";
+  const value = "🙂\udfff";
+  form.append(key, value);
+  expect(form.getAll(key)).toEqual([value]);
+  expect(multipartBody(form, "multipart/form-data; boundary=test").body).toBe(
+    '--test\r\nContent-Disposition: form-data; name="tag\ufffd"\r\n\r\n🙂\ufffd\r\n--test--\r\n',
+  );
+});
+
 it("reports unsupported uploads even when a file name has an unmatched surrogate", () => {
   const form = new PortableFormData();
   form.append("photo", { uri: "file:///test", name: "🙂\ud800_\udfff.png" });

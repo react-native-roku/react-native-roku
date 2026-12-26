@@ -9,8 +9,13 @@ interface FilePart {
 type PartValue = { string: string } | FilePart;
 type Part = { fieldName: string; headers: Record<string, string> } & PartValue;
 
+// Match the UTF-8 encoder for clipped strings while retaining paired surrogates.
+function scalarText(value: string): string {
+  return value.replace(/[\ud800-\udfff]/gu, "\ufffd");
+}
+
 function quotedName(name: string): string {
-  return name.replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll('"', "%22");
+  return scalarText(name).replaceAll("\r", "%0D").replaceAll("\n", "%0A").replaceAll('"', "%22");
 }
 
 /** React Native keeps repeated fields in insertion order, including file descriptors. */
@@ -35,12 +40,12 @@ export class PortableFormData {
       if (typeof value.name === "string") {
         // encodeURIComponent rejects lone surrogates. Keep the file descriptor
         // readable so fetch can report its normal unsupported-upload error.
-        const name = value.name.replaceAll("/", "_").replace(/[\ud800-\udfff]/gu, "\ufffd");
+        const name = scalarText(value.name.replaceAll("/", "_"));
         const filename = encodeURIComponent(name);
         headers["content-disposition"] += `; filename="${filename}"`;
       }
       if (typeof value.type === "string") headers["content-type"] = value.type;
-      return { fieldName, headers, uri: value.uri, name: value.name, type: value.type };
+      return { ...value, fieldName, headers, uri: value.uri };
     });
   }
 }
@@ -80,7 +85,7 @@ export function multipartBody(form: PortableFormData, contentType: string | null
         "FormData file uploads are unavailable on Roku. This transport sends text fields only.",
       );
     const disposition = part.headers["content-disposition"];
-    const text = part.string.replace(/\r\n?|\n/g, "\r\n");
+    const text = scalarText(part.string).replace(/\r\n?|\n/g, "\r\n");
     return `Content-Disposition: ${disposition}\r\n\r\n${text}\r\n`;
   });
   const supplied = suppliedBoundary(contentType);
