@@ -64,6 +64,35 @@ function fixture() {
 }
 
 describe("committed accessibility semantics (host contracts; firmware speech pending)", () => {
+  it("publishes and clears semantics when a plain container becomes interactive", async () => {
+    const f = fixture();
+    const style = { width: 180, height: 90 };
+    const child = createElement(Text, { nativeID: "child" }, "Item");
+    const plain = () => createElement(View, { style }, child);
+    try {
+      await f.render(plain());
+      const initial = f.host.placement("child")!;
+      expect(initial.accessibilityHidden).toBe(false);
+      await f.render(createElement(View, { style, "aria-hidden": true }, child));
+      expect(f.host.placement("child")?.accessibilityHidden).toBe(true);
+      await f.render(
+        createElement(
+          View,
+          { style, nativeID: "control", focusable: true, "aria-label": "Play" },
+          child,
+        ),
+      );
+      const parent = f.host.placement("control")!;
+      expect(parent.accessibility?.label).toBe("Play");
+      expect(parent.focusable).toBe(true);
+      expect(f.host.placement("child")?.accessibilityHidden).toBe(false);
+      await f.render(plain());
+      expect(f.host.placement("control")).toBeUndefined();
+      expect(f.host.placement("child")?.handle).toBe(initial.handle);
+    } finally {
+      f.dispose();
+    }
+  });
   it("uses ARIA range and disabled values on Text before their React Native aliases", async () => {
     const f = fixture();
     try {

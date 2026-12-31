@@ -830,8 +830,8 @@ it throws in development and production, even on repeated calls.
 - `C04_RASTER_SIZE` catches text raster reduction for the 2048-pixel
   edge limit. A smaller device texture budget can trigger a separate
   `C03_TEXTURE_BOUNDS` warning instead.
-- `C03_VIEW_ID` checks duplicate IDs in the planned renderer. The
-  default direct renderer still adds a suffix and warns in development.
+- `C03_VIEW_ID` warns about duplicate IDs in development. Direct adds a suffix
+  to disambiguate repeated placement IDs.
   Give each mounted view a unique `nativeID`.
 - `C21_MMKV_ENCRYPTION` is still accepted. This release no longer
   bundles the MMKV adapter. Check the storage implementation you install

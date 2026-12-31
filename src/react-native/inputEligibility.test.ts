@@ -139,7 +139,7 @@ it("preserves an eligible deferred focus request when a later disabled ref asks 
     const requests = () =>
       scene.operations.filter((op) => op.field === "gainFocus").map((op) => op.node);
     // The direct engine can send the eligible request as soon as the label is on screen.
-    expect(requests()).toEqual(process.env.RNR_TEST_ENGINE === "direct" ? [node.id] : []);
+    expect(requests()).toEqual([node.id]);
     release();
     await settle(root);
     expect(requests()).toEqual([node.id]);

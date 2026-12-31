@@ -283,8 +283,13 @@ export function layoutText(
   ellipsizeMode = usableEllipsizeMode(ellipsizeMode);
   style = usableStyle(style);
   const cache = metrics.paragraphs;
+  const short =
+    text?.length <= shortLineLength && cache?.hasLayout(text)
+      ? undefined
+      : layoutShortLine(text, style, metrics, maxWidth, reuseSoon);
+  if (typeof short === "object") return short;
   if (!cache || typeof text !== "string" || text.length > cacheableParagraphLength)
-    return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+    return computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode, short);
   const spacing = Number(style.letterSpacing ?? 0);
   const lineHeight = typeof style.lineHeight === "number" ? style.lineHeight : undefined;
   // The font is the cache's scope. Everything else that can change the lines,
@@ -302,7 +307,7 @@ export function layoutText(
   if (cached) return cached;
   const generation = cache.generation;
   const reads = widthReads;
-  const layout = computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode);
+  const layout = computeLayout(text, style, metrics, maxWidth, numberOfLines, ellipsizeMode, short);
   cache.store(
     generation,
     // More than a whole-text read and a line read means the text had to be broken.
@@ -317,6 +322,51 @@ export function layoutText(
     metrics.lineHeight,
     layout,
   );
+  return layout;
+}
+
+/** Longest text worth measuring whole before looking for a stored layout. */
+const shortLineLength = 48;
+
+/**
+ * Most texts on a screen are one short line that fits. Its layout is the text
+ * itself and one width, which costs less than finding a stored layout.
+ * Anything else takes the general path, with the width if it was read.
+ */
+function layoutShortLine(
+  text: string,
+  style: LayoutStyle,
+  metrics: PreparedTextMetrics,
+  maxWidth: number,
+  reuseSoon?: boolean,
+): TextLayout | number | undefined {
+  if (
+    typeof text !== "string" ||
+    text.length > shortLineLength ||
+    !(maxWidth > 0) ||
+    (style.textTransform != null && style.textTransform !== "none") ||
+    Number(style.letterSpacing ?? 0) ||
+    text.includes("\n")
+  )
+    return undefined;
+  const height = typeof style.lineHeight === "number" ? style.lineHeight : metrics.lineHeight;
+  if (!(height > 0) || height === Infinity) return undefined;
+  // A simple title needs just one width. Hand it to the next commit
+  // without inserting a cheap line into the paragraph cache.
+  const cache = metrics.paragraphs;
+  const prior = cache?.presentedLine;
+  if (
+    prior &&
+    prior.width === maxWidth &&
+    prior.layout.text === text &&
+    prior.layout.height === height
+  )
+    return prior.layout;
+  const generation = reuseSoon && cache ? cache.generation : undefined;
+  const width = metrics.width(text);
+  if (!fitsMeasuredWidth(width, maxWidth)) return width;
+  const layout = { text, lines: [text], width: Math.min(maxWidth, Math.max(0, width)), height };
+  if (generation !== undefined) cache!.rememberLine(generation, maxWidth, layout);
   return layout;
 }
 
@@ -369,6 +419,7 @@ function computeLayout(
   maxWidth: number,
   numberOfLines: number,
   ellipsizeMode: EllipsizeMode,
+  wholeWidth?: number,
 ): TextLayout {
   const spacing = Number(style.letterSpacing ?? 0);
   if (spacing) {
@@ -386,6 +437,11 @@ function computeLayout(
     const measured = metrics;
     let firstText: string | undefined,
       firstWidth = 0;
+    if (wholeWidth !== undefined) {
+      firstText = text;
+      firstWidth = wholeWidth;
+      widthReads++;
+    }
     let others: Map<string, number> | undefined;
     metrics = {
       lineHeight: measured.lineHeight,

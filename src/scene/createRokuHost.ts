@@ -1,5 +1,4 @@
 declare const __RNR_PERF_TRACE__: boolean;
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 declare const __RNR_DISABLE_MASK_REPAINT__: boolean;
 import { KeyHandler } from "@roku-sdk/components";
 import { classicKeyHandlerFields } from "./classicKeyHandler";
@@ -109,8 +108,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
     raster = createElement(names.TextRaster),
     facts = createElement(names.DeviceFacts);
   let bitmapLabels = false;
-  RNR_DIRECT: bitmapLabels =
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
+  bitmapLabels = true;
   const scene = new SdkSceneGraph(container, control, names.Audio, router, bitmapLabels),
     keys = new RokuKeySession(),
     selectHold = new RouterSelectHold((serial) => {
@@ -152,22 +150,19 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       log();
     }
   };
-  let renderPulse: ReturnType<typeof createRenderPulse> | undefined;
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__
-  ) {
-    renderPulse = createRenderPulse(
-      (colour) => scene.batch(() => tmTransaction.setProperty(launchFrame, "color", colour)),
-      (error) => report(error, "startup"),
-      (phase, count) => {
-        RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
-          console.log("RNR_MASK_REPAINT " + phase + " " + count + " " + Date.now());
-      },
-    );
-    if (typeof __RNR_DISABLE_MASK_REPAINT__ === "undefined" || !__RNR_DISABLE_MASK_REPAINT__)
-      scene.requestMaskRepaint = renderPulse.afterMaskReveal;
+  const renderPulse = createRenderPulse(
+    (colour) => scene.batch(() => tmTransaction.setProperty(launchFrame, "color", colour)),
+    (error) => report(error, "startup"),
+    (phase, count) => {
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log("RNR_MASK_REPAINT " + phase + " " + count + " " + Date.now());
+    },
+  );
+  if (typeof __RNR_DISABLE_MASK_REPAINT__ === "undefined" || !__RNR_DISABLE_MASK_REPAINT__) {
+    scene.requestMaskRepaint = renderPulse.afterMaskReveal;
+    scene.afterBatch = renderPulse.joinBatch;
   }
+
   const publish = (snapshot: Partial<SystemSnapshot>) => {
     if (snapshot.appState && snapshot.appState !== "active") resetKeys();
     if (snapshot.appState && snapshot.appState !== "active") textEntry.dismiss();
@@ -200,6 +195,11 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   let lastCollection = -Infinity;
   const deviceFacts = new SdkDeviceFacts(facts, publish, (level) => {
     if (!level || level.toLowerCase() === "normal" || disposed) return;
+    try {
+      scene.releaseDecodedText();
+    } catch (error) {
+      report(error, "memory");
+    }
     system.publishMemoryWarning();
     if (disposed || collectionTimer !== undefined || Date.now() - lastCollection < 30_000) return;
     const expires = Date.now() + 5_000;
@@ -258,7 +258,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
       disposed = true;
       if (collectionTimer !== undefined) clearTimeout(collectionTimer);
       closeLaunch();
-      RNR_DIRECT: renderPulse?.close();
+      renderPulse.close();
       const failures: unknown[] = [];
       const attempt = (work: () => void) => {
         try {
@@ -296,18 +296,14 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
   onMount(() => {
     startupMark("on-mount");
     const servicesReady = createSdkDeviceServices({ namespace: options.storageNamespace });
-    let factsReady: Promise<unknown> | undefined;
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      // The renderer needs both inputs to mount. Start the native resolution
-      // probe while the registry service is still being acquired.
-      factsReady = deviceFacts.probe({ video: [], audio: [], uiResolution: true });
-      // A failed or retired probe can arrive while services are still pending.
-      // The mount below reports the failure if the host is still active.
-      void factsReady.catch(() => undefined);
-    }
+
+    // The renderer needs both inputs to mount. Start the native resolution
+    // probe while the registry service is still being acquired.
+    const factsReady = deviceFacts.probe({ video: [], audio: [], uiResolution: true });
+    // A failed or retired probe can arrive while services are still pending.
+    // The mount below reports the failure if the host is still active.
+    void factsReady.catch(() => undefined);
+
     void servicesReady
       .then(async (services) => {
         startupMark("services");
@@ -328,8 +324,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
         let displayScale: number | undefined;
         let ui: ReturnType<typeof resolveUiResolution>;
         try {
-          const facts = await (factsReady ??
-            deviceFacts.probe({ video: [], audio: [], uiResolution: true }));
+          const facts = await factsReady;
           startupMark("facts");
           if (disposed) return;
           const { timeZone, clientId, uiResolution, designResolution } =
@@ -387,13 +382,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
           options.fonts.assets,
           rasterNamespace,
         );
-        textRaster = new TextRasterCache(
-          rasterTransport,
-          undefined,
-          textureBounds,
-          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__,
-        );
+        textRaster = new TextRasterCache(rasterTransport, undefined, textureBounds, true);
         const fontImages = createFontImages(text, (specs, name) =>
           rasterTransport.draw(specs, name),
         );
@@ -441,21 +430,7 @@ export function createRokuHost(options: RokuHostOptions): JSX.Element {
                 getSignalBeacon().signal("AppLaunchComplete");
                 if (atCommit || disposed) return;
                 // Released later: make sure a render pass follows the signal.
-                RNR_DIRECT: if (renderPulse) {
-                  renderPulse.now();
-                  return;
-                }
-                scene.batch(() => tmTransaction.setProperty(launchFrame, "color", "0x00000001"));
-                setTimeout(() => {
-                  if (disposed) return;
-                  try {
-                    scene.batch(() =>
-                      tmTransaction.setProperty(launchFrame, "color", "0x00000000"),
-                    );
-                  } catch (error) {
-                    report(error, "startup");
-                  }
-                }, 100);
+                renderPulse.now();
               } catch (error) {
                 report(error, "startup");
               }

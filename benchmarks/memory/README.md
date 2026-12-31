@@ -22,7 +22,7 @@ and installs the chosen renderer's packed snapshot without editing
 the app checkout. Use the second command to run this gate against a
 revision that predates the script.
 
-The gate runs planned and direct at 720p and 1080p, using the same ten
+The gate runs Direct at 720p and 1080p, using the same ten
 guarded navigation cycles. It compares settled Home object bytes after
 two explicit collections at cycles 5 and 10. TVInputDemo measures
 the return to About after each of cycles 1, 5 and 10, using the
@@ -30,8 +30,11 @@ registered open-and-dismiss journey. An independent direct process
 weakly registers Elements as the packed renderer retires them. That
 process keeps census allocations out of the heap measurement.
 
-Every settled checkpoint must have zero live retired Elements and at
-most 2 MiB more object heap in direct. The report in `gate.json`
+Every settled checkpoint must have zero live retired Elements. Heap growth is
+limited to 2 MiB above the first settled measurement of each workload and
+resolution. For a cross-build comparison, pass `--baseline PATH/TO/gate.json`
+from a passing run. The gate then applies the same limit against the prior
+Direct measurement at each matching resolution and cycle. The report in `gate.json`
 records the runtime, packed archive hashes, measurements and each
 threshold result. A completed red run writes the report and exits with
 status 1. A build or replay error leaves its log in the output

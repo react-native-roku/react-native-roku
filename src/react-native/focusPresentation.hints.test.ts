@@ -119,8 +119,8 @@ describe("development hints for moves drawn after React renders", () => {
     const shelf = await mount({ style: widthChange });
     await shelf.moveRight(1);
     expect(hints(warn)).toEqual([
-      'react-native-roku: focus leaving "card-0" is drawn after React renders because its focused style also changes height; only backgroundColor, opacity and scale are drawn early. See docs/tv-focus-performance.md',
-      'react-native-roku: focus on "card-1" is drawn after React renders because its focused style also changes height; only backgroundColor, opacity and scale are drawn early. See docs/tv-focus-performance.md',
+      'react-native-roku: focus leaving "card-0" is drawn after React renders because its focused style also changes height; early paint supports backgroundColor, uniform borderColor, opacity and scale. See docs/tv-focus-performance.md',
+      'react-native-roku: focus on "card-1" is drawn after React renders because its focused style also changes height; early paint supports backgroundColor, uniform borderColor, opacity and scale. See docs/tv-focus-performance.md',
     ]);
     shelf.dispose();
   });

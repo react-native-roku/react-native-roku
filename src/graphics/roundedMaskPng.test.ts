@@ -37,6 +37,21 @@ function decodeIndexed(bytes: Uint8Array) {
   return Buffer.from(pixels);
 }
 
+it("keeps the palette private across encodes with long blank spans and dense edges", () => {
+  const width = 512,
+    height = 263;
+  const raw = new Uint8Array((width + 1) * height);
+  // More than one stored block, a long zero run, then an unaligned tail.
+  for (let y = 0; y < 133; y++) raw.fill(255, y * (width + 1) + 1, (y + 1) * (width + 1));
+  raw[raw.length - 1] = 128;
+  const first = whiteAlphaMaskPng(width, height, raw);
+  first.fill(0);
+  const pixels = decodeIndexed(whiteAlphaMaskPng(width, height, raw));
+  expect(pixels[3]).toBe(0);
+  expect(pixels[width * 133 * 4 + 3]).toBe(255);
+  expect(pixels.at(-1)).toBe(127);
+});
+
 it.each([
   [320, 180, { borderRadius: 8 }],
   [
@@ -56,6 +71,31 @@ it.each([
         whiteAlphaMaskPng(mask.width, mask.height, mask.roundedMaskScanlines!()),
       ).equals(Buffer.from(mask.pixels())),
     ).toBe(true);
+  },
+);
+
+it.each([
+  { width: 37, height: 31, radius: 9.5 },
+  { width: 43.25, height: 33.75, radius: 12.25 },
+  { width: 97, height: 37, radius: 18.5 },
+  { width: 147.25, height: 69.5, radius: 21.75, display: { scale: 2 / 3, width: 63, height: 39 } },
+])(
+  "mirrors uniform corners exactly like four independent clips at $width × $height",
+  ({ width, height, radius, display }) => {
+    const mask = roundedMask({ borderRadius: radius }, width, height, display);
+    const expected = new Uint8Array(mask.width * mask.height * 4).fill(255);
+    for (const corner of ["TopLeft", "TopRight", "BottomRight", "BottomLeft"]) {
+      const single = roundedMask(
+        { ["border" + corner + "Radius"]: radius },
+        width,
+        height,
+        display,
+      ).pixels();
+      for (let i = 3; i < expected.length; i += 4) expected[i] = Math.min(expected[i], single[i]);
+    }
+    expect(Buffer.from(mask.pixels()).equals(expected)).toBe(true);
+    const png = whiteAlphaMaskPng(mask.width, mask.height, mask.roundedMaskScanlines!());
+    expect(decodeIndexed(png).equals(expected)).toBe(true);
   },
 );
 

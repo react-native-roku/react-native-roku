@@ -307,7 +307,7 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     }, []);
     return createElement(Pressable, { ref, nativeID: "same" }, createElement(Text, {}, "Old"));
   }
-  const direct = process.env.RNR_TEST_ENGINE === "direct";
+
   const requests = () =>
     scene.operations
       .filter((op) => op.operation === "set" && op.field === "gainFocus")
@@ -320,7 +320,7 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     AccessibilityInfo.setAccessibilityFocus(findNodeHandle(old)!);
     AccessibilityInfo.sendAccessibilityEvent(old, "focus");
     const oldNode = [...scene.nodes.values()].find((node) => node.fields.id === "same");
-    const expectedRequests = direct ? [oldNode!.id, oldNode!.id, oldNode!.id] : [];
+    const expectedRequests = [oldNode!.id, oldNode!.id, oldNode!.id];
     expect(requests()).toEqual(expectedRequests);
 
     root.render(
@@ -334,10 +334,10 @@ it("pending focus/measurement from a removed ref is fenced through delayed nativ
     await root.whenCommitted();
     await Promise.resolve();
     expect(deferredMeasurements).toBe(0);
-    expect(measurements).toBe(direct ? 1 : 0);
+    expect(measurements).toBe(1);
     old.focus();
     old.measure(() => measurements++);
-    expect(measurements).toBe(direct ? 1 : 0);
+    expect(measurements).toBe(1);
     expect(requests()).toEqual(expectedRequests);
     expect(input.focusedID).toBe(null);
   } finally {
@@ -368,7 +368,7 @@ it("contains failed measurement callbacks before and after native placement", as
         createElement(Text, {}, "measured"),
       ),
     );
-    expect(scene.root.children).toHaveLength(process.env.RNR_TEST_ENGINE === "direct" ? 1 : 0);
+    expect(scene.root.children).toHaveLength(1);
     const handle = ref.current!;
     handle.measureInWindow((_x, _y, width, height) => {
       dimensions.push([width, height]);

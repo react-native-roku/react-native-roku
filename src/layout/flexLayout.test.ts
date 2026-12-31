@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { calculateFlexLayout, type LayoutInput, type LayoutStyle } from "./flexLayout";
+import { calculateFlexLayout, type LayoutInput, type LayoutStyle } from "./flexLayout.fixture";
 
 const warnings = developmentWarnings();
 const node = (style: LayoutStyle, children: LayoutInput[] = [], text?: string): LayoutInput => ({

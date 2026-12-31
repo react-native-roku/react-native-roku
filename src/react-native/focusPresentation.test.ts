@@ -13,6 +13,7 @@ const highlight = "0x87CEFAFF";
 
 type Style = Record<string, unknown>;
 interface ShelfOptions {
+  staticCards?: boolean;
   intrinsic?: boolean;
   keepTitle?: boolean;
   optIn?: boolean;
@@ -39,6 +40,7 @@ interface ShelfOptions {
 }
 
 async function mountShelf({
+  staticCards = false,
   intrinsic = false,
   keepTitle = false,
   optIn = true,
@@ -120,18 +122,20 @@ async function mountShelf({
         h(Pressable, {
           key: index,
           nativeID: `card-${index}`,
-          style: (state: { focused: boolean; hovered: boolean }) => {
-            // Reading `hovered` keeps a style function out of automatic colors.
-            if (readHovered) void state.hovered;
-            return {
-              position: "absolute",
-              width: 120,
-              height: 70,
-              left: 140 * index,
-              top: 150,
-              backgroundColor: state.focused ? highlight : normal,
-            };
-          },
+          style: staticCards
+            ? { position: "absolute", width: 120, height: 70, left: 140 * index, top: 150 }
+            : (state: { focused: boolean; hovered: boolean }) => {
+                // Reading `hovered` keeps a style function out of automatic colors.
+                if (readHovered) void state.hovered;
+                return {
+                  position: "absolute",
+                  width: 120,
+                  height: 70,
+                  left: 140 * index,
+                  top: 150,
+                  backgroundColor: state.focused ? highlight : normal,
+                };
+              },
           [deprecatedName ? "unstable_tvFocusPresentation" : "tvFocusPresentation"]: optIn
             ? (presentation?.(index, titleFor(index)) ?? {
                 restingColor: normal,
@@ -948,4 +952,20 @@ describe("the deprecated unstable_tvFocusPresentation name", () => {
     expect(results[1]).toEqual(results[0]);
     expect((results[0] as string[][])[0]).toContain("height");
   });
+});
+
+it("presents a declared title on static cards without requiring a focus color", async () => {
+  const shelf = await mountShelf({
+    staticCards: true,
+    presentation: (_index, text) => ({ label: { nativeID: "title", text } }),
+  });
+  try {
+    shelf.press("right");
+    expect(shelf.node("title").fields.text).toBe("Card 2");
+    shelf.observe(1);
+    await shelf.committed();
+    expect(shelf.node("title").fields.text).toBe("Card 2");
+  } finally {
+    shelf.dispose();
+  }
 });

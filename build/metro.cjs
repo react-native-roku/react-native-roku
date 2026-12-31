@@ -1,4 +1,4 @@
-const { nativeRootEngineModule } = require("./nativeRootEngine.mjs");
+const { fontMetricsModule } = require("./fontMetricsPlugin.mjs");
 const { dirname, resolve } = require("node:path");
 const { resolveAdapter } = require("./index.mjs");
 const { resolvePrivateImport } = require("./privateImports.mjs");
@@ -37,7 +37,6 @@ exports.withRoku = function withRoku(
   {
     root = config.projectRoot ?? process.cwd(),
     routerNavigation,
-    defines,
     outputDirectory,
     library = libraryNativeModules(root),
   } = {},
@@ -77,13 +76,8 @@ exports.withRoku = function withRoku(
       },
       resolveRequest(context, name, platform) {
         if (platform === "roku") {
-          const engine = nativeRootEngineModule(
-            name,
-            context.originModulePath,
-            defines,
-            outputDirectory,
-          );
-          if (engine) return { type: "sourceFile", filePath: engine };
+          const metrics = fontMetricsModule(name, context.originModulePath, outputDirectory);
+          if (metrics) return { type: "sourceFile", filePath: metrics };
           const { entry, fallback } = libraryRequest(
             library,
             ownModules,

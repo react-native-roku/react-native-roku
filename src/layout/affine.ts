@@ -12,10 +12,12 @@ export function multiplyAffine(a: Affine, b: Affine): Affine {
     a[1] * b[4] + a[3] * b[5] + a[5],
   ];
 }
+const zeroOffset = [0, 0] as const;
+const unitScale = [1, 1] as const;
 export function sceneAffine(fields: SceneFields): Affine {
-  const translation = (fields.translation as readonly number[] | undefined) ?? [0, 0],
-    scale = (fields.scale as readonly number[] | undefined) ?? [1, 1],
-    center = (fields.scaleRotateCenter as readonly number[] | undefined) ?? [0, 0],
+  const translation = (fields.translation as readonly number[] | undefined) ?? zeroOffset,
+    scale = (fields.scale as readonly number[] | undefined) ?? unitScale,
+    center = (fields.scaleRotateCenter as readonly number[] | undefined) ?? zeroOffset,
     angle = -Number(fields.rotation ?? 0),
     cosine = Math.cos(angle),
     sine = Math.sin(angle);
@@ -56,23 +58,26 @@ export function affineBounds(matrix: Affine, width: number, height: number): Lay
       y = matrix[5];
     return { x, y, width: x + width - x, height: y + height - y };
   }
-  const points = [
-    [0, 0],
-    [width, 0],
-    [width, height],
-    [0, height],
-  ].map(([x, y]) => [
-    matrix[0] * x + matrix[2] * y + matrix[4],
-    matrix[1] * x + matrix[3] * y + matrix[5],
-  ]);
-  const left = Math.min(...points.map((point) => point[0])),
-    top = Math.min(...points.map((point) => point[1]));
-  return {
-    x: left,
-    y: top,
-    width: Math.max(...points.map((point) => point[0])) - left,
-    height: Math.max(...points.map((point) => point[1])) - top,
-  };
+  // Keep the same arithmetic at each corner, including fractional
+  // translations, without allocating point arrays for every focus target.
+  const [a, b, c, d, tx, ty] = matrix;
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (let row = 0; row < 2; row++) {
+    const y = row ? height : 0;
+    for (let column = 0; column < 2; column++) {
+      const x = column ? width : 0;
+      const px = a * x + c * y + tx;
+      const py = b * x + d * y + ty;
+      left = Math.min(left, px);
+      top = Math.min(top, py);
+      right = Math.max(right, px);
+      bottom = Math.max(bottom, py);
+    }
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 export function inverseAffine(matrix: Affine): Affine | null {
   const [a, b, c, d, x, y] = matrix,

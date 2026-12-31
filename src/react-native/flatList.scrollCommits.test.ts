@@ -136,16 +136,39 @@ describe("FlatList scroll commits", () => {
         await settle(root);
         expect(input.navigationFocusID).toBe(id);
         expect(offsets.at(-1)).toEqual({ event: offset, native: [-offset || 0, 0] });
-        if (process.env.RNR_TEST_ENGINE === "direct")
-          expect(
-            log.mock.calls.filter(([line]) => String(line).startsWith("RNR_T react-commit-start ")),
-          ).toHaveLength(1);
+        expect(
+          log.mock.calls.filter(([line]) => String(line).startsWith("RNR_T react-commit-start ")),
+        ).toHaveLength(1);
       }
       expect(focused).toEqual(["third", "second", "first"]);
       expect(offsets).toHaveLength(3);
     } finally {
       root.unmount();
       input.dispose();
+    }
+  });
+
+  it("commits a jump to a new visible window without a second render to remember it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("__RNR_PERF_TRACE__", true);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const f = catalog();
+    try {
+      await settle(f.root);
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle(f.root);
+      log.mockClear();
+      f.list.current!.scrollToOffset({ offset: 24 * rowHeight, animated: false });
+      await settle(f.root);
+      expect(f.mounted()).toEqual(expect.arrayContaining([24, 25, 26]));
+      expect(
+        log.mock.calls.filter(([line]) => String(line).startsWith("RNR_T react-commit-start ")),
+      ).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      await settle(f.root);
+      expect(f.mounted()).toEqual(expect.arrayContaining([23, 24, 25, 26, 27]));
+    } finally {
+      f.root.unmount();
     }
   });
 

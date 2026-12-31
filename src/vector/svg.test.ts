@@ -1,6 +1,5 @@
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { flexLayoutStatistics } from "../layout/flexLayout";
 import { View } from "../react-native/primitives";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { createNativeRoot } from "../react-native/createNativeRoot";
@@ -57,8 +56,6 @@ function runs(styled: boolean, width: number, height: number, boxes: number[][])
 }
 import { svgShapeKey } from "./svgKey.mjs";
 
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
 const text = {
   prepare() {},
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
@@ -112,7 +109,6 @@ describe("platform drawing", () => {
     const draw = (rows: number, boxSize: number, styled: boolean, hidden: boolean) => {
       const scene = new RecordingSceneGraph();
       const root = createNativeRoot(scene, { text, viewport: { width: 300, height: 200 } });
-      const before = flexLayoutStatistics.nodes;
       const step = 120 / boxSize;
       root.render(
         createElement(
@@ -129,21 +125,20 @@ describe("platform drawing", () => {
           ]),
         ),
       );
-      const nodes = flexLayoutStatistics.nodes - before;
       const fields = [...scene.nodes.values()]
         .filter((node) => node.type === "rectangle")
         .map((node) => ({ ...node.fields }));
       root.unmount();
       expect(scene.nodes.size).toBe(1);
-      return { nodes, fields };
+      return { fields };
     };
-    const small = draw(1, 37, false, false);
-    for (const hidden of planned ? [false, true] : [false]) {
+
+    for (const hidden of [false]) {
       const large = draw(31, 37, false, hidden);
       const yoga = draw(31, 37, true, hidden);
       expect(large.fields).toHaveLength(32);
       expect(large.fields).toEqual(yoga.fields);
-      if (planned) expect(large.nodes).toBe(small.nodes);
+
       if (!hidden) {
         const [background, ...runs] = large.fields;
         expect(background).toMatchObject({ color: "0xFFFFFFFF", width: 120, height: 120 });

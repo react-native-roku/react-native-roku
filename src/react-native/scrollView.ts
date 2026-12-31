@@ -28,7 +28,6 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import type { ScrollLayerOffset } from "./root/scrollPresentation";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { NativeFocusEvent } from "./focusEvents";
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 declare const __DEV__: boolean;
 
 export interface ScrollEvent {
@@ -361,7 +360,7 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
             const layers = scrollLayers.current(nextX, nextY);
             if (layers) host.presentScroll(layers);
           }
-          RNR_DIRECT: if (fromFocus && outer.current)
+          if (fromFocus && outer.current)
             scrollOffsets
               .get(outer.current)
               ?.onFocusScroll?.(latest.current.horizontal ? nextX : nextY);
@@ -632,13 +631,10 @@ const ScrollViewComponent = forwardRef<ScrollViewHandle, ScrollViewProps>(
       if (!previous || previous.width !== value.width || previous.height !== value.height)
         sizeChanged();
     };
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      const measureCovered = props.onLayout && coveredCollectionLayouts.get(props.onLayout);
-      if (measureCovered) coveredCollectionLayouts.set(onLayout, measureCovered);
-    }
+
+    const measureCovered = props.onLayout && coveredCollectionLayouts.get(props.onLayout);
+    if (measureCovered) coveredCollectionLayouts.set(onLayout, measureCovered);
+
     return createElement(
       View,
       {

@@ -78,10 +78,13 @@ export function registerAutomaticPresentation(view: object): AutomaticPresentati
  */
 export function automaticFocusPresentation(
   view: object | undefined,
+  staticTitle?: FocusPresentation,
 ): FocusPresentation | undefined {
   const source = view && sources.get(view);
   const style = source?.style;
-  if (!source || !style) return undefined;
+  // A static card has no style callback to predict. Only use a declared
+  // label here. An unsafe dynamic style still declines the entire preview.
+  if (!source || !style) return source && staticTitle?.label ? staticTitle : undefined;
   const answer = source.answer;
   if (answer) {
     if (answer.style === style) return answer.value ?? undefined;
@@ -162,7 +165,7 @@ const isColor = (value: unknown): value is string | number =>
 
 /**
  * Qualifies only when the focused and resting styles are equal except for
- * `backgroundColor`, `opacity` and a `transform` made of scale steps, at least
+ * `backgroundColor`, uniform `borderColor`, `opacity` and scale steps. At least
  * one of those differs, the function never reads `hovered`, and no call throws.
  * A property that differs must have a value in both styles, so an early write
  * leaves the same fields the commit leaves. Reading `hovered` rules the card
@@ -189,7 +192,13 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
       ...Object.getOwnPropertyNames(restingStyle),
     ]);
     for (const key of keys) {
-      if (key === "backgroundColor" || key === "opacity" || key === "transform") continue;
+      if (
+        key === "backgroundColor" ||
+        key === "borderColor" ||
+        key === "opacity" ||
+        key === "transform"
+      )
+        continue;
       if (
         !Object.hasOwn(focusedStyle, key) ||
         !Object.hasOwn(restingStyle, key) ||
@@ -205,6 +214,24 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
         return unqualified("backgroundColor", "color");
       if (rokuColor(focusedColor) !== rokuColor(restingColor))
         presentation = { focusedColor, restingColor };
+    }
+    const border = focusedStyle.borderColor,
+      normal = restingStyle.borderColor;
+    if (!samePaintValue(border, normal)) {
+      // Only uniform, existing edges can be recolored without changing geometry.
+      if (!isColor(border) || !isColor(normal)) return unqualified("borderColor", "color");
+      if (
+        typeof focusedStyle.borderWidth !== "number" ||
+        !Number.isFinite(focusedStyle.borderWidth) ||
+        focusedStyle.borderWidth <= 0 ||
+        [...keys].some(
+          (key) => key.startsWith("border") && key !== "borderColor" && key !== "borderWidth",
+        )
+      )
+        return unqualified("borderColor");
+      const focused = rokuColor(border),
+        resting = rokuColor(normal);
+      if (focused !== resting) presentation = { ...presentation, border: { focused, resting } };
     }
     const focusedOpacity = focusedStyle.opacity,
       restingOpacity = restingStyle.opacity;
@@ -226,7 +253,10 @@ function derive(style: StyleFunction, rendered: LayoutStyle, state: PressableSta
     }
     if (focusedPaint && restingPaint)
       presentation = { ...presentation, focused: focusedPaint, resting: restingPaint };
-    const value = presentation.focusedColor !== undefined || focusedPaint ? presentation : null;
+    const value =
+      presentation.focusedColor !== undefined || presentation.border || focusedPaint
+        ? presentation
+        : null;
     return { style, value, focused: focusedStyle, resting: restingStyle };
   } catch (error) {
     return readsHovered

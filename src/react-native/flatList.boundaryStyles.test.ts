@@ -126,6 +126,12 @@ for (const [horizontal, columns] of [
       expect(measure(handles.get(0))).toBe(0);
       expect(header.current).toBeNull();
       expect(footer.current).toBeNull();
+      // With no header or footer the only leaf Groups are the Pressables.
+      // The virtual extents still affect scrolling without native spacers.
+      const leaves = [...scene.nodes.values()].filter(
+        (node) => node.type === "group" && !node.children.length,
+      );
+      expect(leaves).toHaveLength(handles.size);
       await render(44, 36, true, 3, 1);
       expect(offset).toBe(104);
       expect(measure(handles.get(3 * columns))).toBe(0);

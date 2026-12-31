@@ -12,6 +12,7 @@ import {
 } from "../react-native/root/scrollPlans";
 import { bindNativeEnvironment } from "../react-native/environment";
 import { findNodeHandle } from "../react-native/nativeViewHandle";
+import { collectionSpace, type CollectionSpace } from "../react-native/nativeLayout";
 import { NativeHostContext, type NativeHostContextValue } from "../react-native/nativeHostContext";
 import { dispatchNativeFocus } from "../react-native/focusEvents";
 import { labFocusReporter } from "../react-native/root/labFocus";
@@ -25,6 +26,7 @@ import { DirectFocusPresentation, directTitle } from "./focusPresentation";
 import { preparedSpatialFocus } from "./spatialFocus";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { DirectPlacements } from "./placements";
+declare const __DEV__: boolean;
 import { hintTitleNotPresented } from "../react-native/root/focusHints";
 import { setStyle } from "./fields";
 import { nodeForHandle, emptyStyle, FIELDS, STYLE, type Element } from "./node";
@@ -33,6 +35,24 @@ import { fieldWriters } from "../renderer/fieldWriter";
 import type { SceneValue } from "../scene/sceneGraph.types";
 
 declare const __RNR_NATIVE_TEXT__: boolean;
+
+function fillingList(owner: Element) {
+  for (let cell = owner.parent; cell; cell = cell.parent) {
+    if (!cell.props.layout?.layoutOnlyCell) continue;
+    // A generated spacer on either edge reports the committed window.
+    const row = cell.parent;
+    if (!row) return false;
+    for (const child of row.children) {
+      if (child.kind !== "element") continue;
+      const space = child.props.layout?.style?.[collectionSpace as never] as
+        CollectionSpace | undefined;
+      if (!space) continue;
+      if (space.before === "filling" || space.after === "filling") return true;
+      break;
+    }
+  }
+  return false;
+}
 
 export const createDirectRoot: CreateNativeRoot = (port, options) => {
   const paintPort =
@@ -45,6 +65,24 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   const root = createDirectReconciler(scene);
   const whenIssued = root.whenCommitted.bind(root, true);
   const committed = new DirectPlacements();
+  scene.maskReply = (mask, notify, value) => {
+    // A list can be rendering more cells while its focused content is
+    // still hidden by a mask. Publish that reply before finishing the batch.
+    const input = options.input;
+    const id = input?.focusedID;
+    if (id && !input.inputPending && !scene.underCover(mask)) {
+      const owner = committed.owners.get(id);
+      for (let at = mask.parent; at; at = at.parent) {
+        if (at !== owner) continue;
+        if (fillingList(at)) {
+          root.runDeferred(() => notify(value));
+          return;
+        }
+        break;
+      }
+    }
+    notify(value);
+  };
   const lifetime = { retired: false, publication: 0 };
   const overrides = {
     get empty() {
@@ -84,7 +122,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
                     change.value !== node.applied.text,
                 )
               ) {
-                hintTitleNotPresented(id, target);
+                if (typeof __DEV__ !== "undefined" && __DEV__) hintTitleNotPresented(id, target);
                 return;
               }
             }
@@ -113,13 +151,14 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
   const pendingFocus = {
     placements: { get: (id: string) => committed.pending(id) },
     removedIds: committed.removedIDs,
-    local: false,
   };
   scene.beforeRemoval = () => focus.handover(pendingFocus);
   scene.beforeFields = committed.reserve.bind(committed);
   const reconcileInput = options.input?.reconcileTargets.bind(options.input);
   scene.published = (nodes, removed) => {
     let reconcile: typeof reconcileInput;
+    // The placement set loses a removed ID when its replacement takes it.
+    if (removed.length) focus.nodesRemoved(removed);
     const callbacks = committed.publish(nodes, removed);
     if (scene.revealedLayouts) {
       for (const node of scene.revealedLayouts) callbacks.push(node);
@@ -130,7 +169,10 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
       lifetime.publication++;
       if (committed.eligibilityChanged) reconcile = reconcileInput;
       if (committed.navigationChanged) focus.placementsChanged();
-      focus.retryDeferred(!scene.syncEntryDepth && committed.navigationChanged);
+      focus.retryDeferred(
+        !scene.syncEntryDepth && committed.navigationChanged,
+        scene.needsFocusRepair(committed.renamed ? undefined : focus.tableReferences),
+      );
     } else focus.renderSettled(false);
     const speech = committed.speech;
     if (callbacks.length || speech?.pending.size) {
@@ -327,7 +369,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
     focusScrollExtent(id, layer) {
       const node = committed.get(id)?.node,
         owner = committed.get(layer)?.node;
-      return node && owner ? contentExtent(committed.walk, node, owner) : undefined;
+      return node && owner ? contentExtent(node, owner) : undefined;
     },
     announceFocus(id) {
       if (committed.speech) committed.focusSpeech(id);
@@ -393,6 +435,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
         input.bindRenderer(root.runSync, {
           run: root.runDeferred,
           settle: root.settleDeferred,
+          inputSettled: focus.inputSettled,
           placementId: host.placementId,
           placementTag: committed.tag.bind(committed),
           registeredTargets: (targets) => {
@@ -406,7 +449,7 @@ export const createDirectRoot: CreateNativeRoot = (port, options) => {
           if (kind === "key") {
             scene.foregroundDefaultPending = false;
             focus.cancelPrefetch();
-          } else if (kind === "settled") focus.inputSettled();
+          } else if (kind === "settled") focus.inputSettled?.();
           else {
             focus.focusObserved();
             lab?.();

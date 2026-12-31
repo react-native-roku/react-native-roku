@@ -10,10 +10,13 @@ export function createRenderPulse(
   trace?: (phase: "start" | "restore", count: number) => void,
 ) {
   let pending: ReturnType<typeof setTimeout> | undefined;
+  let pendingSince = 0;
   let restore: ReturnType<typeof setTimeout> | undefined;
   let wave: RevealWave = [];
   const followUps = new Set<ReturnType<typeof setTimeout>>();
   const due: RevealWave[] = [];
+  let recent:
+    { start: number; timer: ReturnType<typeof setTimeout>; masks: RevealWave } | undefined;
   let closed = false;
   let maskRepaintPulses = 0;
 
@@ -46,13 +49,36 @@ export function createRenderPulse(
   };
   const startWave = (candidates: RevealWave) => {
     begin(true);
+    // Each reveal still repaints immediately. A follow-up repaints the whole
+    // screen, so adjacent waves can share it. Bound the delay from the first
+    // reveal so continuous scrolling cannot postpone the repaint forever.
+    const now = Date.now();
+    let start = now;
+    if (
+      recent &&
+      now >= recent.start &&
+      now - recent.start <= 2 * (restoreDelayMs + revealWindowMs)
+    ) {
+      clearTimeout(recent.timer);
+      followUps.delete(recent.timer);
+      start = recent.start;
+      candidates = recent.masks.concat(candidates);
+    }
     const timer = setTimeout(() => {
+      if (recent?.timer === timer) recent = undefined;
       followUps.delete(timer);
       due.push(candidates);
       schedule();
     }, followUpDelayMs);
+    recent = { start, timer, masks: candidates };
     followUps.add(timer);
   };
+  function flushWave() {
+    pending = undefined;
+    const candidates = takeWave();
+    if (candidates) startWave(candidates);
+    else schedule();
+  }
   function schedule() {
     if (closed || pending !== undefined || restore !== undefined) return;
     while (due.length) {
@@ -62,12 +88,8 @@ export function createRenderPulse(
       }
     }
     if (!wave.length) return;
-    pending = setTimeout(() => {
-      pending = undefined;
-      const candidates = takeWave();
-      if (candidates) startWave(candidates);
-      else schedule();
-    }, revealWindowMs);
+    pendingSince = Date.now();
+    pending = setTimeout(flushWave, revealWindowMs);
   }
 
   return {
@@ -79,8 +101,16 @@ export function createRenderPulse(
       if (candidates) startWave(candidates);
       else begin(false);
     },
+    // Allow a later batch to carry the pulse at least 16 ms after the
+    // latest reveal. Keep the original deadline if no batch qualifies.
+    joinBatch() {
+      if (closed || pending === undefined || Date.now() - pendingSince < 16) return;
+      clearTimeout(pending);
+      flushWave();
+    },
     afterMaskReveal(isVisible: () => boolean) {
       if (closed) return;
+      if (pending !== undefined) pendingSince = Date.now();
       wave.push(isVisible);
       schedule();
     },
@@ -93,6 +123,7 @@ export function createRenderPulse(
       clearTimeout(restore);
       for (const timer of followUps) clearTimeout(timer);
       followUps.clear();
+      recent = undefined;
       due.length = 0;
       wave = [];
     },

@@ -3,8 +3,6 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { traceFocus } from "../scene/performanceTrace";
 
 declare const __RNR_PERF_TRACE__: boolean;
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
 export type NativeRemoteKey =
   | "up"
   | "down"
@@ -60,6 +58,8 @@ function notifyRemoteObserver<Args extends unknown[]>(
  * @internal
  */
 export interface DeferredRenderer {
+  /** A prepared native move and its React effects have both finished. */
+  inputSettled?(phase: "routed"): void;
   run(work: () => void, after: () => void): void;
   settle(): void;
   placementId?(tag: number): string | undefined;
@@ -333,10 +333,11 @@ export class NativeInput {
    * The registered targets that can take focus now, for noticing that a commit
    * enabled or disabled one. @internal
    */
-  enabledTargetsKey(): string {
+  enabledTargetsKey(enabledTags?: Set<number>): string {
     let key = "";
     for (const [registration, target] of this.targets) {
       if (!target.enabled()) continue;
+      if (target.tag != null) enabledTags?.add(target.tag);
       const id = target.tag != null ? this.deferredRenderer?.placementId?.(target.tag) : undefined;
       if (id !== undefined || typeof registration === "string")
         key += (id ?? String(registration)) + "\n";
@@ -494,7 +495,7 @@ export class NativeInput {
       throw new RokuHostError("C07_INPUT_ROOT", "An input port already belongs to a mounted root");
     this.renderer = batch;
     this.deferredRenderer = deferred;
-    RNR_DIRECT: deferred?.registeredTargets?.(this.targets);
+    deferred?.registeredTargets?.(this.targets);
     return () => {
       if (this.renderer === batch) {
         this.renderer = undefined;
@@ -714,13 +715,7 @@ export class NativeInput {
   }
   private dispatchDirection(event: NativeRemoteEvent): boolean {
     const key = event.key as NativeDirection;
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-      event.phase === "up" &&
-      !this.observers.size &&
-      !this.queuedDirections.length
-    ) {
+    if (event.phase === "up" && !this.observers.size && !this.queuedDirections.length) {
       // A release with no observer or queued repeat changes no focus state.
       // There is no handler to batch and no router decision to publish.
       this.longPresses.delete(key);
@@ -750,6 +745,14 @@ export class NativeInput {
       }
     });
     this.notifySettled();
+    const route = this.routeOfEvent(event);
+    if (
+      route?.moved &&
+      route.generation === this.routeGeneration &&
+      route.focus?.sequence === this.physicalSequence &&
+      route.focus.id === this.focused
+    )
+      this.deferredRenderer?.inputSettled?.("routed");
     return handled;
   }
   /** A press and its release travel from SceneGraph to JavaScript separately.

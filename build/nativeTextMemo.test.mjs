@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { transformSync } from "@babel/core";
@@ -22,7 +22,12 @@ function compile(source, evaluate = true, modules = {}) {
     ],
   });
   if (!evaluate) return { sites };
-  const { code: script } = lower(code, { loader: "jsx", format: "cjs", jsxFactory: "element" });
+  const { code: script } = lower(code, {
+    loader: "jsx",
+    format: "cjs",
+    jsxFactory: "element",
+    jsxFragment: "fragment",
+  });
   const module = { exports: {} };
   const element = (type, props, ...children) => ({ type, props, children });
   const require = (module) => {
@@ -36,9 +41,117 @@ function compile(source, evaluate = true, modules = {}) {
     assert.equal(module, "react-native");
     return { Text: "label", Image: "image", View: "group", Pressable: "button" };
   };
-  new Function("module", "require", "element", script)(module, require, element);
+  new Function("module", "require", "element", "fragment", script)(
+    module,
+    require,
+    element,
+    "fragment",
+  );
   return { sites, exports: module.exports };
 }
+
+function compileVisual(body) {
+  const runtime = { exports: {} };
+  const { code } = lower(
+    readFileSync(new URL("../src/react-native/compilerPressable.ts", import.meta.url), "utf8"),
+    { loader: "ts", format: "cjs" },
+  );
+  new Function("module", code)(runtime);
+  return compile(
+    `
+    import {View,Text,Image,Pressable} from "react-native";
+    export function make(){let content;content = (source, read, focused) => <>${body}<View style={{opacity:focused?1:0}}/></>;return <Pressable>{content}</Pressable>;}
+  `,
+    true,
+    { "roku-compiler:pressable": runtime.exports },
+  );
+}
+
+test("retains only unchanged visual children while rendering the current indicator and expressions", () => {
+  const { sites, exports } = compileVisual(`
+   <View style={{width:read("width"),overflow:"hidden"}}>
+    <Image source={source} resizeMode="cover" style={{width:100,height:50}}/>
+    <View style={{padding:5}}><Text numberOfLines={read("lines")} style={{color:read("color")}}>{read("title")}</Text></View>
+   </View>
+ `);
+  assert.equal(sites, 1);
+  const values = { width: 100, lines: 2, color: "red", title: "First" };
+  const calls = [];
+  function read(key) {
+    calls.push(key);
+    return values[key];
+  }
+  const render = exports.make().children[0];
+  const image = { uri: "pkg:/images/logo.png", width: 100, height: 50 };
+  const [first, off] = render(image, read, false).children;
+  const [same, on] = render(image, read, true).children;
+  assert.equal(first, same);
+  assert.equal(off.props.style.opacity, 0);
+  assert.equal(on.props.style.opacity, 1);
+  assert.deepEqual(calls, [...Object.keys(values), ...Object.keys(values)]);
+  const content = () => render(image, read, false).children[0];
+  assert.notEqual(exports.make().children[0](image, read, false).children[0], first);
+  let prior = first;
+  for (const change of [
+    () => (values.width = 99),
+    () => (values.title = "Second"),
+    () => (values.lines = 3),
+    () => (values.color = "blue"),
+    () => (image.uri = "pkg:/images/new.png"),
+    () => (image.width = 200),
+    () => (image.height = 70),
+  ]) {
+    change();
+    const next = content();
+    assert.notEqual(next, prior);
+    assert.equal(content(), next);
+    prior = next;
+  }
+  image.headers = {};
+  assert.notEqual(content(), content());
+  delete image.headers;
+  image.uri = "https://example.test/logo.png";
+  assert.notEqual(content(), content());
+  let reads = 0;
+  Object.defineProperty(image, "uri", {
+    get() {
+      reads++;
+      return "pkg:/images/next.png";
+    },
+  });
+  assert.notEqual(content(), content());
+  assert.equal(reads, 0);
+});
+
+test("leaves native refs, spreads, custom children and authored style objects on the normal path", () => {
+  for (const attr of [
+    "ref={read}",
+    "{...source}",
+    "onLayout={read}",
+    "style={source}",
+    "style={{...source}}",
+    "key={source}",
+  ]) {
+    const { sites } = compileVisual(`<View ${attr}><View/><Text>{source}</Text></View>`);
+    assert.equal(sites, 0, attr);
+  }
+  const { sites } = compileVisual("<View><View/><Custom/></View>");
+  assert.equal(sites, 0);
+});
+
+test("unshareable values cannot reuse an earlier callback result", () => {
+  const { exports } = compileVisual(
+    "<View style={{backgroundColor:source}}><View/><Text>{read()}</Text></View>",
+  );
+  const render = exports.make().children[0];
+  const read = () => "one";
+  const dynamic = {};
+  const content = (color) => render(color, read, false).children[0];
+  const first = content("red");
+  assert.equal(content("red"), first);
+  assert.notEqual(content(dynamic), content(dynamic));
+  assert.notEqual(content("red"), first);
+});
 
 test("reuses equivalent scalar JSX while evaluating current values in source order", () => {
   const { sites, exports } = compile(`
@@ -282,4 +395,19 @@ test("leaves data URIs exposed to current packaged-image registration", () => {
   `);
   const source = "data:image/png;base64,AA==";
   assert.notEqual(exports.screen(source).children[0], exports.screen(source).children[0]);
+});
+
+test("limits visual reuse to native Pressable render children", () => {
+  const run = (body) =>
+    compile(
+      `import {View,Pressable} from "react-native";
+ export function screen(){${body}}`,
+      false,
+    ).sites;
+  const callback = "()=><><View><View/><View/></View></>";
+  assert.equal(run(`return <Pressable>{${callback}}</Pressable>;`), 1);
+  assert.equal(run(`return ${callback};`), 0);
+  assert.equal(run(`return <Custom>{${callback}}</Custom>;`), 0);
+  assert.equal(run(`"use no memo"; return <Pressable>{${callback}}</Pressable>;`), 0);
+  assert.equal(run(`const Pressable=other;return <Pressable>{${callback}}</Pressable>;`), 0);
 });

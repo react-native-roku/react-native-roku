@@ -3,8 +3,6 @@ import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { resetDegradedForTests } from "../host/degrade";
 import { launchDialogRef } from "../application/AppRegistry";
 import type { RokuHostContext, RokuHostOptions, MountedRokuApplication } from "../host/host.types";
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
 const sdk = vi.hoisted(() => ({
   mounts: [] as Array<() => void>,
   memoryMonitor: vi.fn(),
@@ -336,9 +334,8 @@ it("requires device facts and registry readiness before mounting", async () => {
     finishFacts = resolve;
   });
   const state = boot(Promise.resolve());
-  const direct =
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
-  expect(sdk.factsProbed).toHaveBeenCalledTimes(direct ? 1 : 0);
+
+  expect(sdk.factsProbed).toHaveBeenCalledTimes(1);
   expect(state.mount).not.toHaveBeenCalled();
   releaseServices();
   await vi.waitFor(() => expect(sdk.factsProbed).toHaveBeenCalledOnce());

@@ -31,8 +31,10 @@ async function mountGrid({ optIn = true }: { optIn?: boolean } = {}) {
   const font = scene.create("font");
   const paragraphs = new ParagraphLayoutCache();
   const counts = { widthReads: 0, stores: 0 };
+  const stored: string[] = [];
   const store = paragraphs.store.bind(paragraphs);
   vi.spyOn(paragraphs, "store").mockImplementation((...args) => {
+    stored.push(args[2]);
     counts.stores++;
     return store(...args);
   });
@@ -110,6 +112,7 @@ async function mountGrid({ optIn = true }: { optIn?: boolean } = {}) {
     scene,
     input,
     counts,
+    stored,
     node,
     observe,
     press,
@@ -270,7 +273,7 @@ it("cancels on a key that moves nothing, and on a held press", async () => {
   }
 });
 
-it("does not run while a commit is being prepared, and resumes after it", async () => {
+it("finishes warming all four neighbours across a font size change", async () => {
   const grid = await mountGrid();
   try {
     await focus(grid, 4);
@@ -278,38 +281,20 @@ it("does not run while a commit is being prepared, and resumes after it", async 
     await vi.advanceTimersByTimeAsync(prefetchSettleDelay);
     const before = grid.counts.stores;
     expect(before - base).toBe(1);
-    // A commit that waits for a font is cancelled and supersedes the plan.
+    // The first neighbour is already warm when a new commit supersedes the plan.
     grid.big(true);
     await vi.advanceTimersByTimeAsync(1000);
-    if (process.env.RNR_TEST_ENGINE === "direct") {
-      // The new point size is committed synchronously from packaged metrics.
-      // Each of the four neighbours can warm its title under that publication.
-      expect(grid.slowPreparations()).toBe(0);
-      expect(grid.counts.stores - before).toBe(4);
-      const complete = grid.counts.stores;
-      grid.release();
-      await grid.committed();
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(grid.counts.stores).toBe(complete);
-      expect(grid.input.focusedID).toBe("card-4");
-      return;
-    }
-    expect(grid.counts.stores).toBe(before);
+
+    // Only the three remaining titles need storing. The short "big" label
+    // fits on one line and never enters the paragraph cache.
+    expect(grid.slowPreparations()).toBe(0);
+    expect(grid.stored.slice(base).sort()).toEqual([1, 3, 5, 7].map(titleOf).sort());
+    const complete = grid.counts.stores;
     grid.release();
-    await vi.advanceTimersByTimeAsync(0);
     await grid.committed();
-    // The finished commit has no retained placements yet, so a key could not
-    // present a title either. The next ordinary commit restores them.
-    const unretained = grid.counts.stores;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(grid.counts.stores).toBe(unretained);
-    grid.big(false);
-    await grid.committed();
-    const restored = grid.counts.stores;
-    await vi.advanceTimersByTimeAsync(1000);
-    // That commit published, so the neighbours that were left are laid out
-    // (card 5's title is already cached).
-    expect(grid.counts.stores - restored).toBe(3);
+    expect(grid.counts.stores).toBe(complete);
+    expect(grid.input.focusedID).toBe("card-4");
   } finally {
     grid.dispose();
   }

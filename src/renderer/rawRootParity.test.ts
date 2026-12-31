@@ -8,7 +8,7 @@ import {
 } from "react";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { createNativeRoot, createSceneRoot } from "../react-native/nativeRootEngine";
+import { createNativeRoot, createSceneRoot } from "../direct/index";
 import { View } from "../react-native/primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SceneHandle } from "./sceneElements";
@@ -153,12 +153,7 @@ it.each([
     expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(scene.root.children).toEqual([]);
   } finally {
-    try {
-      root.unmount();
-    } catch (error) {
-      // The planned root can repeat a pending native error when it retires.
-      expect(error).toMatchObject({ message });
-    }
+    root.unmount();
     expect(root.mounted).toBe(false);
   }
 });
@@ -202,7 +197,6 @@ it("merges synchronous prepared fields and retires caller-supplied inline lines"
 });
 
 it("keeps ordinary raw content usable when optional preparation is asynchronous", async () => {
-  const direct = process.env.RNR_TEST_ENGINE === "direct";
   const scene = new RecordingSceneGraph();
   const root = createSceneRoot(scene, undefined, {
     prepareFields: (tree) => Promise.resolve(new Map(tree.map((node) => [node, { opacity: 0.5 }]))),
@@ -210,12 +204,12 @@ it("keeps ordinary raw content usable when optional preparation is asynchronous"
   try {
     for (const value of ["first", "second"]) {
       root.render(h("label", { fields: { text: value } }));
-      if (direct) expect(scene.root.children[0].fields.text).toBe(value);
+      expect(scene.root.children[0].fields.text).toBe(value);
       await root.whenCommitted();
       expect(scene.root.children[0].fields.text).toBe(value);
-      expect(scene.root.children[0].fields.opacity).toBe(direct ? undefined : 0.5);
+      expect(scene.root.children[0].fields.opacity).toBe(undefined);
     }
-    expect(warnings.count("DIRECT_RAW_ROOT")).toBe(direct ? 1 : 0);
+    expect(warnings.count("DIRECT_RAW_ROOT")).toBe(1);
   } finally {
     root.unmount();
   }

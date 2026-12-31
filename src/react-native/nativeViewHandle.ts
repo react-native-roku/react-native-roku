@@ -1,4 +1,3 @@
-import type { SceneHandle, SceneTreeElement } from "../renderer/sceneElements";
 import { degraded, warnOnce } from "../host/degrade";
 import type { NativeHostContextValue, NativePlacement } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -145,18 +144,11 @@ export function bindNativeViewHandle(handle: NativeViewHandle): () => void {
   };
 }
 
-// Class components may wrap a native child without forwarding its ref. Each
-// engine already indexes the handles its reconciler returns. Use those maps
-// without importing the other engine or inspecting React's private fibers.
-const hostLookups: ((component: object) => NativeViewHandle | undefined)[] = [];
-export function registerHostViews(
-  reconciler: { findHostInstance(component: object): SceneHandle | null },
-  elements: Pick<WeakMap<SceneHandle, SceneTreeElement>, "get">,
-): void {
-  hostLookups.push((component) => {
-    const handle = reconciler.findHostInstance(component);
-    return handle ? elements.get(handle)?.props.layout?.view : undefined;
-  });
+// The reconciler resolves class components that wrap a native child without forwarding its ref.
+type HostViewLookup = (component: object) => NativeViewHandle | undefined;
+let hostViewForComponent: HostViewLookup | undefined;
+export function registerHostViews(lookup: HostViewLookup): void {
+  hostViewForComponent = lookup;
 }
 
 /** Stable shadow-node identity, available before asynchronous native placement. */
@@ -172,15 +164,13 @@ export function findNodeHandle(instance: unknown): number | null {
   }
   if (!instance || typeof instance !== "object") return null;
   if ("render" in instance && typeof instance.render === "function") {
-    for (const lookup of hostLookups) {
-      try {
-        const view = lookup(instance);
-        if (view) return findNodeHandle(view);
-      } catch {
-        // React throws for a detached or unmounted component.
-      }
+    try {
+      const view = hostViewForComponent?.(instance);
+      return view ? findNodeHandle(view) : null;
+    } catch {
+      // React throws for a detached or unmounted component.
+      return null;
     }
-    return null;
   }
   const entry = tags.get(instance);
   return entry?.active && entry.host.active ? entry.tag : null;

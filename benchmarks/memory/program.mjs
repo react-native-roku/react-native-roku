@@ -59,7 +59,7 @@ export async function hermesProgram({
   replay = local("reference-cycle.js") + "\n" + local("reference-replay.js"),
   native = local("native.js"),
 }) {
-  assert.ok(!census || engine === "direct");
+  assert.equal(engine, "direct");
   const require = createRequire(join(runtime, "package.json"));
   const { build, transform } = require("esbuild");
   const { transformSync } = require("@babel/core");

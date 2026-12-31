@@ -6,8 +6,6 @@ import { NativeInput } from "./NativeInput";
 import { findNodeHandle, type NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, Text, View } from "./primitives";
 
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
 it("publishes updated directional tags while retaining the committed layout", async () => {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
@@ -50,7 +48,7 @@ it("publishes updated directional tags while retaining the committed layout", as
     const farTag = findNodeHandle(far.current)!;
     readHeight.mockClear();
     await render(farTag);
-    if (planned) expect(readHeight).toHaveBeenCalledExactlyOnceWith(font);
+
     scene.emit(native("first"), "focusedChild", "first");
     expect(input.dispatch({ key: "right", phase: "down" })).toBe(true);
     expect(native("far").fields.gainFocus).toBe(true);

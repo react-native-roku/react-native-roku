@@ -30,7 +30,6 @@ export const coveredCollectionLayouts = /* @__PURE__ */ new WeakMap<
   (rect: LayoutRect) => void
 >();
 
-export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
 export const nativeImage = Symbol("nativeImage");
 /** On the two spacers around a list's mounted items. Its value is the list's
  * `CollectionSpace`; the spacer before the items comes first. */

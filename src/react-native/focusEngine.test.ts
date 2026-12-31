@@ -12,8 +12,6 @@ import { Pressable, View } from "./primitives";
 import { focusEngineStats } from "./root/focusEngine";
 import { TVFocusGuideView } from "./tvFocusGuide";
 
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const tile = (id: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
   h(Pressable, {
@@ -101,15 +99,11 @@ function fixture() {
     },
     /** The latest table the router holds, merged from the deltas. */
     table() {
-      const nodes = new Map<string, string[]>();
-      let last: Table | undefined;
-      for (const json of scene.published) {
-        const table = JSON.parse(json) as Table;
-        last = table;
-        if (table.full) nodes.clear();
-        for (const [id, entry] of Object.entries(table.nodes)) nodes.set(id, entry.dirs);
-        for (const id of table.drop ?? []) nodes.delete(id);
-      }
+      const nodes = new Map<string, readonly string[]>();
+      for (const [id, entry] of scene.router.nodes ?? []) nodes.set(id, entry.dirs);
+      const last = scene.published.length
+        ? (JSON.parse(scene.published.at(-1)!) as Table)
+        : undefined;
       return { nodes, last };
     },
     close() {
@@ -141,6 +135,22 @@ async function oracle(children: ReactNode, from: string, direction: string) {
   input.dispose();
   return requested[0] as string | undefined;
 }
+
+it("publishes a matching routed move before the deferred table pass", async () => {
+  const f = fixture();
+  try {
+    await f.render(grid(2, 3));
+    await f.focus("t00");
+    await f.press("right", { deliver: false });
+    f.scene.router.flush();
+    const { last } = f.table();
+    expect(last).toMatchObject({ focus: "t01", seq: 1, prepared: true });
+    await f.settle();
+    expect(f.table().last).toEqual(last);
+  } finally {
+    f.close();
+  }
+});
 
 it("prepares every directional target the key rules would choose", async () => {
   const f = fixture();
@@ -517,9 +527,8 @@ it("reuses an unchanged focus acknowledgement after a directional release", asyn
     f.scene.router.flush();
     await f.settle();
     expect(releases).toEqual(["t01"]);
-    const direct =
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
-    expect(f.scene.published).toHaveLength(publications + (direct ? 0 : 1));
+
+    expect(f.scene.published).toHaveLength(publications + 0);
   } finally {
     f.close();
   }
@@ -545,9 +554,8 @@ it("prepares again after a render without sending an unchanged direct focus ackn
     expect(rendered).toEqual([1, 2]);
     expect(f.table().nodes).toEqual(before);
     expect(focusEngineStats(f.input)!.computations).toBeGreaterThan(computations);
-    const direct =
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" && __RNR_EXPERIMENT_DIRECT_COMMIT__;
-    expect(f.scene.published).toHaveLength(publications + (direct ? 0 : 1));
+
+    expect(f.scene.published).toHaveLength(publications + 0);
   } finally {
     f.close();
   }

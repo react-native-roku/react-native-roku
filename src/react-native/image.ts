@@ -229,7 +229,6 @@ function imageError(message: string): ImageErrorEvent {
   return { error: message, nativeEvent: { error: message } };
 }
 const fittedImageLayout = Object.freeze({ ...plainImageLayout, limitImageDecode: true });
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 const modes = {
   cover: "scaleToZoom",
   contain: "scaleToFit",
@@ -464,6 +463,13 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       live.current = false;
     };
   }, [host, rejection, session]);
+  // A plain image needs no bridge traffic for load status or dimensions.
+  // Keep the session keyed to the resource, so changing listeners does not
+  // replace its Poster or split an in-flight set of observations.
+  const events =
+    props.onLoadStart || props.onLoad || props.onDisplay || props.onError || props.onLoadEnd
+      ? session
+      : undefined;
   const paint = background(element.style, host.graphics);
   const posterFields = source
     ? {
@@ -476,9 +482,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
         uri: source,
       }
     : undefined;
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+  if (
     posterFields &&
     !paint.length &&
     !rounded &&
@@ -504,7 +508,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
       key: resourceKey,
       fields: generatedSceneFields(posterFields),
       layout: limitDecode ? { ...element.layout, limitImageDecode: true } : element.layout,
-      events: session,
+      events,
     } satisfies SceneElementProps & { key: string });
   }
   return createElement(
@@ -522,7 +526,7 @@ const ImageComponent = forwardRef<NativeViewHandle, ImageProps>((props, ref) => 
               : limitDecode
                 ? fittedImageLayout
                 : plainImageLayout,
-            events: session,
+            events,
           } satisfies SceneElementProps & { key: string },
           rounded
             ? createElement("effect", {

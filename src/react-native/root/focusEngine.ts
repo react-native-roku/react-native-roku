@@ -1,7 +1,7 @@
 import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import type { NativeInput } from "../NativeInput";
 import { focusTableAround, type FocusTableEntry, type FocusTableSource } from "./focusTable";
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
+import type { FocusDirection } from "./nativeOverrides";
 import type { RootLifetime } from "../../direct/engine.types";
 
 /**
@@ -33,7 +33,9 @@ import type { RootLifetime } from "../../direct/engine.types";
  *          forwarded more than this, JavaScript is still deciding an earlier
  *          key, so a later one must wait its turn instead of overtaking it.
  *   full   replace the router's nodes; otherwise `nodes` and `drop` are a delta.
+ *   resetCache  forget native handles even when the same IDs remain in the table.
  *   nodes  placement ID -> { dirs: [up, down, left, right], gain, lose }.
+ *   routes  new directions for retained entries with unchanged paint.
  *   drop   placement IDs the router forgets.
  *
  * The table is published after each applied commit, when the device reports a
@@ -54,8 +56,10 @@ export interface FocusEngineContext {
 export interface FocusEngine {
   /** Prepare again after a render. Only native writes may need paint repair. */
   commit(repairPaint?: boolean): void;
+  /** A native handle left the scene. Its ID may already belong to a new node. */
+  nodesRemoved(): void;
   /** Focus or input changed without a commit. */
-  settled(): void;
+  settled(phase?: "routed"): void;
   /** Something the table's answers depend on changed without a commit. */
   topologyChanged(): void;
   /** Stop the router following older tables: JavaScript is about to move focus
@@ -84,9 +88,11 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   const { port, input, lifetime } = context;
   const publishTable = port.publishFocusTable?.bind(port);
   if (!publishTable) return undefined;
-  /** What the router holds, as each entry's JSON, so only changes are sent. */
-  let published = new Map<string, string>();
+  // Directions can change while the much larger gain and loss writes stay identical.
+  type Published = { dirs: FocusTableEntry["dirs"]; paint?: string };
+  const published = new Map<string, Published>();
   let revision = 0;
+  let resetCache = false;
   let last = "";
   /** What the last table was computed from: the same inputs give the same table. */
   let computedFrom = "";
@@ -96,22 +102,27 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   /** What a card writes follows its committed props, which a commit can change
    * without moving anything, so it is asked again after every commit. */
   let commits = 0;
+  type Directions = Partial<Record<FocusDirection, ReturnType<FocusTableSource["destination"]>>>;
   const memo = {
     version: -1,
     commits: -1,
-    destinations: new Map<string, ReturnType<FocusTableSource["destination"]>>(),
+    destinations: new Map<string, Directions>(),
     writes: new Map<string, ReturnType<NonNullable<FocusTableSource["writes"]>>>(),
   };
+  let sampled = false;
   const source: FocusTableSource = {
-    destination(from, direction) {
+    destination(from, direction, shift) {
+      // A projected route depends on this commit's native writes. It
+      // must never replace the answer for the committed layout.
+      if (shift) return context.source.destination(from, direction, shift);
       if (memo.commits !== commits || memo.version !== version) reset();
-      const key = `${from}\n${direction}`;
-      let answer = memo.destinations.get(key);
-      if (!answer)
-        memo.destinations.set(key, (answer = context.source.destination(from, direction)));
-      return answer;
+      let answers = memo.destinations.get(from);
+      if (!answers) memo.destinations.set(from, (answers = {}));
+      return (answers[direction] ??= context.source.destination(from, direction));
     },
-    usable: (id) => context.source.usable(id),
+    usable(id) {
+      return context.source.usable(id, sampled);
+    },
     writes: context.source.writes
       ? (id, detail) => {
           if (memo.commits !== commits || memo.version !== version) reset();
@@ -138,25 +149,26 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   const stats = { publications: 0, bytes: 0, lastEntries: 0, milliseconds: 0, computations: 0 };
   statistics.set(input, stats);
 
-  let reported: Pick<ReturnType<typeof header>, "gen" | "seq" | "ack" | "focus"> | undefined;
+  let reported: Pick<ReturnType<typeof header>, "gen" | "ack" | "focus" | "seq"> | undefined;
   const send = (
     message: ReturnType<typeof header> & {
       nodes: object;
+      routes?: Record<string, FocusTableEntry["dirs"]>;
       full?: boolean;
+      resetCache?: boolean;
       drop?: readonly string[];
       prepared?: boolean;
     },
   ) => {
-    RNR_DIRECT: reported = {
-      gen: message.gen,
-      seq: message.seq,
-      ack: message.ack,
-      focus: message.focus,
-    };
+    // Keep the reset until a message actually goes out. A second commit can
+    // supersede a pending publication without changing any focus entry.
+    if (resetCache && !message.full) message.resetCache = true;
     const text = JSON.stringify(message);
+    publishTable(text);
+    reported = { gen: message.gen, ack: message.ack, focus: message.focus, seq: message.seq };
     stats.publications++;
     stats.bytes += text.length;
-    publishTable(text);
+    resetCache = false;
   };
 
   /** The forwarded presses the router was last told JavaScript had settled. */
@@ -184,26 +196,19 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     if (lifetime.retired || !revision) return;
     const state = input.routeState;
     const quiescent = state.quiescent && context.ready();
-    // A native write may overwrite a newer native focus's paint, so report it
-    // even when its header repeats. With no writes to repair, reuse the last
-    // acknowledgement until input actually advances it.
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      const focus = input.focusedID ?? "";
-      if (
-        preservesPaint &&
-        reported?.gen === state.generation &&
-        reported.seq === state.sequence &&
-        reported.ack === (quiescent ? state.forwarded : acknowledged) &&
-        reported.focus === focus
-      )
-        return;
-      send({ ...header(quiescent, state, focus), nodes: {} });
+    // The router owns its sequence. Without prepared paint to repair, a
+    // sequence-only change can ride the next table. Forwarded keys still
+    // need their acknowledgement immediately.
+    const focus = input.focusedID ?? "";
+    if (
+      (preservesPaint || !published.size) &&
+      !resetCache &&
+      reported?.gen === state.generation &&
+      reported.ack === (quiescent ? state.forwarded : acknowledged) &&
+      reported.focus === focus
+    )
       return;
-    }
-    send({ ...header(quiescent), nodes: {} });
+    send({ ...header(quiescent, state, focus), nodes: {} });
   };
 
   const publish = () => {
@@ -214,6 +219,9 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
       stats.milliseconds += performance.now() - started;
     }
   };
+  let stamp: string | undefined;
+  let stampedCommit = -1;
+  let stampedVersion = -1;
   const prepare = () => {
     if (lifetime.retired || !context.ready()) return;
     const state = input.routeState;
@@ -222,49 +230,74 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
     if (!state.quiescent) return;
     const origin = input.focusedID;
     if (!origin) return;
+    // Observe the registrations after effects have run, in the same turn
+    // that refreshes the search pool. Several commits may have coalesced.
+    sampled = false;
+    if (stampedCommit !== commits || stampedVersion !== version) {
+      const next = context.source.stamp?.();
+      sampled = next !== undefined;
+      if (next === undefined || next !== stamp) version++;
+      stamp = next;
+      stampedCommit = commits;
+      stampedVersion = version;
+    }
     // Input settling or a native raster publication can ask again with every
     // input of the last table unchanged: the focused node, the router's state,
     // the screen's version and the commits seen. Nothing it would compute is new.
     const inputs = `${origin}|${state.generation}/${state.sequence}/${state.forwarded}|${version}|${commits}`;
     if (inputs === computedFrom) return;
     stats.computations++;
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      const eligibility = new Map<string, boolean>();
-      source.usable = (id) => {
-        const prior = eligibility.get(id);
-        if (prior !== undefined) return prior;
-        const value = context.source.usable(id);
-        eligibility.set(id, value);
-        return value;
-      };
+
+    let entries: Map<string, FocusTableEntry>;
+    try {
+      entries = focusTableAround(source, origin);
+    } finally {
+      context.source.finishTable?.();
     }
-    const entries = focusTableAround(source, origin);
     stats.lastEntries = entries.size;
-    const next = new Map<string, string>();
-    const nodes: Record<string, FocusTableEntry> = {};
+    const changed = new Map<string, Published>();
+    const nodes: Record<string, FocusTableEntry> = Object.create(null);
+    let routes: Record<string, FocusTableEntry["dirs"]> | undefined;
     const full = published.size === 0;
     for (const [id, entry] of entries) {
-      const json = JSON.stringify(entry);
-      next.set(id, json);
-      if (published.get(id) !== json) nodes[id] = entry;
+      const { dirs, gain, lose } = entry;
+      const paint = gain || lose ? JSON.stringify([gain, lose]) : undefined;
+      const previous = published.get(id);
+      if (!previous || previous.paint !== paint) {
+        // A complete replacement also clears writes that no longer apply.
+        changed.set(id, { dirs, paint });
+        nodes[id] = entry;
+      } else if (
+        previous.dirs[0] !== dirs[0] ||
+        previous.dirs[1] !== dirs[1] ||
+        previous.dirs[2] !== dirs[2] ||
+        previous.dirs[3] !== dirs[3]
+      ) {
+        changed.set(id, { dirs, paint });
+        (routes ??= Object.create(null))[id] = dirs;
+      }
     }
-    const drop = [...published.keys()].filter((id) => !next.has(id));
+    const drop: string[] = [];
+    for (const id of published.keys()) if (!entries.has(id)) drop.push(id);
     const key = `${state.generation}/${state.sequence}/${state.forwarded}/${origin}`;
-    computedFrom = inputs;
-    if (!Object.keys(nodes).length && !drop.length && key === last) return;
-    last = key;
-    published = next;
+    if (!changed.size && !drop.length && key === last && !resetCache) {
+      computedFrom = inputs;
+      return;
+    }
     send({
       ...header(true),
       // Entries now include the committed origins of prepared scroll ranges.
       prepared: true,
       ...(full ? { full: true } : {}),
       nodes,
+      ...(routes ? { routes } : {}),
       ...(drop.length ? { drop } : {}),
     });
+    // Only advance the delta baseline after the transport accepts the update.
+    for (const id of drop) published.delete(id);
+    for (const [id, entry] of changed) published.set(id, entry);
+    last = key;
+    computedFrom = inputs;
   };
   /** The table follows a turn later than the commit that changed it, so the keys
    * and renders already waiting are not made to wait for it. */
@@ -282,10 +315,14 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
   // will acknowledge) before it can move focus on them.
   send({ ...header(false), full: true, nodes: {} });
 
-  let stamp: string | undefined;
   return {
     stats,
     retire() {
+      clearTimeout(timer);
+      timer = undefined;
+      published.clear();
+      memo.destinations.clear();
+      memo.writes.clear();
       // The router must not keep moving focus in a tree that is going away. It
       // can already be gone at shutdown, which has nothing left to tell.
       try {
@@ -294,17 +331,33 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
         // Nothing to unlearn.
       }
     },
+    nodesRemoved() {
+      resetCache = true;
+    },
     commit(repairPaint = true) {
-      // A commit that moved no control and enabled or disabled none (a focus
-      // style, a title) leaves every answer as it was.
-      const next = context.source.stamp?.();
-      if (next === undefined || next !== stamp) version++;
-      stamp = next;
       commits++;
       report(!repairPaint);
       schedule();
     },
-    settled() {
+    settled(phase) {
+      if (phase === "routed") {
+        const state = input.routeState;
+        if (
+          timer !== undefined &&
+          reported &&
+          !resetCache &&
+          state.quiescent &&
+          state.sequence > reported.seq &&
+          state.generation === reported.gen &&
+          state.forwarded === reported.ack &&
+          reported.focus === input.focusedID
+        ) {
+          // Only a router move caught up with its own committed focus can
+          // join the batch. Keep the scheduled pass for later registrations.
+          publish();
+        }
+        return;
+      }
       report(true);
       schedule();
     },
@@ -321,7 +374,9 @@ export function createFocusEngine(context: FocusEngineContext): FocusEngine | un
         return;
       }
       const generation = input.startRouteGeneration();
-      published = new Map();
+      published.clear();
+      memo.destinations.clear();
+      memo.writes.clear();
       last = "";
       computedFrom = "";
       send({ ...header(false), gen: generation, full: true, nodes: {} });

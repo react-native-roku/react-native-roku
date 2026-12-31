@@ -70,12 +70,10 @@ describe("nested rounded clipping", () => {
     try {
       render();
       await root.whenCommitted();
-      const direct = process.env.RNR_TEST_ENGINE === "direct";
+
       const [mask] = masks();
       expect(masks()).toHaveLength(1);
-      expect([...scene.nodes.values()].filter(({ type }) => type === "rectangle")).toHaveLength(
-        direct ? 0 : 1,
-      );
+      expect([...scene.nodes.values()].filter(({ type }) => type === "rectangle")).toHaveLength(0);
       const poster = [...scene.nodes.values()].find(({ type }) => type === "poster")!;
       expect(poster.fields.width).toBe(80);
       expect(poster.fields.height).toBe(80);
@@ -96,7 +94,7 @@ describe("nested rounded clipping", () => {
     "activates a queued avatar mask with its frame at $mode",
     async ({ mode, outerWidth, outerHeight, avatarSize, movedX }) => {
       vi.useFakeTimers();
-      vi.stubGlobal("__RNR_EXPERIMENT_DIRECT_COMMIT__", true);
+      vi.stubGlobal("true", true);
       const scene = new RecordingSceneGraph();
       const reply = new Map<number, () => void>();
       const acquirePixels = vi.fn(

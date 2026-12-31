@@ -43,7 +43,8 @@ export function sceneTransform(value: unknown, rect: LayoutRect, origin?: unknow
     x = 0,
     y = 0;
   for (const operation of value as unknown[]) {
-    if (!operation || typeof operation !== "object" || Object.keys(operation).length !== 1) {
+    const keys = operation && typeof operation === "object" ? Object.keys(operation) : undefined;
+    if (!keys || keys.length !== 1) {
       degraded(
         "C03_TRANSFORM",
         "Each transform entry needs exactly one operation; this entry is skipped.",
@@ -51,7 +52,25 @@ export function sceneTransform(value: unknown, rect: LayoutRect, origin?: unknow
       );
       continue;
     }
-    const [key, operand] = Object.entries(operation)[0];
+    const key = keys[0];
+    const operand = (operation as Record<string, unknown>)[key];
+    // The focused and resting states of a card often use a uniform scale.
+    // A positive diagonal matrix has no rotation. Keep the determinant
+    // division so the second axis rounds exactly as it does below.
+    if (
+      key === "scale" &&
+      (value as unknown[]).length === 1 &&
+      typeof operand === "number" &&
+      operand > 1e-12 &&
+      Number.isFinite(operand)
+    ) {
+      return {
+        translation: [rect.x + 0, rect.y + 0],
+        scale: [operand, (operand * operand) / operand],
+        rotation: 0,
+        scaleRotateCenter: transformOrigin(origin, rect.width, rect.height),
+      };
+    }
     let na = 1,
       nb = 0,
       nc = 0,

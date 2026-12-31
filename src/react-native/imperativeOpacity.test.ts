@@ -6,22 +6,7 @@ import type { NativeViewHandle } from "./nativeViewHandle";
 import type { NativeRootOptions } from "./nativeRoot.types";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { flexLayoutStatistics } from "../layout/flexLayout";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
-/** Counts Yoga calculations that had pending layout changes. */
-function solveCounter() {
-  let start = flexLayoutStatistics.solves;
-  return {
-    get calls() {
-      return flexLayoutStatistics.solves - start;
-    },
-    clear() {
-      start = flexLayoutStatistics.solves;
-    },
-  };
-}
+import { observeLayout } from "../direct/layoutCounters.fixture";
 
 const text = {
   prepare() {},
@@ -58,20 +43,16 @@ it("changes, repeats and restores opacity with coherent fields and no layout", a
       }),
     );
     await f.root.whenCommitted();
-    const calculate = solveCounter();
-    for (const [value, expectedWrites] of [
-      [0.2, 1],
-      [0.2, 0],
-      [0.6, 1],
-    ]) {
+
+    for (const value of [0.2, 0.2, 0.6]) {
       f.scene.operations.length = 0;
       f.ref.current!.setNativeProps({ style: [{ opacity: 0.1 }, { opacity: value }] });
       expect(f.target().fields.opacity).toBe(value);
       await f.root.whenCommitted();
-      if (planned) expect(f.writes()).toHaveLength(expectedWrites);
+
       expect(f.target().fields.translation).toEqual([0, 0]);
     }
-    if (planned) expect(calculate.calls).toBe(0);
+
     expect(onLayout).toHaveBeenCalledTimes(1);
     const measured = vi.fn();
     f.ref.current!.measure(measured);
@@ -137,19 +118,21 @@ it("keeps geometry overrides and uses full layout for mixed updates", async () =
       ),
     );
     await f.root.whenCommitted();
-    const calculate = solveCounter();
+    const calculate = observeLayout();
     f.ref.current!.setNativeProps({ style: { opacity: 0.2 } });
     f.ref.current!.setNativeProps({ style: { width: 100, opacity: 0.4 } });
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.target().fields.opacity).toBe(0.4);
     expect(
       [...f.scene.nodes.values()].find((n) => n.fields.id === "sibling")!.fields.translation,
     ).toEqual([100, 0]);
+    expect(calculate.solves).toBeGreaterThan(0);
     calculate.clear();
     f.ref.current!.setNativeProps({ style: { opacity: 0.7 } });
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(0);
+
+    expect(calculate.solves).toBe(0);
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.target().fields.opacity).toBe(0.7);
@@ -157,52 +140,6 @@ it("keeps geometry overrides and uses full layout for mixed updates", async () =
     f.ref.current!.measure(measured);
     expect(measured).toHaveBeenCalledWith(0, 0, 100, 30, 0, 0);
   } finally {
-    f.root.unmount();
-  }
-});
-
-it("falls back during retained-target font preparation and keeps whenCommitted pending", async () => {
-  let blocked = false;
-  let release!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    release = () => {
-      blocked = false;
-      resolve();
-    };
-  });
-  const f = fixture({ text: { ...text, prepare: () => (blocked ? ready : undefined) } });
-  const render = (label: string) =>
-    f.root.render(
-      h(
-        View,
-        {},
-        h(View, { ref: f.ref, nativeID: "target", style: { width: 80, height: 30, opacity: 0.6 } }),
-        h(Text, {}, label),
-      ),
-    );
-  try {
-    render("old");
-    await f.root.whenCommitted();
-    blocked = true;
-    render("new");
-    f.ref.current!.setNativeProps({ style: { opacity: 0.25 } });
-    expect(f.target().fields.opacity).toBe(0.25);
-    let committed = false;
-    const waiting = f.root.whenCommitted().then(() => {
-      committed = true;
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(committed).toBe(false);
-    release();
-    await waiting;
-    expect(f.target().fields.opacity).toBe(0.25);
-    expect([...f.scene.nodes.values()].some((n) => n.fields.text === "new")).toBe(true);
-    render("later");
-    await f.root.whenCommitted();
-    expect(f.target().fields.opacity).toBe(0.25);
-  } finally {
-    release();
     f.root.unmount();
   }
 });
@@ -237,7 +174,7 @@ it("retains raster leases on the stable path and retires superseded asynchronous
     current = lease("current");
   const uri = () => {
     const fields = f.target().fields;
-    return planned ? fields.uri : (fields.rnrBitmap as { uri?: string } | undefined)?.uri;
+    return (fields.rnrBitmap as { uri?: string } | undefined)?.uri;
   };
   try {
     render("first");
@@ -253,23 +190,21 @@ it("retains raster leases on the stable path and retires superseded asynchronous
     const node = f.target();
     render("next");
     f.ref.current!.setNativeProps({ style: { opacity: 0.3 } });
-    if (!planned) {
-      expect(f.target()).toBe(node);
-      expect(f.target().fields).toMatchObject({ text: "next", opacity: 0.3 });
-      render("latest");
-      expect(f.target().fields.text).toBe("latest");
-      expect(f.target().fields.opacity).toBe(0.3);
-    }
+
+    expect(f.target()).toBe(node);
+    expect(f.target().fields).toMatchObject({ text: "next", opacity: 0.3 });
+    render("latest");
+    expect(f.target().fields.text).toBe("latest");
+    expect(f.target().fields.opacity).toBe(0.3);
+
     expect(pending).toHaveLength(3);
-    let committed = false;
-    const waiting = f.root.whenCommitted().then(() => {
-      committed = true;
-    });
+
+    const waiting = f.root.whenCommitted();
     pending[1](superseded);
     await Promise.resolve();
     await Promise.resolve();
     expect(superseded.release).toHaveBeenCalledTimes(1);
-    if (planned) expect(committed).toBe(false);
+
     pending[2](current);
     await waiting;
     await vi.waitFor(() => expect(uri()).toBe("fixture:/current"));

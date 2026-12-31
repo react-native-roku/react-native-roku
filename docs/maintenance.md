@@ -406,7 +406,7 @@ the checkout.
 ### Renderer checks
 
 `pnpm test` exercises the renderer with the same registry the package ships.
-`pnpm check:fast` also runs the planned and direct performance comparisons.
+`pnpm check:fast` also runs the Direct performance comparisons.
 
 The installed consumer compares the entire shipped implementation against the
 unpacked tarball and verifies the hashes of shipped sources against the

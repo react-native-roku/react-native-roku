@@ -1,4 +1,4 @@
-import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
+import { optionsSource, packagedFontMetrics } from "./packagedFontMetrics.mjs";
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 export { lowerBlockScoping };
@@ -82,7 +82,6 @@ import {
   environmentPerformanceOptions,
   performanceOptions,
   performanceDefines,
-  plannedEngineWarning,
   resolveEngine,
 } from "./performanceOptions.mjs";
 const optionalStrictFallbacks = new Set([
@@ -378,11 +377,11 @@ export function readRokuConfig(root = process.cwd()) {
   const { path, value } = readProjectData(root);
   validateDotenvImports(value.dotenvImports);
   const environment = environmentPerformanceOptions();
-  const configuredEngine = resolveEngine(value.engine);
+  resolveEngine(value.engine);
   const options = runtimeBuildOptions({
     ...environment,
     ...value,
-    engine: process.env.RNR_ENGINE === undefined ? configuredEngine : environment.engine,
+    engine: environment.engine,
     ...(process.env.RNR_PERF_TRACE === "1" ? { perfTrace: true } : {}),
   });
   const name = value.name;
@@ -666,8 +665,14 @@ export function generateSdkEntry({
     ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")&&!asset.uri.startsWith("pkg:/sounds/")))throw Error("Invalid packaged asset URI");'
     : "";
   write(
+    resolve(directory, "RokuHost.ts"),
+    `import {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export function createHost(){${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},${nativeUiResolution ? "nativeUiResolution:true," : ""}storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${optionsSource(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});}\n`,
+  );
+  // Roku runs the whole program's top level before it creates the scene. The anchor is
+  // all the SDK needs by then; the host and the application load when it is created.
+  write(
     resolve(directory, "RokuAnchor.ts"),
-    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},${nativeUiResolution ? "nativeUiResolution:true," : ""}storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});});\n`,
+    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nexport default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>require("./RokuHost").createHost());\n`,
   );
   write(
     resolve(directory, "entry.ts"),
@@ -877,8 +882,6 @@ export async function prepareRokuProject(
         platform: "neutral",
         target: "es2021",
         jsx: "automatic",
-        minifySyntax: engine === "planned" && profile === "production",
-        minifyWhitespace: engine === "planned" && profile === "production",
         // A monorepo's workspace packages (packages/ui) import what only the app
         // installs; Metro finds those through nodeModulesPaths, so look in the app's
         // node_modules after the importing file's own folders, as NODE_PATH does.
@@ -979,7 +982,7 @@ export async function prepareRokuProject(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
   );
-  const fontMetrics = engine === "direct" ? packagedFontMetrics(preparedFonts.assets) : undefined;
+  const fontMetrics = packagedFontMetrics(preparedFonts.assets);
   const native = generateSdkEntry({
     directory: generated,
     name: config.name,
@@ -1066,7 +1069,6 @@ export async function prepareRokuProject(
     videoAssets: Object.fromEntries(videos),
     imageDirectory,
     warnings: [
-      ...(engine === "planned" ? [plannedEngineWarning] : []),
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...images.assetWarnings(usedImageSources),
@@ -1515,7 +1517,6 @@ export function createRokuSdkConfiguration(root, preBuild, profile) {
     );
   const pipeline = rokuSdkPipeline(
     async (context) => {
-      if (config.engine === "planned") console.warn(`Warning: ${plannedEngineWarning}`);
       await preBuild?.(context);
       await stageArtwork(context);
       if (profile !== "development")

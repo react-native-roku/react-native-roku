@@ -1,6 +1,8 @@
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
+import { decodedTextKey, type CachedText, type DecodedTextKey } from "../graphics/acquireRaster";
+import { DecodedPosters, type BitmapImage } from "./SdkDecodedPosters";
 import { tmTransaction } from "@roku-sdk/solid";
-import { inSdkTransaction, joinSdkTransaction } from "./SdkTransaction";
+import { inSdkTransaction, joinSdkTransaction, repeatsFocusRequest } from "./SdkTransaction";
 import {
   RokuHostError,
   type SceneFieldListener,
@@ -23,18 +25,14 @@ function mediaTimeObservation(field: string, value: unknown): unknown {
   return value;
 }
 
-interface BitmapImage {
-  uri: string;
-  width: number;
-  height: number;
-  x: number;
-  y: number;
-}
-
+// Bound the wait for sibling decodes independently of the mask timeout.
+const titleBatchMs = 4;
 interface BitmapLabel {
   label: DomNode;
   poster?: DomNode;
-  uri?: string;
+  showing?: boolean;
+  key?: DecodedTextKey;
+  placement?: BitmapImage;
   loadStatus?: SceneFieldListener;
 }
 
@@ -80,8 +78,38 @@ const clearedDefaults: ReadonlyMap<string, SceneValue> = new Map<string, SceneVa
   ["text", ""],
 ]);
 
+/** Whether a new node already shows this value. Most of a label's first fields do. */
+function isInitialDefault(type: string, field: string, value: SceneValue): boolean {
+  // A component can override inherited defaults in its XML or initialization.
+  if (type === "RNRAnimatedImage" || type === "audio") return false;
+  switch (field) {
+    case "visible":
+      return value === true;
+    case "horizAlign":
+      return type === "label" && value === "left";
+    case "vertAlign":
+      return type === "label" && value === "top";
+    case "shaderCompatible":
+      return type === "poster" && value === false;
+    case "loadingBitmapUri":
+      return type === "poster" && value === "";
+    case "opacity":
+      return value === 1;
+    case "rotation":
+      return value === 0;
+    case "scaleRotateCenter":
+    case "translation":
+      return Array.isArray(value) && value.length === 2 && value[0] === 0 && value[1] === 0;
+    case "scale":
+      return Array.isArray(value) && value.length === 2 && value[0] === 1 && value[1] === 1;
+    default:
+      return false;
+  }
+}
+
 /** All unstable SDK Tree API access stays in this device-only adapter. */
 export class SdkSceneGraph implements SceneGraphPort {
+  afterBatch?: () => void;
   requestMaskRepaint?: SceneGraphPort["requestMaskRepaint"];
   readonly root: SceneNodeRef;
   private nextId = 0;
@@ -92,6 +120,38 @@ export class SdkSceneGraph implements SceneGraphPort {
   private startingVideos?: Set<SceneNodeRef>;
 
   readonly createBitmapLabel?: () => SceneNodeRef;
+  private idlePosters?: DecodedPosters;
+  private maskReplies?: Map<SceneFieldListener, unknown>;
+  private maskTimer?: ReturnType<typeof setTimeout>;
+  // Titles and clipping masks often finish decoding in the same native
+  // event burst. Allow the pending mask render to carry the visibility
+  // swaps, with a short, fixed deadline if the render never arrives.
+  private decodingTitles?: Set<DomNode>;
+  private readyTitles?: Map<DomNode, () => void>;
+  private titleTimer?: ReturnType<typeof setTimeout>;
+  private readonly flushTitles = () => {
+    clearTimeout(this.titleTimer);
+    this.titleTimer = undefined;
+    const pending = this.readyTitles;
+    this.readyTitles = undefined;
+    // One rejected field write must not strand the rest of the batch.
+    if (!pending) return;
+    let failure: { error: unknown } | undefined;
+    for (const reveal of pending.values()) {
+      try {
+        reveal();
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) throw failure.error;
+  };
+  private readonly flushMaskReplies = () => {
+    this.maskTimer = undefined;
+    const pending = this.maskReplies;
+    this.maskReplies = undefined;
+    if (pending) for (const [notify, value] of pending) notify(value);
+  };
   private bitmapLabels?: WeakMap<DomNode, BitmapLabel>;
 
   private focusSampleSequence = 0;
@@ -115,7 +175,7 @@ export class SdkSceneGraph implements SceneGraphPort {
     bitmapLabels = false,
   ) {
     this.root = this.retain(container);
-    RNR_DIRECT: if (bitmapLabels && focusControl) {
+    if (bitmapLabels && focusControl) {
       const labels = (this.bitmapLabels = new WeakMap());
       this.createBitmapLabel = () => {
         joinSdkTransaction();
@@ -176,6 +236,9 @@ export class SdkSceneGraph implements SceneGraphPort {
       return this.retain(tmTransaction.createElement(this.audioComponent), type);
     return this.retain(tmTransaction.createElement(type));
   }
+  setInitial(node: SceneNodeRef, field: string, value: SceneValue): void {
+    if (!isInitialDefault(node.type, field, value)) this.set(node, field, value);
+  }
   set(node: SceneNodeRef, field: string, value: SceneValue): void {
     const property =
       node.type === "audio" && this.audioComponent
@@ -185,61 +248,167 @@ export class SdkSceneGraph implements SceneGraphPort {
     // was, so a style that stops setting one of these restores SceneGraph's default.
     const nativeValue = value === null ? (clearedDefaults.get(property) ?? null) : value;
     let nativeNode = this.native(node);
-    RNR_DIRECT: if (this.bitmapLabels) {
+    if (this.bitmapLabels) {
       const bitmap = this.bitmapLabels.get(nativeNode);
       if (bitmap) {
         if (property === "rnrBitmap") {
-          joinSdkTransaction();
           this.setBitmapLabel(nativeNode, bitmap, nativeValue);
           return;
         }
         if (bitmapLabelFields.has(property)) nativeNode = bitmap.label;
       }
     }
-    const converted = this.convert(nativeValue) as TmValue;
-    joinSdkTransaction();
+    const converted =
+      typeof nativeValue === "object" && nativeValue !== null
+        ? (this.convert(nativeValue) as TmValue)
+        : (nativeValue as TmValue);
+    if (property === "gainFocus") {
+      if (repeatsFocusRequest(nativeNode, converted === true)) return;
+    } else joinSdkTransaction();
     tmTransaction.setProperty(nativeNode, property, converted);
     if (node.type === "video" && field === "control") {
       if (value === "play" || value === "prebuffer") (this.startingVideos ??= new Set()).add(node);
       else if (value === "stop" || value === "pause") this.startingVideos?.delete(node);
     }
   }
+  releaseDecodedText() {
+    if (this.idlePosters?.size) this.batch(() => this.idlePosters!.clear());
+  }
   private setBitmapLabel(owner: DomNode, bitmap: BitmapLabel, value: SceneValue) {
     const image = value && typeof value === "object" ? (value as Partial<BitmapImage>) : undefined;
     const uri = image?.uri ?? "";
     if (!bitmap.poster && !uri) return;
-    if (bitmap.poster && bitmap.uri === uri) {
-      this.placeBitmap(bitmap.poster, image);
+    const previous = bitmap.placement;
+    if (bitmap.poster && previous?.uri === uri) {
+      // A throwing transport can leave a partial move. Only cache a complete one.
+      bitmap.placement = undefined;
+      bitmap.placement = this.placeBitmap(bitmap.poster, uri, image, previous);
       return;
     }
-    if (bitmap.poster) tmTransaction.removeNode(owner, bitmap.poster);
+    joinSdkTransaction();
+    const key = (image as CachedText | undefined)?.[decodedTextKey];
+    if (bitmap.poster) {
+      this.cancelTitle(bitmap.poster);
+      const parked =
+        bitmap.showing &&
+        previous &&
+        bitmap.key &&
+        (this.idlePosters ??= new DecodedPosters()).park(
+          owner,
+          bitmap.poster,
+          bitmap.key,
+          previous,
+        );
+      if (!parked) tmTransaction.removeNode(owner, bitmap.poster);
+    }
+    bitmap.key = key;
     bitmap.poster = undefined;
-    bitmap.uri = uri;
-    tmTransaction.setProperty(bitmap.label, "visible", true);
+    bitmap.placement = undefined;
+    // A new fallback Label starts visible. Only undo an actual swap.
+    if (bitmap.showing) {
+      tmTransaction.setProperty(bitmap.label, "visible", true);
+      bitmap.showing = false;
+    }
     if (!uri) return;
+    const cached = key && this.idlePosters?.take(owner, key);
+    if (cached) {
+      bitmap.poster = cached.poster;
+      const placement = this.placeBitmap(cached.poster, uri, image, cached.placement);
+      tmTransaction.setProperty(cached.poster, "visible", true);
+      tmTransaction.setProperty(bitmap.label, "visible", false);
+      // Each assignment needs a distinct identity, even for unchanged geometry.
+      const assignment = (bitmap.placement =
+        placement === cached.placement ? { ...placement } : placement);
+      bitmap.showing = true;
+      // Notify the new observer only if this exact assignment survived the
+      // commit. No decoding event is expected for a still-loaded Poster.
+      // Direct publishes the source in the first microtask after issue.
+      // Deliver readiness after that notification has armed the new address.
+      queueMicrotask(() =>
+        queueMicrotask(() => {
+          if (this.refs.has(owner) && bitmap.placement === assignment && bitmap.showing)
+            bitmap.loadStatus?.("ready");
+        }),
+      );
+      return;
+    }
     // A separate Poster for each URI also gives its decode event a stable
     // identity. A retired source cannot hide the fallback for a newer one.
     const poster = (bitmap.poster = tmTransaction.createElement("poster"));
     tmTransaction.setProperty(poster, "loadSync", true);
     tmTransaction.setProperty(poster, "loadDisplayMode", "scaleToFill");
     tmTransaction.setProperty(poster, "visible", false);
-    this.placeBitmap(poster, image);
+    const placement = this.placeBitmap(poster, uri, image);
+    const present = (ready: boolean) => {
+      if (!this.refs.has(owner) || bitmap.poster !== poster) return;
+      if (ready !== !!bitmap.showing) {
+        joinSdkTransaction();
+        tmTransaction.setProperty(poster, "visible", ready);
+        tmTransaction.setProperty(bitmap.label, "visible", !ready);
+        bitmap.showing = ready;
+      }
+      bitmap.loadStatus?.(ready ? "ready" : "failed");
+    };
     tmTransaction.setProperty(poster, "onLoadStatus", (status: unknown) => {
-      if (bitmap.poster !== poster || !this.refs.has(owner)) return;
-      if (status !== "ready" && status !== "failed") return;
-      const ready = status === "ready";
-      joinSdkTransaction();
-      tmTransaction.setProperty(poster, "visible", ready);
-      tmTransaction.setProperty(bitmap.label, "visible", !ready);
-      bitmap.loadStatus?.(status);
+      if (!this.refs.has(owner)) return;
+      if (bitmap.poster !== poster) {
+        if (status === "failed" || status === "loading") this.idlePosters?.evict(poster);
+        return;
+      }
+      if (status === "ready") {
+        this.decodingTitles?.delete(poster);
+        // A single title on a directional move is ready immediately. A
+        // burst can share the next scene write or one timer transaction.
+        if (
+          !bitmap.showing &&
+          key &&
+          (this.maskReplies || this.readyTitles || this.decodingTitles?.size)
+        ) {
+          (this.readyTitles ??= new Map()).set(poster, () => present(true));
+          if (this.titleTimer === undefined)
+            this.titleTimer = setTimeout(this.flushTitles, titleBatchMs);
+        } else present(true);
+        return;
+      }
+      if (status === "failed" || status === "loading") {
+        this.cancelTitle(poster);
+        if (status === "loading" && key && !bitmap.showing) this.decodingTitles?.add(poster);
+      }
+      if (status === "failed") present(false);
     });
     tmTransaction.insertNode(owner, poster);
-    tmTransaction.setProperty(poster, "uri", uri);
+    if (key) (this.decodingTitles ??= new Set()).add(poster);
+    try {
+      tmTransaction.setProperty(poster, "uri", uri);
+    } catch (error) {
+      this.cancelTitle(poster);
+      throw error;
+    }
+    bitmap.placement = placement;
   }
-  private placeBitmap(poster: DomNode, image?: Partial<BitmapImage>) {
-    tmTransaction.setProperty(poster, "width", image?.width ?? 0);
-    tmTransaction.setProperty(poster, "height", image?.height ?? 0);
-    tmTransaction.setProperty(poster, "translation", [image?.x ?? 0, image?.y ?? 0]);
+  private cancelTitle(poster: DomNode) {
+    this.decodingTitles?.delete(poster);
+    if (this.readyTitles?.delete(poster) && !this.readyTitles.size) this.flushTitles();
+  }
+  private placeBitmap(
+    poster: DomNode,
+    uri: string,
+    image?: Partial<BitmapImage>,
+    before?: BitmapImage,
+  ): BitmapImage {
+    const width = image?.width ?? 0,
+      height = image?.height ?? 0,
+      x = image?.x ?? 0,
+      y = image?.y ?? 0;
+    const moved = before?.x !== x || before.y !== y;
+    if (before) {
+      if (!moved && before.width === width && before.height === height) return before;
+      joinSdkTransaction();
+    }
+    if (before?.width !== width) tmTransaction.setProperty(poster, "width", width);
+    if (before?.height !== height) tmTransaction.setProperty(poster, "height", height);
+    if (moved) tmTransaction.setProperty(poster, "translation", [x, y]);
+    return { uri, width, height, x, y };
   }
   /** Seek a paused Audio node without starting playback. */
   setPausedAudioSeek(node: SceneNodeRef, seconds: number): void {
@@ -301,6 +470,8 @@ export class SdkSceneGraph implements SceneGraphPort {
     // Forget the removed subtree. Iterative, so deep trees cannot overflow the stack.
     const pending: DomNode[] = [nativeChild];
     for (let node = pending.pop(); node; node = pending.pop()) {
+      if (this.decodingTitles?.size || this.readyTitles) this.cancelTitle(node);
+      if (this.idlePosters?.size) this.idlePosters.forget(node);
       const ref = this.refs.get(node);
       if (ref) {
         this.refs.delete(node);
@@ -312,7 +483,7 @@ export class SdkSceneGraph implements SceneGraphPort {
   }
   subscribe(node: SceneNodeRef, field: string, listener: SceneFieldListener): () => void {
     const native = this.native(node);
-    RNR_DIRECT: if (field === "loadStatus") {
+    if (field === "loadStatus") {
       const bitmap = this.bitmapLabels?.get(native);
       if (bitmap) {
         bitmap.loadStatus = listener;
@@ -346,9 +517,34 @@ export class SdkSceneGraph implements SceneGraphPort {
         listener(value);
       };
     }
+    // Mask dimensions can arrive as a burst of separate native events.
+    // Publish the latest measurements together instead of triggering a
+    // separate React commit for every newly ready mask.
+    const dimension =
+      node.type === "maskGroup" && (field === "maskBitmapWidth" || field === "maskBitmapHeight");
+    let active = true;
+    const deliver = dimension
+      ? (value: unknown) => {
+          if (active && this.refs.has(native)) listener(value);
+        }
+      : undefined;
+    if (deliver)
+      observe = (value) => {
+        if (!active || !this.refs.has(native)) return;
+        (this.maskReplies ??= new Map()).set(deliver, value);
+        if (this.maskTimer === undefined) this.maskTimer = setTimeout(this.flushMaskReplies, 0);
+      };
     joinSdkTransaction();
     tmTransaction.setProperty(native, property, observe as TmValue);
     return () => {
+      if (deliver) {
+        active = false;
+        if (this.maskReplies?.delete(deliver) && !this.maskReplies.size) {
+          clearTimeout(this.maskTimer);
+          this.maskTimer = undefined;
+          this.maskReplies = undefined;
+        }
+      }
       joinSdkTransaction();
       tmTransaction.setProperty(native, property, null as unknown as TmValue, observe as TmValue);
     };
@@ -356,6 +552,8 @@ export class SdkSceneGraph implements SceneGraphPort {
   /** Group changes into the current SDK transaction; see inSdkTransaction. */
   batch(work: () => void): void {
     inSdkTransaction(work);
+    if (this.readyTitles && !this.maskReplies) this.flushTitles();
+    this.afterBatch?.();
   }
   native(ref: SceneNodeRef): DomNode {
     const node = this.nativeNodes.get(ref);

@@ -1,4 +1,4 @@
-import { createElement as h, useEffect } from "react";
+import { createElement as h, Fragment, useEffect } from "react";
 import { expect, it } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
@@ -33,6 +33,67 @@ it.each([
     expect(child?.fields.translation).toEqual([0, 3]);
     expect(await render(0)).toBe(child);
     expect(warnings.count("C03_BORDER")).toBe(1);
+  } finally {
+    root.unmount();
+    input.dispose();
+  }
+});
+
+it.each([
+  { name: "View", type: View },
+  { name: "observed View", type: View, props: { onPressIn() {} } },
+  { name: "Pressable", type: Pressable },
+])("keeps $name children and draws decorations behind them as styles appear", async (entry) => {
+  const input = new NativeInput();
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    input,
+    text,
+    viewport: { width: 640, height: 360 },
+    graphics: { effects: true },
+  });
+  const events: string[] = [];
+  function Child({ id }: { id: string }) {
+    useEffect(() => {
+      events.push("mount " + id);
+      return () => void events.push("unmount " + id);
+    }, [id]);
+    return h(View, { nativeID: id, style: { width: 8, height: 8 } });
+  }
+  try {
+    for (const content of [
+      h(Child, { id: "one" }),
+      h(Fragment, null, h(Child, { id: "one" })),
+      [h(Child, { id: "one", key: "a" }), h(Child, { id: "two", key: "b" })],
+    ]) {
+      const render = async (style: object) => {
+        root.render(
+          h(entry.type, { ...entry.props, style: { width: 120, height: 60, ...style } }, content),
+        );
+        await root.whenCommitted();
+        return [...scene.nodes.values()].find((node) => node.fields.id === "one")!;
+      };
+      const first = await render({});
+      expect(first).toBeDefined();
+      events.length = 0;
+      for (const style of [
+        { borderWidth: 3 },
+        {},
+        { borderRadius: 8 },
+        { borderRadius: 8, borderWidth: 2 },
+        {},
+      ]) {
+        const child = await render(style);
+        expect(child).toBe(first);
+        expect(events).toEqual([]);
+        if (style.borderWidth || style.borderRadius) {
+          expect(child.parent!.children[0].type).toBe("rectangle");
+          expect(child.parent!.children.indexOf(child)).toBeGreaterThan(0);
+        }
+      }
+      root.render(null);
+      await root.whenCommitted();
+    }
   } finally {
     root.unmount();
     input.dispose();

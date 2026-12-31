@@ -1,7 +1,7 @@
 import { warnOnce } from "../host/degrade";
-import type { SceneRootOptions } from "../renderer/SceneRoot";
+import type { SceneRootOptions } from "./engine.types";
 import { resolveReferences } from "../renderer/sceneElements";
-import { RokuHostError, type SceneFields } from "../scene/sceneGraph.types";
+import { RokuHostError, type SceneFields, type SceneGraphPort } from "../scene/sceneGraph.types";
 import { InlineLines } from "./inlineLines";
 import { FIELDS, type Element, type FieldChange } from "./node";
 import { createDirectReconciler } from "./reconciler";
@@ -160,11 +160,11 @@ export class RawSceneFields {
   }
 }
 
-export const createRawSceneRoot: typeof import("../renderer/SceneRoot").createSceneRoot = (
-  port,
-  onError,
-  options = {},
-) => {
+export function createRawSceneRoot(
+  port: SceneGraphPort,
+  onError?: (error: Error, kind: "uncaught" | "caught" | "recoverable") => unknown,
+  options: SceneRootOptions = {},
+) {
   const raw = new RawSceneFields(options);
   // Raw fields have no logical viewport or font measurement.
   const scene = new DirectScene(
@@ -179,4 +179,4 @@ export const createRawSceneRoot: typeof import("../renderer/SceneRoot").createSc
         ? () => options.afterCommit?.(raw.tree(scene))
         : () => options.afterIdleCommit?.();
   return createDirectReconciler(scene);
-};
+}

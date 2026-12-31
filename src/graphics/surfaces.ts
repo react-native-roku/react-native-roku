@@ -121,6 +121,16 @@ export function normalizeBorders(style: LayoutStyle): LayoutStyle {
 }
 
 export function hasRoundedCorners(style: LayoutStyle): boolean {
+  if (
+    style.borderTopLeftRadius == null &&
+    style.borderTopRightRadius == null &&
+    style.borderBottomRightRadius == null &&
+    style.borderBottomLeftRadius == null
+  ) {
+    const value = style.borderRadius;
+    return value != null && radius(value) > 0;
+  }
+  // Check all overrides so a bad later corner still triggers strict mode.
   let rounded = false;
   for (const field of cornerFields) {
     const value = style[field] ?? style.borderRadius;
@@ -140,55 +150,83 @@ export function surfaceRadii(
   width: number,
   height: number,
 ): [number, number, number, number] {
-  const radii = cornerFields.map((field) => radius(style[field] ?? style.borderRadius ?? 0));
-  const factor = Math.min(
-    1,
-    ...[
-      [width, radii[0] + radii[1]],
-      [width, radii[2] + radii[3]],
-      [height, radii[0] + radii[3]],
-      [height, radii[1] + radii[2]],
-    ].map(([limit, sum]) => (sum ? limit / sum : 1)),
+  const tl = radius(style.borderTopLeftRadius ?? style.borderRadius ?? 0);
+  const tr = radius(style.borderTopRightRadius ?? style.borderRadius ?? 0);
+  const br = radius(style.borderBottomRightRadius ?? style.borderRadius ?? 0);
+  const bl = radius(style.borderBottomLeftRadius ?? style.borderRadius ?? 0);
+  // All four edges constrain the same scale. A square edge imposes no limit.
+  const factor = Math.max(
+    0,
+    Math.min(
+      1,
+      tl + tr ? width / (tl + tr) : 1,
+      br + bl ? width / (br + bl) : 1,
+      tl + bl ? height / (tl + bl) : 1,
+      tr + br ? height / (tr + br) : 1,
+    ),
   );
-  return radii.map((radius) => radius * Math.max(0, factor)) as [number, number, number, number];
+  return [tl * factor, tr * factor, br * factor, bl * factor];
 }
+
+type MaskDisplay = TextureBounds & { readonly scale: number };
 
 /** A single alpha surface clips the entire subtree in SceneGraph. */
 export function roundedMask(
   style: LayoutStyle,
   width: number,
   height: number,
-  display?: { readonly scale: number; readonly width: number; readonly height: number },
+  display?: MaskDisplay,
+) {
+  return roundedMaskFromRadii(surfaceRadii(style, width, height), width, height, display);
+}
+
+export function roundedMaskFromRadii(
+  resolved: readonly [number, number, number, number],
+  width: number,
+  height: number,
+  display?: MaskDisplay,
 ) {
   const scale = display?.scale ?? 1;
   const extent = display ? Math.round : Math.ceil;
   const drawWidth = display ? Math.max(1, extent(width * scale)) : width;
   const drawHeight = display ? Math.max(1, extent(height * scale)) : height;
-  const radii = surfaceRadii(style, width, height).map((radius) =>
-    display ? Math.round(radius * scale * 8) / 8 : radius,
-  );
+  const radii = display ? resolved.map((radius) => Math.round(radius * scale * 8) / 8) : resolved;
   const bitmapWidth = Math.max(1, Math.min(2048, display?.width ?? 2048, extent(drawWidth)));
   const bitmapHeight = Math.max(1, Math.min(2048, display?.height ?? 2048, extent(drawHeight)));
   const corners = (set: (row: number, column: number, alpha: number) => void) => {
     const stepX = drawWidth / bitmapWidth,
       stepY = drawHeight / bitmapHeight;
     const aa = Math.hypot(stepX, stepY) / 2;
-    radii.forEach((radius, corner) => {
-      if (!radius || !aa) return;
+    const uniform = radii[0] === radii[1] && radii[0] === radii[2] && radii[0] === radii[3];
+    // Equal corners share coverage even when the bitmap scales differently
+    // on each axis. Reflect the sampled pixel, not its logical coordinates.
+    for (let corner = 0; corner < (uniform ? 1 : 4); corner++) {
+      const radius = radii[corner];
+      if (!radius || !aa) continue;
       const right = corner === 1 || corner === 2;
       const bottom = corner >= 2;
-      for (let y = 0; y < Math.min(bitmapHeight, Math.ceil(radius / stepY)); y++) {
-        for (let x = 0; x < Math.min(bitmapWidth, Math.ceil(radius / stepX)); x++) {
+      const rows = Math.min(bitmapHeight, Math.ceil(radius / stepY));
+      const columns = Math.min(bitmapWidth, Math.ceil(radius / stepX));
+      for (let y = 0; y < rows; y++) {
+        const edgeY = radius - (y + 0.5) * stepY;
+        if (edgeY <= 0) break;
+        const row = bottom ? bitmapHeight - y - 1 : y;
+        for (let x = 0; x < columns; x++) {
           const edgeX = radius - (x + 0.5) * stepX;
-          const edgeY = radius - (y + 0.5) * stepY;
-          if (edgeX <= 0 || edgeY <= 0) continue;
+          if (edgeX <= 0) break;
           const coverage = (radius - Math.hypot(edgeX, edgeY) + aa) / (2 * aa);
-          const row = bottom ? bitmapHeight - y - 1 : y;
-          const column = right ? bitmapWidth - x - 1 : x;
-          if (coverage < 1) set(row, column, Math.round(255 * Math.max(0, coverage)));
+          // Everything closer to the center on this row is also opaque.
+          if (coverage >= 1) break;
+          const alpha = Math.round(255 * Math.max(0, coverage));
+          set(row, right ? bitmapWidth - x - 1 : x, alpha);
+          if (uniform) {
+            set(y, bitmapWidth - x - 1, alpha);
+            set(bitmapHeight - y - 1, x, alpha);
+            set(bitmapHeight - y - 1, bitmapWidth - x - 1, alpha);
+          }
         }
       }
-    });
+    }
   };
   return {
     key: display
@@ -221,6 +259,13 @@ export function roundedMask(
       : {}),
   };
 }
+const borderSides = [
+  ["borderTopWidth", "borderTopColor"],
+  ["borderRightWidth", "borderRightColor"],
+  ["borderBottomWidth", "borderBottomColor"],
+  ["borderLeftWidth", "borderLeftColor"],
+] as const;
+
 /**
  * The border width a rounded surface insets, and whether the four sides differ
  * in width or color. Sides that differ are drawn by `RoundedBorder`; the inset
@@ -228,12 +273,13 @@ export function roundedMask(
  */
 export function roundedBorder(style: LayoutStyle): { width: number; asymmetric: boolean } {
   const width = borderWidth(style.borderWidth ?? 0);
-  const asymmetric = ["Top", "Right", "Bottom", "Left"].some(
-    (edge) =>
-      borderWidth(style[`border${edge}Width`] ?? width) !== width ||
-      (style[`border${edge}Color`] != null && style[`border${edge}Color`] !== style.borderColor),
-  );
-  return { width, asymmetric };
+  for (const [widthKey, colorKey] of borderSides) {
+    const side = style[widthKey];
+    if (side != null && borderWidth(side) !== width) return { width, asymmetric: true };
+    const color = style[colorKey];
+    if (color != null && color !== style.borderColor) return { width, asymmetric: true };
+  }
+  return { width, asymmetric: false };
 }
 /** `roundedBorder(style).width`, saying once in development that differing sides are not inset exactly. */
 export function insetBorder(style: LayoutStyle): number {

@@ -1,4 +1,11 @@
 declare const __RNR_PERF_TRACE__: boolean;
+import {
+  acquireMaskForCommit,
+  type MaskAcquisition,
+  acquireForCommit,
+  joinRasterBatch,
+  decodedTextKey,
+} from "./acquireRaster";
 import { warnOnce } from "../host/degrade";
 import { rasterRequestOwner } from "../scene/performanceTrace";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -21,6 +28,10 @@ import {
   warnTextureReduction,
   type TextureBounds,
 } from "./textureBounds";
+type PixelRequest = Parameters<MaskAcquisition>[0] & {
+  /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
+  roundedMaskScanlines?: () => Uint8Array;
+};
 export interface TextRasterTransport {
   /** Alpha coverage or straight RGBA pixels with the authored opacity still unapplied. */
   mask(spec: TextRasterSpec): Promise<Uint8Array>;
@@ -80,24 +91,49 @@ export class TextRasterCache implements TextRasterProvider {
     private readonly bounds?: TextureBounds,
     prioritizeVisible = false,
   ) {
-    RNR_DIRECT: if (prioritizeVisible) {
-      this.queue = new VisibleRasterQueue((entry) => {
-        this.entries.delete(entry.key);
-        this.bytes -= entry.size;
-      });
+    if (prioritizeVisible) {
+      const native = joinRasterBatch in transport;
+      const join = native && transport[joinRasterBatch];
+      this.queue = new VisibleRasterQueue(
+        (entry) => {
+          this.entries.delete(entry.key);
+          this.bytes -= entry.size;
+        },
+        typeof join === "function" ? (submit) => join(submit) : undefined,
+      );
       // Share this queue's weak index with the separately bundled frontend.
-      this.resumeQueued = Object.assign(this.queue.resume, {
+      const resume = native ? this.queue.finishBatch : this.queue.resume;
+      if (native) {
+        const acquire: MaskAcquisition = (request) => this.pixelImage(request, true);
+        Object.assign(resume, { [acquireMaskForCommit]: acquire });
+      }
+      this.resumeQueued = Object.assign(resume, {
         [Symbol.for("react-native-roku.pendingBitmapSlots")]: this.queue.slots,
       });
     }
   }
 
   async acquire(request: TextRasterRequest): Promise<TextRasterLease> {
-    const spec = textRasterSpec(request, true, this.bounds),
-      key = JSON.stringify(spec);
-    return this.acquireImage(key, textBytes(spec), (name) => this.render(spec, name), request);
+    return this.textImage(request, false);
   }
   async acquireInline(request: InlineRasterRequest): Promise<TextRasterLease> {
+    return this.inlineImage(request, false);
+  }
+  [acquireForCommit](request: TextRasterRequest | InlineRasterRequest) {
+    return "runs" in request ? this.inlineImage(request, true) : this.textImage(request, true);
+  }
+  private textImage(request: TextRasterRequest, immediate: boolean) {
+    const spec = textRasterSpec(request, true, this.bounds),
+      key = JSON.stringify(spec);
+    return this.acquireImage(
+      key,
+      textBytes(spec),
+      (name) => this.render(spec, name),
+      request,
+      immediate ? "commit" : undefined,
+    );
+  }
+  private inlineImage(request: InlineRasterRequest, immediate: boolean) {
     const specs = inlineRasterSpecs(request, true, this.bounds),
       spec = specs[0];
     return this.acquireImage(
@@ -135,18 +171,19 @@ export class TextRasterCache implements TextRasterProvider {
         };
       },
       request,
+      immediate ? "commit" : undefined,
     );
   }
-  async acquirePixels(request: {
-    key: string;
-    kind?: "mask";
-    priority?: RasterPriority;
-    width: number;
-    height: number;
-    pixels: Uint8Array | (() => Uint8Array);
-    /** Indexed white-alpha scanlines from the frontend rounded-clip producer. */
-    roundedMaskScanlines?: () => Uint8Array;
-  }): Promise<TextRasterLease> {
+  acquirePixels(request: PixelRequest): Promise<TextRasterLease> {
+    // Return the pending lease directly so a ready mask can join the next
+    // raster request in the same SDK transaction. Validation still rejects.
+    try {
+      return Promise.resolve(this.pixelImage(request, false));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+  private pixelImage(request: PixelRequest, immediate: boolean) {
     const { key, width, height, pixels, roundedMaskScanlines, kind } = request;
     if (
       !validRasterEdge(width) ||
@@ -188,20 +225,22 @@ export class TextRasterCache implements TextRasterProvider {
         };
       },
       request,
-      kind === "mask",
+      kind,
+      immediate,
     );
   }
-  private async acquireImage(
+  private acquireImage(
     key: string,
     size: number,
     render: (name: string) => Promise<TextRasterImage>,
     request: { readonly priority?: RasterPriority },
-    mask = false,
-  ): Promise<TextRasterLease> {
+    mode?: "commit" | "mask",
+    immediate = mode === "commit",
+  ): TextRasterLease | Promise<TextRasterLease> {
     // Read scheduling inputs before reserving space. A request getter may
     // dispose the cache, and a closed queue cannot accept another draw.
     let priority: RasterPriority | undefined;
-    RNR_DIRECT: if (this.queue && !this.disposed) {
+    if (this.queue && !this.disposed) {
       priority = request.priority;
       // A busy transport cannot drain obsolete requests before the renderer
       // retries a refused draw. Recheck them before looking up this key,
@@ -241,8 +280,10 @@ export class TextRasterCache implements TextRasterProvider {
             console.log("RNR_COST raster " + started + " " + ended);
             console.log(`RNR_T raster-ended id=${name} status=ready ${ended}`);
           }
+          if (mode === "commit" && joinRasterBatch in this.transport)
+            Object.defineProperty(image, decodedTextKey, { value: { bytes: size } });
           owned.image = image;
-          RNR_DIRECT: if (owned.owners) {
+          if (owned.owners) {
             const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.resolve(image);
@@ -256,7 +297,7 @@ export class TextRasterCache implements TextRasterProvider {
             this.entries.delete(key);
             this.bytes -= size;
           }
-          RNR_DIRECT: if (owned.owners) {
+          if (owned.owners) {
             const owners = owned.owners;
             owned.owners = undefined;
             for (const owner of owners) owner.reject(error);
@@ -282,12 +323,13 @@ export class TextRasterCache implements TextRasterProvider {
             "C04_RASTER_DISPOSED",
             "Text raster resources retired before drawing",
           );
-        // Keep invocation synchronous; only its result joins the published
-        // pending identity shared by every current acquisition.
-        RNR_DIRECT: if (this.queue) {
+        // The SDK queue can submit one visible title at batch close.
+        // Without a queue, defer Direct draws until the transaction ends.
+        // Unqueued public requests still start synchronously.
+        if (this.queue) {
           this.queue.enqueue({
             entry,
-            mask,
+            mask: mode === "mask",
             run: () => {
               RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
                 console.log(`RNR_T raster-issued id=${name} ${Date.now()}`);
@@ -295,8 +337,18 @@ export class TextRasterCache implements TextRasterProvider {
             },
             reject: rejectImage,
           });
-        }
-        if (!this.queue) void render(name).then(resolveImage, rejectImage);
+        } else if (mode === "commit") {
+          void Promise.resolve()
+            .then(() => {
+              if (this.disposed)
+                throw new RokuHostError(
+                  "C04_RASTER_DISPOSED",
+                  "Text raster resources retired before drawing",
+                );
+              return render(name);
+            })
+            .then(resolveImage, rejectImage);
+        } else void render(name).then(resolveImage, rejectImage);
       } catch (error) {
         rejectImage(error);
       }
@@ -304,11 +356,15 @@ export class TextRasterCache implements TextRasterProvider {
       this.entries.delete(key);
       this.entries.set(key, entry);
       entry.references++;
-      RNR_DIRECT: if (entry.owners) this.queue!.joined(entry);
+      if (immediate && entry.image) return imageLease(entry, entry.image);
+      if (entry.owners) this.queue!.joined(entry);
     }
+    return this.waitForLease(entry, priority);
+  }
+  private async waitForLease(entry: Entry, priority: RasterPriority | undefined) {
     let pending = entry.pending;
     let slot: { recheck?: () => void } | undefined;
-    RNR_DIRECT: if (this.queue && !entry.image) {
+    if (this.queue && !entry.image) {
       if (!priority) entry.required = true;
       else {
         slot = this.queue.slots.get(priority);
@@ -326,7 +382,7 @@ export class TextRasterCache implements TextRasterProvider {
       entry.references--;
       throw error;
     } finally {
-      RNR_DIRECT: if (slot) slot.recheck = undefined;
+      if (slot) slot.recheck = undefined;
     }
     if (this.disposed) {
       entry.references--;
@@ -415,7 +471,7 @@ export class TextRasterCache implements TextRasterProvider {
     this.disposed = true;
     this.disposing = true;
     try {
-      RNR_DIRECT: this.queue?.close();
+      this.queue?.close();
       this.entries.clear();
       this.bytes = 0;
       this.transport.dispose();
@@ -468,7 +524,7 @@ const coveredRasterDelay = 500;
 
 /** Work waits here until it can claim the serialized native raster transport. */
 class VisibleRasterQueue {
-  readonly slots = new WeakMap<RasterPriority, { recheck?: () => void }>();
+  readonly slots = new WeakMap<RasterPriority, { kind: "text" | "mask"; recheck?: () => void }>();
   private readonly jobs: QueuedRaster[] = [];
   private queuedMasks = 0;
   private consecutiveMasks = 0;
@@ -479,7 +535,10 @@ class VisibleRasterQueue {
   private coveredTimer?: ReturnType<typeof setTimeout>;
   private coveredReady = false;
 
-  constructor(private readonly removeEntry: (entry: Entry) => void) {}
+  constructor(
+    private readonly removeEntry: (entry: Entry) => void,
+    private readonly joinRestoredTitle?: (submit: () => void) => void,
+  ) {}
 
   enqueue(job: QueuedRaster) {
     this.jobs.push(job);
@@ -491,6 +550,31 @@ class VisibleRasterQueue {
     if (this.closed || this.active || this.scheduled || !this.jobs.length) return;
     this.scheduled = true;
     queueMicrotask(this.drain);
+  };
+
+  // Direct has published its placements and finished the dirty walk.
+  readonly finishBatch = () => {
+    if (this.coveredTimer !== undefined && this.joinRestoredTitle && !this.queuedMasks) {
+      // The earlier screen might be back. The usual drain remains scheduled
+      // for a still-covered title or a newer request with higher priority.
+      this.resume();
+      if (this.scheduled) this.joinRestoredTitle(this.tryRestoredTitle);
+    } else if (this.scheduled && this.jobs.length === 1 && !this.queuedMasks) this.drain();
+    else this.resume();
+  };
+
+  private readonly tryRestoredTitle = () => {
+    if (!this.scheduled || this.closed || this.active || this.checking || this.queuedMasks) return;
+    const entry = this.jobs[0]?.entry;
+    // Never scan the queue, encode pixels, or invoke a caller's priority
+    // function inside the SDK commit. Only Direct registers its own slots.
+    if (entry?.owners?.size !== 1 || entry.required) return;
+    const owner = entry.owners.values().next().value;
+    if (!owner || this.slots.get(owner.priority)?.kind !== "text") return;
+    if (this.inspect(0) !== "visible") return;
+    this.consecutiveMasks = 0;
+    this.start(0);
+    this.resetCoveredDelay();
   };
 
   joined(entry: Entry) {
@@ -593,6 +677,7 @@ class VisibleRasterQueue {
   }
 
   private drain = () => {
+    if (!this.scheduled) return;
     this.scheduled = false;
     if (this.closed || this.active) return;
     // One mask can reveal a row. Give a waiting title a turn after two.

@@ -1,5 +1,14 @@
 # Upgrading react-native-roku
 
+## Projects using the old renderer
+
+Direct is the only renderer. Remove `RNR_ENGINE=planned` and the `engine`
+setting from `roku.config.json`, then rebuild the channel. Existing explicit
+`direct` settings still work. Remove `RNR_TEST_ENGINE` from test commands
+and use `pnpm test` for the complete host suite. Raw `createSceneRoot` users
+should return prepared fields synchronously. A promise leaves the authored
+fields in place for that commit and triggers the `DIRECT_RAW_ROOT` warning.
+
 **Using 0.88.3?** Check the [13 libraries without a replacement binding](library-support.md#does-not-load-yet)
 before changing your lockfile. Five threw on the recording host and eight
 still need a run. If your app needs one of those adapters, keep the exact
@@ -188,9 +197,7 @@ line-specific stable tag is `rn-0.86`. [API stability](api-stability.md) and the
 ## From 0.86.0 to 0.86.1
 
 Update to `react-native-roku@rn-0.86` and rebuild the channel to pick up the
-renderer changes. The direct engine remains the default. To use the deprecated
-planned engine for this build, set `RNR_ENGINE=planned` or set
-`"engine": "planned"` in `roku.config.json`.
+renderer changes.
 
 ## Behaviour changes
 

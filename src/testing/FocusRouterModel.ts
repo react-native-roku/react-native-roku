@@ -2,8 +2,6 @@ import type { PreparedScrollRange } from "../react-native/root/focusTable";
 import type { SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "./RecordingSceneGraph";
 
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
 /** A host journey can delay native focus writes and the observations crossing
  * back to JS. Unit tests use synchronous writes and explicitly flush reports. */
 export interface JourneyFocusTransport {
@@ -30,8 +28,10 @@ interface Table {
   readonly ack: number;
   readonly focus: string;
   readonly full?: boolean;
+  readonly resetCache?: boolean;
   readonly prepared?: boolean;
   readonly nodes: Readonly<Record<string, Entry>>;
+  readonly routes?: Readonly<Record<string, readonly string[]>>;
   readonly drop?: readonly string[];
 }
 
@@ -78,22 +78,25 @@ export class FocusRouterModel {
     if (transport?.cacheNativeNodes) this.found = new Map();
   }
 
+  cacheHits = 0;
+  cacheMisses = 0;
   private find(id: string): RecordedSceneNode | undefined {
     const cached = this.found?.get(id);
-    if (cached && cached.fields.id === id) return cached;
-    const candidates = [...this.scene.nodes.values()];
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      // Drawing Font handles live in the recorder for resource accounting.
-      // Anonymous faces cannot be a focus target. Keep named nodes in
-      // recording order and avoid counting host predicates through idle faces.
-      let kept = 0;
-      for (const node of candidates)
-        if (node.type !== "font" || node.fields.id !== undefined) candidates[kept++] = node;
-      candidates.length = kept;
+    if (cached && cached.fields.id === id) {
+      this.cacheHits++;
+      return cached;
     }
+    if (this.found) this.cacheMisses++;
+    const candidates = [...this.scene.nodes.values()];
+
+    // Drawing Font handles live in the recorder for resource accounting.
+    // Anonymous faces cannot be a focus target. Keep named nodes in
+    // recording order and avoid counting host predicates through idle faces.
+    let kept = 0;
+    for (const node of candidates)
+      if (node.type !== "font" || node.fields.id !== undefined) candidates[kept++] = node;
+    candidates.length = kept;
+
     const found = candidates.find((node) => node.fields.id === id);
     if (found) this.found?.set(id, found);
     return found;
@@ -117,12 +120,18 @@ export class FocusRouterModel {
     if (table.full === true || !this.nodes) {
       this.nodes = new Map();
       this.found?.clear();
-    }
+    } else if (table.resetCache) this.found?.clear();
     for (const id of table.drop ?? []) {
       this.nodes.delete(id);
       this.found?.delete(id);
     }
     for (const [id, entry] of Object.entries(table.nodes)) this.nodes.set(id, entry);
+    if (table.routes) {
+      for (const [id, dirs] of Object.entries(table.routes)) {
+        const existing = this.nodes.get(id);
+        if (existing) this.nodes.set(id, { ...existing, dirs });
+      }
+    }
     this.generation = table.gen;
     this.acknowledged = table.ack;
     if (table.seq < this.sequence) {

@@ -64,8 +64,8 @@ body:
   - type: input
     id: engine
     attributes:
-      label: Renderer and build profile
-      description: Direct is the default engine. Mention any engine override and whether this was a development or production build.
+      label: Build profile
+      description: Mention the bundler and whether this was a development or production build.
   - type: input
     id: tools
     attributes:

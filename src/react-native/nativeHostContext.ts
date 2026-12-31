@@ -97,6 +97,7 @@ export interface FocusPaint {
  * all; `focused` and `resting` carry the opacity and scale that differ.
  */
 export interface FocusPresentation {
+  readonly border?: { readonly focused: string; readonly resting: string };
   readonly focusedColor?: string | number;
   readonly restingColor?: string | number;
   readonly focused?: FocusPaint;

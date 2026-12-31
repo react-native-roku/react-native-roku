@@ -180,13 +180,9 @@ What to expect when you port an app:
 entries, Expo apps, pnpm and porting react-native-tvos screens. Moving from 0.2
 or 0.3.0-alpha.0? Read [upgrading](docs/upgrading.md).
 
-The default Direct engine applies committed React changes to SceneGraph. The
-Planned engine creates a separate operation list before applying it. To use
-Planned for a build,
-set `RNR_ENGINE=planned` or add `"engine": "planned"` to `roku.config.json`.
-The environment setting takes precedence. The planned engine is deprecated
-and remains available as a rollback in 0.88. The next release removes it. Existing
-`RNR_EXPERIMENTS=direct-commit` settings can be removed.
+Direct is the only renderer. Remove `RNR_ENGINE=planned` from the build
+environment and remove `"engine": "planned"` from `roku.config.json`
+before rebuilding. The old `direct-commit` opt-in is unnecessary.
 
 ## Libraries
 

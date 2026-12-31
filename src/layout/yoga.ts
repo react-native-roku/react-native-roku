@@ -4,7 +4,7 @@ import { startupMark } from "../scene/performanceTrace";
 import loadYoga from "./yogaAssembly.inlined.mjs";
 
 /**
- * The raw Yoga 2.0.1 surface that {@link FlexLayoutTree} uses. These are the
+ * The raw Yoga 2.0.1 surface that {@link DirectLayout} uses. These are the
  * unit-specific methods, not yoga-layout's JavaScript wrapper, which parses
  * every length and dispatches on its unit in each call; the layout code already
  * knows the unit, and on Roku's interpreter that wrapper is measurable work.

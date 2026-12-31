@@ -124,7 +124,7 @@ it("keeps a direction pressed while a focus request waits and applies it from th
     f.scene.operations.length = 0;
     // The next screen adds controls, and the application asks for one of them
     // before its commit is applied.
-    const direct = process.env.RNR_TEST_ENGINE === "direct";
+
     let beforePublication: unknown[] | undefined;
     const requestAndPress = () => {
       f.host.requestFocus("below-0");
@@ -133,13 +133,13 @@ it("keeps a direction pressed while a focus request waits and applies it from th
     };
     // Each engine receives the key while the new control is still unpublished.
     // A direct render publishes before it returns, so dispatch from its layout effect.
-    if (direct) f.duringNextCommit(requestAndPress);
+    f.duringNextCommit(requestAndPress);
     f.root.render(f.screen(["card-0", "card-1", "card-2"], "Two", true));
     await tick(10);
-    if (!direct) requestAndPress();
+
     await tick(10);
     expect(beforePublication).toEqual([]);
-    expect(f.requests()).toEqual(direct ? ["below-0"] : []);
+    expect(f.requests()).toEqual(["below-0"]);
     await f.drain();
     expect(f.requests()).toEqual(["below-0"]);
     f.input.observeFocus("below-0", true);
@@ -167,8 +167,7 @@ it("gives focus to a control without waiting for the commits that follow a lost 
     await tick(10);
     // The direct commit already started the follow-up bitmap in onLayout.
     // Keep that lease outstanding while waiting for native focus recovery.
-    if (process.env.RNR_TEST_ENGINE === "direct") expect(f.rasters.pending).toBeGreaterThan(0);
-    else f.rasters.resolve();
+    expect(f.rasters.pending).toBeGreaterThan(0);
     await tick(120);
     expect(f.rasters.pending).toBeGreaterThan(0);
     // Focus is found while that bitmap is pending.

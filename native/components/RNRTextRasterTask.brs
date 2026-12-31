@@ -35,6 +35,7 @@ sub runRaster()
             if type(message) = "roSGNodeEvent" then command = message.getData() else command = ""
         end if
     end while
+    m.canvas = invalid
     removeTextAssets()
 end sub
 
@@ -159,10 +160,43 @@ function newTextBitmap(request as object, background as integer) as object
     width = Int(request.width)
     height = Int(request.height)
     if width <> request.width or height <> request.height then return { error: "Invalid native text bitmap dimensions" }
-    bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
-    if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
-    bitmap.clear(background)
-    return { bitmap: bitmap, width: width, height: height }
+    if width * height > keptCanvasPixels()
+        bitmap = CreateObject("roBitmap", { width: width, height: height, alphaEnable: true })
+        if bitmap = invalid then return { error: "Native text bitmap allocation failed" }
+        bitmap.clear(background)
+        return { bitmap: bitmap, width: width, height: height }
+    end if
+    ' Allocating a bitmap waits for the render thread: on a Roku Stick (OS 16.0.4)
+    ' it took 50-95 ms of a 130 ms text. Texts up to a small size share one kept
+    ' canvas instead; each clears and reads back only its own top-left region.
+    kept = m.canvas
+    if kept = invalid or kept.getWidth() < width or kept.getHeight() < height
+        keptWidth = width
+        keptHeight = height
+        if kept <> invalid
+            if kept.getWidth() > keptWidth then keptWidth = kept.getWidth()
+            if kept.getHeight() > keptHeight then keptHeight = kept.getHeight()
+            if keptWidth * keptHeight > keptCanvasPixels()
+                keptWidth = width
+                keptHeight = height
+            end if
+        end if
+        m.canvas = invalid
+        kept = CreateObject("roBitmap", { width: keptWidth, height: keptHeight, alphaEnable: true })
+        if kept = invalid then return { error: "Native text bitmap allocation failed" }
+        m.canvas = kept
+    end if
+    ' Without blending the rectangle replaces the region's pixels, alpha included.
+    kept.setAlphaEnable(false)
+    kept.drawRect(0, 0, width, height, background)
+    kept.setAlphaEnable(true)
+    return { bitmap: kept, width: width, height: height }
+end function
+
+' The largest kept canvas, in pixels (512 KB): labels and titles fit, a large
+' shadowed title gets a bitmap of its own that is released after its request.
+function keptCanvasPixels() as integer
+    return 131072
 end function
 
 ' Validates one run's font and glyph commands. Returns { font, commands } or { error }.

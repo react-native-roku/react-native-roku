@@ -33,7 +33,7 @@ providers and the choice of which control should receive focus.
    [mountApplication](../src/application/mountApplication.ts) owns the
    root, input and cleanup. A custom host can supply its own
    [application lifetime](getting-started.md#custom-application-lifetime).
-4. **Render and lay out.** The default [Direct engine](../src/direct/index.ts)
+4. **Render and lay out.** The [Direct renderer](../src/direct/index.ts)
    implements React’s [host configuration](../src/direct/reconciler.ts).
    [DirectLayout](../src/direct/layout.ts) maintains Yoga nodes. Look in
    [layout](../src/layout/) for font selection, paragraph measurement
@@ -43,7 +43,7 @@ providers and the choice of which control should receive focus.
    By default JavaScript decides directional moves. With `"focusEngine": true`
    the host also creates `RNRFocusRouter`, which can use prepared targets
    on the render thread and report the move with the key. This option is
-   separate from renderer selection. Trace a focus request through
+   independent of the renderer. Trace a focus request through
    [focusRequests](../src/react-native/root/focusRequests.ts) and distinguish
    the requested target from a focus observation. An unhandled Back press
    makes the SDK host request exit.
@@ -69,17 +69,14 @@ factory gets the public [platform services](porting-a-library.md#what-platform-o
 from [the native module registry](../src/services/nativeModuleRegistry.ts).
 Keep package-specific API translation in the library or companion.
 
-## Two renderers
+## Renderer entry points
 
-[The build options](../build/performanceOptions.mjs) default to `direct`.
-`RNR_ENGINE` takes precedence over `engine` in `roku.config.json`.
-[The bundlers choose the entry](../build/nativeRootEngine.mjs) before
-collecting dependencies. That explains why reading
-[nativeRootEngine.ts](../src/react-native/nativeRootEngine.ts) alone
-shows the older implementation. The deprecated `planned` engine uses
-[createNativeRoot](../src/react-native/createNativeRoot.ts) and
-[SceneRoot](../src/renderer/SceneRoot.ts) to plan writes before applying
-them. When reporting a difference, include the engine and bundler.
+[Direct](../src/direct/index.ts) exports both roots. The application root adds
+React Native layout, input, presentation and resource lifetimes. The raw
+[scene root](../src/direct/rawRoot.ts) applies authored SceneGraph fields.
+Both use the same reconciler. Imports resolve the same way in tests, previews,
+Metro and esbuild. The [font plug-in](../build/fontMetricsPlugin.mjs) resolves
+packaged glyph advances for a channel build.
 
 ## Where to change behavior
 

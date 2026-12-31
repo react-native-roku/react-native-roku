@@ -50,7 +50,7 @@ async function flush() {
           const result = next.task();
           if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === "function")
             await result;
-          RNR_DIRECT: if (result === yieldAfterInteractionTask) {
+          if (result === yieldAfterInteractionTask) {
             next.resolve();
             break;
           }

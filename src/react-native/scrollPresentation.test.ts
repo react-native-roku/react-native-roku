@@ -401,44 +401,10 @@ describe("scrolling falls back to React's commit", () => {
       scroll.current!.scrollTo({ y: 120 });
       expect(early.written + early.refused).toBe(0);
       await settle(root);
-      const window = [...scene.nodes.values()].find((entry) => entry.fields.id === "window")!;
+      const window = [...scene.nodes.values()].find((n) => n.fields.id === "window")!;
       expect(window.children[0].fields.translation).toEqual([0, -120]);
     } finally {
       root.unmount();
-    }
-  });
-
-  it("writes nothing early while a commit is still being prepared", async () => {
-    const gate: FontGate = { ready: true, waiting: [] };
-    const f = await mountScroll({ gate });
-    try {
-      gate.ready = false;
-      f.root.runSync(() => f.control.label("pending"));
-      const direct = process.env.RNR_TEST_ENGINE === "direct";
-      if (direct) {
-        expect(gate.waiting).toHaveLength(0);
-        expect([...f.scene.nodes.values()].some((node) => node.fields.text === "label 2")).toBe(
-          true,
-        );
-      } else expect(gate.waiting.length).toBeGreaterThan(0);
-      f.scene.operations.length = 0;
-      f.scroll.scrollTo({ y: 90 });
-      if (direct) {
-        expect(early.written).toBe(1);
-        expect(f.layer().fields.translation).toEqual([0, 2 - 90]);
-      } else {
-        expect(early.refused).toBe(1);
-        expect(f.translations(f.layer())).toEqual([]);
-      }
-      gate.ready = true;
-      for (const release of gate.waiting.splice(0)) release();
-      await settle(f.root);
-      expect(f.layer().fields.translation).toEqual([0, 2 - 90]);
-      expect(f.events.at(-1)?.contentOffset).toEqual({ x: 0, y: 90 });
-    } finally {
-      gate.ready = true;
-      for (const release of gate.waiting.splice(0)) release();
-      f.dispose();
     }
   });
 
@@ -462,13 +428,12 @@ describe("scrolling falls back to React's commit", () => {
       );
       await settle(root);
       scroll.current!.scrollTo({ y: 120 });
-      if (process.env.RNR_TEST_ENGINE === "direct") {
-        const window = [...scene.nodes.values()].find((n) => n.fields.id === "window")!;
-        expect(window.children[0].fields.translation).toEqual([0, -120]);
-        expect(early.written).toBe(1);
-      } else expect(early.refused).toBe(1);
+
+      const window = [...scene.nodes.values()].find((n) => n.fields.id === "window")!;
+      expect(window.children[0].fields.translation).toEqual([0, -120]);
+      expect(early.written).toBe(1);
+
       await settle(root);
-      const window = [...scene.nodes.values()].find((entry) => entry.fields.id === "window")!;
       expect(window.children[0].fields.translation).toEqual([0, -120]);
     } finally {
       root.unmount();

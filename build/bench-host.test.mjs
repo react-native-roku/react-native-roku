@@ -13,7 +13,9 @@ test("the title workload is deterministic and every measured operation has a ref
   const second = run();
   assert.deepEqual(first.phases, second.phases);
   assert.deepEqual(first.comparison, second.comparison);
-  assert.ok(first.phases.coldOpen.fontLoads > 0 && first.phases.coldOpen.drawRequests > 0);
+  assert.ok(first.phases.coldOpen.fontCreates > 0);
+  assert.equal(first.phases.coldOpen.fontLoads, 0);
+  assert.ok(first.phases.coldOpen.drawRequests > 0);
   assert.ok(first.phases.coldOpen.rasterBytes > first.phases.warmOpen.rasterBytes);
   for (const [phase, counts] of Object.entries(first.phases)) {
     for (const [name, value] of Object.entries(counts)) {

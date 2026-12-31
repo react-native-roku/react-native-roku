@@ -47,13 +47,16 @@ function same(left: unknown, right: unknown, depth = 0): boolean {
   if (Object.is(left, right)) return true;
   if (depth > 16 || !left || !right || typeof left !== "object" || typeof right !== "object")
     return false;
-  if (Array.isArray(left) || Array.isArray(right))
-    return (
-      Array.isArray(left) &&
-      Array.isArray(right) &&
-      left.length === right.length &&
-      left.every((item, index) => same(item, right[index], depth + 1))
-    );
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let index = 0; index < left.length; index++) {
+      if (index in left !== index in right) return false;
+      const current: unknown = left[index];
+      const previous: unknown = right[index];
+      if (!Object.is(current, previous) && !same(current, previous, depth + 1)) return false;
+    }
+    return true;
+  }
   if (
     Object.getPrototypeOf(left) !== Object.prototype ||
     Object.getPrototypeOf(right) !== Object.prototype
@@ -73,7 +76,7 @@ function same(left: unknown, right: unknown, depth = 0): boolean {
 export interface LayoutStyleSnapshot {
   readonly values: LayoutStyle;
   readonly count: number;
-  readonly ignored: Pick<ReadonlySet<string>, "has">;
+  readonly ignored: Pick<ReadonlySet<string>, "has"> | undefined;
 }
 function plainStyle(style: LayoutStyle) {
   const proto = Object.getPrototypeOf(style);
@@ -95,16 +98,31 @@ export function sameCapturedValue(value: unknown, captured: unknown): boolean {
  * custom prototype or uncapturable values have no snapshot. */
 export function captureStyle(
   style: LayoutStyle,
-  ignored: Pick<ReadonlySet<string>, "has">,
+  ignored?: Pick<ReadonlySet<string>, "has">,
 ): LayoutStyleSnapshot | undefined {
   if (!plainStyle(style)) return undefined;
   const values: Record<string, unknown> = Object.create(null);
   let count = 0;
   for (const key of Object.getOwnPropertyNames(style)) {
-    if (ignored.has(key)) continue;
-    const item = capture(style[key]);
-    if (item === unsupported) return undefined;
-    values[key] = item;
+    if (ignored?.has(key)) continue;
+    // Most style entries are scalars. Only nested values need a detached copy.
+    const value = style[key];
+    switch (typeof value) {
+      case "number":
+      case "string":
+      case "boolean":
+      case "undefined":
+        values[key] = value;
+        break;
+      case "object": {
+        const item = value === null ? null : capture(value);
+        if (item === unsupported) return undefined;
+        values[key] = item;
+        break;
+      }
+      default:
+        return undefined;
+    }
     count++;
   }
   return { values, count, ignored };
@@ -114,17 +132,17 @@ export function captureStyle(
 export function sameStyle(
   style: LayoutStyle,
   captured: LayoutStyleSnapshot,
-  ignored: Pick<ReadonlySet<string>, "has">,
+  ignored?: Pick<ReadonlySet<string>, "has">,
 ): boolean {
   if (!plainStyle(style)) return false;
   let expected = captured.count;
-  if (captured.ignored !== ignored) {
+  if (ignored && captured.ignored !== ignored) {
     expected = 0;
     for (const key in captured.values) if (!ignored.has(key)) expected++;
   }
   let count = 0;
   for (const key of Object.getOwnPropertyNames(style)) {
-    if (ignored.has(key)) continue;
+    if (ignored?.has(key)) continue;
     const previous = captured.values[key];
     if (previous === undefined && !Object.hasOwn(captured.values, key)) return false;
     const current = style[key];

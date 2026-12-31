@@ -5,7 +5,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { acquireRaster } from "./acquireRaster";
+import { acquireForCommit, acquireRaster, joinRasterBatch } from "./acquireRaster";
 import { TextRasterCache, type TextRasterTransport } from "./TextRasterCache";
 import { textRasterSpec } from "./textRasterGeometry";
 import type { RasterPriority, TextRasterRequest, TextRasterSpec } from "./textRaster.types";
@@ -15,6 +15,192 @@ const request = (color = "white"): TextRasterRequest => ({
   style: { fontSize: 10, color },
   layout: { text: "a", lines: ["a"], width: 10, height: 10 },
   metrics: { lineHeight: 10, width: (value) => value.length * 10 },
+});
+
+it.each([false, true])(
+  "issues a single visible draw at batch close only for an opted-in transport (%s)",
+  async (join) => {
+    const draw = vi.fn(async (_runs: unknown, name: string) => "tmp:/" + name);
+    const transport = {
+      draw,
+      mask: vi.fn(),
+      write: vi.fn(),
+      delete: vi.fn(async () => {}),
+      dispose() {},
+    };
+    if (join) Object.assign(transport, { [joinRasterBatch]: true });
+    const cache = new TextRasterCache(transport, undefined, undefined, true);
+    try {
+      const pending = cache[acquireForCommit]({ ...request(), priority: () => "visible" });
+      expect(draw).not.toHaveBeenCalled();
+      cache.resumeQueued!();
+      expect(draw).toHaveBeenCalledTimes(join ? 1 : 0);
+      (await pending).release();
+      expect(draw).toHaveBeenCalledTimes(1);
+    } finally {
+      cache.dispose();
+    }
+  },
+);
+
+it.each(["shared", "caller", "obsolete", "covered", "mask", "closed"])(
+  "leaves an ineligible restored title to the normal drain (%s)",
+  async (reason) => {
+    const draws: string[] = [];
+    let commit: (() => void) | undefined;
+    const transport = {
+      [joinRasterBatch](submit: () => void) {
+        commit = submit;
+      },
+      async draw() {
+        draws.push("title");
+        return "tmp:/title";
+      },
+      async write() {
+        draws.push("mask");
+        return "tmp:/mask";
+      },
+      mask: vi.fn(),
+      delete: vi.fn(async () => {}),
+      dispose() {},
+    };
+    const cache = new TextRasterCache(transport, undefined, undefined, true);
+    const slots = Reflect.get(
+      cache.resumeQueued!,
+      Symbol.for("react-native-roku.pendingBitmapSlots"),
+    );
+    let state: ReturnType<RasterPriority> = "covered";
+    const priority = vi.fn(() => state);
+    if (reason !== "caller") slots.set(priority, { kind: "text" });
+    const title = () => Promise.resolve(cache[acquireForCommit]({ ...request(), priority }));
+    const pending = [title()];
+    if (reason === "shared") pending.push(title());
+    const done = Promise.allSettled(pending);
+    try {
+      await Promise.resolve();
+      expect(draws).toEqual([]);
+      state = "visible";
+      cache.resumeQueued!();
+      expect(commit).toBeDefined();
+      let mask;
+      if (reason === "mask")
+        mask = cache.acquirePixels({
+          kind: "mask",
+          key: "new",
+          width: 1,
+          height: 1,
+          pixels: new Uint8Array(4),
+          priority: () => "visible",
+        });
+      if (reason === "obsolete" || reason === "covered") state = reason;
+      if (reason === "closed") cache.dispose();
+      priority.mockClear();
+      commit!();
+      expect(draws).toEqual([]);
+      if (reason === "caller" || reason === "shared") expect(priority).not.toHaveBeenCalled();
+      if (reason === "covered") {
+        await Promise.resolve();
+        expect(draws).toEqual([]);
+        state = "visible";
+        cache.resumeQueued!();
+      }
+      (await mask)?.release();
+      for (const r of await done) {
+        if (reason === "obsolete" || reason === "closed") expect(r.status).toBe("rejected");
+        else {
+          expect(r.status).toBe("fulfilled");
+          if (r.status === "fulfilled") r.value.release();
+        }
+      }
+      expect(draws).toEqual(
+        reason === "obsolete" || reason === "closed"
+          ? []
+          : reason === "mask"
+            ? ["mask", "title"]
+            : ["title"],
+      );
+    } finally {
+      cache.dispose();
+    }
+  },
+);
+
+it("lends only completed text immediately, with an independent lease and the usual eviction budget", async () => {
+  const spec = textRasterSpec(request(), true);
+  const draw = vi.fn(async (_runs: unknown, name: string) => "tmp:/" + name);
+  const remove = vi.fn(async () => {});
+  const cache = new TextRasterCache(
+    { draw, mask: vi.fn(), write: vi.fn(), delete: remove, dispose() {} },
+    spec.width * spec.height * 4,
+  );
+  try {
+    const first = cache[acquireForCommit](request());
+    const joined = cache[acquireForCommit](request());
+    expect(draw).not.toHaveBeenCalled();
+    expect(first).toBeInstanceOf(Promise);
+    expect(joined).toBeInstanceOf(Promise);
+    const leases = await Promise.all([first, joined]);
+    expect(draw).toHaveBeenCalledTimes(1);
+    const hit = cache[acquireForCommit](request());
+    if ("then" in hit) throw Error("Expected a ready lease");
+    expect(hit.image).toBe(leases[0].image);
+    for (const lease of leases) lease.release();
+    await expect(cache.acquire(request("red"))).rejects.toThrow("budget");
+    const publicHit = cache.acquire(request());
+    expect(publicHit).toBeInstanceOf(Promise);
+    hit.release();
+    hit.release();
+    (await publicHit).release();
+    expect(cache.diagnostics().leased).toBe(0);
+    (await cache.acquire(request("red"))).release();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(hit.image.uri);
+  } finally {
+    cache.dispose();
+  }
+});
+
+it("skips a reserved draw if the cache retires before the native batch ends", async () => {
+  const draw = vi.fn();
+  const cache = new TextRasterCache({
+    draw,
+    mask: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(),
+    dispose() {},
+  });
+  const pending = cache[acquireForCommit](request());
+  cache.dispose();
+  await expect(pending).rejects.toMatchObject({ code: "C04_RASTER_DISPOSED" });
+  expect(draw).not.toHaveBeenCalled();
+  expect(cache.diagnostics()).toMatchObject({ leased: 0, pending: 0 });
+});
+
+it("retries a refused draw but never re-acquires when applying a ready lease fails", async () => {
+  const lease = {
+    image: { uri: "tmp:/cached.png", width: 16, height: 16, inset: 0 },
+    release: vi.fn(),
+  };
+  const acquire = vi
+    .fn(() => lease)
+    .mockImplementationOnce(() => {
+      throw Error("Busy");
+    });
+  const fallback = vi.fn();
+  await expect(
+    acquireRaster(
+      "text",
+      acquire,
+      () => true,
+      (ready) => {
+        ready.release();
+        throw Error("Refused write");
+      },
+      fallback,
+    ),
+  ).rejects.toThrow("Refused write");
+  expect(acquire).toHaveBeenCalledTimes(2);
+  expect(lease.release).toHaveBeenCalledOnce();
+  expect(fallback).not.toHaveBeenCalled();
 });
 
 it("shares equivalent rasters, protects live leases, evicts released files, and retires native work", async () => {
@@ -259,7 +445,12 @@ it("draws unshadowed mixed-style runs natively as one image", async () => {
     { text: "LIST", style: { fontSize: 10, color: "blue", letterSpacing: 1 }, metrics },
   ];
   const provider = new TextRasterCache(transport);
-  const lease = await provider.acquireInline({ width: 100, height: 10, runs });
+  const inline = { width: 100, height: 10, runs };
+  const lease = await provider.acquireInline(inline);
+  const hit = provider[acquireForCommit](inline);
+  if ("then" in hit) throw Error("Expected a ready inline lease");
+  expect(hit.image).toBe(lease.image);
+  hit.release();
   expect(transport.draw).toHaveBeenCalledTimes(1);
   const [specs] = vi.mocked(transport.draw!).mock.calls[0];
   expect(specs).toHaveLength(2);
@@ -577,6 +768,51 @@ it("issues a composed clip before ten queued titles and shares it across cards",
     expect(cache.diagnostics().leased).toBe(1);
   } finally {
     root.unmount();
+    cache.dispose();
+  }
+});
+
+it("publishes ready masks before the SDK closes the following title transaction", async () => {
+  const events: string[] = [];
+  const cache = new TextRasterCache(
+    {
+      async draw() {
+        events.push("draw");
+        // The SDK commits on the first microtask after opening the transaction.
+        queueMicrotask(() => events.push("commit"));
+        return "tmp:/title.png";
+      },
+      async write(name) {
+        return "tmp:/" + name;
+      },
+      mask: vi.fn(),
+      async delete() {},
+      dispose() {},
+    },
+    undefined,
+    undefined,
+    true,
+  );
+  try {
+    const title = cache[acquireForCommit]({ ...request(), priority: () => "visible" });
+    const mask = cache
+      .acquirePixels({
+        kind: "mask",
+        key: "clip",
+        priority: () => "visible",
+        width: 1,
+        height: 1,
+        pixels: new Uint8Array(4),
+      })
+      .then((lease) => {
+        events.push("mask");
+        lease.release();
+      });
+    await mask;
+    (await title).release();
+    expect(events).toEqual(["draw", "mask", "commit"]);
+    expect(cache.diagnostics().leased).toBe(0);
+  } finally {
     cache.dispose();
   }
 });
@@ -964,7 +1200,7 @@ it.each([
       undefined,
       prioritizeVisible,
     );
-    const acquisitions = vi.spyOn(raster, "acquire");
+    const acquisitions = vi.spyOn(raster, acquireForCommit);
     const scene = new DirectScene(port, {
       viewport: { width: 400, height: 250 },
       text: {

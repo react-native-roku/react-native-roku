@@ -59,6 +59,7 @@ function sameRect(a: LayoutRect, b: LayoutRect) {
 }
 export class DirectPlacements implements PlacementRegistry {
   private epoch = 0;
+  private nameEpoch = 0;
   speech?: SpeechChanges;
   retireSpeech?: (id: string) => void;
   private live?: Set<PlacedElement>;
@@ -84,7 +85,7 @@ export class DirectPlacements implements PlacementRegistry {
   private trackSpeech(node: PlacedElement) {
     const state = node.publishedPlacement!;
     state.name = this.speech!.track(node, this.lookup);
-    state.nameEpoch = this.epoch;
+    state.nameEpoch = this.nameEpoch;
   }
   speechEntries(nodes: readonly PlacedElement[], focused?: string | null) {
     const entries: [string, NativePlacement][] = [];
@@ -103,9 +104,9 @@ export class DirectPlacements implements PlacementRegistry {
     return entries;
   }
   private name(node: PlacedElement, state: PlacementState) {
-    if (!state.name || state.nameEpoch !== this.epoch) {
+    if (!state.name || state.nameEpoch !== this.nameEpoch) {
       state.name = accessibleName(node, this.lookup);
-      state.nameEpoch = this.epoch;
+      state.nameEpoch = this.nameEpoch;
     }
     return state.name;
   }
@@ -118,7 +119,11 @@ export class DirectPlacements implements PlacementRegistry {
   private modalVersion = 0;
   registrations?: ReadonlyMap<string | symbol, Pick<NativeInputTarget, "enabled" | "tag">>;
   focusTitleCount = 0;
-  focusCandidates(guides: ReadonlyMap<string, unknown>, enabled: (id: string) => boolean) {
+  focusCandidates(
+    guides: ReadonlyMap<string, unknown>,
+    enabled: (id: string) => boolean,
+    enabledTags?: ReadonlySet<number>,
+  ) {
     const pool: [string, NativePlacement][] = [];
     let previous = -1,
       ordered = true;
@@ -128,7 +133,7 @@ export class DirectPlacements implements PlacementRegistry {
       if (
         id === undefined ||
         guides.has(id) ||
-        !(tagged !== undefined ? target.enabled() : enabled(id))
+        !(tagged !== undefined ? (enabledTags?.has(target.tag!) ?? target.enabled()) : enabled(id))
       )
         continue;
       const placement = this.get(id);
@@ -215,12 +220,7 @@ export class DirectPlacements implements PlacementRegistry {
     return {
       retained: true,
       relativeMasks: (layer) => this.masks(layer as Element),
-      rectangles: { get: (node) => (node as Element).rect },
-      parents: {
-        get: (node) => (node as PlacedElement).publishedPlacement,
-      },
       fields: { get: (node) => (node as Element).earlyBase ?? (node as Element).applied },
-      bases: { get: (node) => ({ translation: (node as Element).baseTranslation ?? [0, 0] }) },
     };
   }
   private resolve(node: PlacedElement): PlacementState {
@@ -503,11 +503,14 @@ export class DirectPlacements implements PlacementRegistry {
   publish(dirty: readonly PlacedElement[], retired: readonly PlacedElement[]) {
     this.renamed = undefined;
     if (!dirty.length && !retired.length) return [];
+    // Labels can depend on any published text. A cached world transform
+    // only needs its ancestors checked after an inherited change.
+    this.nameEpoch++;
+    if (this.presentedGeometry || retired.length) this.epoch = this.nameEpoch;
     this.navigationChanged = this.presentedGeometry;
     this.presentedGeometry = false;
     this.eligibilityChanged = this.presentedIneligible;
     this.presentedIneligible = false;
-    this.epoch++;
     this.walk = this.geometry();
     for (const node of retired) {
       const state = node.publishedPlacement;
@@ -584,8 +587,12 @@ export class DirectPlacements implements PlacementRegistry {
       // accessibility semantics even when its box has stayed in place.
       state.placement = undefined;
       if (changedExposure) this.speech?.changed(node, true);
-      if (changedSpace || changedExposure || old?.pointerEvents !== p?.pointerEvents)
+      if (changedSpace || changedExposure || old?.pointerEvents !== p?.pointerEvents) {
+        // Resolving a descendant always resolves its parent first. A new
+        // branch therefore cannot invalidate an existing world transform.
+        if (state.worldVersion !== -1) this.epoch = this.nameEpoch;
         state.worldDirty = true;
+      }
       if (!this.navigationChanged) {
         const prev = old?.focusTargets,
           next = p?.focusTargets;

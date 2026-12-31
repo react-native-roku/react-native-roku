@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed the deprecated Planned renderer. Direct handles source imports, previews,
+  packaged channels and tests. Remove any `planned` setting from `RNR_ENGINE`
+  and `roku.config.json` before rebuilding. The native focus router remains optional.
+
 - Leave rounded surfaces without a fill or a border out of the frame. A Roku on
   OS 16 draws about 250 rounded Rectangles in one frame and turns everything
   drawn earlier black after that. Unpainted surfaces counted toward it.

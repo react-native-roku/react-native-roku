@@ -181,7 +181,7 @@ it("moves all four physical masks of each nested card and restores a clamped scr
     await settle(f.root);
     expect(offsets(masks)).toEqual(translated(-320));
     f.scroll.scrollTo({ x: 130 });
-    if (process.env.RNR_TEST_ENGINE === "direct") expect(offsets(masks)).toEqual(translated(-130));
+    expect(offsets(masks)).toEqual(translated(-130));
     await settle(f.root);
     expect(offsets(masks)).toEqual(translated(-130));
   } finally {

@@ -19,6 +19,29 @@ const text = {
   metrics: () => ({ lineHeight: 20, width: () => 10 }),
 };
 describe("rounded native surfaces and clipping", () => {
+  it("checks explicit sides and corners even when the default is uniform", () => {
+    expect(
+      hasRoundedCorners({
+        borderRadius: 8,
+        borderTopLeftRadius: 0,
+        borderTopRightRadius: 0,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+      }),
+    ).toBe(false);
+    expect(hasRoundedCorners({ borderRadius: 8, borderBottomLeftRadius: -1 })).toBe(true);
+    expect(warnings.count("C03_ROUNDED_SURFACE")).toBe(1);
+    for (const side of ["Top", "Right", "Bottom", "Left"]) {
+      const base = { borderWidth: 2, borderColor: "red" };
+      expect(
+        roundedBorder({ ...base, [`border${side}Width`]: 2, [`border${side}Color`]: "red" }),
+      ).toEqual({ width: 2, asymmetric: false });
+      expect(roundedBorder({ ...base, [`border${side}Color`]: "blue" }).asymmetric).toBe(true);
+      expect(roundedBorder({ ...base, [`border${side}Width`]: -1 }).asymmetric).toBe(true);
+    }
+    expect(warnings.count("C03_BORDER")).toBe(1);
+  });
+
   it("resolves block and inline colors and clears invalid logical widths before paint", () => {
     const style = Object.freeze({
       borderWidth: 2,
@@ -263,7 +286,7 @@ describe("rounded native surfaces and clipping", () => {
       expect(masks).toHaveLength(1);
       const mask = masks[0],
         gate = mask.children[0],
-        child = process.env.RNR_TEST_ENGINE === "direct" ? gate : gate.children[0];
+        child = gate;
       expect(child.fields.id).toBe("clipped");
       const previousURI = mask.fields.maskUri;
       expect(mask.fields.maskSize).toEqual([64, 40]);

@@ -89,3 +89,37 @@ it("reuses clean sibling world geometry, with immutable snapshots after an ances
   expect(first.visible).toBe(true);
   root.unmount();
 });
+
+it("refreshes accessible names on a text edit and pointer eligibility on an ancestor edit", () => {
+  const scene = new DirectScene(new RecordingSceneGraph(), {
+    viewport: { width: 200, height: 100 },
+    text: { prepare() {}, metrics: () => ({ width: () => 8, lineHeight: 16 }) },
+  });
+  const placements = new DirectPlacements();
+  scene.beforeFields = (nodes, retired) => placements.reserve(nodes, retired);
+  scene.published = (nodes, retired) => {
+    placements.publish(nodes, retired);
+  };
+  const root = createDirectReconciler(scene);
+  const render = (scalarText: string, pointerEvents: string) =>
+    root.render(
+      h(
+        "group",
+        { layout: { id: "owner", pointerEvents } },
+        h("group", { layout: { id: "title", scalarText, style: { width: 40, height: 20 } } }),
+      ),
+    );
+  try {
+    render("First", "auto");
+    expect(placements.get("owner")!.accessibilityLabel).toBe("First");
+    const title = placements.get("title")!;
+    render("Later", "auto");
+    expect(placements.get("owner")!.accessibilityLabel).toBe("Later");
+    expect(placements.get("title")!.world).toBe(title.world);
+    render("Later", "none");
+    expect(placements.get("title")!.pointerEvents).toBe("none");
+    expect(title.pointerEvents).not.toBe("none");
+  } finally {
+    root.unmount();
+  }
+});

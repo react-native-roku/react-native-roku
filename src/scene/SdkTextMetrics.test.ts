@@ -120,7 +120,7 @@ it.each([1, 2 / 3])(
 
       expect(fontUri(caption("italic").fields.font as SceneNodeRef)).toBe(italicUri);
       expect(fontUri(caption("upright").fields.font as SceneNodeRef)).toBe(uprightUri);
-      if (process.env.RNR_TEST_ENGINE === "direct") expect(sdk.height).not.toHaveBeenCalled();
+      expect(sdk.height).not.toHaveBeenCalled();
     } finally {
       root.unmount();
       fonts.dispose();
@@ -361,51 +361,6 @@ it("recognizes the SDK's plain font error without classifying unrelated type err
   }
 });
 
-it("lays text out again after resume instead of reusing an invalidated font", async () => {
-  const { scene, fonts } = setup();
-  const errors = vi.fn();
-  const root = createNativeRoot(scene, {
-    text: fonts,
-    viewport: { width: 640, height: 360 },
-    onError: errors,
-  });
-  const style = { fontSize: 12 };
-  const label = (id: string) =>
-    [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
-  const render = async (title: string) => {
-    root.render(
-      h(
-        View,
-        null,
-        h(Text, { nativeID: "title", style: { ...style, width: 150, height: 40 } }, title),
-        h(Text, { nativeID: "fixed", style: { ...style, width: 150, height: 40 } }, "Fixed"),
-      ),
-    );
-    await root.whenCommitted();
-  };
-  try {
-    await render("One");
-    const first = fonts.font(style);
-    // A text-only change reuses the committed placement after checking the font.
-    await render("Two");
-    expect(label("title").text).toBe("Two");
-
-    fonts.invalidatePreparedFonts();
-    expect(fonts.preparedFieldFont(style)).toBeUndefined();
-    expect(fonts.readRetainedFontLineHeight(first)).toBeNaN();
-    await render("Three");
-    const replacement = fonts.font(style);
-    expect(replacement).not.toBe(first);
-    expect(label("title")).toMatchObject({ text: "Three", font: replacement });
-    expect(label("fixed").font).toBe(replacement);
-    expect(fonts.readRetainedFontLineHeight(first)).toBeNaN();
-    expect(fonts.readRetainedFontLineHeight(replacement)).toBe(16);
-    expect(errors).not.toHaveBeenCalled();
-  } finally {
-    root.unmount();
-  }
-});
-
 async function expectPreparedFontRecovery(operation: "height" | "width", error: unknown) {
   const { scene, fonts } = setup();
   const errors = vi.fn();
@@ -467,21 +422,6 @@ async function expectUnrelatedWidthError() {
     root.unmount();
   }
 }
-
-it("recovers a commit when Roku drops a prepared font during layout", async () => {
-  for (const [operation, error] of [
-    ["height", newFontError],
-    ["width", oldFontError],
-    ["width", invalidFontError],
-  ] as const) {
-    try {
-      await expectPreparedFontRecovery(operation, error);
-    } finally {
-      sdk[operation].mockReset().mockReturnValue(operation === "height" ? 16 : 120);
-    }
-  }
-  await expectUnrelatedWidthError();
-});
 
 it("renews shared drawing fonts on SDK invalidation without querying native readiness or glyph metrics", async () => {
   const { scene, fonts } = setup();

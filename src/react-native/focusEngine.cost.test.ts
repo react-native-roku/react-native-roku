@@ -6,8 +6,89 @@ import { Screen, defaultScreen, recordingRasters } from "./incrementalCommit.fix
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { focusEngineStats } from "./root/focusEngine";
-import { tableLimit } from "./root/focusTable";
+import { focusTableAround, tableLimit } from "./root/focusTable";
 import { View } from "./primitives";
+
+it("visits same-layer neighbours once and keeps the first spelling of a target", () => {
+  const queries: string[] = [];
+  const links: Record<string, Record<string, string>> = {
+    start: { up: "a", down: "b" },
+    a: { down: "b", right: "Card" },
+    b: { up: "a", right: "card" },
+    Card: { left: "start", right: "outside" },
+  };
+  const table = focusTableAround(
+    {
+      usable: () => true,
+      destination(id, direction) {
+        queries.push(id);
+        const target = links[id]?.[direction];
+        return { handled: !!target, target, dynamic: false };
+      },
+    },
+    "start",
+    2,
+  );
+  expect([...table.keys()]).toEqual(["start", "a", "b", "Card"]);
+  expect(table.get("a")?.dirs).toEqual(["", "b", "", "Card"]);
+  expect(table.get("b")?.dirs).toEqual(["a", "", "", ""]);
+  expect(table.get("Card")?.dirs).toEqual(["", "", "start", ""]);
+  expect(queries).toHaveLength(table.size * 4);
+});
+
+it("stops a held horizontal path at dynamic answers, disabled targets and the entry limit", () => {
+  function row(limit: number, block?: string) {
+    return focusTableAround(
+      {
+        usable: (id) => !(block === "disabled" && id === "6"),
+        destination(id, dir) {
+          const next =
+            dir === "right"
+              ? Number(id) + 1
+              : dir === "left" && Number(id) > 0
+                ? Number(id) - 1
+                : undefined;
+          return {
+            handled: next !== undefined,
+            dynamic: block === "dynamic" && next === 6,
+            target: next === undefined ? undefined : String(next),
+          };
+        },
+        writes: () => undefined,
+      },
+      "0",
+      undefined,
+      limit,
+    );
+  }
+  const full = row(64);
+  expect(full.size).toBe(7);
+  expect(full.get("6")?.dirs).toEqual(["", "", "5", ""]);
+  for (const table of [row(6), row(64, "disabled"), row(64, "dynamic")]) {
+    expect(table.size).toBe(6);
+    expect(table.get("5")?.dirs).toEqual(["", "", "4", ""]);
+  }
+});
+
+it("checks each spelling once and allows an enabled sibling of a disabled spelling", () => {
+  const checked: string[] = [];
+  const table = focusTableAround(
+    {
+      usable(id) {
+        checked.push(id);
+        return id !== "card";
+      },
+      destination(id, direction) {
+        const target = id === "row" ? (direction === "right" ? "Card" : "card") : "row";
+        return { handled: true, dynamic: false, target };
+      },
+    },
+    "row",
+  );
+  expect(checked).toEqual(["row", "card", "Card"]);
+  expect(table.get("row")?.dirs).toEqual(["", "", "", "Card"]);
+  expect(table.get("Card")?.dirs).toEqual(["row", "row", "row", "row"]);
+});
 
 /** A root rendering the media-browsing fixture screen on `scene`. */
 function mountScreen(scene: RecordingSceneGraph, input: NativeInput) {
@@ -130,13 +211,7 @@ it("prepares what a key would do on a media-browsing screen, for every node it p
   await a.settle();
   // The merged table the router holds.
   const table = new Map<string, readonly string[]>();
-  for (const json of routed.published) {
-    const message = JSON.parse(json);
-    if (message.full) table.clear();
-    for (const [id, entry] of Object.entries<{ dirs: string[] }>(message.nodes))
-      table.set(id, entry.dirs);
-    for (const id of message.drop ?? []) table.delete(id);
-  }
+  for (const [id, entry] of routed.router.nodes ?? []) table.set(id, entry.dirs);
   expect(table.size).toBeGreaterThan(10);
   const plain = new RecordingSceneGraph();
   const plainInput = new NativeInput();

@@ -38,8 +38,7 @@ export function referenceJourneys(root, { includeRowCross = false } = {}) {
   );
 }
 
-/** Script the same virtual key times for both engines with room for the
- * picker and Home on the planned path. The detail timer starts its own
+/** Keep virtual key times fixed across runs. The detail timer starts its own
  * phase while the first key's focus can still be awaiting observation. */
 export function referenceJourneyPhases(workload, firstDetailWaveMs, replyDelayMs) {
   const extra = replyDelayMs ?? 0;

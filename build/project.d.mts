@@ -63,8 +63,8 @@ export interface RokuProjectConfig {
   focusEngine?: boolean;
   /** Publish focus selectors for lab journeys, using native focus or a single selected button. */
   labFocus?: "native" | "selected-button";
-  /** Commit engine. Direct is the default. Planned is deprecated. */
-  engine?: "direct" | "planned";
+  /** Optional for compatibility. Direct is the only renderer. */
+  engine?: "direct";
   /** Named performance experiments available in this runtime. */
   experiments?: readonly string[];
   /** Emit renderer category timings to the console. */

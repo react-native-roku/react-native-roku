@@ -4,9 +4,10 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { nativeRootEngineModule } from "./nativeRootEngine.mjs";
+import { fontMetricsModule } from "./fontMetricsPlugin.mjs";
 import { prepareRokuFontAssets, deriveTabularFont } from "./fontVariants.mjs";
-import { extractFontMetrics, packagedFontMetrics } from "./packagedFontMetrics.mjs";
+import { runInNewContext } from "node:vm";
+import { extractFontMetrics, packagedFontMetrics, optionsSource } from "./packagedFontMetrics.mjs";
 
 const require = createRequire(import.meta.url);
 const path = require.resolve("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf");
@@ -71,28 +72,49 @@ test("warns with the font name and keeps basic widths when kerning is malformed"
   assert.match(warning.mock.calls[0].arguments[0], /Broken Inter/);
 });
 
-test("links the custom frontend to its own staged physical advances only in a direct build", async (t) => {
+test("links the custom frontend to its own staged physical advances", async (t) => {
   const output = mkdtempSync(join(tmpdir(), "rnr-custom-fonts-"));
   t.after(() => rmSync(output, { recursive: true, force: true }));
   const importer = new URL("../src/direct/scene.ts", import.meta.url).pathname;
   const specifier = "./bundledFontMetrics";
-  const defines = { __RNR_EXPERIMENT_DIRECT_COMMIT__: "true" };
-  assert.equal(nativeRootEngineModule(specifier, importer, defines, output), undefined);
+  assert.equal(fontMetricsModule(specifier, importer, output), undefined);
   const fonts = prepareRokuFontAssets({
     assets: { Body: path },
     variants: ["tabular-nums"],
     outputDirectory: join(output, "fonts"),
     emitMetrics: true,
   });
-  const linked = nativeRootEngineModule(specifier, importer, defines, output);
+  const linked = fontMetricsModule(specifier, importer, output);
   assert.equal(linked, join(output, "fonts/packaged-advances.js"));
   const { default: faces } = await import(linked);
   assert.deepEqual(Object.keys(faces), Object.keys(fonts.assets));
   for (const [family, file] of Object.entries(fonts.assets))
     assert.deepEqual(faces[family], extractFontMetrics(readFileSync(file)));
-  assert.equal(nativeRootEngineModule(specifier, importer, {}, output), undefined);
-  assert.equal(
-    nativeRootEngineModule(specifier, join(output, "other.ts"), defines, output),
-    undefined,
-  );
+  assert.equal(fontMetricsModule(specifier, importer, undefined), undefined);
+  assert.equal(fontMetricsModule(specifier, join(output, "other.ts"), output), undefined);
+});
+
+test("mount loads Unicode ranges by face, preserving every advance and option", () => {
+  const face = extractFontMetrics(readFileSync(path));
+  const widths = String.fromCharCode(0, 0xd800, 0xdc00, 0xffff);
+  const ranges = [...face.ranges, [0x10000, widths], [0x20000, "x".repeat(2048)]];
+  const options = {
+    labFocus: true,
+    packagedFontMetrics: { body: face, icon: { ...face, ranges }, small: { ranges: [[100, "x"]] } },
+  };
+  const source = optionsSource(options);
+  const bytes = (s) => s.replace(/[^ -~]/g, "......").length;
+  assert.ok(bytes(source) < bytes(JSON.stringify(options)));
+  const loaded = runInNewContext(source);
+  const { body, icon, small } = loaded.packagedFontMetrics;
+  assert.equal(typeof Object.getOwnPropertyDescriptor(body, "ranges").get, "function");
+  assert.equal(body.ascii, face.ascii);
+  assert.equal(body.ranges, body.ranges);
+  assert.equal(typeof Object.getOwnPropertyDescriptor(icon, "ranges").get, "function");
+  assert.equal(Object.getOwnPropertyDescriptor(small, "ranges").get, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded)), options);
+  assert.equal(optionsSource({}), "{}");
+  assert.deepEqual(JSON.parse(JSON.stringify(runInNewContext(optionsSource({ labFocus: true })))), {
+    labFocus: true,
+  });
 });

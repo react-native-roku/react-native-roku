@@ -1,13 +1,10 @@
 import { expect, it } from "vitest";
-import { fieldPlanStatistics } from "./root/fieldWalk";
 import {
   defaultScreen,
   screenFixture,
   screenIds,
   type ScreenProps,
 } from "./incrementalCommit.fixture";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
 
 type Fixture = ReturnType<typeof screenFixture>;
 
@@ -98,7 +95,6 @@ it(
       let props = base;
       await f.render(props);
       await expectMatchesFresh(f, props, "initial");
-      const sparse = fieldPlanStatistics.sparse;
       for (const [name, change] of steps) {
         props = change(props);
         await f.render(props);
@@ -111,7 +107,6 @@ it(
         expect(f.snapshot(), `${name} after a refresh`).toEqual(incremental);
         expectLeasesBalanced(f);
       }
-      if (planned) expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(steps.length / 2);
     } finally {
       f.dispose();
     }
@@ -253,7 +248,6 @@ it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, ind
     try {
       let props: ScreenProps = { ...base, lanes: 2, perLane: 5 };
       await f.render(props);
-      const sparse = fieldPlanStatistics.sparse;
       for (let step = 0; step < 14; step++) {
         const names: string[] = [];
         // Occasionally several edits land in one React commit.
@@ -267,7 +261,6 @@ it.each(Array.from({ length: Number(process.env.RNR_FUZZ_SEEDS ?? 12) }, (_, ind
       }
       // Most commits are non-structural, so the sequence must have exercised
       // the incremental path and not only the full one.
-      if (planned) expect(fieldPlanStatistics.sparse - sparse).toBeGreaterThan(5);
     } finally {
       f.dispose();
     }

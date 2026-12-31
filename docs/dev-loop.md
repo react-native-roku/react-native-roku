@@ -24,14 +24,10 @@ so reproduce first in the preview and write the host test that pins the bug.
 
 ## 1. Host tests
 
-Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`. By default
-`pnpm test` checks the Direct engine and runs the cases listed in
-[the Planned manifest](../scripts/direct-test-planned-only.json) with the
-Planned engine. It also runs Node tests for the build, CLI, lab and other tools.
+Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`. `pnpm test` runs all renderer tests on Direct. It also runs Node tests for the build, CLI, lab and other tools.
 
 ```sh
 pnpm exec vitest run src/react-native/focusEngine.test.ts   # one renderer test file
-RNR_TEST_ENGINE=planned pnpm exec vitest run src/react-native/focusEngine.test.ts
 pnpm exec vitest                                            # watch mode
 node --test build/lab-journeys.test.mjs                     # one tool test file
 pnpm test                                                   # repository test suite
@@ -306,8 +302,8 @@ Both modes require a ZIP built with the same setting and an available console.
 
 ## Measuring title navigation on the host
 
-Run `pnpm bench:host` for counts on a recording SceneGraph. The workload mounts four catalog shelves, opens a title with episode controls, returns to the retained catalog, then repeats the open and Back. Each phase reports native field writes, raster draw requests, RGBA bytes requested from the draw transport, new font loads, layout passes, Yoga solves and React commits. The font engine supplies deterministic metrics and the raster transport records requests. React's profiling callback counts commits. Device timings come from the physical queue.
+Run `pnpm bench:host` for counts on a recording SceneGraph. The workload mounts four catalog shelves, opens a title with episode controls, returns to the retained catalog, then repeats the open and Back. Each phase reports native field writes, raster draw requests, RGBA bytes requested from the draw transport, drawing font creations, measurement font loads, layout passes, Yoga solves and React commits. The font engine supplies deterministic metrics and the raster transport records requests. React's profiling callback counts commits. Device timings come from the physical queue.
 
-Use `pnpm bench:host --experiments=NAME --compare=GIT-REF` to run a candidate and reference against the same fixture and dependency graph. Deltas are candidate minus reference. The title proxy measures planned layout passes by default, and the reference always uses the planned engine. The JSON output includes the revision and working-tree state.
+Use `pnpm bench:host --experiments=NAME --compare=GIT-REF` to run a candidate and reference against the same fixture and dependency graph. Deltas are candidate minus reference. Both runs use Direct. The proxy counts layout passes and the Yoga solves they trigger separately. The JSON output includes the revision and working-tree state.
 
 A runtime that implements a performance experiment registers its name in `build/performanceOptions.mjs`. Set `experiments` in `roku.config.json` or `RNR_EXPERIMENTS` in the build environment. Set `perfTrace: true` in the configuration or `RNR_PERF_TRACE=1` to log raster and font wait intervals, Yoga, synchronous key handling, Metro module execution and React commit markers. Intervals can overlap.

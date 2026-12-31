@@ -12,8 +12,6 @@ import { rokuColor, StyleSheet } from "./styleSheet";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { NativeSystemState } from "./NativeSystemState";
 
-const direct = process.env.RNR_TEST_ENGINE === "direct";
-
 const text: TextMetricProvider = {
   prepare: () => undefined,
   metrics: () => ({
@@ -232,24 +230,20 @@ describe("native primitive conformance (host evidence)", () => {
       viewport: { width: 800, height: 600 },
       text: {
         prepare: () => Promise.reject(new Error("font failed")),
-        metrics: direct
-          ? () => {
-              throw new Error("font failed");
-            }
-          : text.metrics,
+        metrics: () => {
+          throw new Error("font failed");
+        },
         dispose: () => {
           disposed++;
         },
       },
     });
     const render = () => root.render(createElement(Text, {}, "Unmeasurable"));
-    if (direct) expect(render).toThrow("font failed");
-    else render();
+    expect(render).toThrow("font failed");
     await expect(root.whenCommitted()).rejects.toThrow("font failed");
     // A synchronous failure has already reached the caller. An asynchronous
     // preparation failure first surfaces through the barrier and retirement.
-    if (direct) root.unmount();
-    else expect(() => root.unmount()).toThrow("font failed");
+    root.unmount();
     expect(root.mounted).toBe(false);
     expect(disposed).toBe(1);
     root.unmount();
@@ -341,20 +335,17 @@ describe("native primitive conformance (host evidence)", () => {
     const tag = findNodeHandle(ref.current);
     expect(tag).toBeTypeOf("number");
     ref.current!.requestTVFocus();
-    if (direct) {
-      expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
-      expect(port.root.children[0].type).toBe("label");
-      expect(port.root.children[0].fields.gainFocus).toBe(true);
-    } else {
-      expect(measurements).toEqual([]);
-      expect(port.nodes.size).toBe(1);
-    }
+
+    expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
+    expect(port.root.children[0].type).toBe("label");
+    expect(port.root.children[0].fields.gainFocus).toBe(true);
+
     release();
     await root.whenCommitted();
     await Promise.resolve();
     expect(measurements).toEqual([[10, 10, 100, 20, 10, 10]]);
     expect(findNodeHandle(ref.current)).toBe(tag);
-    const label = direct ? port.root.children[0] : port.root.children[0].children[0];
+    const label = port.root.children[0];
     expect(label.fields.gainFocus).toBe(true);
     const retiredHandle = ref.current;
     root.unmount();
@@ -401,7 +392,7 @@ describe("native primitive conformance (host evidence)", () => {
     function Target() {
       useLayoutEffect(() => {
         // Direct has a real pending focus request between this effect and issue.
-        if (direct) requestAndBackground();
+        requestAndBackground();
       }, []);
       return createElement(
         Pressable,
@@ -410,7 +401,7 @@ describe("native primitive conformance (host evidence)", () => {
       );
     }
     root.render(createElement(Target));
-    if (!direct) requestAndBackground();
+
     release();
     await root.whenCommitted();
     expect(port.operations.some((op) => op.field === "gainFocus")).toBe(false);
@@ -463,7 +454,7 @@ describe("native primitive conformance (host evidence)", () => {
     blocked = true;
     root.render(createElement(Retained, { enabled: true }));
     // Layout effects and eligibility publish in a single direct turn.
-    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(direct);
+    expect(port.operations.some((op) => op.field === "gainFocus")).toBe(true);
     release();
     await root.whenCommitted();
     await Promise.resolve();
@@ -637,7 +628,7 @@ it("retains the native label when its padding-only View gains a native ref", asy
     render("padding");
     await root.whenCommitted();
     const label = [...scene.nodes.values()].find((node) => node.fields.id === "padded-title")!;
-    expect(label.parent?.type).toBe(direct ? "root" : "group");
+    expect(label.parent?.type).toBe("root");
     expect(label.fields.translation).toEqual([12, 12]);
     render("ref");
     await root.whenCommitted();

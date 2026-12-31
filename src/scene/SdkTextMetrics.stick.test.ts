@@ -18,7 +18,7 @@ vi.mock("@roku-sdk/runtime/font", () => ({
 const warnings = developmentWarnings();
 
 it.each(["height", "width", "readiness"] as const)(
-  "keeps title focus and readable text after a firmware font %s failure",
+  "keeps title focus without depending on firmware font %s during navigation",
   async (operation) => {
     const scene = Object.assign(new RecordingSceneGraph(), {
       native: (node: SceneNodeRef) => ({ r: node }),
@@ -35,9 +35,6 @@ it.each(["height", "width", "readiness"] as const)(
     const errors = vi.fn(),
       activate = vi.fn(),
       lostFonts = new Set<SceneNodeRef>();
-    const prepare = vi.fn(async () => {
-      throw Error("The system face should use a native Label");
-    });
     let loseMeasurements = false;
     const style = { fontSize: 19 };
     const titleSize = operation === "readiness" ? 21 : style.fontSize;
@@ -77,7 +74,7 @@ it.each(["height", "width", "readiness"] as const)(
             Text,
             {
               nativeID: "heading",
-              style: details ? { fontSize: titleSize, letterSpacing: 1 } : style,
+              style: details ? { fontSize: titleSize } : style,
             },
             details ? "Play title" : "Home card",
           ),
@@ -89,7 +86,7 @@ it.each(["height", "width", "readiness"] as const)(
         scene,
         viewport: { width: 1280, height: 720 },
         text: fonts,
-        textRaster: { acquire: prepare, dispose() {} },
+
         onError: errors,
       },
       { webRuntime: "host", createContent: () => ({ element: h(App) }) },
@@ -111,12 +108,12 @@ it.each(["height", "width", "readiness"] as const)(
       await app.whenCommitted();
       expect(node("roku-error-reload")).toBeUndefined();
       expect(errors).not.toHaveBeenCalled();
-      if (operation !== "readiness") expect(lostFonts.size).toBe(2);
+      expect(lostFonts.size).toBe(0);
       expect(app.input.isTargetEnabled("card")).toBe(false);
       expect(app.input.isTargetEnabled("play")).toBe(true);
-      expect(node("heading")?.fields.font).toEqual("font:SmallestSystemFont");
-      expect(prepare).not.toHaveBeenCalled();
-      expect(warnings.all()).toEqual([expect.stringContaining("C04_FONT_NOT_READY")]);
+      expect(node("heading")?.fields.font).toMatchObject({ type: "font" });
+
+      expect(warnings.all()).toEqual([expect.stringContaining("C04_FONT_ESTIMATE")]);
       press("play");
       expect(activate).toHaveBeenCalledOnce();
     } finally {

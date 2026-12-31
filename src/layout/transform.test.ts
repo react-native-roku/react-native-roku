@@ -12,6 +12,26 @@ import {
 
 const rect = { x: 30, y: 40, width: 100, height: 60 };
 describe("ordered native transforms", () => {
+  it("matches the matrix path for uniform focus scales and custom pivots", () => {
+    for (const scale of [1, 1.06, 0.3, 0.001, 1e-13, 0, -1]) {
+      let reads = 0;
+      const result = sceneTransform(
+        [
+          {
+            get scale() {
+              reads++;
+              return scale;
+            },
+          },
+        ],
+        rect,
+        [15, "25%"],
+      );
+      expect(reads).toBe(1);
+      expect(result).toEqual(sceneTransform([{ scale }, { translateX: 0 }], rect, [15, "25%"]));
+    }
+  });
+
   it("keeps a left-anchored timeline progress fill stable while scaling", () => {
     const fields = sceneTransform([{ scaleX: 0.25 }], rect, "left center");
     expect(fields.scaleRotateCenter).toEqual([0, 30]);
@@ -81,4 +101,31 @@ it("resolves percentage translation against the measured size of each axis", () 
   expect(
     sceneTransform([{ translateX: "12.5%" }, { translateY: "-25%" }], card).translation,
   ).toEqual([45, 20]);
+});
+
+it("bounds reflected and rotated rectangles from all four transformed corners", () => {
+  const matrices: Affine[] = [
+    [0, -1, 1, 0, 0.25, -0.75],
+    [-0.7, 0.3, -0.2, 1.4, -14, 3],
+    [1.2, -0.6, -0.45, -1, 30.1, 12.5],
+  ];
+  for (const matrix of matrices) {
+    const [a, b, c, d, tx, ty] = matrix;
+    for (const [w, h] of [
+      [13.25, 8.5],
+      [0, 1],
+      [9, 0],
+    ]) {
+      const xs = [tx, a * w + tx, a * w + c * h + tx, c * h + tx];
+      const ys = [ty, b * w + ty, b * w + d * h + ty, d * h + ty];
+      const x = Math.min(...xs),
+        y = Math.min(...ys);
+      expect(affineBounds(matrix, w, h)).toEqual({
+        x,
+        y,
+        width: Math.max(...xs) - x,
+        height: Math.max(...ys) - y,
+      });
+    }
+  }
 });

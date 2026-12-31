@@ -54,10 +54,10 @@ export async function qualifyCleanupLifetimes() {
     };
     let original: unknown, first: unknown;
     try {
-      root.render(
-        createElement(Text, { style: { width: 100, height: 20, letterSpacing: 1 } }, "owned"),
-      );
       try {
+        root.render(
+          createElement(Text, { style: { width: 100, height: 20, letterSpacing: 1 } }, "owned"),
+        );
         await root.whenCommitted();
       } catch (error) {
         original = error;

@@ -1,3 +1,4 @@
+import type { PreparedTextMetrics } from "../layout/preparedTextMetrics";
 import { warnOnce } from "../host/degrade";
 import type { LayoutStyle } from "../layout/flexLayout";
 import { measurePackagedFace, type PackagedFontFace } from "../layout/packagedFontMetrics";
@@ -56,7 +57,7 @@ function unavailable(error: unknown) {
 }
 
 export class DirectFonts implements TextMetricProvider {
-  private readonly sizes = new Map<string, TextMetrics>();
+  private readonly sizes = new Map<string, PreparedTextMetrics>();
   private readonly shared = new Map<string, SharedFont>();
   private readonly unused = new Set<SharedFont>();
 
@@ -90,7 +91,11 @@ export class DirectFonts implements TextMetricProvider {
         "No packaged advances for " + (family || "this font") + ". Using estimated text widths.",
       );
     const result = face ? measurePackagedFace(face, size) : estimated(size);
-    if (this.sizes.size >= 128) this.sizes.delete(this.sizes.keys().next().value!);
+    if (this.sizes.size >= 128) {
+      const oldest = this.sizes.keys().next().value!;
+      this.sizes.get(oldest)?.paragraphs?.retire();
+      this.sizes.delete(oldest);
+    }
     this.sizes.set(key, result);
     return result;
   }
@@ -273,6 +278,10 @@ export class DirectFonts implements TextMetricProvider {
   }
 
   dispose() {
+    // Only packaged and estimated metrics belong to this root. External
+    // providers manage their own caches.
+    for (const metrics of this.sizes.values()) metrics.paragraphs?.retire();
+    this.sizes.clear();
     if (!this.shared.size && !this.unused.size) return;
     for (const font of this.shared.values()) this.unused.add(font);
     this.port.batch(() => this.releaseUnused(true));

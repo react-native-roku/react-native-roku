@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createPreparedSceneRoot, createSceneRoot, type SceneHandle } from "./SceneRoot";
+import { createRawSceneRoot as createSceneRoot } from "../direct/rawRoot";
+import type { SceneHandle } from "./sceneElements";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 describe("P01 React to SceneGraph host contracts (host evidence)", () => {
@@ -168,37 +169,10 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     root.unmount();
     expect(scene.nodes.size).toBe(1);
   });
-  it("discards superseded asynchronous layout and prevents stale work from rebuilding an unmounted root", async () => {
-    const port = new RecordingSceneGraph();
-    const releases: Array<() => void> = [];
-    const root = createSceneRoot(port, undefined, {
-      prepareFields(tree) {
-        if (tree.length === 0) return new Map();
-        return new Promise((resolve) => {
-          releases.push(() => resolve(new Map()));
-        });
-      },
-    });
-    root.render(createElement("label", { fields: { text: "outdated" } }));
-    root.render(createElement("label", { fields: { text: "current" } }));
-    expect(port.nodes.size).toBe(1);
-    releases[0]();
-    await Promise.resolve();
-    expect(port.nodes.size).toBe(1);
-    releases[1]();
-    await root.whenCommitted();
-    expect(port.root.children[0].fields.text).toBe("current");
-    root.render(createElement("label", { fields: { text: "late" } }));
-    root.unmount();
-    releases[2]();
-    await Promise.resolve();
-    expect(port.nodes.size).toBe(1);
-  });
-
   describe("deferred handlers", () => {
     it("still applies queued React work after a raw host handler throws", () => {
       const scene = new RecordingSceneGraph();
-      const root = createPreparedSceneRoot(scene);
+      const root = createSceneRoot(scene);
       const after = vi.fn();
       let update: (value: number) => void = () => undefined;
       function Screen() {
@@ -224,7 +198,7 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     });
 
     it("runs every after callback when one throws, then rethrows the first error", () => {
-      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const root = createSceneRoot(new RecordingSceneGraph());
       const order: string[] = [];
       root.runDeferred(
         () => order.push("work 1"),
@@ -252,7 +226,7 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
     });
 
     it("still runs the after callbacks when the render itself throws", () => {
-      const root = createPreparedSceneRoot(new RecordingSceneGraph());
+      const root = createSceneRoot(new RecordingSceneGraph());
       const after = vi.fn();
       let fail: (value: boolean) => void = () => undefined;
       function Screen() {
@@ -267,24 +241,4 @@ describe("P01 React to SceneGraph host contracts (host evidence)", () => {
       expect(after).toHaveBeenCalledTimes(1);
     });
   });
-});
-
-it("preserves the message from native preparation's SDK rejection object", async () => {
-  const port = new RecordingSceneGraph();
-  const report = vi.fn((_error: Error, _kind: string): true => true);
-  const root = createSceneRoot(port, report, {
-    prepareFields(tree) {
-      return tree.length
-        ? Promise.reject({ message: "TypeError", stack: "Font is not yet loaded" })
-        : new Map();
-    },
-  });
-  try {
-    root.render(createElement("label", { fields: { text: "Home" } }));
-    await expect(root.whenCommitted()).rejects.toThrow("Font is not yet loaded");
-    expect(report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "uncaught");
-    expect(report.mock.calls[0][0]).toMatchObject({ message: "Font is not yet loaded" });
-  } finally {
-    root.unmount();
-  }
 });

@@ -12,9 +12,15 @@ const registered = new Set([
   ...Object.keys(manifest.peerDependencies),
   ...Object.keys(manifest.devDependencies),
 ]);
-const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
-  .split("\0")
-  .filter(Boolean);
+// Check the files in the checkout, including new modules and excluding unstaged deletions.
+const listed = (...flags) =>
+  execFileSync("git", ["ls-files", "-z", ...flags], { cwd: root, encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
+const deleted = new Set(listed("--deleted"));
+const tracked = listed("--cached", "--others", "--exclude-standard").filter(
+  (file) => !deleted.has(file),
+);
 assert.ok(tracked.includes("package.json"), "Run from a standalone source checkout");
 const inside = (file) => {
   const name = relative(root, file);

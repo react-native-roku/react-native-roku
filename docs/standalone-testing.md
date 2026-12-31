@@ -6,12 +6,6 @@ pnpm 11.23.0 and public registry access. Device work also needs a
 developer-mode Roku. Tests use package-owned screens, assets, expected results
 and scoring code; nothing depends on a private application.
 
-Use a clone with full Git history. The test runner checks the history of
-`scripts/direct-test-planned-only.json` against an approved ancestor. If
-`git merge-base --is-ancestor` fails before Vitest starts, check whether
-the clone is shallow and whether your branch contains the revision named
-in `scripts/check-direct-tests.mjs`.
-
 ```sh
 pnpm install --frozen-lockfile
 pnpm check:fast
@@ -43,21 +37,16 @@ It runs `pnpm check:fast` and then `pnpm test:coverage` as a separate step.
 
 Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`.
 Host tests can use `RecordingSceneGraph`, synthetic native ports and fake timers.
-By default, `pnpm test` runs cases on the direct engine except for the
-planned cases in `scripts/direct-test-planned-only.json`. The runner checks
-that each case ran on its assigned engine. A single Vitest invocation
-uses one engine and skips that audit. To reproduce a planned failure,
-set `RNR_TEST_ENGINE=planned` for the individual test run.
+All cases run on Direct. Use `pnpm exec vitest run PATH` to run one file.
 
 - **Proves:** the React renderer, layout, focus, input, text, media and service
   adapters behave as specified on the host, including cleanup and error paths.
 - **Does not prove:** anything about real SceneGraph nodes, BrightScript,
   firmware timing or pixels.
 - **Run:** `pnpm test` includes the Node tests below. `pnpm test:coverage`
-  runs the planned Vitest suite and collects the direct runs as well.
-  The merged V8 report produces `coverage/index.html`,
-  `coverage/coverage-summary.json` and a text summary. Check the thresholds
-  in `vitest.config.ts` against the merged totals.
+  runs Vitest with V8 coverage and writes `coverage/index.html`,
+  `coverage/coverage-summary.json` and a text summary. The thresholds live
+  in `vitest.config.ts`.
 
 The focus router (`native/components/RNRFocusRouter.brs`) cannot run on the
 host. `FocusRouterModel` and `RoutedSceneGraph` in `src/testing/FocusRouterModel.ts`
@@ -100,7 +89,7 @@ contents, public exports and toolchain versions (`check:package`,
 `check:compatibility`), source independence (`check:independence`) and the
 offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
 It also checks binding declarations, the React Native surface, the README
-compatibility table and the planned and direct performance counters.
+compatibility table and the Direct performance counters.
 For a counter regression, [replay the title steps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md#replay-the-title-steps)
 and check which comparison ran. The direct check in `check:fast` covers
 six counters and includes the TV Reference journeys.
@@ -479,24 +468,3 @@ result for the selected archive and target.
 | Input, overlays and accessibility                   | Settings modal, editable field, preferred focus, accessible labels, dismissal and focus return, host text-input and accessibility tests | Text entry with a physical keyboard or dialog, and spoken focus.                                                                                                |
 | Animation, surfaces, navigation, services and media | Registry-linked tests, public composed UI and SDK fixtures                                                                              | Per device and firmware: animation pacing, playback and speech.                                                                                                 |
 | Developer experience                                | Packed initializer, clean builds, both bundlers, reload, public compatibility checks, device smoke                                      | Cold launch, lower-end hardware, memory, long sessions and failure recovery.                                                                                    |
-
-## Direct engine parity
-
-Vitest uses the direct engine by default. Set `RNR_TEST_ENGINE=planned` to
-run a suite under the planned engine. The [coverage thresholds](#unit-host-tests)
-apply to the merged results.
-
-Run `pnpm test:direct --output=/path/to/test-matrix.json` for the full host
-matrix. Without an output path it writes `.local/direct-test-matrix.json`.
-Each file lists its pass and failure counts and the first failure message.
-Tests tied to planned-engine internals are listed in `plannedOnly` and
-excluded from the matrix counts. The checked-in list names the reason and,
-for mixed files, the affected tests. These tests still run in the default
-suite. The matrix command succeeds once it has written a valid report,
-including when it records direct-engine test failures.
-
-By default, `pnpm check:fast` and `pnpm check` run Vitest under both engines.
-The cases named in `direct-test-planned-only.json` run under the planned
-engine. Every other case runs under the direct engine. The check verifies that
-each case ran exactly once under its assigned engine and rejects additions to
-the planned-only manifest.

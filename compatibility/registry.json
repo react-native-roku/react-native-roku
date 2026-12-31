@@ -169,7 +169,8 @@
     "text-preparation-failure": {
       "tests": [
         "src/react-native/textRaster.failure.test.ts",
-        "src/react-native/fontPreparation.failure.test.ts",
+        "src/direct/fonts.test.ts",
+        "src/direct/bitmap.test.ts",
         "src/react-native/textRaster.test.ts",
         "src/graphics/TextRasterCache.test.ts",
         "src/layout/FontResources.test.ts",

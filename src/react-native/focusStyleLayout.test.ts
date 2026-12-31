@@ -1,22 +1,10 @@
 import { createElement as h, createRef, useState } from "react";
 import { expect, it } from "vitest";
-import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { Pressable, Text, View } from "./primitives";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
-const work = () => ({ ...flexLayoutStatistics });
-const since = (before: ReturnType<typeof work>) =>
-  Object.fromEntries(
-    Object.entries(flexLayoutStatistics).map(([key, value]) => [
-      key,
-      value - before[key as keyof typeof before],
-    ]),
-  );
 
 function fixture(stableFont = false) {
   const scene = new RecordingSceneGraph(),
@@ -77,11 +65,10 @@ it("moves TV focus with border color and scale without any Yoga work", async () 
     f.root.render(h(Shelf, { focusStyle }));
     await f.root.whenCommitted();
     const title = f.node("title-1").fields;
-    const before = work();
+
     f.root.runSync(() => shelf.select!(1));
     await f.root.whenCommitted();
-    if (planned)
-      expect(since(before)).toEqual({ solves: 0, measures: 0, styleWrites: 0, nodes: 0 });
+
     expect(f.node("card-1").fields.scale).toEqual([1.1, 1.1]);
     expect(f.node("card-0").fields.scale).toEqual([1, 1]);
     const colors = (id: string) =>
@@ -135,11 +122,11 @@ it("lays out again when a focus style changes the border width", async () => {
     f.root.render(h(Shelf, { focusStyle }));
     await f.root.whenCommitted();
     expect(f.node("title-1").fields.translation).toEqual([2, 2]);
-    const before = work();
+
     f.root.runSync(() => shelf.select!(1));
     await f.root.whenCommitted();
     // Two cards change their border width; their titles move with the border.
-    if (planned) expect(since(before)).toMatchObject({ solves: 1, styleWrites: 2, nodes: 0 });
+
     expect(f.node("title-1").fields.translation).toEqual([6, 6]);
     expect(f.node("title-0").fields.translation).toEqual([2, 2]);
   } finally {
@@ -179,11 +166,10 @@ it("keeps descendants' window bounds current when a retained card scales", async
     render(1);
     await f.root.whenCommitted();
     expect(bounds()).toEqual([20, 20, 100, 20]);
-    const before = work();
+
     render(2);
     await f.root.whenCommitted();
-    if (planned)
-      expect(since(before)).toEqual({ solves: 0, measures: 0, styleWrites: 0, nodes: 0 });
+
     const scaled = bounds();
     // The card scales around its center, so the title's window box doubles.
     expect(scaled[2]).toBe(200);

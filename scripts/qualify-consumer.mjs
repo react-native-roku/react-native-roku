@@ -106,11 +106,14 @@ assert.equal(TestChannelStore, "RNRTestChannelStore");
 const directComponents = { ...productionComponents, BitmapLabel: "RNRBitmapLabel" };
 assert.deepEqual(native.components, directComponents);
 assert.equal(native.files.length, Object.keys(directComponents).length * 2);
-const planned = helpers.prepareNativeComponents(resolve(consumer, "generated-planned"), {
-  bitmapLabels: false,
-});
-assert.deepEqual(planned.components, productionComponents);
-assert.equal(planned.files.length, Object.keys(productionComponents).length * 2);
+const withoutBitmapLabels = helpers.prepareNativeComponents(
+  resolve(consumer, "generated-without-bitmap-labels"),
+  {
+    bitmapLabels: false,
+  },
+);
+assert.deepEqual(withoutBitmapLabels.components, productionComponents);
+assert.equal(withoutBitmapLabels.files.length, Object.keys(productionComponents).length * 2);
 const development = helpers.prepareNativeComponents(resolve(consumer, "generated-development"), {
   bitmapLabels: false,
   testChannelStore: true,

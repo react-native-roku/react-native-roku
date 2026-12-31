@@ -37,7 +37,7 @@ function temporaryRoot(t, prefix) {
   return root;
 }
 
-test("a project can select planned and a build environment can override it", async (t) => {
+test("rejects removed renderer settings in both project and environment", async (t) => {
   const root = temporaryRoot(t, "roku-engine-");
   const config = resolve(root, "roku.config.json");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -47,16 +47,14 @@ test("a project can select planned and a build environment can override it", asy
   t.mock.property(process, "env", { ...process.env });
   delete process.env.RNR_ENGINE;
   configure("planned");
-  assert.deepEqual(rokuConfigWarnings(root), []);
-  assert.equal(readRokuConfig(root).engine, "planned");
-  const result = await prepareRokuProject(root, { frontend: false });
-  assert.deepEqual(
-    result.warnings.filter((warning) => warning.includes("planned engine")),
-    ["The planned engine is deprecated and will be removed in the next release."],
-  );
-
+  assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json must be "direct"/);
   process.env.RNR_ENGINE = "direct";
+  assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json/);
+  configure("direct");
   assert.equal(readRokuConfig(root).engine, "direct");
+  process.env.RNR_ENGINE = "planned";
+  assert.throws(() => readRokuConfig(root), /RNR_ENGINE must be "direct"/);
+  delete process.env.RNR_ENGINE;
   configure("typo");
   assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json/);
   configure(undefined);
@@ -457,8 +455,13 @@ test("config rejects absent entry/assets and generates literal native registrati
     readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8"),
     /componentName:"ConsumerAnchor"/,
   );
+  // Loading the host here would run the whole application before Roku creates the scene.
+  assert.doesNotMatch(
+    readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8"),
+    /from "(?!@roku-sdk\/rsg-ts")/,
+  );
   assert.match(result.mainSource, /ConsumerScene/);
-  const anchor = readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8");
+  const anchor = readFileSync(resolve(root, "generated/RokuHost.ts"), "utf8");
   assert.match(anchor, /import \{staticAssets\} from "\.\/imageAssets"/);
   assert.match(anchor, /staticAssets\.some/);
   assert.throws(
@@ -478,7 +481,7 @@ test("generated native startup exposes whitelisted identity and ready/memory/err
         secret: "must-not-ship",
       },
     });
-    const anchor = readFileSync(resolve(root, "RokuAnchor.ts"), "utf8");
+    const anchor = readFileSync(resolve(root, "RokuHost.ts"), "utf8");
     for (const marker of ["RNR_BUILD", "RNR_HOST_READY", "RNR_HOST_MEMORY", "ROKU_HOST_ERROR"])
       assert.ok(anchor.includes(marker), marker);
     const memory = /onMemorySnapshot:(info=>.+?),onError:/.exec(anchor)?.[1];
@@ -540,7 +543,7 @@ test("standalone SDK preparation honors configured native identity and storage n
     );
     assert.equal(result.native.scene, "ConfiguredAppScene");
     assert.match(
-      readFileSync(resolve(result.generated, "RokuAnchor.ts"), "utf8"),
+      readFileSync(resolve(result.generated, "RokuHost.ts"), "utf8"),
       /storageNamespace:"ConfiguredStorage"/,
     );
     for (const invalid of [
@@ -579,7 +582,7 @@ test("logical font families survive standalone configuration and native generati
     writeConfig();
     const result = await prepareRokuProject(root, { frontend: false });
     assert.deepEqual(JSON.parse(JSON.stringify(result.fonts.families)), fonts.families);
-    const anchor = readFileSync(resolve(result.generated, "RokuAnchor.ts"), "utf8");
+    const anchor = readFileSync(resolve(result.generated, "RokuHost.ts"), "utf8");
     assert.ok(anchor.includes(`families:${JSON.stringify(fonts.families)}`));
     assert.deepEqual(
       readFileSync(result.fonts.assets.Bold),
@@ -666,7 +669,7 @@ test("both build paths write the same manifest entries, including the configured
       /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
     );
     const body =
-      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\["direct-commit"\],"perfTrace":false,"engine":"direct"\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false,"engine":"direct"\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
         source,
       )?.[1];
     assert.ok(body, source);
@@ -1347,6 +1350,41 @@ test("the raster Task declines a shadow when native region allocation or drawing
   );
 });
 
+test("the raster Task keeps one small canvas instead of allocating a bitmap per text", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  // Allocating an roBitmap waited 50-95 ms for the render thread on a Roku Stick
+  // (OS 16.0.4); clearing a kept canvas took none, and every text's PNG kept its size.
+  const make = task.split("function newTextBitmap(")[1].split("end function")[0];
+  assert.match(
+    make,
+    /if width \* height > keptCanvasPixels\(\)\s+bitmap = CreateObject\("roBitmap"/,
+  );
+  assert.match(
+    make,
+    /kept = m\.canvas\s+if kept = invalid or kept\.getWidth\(\) < width or kept\.getHeight\(\) < height/,
+  );
+  // A kept canvas grows to fit, but never past the bound.
+  assert.match(
+    make,
+    /if keptWidth \* keptHeight > keptCanvasPixels\(\)\s+keptWidth = width\s+keptHeight = height/,
+  );
+  // The text's region is replaced, alpha included, before anything is drawn on it.
+  assert.match(
+    make,
+    /kept\.setAlphaEnable\(false\)\s+kept\.drawRect\(0, 0, width, height, background\)\s+kept\.setAlphaEnable\(true\)\s+return \{ bitmap: kept, width: width, height: height \}/,
+  );
+  assert.match(task, /function keptCanvasPixels\(\) as integer\s+return 131072/);
+  // Every readback and shadow layer uses the text's own size, not the canvas's.
+  assert.doesNotMatch(task, /canvas\.bitmap\.get(Width|Height)\(\)/);
+  assert.match(task, /png = canvas\.bitmap\.getPng\(0, 0, canvas\.width, canvas\.height\)/);
+  assert.match(task, /getPng\(0, 0, canvas\.width, canvas\.height\) = invalid then return/);
+  assert.match(task, /rgba = bitmap\.getByteArray\(0, 0, width, height\)/);
+  assert.match(
+    task,
+    /layer = CreateObject\("roBitmap", \{ width: canvas\.width, height: canvas\.height/,
+  );
+});
+
 test("the raster Task checks the PNG transfer buffer before decoding", (t) => {
   const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
   const write = task.split("function writeTextAsset(")[1].split("end function")[0];
@@ -1628,7 +1666,7 @@ test("the generated entry signals the launch beacon unless launchCompleteBeacon 
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const entry = (options) => {
     generateSdkEntry({ directory, name: "Beacon", ...options });
-    return readFileSync(resolve(directory, "RokuAnchor.ts"), "utf8");
+    return readFileSync(resolve(directory, "RokuHost.ts"), "utf8");
   };
   assert.doesNotMatch(entry({}), /launchCompleteBeacon/);
   assert.match(entry({ launchCompleteBeacon: false }), /launchCompleteBeacon:false,/);

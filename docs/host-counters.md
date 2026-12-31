@@ -34,7 +34,6 @@ Use [the stream example](examples.md#play-a-local-clip) for playback.
 | Counter                           | Work counted in each step                                                                      |
 | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `commits`                         | Applied renderer commits, including native refreshes                                           |
-| `layoutEntries`                   | Entries returned by every layout solve, including work in preparations later discarded         |
 | `nativeFieldWrites`               | SceneGraph `set` calls, including repeated writes and focus writes in the host model           |
 | `rasterRequests`                  | Cache acquisitions, including hits for pending or resident entries                             |
 | `bitmapDraws`                     | Cache misses that reserve a bitmap and submit its render                                       |
@@ -59,23 +58,12 @@ The gate checks acknowledged focus and cleans up the fixture after the second
 return. It scores work on the simulated host path. Device startup, font and
 bitmap transport, and time to visible focus require device measurements.
 
-## Compare the commit engines
+## Compare two revisions
 
-```sh
-node scripts/perf-counters.mjs record --extended > planned.json
-node scripts/perf-counters.mjs record --engine=direct > direct.json
-pnpm perf:counters compare planned.json direct.json
-```
-
-The script writes the record directly to standard output. Use `--extended`
-for the planned recording so the two reports share schema v3. A plain
-planned recording uses v2 and can't be compared with the direct report.
-Keep the same workloads and steps on both sides. The comparison exits
-with status 1 if a checked count increases.
-
-Both extended reports include the existing commit, field
-write, JavaScript call, focus, and raster counters. They also report these
-operational counts.
+Record each revision with `node scripts/perf-counters.mjs record` and save
+its standard output. Use `pnpm perf:counters compare before.json after.json`.
+Keep the same workloads and steps on both sides. The comparison exits with
+status 1 if a checked count increases.
 
 | Counter               | Work counted in each step                                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------- |
@@ -85,17 +73,9 @@ operational counts.
 | `textMeasures`        | Calls into the engine's Yoga text-measure callback                                                |
 | `nativeNodeCreates`   | Successful SceneGraph `create` calls, including font resources                                    |
 
-The extended planned replay counts work in preparations later discarded. Its
-per-commit counts include any such visits before the next issued commit. The
-legacy `layoutEntries` counter remains in v2 and describes the planned
-layout's result entries. The direct build reports its own visits at the
-end of each issued commit. The comparison gates aggregate step counts and
-reports per-commit visits in the JSON.
-
-Use `pnpm perf:counters update --engine=direct --reason="..."` to record the
-direct baseline after the direct engine completes every replay journey. Check
-it with `pnpm perf:counters --engine=direct`. The default command checks the
-existing planned baseline and report schema.
+Direct reports visits at the end of each issued commit. The comparison
+gates aggregate step counts and reports per-commit visits in the JSON.
+The default standalone check uses `benchmarks/host-counters-direct-baseline.json`.
 
 ## TV Reference journeys with late replies
 
@@ -105,9 +85,8 @@ pnpm perf:counters --journeys --reply-delay-ms=200
 pnpm perf:counters record --journeys --engine=direct
 ```
 
-The paired replay reads `open-back`, `row-move` and their profile setup from
-`examples/tv-reference/journeys.json`. Both engines run the same application
-with the same virtual key times. A phase ends at the next scripted key time
+The replay reads `open-back`, `row-move` and their profile setup from
+`examples/tv-reference/journeys.json`. Each run uses fixed virtual key times. A phase ends at the next scripted key time
 or the first detail data timer. Its boundary tick runs in the following phase,
 which also counts work from any earlier replies that land there. Each replay
 checks observed focus before sending the next key and checks outstanding
@@ -119,12 +98,6 @@ receive its final replies. `--reply-delay-ms` replaces that policy with a fixed
 virtual delay between 0 and 5,000 ms. Focus milliseconds describe this virtual
 schedule. Use D1 on the TVs to measure device latency.
 
-The planned replay counts each preparation start and each outstanding
-preparation superseded before publication, through load-time probes.
-The fixed-clock reports include the per-phase deadlines alongside the raw
-counters. The earlier planned and direct recordings remain in
-`benchmarks/host-counters-reference-journeys-baseline.json`.
-
 ### Compare payload bytes
 
 ```sh
@@ -132,13 +105,13 @@ pnpm perf:counters --journeys --payload-bytes
 pnpm perf:counters record --journeys --payload-bytes --resolution=720p --engine=direct
 ```
 
-The paired report adds informational byte columns for both engines at 720p
+The report includes informational byte measurements at 720p
 and 1080p. It replays open, data waves, Back, horizontal row moves and
 vertical row crossings. The logical viewport stays 1920×1080 while the host
 models the UI pixel scale and texture bounds for each resolution. The payload
 replay uses the packaged image loader so static artwork is measured as
 `pkg:/` references. Use
-`--resolution=720p` or `--resolution=1080p` for one mode. A single-engine
+`--resolution=720p` or `--resolution=1080p` for one mode. A single
 record includes the per-phase values in its top-level `payloadBytes` entry.
 
 Focus-table bytes are the UTF-8 size of each complete published JSON string,
@@ -154,7 +127,7 @@ options and leaves the existing counter gates and baselines unchanged.
 Run `pnpm perf:counters gate-direct` to cap JS calls, first JS function entries,
 node visits, Yoga calculations, native field writes and native node creates
 for both direct workload sets. `check:fast` runs this gate
-alongside the planned gate. The TV Reference gate checks each phase and the sum
+on every run. The TV Reference gate checks each phase and the sum
 of all phases independently against
 `benchmarks/host-counters-reference-journey-caps.json`. Use
 `pnpm perf:counters update --journeys --reason="Describe the improvement"`
@@ -198,9 +171,9 @@ missing instrumentation sites can also fail a replay.
 ```sh
 pnpm perf:counters
 node scripts/perf-counters.mjs record > after.json
-pnpm perf:counters compare benchmarks/host-counters-baseline.json after.json
+pnpm perf:counters compare benchmarks/host-counters-direct-baseline.json after.json
 pnpm perf:counters update --reason "Restore the opener without a full-scene Back refresh."
-git diff -- benchmarks/host-counters-baseline.json
+git diff -- benchmarks/host-counters-direct-baseline.json
 ```
 
 Use the update command when the work changed as intended. Give one line naming

@@ -1,11 +1,27 @@
+import {
+  onlyTrailingCells,
+  scheduleCoveredWork,
+  cancelCoveredWork,
+  prepareRemoval,
+  type CoveredBatch,
+  type CoveredWork,
+  type CoveredScreenQueue,
+} from "./coveredScreens";
 import type { UiResolution } from "../scene/uiResolution";
 import type { LayoutRect } from "../layout/flexLayout";
 import bundledFontMetrics from "./bundledFontMetrics";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
-import type { SceneElementProps } from "../renderer/SceneRoot";
+import type { SceneElementProps } from "../renderer/sceneElements";
+import { siblingMoves } from "../renderer/siblingMoves";
 import { captureStyleOf, sameHostProps, sameLayout } from "../renderer/hostPropsEquality";
-import { authoredStyles, generatedFields, plainBackgroundLayout } from "../renderer/sceneElements";
-import { RokuHostError, type SceneGraphPort } from "../scene/sceneGraph.types";
+import {
+  authoredStyles,
+  generatedFields,
+  plainBackgroundLayout,
+  type PaintElementProps,
+} from "../renderer/sceneElements";
+import { RokuHostError } from "../scene/sceneGraph.types";
+import type { RendererPort } from "../renderer/labelShadows";
 import { sameCapturedValue, sameStyle } from "../layout/layoutReuse";
 import { displayText, type DisplayText } from "../react-native/root/displayText";
 import type { TextMetricProvider } from "../layout/textLayout";
@@ -16,8 +32,19 @@ import {
   reparentScrolls,
   baselineScrollStyle,
 } from "./scrollLayout";
+import { collectionSpace } from "../react-native/nativeLayout";
 import { DirectLayout } from "./layout";
-import { Element, FIELDS, STYLE, TEXT, ORDER, type OwnedLayout, type Child } from "./node";
+import {
+  createSceneElement,
+  type Element,
+  FIELDS,
+  STYLE,
+  TEXT,
+  ORDER,
+  INITIAL_FIELDS,
+  type OwnedLayout,
+  type Child,
+} from "./node";
 import { fieldsFor, measureLabel, setStyle, syncEvents } from "./fields";
 import {
   paintRect,
@@ -26,7 +53,13 @@ import {
   unregisterMask,
   reparentMasks,
 } from "./surfaces";
-import { startBitmap, retireBitmap, startSystemFit, issueHeldBitmap } from "./slots";
+import {
+  canAcquireForCommit,
+  startBitmap,
+  retireBitmap,
+  startSystemFit,
+  issueHeldBitmap,
+} from "./slots";
 import type { TextRasterLease } from "../graphics/textRaster.types";
 import { checkRoundedBudget } from "../graphics/roundedBudget";
 import { warnOnce } from "../host/degrade";
@@ -72,17 +105,6 @@ const rasterPaintKeys = [
 function labelMeasure(scene: DirectScene, node: Element) {
   return (width?: number) =>
     measureLabel(node, (node.displayTextPath && scene.displayForText(node)) || scene.text, width);
-}
-
-interface CoveredWork {
-  x: number;
-  y: number;
-  pending: boolean;
-  ready?: boolean;
-  collection?: boolean;
-  running?: boolean;
-  revealing?: boolean;
-  layouts?: Map<Element, LayoutRect>;
 }
 
 export class DirectScene {
@@ -137,7 +159,8 @@ export class DirectScene {
   /** Attached owners that can still reach an application-owned style object. */
   private styleOwners?: Set<Element>;
   private readonly fieldNodes: Element[] = [];
-  private readonly removed: Element[] = [];
+  readonly removed: Element[] = [];
+  commitTimers?: import("../services/nativeTimers").ForegroundTimers;
   private readonly layoutOrders: Element[] = [];
   private readonly orders: { parent: Element; node: Element; before?: Element }[] = [];
   private readonly creating: Element[] = [];
@@ -172,7 +195,7 @@ export class DirectScene {
   ) => void;
   published?: (dirty: readonly Element[], removed: readonly Element[]) => void | (() => void);
   constructor(
-    readonly port: SceneGraphPort,
+    readonly port: RendererPort,
     readonly options: NativeRootOptions,
     readonly raw?: RawSceneFields,
   ) {
@@ -189,11 +212,11 @@ export class DirectScene {
         offset: [0, 0],
       };
     this.layout = new DirectLayout(options.viewport, density ?? 0);
-    this.root = new Element(this, "group", {});
+    this.root = createSceneElement(this, "group", {});
     this.root.layout = this.layout.root;
     this.root.ref = port.root;
     this.root.attached = true;
-    if (port.requestMaskRepaint) this.maskRepaint = new MaskRepaint(this.root);
+    if (port.requestMaskRepaint) this.maskRepaint = new MaskRepaint();
     if (!options.text.fontAsset) this.labelsWithExternalMetrics = new Set();
     this.fonts = new DirectFonts(
       options.text,
@@ -279,22 +302,29 @@ export class DirectScene {
       }
     });
   }
+  maskReply?: (mask: Element, notify: (value: unknown) => void, value: unknown) => void;
   coveredScreens = 0;
   private coverEpoch = 0;
   private coverChanged = false;
   private crossing?: Set<Element>;
-  private coveredWork?: Map<Element, CoveredWork>;
+  private coveredWork?: CoveredScreenQueue;
   revealedLayouts?: Element[];
-  private coveredTimer?: ReturnType<typeof setTimeout>;
-  private resumeCoveredOnInput?: () => void;
-  private preparingCover?: {
-    screen: Element;
-    x: number;
-    y: number;
-    budget: number;
-    attachments: number;
-    revealing?: boolean;
-  };
+  private preparingCover?: CoveredBatch;
+  /** A routed move can paint a card, a named presence, a title or a scroll
+   * layer. An unrelated update such as a mask reveal cannot undo that paint. */
+  needsFocusRepair(referenced?: Pick<WeakSet<Element>, "has">) {
+    const screen = this.preparingCover?.screen;
+    if (
+      screen?.covered &&
+      !this.retiring.length &&
+      this.dirty.every((node) => node === screen || this.boundary(node) === screen)
+    )
+      return false;
+    // IDs can move on a structural change or a rename.
+    if (!referenced || this.lastStructural) return true;
+    for (const node of this.dirty) if (referenced.has(node)) return true;
+    return false;
+  }
 
   boundary(node?: Element): Element | undefined {
     for (let at = node; at; at = at.parent ?? at.nativeParent) if (at.covered) return at;
@@ -309,51 +339,14 @@ export class DirectScene {
       node.heldBy = screen;
     }
     node.heldFlags |= flags;
-    const work = flags & ORDER && this.coveredWork?.get(screen);
+    const work = flags & ORDER && this.coveredWork?.screens.get(screen);
     if (work) {
       work.pending = true;
-      this.scheduleCoveredWork();
+      scheduleCoveredWork(this.coveredWork!);
     }
   }
-  private scheduleCoveredWork() {
-    if (this.coveredTimer !== undefined || this.resumeCoveredOnInput) return;
-    this.coveredTimer = setTimeout(() => {
-      this.coveredTimer = undefined;
-      const input = this.options.input;
-      if (input?.inputPending) {
-        this.resumeCoveredOnInput = input.subscribeActivity(() => {
-          if (input.inputPending) return;
-          this.resumeCoveredOnInput?.();
-          this.resumeCoveredOnInput = undefined;
-          this.scheduleCoveredWork();
-        });
-        return;
-      }
-      for (const [screen, work] of this.coveredWork ?? []) {
-        if (!work.pending) continue;
-        if (this.issuing || this.commitPending || screen.covering) {
-          this.scheduleCoveredWork();
-          return;
-        }
-        this.prepareCoveredWork(screen, work);
-        if (this.coveredWork)
-          for (const entry of this.coveredWork.values()) {
-            if (!entry.pending) continue;
-            this.scheduleCoveredWork();
-            break;
-          }
-        return;
-      }
-    }, 16);
-  }
-  private cancelCoveredTimer() {
-    if (this.coveredTimer !== undefined) clearTimeout(this.coveredTimer);
-    this.coveredTimer = undefined;
-    this.resumeCoveredOnInput?.();
-    this.resumeCoveredOnInput = undefined;
-  }
   prepareCollectionUnderCover(screen: Element) {
-    const work = this.coveredWork?.get(screen);
+    const work = this.coveredWork?.screens.get(screen);
     if (!work) return false;
     work.collection = true;
     if (!work.ready) return false;
@@ -366,7 +359,7 @@ export class DirectScene {
   }
   deferCoveredLayout(node: Element, rect: LayoutRect) {
     const screen = this.boundary(node);
-    const work = screen && this.coveredWork?.get(screen);
+    const work = screen && this.coveredWork?.screens.get(screen);
     if (!work?.ready) return false;
     const previous = work.layouts?.get(node);
     if (
@@ -394,27 +387,32 @@ export class DirectScene {
         style?.height !== layout.style.height
       ) {
         if (work.revealing) {
-          this.coveredWork?.delete(screen);
+          this.coveredWork?.screens.delete(screen);
           this.resume(screen);
           this.flush();
         }
         return;
       }
-      this.preparingCover = {
+      RNR_PERF: this.trace(work.revealing ? "reveal-prepare-start" : "cover-prepare-start");
+      const batch = (this.preparingCover = {
         screen,
         x: work.x,
         y: work.y,
         budget: 24,
         attachments: 24,
         revealing: work.revealing,
-      };
-      RNR_PERF: this.trace(work.revealing ? "reveal-prepare-start" : "cover-prepare-start");
+      });
       for (const node of screen.heldRemovals ?? []) {
-        if (node.children.length || node.parent || !node.attached) continue;
+        if (node.parent || !node.attached) {
+          screen.heldRemovals!.delete(node);
+          continue;
+        }
+        if (!prepareRemoval(node, batch, this.removed)) break;
         screen.heldRemovals!.delete(node);
         this.removed.push(node);
-        if (!--this.preparingCover.budget) break;
+        if (!batch.budget) break;
       }
+
       for (const node of screen.heldNodes ?? []) {
         if (this.preparingCover.budget <= 0) {
           work.pending = true;
@@ -445,22 +443,16 @@ export class DirectScene {
             break;
           }
         }
-        if (!work.pending && screen.heldRemovals)
-          for (const node of screen.heldRemovals) {
-            if (!node.children.length && !node.parent && node.attached) {
-              work.pending = true;
-              break;
-            }
-          }
+        if (screen.heldRemovals?.size) work.pending = true;
       }
       RNR_PERF: this.trace(work.pending ? "cover-prepare-pending" : "cover-prepare-done");
-      if (work.revealing && !work.pending) this.coveredWork?.delete(screen);
+      if (work.revealing && !work.pending) this.coveredWork?.screens.delete(screen);
     } catch (cause) {
       work.pending = false;
       work.ready = false;
       if (work.revealing) {
         this.preparingCover = undefined;
-        this.coveredWork?.delete(screen);
+        this.coveredWork?.screens.delete(screen);
         this.resume(screen);
       }
       const error = cause instanceof Error ? cause : new Error(String(cause));
@@ -539,16 +531,46 @@ export class DirectScene {
     this.coverEpoch++;
     if (covered && node.ref) this.coverChanged = true;
     node.covering = covered;
-    const work = this.coveredWork?.get(node);
+    const work = this.coveredWork?.screens.get(node);
     if (covered) {
       node.lastVisibleRect = node.rect;
       if (!this.raw && node.ref && node.layout?.fixedSize) {
         const { absoluteX: x, absoluteY: y } = node.layout;
         if (work?.revealing) {
           Object.assign(work, { x, y, revealing: false });
-        } else (this.coveredWork ??= new Map()).set(node, { x, y, pending: false });
+        } else {
+          this.coveredWork ??= {
+            scene: this,
+            screens: new Map(),
+            prepare: this.prepareCoveredWork.bind(this),
+          };
+          this.coveredWork.screens.set(node, { x, y, pending: false });
+        }
       }
     } else {
+      // Reveal can happen before the first preparation turn. Release the
+      // waiting lists now so partial preparation cannot strand their work.
+      if (node.collectionWakeups) {
+        const wakeups = node.collectionWakeups;
+        node.collectionWakeups = undefined;
+        for (const wake of wakeups) wake();
+      }
+      RNR_PERF: if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
+        console.log(
+          "RNR_T direct-reveal" +
+            " held=" +
+            (node.heldNodes?.size ?? 0) +
+            " removals=" +
+            (node.heldRemovals?.size ?? 0) +
+            " pending=" +
+            !!work?.pending +
+            " collection=" +
+            !!work?.collection +
+            " ready=" +
+            !!work?.ready +
+            " " +
+            Date.now(),
+        );
       const layouts = work?.layouts;
       if (layouts) {
         const reveal = (this.revealedLayouts ??= []);
@@ -556,14 +578,15 @@ export class DirectScene {
       }
       const style = node.props.layout?.style;
       if (
-        work?.collection &&
+        work &&
         (work.pending || work.running) &&
         node.ref &&
         node.layout?.fixedSize &&
         style?.width === node.layout.style.width &&
         style?.height === node.layout.style.height &&
         !this.boundary(node.parent) &&
-        !node.heldRemovals?.size
+        !node.heldRemovals?.size &&
+        (work.collection || work.ready)
       ) {
         // The focus target and the already prepared children keep their native
         // handles. The unfinished structural work retains its timer budget.
@@ -576,12 +599,16 @@ export class DirectScene {
           node.heldNodes?.delete(node);
         }
         this.mark(node, flags);
-        this.scheduleCoveredWork();
+        scheduleCoveredWork(this.coveredWork!);
         return;
       }
-      this.coveredWork?.delete(node);
-      if (!this.coveredWork?.size && (this.coveredTimer !== undefined || this.resumeCoveredOnInput))
-        this.cancelCoveredTimer();
+      const queue = this.coveredWork;
+      if (
+        queue?.screens.delete(node) &&
+        !queue.screens.size &&
+        (queue.timer !== undefined || queue.resumeOnInput)
+      )
+        cancelCoveredWork(queue);
       this.resume(node);
     }
   }
@@ -634,6 +661,8 @@ export class DirectScene {
     this.fieldNodes.length = write;
   }
   mark(node: Element, flags: number) {
+    // A second reason to visit this node may change its geometry too.
+    if (node.opacityOnly !== undefined) node.opacityOnly = undefined;
     if (!node.attached || (node.flags & flags) === flags) return;
     const preparation = this.preparingCover;
     if (preparation?.revealing) {
@@ -646,7 +675,7 @@ export class DirectScene {
         }
         preparation.budget--;
       }
-    } else if (node.heldBy && this.coveredWork?.get(node.heldBy)?.revealing) {
+    } else if (node.heldBy && this.coveredWork?.screens.get(node.heldBy)?.revealing) {
       // Ordinary visible commits can update prepared handles. An unfinished
       // node or order still belongs to the bounded continuation.
       const held = node.ref || node.layoutOnly ? flags & node.heldFlags & ORDER : flags;
@@ -677,7 +706,7 @@ export class DirectScene {
     }
   }
   create(type: string, props: SceneElementProps) {
-    const node = new Element(this, type, props);
+    const node = createSceneElement(this, type, props);
     if (props.backgroundFields) this.background(node);
     return node;
   }
@@ -686,7 +715,10 @@ export class DirectScene {
     const bg = node.background;
     if (fields && bg) this.update(bg, { fields, layout: plainBackgroundLayout });
     else if (fields) {
-      const child = new Element(this, "rectangle", { fields, layout: plainBackgroundLayout });
+      const child = createSceneElement(this, "rectangle", {
+        fields,
+        layout: plainBackgroundLayout,
+      });
       node.background = child;
       this.insert(node, child, node.children[0]);
     } else if (bg) {
@@ -723,7 +755,8 @@ export class DirectScene {
   insert(parent: Element, child: Child, before?: Child) {
     if (child === before) return;
     const heldBy = child.kind === "element" ? child.heldBy : undefined;
-    const revealOwner = heldBy && this.coveredWork?.get(heldBy)?.revealing ? heldBy : undefined;
+    const revealOwner =
+      heldBy && this.coveredWork?.screens.get(heldBy)?.revealing ? heldBy : undefined;
     const oldScreen =
       child.kind === "element" &&
       child.attached &&
@@ -809,8 +842,6 @@ export class DirectScene {
       node.earlyFields?.has("color") &&
       !node.flags &&
       !node.uncertainFields &&
-      old.layout === plainBackgroundLayout &&
-      props.layout === plainBackgroundLayout &&
       !props.events &&
       !old.events &&
       !props.backgroundFields &&
@@ -820,7 +851,21 @@ export class DirectScene {
       Object.keys(props.fields).length === 1 &&
       Object.keys(old.fields).length === 1 &&
       typeof props.fields.color === "string" &&
-      props.fields.color === node.applied.color
+      props.fields.color === node.applied.color &&
+      ((old.layout === plainBackgroundLayout && props.layout === plainBackgroundLayout) ||
+        // A fixed border has four generated rectangles. Acknowledging an
+        // early color must still leave a changed thickness to the field walk.
+        (node.type === "rectangle" &&
+          !node.overrides &&
+          isGenerated(old.fields) &&
+          isGenerated(props.fields) &&
+          old.layout?.thickness !== undefined &&
+          sameLayout(
+            old.layout as ComparableLayout,
+            props.layout as ComparableLayout,
+            node.styleCapture,
+            node.radiusCapture,
+          )))
     ) {
       node.earlyFields.delete("color");
       node.props = props;
@@ -843,7 +888,13 @@ export class DirectScene {
           node.styleCapture,
           node.radiusCapture,
         )
-      : sameHostProps(old, props, node.styleCapture, node.radiusCapture, isGenerated);
+      : // A focus fill can swap two generated rectangles. Different scalar
+        // colors already prove the fields differ, regardless of the layout.
+        !(
+          typeof old.fields?.color === "string" &&
+          typeof props.fields?.color === "string" &&
+          old.fields.color !== props.fields.color
+        ) && sameHostProps(old, props, node.styleCapture, node.radiusCapture, isGenerated);
     node.props = props;
     const style = props.layout?.style;
     const radiusStyle = props.layout?.radiusStyle;
@@ -867,26 +918,49 @@ export class DirectScene {
       if (node.parent) this.mark(node.parent, ORDER);
       for (const child of node.children) if (child.kind === "element") this.mark(child, FIELDS);
     }
+    // A plain Group fading in place has no derived paint to rebuild. Keep
+    // transaction ordering, publication, accessibility and repaint handling.
+    const fade =
+      node.type === "group" &&
+      node.ref &&
+      node.attached &&
+      !node.layoutOnly &&
+      !node.hidden &&
+      !node.covered &&
+      !node.heldBy &&
+      !node.earlyFields &&
+      !node.background &&
+      !props.backgroundFields &&
+      (!props.fields ||
+        (old.fields === props.fields &&
+          isGenerated(props.fields) &&
+          !("opacity" in props.fields))) &&
+      !props.layout?.resource &&
+      typeof style?.opacity === "number" &&
+      style.opacity !== node.applied.opacity;
     // A native focus batch may have already issued exactly this opacity.
     // Verify everything outside it against the accepted prop snapshot before
     // acknowledging the write. Layout, references and other field changes still
     // use the ordinary commit, including a simultaneous resize or reparent.
     if (
       !node.overrides &&
-      node.earlyFields?.has("opacity") &&
+      (fade || node.earlyFields?.has("opacity")) &&
       !node.flags &&
       !node.uncertainFields &&
       (node.type === "group" || props.layout?.roundedSurfaceRect) &&
       node.styleCapture &&
       style &&
       typeof style.opacity === "number" &&
-      Object.is(style.opacity, node.applied.opacity) &&
+      (fade || Object.is(style.opacity, node.applied.opacity)) &&
       sameStyle(style, node.styleCapture, exceptOpacity)
     ) {
       const captured = captureStyleOf(style);
       const previous = Object.assign({}, old, { layout: Object.assign({}, old.layout, { style }) });
       if (sameHostProps(previous, props, captured, node.radiusCapture, isGenerated)) {
-        node.earlyFields.delete("opacity");
+        if (fade) {
+          this.mark(node, FIELDS);
+          if (node.flags === FIELDS) node.opacityOnly = style.opacity;
+        } else node.earlyFields!.delete("opacity");
         node.style = style;
         node.styleCapture = captured;
         return;
@@ -937,7 +1011,8 @@ export class DirectScene {
     const oldZ = node.styleCapture?.values.zIndex;
     node.styleCapture = captureStyleOf(props.layout?.style);
     node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
-    if (oldZ !== props.layout?.style?.zIndex && node.parent) this.mark(node.parent, ORDER);
+    if (oldZ !== props.layout?.style?.zIndex && node.parent && !node.parent.labelView)
+      this.mark(node.parent, ORDER);
     if (node.background || props.backgroundFields) this.background(node);
     if (!node.attached) {
       this.ownerOfText(node);
@@ -946,7 +1021,11 @@ export class DirectScene {
     this.mark(node, FIELDS | STYLE | (textChanged ? TEXT : 0));
   }
   private updateRaw(node: Element, props: SceneElementProps) {
-    if (node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex && node.parent)
+    if (
+      node.styleCapture?.values.zIndex !== props.layout?.style?.zIndex &&
+      node.parent &&
+      !node.parent.labelView
+    )
       this.mark(node.parent, ORDER);
     node.styleCapture = captureStyleOf(props.layout?.style);
     node.radiusCapture = captureStyleOf(props.layout?.radiusStyle);
@@ -1004,6 +1083,10 @@ export class DirectScene {
     node.attached = true;
     const props = node.props.layout;
     const style = props?.style;
+    // Virtual list spacers only contribute layout and focus extents. Keep
+    // native anchors when preparing a screen in batches so an early reveal
+    // sees the same insertion order and amount of prepared content.
+    if (!this.preparingCover && style && collectionSpace in style) node.layoutOnly = true;
     const radiusStyle = props?.radiusStyle;
     if (
       (style && authoredStyles.has(style)) ||
@@ -1058,7 +1141,7 @@ export class DirectScene {
           !child.attached &&
           parent.heldFlags & ORDER &&
           parent.heldBy &&
-          this.coveredWork?.get(parent.heldBy)?.revealing
+          this.coveredWork?.screens.get(parent.heldBy)?.revealing
         )
           continue;
         if (preparation && !child.attached) {
@@ -1081,6 +1164,7 @@ export class DirectScene {
   private prepareNativeOrder(parent: Element): Element[] {
     const children: Element[] = [];
     let stacked = false;
+    let borderIndex = parent.background ? 1 : 0;
     for (const child of parent.children) {
       if (child.kind !== "element" || !child.rect) continue;
       // A covered batch may have laid out a sibling whose native fields are
@@ -1089,10 +1173,13 @@ export class DirectScene {
         !child.layoutOnly &&
         !child.ref &&
         !child.pendingFields &&
-        (this.preparingCover || (child.heldBy && this.coveredWork?.get(child.heldBy)?.revealing))
+        (this.preparingCover ||
+          (child.heldBy && this.coveredWork?.screens.get(child.heldBy)?.revealing))
       )
         continue;
-      children.push(child);
+      const props: PaintElementProps = child.props;
+      if (props.layout?.behindContent) children.splice(borderIndex++, 0, child);
+      else children.push(child);
       if (child.props.layout?.style?.zIndex) stacked = true;
     }
     if (stacked)
@@ -1115,44 +1202,65 @@ export class DirectScene {
     }
     const wanted = flattened ?? children;
     if (parent.layoutOnly) return wanted;
+    // Mounts, removals and ordinary inserts need no scratch arrays. Only a
+    // change in relative order can require moving an existing sibling.
+    const start = this.orders.length;
     let maxIndex = Infinity;
     for (let i = wanted.length - 1; i >= 0; i--) {
       const node = wanted[i];
-      if (node.nativeParent !== parent || node.nativeIndex >= maxIndex)
+      if (node.nativeParent !== parent || node.nativeIndex < 0)
         this.orders.push({ parent, node, before: wanted[i + 1] });
-      else maxIndex = node.nativeIndex;
+      else if (node.nativeIndex < maxIndex) maxIndex = node.nativeIndex;
+      else {
+        // Plan this parent again, including any inserts already queued for it.
+        this.orders.length = start;
+        const previous = wanted.map((child) =>
+          child.nativeParent === parent ? child.nativeIndex : -1,
+        );
+        for (const at of siblingMoves(previous))
+          this.orders.push({ parent, node: wanted[at], before: wanted[at + 1] });
+        break;
+      }
     }
     parent.pendingOrder = wanted;
     return wanted;
   }
   private orderLayout(owner: Element) {
+    const layout = owner.layout!;
     let index = 0;
+    let reordered: OwnedLayout[] | undefined;
     const collect = (parent: Element) => {
       for (const child of parent.children) {
         if (child.kind !== "element") continue;
-        if (child.layout) {
-          if (owner.layout!.children[index] !== child.layout)
-            this.layout.insert(owner.layout!, child.layout, index);
-          index++;
+        const node = child.layout;
+        if (node) {
+          // Keep mounts and ordinary inserts on the single-pass path. Collect
+          // the remaining siblings only when an existing child is out of order.
+          if (reordered) reordered.push(node);
+          else if (layout.children[index] === node) index++;
+          else if (node.parent === layout) reordered = [node];
+          else this.layout.insert(layout, node, index++);
         } else if (child.props.layout?.paintWrapper) collect(child);
       }
     };
     collect(owner);
+    if (reordered) this.layout.reorder(layout, index, reordered);
   }
-  private detach(node: Element) {
-    if (this.coveredWork?.size && node.props.layout?.onLayout) {
+  private detach(node: Element, retiringParent?: OwnedLayout) {
+    if (this.coveredWork?.screens.size && node.props.layout?.onLayout) {
       const screen = this.boundary(node.parent ?? node.nativeParent);
-      if (screen) this.coveredWork.get(screen)?.layouts?.delete(node);
+      if (screen) this.coveredWork.screens.get(screen)?.layouts?.delete(node);
     }
     if (node.heldBy) node.heldBy.heldNodes?.delete(node);
     node.heldBy = undefined;
     node.heldFlags = 0;
+    const queue = this.coveredWork;
     if (
-      this.coveredWork?.delete(node) &&
-      !this.coveredWork.size &&
-      (this.coveredTimer !== undefined || this.resumeCoveredOnInput)
+      queue?.screens.delete(node) &&
+      !queue.screens.size &&
+      (queue.timer !== undefined || queue.resumeOnInput)
     )
-      this.cancelCoveredTimer();
+      cancelCoveredWork(queue);
     if (node.covered) {
       node.covered = false;
       this.coveredScreens--;
@@ -1163,8 +1271,9 @@ export class DirectScene {
         if (!removed.parent && removed.attached) this.detach(removed);
       node.heldRemovals = undefined;
     }
-    node.heldNodes = undefined;
-    node.collectionWakeups = undefined;
+    // Do not add optional fields to a whole subtree while retiring it.
+    if (node.heldNodes) node.heldNodes = undefined;
+    if (node.collectionWakeups) node.collectionWakeups = undefined;
     if (node.overrides) {
       node.overrides = undefined;
       this.overridden?.delete(node);
@@ -1175,14 +1284,18 @@ export class DirectScene {
     if (node.scrollPath) forgetScroll(node);
     if (node.maskPath) unregisterMask(node);
     if (node.displayTextPath) forgetDisplayText(node);
+    if (node.maskPaint?.pending) node.maskPaint.pending.node = undefined;
     node.attached = false;
     for (const child of node.children) {
       if (child.kind !== "element" || !child.attached) continue;
       if (node.layoutOnly && child.ref && child.nativeParent?.attached) this.removed.push(child);
-      this.detach(child);
+      this.detach(child, node.layout ?? retiringParent);
     }
     if (node.layout) {
-      this.layout.destroy(node.layout);
+      // Unlink each retiring layout subtree once. Paint wrappers can
+      // skip a level and a retained child may have changed owners.
+      if (!retiringParent || node.layout.parent !== retiringParent)
+        this.layout.destroy(node.layout);
       node.layout = undefined;
     }
     node.layoutOwner?.paintChildren?.delete(node);
@@ -1247,6 +1360,19 @@ export class DirectScene {
     this.orders.length = this.creating.length = 0;
     if (this.coverChanged && this.coveredScreens) this.partitionMarks();
     this.coverChanged = false;
+    // A pending batch may have started before the list was covered.
+    // Decide after all mutations, including a scroll in the reveal commit.
+    // Recheck until the last trailing cell is ready.
+    const queue = this.coveredWork;
+    if (!this.preparingCover && queue?.screens.size) {
+      for (const [screen, work] of queue.screens) {
+        if (!work.revealing || work.collection || onlyTrailingCells(screen)) continue;
+        queue.screens.delete(screen);
+        this.resume(screen);
+      }
+      if (!queue.screens.size && (queue.timer !== undefined || queue.resumeOnInput))
+        cancelCoveredWork(queue);
+    }
     // React can move a retained subtree and retire its old parent in one commit.
     // Release the old Yoga parent link before recursively destroying that owner.
     if (this.crossing && this.removed.length)
@@ -1303,6 +1429,7 @@ export class DirectScene {
       owner.orderLayout = false;
     }
     this.layoutOrders.length = 0;
+    RNR_PERF: this.trace("structure-done");
     const tracing = typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__;
     const started = tracing ? Date.now() : 0;
     const warming = this.preparingCover;
@@ -1352,7 +1479,16 @@ export class DirectScene {
         if (node.type === "maskGroup" && node.props.layout?.composedMask)
           creatingComposedMask = true;
       }
-      node.pendingFields = this.raw ? this.raw.changes(node) : fieldsFor(node, this.fonts);
+      node.pendingFields =
+        node.opacityOnly !== undefined &&
+        node.flags === FIELDS &&
+        !node.uncertainFields &&
+        !node.overrides
+          ? [{ key: "opacity", value: node.opacityOnly, remove: false }]
+          : this.raw
+            ? this.raw.changes(node)
+            : fieldsFor(node, this.fonts);
+      node.opacityOnly = undefined;
       this.writes += node.pendingFields.length;
       if (node.lines?.structural) derivedStructure = true;
     }
@@ -1447,12 +1583,14 @@ export class DirectScene {
   }
 
   private issue() {
+    let starting: Element[] | undefined;
     const repaint = this.maskRepaint;
     for (const node of this.creating) {
       node.ref =
         !this.raw && node.props.layout?.textRaster && this.port.createBitmapLabel
           ? this.port.createBitmapLabel()
           : this.port.create(node.nativeType);
+      if (!this.raw && this.port.setInitial) node.flags |= INITIAL_FIELDS;
       // Allocate each physical corner chain together before a descendant claims
       // its first MaskGroup. Native creation order preserves nested clip ownership.
       if (node.compact && node.props.layout?.compactPaint)
@@ -1470,10 +1608,21 @@ export class DirectScene {
         continue;
       }
       if (!node.ref) continue;
+      if (
+        node.bitmap &&
+        !node.bitmap.started &&
+        (node.bitmap.kind === "text" || this.options.textRaster?.resumeQueued) &&
+        canAcquireForCommit(this.options.textRaster)
+      )
+        (starting ??= []).push(node);
+      // A retry may see a partially written handle. Only the first attempt
+      // can rely on the platform defaults, even before the first insertion.
+      const initial = node.flags & INITIAL_FIELDS;
+      node.flags &= ~INITIAL_FIELDS;
       if (node.lines) node.lines.issue(node);
       if (node.props.events !== node.lastEvents) syncEvents(node);
       if (node.compact && node.props.layout?.compactPaint)
-        node.compact.issue(node, node.props.layout.compactPaint);
+        node.compact.issue(node, node.props.layout.compactPaint, !!initial);
       else if (node.compact) {
         node.compact.removeLeafPaint(node);
         node.compact = undefined;
@@ -1493,7 +1642,9 @@ export class DirectScene {
             (change.key === "rnrBitmap" || change.key === "maskUri")
           ) {
             if (!issueHeldBitmap(node, node.bitmap, change.key, value)) continue;
-          } else this.port.set(node.ref, change.key, change.nativeTranslation ?? value);
+          } else if (initial)
+            this.port.setInitial!(node.ref, change.key, change.nativeTranslation ?? value);
+          else this.port.set(node.ref, change.key, change.nativeTranslation ?? value);
           if (change.nativeTranslation || (node.nativeTranslation && change.key === "translation"))
             node.nativeTranslation = change.nativeTranslation;
           if (change.key === "font") this.fonts.own(node, node.wantedFont);
@@ -1531,6 +1682,21 @@ export class DirectScene {
       node.compact?.retire();
       for (const unsub of node.subscriptions?.values() ?? []) unsub();
       node.subscriptions?.clear();
+      // A bounded cover pass can create a native handle before its parent's order
+      // runs. Give an uninserted handle an owner for removal within the same native
+      // batch, or the scene graph keeps it registered after its screen is gone.
+      if (
+        node.ref &&
+        node.nativeIndex === -1 &&
+        !node.nativeParent &&
+        (node.nativeType === "label" || !this.raw)
+      ) {
+        this.port.insert(this.port.root, node.ref);
+        this.port.remove(this.port.root, node.ref);
+        // A later removal in this batch can still throw. The retry must not
+        // insert a handle the scene graph has already retired.
+        node.ref = null;
+      }
     }
     for (const node of this.removed)
       if (!node.attached && node.nativeParent?.ref && node.ref) {
@@ -1558,5 +1724,11 @@ export class DirectScene {
     this.fonts.releaseUnused();
     this.releaseRetiredLeases();
     repaint?.finish(this.port);
+    // Wait for font fallback and retiring leases before looking up images.
+    // The cache can still write a ready address in this batch. Preserve draw
+    // order across text and masks, and leave external providers to publication.
+    if (starting)
+      for (const node of starting)
+        if (node.attached && node.ref && node.bitmap) startBitmap(node, node.bitmap, true);
   }
 }

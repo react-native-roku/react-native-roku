@@ -110,7 +110,7 @@ export class Announcer {
 
   /** Forget speech of views that were removed or replaced. */
   retainPlaced(retiredID?: string): void {
-    RNR_DIRECT: if (retiredID !== undefined) {
+    if (retiredID !== undefined) {
       this.live.delete(retiredID);
       this.blur(retiredID);
       return;

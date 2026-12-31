@@ -9,7 +9,7 @@ import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList } from "./flatList";
 import { NativeInput } from "./NativeInput";
-import { Pressable } from "./primitives";
+import { Pressable, View } from "./primitives";
 
 const text = { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 0 }) };
 const viewport = { width: 500, height: 200 };
@@ -53,7 +53,7 @@ function shelves(top: string[], replace?: string) {
   });
 }
 
-function fixture(input: NativeInput, cacheNativeNodes: boolean) {
+function fixture(input: NativeInput, cacheNativeNodes: boolean, retainFields = false) {
   const keys = new RokuKeySession();
   const scene = new RoutedSceneGraph(
     (event) => {
@@ -66,7 +66,10 @@ function fixture(input: NativeInput, cacheNativeNodes: boolean) {
     },
     { cacheNativeNodes },
   );
-  const root = createNativeRoot(scene, { input, text, viewport });
+  const metrics = retainFields
+    ? { ...text, preparedFieldFont: () => scene.root, readRetainedFontLineHeight: () => 20 }
+    : text;
+  const root = createNativeRoot(scene, { input, viewport, text: metrics });
   const node = (id: string) => [...scene.nodes.values()].find((entry) => entry.fields.id === id);
   function press(key: string, keyFirst = false) {
     const event = scene.router.press(key, true, keyFirst);
@@ -108,11 +111,12 @@ afterEach(() => {
 async function withFixture(
   cacheNativeNodes: boolean,
   check: (f: ReturnType<typeof fixture>) => Promise<void>,
+  retainFields = false,
 ) {
   vi.useFakeTimers();
   const input = new NativeInput();
   try {
-    const f = fixture(input, cacheNativeNodes);
+    const f = fixture(input, cacheNativeNodes, retainFields);
     try {
       await check(f);
     } finally {
@@ -150,55 +154,107 @@ function cardStyle(id: string, focused: boolean) {
 }
 
 for (const cached of [false, true]) {
-  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
-    `follows the ID when two mounted cards trade places and IDs (cache ${cached})`,
-    () =>
-      withFixture(cached, async (f) => {
-        const other = rest[0];
-        const picked: string[] = [];
-        const render = (ids: string[]) =>
-          f.root.render(
-            ids.map((id, slot) =>
+  it(`follows the ID when two mounted cards trade places and IDs (cache ${cached})`, () =>
+    withFixture(cached, async (f) => {
+      const other = rest[0];
+      const picked: string[] = [];
+      const render = (ids: string[]) =>
+        f.root.render(
+          ids.map((id, slot) =>
+            h(Pressable, {
+              key: slot,
+              nativeID: id,
+              onPress: () => picked.push(id),
+              style: ({ focused }: { focused: boolean }) => cardStyle(id, focused),
+            }),
+          ),
+        );
+      render([first, selected, other]);
+      await f.settle();
+      expect(f.focused()).toBe(first);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      await f.settle();
+      expect(f.focused()).toBe(selected);
+      const original = f.node(selected)!;
+      f.press("left");
+      await f.settle();
+      expect(f.focused()).toBe(first);
+
+      // Geometry by ID stays constant. Both old handles remain attached.
+      render([first, other, selected]);
+      await f.settle();
+      expect(f.focused()).toBe(first);
+      expect(f.node(other)).toBe(original);
+      expect(original.fields.id).toBe(other);
+      const target = f.node(selected)!;
+      expect(target.id).not.toBe(original.id);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect.soft(f.router.physical?.id).toBe(target.id);
+      expect.soft(f.router.physical?.fields.id).toBe(selected);
+      expect.soft(target.fields.opacity, "gain before focus reports").toBe(1);
+      expect.soft(original.fields.opacity, "previous handle").toBe(0.5);
+      await f.settle();
+      f.press("OK");
+      await f.settle();
+      expect.soft(picked).toEqual([selected]);
+      expect(f.focused()).toBe(selected);
+    }));
+}
+
+it("forgets a replaced focus ring without dropping the surviving card", () =>
+  withFixture(
+    true,
+    async (f) => {
+      const render = (ringKey: string) =>
+        f.root.render(
+          h(
+            View,
+            { style: viewport },
+            [first, selected].map((id) =>
               h(Pressable, {
-                key: slot,
+                key: id,
                 nativeID: id,
-                onPress: () => picked.push(id),
-                style: ({ focused }: { focused: boolean }) => cardStyle(id, focused),
+                tvFocusPresentation: {
+                  presence: { nativeID: `ring-${id}`, opacity: { focused: 1, resting: 0 } },
+                },
+                style: cardStyle(id, true),
+                children: ({ focused }: { focused: boolean }) =>
+                  h(View, {
+                    key: ringKey,
+                    nativeID: `ring-${id}`,
+                    style: { width: 80, height: 80, opacity: focused ? 1 : 0 },
+                  }),
               }),
             ),
-          );
-        render([first, selected, other]);
-        await f.settle();
-        expect(f.focused()).toBe(first);
-        expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
-        await f.settle();
-        expect(f.focused()).toBe(selected);
-        const original = f.node(selected)!;
-        f.press("left");
-        await f.settle();
-        expect(f.focused()).toBe(first);
-
-        // Geometry by ID stays constant. Both old handles remain attached.
-        render([first, other, selected]);
-        await f.settle();
-        expect(f.focused()).toBe(first);
-        expect(f.node(other)).toBe(original);
-        expect(original.fields.id).toBe(other);
-        const target = f.node(selected)!;
-        expect(target.id).not.toBe(original.id);
-        expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
-        expect.soft(f.router.physical?.id).toBe(target.id);
-        expect.soft(f.router.physical?.fields.id).toBe(selected);
-        expect.soft(target.fields.opacity, "gain before focus reports").toBe(1);
-        expect.soft(original.fields.opacity, "previous handle").toBe(0.5);
-        await f.settle();
-        f.press("OK");
-        await f.settle();
-        expect.soft(picked).toEqual([selected]);
-        expect(f.focused()).toBe(selected);
-      }),
-  );
-}
+          ),
+        );
+      render("old");
+      await f.settle();
+      const card = f.node(selected)!;
+      const old = f.node(`ring-${selected}`)!;
+      f.scene.published.length = 0;
+      f.press("right");
+      expect(old.fields.opacity).toBe(1);
+      await f.settle();
+      expect(old.fields.opacity).toBe(1);
+      f.press("left");
+      await f.settle();
+      const resets = () => f.scene.published.filter((message) => JSON.parse(message).resetCache);
+      expect(resets()).toHaveLength(0);
+      render("new");
+      await f.settle();
+      expect(f.node(selected)).toBe(card);
+      const ring = f.node(`ring-${selected}`)!;
+      expect(ring.id).not.toBe(old.id);
+      expect(ring.fields.opacity).toBe(0);
+      expect(f.press("right")).toMatchObject({ moved: true, focus: selected });
+      expect(ring.fields.opacity).toBe(1);
+      expect(resets()).toHaveLength(1);
+      await f.settle();
+      expect(f.router.physical).toBe(card);
+    },
+    true,
+  ));
 
 const restingColor = "0x1C2A38FF";
 const focusedColor = "0x87CEFAFF";
@@ -214,10 +270,10 @@ function paintedCard(id: string, key: number | string, position = id) {
   });
 }
 
-it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
-  "highlights the new neighbor's background when mounted cards exchange IDs",
-  () =>
-    withFixture(false, async (f) => {
+it.each([false, true])(
+  "highlights the new neighbor's background when mounted cards exchange IDs (cache %s)",
+  (cached) =>
+    withFixture(cached, async (f) => {
       const other = rest[0];
       const render = (ids: string[]) => {
         f.root.render(ids.map((id, slot) => paintedCard(id, slot)));
@@ -253,7 +309,7 @@ it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
 // Only the target has its own entry in the next focus table's drop list.
 const nextTurn = setImmediate;
 for (const cached of [false, true]) {
-  it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
+  it(
     `releases removed backgrounds across 40 neighbor replacements (cache ${cached})`,
     () =>
       withFixture(cached, async (f) => {
@@ -362,7 +418,11 @@ it("keeps the prepared neighbor after only the case of its ID changes", () =>
     );
     const adds = source.indexOf("for each id in table.nodes");
     const drops = source.indexOf("for each id in table.drop");
+    const routes = source.indexOf("for each id in table.routes");
+    const repair = source.indexOf("if table.seq < m.sequence");
     expect(Math.min(adds, drops)).toBeGreaterThan(0);
+    expect(routes).toBeGreaterThan(Math.max(adds, drops));
+    expect(routes).toBeLessThan(repair);
     type Entry = (typeof f.router.tables)[number]["nodes"][string];
     const entries = new Map<string, Entry>();
     for (const table of f.router.tables) {
@@ -374,6 +434,10 @@ it("keeps the prepared neighbor after only the case of its ID changes", () =>
         for (const id of table.drop ?? []) entries.delete(id.toLowerCase());
       };
       for (const apply of adds < drops ? [add, drop] : [drop, add]) apply();
+      for (const [id, dirs] of Object.entries(table.routes ?? {})) {
+        const entry = entries.get(id.toLowerCase());
+        if (entry) entries.set(id.toLowerCase(), { ...entry, dirs });
+      }
     }
     const expected = f.router.nodes?.get(next);
     expect(expected?.dirs[3]).toBe(rest[1]);
@@ -466,3 +530,45 @@ for (const { timing, press, keyFirst } of [
       }),
   );
 }
+
+it.each([
+  { forward: "right", back: "left" },
+  { forward: "down", back: "up" },
+])("keeps cached targets when an unnamed leaf changes on $forward and $back", ({ forward, back }) =>
+  withFixture(true, async (f) => {
+    const render = (key: number) =>
+      f.root.render(
+        h(
+          View,
+          { style: viewport },
+          h("poster", { key, layout: { style: { width: 4, height: 4 } } }),
+          ...[first, selected].map((id) =>
+            h(Pressable, {
+              key: id,
+              nativeID: id,
+              style: ({ focused }: { focused: boolean }) => ({
+                ...cardStyle(id, focused),
+                ...(forward === "down" ? { left: 0, top: id === first ? 0 : 100 } : {}),
+              }),
+            }),
+          ),
+        ),
+      );
+    render(0);
+    await f.settle();
+    const router = f.router;
+    f.scene.published.length = 0;
+    for (let index = 1; index <= 12; index++) {
+      const next = index % 2 ? selected : first;
+      expect(f.press(index % 2 ? forward : back)).toMatchObject({ moved: true, focus: next });
+      await f.settle();
+      render(index);
+      await f.settle();
+      expect(f.focused()).toBe(next);
+    }
+    expect(f.scene.published.filter((json) => JSON.parse(json).resetCache)).toHaveLength(0);
+    // Repeated targets hit the cache. Paint can reuse those handles too.
+    expect(router.cacheHits).toBeGreaterThanOrEqual(10);
+    expect(router.cacheMisses).toBe(2);
+  }),
+);

@@ -2,6 +2,9 @@ import { createElement as h } from "react";
 import { expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { TextRasterLease } from "../graphics/textRaster.types";
+import { TextRasterCache } from "../graphics/TextRasterCache";
+import { joinRasterBatch } from "../graphics/acquireRaster";
+import { roundedMask } from "../graphics/surfaces";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
 
@@ -27,6 +30,194 @@ function bitmap(uri: string) {
 }
 const title = (text: string) =>
   h("poster", { layout: { textRaster: true, style: { fontSize: 14, letterSpacing: 1 } } }, text);
+
+function nestedMasks(native = true) {
+  const onError = vi.fn();
+  const transport = {
+    mask: vi.fn(),
+    write: vi.fn(async (name: string) => "tmp:/" + name),
+    delete: vi.fn(async () => {}),
+    dispose() {},
+  };
+  if (native) Object.assign(transport, { [joinRasterBatch]: true });
+  const cache = new TextRasterCache(transport, undefined, undefined, true);
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, {
+    viewport: { width: 100, height: 100 },
+    text: metrics,
+    textRaster: cache,
+    onError,
+  });
+  const root = createDirectReconciler(scene);
+  const issued = vi.fn();
+  const radiusStyle = { borderRadius: 4 };
+  const failed = vi.fn();
+  const mask = (width: number, enabled = true) => ({
+    layout: {
+      style: { width, height: width },
+      radiusStyle,
+      composedMask: enabled,
+      onRasterFailure: () => failed(width),
+      onMaskBitmap: issued,
+    },
+  });
+  const warm = async (width: number) => {
+    const lease = await cache.acquirePixels({
+      ...roundedMask(radiusStyle, width, width),
+      kind: "mask",
+    });
+    lease.release();
+  };
+  const render = (inner = true) =>
+    root.render(h("maskGroup", mask(80), h("group", null, h("maskGroup", mask(40, inner)))));
+  return { cache, port, root, issued, failed, warm, render, onError, write: transport.write };
+}
+
+it.each(["ready", "missing inner", "missing outer", "retired", "external"] as const)(
+  "keeps nested mask writes together and joins the initial batch on a complete SDK cache hit (%s)",
+  async (mode) => {
+    const { cache, port, root, issued, warm, render, write } = nestedMasks(mode !== "external");
+    try {
+      if (mode !== "missing outer") await warm(80);
+      if (mode !== "missing inner") await warm(40);
+      render();
+      const outer = port.root.children[0],
+        inner = outer.children[0].children[0];
+      const ready = mode === "ready" || mode === "retired";
+      expect(port.hostCommits).toBe(1);
+      expect(Boolean(inner.fields.maskUri)).toBe(ready);
+      expect(Boolean(outer.fields.maskUri)).toBe(ready);
+      expect(issued).not.toHaveBeenCalled();
+      if (mode === "retired") root.render(null);
+      await root.whenCommitted();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (mode === "retired") expect(issued).not.toHaveBeenCalled();
+      else {
+        expect(port.hostCommits).toBe(ready ? 1 : 2);
+        expect(inner.fields.maskUri).toBeTruthy();
+        expect(outer.fields.maskUri).toBeTruthy();
+        expect(issued.mock.calls).toEqual([
+          [40, 40],
+          [80, 80],
+        ]);
+      }
+      expect(write).toHaveBeenCalledTimes(2);
+    } finally {
+      root.unmount();
+      cache.dispose();
+    }
+  },
+);
+
+it("delivers the outer mask notification even when the inner callback throws", async () => {
+  const { cache, root, issued, warm, render, onError } = nestedMasks();
+  try {
+    await warm(80);
+    await warm(40);
+    issued.mockImplementationOnce(() => {
+      throw new Error("Mask listener failed");
+    });
+    render();
+    await root.whenCommitted();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      new Error("Mask listener failed"),
+      "recoverable",
+    );
+    expect(issued).toHaveBeenLastCalledWith(80, 80);
+  } finally {
+    root.unmount();
+    cache.dispose();
+  }
+});
+
+it.each(["maskSize", "maskOffset", "maskUri"])(
+  "clears a cached inner mask after a partial %s write without retiring its parent",
+  async (field) => {
+    const { cache, port, root, issued, failed, warm, render } = nestedMasks();
+    const set = port.set.bind(port);
+    let refuse = true;
+    vi.spyOn(port, "set").mockImplementation((ref, key, value) => {
+      set(ref, key, value);
+      if (refuse && key === field) {
+        refuse = false;
+        throw Error("Write failed after mutation");
+      }
+    });
+    try {
+      await warm(80);
+      await warm(40);
+      render();
+      const outer = port.root.children[0],
+        inner = outer.children[0].children[0];
+      const uri = outer.fields.maskUri;
+      expect(uri).toBeTruthy();
+      expect(inner.fields[field]).toBeTruthy();
+      expect(failed).not.toHaveBeenCalled();
+      await root.whenCommitted();
+      expect(failed).toHaveBeenCalledExactlyOnceWith(40);
+      expect(issued).toHaveBeenCalledExactlyOnceWith(80, 80);
+      render(false);
+      expect(inner.fields[field]).toBeNull();
+      expect(outer.fields.maskUri).toBe(uri);
+    } finally {
+      root.unmount();
+      expect(cache.diagnostics().leased).toBe(0);
+      cache.dispose();
+    }
+  },
+);
+
+it.each(["native", "external", "retired"] as const)(
+  "issues a cached standalone mask in the original batch only for the SDK (%s)",
+  async (mode) => {
+    const write = vi.fn(async () => "tmp:/mask.png");
+    const transport = { mask: vi.fn(), write, delete: vi.fn(async () => {}), dispose() {} };
+    if (mode !== "external") Object.assign(transport, { [joinRasterBatch]: true });
+    const cache = new TextRasterCache(transport, undefined, undefined, true);
+    const port = new RecordingSceneGraph();
+    const scene = new DirectScene(port, {
+      viewport: { width: 48, height: 48 },
+      text: metrics,
+      textRaster: cache,
+    });
+    const root = createDirectReconciler(scene);
+    const onMaskBitmap = vi.fn();
+    const radiusStyle = { borderRadius: 4 };
+    const request = { ...roundedMask(radiusStyle, 40, 40), kind: "mask" as const };
+    try {
+      const first = await cache.acquirePixels(request);
+      first.release();
+      root.render(
+        h("maskGroup", {
+          layout: {
+            style: { width: 40, height: 40 },
+            radiusStyle,
+            composedMask: true,
+            onMaskBitmap,
+          },
+        }),
+      );
+      const mask = port.root.children[0];
+      expect(mask.fields.maskUri).toBe(mode === "external" ? undefined : "tmp:/mask.png");
+      expect(port.hostCommits).toBe(1);
+      expect(onMaskBitmap).not.toHaveBeenCalled();
+      if (mode === "retired") root.render(null);
+      await root.whenCommitted();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (mode === "retired") expect(onMaskBitmap).not.toHaveBeenCalled();
+      else {
+        expect(mask.fields.maskUri).toBe("tmp:/mask.png");
+        expect(onMaskBitmap).toHaveBeenCalledExactlyOnceWith(40, 40);
+        expect(port.hostCommits).toBe(mode === "external" ? 2 : 1);
+      }
+      expect(write).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+      expect(cache.diagnostics().leased).toBe(0);
+      cache.dispose();
+    }
+  },
+);
 
 it("G5 issues the fallback in the commit and the late bitmap as one field write to that same node", async () => {
   const { port, root, acquire, finish, scene } = setup();
@@ -111,6 +302,48 @@ it("keeps a pending bitmap across presentation changes and supersedes it when it
   expect(stale.release).toHaveBeenCalledTimes(1);
   expect(port.root.children[0].fields.rnrBitmap).toBeUndefined();
   root.unmount();
+});
+
+it("retries the committed mask shape even if the original style changes before the retry", async () => {
+  const port = new RecordingSceneGraph();
+  const keys: string[] = [];
+  const radiusStyle = { borderRadius: 5 };
+  const scene = new DirectScene(port, {
+    viewport: { width: 48, height: 48 },
+    text: metrics,
+    textRaster: {
+      acquire: vi.fn(),
+      async acquirePixels({ key, width, height }) {
+        keys.push(key);
+        if (keys.length === 1) throw Error("Retry the original mask");
+        return { image: { uri: "tmp:/" + key, width, height, inset: 0 }, release() {} };
+      },
+      dispose() {},
+    },
+  });
+  const root = createDirectReconciler(scene);
+  const render = () =>
+    root.render(
+      h("maskGroup", {
+        layout: {
+          style: { width: 40, height: 40 },
+          radiusStyle,
+          composedMask: true,
+        },
+      }),
+    );
+  try {
+    render();
+    radiusStyle.borderRadius = 12;
+    await vi.waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+    render();
+    await vi.waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[2]).toBe(roundedMask(radiusStyle, 40, 40).key);
+    expect(keys[2]).not.toBe(keys[0]);
+  } finally {
+    root.unmount();
+  }
 });
 
 it("releases a late mask after its owner switches to unmasked paint", async () => {
@@ -345,5 +578,66 @@ it("keeps a known system fallback when the firmware rejects the packaged font in
     expect(acquire).not.toHaveBeenCalled();
   } finally {
     root.unmount();
+  }
+});
+
+it("publishes a cached title during the returning commit and keeps one live lease", async () => {
+  const { TextRasterCache } = await import("../graphics/TextRasterCache");
+  const draw = vi.fn(async (_runs: unknown, name: string) => "tmp:/" + name);
+  const cache = new TextRasterCache(
+    {
+      draw,
+      mask: async () => new Uint8Array(),
+      write: async () => "",
+      delete: async () => {},
+      dispose() {},
+    },
+    8192 * 1024,
+    undefined,
+    true,
+  );
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, {
+    viewport: { width: 200, height: 100 },
+    text: metrics,
+    textRaster: cache,
+  });
+  const root = createDirectReconciler(scene);
+  try {
+    root.render(title("First"));
+    const label = port.root.children[0];
+    expect(label.fields.rnrBitmap).toBeUndefined();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const first = label.fields.rnrBitmap;
+    expect(first).toMatchObject({ uri: "tmp:/text-1.png" });
+    root.render(title("Next"));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(label.fields.rnrBitmap).toMatchObject({ uri: "tmp:/text-2.png" });
+    port.operations.length = 0;
+    const onRasterSource = vi.fn();
+    const returning = h(
+      "poster",
+      { layout: { textRaster: true, style: { fontSize: 14, letterSpacing: 1 }, onRasterSource } },
+      "First",
+    );
+    const commits = port.hostCommits;
+    root.render(returning);
+    expect(port.hostCommits).toBe(commits + 1);
+    expect(onRasterSource).not.toHaveBeenCalled();
+    expect(label.fields.rnrBitmap).toEqual(first);
+    const issued = port.operations.length;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(onRasterSource).toHaveBeenCalledExactlyOnceWith("tmp:/text-1.png");
+    expect(port.operations).toHaveLength(issued);
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(cache.diagnostics()).toMatchObject({ pending: 0, leased: 1 });
+    root.render(title("Next"));
+    root.render(returning);
+    root.unmount();
+    expect(cache.diagnostics().leased).toBe(0);
+    await Promise.resolve();
+    expect(onRasterSource).toHaveBeenCalledTimes(1);
+  } finally {
+    cache.dispose();
   }
 });

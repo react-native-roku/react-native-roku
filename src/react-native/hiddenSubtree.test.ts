@@ -232,8 +232,7 @@ it("applies changes made while the screen was hidden when it is shown, as a fres
     // Data and structure change under the hidden root.
     await f.render(home({ hidden: true, titleA: "A new title", extra: true, width: 500 }));
     // A direct hidden screen does not create its new native children until reveal.
-    if (process.env.RNR_TEST_ENGINE === "direct") expect(f.node("added")).toBeUndefined();
-    else expect(f.node("added")).toBeDefined();
+    expect(f.node("added")).toBeUndefined();
     await f.render(home({ hidden: false, titleA: "A new title", extra: true, width: 500 }));
     expect(normalizedSnapshot(f.scene)).toEqual(
       await fresh({ hidden: false, titleA: "A new title", extra: true, width: 500 }),

@@ -112,9 +112,9 @@ it("preserves a latched render failure ahead of later cleanup failures", async (
   vi.spyOn(f.scene, "create").mockImplementationOnce(() => {
     throw primary;
   });
-  if (process.env.RNR_TEST_ENGINE === "direct") {
-    expect(() => f.root.render(element("failed"))).toThrow(primary);
-  } else f.root.render(element("failed"));
+
+  expect(() => f.root.render(element("failed"))).toThrow(primary);
+
   await expect(f.root.whenCommitted()).rejects.toBe(primary);
   f.state.fontFailures = 1;
   expect(() => f.root.unmount()).toThrow(primary);

@@ -83,6 +83,10 @@ sub onFocusTable(event as object)
         ' A new table can reuse IDs from a retired screen. A detached node
         ' still reports its owning Scene, so that cannot invalidate this cache.
         m.found = {}
+    else if table.resetCache = true
+        ' A commit can replace a card or just its ring under the same ID.
+        ' Forget both before applying any focus repair below.
+        m.found = {}
     end if
     ' A newly prepared table carries JS scroll positions in its entries.
     ' Keep later native moves on top of a table that has not heard of them yet.
@@ -98,6 +102,13 @@ sub onFocusTable(event as object)
     for each id in table.nodes
         m.nodes[id] = table.nodes[id]
     end for
+    ' A retained control can point to a new neighbor without changing paint.
+    if table.routes <> invalid
+        for each id in table.routes
+            entry = m.nodes[id]
+            if entry <> invalid then entry.dirs = table.routes[id]
+        end for
+    end if
     m.generation = table.gen
     m.acknowledged = table.ack
     ' A commit JavaScript made before it saw this component's latest move paints

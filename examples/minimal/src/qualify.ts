@@ -96,7 +96,10 @@ export async function qualify() {
     ),
   );
   await root.whenCommitted();
-  const paragraph = scene.root.children[0];
+  // Shared drawing fonts can outlive the previous screen.
+  const content = scene.root.children.filter((node) => node.type !== "font");
+  if (content.length !== 1) throw Error("Expected one visible paragraph");
+  const paragraph = content[0];
   const paragraphLines = paragraph.children.map((node) =>
     String(node.fields.text).replace(/<[^>]*>/g, ""),
   );

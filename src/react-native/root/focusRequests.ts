@@ -1,6 +1,5 @@
 import { collectionSpace, type CollectionSpace } from "../nativeLayout";
 import type { LayoutRect } from "../../layout/flexLayout";
-import { styleTransformFields } from "../../layout/transform";
 import type {
   CommittedGeometry,
   FocusHandover,
@@ -9,39 +8,21 @@ import type {
   PlacementSource,
   RootLifetime,
 } from "../../direct/engine.types";
-import {
-  canSubmitFocusPresentation,
-  sameFieldValue,
-  trySubmitFocusPresentation,
-} from "../../renderer/fieldWriter";
-import {
-  hasGeneratedSceneFields,
-  plainBackgroundLayout,
-  type SceneTreeElement,
-} from "../../renderer/sceneElements";
-import type { SceneFields, SceneGraphPort, SceneNodeRef } from "../../scene/sceneGraph.types";
+import type { SceneTreeElement } from "../../renderer/sceneElements";
+import { createTablePaint, returnPaint, submitDirectionalPresentation } from "./focusPaint";
+import type { SceneGraphPort } from "../../scene/sceneGraph.types";
 import { performanceMark, traceFocus, traceId } from "../../scene/performanceTrace";
-import { automaticFocusPresentation } from "../automaticFocusPresentation";
 import { directionalFocusTarget } from "../directionalFocus";
-import type {
-  FocusPresentation,
-  NativeHostContextValue,
-  NativePlacement,
-  TVFocusPresence,
-} from "../nativeHostContext";
+import type { NativeHostContextValue, NativePlacement } from "../nativeHostContext";
 import type { NativeRootOptions } from "../nativeRoot.types";
-import { rokuColor } from "../styleSheet";
 import type { FocusDirection, NativeOverrides } from "./nativeOverrides";
+import type { RowShift } from "./focusTable";
 import { createFocusEngine } from "./focusEngine";
-import { nestedMaskShifts, scrollAlignments } from "./scrollPlans";
-import type { PreparedWrite } from "./focusTable";
 import { createLabelPrefetch } from "./labelPrefetch";
-import { layoutPresentedLabel, type PresentedLabel } from "../../layout/nativeNodeFields";
+import type { PresentedLabel } from "../../layout/nativeNodeFields";
 import { systemAllowsInput } from "./announcer";
-import { changedTitle, hintStyleNotPresented, hintTitleNotPresented } from "./focusHints";
 
 declare const __DEV__: boolean;
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 declare const __RNR_PERF_TRACE__: boolean;
 
 /** What a TVFocusGuideView tells directional navigation, read when a key arrives. */
@@ -75,6 +56,7 @@ export interface FocusContext<Geometry extends CommittedGeometry> {
   readonly focusCandidates?: (
     guides: ReadonlyMap<string, FocusGuide>,
     enabled: (id: string) => boolean,
+    enabledTags?: ReadonlySet<number>,
   ) => (readonly [string, NativePlacement])[];
   readonly recoveryCandidate?: (enabled: (id: string) => boolean) => string | undefined;
   readonly submitReturn?: (
@@ -129,7 +111,6 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const allowed = systemAllowsInput.bind(undefined, options);
   /** Development only: the card a directional move went to, which has no title
    * to present, until a commit shows whether a Text changed with it. */
-  let titleWatch: string | undefined;
   const deferred = new Set<() => void>();
   let waitingForMask: (() => void) | undefined;
   /** Set while a commit hands focus over: the placements it is about to publish. */
@@ -167,9 +148,16 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     }
   };
   /** A placed control that a focus request would be sent to now. */
-  const usable = (id: string) => {
-    if (options.input?.isTargetEnabled(id) !== true) return false;
+  const usable = (id: string, sampled = false) => {
+    if (!sampled && options.input?.isTargetEnabled(id) !== true) return false;
     const placement = committed.placements.get(id);
+    if (sampled) {
+      // Only a positive tag match identifies the same registered target.
+      // Untagged and provisional controls still need NativeInput's lookup.
+      const tag = placement?.nativeTag;
+      if ((tag == null || !enabledTags?.has(tag)) && options.input?.isTargetEnabled(id) !== true)
+        return false;
+    }
     return (
       placement !== undefined &&
       placement.modalBlocked !== true &&
@@ -187,7 +175,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const recoveryTarget = (): string | undefined => {
     for (let index = recent.length - 1; index >= 0; index--)
       if (covered.has(recent[index]) && usable(recent[index])) return recent[index];
-    RNR_DIRECT: if (context.recoveryCandidate) return context.recoveryCandidate(enabled);
+    if (context.recoveryCandidate) return context.recoveryCandidate(enabled);
     let best: string | undefined,
       top = Infinity,
       left = Infinity;
@@ -389,28 +377,30 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     dynamic: boolean,
   ): { handled: boolean; target?: string; dynamic: boolean } => {
     // Controls share most of their ancestors, so each remembers its own answer.
-    const unknown: SceneTreeElement[] = [];
-    let known: readonly MountedList[] | undefined;
-    for (let at: SceneTreeElement | undefined = origin; at; at = at.parent) {
-      known = listsAround.get(at);
-      if (known) break;
-      unknown.push(at);
-    }
-    let lists: readonly MountedList[] = known ?? [];
-    for (let depth = unknown.length - 1; depth >= 0; depth--) {
-      const item = unknown[depth];
-      const list: SceneTreeElement | undefined = item.parent;
-      const children = list?.children;
-      for (let index = 0; children && index < children.length && index < 8; index++) {
-        const child = children[index];
-        const space =
-          child.kind === "element" &&
-          (child.props.layout?.style?.[collectionSpace as never] as CollectionSpace | undefined);
-        if (!space) continue;
-        lists = [{ list: list!, item, space, before: child }, ...lists];
-        break;
+    let lists = listsAround.get(origin);
+    if (!lists) {
+      const unknown: SceneTreeElement[] = [origin];
+      for (let at = origin.parent; at; at = at.parent) {
+        lists = listsAround.get(at);
+        if (lists) break;
+        unknown.push(at);
       }
-      listsAround.set(item, lists);
+      lists ??= [];
+      for (let depth = unknown.length - 1; depth >= 0; depth--) {
+        const item = unknown[depth];
+        const list: SceneTreeElement | undefined = item.parent;
+        const children = list?.children;
+        for (let index = 0; children && index < children.length && index < 8; index++) {
+          const child = children[index];
+          const space =
+            child.kind === "element" &&
+            (child.props.layout?.style?.[collectionSpace as never] as CollectionSpace | undefined);
+          if (!space) continue;
+          lists = [{ list: list!, item, space, before: child }, ...lists];
+          break;
+        }
+        listsAround.set(item, lists);
+      }
     }
     const horizontal = direction === "left" || direction === "right";
     const forward = direction === "right" || direction === "down";
@@ -466,30 +456,32 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
   const destinationDetail = (
     id: string,
     direction: FocusDirection,
-    /** The placements that can be candidates, in committed order; all of them by default. */
-    pool: Iterable<readonly [string, NativePlacement]> = committed.placements,
+    /** Only table preparation supplies a preselected pool across directions. */
+    tablePool?: Iterable<readonly [string, NativePlacement]>,
+    shift?: RowShift,
   ): { handled: boolean; target?: string; dynamic: boolean } => {
-    const trace: Trace = { dynamic: false, volatile: false };
     const placement = committed.placements.get(id);
     const override = context.overrides.focusTarget(id, direction);
     const tag = override ? override.tag : placement?.focusTargets?.[direction];
     if (tag === null) return { handled: true, dynamic: false };
     if (tag === undefined) {
       if (!placement) return { handled: false, dynamic: false };
-      RNR_DIRECT: if (context.focusCandidates && pool === committed.placements)
+      let pool = tablePool ?? committed.placements;
+      if (context.focusCandidates && !tablePool)
         pool = candidates ??= context.focusCandidates(guides, enabled);
-      RNR_DIRECT: if (
-        (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
-          __RNR_EXPERIMENT_DIRECT_COMMIT__) &&
-        context.preparedSpatialFocus &&
-        Array.isArray(pool) &&
-        !guides.size
-      ) {
-        const target = context.preparedSpatialFocus(pool, placement.global, direction);
+      if (context.preparedSpatialFocus && Array.isArray(pool) && !guides.size) {
+        const target = context.preparedSpatialFocus(
+          pool,
+          placement.global,
+          direction,
+          tablePool !== undefined,
+          shift,
+        );
         return placement.node
           ? alongLists(placement.node, placement.global, id, direction, pool, target, false)
           : { handled: target !== undefined, target, dynamic: false };
       }
+      const trace: Trace = { dynamic: false, volatile: false };
       // The table's candidate pool already selected the enabled controls.
       // Guides can also enter that pool without an enabled input target.
       const preselected = pool === candidates;
@@ -570,135 +562,41 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     }
     return key;
   };
-  /** Nodes given an id for the router's writes: a card's background has none. */
-  const named = new WeakSet<SceneNodeRef>();
-  /** Masks are shared by every card in their layer, so their names are their own. */
-  const maskNames = new WeakMap<SceneNodeRef, string>();
-  let maskSequence = 0;
-  const maskRouterId = (node: SceneTreeElement): string | undefined => {
-    const own = node.props.fields?.id;
-    if (typeof own === "string") return own;
-    const ref = node.handle.nativeRef;
-    if (!ref) return undefined;
-    let name = maskNames.get(ref);
-    if (!name) {
-      name = `rnr-mask:${++maskSequence}`;
-      const assigned = name;
-      port.batch(() => port.set(ref, "id", assigned));
-      maskNames.set(ref, name);
-    }
-    return name;
-  };
-  /** The `id` the router finds `node` by, naming it `fallback` when it has none. */
-  const routerId = (node: SceneTreeElement, fallback: string): string | undefined => {
-    const own = node.props.fields?.id;
-    if (typeof own === "string") return own;
-    const ref = node.handle.nativeRef;
-    if (!ref) return undefined;
-    if (!named.has(ref)) {
-      port.batch(() => port.set(ref, "id", fallback));
-      named.add(ref);
-    }
-    return fallback;
-  };
-  /**
-   * What the router writes as focus moves onto or off a card: the same colors,
-   * opacity, scale and title a directional key presents early, and the Views
-   * its presence names, here absolute values because the router does not know
-   * the state a card is leaving. A card whose move cannot be presented gets no
-   * writes and React's commit paints it. Titles are written only for the cards
-   * a key from the focused one reaches, whose layouts idle prefetching warms.
-   */
-  const tableWrites = (id: string, detail: "full" | "plain") => {
-    const walk = committed.walk;
-    const node = committed.placements.get(id)?.node;
-    if (!node || !walk?.retained || !context.paint.settled || !context.overrides.empty)
-      return undefined;
-    const presence = presenceOf(node);
-    const presentation = presentationOf(node);
-    // Where each planned scroll layer around the card goes once it has focus.
-    const alignments = scrollAlignments(walk, node);
-    if (!presentation && !presence.length && !alignments.length) return undefined;
-    const prepared = (writes: readonly FocusPresentationWrite[]) =>
-      writes.flatMap(({ node: target, fields }): PreparedWrite[] => {
-        const name = routerId(target, `${id}#paint`);
-        return name ? [{ node: name, fields: fields as PreparedWrite["fields"] }] : [];
-      });
-    try {
-      const side = (gaining: boolean) => [
-        ...(presentation ? (cardWrites(walk, node, presentation, gaining, false) ?? []) : []),
-        ...(presenceWrites(committed, walk, presence, gaining, false) ?? []),
-      ];
-      const gain = side(true);
-      const label = presentation?.label;
-      const plan =
-        detail === "full" && label ? context.presentedLabel(walk, label.nativeID) : undefined;
-      if (plan && label) {
-        const planned = layoutPresentedLabel(plan, label.text);
-        gain.push({
-          node: plan.node,
-          fields: plan.fixed
-            ? { text: planned.text, numLines: planned.lines.length }
-            : {
-                text: planned.text,
-                numLines: planned.lines.length,
-                height: Math.fround(planned.height),
-              },
-        });
-      }
-      const lose = side(false);
-      const scrolled = alignments.flatMap(
-        ({ layer, translation, scrollRange }): PreparedWrite[] => {
-          const name = routerId(layer, `${id}#scroll`);
-          if (!name) return [];
-          return [
-            scrollRange
-              ? { node: name, fields: {}, scrollRange }
-              : { node: name, fields: { translation } },
-          ];
-        },
-      );
-      // Masks nested under a mask outside a moving layer are placed from that
-      // mask's origin, so they move with the layer only if written too.
-      for (const { mask, maskOffset } of nestedMaskShifts(walk, alignments)) {
-        const maskName = maskRouterId(mask);
-        if (maskName) scrolled.push({ node: maskName, fields: { maskOffset } });
-      }
-      const preparedGain = [...prepared(gain), ...scrolled];
-      return {
-        ...(preparedGain.length ? { gain: preparedGain } : {}),
-        ...(lose.length ? { lose: prepared(lose) } : {}),
-      };
-    } catch {
-      // A transform the commit would report is left to the commit.
-      return undefined;
-    }
-  };
+  const tablePaint =
+    options.input && port.publishFocusTable ? createTablePaint(context) : undefined;
   /** Counts the commits that moved, hid, linked or modally covered a control. */
   let placementRevision = 0;
+  // Only the synchronous table preparation can reuse these checks. Live key
+  // searches and recovery always ask the current registrations directly.
+  let enabledTags: Set<number> | undefined;
   const engine = options.input
     ? createFocusEngine({
         port,
         input: options.input,
         lifetime,
         source: {
-          destination: (id, direction) =>
+          destination: (id, direction, shift) =>
             destinationDetail(
               id,
               direction,
               (candidates ??= [...committed.placements].filter(
                 ([candidate]) => enabled(candidate) || guides.has(candidate),
               )),
+              shift,
             ),
           usable,
-          writes: tableWrites,
+          writes: tablePaint?.tableWrites,
+          finishTable: tablePaint?.finishTable,
           refresh: () => {
             candidates = undefined;
             listsAround = new WeakMap();
-            RNR_DIRECT: if (context.focusCandidates)
-              candidates = context.focusCandidates(guides, enabled);
+            if (context.focusCandidates)
+              candidates = context.focusCandidates(guides, enabled, enabledTags);
           },
-          stamp: () => `${placementRevision}|${guideKey()}|${options.input!.enabledTargetsKey()}`,
+          stamp: () => {
+            if (context.focusCandidates) (enabledTags ??= new Set()).clear();
+            return `${placementRevision}|${guideKey()}|${options.input!.enabledTargetsKey(enabledTags)}`;
+          },
         },
         ready: () => allowed() && context.paint.settled,
       })
@@ -726,11 +624,11 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     if (origin !== "directional" && id !== options.input?.focusedID) engine?.invalidate();
     const generation = ++request;
     let maskPending = false;
-    RNR_DIRECT: waitingForMask = undefined;
+    waitingForMask = undefined;
     const eligible = () => {
       if (view) id = view.nativeID;
       const placement = (handingOver ? handingOver(id) : undefined) ?? committed.placements.get(id);
-      RNR_DIRECT: maskPending = false;
+      maskPending = false;
       if (
         !lifetime.retired &&
         generation >= admitted &&
@@ -742,7 +640,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         placement?.visible !== false &&
         placement?.focusable !== false
       ) {
-        RNR_DIRECT: if (placement?.maskPending) {
+        if (placement?.maskPending) {
           maskPending = true;
           return;
         }
@@ -795,13 +693,13 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       // Input cancellation callbacks may retire this root or request focus again.
       if (generation !== admitted || eligible() !== ref) return;
       if (typeof __DEV__ !== "undefined" && __DEV__)
-        titleWatch =
+        context.watchTitle?.(
           origin === "directional" &&
-          !committed.placements.get(id)?.node?.props.layout?.focusPresentation?.label
+            !committed.placements.get(id)?.node?.props.layout?.focusPresentation?.label
             ? id
-            : undefined;
-      RNR_DIRECT: if (typeof __DEV__ !== "undefined" && __DEV__) context.watchTitle?.(titleWatch);
-      RNR_DIRECT: if (
+            : undefined,
+        );
+      if (
         origin !== "directional" &&
         covered.has(id) &&
         context.submitReturn &&
@@ -838,7 +736,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         () => {
           if (deferred.delete(submit)) {
             submit();
-            RNR_DIRECT: if (maskPending && generation === request) {
+            if (maskPending && generation === request) {
               // A React commit can settle before a mask decodes. Keep only the
               // last request, without holding directional input until decode.
               const retry = () => {
@@ -871,15 +769,16 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
 
   return {
     requestFocus,
+    tableReferences: tablePaint?.referenced,
     /** Register a TVFocusGuideView's rules for directional moves. */
     registerFocusGuide(id: string, guide: FocusGuide): () => void {
       guides.set(id, guide);
-      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+      if (context.focusCandidates) candidates = undefined;
       engine?.topologyChanged();
       return () => {
         if (guides.get(id) === guide) {
           guides.delete(id);
-          RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+          if (context.focusCandidates) candidates = undefined;
           engine?.topologyChanged();
         }
       };
@@ -892,7 +791,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     placementsChanged() {
       placementRevision++;
       listsAround = new WeakMap();
-      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+      if (context.focusCandidates) candidates = undefined;
     },
     /** A render changed no node, but what the table answers can still be different (a guide's destinations). */
     renderSettled(repairPaint = true) {
@@ -900,7 +799,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
     },
     /** A guide's destinations or a node's focus links changed outside a commit. */
     topologyChanged() {
-      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+      if (context.focusCandidates) candidates = undefined;
       engine?.topologyChanged();
     },
     /** Supersede every pending request, for input cancellation or suspension. */
@@ -910,7 +809,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       cancelRecovery();
       admitted = ++request;
       deferred.clear();
-      RNR_DIRECT: waitingForMask = undefined;
+      waitingForMask = undefined;
     },
     /**
      * A commit is being written, and its placements are not published yet: send the requests
@@ -920,37 +819,41 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
      */
     handover(plan: FocusHandover) {
       if (lifetime.retired || (!deferred.size && !waitingForMask)) return;
-      handingOver = (id) =>
-        plan.removedIds.has(id)
-          ? undefined
-          : (plan.placements.get(id) ?? (plan.local ? committed.placements.get(id) : undefined));
+      handingOver = (id) => (plan.removedIds.has(id) ? undefined : plan.placements.get(id));
       try {
         // The newest request wins, as the device would decide when it got them all at once; the
         // ones before it are then superseded and send nothing. A newest one that cannot be
         // sent leaves the one before it to.
         for (const submit of [...deferred].reverse()) submit();
-        RNR_DIRECT: waitingForMask?.();
+        waitingForMask?.();
       } finally {
         handingOver = undefined;
+      }
+    },
+    nodesRemoved(removed: readonly SceneTreeElement[]) {
+      if (!engine) return;
+      if (!tablePaint) return engine.nodesRemoved();
+      for (const node of removed) {
+        if (tablePaint.referenced.has(node)) return engine.nodesRemoved();
       }
     },
     /** Retry waiting requests after a commit was published. A modal can lose
      * native focus as soon as its tree detaches, so the return target must not
      * wait for the application's layout callbacks. */
-    retryDeferred(mayRegisterTargets?: boolean) {
+    retryDeferred(mayRegisterTargets?: boolean, repairPaint = true) {
       listsAround = new WeakMap();
-      RNR_DIRECT: if (!engine && context.focusCandidates) candidates = undefined;
+      if (!engine && context.focusCandidates) candidates = undefined;
       // The newest control a commit covers is the one its screen or modal was
       // opened from.
       let opener: string | undefined;
       for (const id of recent)
-        if (!usable(id) && !covered.has(id)) {
+        if (!covered.has(id) && !usable(id)) {
           covered.add(id);
           opener = id;
         }
       if (opener) openers.add(opener);
       for (const submit of [...deferred]) submit();
-      RNR_DIRECT: waitingForMask?.();
+      waitingForMask?.();
       prefetch.schedule();
       // Scheduler-owned commits issue before React runs target registration
       // effects. Check once after those effects when this publication could
@@ -958,7 +861,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       if (mayRegisterTargets && options.input && !options.input.hasTargets)
         queueMicrotask(scheduleRecovery);
       else scheduleRecovery();
-      engine?.commit();
+      engine?.commit(repairPaint);
     },
     /** The device reported a focus change: remember the control for recovery. */
     focusObserved() {
@@ -967,25 +870,7 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
       prefetch.schedule();
       engine?.settled();
     },
-    /** Input stopped waiting: the keys it held were handled or its request ended. */
-    inputSettled() {
-      engine?.settled();
-    },
-    /** Development only: a commit is about to be published. When the device has
-     * confirmed a move to a card without a title presentation and this commit
-     * changed a Text, say that the title could be drawn early. */
-    noteCommit(
-      planned: ReadonlyMap<SceneTreeElement, SceneFields> | undefined,
-      before: ReadonlyMap<SceneTreeElement, SceneFields> | undefined,
-    ) {
-      if (typeof __DEV__ !== "undefined" && __DEV__) {
-        const target = titleWatch;
-        if (!target || !planned || options.input?.focusedID !== target) return;
-        titleWatch = undefined;
-        const title = changedTitle(planned, before);
-        if (title !== undefined) hintTitleNotPresented(title, target);
-      }
-    },
+    inputSettled: engine?.settled,
     /** Stop laying out neighbour titles: a key, commit or unmount came. */
     cancelPrefetch: prefetch.cancel,
     /** Lay out neighbour titles in idle time once focus has settled. */
@@ -1006,260 +891,10 @@ export function createFocusRequests<Geometry extends CommittedGeometry>(
         return true;
       }
       remember(id);
-      RNR_DIRECT: if (context.focusCandidates) candidates = undefined;
+      if (context.focusCandidates) candidates = undefined;
       const { handled, target } = destination(id, direction);
       if (target) requestNow(target, undefined, undefined, "directional", usable(target));
       return handled;
     },
   };
-}
-
-/** Draw a covered opener at its requested appearance when a native transfer
- * brings it back. Its old handle and every named presence must still denote the
- * same physical controls. A newer observation or a rejected request reconciles
- * the preview through the same field writer as a directional move. */
-function returnPaint(
-  committed: PlacementSource,
-  id: string,
-  pending?: (id: string) => NativePlacement | undefined,
-) {
-  const target = (pending?.(id) ?? committed.placements.get(id))?.node;
-  const walk = committed.walk;
-  if (!target || !walk || committed.placements.get(id)?.node !== target) return;
-  try {
-    const presence = presenceOf(target);
-    if (
-      pending &&
-      presence.some((p) => pending(p.nativeID)?.node !== committed.placements.get(p.nativeID)?.node)
-    )
-      return;
-    const presentation = presentationOf(target);
-    const gain = presentation ? cardWrites(walk, target, presentation, true) : [];
-    const visible = presenceWrites(committed, walk, presence, true, true);
-    if (gain && visible && (gain.length || visible.length))
-      return { target, writes: gain.concat(visible) };
-  } catch {
-    // Invalid authored paint is diagnosed by the normal commit.
-  }
-}
-
-/**
- * Early presentation of a directional focus move between two committed
- * Pressables: swap their plain background colors, opacity and scale, and write
- * the focused title of a label whose new geometry is known: a fixed-size
- * label, or a label with a fixed width and automatic height alone in a
- * fixed-size box (it also gets its new height and line count). The ordinary
- * React render that follows owns the final fields.
- */
-function submitDirectionalPresentation<Geometry extends CommittedGeometry>(
-  context: FocusContext<Geometry>,
-  id: string,
-): boolean {
-  const { options, lifetime, committed } = context;
-  const planPublication = lifetime.publication;
-  const walk = committed.walk;
-  const source = options.input?.focusedID;
-  const old = source ? committed.placements.get(source)?.node : undefined;
-  const next = committed.placements.get(id)?.node;
-  if (
-    !old ||
-    !next ||
-    !walk?.retained ||
-    !context.overrides.empty ||
-    !canSubmitFocusPresentation(context.root())
-  )
-    return false;
-  const writes = context.paint.settled ? (directionalPaint(context, walk, old, next) ?? []) : [];
-  const alignments = scrollAlignments(walk, next, "request");
-  for (const { layer, translation } of alignments) {
-    const current = walk.fields.get(layer)?.translation as readonly number[] | undefined;
-    if (current?.[0] !== translation[0] || current?.[1] !== translation[1])
-      writes.push({ node: layer, fields: { translation } });
-  }
-  for (const { mask, maskOffset } of nestedMaskShifts(walk, alignments))
-    writes.push({ node: mask, fields: { maskOffset } });
-  if (!writes.length) return false;
-  return (
-    lifetime.publication === planPublication &&
-    trySubmitFocusPresentation(
-      context.root(),
-      next,
-      writes,
-      () => options.input?.focusRequestPending === true,
-    )
-  );
-}
-
-/** Appearance fields that can be painted with this request using the committed layout. */
-function directionalPaint<Geometry extends CommittedGeometry>(
-  context: FocusContext<Geometry>,
-  walk: Geometry,
-  old: SceneTreeElement,
-  next: SceneTreeElement,
-): FocusPresentationWrite[] | undefined {
-  const { committed } = context;
-  // An explicit presentation wins. Otherwise a style function that differs only
-  // in background color, opacity and scale is asked for both states, once per
-  // function. This comes after every cheap check so a move that cannot be
-  // presented never calls application code.
-  const from = presentationOf(old);
-  const to = from && presentationOf(next);
-  const painted = from !== undefined && to !== undefined;
-  const fromPresence = presenceOf(old);
-  const toPresence = presenceOf(next);
-  if (!painted && !fromPresence.length && !toPresence.length) {
-    if (typeof __DEV__ !== "undefined" && __DEV__) {
-      // Both cards decide whether the move is early, so a development build asks
-      // the card gaining focus as well, to name its reason too.
-      if (!from) {
-        hintStyleNotPresented(old, "losing");
-        presentationOf(next);
-      }
-      hintStyleNotPresented(next, "gaining");
-    }
-    return undefined;
-  }
-  const writes: FocusPresentationWrite[] = [];
-  try {
-    if (painted) {
-      const losing = cardWrites(walk, old, from, false);
-      const gaining = losing && cardWrites(walk, next, to, true);
-      if (!gaining) return undefined;
-      writes.push(...losing, ...gaining);
-    }
-    const left = presenceWrites(committed, walk, fromPresence, false, true);
-    const arrived = left && presenceWrites(committed, walk, toPresence, true, true);
-    if (!arrived) return undefined;
-    writes.push(...left, ...arrived);
-  } catch {
-    // A transform the commit would report is left to the commit.
-    return undefined;
-  }
-  if (!writes.length && !to?.label) return undefined;
-  if (to?.label) {
-    const plan = context.presentedLabel(walk, to.label.nativeID);
-    if (!plan) return undefined;
-    // Idle prefetching asks the paragraph cache for the same layout.
-    const planned = layoutPresentedLabel(plan, to.label.text);
-    writes.push({
-      node: plan.node,
-      fields: plan.fixed
-        ? { text: planned.text, numLines: planned.lines.length }
-        : {
-            text: planned.text,
-            numLines: planned.lines.length,
-            height: Math.fround(planned.height),
-          },
-    });
-  }
-  return writes;
-}
-
-/**
- * The writes that move one card to its focused (`gaining`) or resting look, or
- * undefined when the card cannot be presented: a field the presentation changes
- * is not committed in the state the card is leaving, so the commit would not
- * agree with the write. The values come from the same functions the commit
- * uses to turn a style into native fields. A write that is not `strict` is
- * absolute, for a router that does not know the state the card is leaving.
- */
-function cardWrites(
-  walk: CommittedGeometry,
-  node: SceneTreeElement,
-  presentation: FocusPresentation,
-  gaining: boolean,
-  strict = true,
-): FocusPresentationWrite[] | undefined {
-  const writes: FocusPresentationWrite[] = [];
-  const leaving = gaining ? presentation.resting : presentation.focused;
-  const arriving = gaining ? presentation.focused : presentation.resting;
-  if (presentation.focusedColor !== undefined && presentation.restingColor !== undefined) {
-    const paint = node.children.find(
-      (child): child is SceneTreeElement =>
-        child.kind === "element" && child.props.layout === plainBackgroundLayout,
-    );
-    if (!paint || paint.hidden || !hasGeneratedSceneFields(paint)) return undefined;
-    const committedColor = rokuColor(
-      gaining ? presentation.restingColor : presentation.focusedColor,
-    );
-    if (strict && paint.props.fields?.color !== committedColor) return undefined;
-    writes.push({
-      node: paint,
-      fields: { color: rokuColor(gaining ? presentation.focusedColor : presentation.restingColor) },
-    });
-  }
-  if (leaving && arriving) {
-    const committed = walk.fields.get(node);
-    if (!committed) return undefined;
-    const fields: Record<string, number | readonly number[]> = {};
-    if (leaving.opacity !== undefined && arriving.opacity !== undefined) {
-      if (strict && !Object.is(committed.opacity, leaving.opacity)) return undefined;
-      fields.opacity = arriving.opacity;
-    }
-    if (leaving.transform && arriving.transform) {
-      const rect = walk.rectangles.get(node);
-      if (!rect) return undefined;
-      const before = styleTransformFields(leaving, rect);
-      const after = styleTransformFields(arriving, rect);
-      if (!before || !after) return undefined;
-      for (const field of ["scale", "rotation", "scaleRotateCenter"] as const) {
-        if (strict && !sameFieldValue(committed[field], before[field])) return undefined;
-        fields[field] = after[field] as number | readonly number[];
-      }
-    }
-    if (Object.keys(fields).length) writes.push({ node, fields });
-  }
-  return writes;
-}
-
-/**
- * The writes that give the Views a Pressable's presence names their focused or
- * resting values. Strictly they are refused (undefined) unless the View is
- * committed in the state it is leaving, as for a card's own opacity.
- */
-function presenceWrites(
-  committed: PlacementSource,
-  walk: CommittedGeometry,
-  presences: readonly TVFocusPresence[],
-  gaining: boolean,
-  strict: boolean,
-): FocusPresentationWrite[] | undefined {
-  const writes: FocusPresentationWrite[] = [];
-  for (const presence of presences) {
-    const node = committed.placements.get(presence.nativeID)?.node;
-    if (!node) {
-      if (strict) return undefined;
-      continue;
-    }
-    const fields: { opacity?: number; visible?: boolean } = {};
-    if (presence.opacity) {
-      const { focused, resting } = presence.opacity;
-      if (strict && !Object.is(walk.fields.get(node)?.opacity, gaining ? resting : focused))
-        return undefined;
-      fields.opacity = gaining ? focused : resting;
-    }
-    if (presence.visible)
-      fields.visible = gaining ? presence.visible.focused : presence.visible.resting;
-    if (Object.keys(fields).length) writes.push({ node, fields });
-  }
-  return writes;
-}
-
-/** The Views whose presence follows this Pressable's focus. */
-function presenceOf(node: SceneTreeElement): readonly TVFocusPresence[] {
-  const given = node.props.layout?.focusPresentation?.presence;
-  if (given === undefined) return [];
-  return Array.isArray(given) ? given : [given as TVFocusPresence];
-}
-
-/** The colors and title a focus move uses for this Pressable. Explicit colors
- * win; otherwise they come from its style function, and a title given without
- * colors is added to those. */
-function presentationOf(node: SceneTreeElement): FocusPresentation | undefined {
-  const layout = node.props.layout;
-  const given = layout?.focusPresentation;
-  if (given?.focusedColor !== undefined && given.restingColor !== undefined)
-    return given as FocusPresentation;
-  const derived = automaticFocusPresentation(layout?.view);
-  return derived && given?.label ? { ...derived, label: given.label } : derived;
 }

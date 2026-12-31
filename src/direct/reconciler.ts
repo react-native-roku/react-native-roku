@@ -1,3 +1,4 @@
+import { commitTimers } from "../services/nativeTimers";
 import { registerHostViews } from "../react-native/nativeViewHandle";
 import { createContext, version, type ReactNode } from "react";
 import Reconciler from "react-reconciler";
@@ -7,7 +8,7 @@ import {
   DiscreteEventPriority,
   NoEventPriority,
 } from "react-reconciler/constants";
-import type { SceneElementProps, SceneHandle } from "../renderer/SceneRoot";
+import type { SceneElementProps, SceneHandle } from "../renderer/sceneElements";
 import { reconcilerError, reconcilerHostDefaults } from "../renderer/reconcilerHostDefaults";
 import { RokuHostError, type SceneValue } from "../scene/sceneGraph.types";
 import { type Element, type TextChild, FIELDS, STYLE, nodeForHandle } from "./node";
@@ -64,10 +65,17 @@ const types = new Set([
 function issueCommit(scene: DirectScene) {
   if (!scene.commitPending) return;
   scene.commitPending = false;
+  const timers = scene.commitTimers;
+  if (timers) {
+    scene.commitTimers = undefined;
+    commitTimers.current = timers.parent;
+    timers.parent = undefined;
+  }
   scene.issuing = true;
   let failure: Error | undefined;
   try {
     scene.flush(true);
+    if (timers) timers.active = scene.foregroundDefaultPending;
     scene.error = undefined;
     if (typeof __RNR_PERF_TRACE__ !== "undefined" && __RNR_PERF_TRACE__)
       console.log(
@@ -124,6 +132,8 @@ const config: HostConfig = {
   resetAfterCommit(scene) {
     scene.commitPending = true;
     if (!scene.syncEntryDepth) issueCommit(scene);
+    else if (scene.removed.length && scene.options.input)
+      scene.commitTimers = commitTimers.current = { active: false, parent: commitTimers.current };
   },
   appendChild: (p, n) => p.scene.insert(p, n),
   appendChildToContainer: (s, n) => s.insert(s.root, n),
@@ -199,10 +209,10 @@ const config: HostConfig = {
 const reconciler = Reconciler(config);
 // Keep the only method needed for class refs visible to the Direct build.
 // Passing the whole reconciler would retain the unused hydration methods.
-registerHostViews(
-  { findHostInstance: (component) => reconciler.findHostInstance(component) },
-  nodeForHandle,
-);
+registerHostViews((component) => {
+  const handle = reconciler.findHostInstance(component);
+  return handle ? nodeForHandle.get(handle)?.props.layout?.view : undefined;
+});
 export function createDirectReconciler(scene: DirectScene): NativeReconcilerRoot & {
   whenCommitted(nativeOnly: true): Promise<void>;
 } {

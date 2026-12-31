@@ -48,23 +48,20 @@ The first focused **row** must be Continue Watching. Check the
 `RNR_TV_SHAPE_WAVE` and `RNR_TV_SHAPE_FOCUS` console lines as well as the lab
 focus result.
 
-Run the journey on a fresh launch for each engine and TV. Include
+Run the journey on a fresh launch for each TV. Include
 `renderer-shapes-reentry` second to test the picker after returning. Running
 that journey alone on startup would already satisfy its `profile:0` start.
-Choose a new output directory for each run. Direct is the default engine,
-and Planned is deprecated.
+Choose a new output directory for each run.
 
 ```sh
-RNR_ENGINE=planned pnpm lab:device --app=examples/tv-reference \
-  --journey=renderer-shapes,renderer-shapes-reentry --output=OUTPUT-PLANNED
-RNR_ENGINE=direct pnpm lab:device --app=examples/tv-reference \
+pnpm lab:device --app=examples/tv-reference \
   --journey=renderer-shapes,renderer-shapes-reentry --output=OUTPUT-DIRECT
 ```
 
 The lab records two screenshot checkpoints after ten seconds with no keys.
 Review the two images from each TV at native resolution.
 
-| Checkpoint         | What to compare on both engines                                                                                                                          |
+| Checkpoint         | What to check                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tight-labels`     | Both action labels and the subtitle end with their full final word. The highlight is on Continue Watching.                                               |
 | `synopsis-credits` | The upper synopsis is italic and the lower copy is upright. Both credit lines are visible, with bold labels and regular names. The highlight is on Play. |

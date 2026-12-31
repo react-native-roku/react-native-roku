@@ -8,8 +8,6 @@ import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext"
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { type TextMetricProvider } from "../layout/textLayout";
 
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
 it("prepares only the changed label and keeps geometry, paint, fonts and text current", async () => {
   const scene = new RecordingSceneGraph();
   let font = scene.create("font"),
@@ -39,28 +37,28 @@ it("prepares only the changed label and keeps geometry, paint, fonts and text cu
     );
     await root.whenCommitted();
   };
-  const calls = () => prepare.mock.calls.filter(([node]) => node.type === "label").length;
+
   const title = () => [...scene.nodes.values()].find((n) => n.fields.id === "title")!.fields;
   try {
     await render("Card 1");
-    if (planned) expect(calls()).toBe(25);
+
     prepare.mockClear();
     await render("Card 2");
-    if (planned) expect(calls()).toBe(1);
+
     expect(title().text).toBe("Card 2");
     prepare.mockClear();
     await render("Card 2", 0.6);
-    if (planned) expect(calls()).toBe(1);
+
     expect(title().opacity).toBe(0.6);
     // Metrics and fonts that change without a render are found by a native refresh; a render
     // that changes nothing is no commit at all.
     height = 14;
     prepare.mockClear();
     await render("Card 2", 0.6);
-    if (planned) expect(calls()).toBe(0);
+
     root.refreshNative();
     await root.whenCommitted();
-    if (planned) expect(calls()).toBe(25);
+
     expect(title().lineSpacing).toBe(2);
     font = scene.create("font");
     root.refreshNative();
@@ -109,7 +107,7 @@ it("observes nonenumerable and inherited paint values on a stable label", async 
   }
 });
 
-it("shares plain background geometry across siblings while committing each color and later size", async () => {
+it("keeps sibling background colors and sizes independent across updates", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
     viewport: { width: 200, height: 100 },
@@ -137,7 +135,7 @@ it("shares plain background geometry across siblings while committing each color
     [...scene.nodes.values()].find((n) => n.fields.id === id)!.children[0].fields;
   try {
     await render(20, "red");
-    expect(prepare.mock.calls.filter(([n]) => n.type === "rectangle")).toHaveLength(1);
+    expect(prepare.mock.calls.filter(([n]) => n.type === "rectangle")).toHaveLength(2);
     expect(rectangle("one").color).toBe("0xFF0000FF");
     expect(rectangle("two").color).toBe("0x0000FFFF");
     await render(35, "green");
@@ -196,33 +194,31 @@ it("skips unaffected placement branches while publishing ancestor names and exte
   const bounds = vi.spyOn(affine, "affineBounds");
   try {
     await render("First");
-    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
+
     bounds.mockClear();
     await render("Second");
-    if (planned) expect(bounds).toHaveBeenCalledTimes(2);
+
     expect(host.placement("ancestor")?.accessibilityLabel).toBe("Second Fixed");
     expect(fixed().lineSpacing).toBe(8);
 
     lineHeight = 16;
     bounds.mockClear();
     await render("Third");
-    if (planned) {
-      expect(bounds).toHaveBeenCalledTimes(4);
-    } else {
-      root.refreshNative();
-      await root.whenCommitted();
-    }
+
+    root.refreshNative();
+    await root.whenCommitted();
+
     expect(fixed().lineSpacing).toBe(4);
 
     bounds.mockClear();
     expect(host.placement("fixed")?.pointerEvents).toBe("none");
     await render("Fourth", undefined, "auto");
-    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
+
     expect(host.placement("fixed")?.pointerEvents).toBe("auto");
 
     bounds.mockClear();
     await render("Fifth", "fixed", "auto");
-    if (planned) expect(bounds).toHaveBeenCalledTimes(4);
+
     expect(host.placement("ancestor")?.accessibilityLabel).toBe("Fixed");
   } finally {
     bounds.mockRestore();
@@ -279,7 +275,7 @@ it("checks a committed layout and its live font once before reusing fixed labels
   };
   const root = createNativeRoot(scene, { text, viewport: { width: 640, height: 360 } });
   const style = { width: 150, height: 40, lineHeight: 20, opacity: 1 };
-  const retained = h(Text, { nativeID: "fixed", style }, "Fixed");
+
   const read = (id: string) =>
     [...scene.nodes.values()].find((node) => node.fields.id === id)!.fields;
   const render = async (title: string) => {
@@ -288,33 +284,29 @@ it("checks a committed layout and its live font once before reusing fixed labels
         View,
         null,
         h(Text, { nativeID: "title", style: { width: 150, height: 40 } }, title),
-        planned ? retained : h(Text, { nativeID: "fixed", style: { ...style } }, "Fixed"),
+        h(Text, { nativeID: "fixed", style: { ...style } }, "Fixed"),
       ),
     );
     await root.whenCommitted();
   };
   try {
     await render("One");
-    if (planned) expect(prepare).toHaveBeenCalledTimes(2);
+
     prepare.mockClear();
     await render("Two");
-    if (planned) expect(readHeight).toHaveBeenCalledExactlyOnceWith(font);
-    if (planned) expect(prepare).not.toHaveBeenCalled();
+
     expect(read("title").text).toBe("Two");
 
     style.opacity = 0.5;
     await render("Three");
     expect(read("fixed").opacity).toBe(0.5);
-    if (planned) expect(prepare).not.toHaveBeenCalled();
 
     height = 16;
     await render("Four");
-    if (planned) {
-      expect(prepare).toHaveBeenCalledTimes(2);
-    } else {
-      root.refreshNative();
-      await root.whenCommitted();
-    }
+
+    root.refreshNative();
+    await root.whenCommitted();
+
     expect(read("fixed").lineSpacing).toBe(4);
 
     style.width = 120;

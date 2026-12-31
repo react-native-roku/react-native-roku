@@ -16,6 +16,7 @@ type Variant =
   | "color"
   | "size"
   | "border"
+  | "borderOnly"
   | "scale"
   | "opacity"
   | "scaleOnly"
@@ -79,6 +80,13 @@ async function mountCatalog({
     switch (variant) {
       case "size":
         return { ...base, width: state.focused ? 108 : 100 };
+      case "borderOnly":
+        return {
+          ...base,
+          backgroundColor: undefined,
+          borderWidth: 3,
+          borderColor: state.focused ? highlightNow : restingNow,
+        };
       case "border":
         return { ...base, borderWidth: state.focused ? 2 : 0, borderColor: "#FFFFFF" };
       case "scale":
@@ -638,6 +646,27 @@ it("asks the style function again when a card renders a different style", async 
     catalog.observe(1);
     await catalog.committed();
     expect(catalog.background(1).fields.color).toBe(other);
+  } finally {
+    catalog.dispose();
+  }
+});
+
+it("acknowledges all eight border changes without repainting them on confirmation", async () => {
+  const catalog = await mountCatalog({ variant: "borderOnly" });
+  try {
+    const edges = (i: number) =>
+      catalog.node("card-" + i).children.map((edge) => edge.fields.color);
+    catalog.press("right");
+    expect(edges(0)).toEqual(Array(4).fill(normal));
+    expect(edges(1)).toEqual(Array(4).fill(highlight));
+    const colors = () => catalog.scene.operations.filter((op) => op.field === "color");
+    expect(colors()).toHaveLength(8);
+    catalog.observe(1);
+    await catalog.committed();
+    expect(colors()).toHaveLength(8);
+    await catalog.recolor("0xFF0000FF", "0x00FF00FF");
+    expect(edges(0)).toEqual(Array(4).fill("0x00FF00FF"));
+    expect(edges(1)).toEqual(Array(4).fill("0xFF0000FF"));
   } finally {
     catalog.dispose();
   }

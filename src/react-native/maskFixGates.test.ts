@@ -1,5 +1,7 @@
+import { FlatList } from "./flatList";
 import { createElement as h, createRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DirectScene } from "../direct/scene";
 import type { TextRasterLease, TextRasterProvider } from "../graphics/textRaster.types";
 import type { SceneGraphPort, SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
@@ -251,6 +253,154 @@ it.each(["outer", "inner"] as const)(
   },
 );
 
+it.each(["focused", "other", "filled"])(
+  "prioritizes mask replies for the focused control while its list is filling (%s)",
+  async (state) => {
+    const f = fixture();
+    try {
+      f.root.render(
+        h(
+          View,
+          null,
+          state === "other"
+            ? h(Pressable, { nativeID: "other", onPress() {}, style: { width: 40, height: 40 } })
+            : null,
+          h(FlatList<string>, {
+            horizontal: true,
+            style: { width: 300, height: 360 },
+            data: state === "filled" ? ["owner"] : ["owner", "next", "last"],
+            keyExtractor: (item) => item,
+            getItemLayout: (_data, index) => ({ length: 300, offset: 300 * index }),
+            initialNumToRender: 1,
+            updateCellsBatchingPeriod: 500,
+            showsHorizontalScrollIndicator: false,
+            renderItem: ({ item }) =>
+              h(
+                Pressable,
+                { nativeID: item, onPress() {}, style: { width: 300, height: 360 } },
+                item === "owner" ? card() : null,
+              ),
+          }),
+        ),
+      );
+      await f.turns();
+      expect(f.input.focusedID).toBe(state === "other" ? "other" : "owner");
+      expect(f.node("next")).toBeUndefined();
+      const { inner, outer } = f.pair();
+      inner.reply();
+      outer.reply();
+      await f.turns();
+      const caption = f.node("avatar-name");
+      const start = f.scene.maskBatches.length;
+      for (const { bitmap } of [inner, outer]) {
+        const mask = f.mask(bitmap)!;
+        f.scene.emit(mask, "maskBitmapWidth", bitmap.width);
+        f.scene.emit(mask, "maskBitmapHeight", bitmap.height);
+      }
+      expect(f.scene.drawable(caption)).toBe(false);
+      await Promise.resolve();
+      expect(f.scene.drawable(caption)).toBe(state === "focused");
+      await f.turns();
+      expect(f.scene.drawable(caption)).toBe(true);
+      expect(f.scene.maskBatches.length - start).toBe(1);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+it("reveals nested gates in one batch and retains the mask layout and handlers", async () => {
+  const f = fixture();
+  const created = vi.spyOn(DirectScene.prototype, "create");
+  try {
+    f.root.render(card());
+    await f.turns();
+    const { inner, outer } = f.pair();
+    inner.reply();
+    outer.reply();
+    await f.turns();
+    const masks = [inner, outer].map(({ bitmap }) => f.mask(bitmap)!);
+    const caption = f.node("avatar-name");
+    for (const mask of masks) f.scene.emit(mask, "maskBitmapHeight", 1);
+    f.scene.emit(masks[0], "maskBitmapWidth", inner.bitmap.width);
+    f.scene.emit(masks[1], "maskBitmapWidth", outer.bitmap.width);
+    await f.turns();
+    expect(f.scene.drawable(caption)).toBe(false);
+    const groups = created.mock.results.flatMap(({ value }) =>
+      value?.type === "maskGroup" ? [value] : [],
+    );
+    expect(groups).toHaveLength(2);
+    const before = groups.map((node) => node.props);
+    const start = f.scene.maskBatches.length;
+    f.scene.emit(masks[0], "maskBitmapHeight", inner.bitmap.height);
+    f.scene.emit(masks[1], "maskBitmapHeight", outer.bitmap.height);
+    await f.root.whenCommitted();
+    await f.turns();
+    expect(f.scene.drawable(caption)).toBe(true);
+    expect(f.scene.maskBatches.length - start).toBe(1);
+    groups.forEach((node, index) => {
+      expect(node.props.events).toBe(before[index].events);
+      expect(node.props.layout).toBe(before[index].layout);
+    });
+    f.root.render(card(undefined, true));
+    await f.turns();
+    expect(f.node("avatar-name")).toBe(caption);
+    expect(f.scene.drawable(caption)).toBe(true);
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 1);
+    expect(f.scene.drawable(caption)).toBe(true);
+    expect(f.requests).toHaveLength(2);
+  } finally {
+    created.mockRestore();
+    f.close();
+  }
+});
+
+it("tracks in-place radius changes and late dimensions without remounting a revealed child", async () => {
+  const f = fixture();
+  try {
+    const clip = { ...style };
+    const render = async () => {
+      f.root.render(h(View, { style: clip }, caption("inside", "Here")));
+      await f.turns();
+    };
+    await render();
+    const first = f.requests[0];
+    first.reply();
+    await f.turns();
+    await f.decode(first.bitmap);
+    const inside = f.node("inside");
+    expect(f.scene.drawable(inside)).toBe(true);
+
+    clip.borderRadius = 12;
+    await render();
+    expect(f.requests).toHaveLength(2);
+    const second = f.requests[1];
+    expect(second.bitmap.width).toBe(first.bitmap.width);
+    second.reply();
+    await f.turns();
+    await f.decode(second.bitmap);
+    expect(f.node("inside")).toBe(inside);
+
+    clip.width = 260;
+    await render();
+    const third = f.requests[2];
+    third.reply();
+    await f.turns();
+    const group = f.mask(third.bitmap)!;
+    f.scene.emit(group, "maskBitmapWidth", first.bitmap.width);
+    await f.turns();
+    expect(f.scene.drawable(inside)).toBe(true);
+    // Firmware can acknowledge only the changed axis on resize.
+    await f.decode(third.bitmap, "width");
+    await vi.advanceTimersByTimeAsync(imageProbeTimeoutMs + 1);
+    expect(f.mask(third.bitmap)).toBe(group);
+    expect(f.node("inside")).toBe(inside);
+    expect(f.scene.drawable(inside)).toBe(true);
+  } finally {
+    f.close();
+  }
+});
+
 it("delivers a pending focus request after the control's two masks reveal", async () => {
   vi.stubGlobal("__RNR_PERF_TRACE__", true);
   const trace = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -282,13 +432,11 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     await f.turns();
     const { outer, inner } = f.pair();
     expect(inside.current).toBeDefined();
-    const direct = process.env.RNR_TEST_ENGINE === "direct";
-    if (direct) inside.current!.requestTVFocus();
+
+    inside.current!.requestTVFocus();
     await f.turns();
     expect(f.input.focusedID).toBe("outside");
-    expect(marks("focus-deferred")).toEqual(
-      direct ? [expect.stringContaining("id=inside count=1")] : [],
-    );
+    expect(marks("focus-deferred")).toEqual([expect.stringContaining("id=inside count=1")]);
     expect(marks("settled")).toHaveLength(0);
 
     outer.reply();
@@ -297,14 +445,10 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     await f.turns();
     await f.decode(outer.bitmap);
     expect(f.input.focusedID).toBe("outside");
-    if (direct) expect(marks("settled")).toHaveLength(0);
+    expect(marks("settled")).toHaveLength(0);
     await f.decode(inner.bitmap);
     expect(f.scene.drawable(f.node("inside"))).toBe(true);
-    if (!direct) {
-      // Planned provides the settled focus control for the direct pending request.
-      inside.current!.requestTVFocus();
-      await f.turns();
-    }
+
     expect(f.input.focusedID).toBe("inside");
     expect(f.scene.acceptedFocus).toEqual(["outside", "inside"]);
     expect(marks("settled").at(-1)).toContain("pending=0");
@@ -312,7 +456,7 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
     expect(marks("focus-acknowledged")).toEqual([
       expect.stringContaining("id=inside via=observation"),
     ]);
-    expect(marks("focus-deferred")).toHaveLength(direct ? 1 : 0);
+    expect(marks("focus-deferred")).toHaveLength(1);
   } finally {
     f.close();
     trace.mockRestore();
@@ -322,7 +466,7 @@ it("delivers a pending focus request after the control's two masks reveal", asyn
 
 it("focuses an unmasked control in the direct commit turn while sibling rasters are pending", async () => {
   const f = fixture();
-  const direct = process.env.RNR_TEST_ENGINE === "direct";
+
   try {
     const start = Date.now();
     f.root.render(
@@ -339,19 +483,19 @@ it("focuses an unmasked control in the direct commit turn while sibling rasters 
     );
     const { outer, inner } = f.pair();
     expect(f.scene.maskBatches.flatMap(({ writes }) => writes)).toEqual([]);
-    if (direct) {
-      const outside = f.node("outside")!;
-      expect(
-        f.scene.operations
-          .filter(({ field, value }) => field === "gainFocus" && value === true)
-          .map(({ node }) => node),
-      ).toEqual([outside.id]);
-      expect(f.input.focusedID).toBeNull();
-      f.scene.observeFocus();
-      expect(f.input.focusedID).toBe("outside");
-      expect(Date.now()).toBe(start);
-      expect(f.requests.filter(({ replied }) => !replied)).toHaveLength(2);
-    }
+
+    const outside = f.node("outside")!;
+    expect(
+      f.scene.operations
+        .filter(({ field, value }) => field === "gainFocus" && value === true)
+        .map(({ node }) => node),
+    ).toEqual([outside.id]);
+    expect(f.input.focusedID).toBeNull();
+    f.scene.observeFocus();
+    expect(f.input.focusedID).toBe("outside");
+    expect(Date.now()).toBe(start);
+    expect(f.requests.filter(({ replied }) => !replied)).toHaveLength(2);
+
     outer.reply();
     inner.reply();
     await f.root.whenCommitted();
@@ -465,7 +609,7 @@ it("does not steal focus on mask reveal after a newer request", async () => {
     );
     await f.turns();
     const { outer, inner } = f.pair();
-    if (process.env.RNR_TEST_ENGINE === "direct") requested.current!.requestTVFocus();
+    requested.current!.requestTVFocus();
     outer.reply();
     inner.reply();
     await f.root.whenCommitted();
@@ -482,105 +626,95 @@ it("does not steal focus on mask reveal after a newer request", async () => {
   }
 });
 
-// Planned holds the whole commit for these bitmaps.
-it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
-  "draws the content of a rounded clip with square corners while its mask is late",
-  async () => {
-    const repaint = vi.fn();
-    const f = fixture(1080, repaint);
-    try {
-      f.root.render(card());
-      await f.turns();
-      const { outer, inner } = f.pair();
-      await vi.advanceTimersByTimeAsync(clipRevealMs - 100);
-      await f.turns();
-      expect(f.scene.drawable(f.node("avatar-name"))).toBe(false);
-      await vi.advanceTimersByTimeAsync(100);
-      await f.turns();
-      expect(f.scene.drawable(f.node("avatar-name"))).toBe(true);
+it("draws the content of a rounded clip with square corners while its mask is late", async () => {
+  const repaint = vi.fn();
+  const f = fixture(1080, repaint);
+  try {
+    f.root.render(card());
+    await f.turns();
+    const { outer, inner } = f.pair();
+    await vi.advanceTimersByTimeAsync(clipRevealMs - 100);
+    await f.turns();
+    expect(f.scene.drawable(f.node("avatar-name"))).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    await f.turns();
+    expect(f.scene.drawable(f.node("avatar-name"))).toBe(true);
 
-      // The masks still apply when they arrive, and the content never leaves.
-      const name = f.node("avatar-name");
-      outer.reply();
-      inner.reply();
-      await f.root.whenCommitted();
-      await f.turns();
-      expect(f.mask(outer.bitmap)).toBeDefined();
-      expect(f.mask(inner.bitmap)).toBeDefined();
-      expect(f.scene.drawable(name)).toBe(true);
-      repaint.mockClear();
-      await f.decode(outer.bitmap);
-      await f.decode(inner.bitmap);
-      expect(f.scene.drawable(name)).toBe(true);
-      expect(f.node("avatar-name")).toBe(name);
-      // The firmware does not draw a decoded mask by itself.
-      expect(repaint).toHaveBeenCalled();
-    } finally {
-      f.close();
-    }
-  },
-);
+    // The masks still apply when they arrive, and the content never leaves.
+    const name = f.node("avatar-name");
+    outer.reply();
+    inner.reply();
+    await f.root.whenCommitted();
+    await f.turns();
+    expect(f.mask(outer.bitmap)).toBeDefined();
+    expect(f.mask(inner.bitmap)).toBeDefined();
+    expect(f.scene.drawable(name)).toBe(true);
+    repaint.mockClear();
+    await f.decode(outer.bitmap);
+    await f.decode(inner.bitmap);
+    expect(f.scene.drawable(name)).toBe(true);
+    expect(f.node("avatar-name")).toBe(name);
+    // The firmware does not draw a decoded mask by itself.
+    expect(repaint).toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+});
 
-it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
-  "shows the clips of one screen together when their masks are late",
-  async () => {
-    const f = fixture();
-    const ids = Array.from({ length: 12 }, (_, index) => `late-${index}`);
-    try {
-      f.root.render(
-        h(
-          View,
-          null,
-          ...ids.map((id, index) =>
-            h(
-              View,
-              {
-                key: id,
-                style: { width: 100 + index, height: 80, borderRadius: 10, overflow: "hidden" },
-              },
-              caption(id, "Poster"),
-            ),
+it("shows the clips of one screen together when their masks are late", async () => {
+  const f = fixture();
+  const ids = Array.from({ length: 12 }, (_, index) => `late-${index}`);
+  try {
+    f.root.render(
+      h(
+        View,
+        null,
+        ...ids.map((id, index) =>
+          h(
+            View,
+            {
+              key: id,
+              style: { width: 100 + index, height: 80, borderRadius: 10, overflow: "hidden" },
+            },
+            caption(id, "Poster"),
           ),
         ),
-      );
-      await f.turns();
-      const batches = f.scene.maskBatches.length;
-      await vi.advanceTimersByTimeAsync(clipRevealMs);
-      await f.turns();
-      expect(ids.filter((id) => !f.scene.drawable(f.node(id)))).toEqual([]);
-      expect(f.scene.maskBatches.length - batches).toBe(1);
-    } finally {
-      f.close();
-    }
-    expect(vi.getTimerCount()).toBe(0);
-  },
-);
+      ),
+    );
+    await f.turns();
+    const batches = f.scene.maskBatches.length;
+    await vi.advanceTimersByTimeAsync(clipRevealMs);
+    await f.turns();
+    expect(ids.filter((id) => !f.scene.drawable(f.node(id)))).toEqual([]);
+    expect(f.scene.maskBatches.length - batches).toBe(1);
+  } finally {
+    f.close();
+  }
+  expect(vi.getTimerCount()).toBe(0);
+});
 
-it.runIf(process.env.RNR_TEST_ENGINE === "direct")(
-  "gives a late clip's control the focus it was asked for",
-  async () => {
-    const f = fixture();
-    const inside = createRef<NativeViewHandle>();
-    const button = (id: string, props: object) =>
-      h(Pressable, { nativeID: id, onPress() {}, style: { width: 90, height: 35 }, ...props });
-    try {
-      f.root.render(
-        h(
-          View,
-          null,
-          button("outside", { hasTVPreferredFocus: true }),
-          card(button("inside", { ref: inside })),
-        ),
-      );
-      await f.turns();
-      inside.current!.requestTVFocus();
-      await f.turns();
-      expect(f.input.focusedID).toBe("outside");
-      await vi.advanceTimersByTimeAsync(clipRevealMs);
-      await f.turns();
-      expect(f.input.focusedID).toBe("inside");
-    } finally {
-      f.close();
-    }
-  },
-);
+it("gives a late clip's control the focus it was asked for", async () => {
+  const f = fixture();
+  const inside = createRef<NativeViewHandle>();
+  const button = (id: string, props: object) =>
+    h(Pressable, { nativeID: id, onPress() {}, style: { width: 90, height: 35 }, ...props });
+  try {
+    f.root.render(
+      h(
+        View,
+        null,
+        button("outside", { hasTVPreferredFocus: true }),
+        card(button("inside", { ref: inside })),
+      ),
+    );
+    await f.turns();
+    inside.current!.requestTVFocus();
+    await f.turns();
+    expect(f.input.focusedID).toBe("outside");
+    await vi.advanceTimersByTimeAsync(clipRevealMs);
+    await f.turns();
+    expect(f.input.focusedID).toBe("inside");
+  } finally {
+    f.close();
+  }
+});

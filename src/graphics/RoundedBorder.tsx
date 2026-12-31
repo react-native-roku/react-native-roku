@@ -2,7 +2,7 @@ import { degraded, warnOnce } from "../host/degrade";
 import { createElement, useId, useState } from "react";
 import { BitmapLayer } from "./BitmapLayer";
 import { borderWidth, surfaceRadii } from "./surfaces";
-import type { SceneElementProps } from "../renderer/sceneElements";
+import type { PaintElementProps } from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
 import type { Point } from "../vector/svgPath";
 import { svgPixels } from "../vector/svgPixels";
@@ -87,6 +87,14 @@ const sideColors = (style: LayoutStyle, widths: number[]) =>
  * rectangles cannot draw. A coloured side between transparent ones is the
  * common CSS triangle. */
 export function needsMiteredBorder(style: LayoutStyle): boolean {
+  // With only a shared color, the ordinary edge rectangles always meet cleanly.
+  if (
+    style.borderTopColor == null &&
+    style.borderRightColor == null &&
+    style.borderBottomColor == null &&
+    style.borderLeftColor == null
+  )
+    return false;
   const widths = sideWidths(style),
     colors = sideColors(style, widths);
   return edges.some((_, side) => {
@@ -142,20 +150,25 @@ export function miteredBorderPixels(style: LayoutStyle, width: number, height: n
   );
 }
 
-export function RoundedBorder({ style }: { style: LayoutStyle }) {
-  return createElement(BorderBitmap, { style, paint: roundedBorderPixels });
+interface BorderProps {
+  style: LayoutStyle;
+  behindContent?: true;
+}
+
+export function RoundedBorder(props: BorderProps) {
+  return createElement(BorderBitmap, { ...props, paint: roundedBorderPixels });
 }
 
 /** Square-cornered borders whose adjacent sides differ in colour. */
-export function MiteredBorder({ style }: { style: LayoutStyle }) {
-  return createElement(BorderBitmap, { style, paint: miteredBorderPixels });
+export function MiteredBorder(props: BorderProps) {
+  return createElement(BorderBitmap, { ...props, paint: miteredBorderPixels });
 }
 
 function BorderBitmap({
   style,
   paint,
-}: {
-  style: LayoutStyle;
+  behindContent,
+}: BorderProps & {
   paint: (style: LayoutStyle, width: number, height: number) => Uint8Array;
 }) {
   const host = useNativeHost();
@@ -178,16 +191,17 @@ function BorderBitmap({
         : createElement("rectangle", {
             key: edge,
             fields: { color: colors[index] },
-            layout: { decoration: edge, thickness: widths[index] },
-          } satisfies SceneElementProps & { key: string }),
+            layout: { decoration: edge, behindContent, thickness: widths[index] },
+          } satisfies PaintElementProps & { key: string }),
     );
   }
-  return createElement<SceneElementProps>(
+  return createElement<PaintElementProps>(
     "group",
     {
       layout: {
         id,
         decoration: "background",
+        behindContent,
         onLayout(event: unknown) {
           const value = (
             event as {

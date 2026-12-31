@@ -1,5 +1,9 @@
 import { transactionManager } from "@roku-sdk/common/transaction";
 
+// Only synchronous work shares the join. The SDK owns the actual lifetime
+// of the transaction, including the microtask that commits it.
+let insideBatch = false;
+
 /**
  * Run SDK tree work inside the SDK's current transaction.
  *
@@ -14,11 +18,40 @@ import { transactionManager } from "@roku-sdk/common/transaction";
  * the node instead of destroying it.
  */
 export function inSdkTransaction<T>(work: () => T): T {
+  if (insideBatch) return work();
   transactionManager.startTransaction();
-  return work();
+  insideBatch = true;
+  try {
+    return work();
+  } finally {
+    insideBatch = false;
+  }
 }
 
 /** Join (or open) this turn's SDK transaction before a single tree call. */
 export function joinSdkTransaction(): void {
-  transactionManager.startTransaction();
+  if (!insideBatch) transactionManager.startTransaction();
+}
+
+// Do not keep the last focused screen alive after its transaction ends.
+const focusRequests = new WeakMap<object, object>();
+
+/**
+ * Whether a `gainFocus` write repeats the request this SDK transaction already holds.
+ * The SDK applies focus once, at commit, to the last node requested, and warns when
+ * it was asked more than once: one long turn can ask for the same node twice (a
+ * request sent before a large batch, sent again when the batch settles). Joins the
+ * transaction; each transaction is a new object, so a request in a later turn is
+ * always sent.
+ */
+export function repeatsFocusRequest(node: object, gain: boolean): boolean {
+  const transaction: object | undefined = transactionManager.startTransaction();
+  if (!transaction) return false;
+  if (!gain) {
+    if (focusRequests.get(transaction) === node) focusRequests.delete(transaction);
+    return false;
+  }
+  if (focusRequests.get(transaction) === node) return true;
+  focusRequests.set(transaction, node);
+  return false;
 }

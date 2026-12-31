@@ -94,27 +94,35 @@ it.each([false, true])(
   },
 );
 
-it("rewrites the native focusable field when disabled toggles and back", async () => {
-  const f = fixture(false);
-  const render = (disabled: boolean) =>
-    f.root.render(h(Pressable, { nativeID: "toggle", disabled }, h(Text, null, "Card")));
-  try {
-    render(false);
-    await f.root.whenCommitted();
-    expect(f.field("toggle", "focusable")).toBe(true);
-    render(true);
-    await f.root.whenCommitted();
-    expect(f.field("toggle", "focusable")).toBe(false);
-    render(false);
-    await f.root.whenCommitted();
-    expect(f.field("toggle", "focusable")).toBe(true);
-    // The observed-focus event still maps to the same identity afterward.
-    f.input.observeFocus("toggle", true);
-    expect(f.input.focusedID).toBe("toggle");
-  } finally {
-    f.dispose();
-  }
-});
+it.each([false, true])(
+  "keeps native focus and Select working after toggling disabled (initially disabled %s)",
+  async (initiallyDisabled) => {
+    const f = fixture(false);
+    const onPress = vi.fn();
+    const render = async (disabled: boolean) => {
+      f.root.render(h(Pressable, { nativeID: "toggle", disabled, onPress }, h(Text, null, "Card")));
+      await f.root.whenCommitted();
+      expect(f.field("toggle", "focusable")).toBe(!disabled);
+    };
+    try {
+      await render(initiallyDisabled);
+      const target = [...f.scene.nodes.values()].find((node) => node.fields.id === "toggle")!;
+      await render(!initiallyDisabled);
+      await render(initiallyDisabled);
+      if (initiallyDisabled) await render(false);
+
+      // Deliver focus through the original node so a lost observer fails the test.
+      expect(f.input.focusedID).not.toBe("toggle");
+      f.scene.emit(target, "focusedChild", "toggle");
+      expect(f.input.focusedID).toBe("toggle");
+      f.input.dispatch({ key: "select", phase: "down" });
+      f.input.dispatch({ key: "select", phase: "up" });
+      expect(onPress).toHaveBeenCalledTimes(1);
+    } finally {
+      f.dispose();
+    }
+  },
+);
 
 it.each([false, true])(
   "gives Pressables without a nativeID separate identities that keep working (StrictMode %s)",

@@ -1,5 +1,6 @@
 import { createElement, useState, type ReactNode } from "react";
 import { expect, it, vi } from "vitest";
+import { acquireForCommit } from "../graphics/acquireRaster";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { NativeGraphics } from "../graphics/surfaces";
 import { BitmapLayer } from "../graphics/BitmapLayer";
@@ -204,7 +205,7 @@ it("keeps mixed shadowed headings readable when the native raster format cannot 
     delete: vi.fn(),
     dispose() {},
   });
-  const draw = vi.spyOn(raster, "acquireInline");
+  const draw = vi.spyOn(raster, acquireForCommit);
   const heading = (value: string) =>
     createElement(
       Text,
@@ -227,6 +228,7 @@ it("keeps mixed shadowed headings readable when the native raster format cannot 
       ).toEqual(expect.arrayContaining(["Home heading", "Library heading"])),
     );
     expect(draw).toHaveBeenCalledTimes(4);
+    expect(draw.mock.calls.every(([request]) => "runs" in request)).toBe(true);
     await vi.waitFor(() =>
       expect(warnings.all()).toEqual([expect.stringContaining("C04_TEXT_RASTER")]),
     );

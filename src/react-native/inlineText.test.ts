@@ -8,7 +8,7 @@ import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { inlineRasterSpecs, overlayRgba } from "../graphics/inlineRaster";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
-const direct = process.env.RNR_TEST_ENGINE === "direct";
+
 const warnings = developmentWarnings();
 it("keeps text around an inline spinner and preserves text inside a nested view", async () => {
   const scene = new RecordingSceneGraph();
@@ -75,7 +75,7 @@ it("keeps nested text styles and markup literals without allocating orphan nativ
       s1: { fontUri: "fixture:/normal.ttf", fontSize: 20, color: "0xFFFFFFFF" },
     },
   });
-  expect(prepared).toEqual(direct ? [] : ["bold", "normal"]);
+  expect(prepared).toEqual([]);
   root.unmount();
   expect(scene.nodes.size).toBe(1);
 });
@@ -186,17 +186,14 @@ it("preserves cross-span tracking and ink colors in one leased native bitmap", a
     await root.whenCommitted();
     expect(scene.nodes.size).toBe(2);
     const owner = scene.root.children[0];
-    if (direct) {
-      expect(owner.type).toBe("label");
-      expect(owner.fields.text).toBe("forest.");
-      await vi.waitFor(() =>
-        expect(owner.fields.rnrBitmap).toMatchObject({ uri: expect.stringMatching(/^fixture:/) }),
-      );
-      expect(scene.root.children[0]).toBe(owner);
-    } else {
-      expect(owner.type).toBe("poster");
-      expect(owner.fields.uri).toMatch(/^fixture:/);
-    }
+
+    expect(owner.type).toBe("label");
+    expect(owner.fields.text).toBe("forest.");
+    await vi.waitFor(() =>
+      expect(owner.fields.rnrBitmap).toMatchObject({ uri: expect.stringMatching(/^fixture:/) }),
+    );
+    expect(scene.root.children[0]).toBe(owner);
+
     expect(mask).toHaveBeenCalledTimes(2);
     const [first, second] = mask.mock.calls.map(([spec]) => spec);
     expect(first.commands.map((command) => command.text).join("")).toBe("forest");

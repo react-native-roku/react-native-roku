@@ -29,6 +29,7 @@ import {
   authoredStyles,
   generatedSceneFields,
   plainBackgroundLayout,
+  type PaintElementProps,
   type SceneElementProps,
 } from "../renderer/sceneElements";
 import type { LayoutStyle } from "../layout/flexLayout";
@@ -72,12 +73,7 @@ import { scalarPressableKeyOrder, usesScalarPressableStyle } from "./compilerPre
 import type { NativeFocusBinding, NativeFocusHandlers } from "./focusEvents";
 import type { NativeInput } from "./NativeInput";
 import type { ImageProps } from "./image";
-import {
-  layoutOnlyCollectionCell,
-  nativeImage,
-  type FocusScrollSource,
-  type NativeViewLayout,
-} from "./nativeLayout";
+import { nativeImage, type FocusScrollSource, type NativeViewLayout } from "./nativeLayout";
 import { normalizeAccessibility, type AccessibilityProps } from "./accessibility";
 import {
   registerAutomaticPresentation,
@@ -97,6 +93,7 @@ declare const __RNR_NATIVE_TEXT__: boolean;
 declare const __RNR_EXACT_TEXT_FACES__: false | readonly string[];
 const reuseBackgroundElements = typeof __DEV__ !== "undefined" && !__DEV__;
 const backgroundElements = new Map<string | number, ReactElement>();
+const roundedBackgrounds = new Map<string, ReactElement>();
 const defaultAccessibility = normalizeAccessibility({});
 const borderEdges = [
   ["Top", "borderTopWidth", "borderTopColor"],
@@ -223,16 +220,11 @@ function createNativeIdentity(host: NativeHostContextValue, id: string) {
   };
 }
 
-function useNativeIdentity(
-  host: NativeHostContextValue,
-  nativeID: string | undefined,
-  ref: ForwardedRef<NativeViewHandle>,
-) {
+function useNativeIdentity(host: NativeHostContextValue, nativeID: string | undefined) {
   const reactId = useId();
   const id = nativeID ?? reactId;
   const identity = useMemo(() => createNativeIdentity(host, id), [host, id]);
   useLayoutEffect(identity.bind, [identity]);
-  useImperativeHandle(ref, identity.read, [identity]);
   return identity;
 }
 
@@ -295,11 +287,7 @@ function primitiveStyle(
       break;
     }
   }
-  RNR_DIRECT: if (
-    style &&
-    (typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" || __RNR_EXPERIMENT_DIRECT_COMMIT__)
-  )
-    authoredStyles.add(style);
+  if (style) authoredStyles.add(style);
   return style ?? {};
 }
 
@@ -309,12 +297,12 @@ function nativeLayout(
   props: Omit<NativeElementProps, "style" | "children">,
   style: LayoutStyle,
   disabled: boolean | undefined,
-  plainText?: boolean,
+  plainProps?: boolean,
   stableFocus?: NativeFocusBinding,
 ): NativeViewLayout {
   // Style values are untyped; a pointerEvents style is read as authored.
   const stylePointerEvents = style.pointerEvents as string | undefined;
-  if (plainText)
+  if (plainProps)
     return {
       id,
       nativeTag,
@@ -370,18 +358,39 @@ function useNativeElement(
   ref: ForwardedRef<NativeViewHandle>,
   nativeStyle: NativeStyle,
   disabled?: boolean,
-  plainText = false,
+  plainProps = false,
 ) {
-  const identity = useNativeIdentity(host, props.nativeID, ref);
+  const identity = useNativeIdentity(host, props.nativeID);
+  useImperativeHandle(ref, identity.read, [identity]);
   const style = primitiveStyle(props, nativeStyle);
   const nativeTag = findNodeHandle(identity.handle);
   return {
     id: identity.id,
     nativeTag,
     style,
-    layout: nativeLayout(identity, nativeTag, props, style, disabled, plainText),
+    layout: nativeLayout(identity, nativeTag, props, style, disabled, plainProps),
     fields: identity.fields,
   };
+}
+
+// Generated cells own their usual React ID, numeric tag, mounted binding
+// and accessibility defaults. They never carry authored paint, refs or input.
+export function useCollectionCell(
+  host: NativeHostContextValue,
+  style: LayoutStyle,
+  layoutOnly: boolean,
+  onLayout: NativeElementProps["onLayout"],
+): SceneElementProps {
+  const identity = useNativeIdentity(host, undefined);
+  const layout = nativeLayout(
+    identity,
+    findNodeHandle(identity.handle),
+    {},
+    style,
+    undefined,
+    true,
+  );
+  return { fields: identity.fields, layout: { ...layout, layoutOnlyCell: layoutOnly, onLayout } };
 }
 
 // Paint resources depend on corner geometry, independently of the owning
@@ -403,8 +412,6 @@ function roundedPaintStyle(style: LayoutStyle): LayoutStyle {
   };
 }
 
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
-
 const hasBorder = (style: LayoutStyle) =>
   style.borderWidth != null ||
   style.borderStartWidth != null ||
@@ -419,7 +426,11 @@ function roundedSurfaceFields(color: string, border: number, borderColor: string
   return paintsNothing(color, border, borderColor) ? { color, visible: false } : { color };
 }
 
-export function background(style: LayoutStyle, graphics?: NativeGraphics): ReactNode[] {
+export function background(
+  style: LayoutStyle,
+  graphics?: NativeGraphics,
+  behindContent?: true,
+): ReactNode[] {
   const result: ReactNode[] = [];
   const rounded = hasRoundedCorners(style);
   if (rounded && !graphics?.effects)
@@ -431,60 +442,54 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
     const { width, asymmetric } = roundedBorder(style);
     // A transparent side of the bitmap cannot erase a uniform stroke below it.
     const border = asymmetric ? 0 : width;
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    ) {
-      const borderColor = style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor);
-      return [
-        createElement("rectangle", {
-          key: "direct-rounded-surface",
-          fields: roundedSurfaceFields(
-            style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor),
-            border,
-            borderColor,
-          ),
-          layout: {
-            decoration: "surface",
-            border,
-            radiusStyle: roundedPaintStyle(style),
-            compactPaint: {
-              kind: "border",
-              color: borderColor,
-            },
-          },
-        } satisfies SceneElementProps & { key: string }),
-        ...(asymmetric ? [createElement(RoundedBorder, { key: "asymmetric-border", style })] : []),
-      ];
-    }
-    return [
-      createElement(
-        "rectangle",
-        {
-          key: "rounded-surface",
-          fields: roundedSurfaceFields(
-            rokuColor(style.backgroundColor ?? "transparent"),
-            border,
-            rokuColor(style.borderColor ?? "black"),
-          ),
-          layout: { decoration: "surface", border },
+
+    const borderColor = style.borderColor == null ? "0x000000FF" : rokuColor(style.borderColor);
+    const fill = style.backgroundColor == null ? "0x00000000" : rokuColor(style.backgroundColor);
+    const radii = roundedPaintStyle(style);
+    // Only renderer-owned, uniform paint can share an element. The parent
+    // supplies its size and transform, and still renders all authored children.
+    const key =
+      reuseBackgroundElements &&
+      !asymmetric &&
+      typeof radii.borderRadius === "number" &&
+      Object.keys(radii).length === 1
+        ? `${behindContent ? 1 : 0}|${radii.borderRadius}|${fill}|${border}|${borderColor}`
+        : undefined;
+    const cached = key === undefined ? undefined : roundedBackgrounds.get(key);
+    if (cached) return [cached];
+    const surfaceProps = {
+      key: "direct-rounded-surface",
+      fields: roundedSurfaceFields(fill, border, borderColor),
+      layout: {
+        decoration: "surface",
+        behindContent,
+        border,
+        radiusStyle: radii,
+        compactPaint: {
+          kind: "border",
+          color: borderColor,
         },
-        createElement("effect", {
-          fields: {
-            borderWidth: border,
-            borderColor: rokuColor(style.borderColor ?? "black"),
-          },
-          layout: { resource: true, radiusStyle: style, insetBorder: border },
-        }),
-      ),
-      ...(asymmetric ? [createElement(RoundedBorder, { key: "asymmetric-border", style })] : []),
-    ];
+      },
+    } satisfies PaintElementProps & { key: string };
+    const surface = createElement("rectangle", surfaceProps);
+    if (key !== undefined && roundedBackgrounds.size < 64) {
+      Object.freeze(radii);
+      Object.freeze(surfaceProps.layout.compactPaint);
+      Object.freeze(surfaceProps.layout);
+      Object.freeze(surfaceProps.fields);
+      Object.freeze(surface.props);
+      roundedBackgrounds.set(key, surface);
+    }
+    result.push(surface);
+    if (asymmetric)
+      result.push(createElement(RoundedBorder, { key: "asymmetric-border", style, behindContent }));
+    return result;
   }
   if (style.backgroundColor != null) result.push(plainBackground(style.backgroundColor));
   // Adjacent sides of different colours meet along the corner's diagonal (the
   // CSS triangle among them), which separate edge rectangles cannot draw.
   if (needsMiteredBorder(style)) {
-    result.push(createElement(MiteredBorder, { key: "mitered-border", style }));
+    result.push(createElement(MiteredBorder, { key: "mitered-border", style, behindContent }));
     return result;
   }
   for (const [edge, widthField, colorField] of borderEdges) {
@@ -494,12 +499,31 @@ export function background(style: LayoutStyle, graphics?: NativeGraphics): React
         createElement("rectangle", {
           key: `border-${edge}`,
           fields: borderFields(rokuColor(style[colorField] ?? style.borderColor ?? "black")),
-          layout: { decoration: edge, thickness: border },
-        } satisfies SceneElementProps & { key: string }),
+          layout: { decoration: edge, behindContent, thickness: border },
+        } satisfies PaintElementProps & { key: string }),
       );
     }
   }
   return result;
+}
+
+// Put optional paint after authored children for React, but behind them in
+// the native scene. Match React's treatment of a top-level unkeyed fragment
+// and child lists so adding paint doesn't introduce a new nesting level.
+function contentWithPaint(children: ReactNode, paint?: ReactNode[]): ReactNode[] {
+  if (
+    isValidElement<{ children?: ReactNode; ref?: unknown }>(children) &&
+    children.type === Fragment &&
+    children.key == null &&
+    children.props.ref == null
+  )
+    children = children.props.children;
+  const content =
+    children != null && typeof children === "object" && Symbol.iterator in children
+      ? [...children]
+      : [children];
+  if (paint?.length) content.push(paint);
+  return content;
 }
 
 // Keep the native group for Views with observable identity or styling.
@@ -512,28 +536,24 @@ export const ScrollViewLayer = forwardRef<
     readonly focusScroll?: FocusScrollSource;
   }
 >((props, ref) => {
-  const element = useElement(props, ref),
-    host = useNativeHost();
+  const host = useNativeHost();
+  // Style-only containers share the default semantic values with plain Text.
+  // Inspect the current props every time, so adding a handler or accessibility
+  // attribute immediately takes the full path.
+  const plain =
+    Object.hasOwn(props, "style") &&
+    Object.getOwnPropertyNames(props).length === (Object.hasOwn(props, "children") ? 2 : 1) &&
+    Object.getPrototypeOf(props) === Object.prototype &&
+    hasOnlyBuiltinObjectPrototypeFields();
+  const element = useNativeElement(host, props, ref, props.style, undefined, plain);
   if (typeof __DEV__ !== "undefined" && __DEV__) warnIgnoredProps("View", props, element.style);
   const { input } = host;
   const { nativeTag } = element;
   const observePress = input && nativeTag != null && (props.onPressIn || props.onPressOut);
   const overflow = element.style.overflow;
   const clips = overflow === "hidden" || overflow === "scroll";
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-    layoutOnlyCollectionCell in element.style
-  )
-    return createElement(
-      "group",
-      { fields: element.fields, layout: { ...element.layout, layoutOnlyCell: true } },
-      props.children,
-    );
   let layoutOnlyRoundedClip = false;
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+  if (
     ref == null &&
     props.collapsable !== false &&
     (overflow === "hidden" || typeof element.style.padding === "number") &&
@@ -567,9 +587,7 @@ export const ScrollViewLayer = forwardRef<
       layoutOnlyRoundedClip = width === 0 && !asymmetric;
     }
   }
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+  if (
     !observePress &&
     props.children == null &&
     !props.scrollTranslation &&
@@ -622,9 +640,7 @@ export const ScrollViewLayer = forwardRef<
   };
   const style = element.style;
   let omitTransparentPaint = false;
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
+  if (
     layoutOnlyRoundedClip &&
     style.backgroundColor == null &&
     typeof style.borderRadius === "number" &&
@@ -677,24 +693,16 @@ export const ScrollViewLayer = forwardRef<
       : background(
           backgroundFields ? { ...style, backgroundColor: undefined } : style,
           host.graphics,
+          true,
         );
   const children =
     clips && rounded
       ? createElement(SurfaceClip, { key: "surface-clip", style }, props.children)
       : props.children;
-  // A border can change from four edges to a single bitmap or no paint.
-  // Give all its pieces one position so the content keeps its React identity.
-  const decoration = paint?.length === 1 ? paint[0] : paint;
+  if (!observePress && !paint) return createElement("group", nativeProps, children);
+  const content = contentWithPaint(children, paint);
   if (!observePress)
-    return paint
-      ? createElement("group", nativeProps, decoration, children)
-      : createElement("group", nativeProps, children);
-  // Preserve the existing React child list when the observer mounts or retires.
-  const content = paint
-    ? [decoration, children]
-    : children != null && typeof children === "object" && Symbol.iterator in children
-      ? [...children]
-      : [children];
+    return sceneElementWithChildren("group", { ...nativeProps, children: content });
   return createElement(
     "group",
     {
@@ -739,6 +747,22 @@ function maskPixels(value: unknown): number {
   return 0;
 }
 
+interface ClipDecode {
+  bitmap: ComposedDimensions;
+  size?: { width: number; height: number };
+  revealed: boolean;
+  corners?: Map<number, { width: boolean; height: boolean }>;
+}
+
+const closedMaskGate = Object.freeze({
+  decoration: "background",
+  paintWrapper: true,
+  maskReadiness: false,
+  layoutOnlyMaskGate: true,
+} as const);
+const openMaskGate = Object.freeze({ ...closedMaskGate, maskReadiness: true });
+const lateMaskGate = Object.freeze({ ...openMaskGate, maskOverdue: true as const });
+
 export function SurfaceClip({
   style,
   children,
@@ -747,13 +771,14 @@ export function SurfaceClip({
   readonly children?: ReactNode;
 }) {
   const host = useNativeHost(),
-    [ready, setReady] = useState<number | "unclipped">(0),
-    dimensions = useRef(new Map<number, { width: boolean; height: boolean }>());
+    [ready, setReady] = useState<number | "unclipped">(0);
+  const decodeRef = useRef<ClipDecode | null>(null);
+  const decode: ClipDecode = (decodeRef.current ??= {
+    bitmap: { width: 0, height: 0 },
+    revealed: false,
+  });
   const masks = host.graphics?.cornerMasks;
   const composed = host.graphics?.composedMasks;
-  const composedDimensions = useRef<ComposedDimensions>({ width: 0, height: 0 });
-  const maskSize = useRef<{ width: number; height: number } | undefined>(undefined);
-  const revealed = useRef(false);
   const maskFailed = ready === "unclipped";
   const complete = maskFailed || ready === 15;
   const [attempt, setAttempt] = useState<{ phase: "first" | "clear" | "retry" }>({
@@ -770,33 +795,24 @@ export function SurfaceClip({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let late: LateClips | undefined;
     const revealLate = () => {
-      if (!maskSize.current) setOverdue(true);
+      if (!decode.size) setOverdue(true);
     };
     void host.whenCommitted().then(
       () => {
         if (!active) return;
         if (load === "clear") {
-          dimensions.current.clear();
-          composedDimensions.current = { width: 0, height: 0 };
-          RNR_DIRECT: if (
-            composed &&
-            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__
-          )
-            maskSize.current = undefined;
+          decode.corners?.clear();
+          decode.bitmap = { width: 0, height: 0 };
+          if (composed) decode.size = undefined;
           setReady(0);
           setAttempt({ phase: "retry" });
           return;
         }
-        RNR_DIRECT: if (
-          composed &&
-          typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-          __RNR_EXPERIMENT_DIRECT_COMMIT__
-        ) {
+        if (composed) {
           // Committing the wrapper does not mean the native decoder has a
           // file. The short display deadline starts when the bitmap is issued.
           const expire = () => {
-            const drawn = composedDimensions.current;
+            const drawn = decode.bitmap;
             if (drawn.width > 0 && drawn.height > 0) return;
             if (load === "first") setAttempt({ phase: "clear" });
             else {
@@ -804,16 +820,16 @@ export function SurfaceClip({
               setReady("unclipped");
             }
           };
-          composedDimensions.current.issued = () => {
+          decode.bitmap.issued = () => {
             clearTimeout(timer);
             timer = setTimeout(expire, displayMask ? 1500 : imageProbeTimeoutMs);
           };
-          if (maskSize.current) composedDimensions.current.issued();
+          if (decode.size) decode.bitmap.issued();
           else {
             timer = setTimeout(expire, imageProbeTimeoutMs);
             // The bitmap waits for its turn behind other rasters, which can
             // take many seconds on a busy Roku.
-            if (!revealed.current) {
+            if (!decode.revealed) {
               const now = Date.now();
               late = lateClips;
               if (!late || now < late.since || now - late.since > 50) {
@@ -831,7 +847,7 @@ export function SurfaceClip({
         timer = setTimeout(
           () => {
             // Native acknowledgement can precede the React commit that retires this timer.
-            const drawn = composedDimensions.current;
+            const drawn = decode.bitmap;
             if (composed && drawn.width > 0 && drawn.height > 0) return;
             if (load === "first" && !displayMask) setAttempt({ phase: "clear" });
             else {
@@ -851,71 +867,59 @@ export function SurfaceClip({
         clearTimeout(late.timer);
         if (lateClips === late) lateClips = undefined;
       }
-      RNR_DIRECT: if (
-        composed &&
-        typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-        __RNR_EXPERIMENT_DIRECT_COMMIT__
-      )
-        composedDimensions.current.issued = undefined;
+      if (composed) decode.bitmap.issued = undefined;
     };
   }, [host, composed, masks, complete, attempt, displayMask]);
-  if (composed) {
+  // Dimension replies change only the gate. Preserve the mask subscriptions
+  // and layout across that commit. The authored style remains live for
+  // Direct's detached comparison, including edits made in place.
+  const maskProps = useMemo(() => {
+    if (!composed) return;
     const observe = (axis: "width" | "height", value: unknown) => {
       if (load === "clear" || maskFailed) return;
       // A retired bitmap can finish decoding after its replacement was submitted.
       // MaskGroup reports the decoded bitmap dimensions, before maskSize scaling.
       const decoded = maskPixels(value);
-      if (!decoded || (maskSize.current && decoded !== maskSize.current[axis])) return;
-      composedDimensions.current[axis] = decoded;
-      const dimensions = composedDimensions.current;
+      if (!decoded || (decode.size && decoded !== decode.size[axis])) return;
+      decode.bitmap[axis] = decoded;
+      const dimensions = decode.bitmap;
       if (dimensions.width > 0 && dimensions.height > 0) {
-        revealed.current = true;
+        decode.revealed = true;
         setReady((previous) => (previous === "unclipped" ? previous : 15));
       }
     };
-    const masked = revealed.current || maskFailed || ready === 15;
-    const gateLayout = {
-      decoration: "background" as const,
-      paintWrapper: true,
-      maskReadiness: masked || overdue,
-      ...(overdue && !masked && { maskOverdue: true as const }),
-    };
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__
-    )
-      Object.assign(gateLayout, { layoutOnlyMaskGate: true });
-    return createElement(
-      "maskGroup",
-      {
-        layout: {
-          decoration: "background",
-          paintWrapper: true,
-          radiusStyle: style,
-          composedMask: !maskFailed && load !== "clear",
-          onMaskBitmap: (width, height) => {
-            const previous = maskSize.current;
-            if (previous?.width === width && previous.height === height) return;
-            maskSize.current = { width, height };
-            RNR_DIRECT: composedDimensions.current.issued?.();
-            if (previous) {
-              // Firmware can notify only the axis that changed. A previously
-              // revealed control stays usable while the new bitmap is pending.
-              if (previous.width !== width) composedDimensions.current.width = 0;
-              if (previous.height !== height) composedDimensions.current.height = 0;
-              setReady(0);
-              setAttempt({ phase: "first" });
-            }
-          },
-          onRasterFailure: () => setReady("unclipped"),
+    return {
+      layout: {
+        decoration: "background",
+        paintWrapper: true,
+        radiusStyle: style,
+        composedMask: !maskFailed && load !== "clear",
+        onMaskBitmap: (width, height) => {
+          const previous = decode.size;
+          if (previous?.width === width && previous.height === height) return;
+          decode.size = { width, height };
+          decode.bitmap.issued?.();
+          if (previous) {
+            // Firmware can notify only the axis that changed. A previously
+            // revealed control stays usable while the new bitmap is pending.
+            if (previous.width !== width) decode.bitmap.width = 0;
+            if (previous.height !== height) decode.bitmap.height = 0;
+            setReady(0);
+            setAttempt({ phase: "first" });
+          }
         },
-        events: {
-          maskBitmapWidth: (value) => observe("width", value),
-          maskBitmapHeight: (value) => observe("height", value),
-        },
-      } satisfies SceneElementProps,
-      createElement("group", { layout: gateLayout }, children),
-    );
+        onRasterFailure: () => setReady("unclipped"),
+      },
+      events: {
+        maskBitmapWidth: (value) => observe("width", value),
+        maskBitmapHeight: (value) => observe("height", value),
+      },
+    } satisfies SceneElementProps;
+  }, [composed, decode, style, maskFailed, load]);
+  if (maskProps) {
+    const masked = decode.revealed || maskFailed || ready === 15;
+    const layout = masked ? openMaskGate : overdue ? lateMaskGate : closedMaskGate;
+    return createElement("maskGroup", maskProps, createElement("group", { layout }, children));
   }
   if (!masks) {
     degraded(
@@ -924,82 +928,38 @@ export function SurfaceClip({
     );
     return createElement(Fragment, null, children);
   }
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__
-  ) {
-    return createElement(
-      "maskGroup",
-      {
-        key: "direct-corners",
-        layout: {
-          decoration: "background",
-          paintWrapper: true,
-          radiusStyle: roundedPaintStyle(style),
-          compactPaint: {
-            kind: "corners",
-            corners: masks,
-            ready: complete,
-            enabled: !maskFailed && load !== "clear",
-            observe(corner, axis, value) {
-              if (complete || load === "clear" || !maskPixels(value)) return;
-              const seen = dimensions.current;
-              let entry = seen.get(corner);
-              if (!entry) seen.set(corner, (entry = { width: false, height: false }));
-              entry[axis] = true;
-              if (seen.size < 4) return;
-              for (const item of seen.values()) if (!item.width || !item.height) return;
-              setReady(15);
-            },
-          },
-        },
-      } satisfies SceneElementProps & { key: string },
-      children,
-    );
-  }
-  let content: ReactNode = createElement(
-    "group",
+
+  return createElement(
+    "maskGroup",
     {
+      key: "direct-corners",
       layout: {
         decoration: "background",
         paintWrapper: true,
-        maskReadiness: complete,
+        radiusStyle: roundedPaintStyle(style),
+        compactPaint: {
+          kind: "corners",
+          corners: masks,
+          ready: complete,
+          enabled: !maskFailed && load !== "clear",
+          observe(corner, axis, value) {
+            if (complete || load === "clear" || !maskPixels(value)) return;
+            const seen = (decode.corners ??= new Map<
+              number,
+              { width: boolean; height: boolean }
+            >());
+            let entry = seen.get(corner);
+            if (!entry) seen.set(corner, (entry = { width: false, height: false }));
+            entry[axis] = true;
+            if (seen.size < 4) return;
+            for (const item of seen.values()) if (!item.width || !item.height) return;
+            setReady(15);
+          },
+        },
       },
-    },
+    } satisfies SceneElementProps & { key: string },
     children,
   );
-  for (let corner = 3; corner >= 0; corner--) {
-    const current = corner;
-    const observe = (axis: "width" | "height", value: unknown) => {
-      if (load === "clear" || complete || !maskPixels(value)) return;
-      const entry = dimensions.current.get(current) ?? {
-        width: false,
-        height: false,
-      };
-      entry[axis] = true;
-      dimensions.current.set(current, entry);
-      if (entry.width && entry.height)
-        setReady((previous) => (previous === "unclipped" ? previous : previous | (1 << current)));
-    };
-    content = createElement(
-      "maskGroup",
-      {
-        fields: load === "clear" || maskFailed ? {} : { maskUri: masks[corner] },
-        layout: {
-          decoration: "background",
-          paintWrapper: true,
-          corner,
-          radiusStyle: style,
-        },
-        events: {
-          maskBitmapWidth: (value) => observe("width", value),
-          maskBitmapHeight: (value) => observe("height", value),
-        },
-      } satisfies SceneElementProps,
-      content,
-    );
-  }
-  return content;
 }
 
 export const Text = forwardRef<NativeViewHandle, NativeTextProps>((props, ref) => {
@@ -1780,6 +1740,7 @@ function pressableElement(
       : background(
           backgroundFields ? { ...paint, backgroundColor: undefined } : paint,
           host.graphics,
+          true,
         );
   const content = typeof props.children === "function" ? props.children(state) : props.children;
   const child =
@@ -1797,7 +1758,7 @@ function pressableElement(
     layout,
     events,
     backgroundFields,
-    children: [decorations.length === 1 ? decorations[0] : decorations, child],
+    children: contentWithPaint(child, decorations),
   });
 }
 

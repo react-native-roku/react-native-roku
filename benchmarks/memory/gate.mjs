@@ -22,6 +22,7 @@ const { values } = parseArgs({
   options: {
     hermes: { type: "string", default: process.env.ROKU_HERMES_EXECUTABLE },
     output: { type: "string" },
+    baseline: { type: "string" },
     runtime: { type: "string", default: process.cwd() },
     "tv-input-demo": { type: "string" },
   },
@@ -32,7 +33,9 @@ const runtime = resolve(values.runtime);
 const out = resolve(values.output);
 const cycles = 10;
 const limitBytes = 2 * 1024 * 1024;
-const engines = ["planned", "direct"];
+const engine = "direct";
+const baseline = values.baseline && JSON.parse(readFileSync(resolve(values.baseline), "utf8"));
+if (baseline) assert.equal(baseline.status, "pass", "Use a passing memory report as the baseline");
 
 const git = (...args) => execFileSync("git", ["-C", runtime, ...args], { encoding: "utf8" }).trim();
 assert.equal(git("status", "--porcelain"), "", "The runtime worktree must be clean");
@@ -62,36 +65,35 @@ function run(program, args, log, cwd, env = process.env) {
 
 function buildArchives(project, cli, output) {
   const archives = {};
-  for (const engine of engines) {
-    const env = {
-      ...process.env,
-      RNR_ENGINE: engine,
-      RNR_EXPERIMENTS: engine === "direct" ? "direct-commit" : "", // Support runtimes from before RNR_ENGINE.
-    };
-    for (const key of [
-      "RNR_PERF_TRACE",
-      "RNR_STARTUP_TRACE",
-      "RNR_DISABLE_MASK_REPAINT",
-      "RNR_TEXT_RASTER_CACHE_MIB",
-    ])
-      delete env[key];
-    run(process.execPath, [cli, "build"], join(output, engine + "-build.log"), project, env);
-    const graph = JSON.parse(
-      readFileSync(join(project, ".roku/src/generated/frontend.metafile.json"), "utf8"),
-    );
-    const directFrontend = Object.keys(graph.inputs).some((name) =>
-      /src\/direct\/index\.ts$/.test(name),
-    );
-    assert.equal(directFrontend, engine === "direct", "Packed frontend engine");
-    const zip = join(output, engine + ".zip");
-    cpSync(join(project, "dist/roku-app.zip"), zip);
-    archives[engine] = createHash("sha256").update(readFileSync(zip)).digest("hex");
-    const source = execFileSync("unzip", ["-p", zip, "source/compiled/index.js"], {
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    writeFileSync(join(output, engine + "-sdk-original.js"), source);
-  }
+
+  const env = {
+    ...process.env,
+    RNR_ENGINE: engine,
+    RNR_EXPERIMENTS: "",
+  };
+  for (const key of [
+    "RNR_PERF_TRACE",
+    "RNR_STARTUP_TRACE",
+    "RNR_DISABLE_MASK_REPAINT",
+    "RNR_TEXT_RASTER_CACHE_MIB",
+  ])
+    delete env[key];
+  run(process.execPath, [cli, "build"], join(output, engine + "-build.log"), project, env);
+  const graph = JSON.parse(
+    readFileSync(join(project, ".roku/src/generated/frontend.metafile.json"), "utf8"),
+  );
+  const directFrontend = Object.keys(graph.inputs).some((name) =>
+    /src\/direct\/index\.ts$/.test(name),
+  );
+  assert.equal(directFrontend, true, "Packed frontend engine");
+  const zip = join(output, engine + ".zip");
+  cpSync(join(project, "dist/roku-app.zip"), zip);
+  archives[engine] = createHash("sha256").update(readFileSync(zip)).digest("hex");
+  const source = execFileSync("unzip", ["-p", zip, "source/compiled/index.js"], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  writeFileSync(join(output, engine + "-sdk-original.js"), source);
   return archives;
 }
 
@@ -179,7 +181,7 @@ const dialog = {
   replay: readFileSync(new URL("dialog-replay.js", import.meta.url), "utf8"),
 };
 
-async function measure(workload, engine, height, census = false) {
+async function measure(workload, height, census = false) {
   const directory = join(workload.output, `${engine}${census ? "-census" : ""}-${height}`);
   mkdirSync(directory);
   const log = join(directory, "arm.log");
@@ -235,9 +237,10 @@ async function measure(workload, engine, height, census = false) {
 }
 
 async function compare(workload, height) {
-  const planned = await measure(workload, "planned", height);
-  const direct = await measure(workload, "direct", height);
-  const census = await measure(workload, "direct", height, true);
+  const history =
+    workload === reference ? baseline?.checkpoints : baseline?.tvInputDemo?.checkpoints;
+  const direct = await measure(workload, height);
+  const census = await measure(workload, height, true);
   return census.map((settled, index) => {
     const { registered, liveRetired, liveReattached } = settled.retired;
     assert.ok(
@@ -245,14 +248,20 @@ async function compare(workload, height) {
       "The retirement census must be populated",
     );
     assert.ok(Number.isInteger(liveRetired) && liveRetired >= 0 && liveRetired <= registered);
-    const plannedBytes = planned[index].stats.js_allocatedBytes;
+    const baselineBytes = baseline
+      ? history?.find((point) => point.height === height && point.cycle === settled.cycle)
+          ?.directBytes
+      : direct[0].stats.js_allocatedBytes;
     const directBytes = direct[index].stats.js_allocatedBytes;
-    assert.ok(Number.isFinite(plannedBytes) && Number.isFinite(directBytes));
-    const deltaBytes = directBytes - plannedBytes;
+    assert.ok(
+      Number.isFinite(baselineBytes) && Number.isFinite(directBytes),
+      "Missing matched heap checkpoint",
+    );
+    const deltaBytes = directBytes - baselineBytes;
     return {
       height,
       cycle: settled.cycle,
-      plannedBytes,
+      baselineBytes,
       directBytes,
       deltaBytes,
       registered,
@@ -274,6 +283,7 @@ const passed = [...checkpoints, ...tvInputDemo.checkpoints].every(
 const report = JSON.stringify(
   {
     runtime: revision,
+    baseline: baseline ? baseline.runtime : "first-settled-cycle",
     archives,
     limitBytes,
     status: passed ? "pass" : "fail",

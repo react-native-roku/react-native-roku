@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import {
-  assertRendererProbes,
   createCounters,
   engineTolerances,
   instrumentRenderer,
   journeyTolerances,
-  standaloneTolerances,
 } from "./counters.mjs";
-import { engineSchema, journeySchema, standaloneSchema, verifyReport } from "./report.mjs";
+import { engineSchema, journeySchema, verifyReport } from "./report.mjs";
 import { nativeRasterCosts } from "./native-raster.mjs";
 import { startJsCalls } from "./js-calls.mjs";
 import { createPayloadMeter } from "./payload-bytes.mjs";
@@ -56,70 +54,7 @@ const workloads = {
 const js = (path) => JSON.stringify(path);
 const load = (runtime, file) => import(pathToFileURL(join(runtime, file)).href);
 
-function probe(source, pattern, count, instrument) {
-  const matches = [...source.matchAll(pattern)];
-  assert.equal(matches.length, count, `Host counter probe moved: ${pattern}`);
-  return source.replace(pattern, instrument);
-}
-
-function instrumentPlannedWork(source, file) {
-  const add = (name) => `globalThis.__RNR_HOST_COUNTERS__.add("${name}")`;
-  if (file === "fieldWalk") {
-    source = probe(
-      source,
-      /paintedParent: Affine = parentWorld,\s*\) => \{/g,
-      1,
-      (match) => `${match}\n${add("nodeVisits")};`,
-    );
-    return probe(
-      source,
-      /const relocate = \(entry: SceneTreeElement[^\n]*=> \{/g,
-      1,
-      (match) => `${match}\n${add("nodeVisits")};`,
-    );
-  }
-  source = probe(
-    source,
-    /flexLayoutStatistics\.measures\+\+;/g,
-    1,
-    (match) => `${match}\n${add("textMeasures")};`,
-  );
-  return probe(
-    source,
-    /(?:boundary|this\.root!)\.node(?=\.calculateLayout\()/g,
-    2,
-    (match) => `(${add("yogaCalculations")}, ${match})`,
-  );
-}
-
-function instrumentPreparation(source, file) {
-  const event = (operation) => `globalThis.__RNR_HOST_COUNTERS__.${operation}();`;
-  if (file === "renderer/SceneRoot.ts")
-    return probe(
-      source,
-      /const generation = \+\+state\.generation;/g,
-      1,
-      (match) => match + "\nif (reactCommit) " + event("reactCommit"),
-    );
-  for (const [pattern, operation] of [
-    [/begin\(tree:[^\n]+\{/g, "startPreparation"],
-    [/commit\(tree:[^\n]+\{/g, "applyPreparation"],
-    [/invalidate\(\): void \{/g, "discardPreparation"],
-  ])
-    source = probe(source, pattern, 1, (match) => match + "\n" + event(operation));
-  return source;
-}
-
-async function bundle(
-  runtime,
-  directory,
-  name,
-  workload,
-  engine,
-  extended,
-  journeys,
-  payloadResolution,
-) {
+async function bundle(runtime, directory, name, workload, journeys, payloadResolution) {
   const [{ buildRokuReactModules }, { rokuPlugin }, { rokuBuildProfile }] = await Promise.all(
     ["build/frontend.mjs", "build/esbuild.mjs", "build/environment.mjs"].map((file) =>
       load(runtime, file),
@@ -156,7 +91,7 @@ async function bundle(
     ].join("\n"),
   );
   const installed = new Set();
-  const direct = engine === "direct";
+
   // Use the packaged image loader to measure the pkg:/ URIs sent by the device.
   const images =
     payloadResolution &&
@@ -164,14 +99,7 @@ async function bundle(
       root: join(root, "examples/tv-reference"),
       generatedDirectory: join(directory, name + "-images"),
     });
-  const probes = direct
-    ? { "react-native/root/focusTable.ts": ["focusTableRebuilds"] }
-    : {
-        "react-native/createNativeRoot.ts": extended ? ["commits"] : ["commits", "layoutEntries"],
-        "react-native/root/focusTable.ts": ["focusTableRebuilds"],
-      };
-  const preparationFiles =
-    journeys && !direct ? ["renderer/SceneRoot.ts", "react-native/root/textRasters.ts"] : [];
+  const probes = { "react-native/root/focusTable.ts": ["focusTableRebuilds"] };
   const result = await buildRokuReactModules(
     {
       absWorkingDir: runtime,
@@ -187,8 +115,7 @@ async function bundle(
       define: {
         ...rokuBuildProfile().defines,
         __RNR_STARTUP_TRACE__: "true",
-        __RNR_EXPERIMENT_DIRECT_COMMIT__: String(direct),
-        __RNR_HOST_COMMIT_COUNTERS__: String(extended),
+        __RNR_HOST_COMMIT_COUNTERS__: "true",
       },
       plugins: [
         ...(images ? [images.esbuildPlugin()] : []),
@@ -197,33 +124,13 @@ async function bundle(
           setup(build) {
             build.onLoad(
               {
-                filter:
-                  /(?:createNativeRoot|focusTable|fieldWalk|flexLayout|SceneRoot|textRasters)\.ts$/,
+                filter: /focusTable\.ts$/,
               },
               ({ path }) => {
                 const file = relative(join(runtime, "src"), path).split(sep).join("/");
                 const names = probes[file];
-                const workFile =
-                  !direct &&
-                  extended &&
-                  (file === "react-native/root/fieldWalk.ts" || file === "layout/flexLayout.ts");
-                const preparationFile = preparationFiles.includes(file);
-                if (!names && !workFile && !preparationFile) return;
-                let contents = readFileSync(path, "utf8");
-                if (workFile) {
-                  installed.add(file);
-                  contents = instrumentPlannedWork(contents, basename(file, ".ts"));
-                }
-                if (preparationFile) {
-                  installed.add(file);
-                  contents = instrumentPreparation(contents, file);
-                }
-                if (names) contents = instrumentRenderer(contents, names, installed);
-                if (!direct && extended && names?.includes("commits"))
-                  contents = contents.replace(
-                    'globalThis.__RNR_HOST_COUNTERS__.add("commits");',
-                    "globalThis.__RNR_HOST_COUNTERS__.recordCommit();",
-                  );
+                if (!names) return;
+                const contents = instrumentRenderer(readFileSync(path, "utf8"), names, installed);
                 return { loader: "ts", contents };
               },
             );
@@ -234,18 +141,14 @@ async function bundle(
     },
     { partition: false },
   );
-  if (!extended) assertRendererProbes(installed);
-  else {
-    const expected = [...Object.values(probes).flat(), ...preparationFiles];
-    if (!direct) expected.push("react-native/root/fieldWalk.ts", "layout/flexLayout.ts");
-    else if (
-      !Object.keys(result.metafile.inputs).some((file) =>
-        /src[/\\]react-native[/\\]root[/\\]focusTable\.ts$/.test(file),
-      )
+  const expected = Object.values(probes).flat();
+  if (
+    !Object.keys(result.metafile.inputs).some((file) =>
+      /src[/\\]react-native[/\\]root[/\\]focusTable\.ts$/.test(file),
     )
-      expected.pop();
-    assert.deepEqual([...installed].sort(), expected.sort(), "Missing extended host counter probe");
-  }
+  )
+    expected.pop();
+  assert.deepEqual([...installed], expected, "Missing focus table probe");
   return output;
 }
 
@@ -387,47 +290,18 @@ function host(api, counters, useRouter, nativeCosts, replies, payloadMeter, payl
   };
 }
 
-async function replay(
-  output,
-  name,
-  workload,
-  nativeCosts,
-  engine,
-  extended,
-  journeys,
-  delayMs,
-  payloadResolution,
-) {
+async function replay(output, name, workload, nativeCosts, journeys, delayMs, payloadResolution) {
   const url = pathToFileURL(output).href;
   const jsCalls = await startJsCalls(url);
-  const counters = createCounters(
-    journeys ? journeyTolerances : extended ? engineTolerances : standaloneTolerances,
-  );
+  const counters = createCounters(journeys ? journeyTolerances : engineTolerances);
   const replies = journeys ? createReplyGate(delayMs) : undefined;
   const payloadMeter = payloadResolution && createPayloadMeter();
   if (replies) {
-    let preparing = false;
     const recordCommit = counters.recordCommit;
-    const discardPreparation = () => {
-      if (preparing) counters.add("preparationsDiscarded");
-      preparing = false;
+    counters.recordCommit = (...args) => {
+      recordCommit(...args);
+      replies.commit();
     };
-    Object.assign(counters, {
-      reactCommit: () => replies.commit(),
-      recordCommit(...args) {
-        recordCommit(...args);
-        if (engine === "direct") replies.commit();
-      },
-      startPreparation() {
-        discardPreparation();
-        preparing = true;
-        counters.add("preparationsStarted");
-      },
-      discardPreparation,
-      applyPreparation() {
-        preparing = false;
-      },
-    });
   }
   const step = (label, run) =>
     counters.step(label, async () => {
@@ -461,8 +335,6 @@ async function replay(
       } else await port.settle();
       port.checkFocus(workload.start);
       assert.ok(marks.includes("render-start"), "Missing startup trace phase render-start");
-      if (engine === "planned")
-        assert.ok(marks.includes("commit-layout-solved"), "Missing planned layout marker");
     });
     if (journeys) {
       let expected = workload.start;
@@ -536,13 +408,12 @@ async function replay(
 export async function recordStandalone({
   runtime = root,
   workload: filter,
-  engine = "planned",
-  extended = engine === "direct",
+  engine = "direct",
   journeys = false,
   replyDelayMs,
   payloadResolution,
 } = {}) {
-  extended ||= journeys;
+  assert.equal(engine, "direct", "Only Direct can record renderer counters");
   assert.ok(!payloadResolution || journeys, "Payload measurement requires a reference journey");
   const selected = journeys
     ? referenceJourneys(root, { includeRowCross: !!payloadResolution })
@@ -557,9 +428,7 @@ export async function recordStandalone({
         phaseEndsMs: {},
         workloads: {},
       }
-    : extended
-      ? { schema: engineSchema, engine, workloads: {} }
-      : { schema: standaloneSchema, workloads: {} };
+    : { schema: engineSchema, engine, workloads: {} };
   if (payloadResolution) report.payloadBytes = { uiResolution: payloadResolution, workloads: {} };
   try {
     const nativeCosts = nativeRasterCosts(runtime);
@@ -571,8 +440,6 @@ export async function recordStandalone({
           directory,
           name,
           workload,
-          engine,
-          extended,
           journeys,
           payloadResolution,
         );
@@ -581,8 +448,6 @@ export async function recordStandalone({
           name,
           workload,
           nativeCosts,
-          engine,
-          extended,
           journeys,
           replyDelayMs,
           payloadResolution,

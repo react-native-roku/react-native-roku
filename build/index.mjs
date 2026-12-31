@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
-import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { fileURLToPath } from "node:url";
 
 export const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -36,10 +35,7 @@ export const nativeComponents = Object.freeze(
 /** Copy package-owned native mechanics into the consumer's generated tree. */
 export function prepareNativeComponents(
   generatedDirectory,
-  {
-    bitmapLabels = environmentPerformanceOptions().engine === "direct",
-    testChannelStore = false,
-  } = {},
+  { bitmapLabels = true, testChannelStore = false } = {},
 ) {
   const { TestChannelStore, ...production } = nativeComponents;
   const selected = testChannelStore ? nativeComponents : production;

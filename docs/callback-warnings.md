@@ -51,9 +51,8 @@ codes to `strictFallbackCodes` won't make the reporter throw.
 - `C05_LIST_VIEWABILITY_CALLBACK` covers `onViewableItemsChanged`.
   The [viewability tracker](../src/react-native/flatListViewability.ts)
   has already updated its set of published keys.
-- `C03_LAYOUT_CALLBACK` covers `onLayout` in both the
-  [direct renderer](../src/direct/placements.ts) and the
-  [publication step](../src/react-native/root/publication.ts).
+- `C03_LAYOUT_CALLBACK` covers `onLayout` in the
+  [Direct renderer](../src/direct/placements.ts).
   An unchanged rectangle can be skipped on the next commit.
 - `C03_MEASUREMENT_CALLBACK` covers [ref methods](../src/react-native/nativeViewHandle.ts)
   such as `measure` and `measureInWindow`. For `measureLayout`, check

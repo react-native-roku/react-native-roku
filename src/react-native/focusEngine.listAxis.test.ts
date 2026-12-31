@@ -45,6 +45,7 @@ function screen(tree: ReturnType<typeof h>) {
   return {
     moves,
     pass,
+    physical: () => scene.router.physical?.fields.id,
     render: (next: typeof tree) => root.render(next),
     focused: () => input.focusedID,
     async focus(id: string) {
@@ -211,3 +212,40 @@ it("enters the next row of a list where the guide around that row says", async (
     page.close();
   }
 });
+
+it.each([
+  [0, "up", 1, 0],
+  [0, "down", 0, 1],
+  [500, "up", 1, 0],
+  [500, "down", 0, 1],
+] as const)(
+  "after %i ms turns %s from the painted card after a planned scroll",
+  async (gap, direction, from, to) => {
+    const row = (line: number) =>
+      h(FlatList<number>, {
+        key: line,
+        horizontal: true,
+        style: { width: 300, height: 100, flexGrow: 0 },
+        tvFocusScrollPlan: ({ start }) => start,
+        data: [0, 1, 2, 3, 4, 5, 6, 7],
+        keyExtractor: String,
+        getItemLayout: (_data, index) => ({ length: 100, offset: 100 * index, index }),
+        renderItem: ({ item }) => button(line + "-" + item, 100, 90),
+      });
+    const view = screen(h(View, { style: { width: 300, height: 200 } }, row(0), row(1)));
+    try {
+      await view.pass(1000);
+      await view.focus(from + "-0");
+      expect(view.physical()).toBe(from + "-0");
+      view.moves.length = 0;
+      await view.press("right", gap);
+      await view.press(direction, 0);
+      expect(view.physical()).toBe(to + "-0");
+      await view.pass(500);
+      expect(view.moves).toEqual([`${from}-0 > ${from}-1`, `${from}-1 > ${to}-0`]);
+      expect(view.focused()).toBe(to + "-0");
+    } finally {
+      view.close();
+    }
+  },
+);

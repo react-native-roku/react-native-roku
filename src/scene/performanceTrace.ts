@@ -21,7 +21,7 @@ export function startupMark(phase: string): void {
 
 type SlotState = "visible" | "covered" | undefined;
 
-// Compiled out of ordinary builds. Both engines share the clock and wire format.
+// Compiled out of ordinary builds.
 let traces: WeakMap<SceneGraphPort, ReturnType<typeof createTrace>> | undefined;
 let rasterOwners: WeakMap<object, string> | undefined;
 
@@ -62,11 +62,10 @@ export function rasterRequestOwner(request: object) {
 
 function createTrace() {
   const slots = new Map<object, () => SlotState>();
-  let preparing = false;
   let previousPending = 0;
 
-  const checkpoint = (source: "plan-start" | "plan" | "commit" | "slot" | "key") => {
-    let pending = Number(preparing);
+  const checkpoint = (source: "commit" | "slot" | "key") => {
+    let pending = 0;
     for (const [slot, state] of slots) {
       const status = state();
       if (!status) slots.delete(slot);
@@ -85,14 +84,6 @@ function createTrace() {
     complete(slot: object) {
       slots.delete(slot);
       checkpoint("slot");
-    },
-    planStarted() {
-      preparing = true;
-      checkpoint("plan-start");
-    },
-    planApplied() {
-      preparing = false;
-      checkpoint("plan");
     },
   };
 }

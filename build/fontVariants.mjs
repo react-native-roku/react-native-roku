@@ -1,6 +1,5 @@
 import { readFontTables, characterMap } from "./openType.mjs";
 import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
-import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -478,7 +477,7 @@ export function prepareRokuFontAssets({
   outputDirectory,
   filePrefix = "font",
   lightbulbFaces = [],
-  emitMetrics = environmentPerformanceOptions().engine === "direct",
+  emitMetrics = true,
 }) {
   variants ??= [];
   requireValue(

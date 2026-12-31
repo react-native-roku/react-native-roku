@@ -85,6 +85,25 @@ describe("bounded search", () => {
     expect(largestFitting(0, 5, () => true)).toBe(0);
   });
 
+  it.each([" ", "\u3000"])(
+    "includes breaks with spaces hanging across the search window (%j)",
+    (space) => {
+      const text = "a".repeat(31) + space.repeat(9) + "b".repeat(40);
+      const measure = (start: number, end: number) => end - start;
+      expect(breakParagraph(text, measure, (width) => width <= 31, { maxLines: 2 })).toEqual({
+        lines: [
+          { start: 0, end: 31 },
+          { start: 40, end: 71 },
+        ],
+        more: true,
+      });
+      expect(breakParagraph(text, measure, (width) => width <= 80)).toEqual({
+        lines: [{ start: 0, end: 80 }],
+        more: false,
+      });
+    },
+  );
+
   it("breaks a paragraph into visible ranges and reports remaining text", () => {
     const text = "one two three four";
     const measure = (start: number, end: number) => end - start;
