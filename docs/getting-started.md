@@ -1,4 +1,6 @@
-# Build an independent Roku app
+# Build a Roku app with React Native
+
+[Quickstart with a browser preview](https://react-native-roku.dev/docs/getting-started/) · [Check an existing app](https://react-native-roku.dev/docs/compatibility/) · [See the catalog on a Streaming Stick](https://react-native-roku.dev/examples/roku-tv-app/)
 
 Use Node 24.18.1 and pnpm 11.23.0 (a newer Node runs with a warning; npm, Yarn
 and Bun projects work too). The 0.88 cohort uses React 19.3.0,
