@@ -534,7 +534,7 @@
     "type": "git",
     "url": "https://github.com/react-native-roku/react-native-roku.git"
   },
-  "homepage": "https://github.com/react-native-roku/react-native-roku#readme",
+  "homepage": "https://react-native-roku.dev/",
   "bugs": {
     "url": "https://github.com/react-native-roku/react-native-roku/issues"
   },

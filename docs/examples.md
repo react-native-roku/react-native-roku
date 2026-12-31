@@ -1,4 +1,6 @@
-# Build a TV screen
+# React Native examples for Roku TV apps
+
+[Walk through the catalog](https://react-native-roku.dev/examples/roku-tv-app/) · [Handle D-pad navigation](https://react-native-roku.dev/docs/navigation/) · [Test video playback](https://react-native-roku.dev/docs/video/)
 
 The published 0.88.1 and 0.88.2-rc.2 packages include the catalog and counter.
 [Create the app](getting-started.md#create-and-run), set `entry` in

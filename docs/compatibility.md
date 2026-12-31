@@ -1,4 +1,6 @@
-# Compatibility contract
+# React Native compatibility on Roku
+
+[Find an API or library](https://react-native-roku.dev/docs/compatibility/) · [Read the full matrix](compatibility-matrix.md) · [Port an existing TV app](https://react-native-roku.dev/docs/react-native-tvos/)
 
 This package implements a documented subset of React Native for Roku. It is not
 a general claim of React Native or third-party library compatibility, and what

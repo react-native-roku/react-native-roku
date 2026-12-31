@@ -2,8 +2,11 @@
 
 Independent SceneGraph renderer for React Native on Roku. This project has no affiliation with Roku, Inc., Meta Platforms, Inc., or the React Foundation.
 
-Build a TV app in React and TypeScript. Render React Native components as Roku
-SceneGraph nodes, try a screen in the browser, then sideload a ZIP on your TV.
+[Build a Roku app with React Native](https://react-native-roku.dev/) · [Quickstart](https://react-native-roku.dev/docs/getting-started/) · [Check an existing app](https://react-native-roku.dev/docs/compatibility/) · [Device walkthrough](https://react-native-roku.dev/examples/roku-tv-app/)
+
+Write your TV screen in TypeScript. The renderer turns supported React Native
+components into Roku SceneGraph nodes. Preview the screen in your browser,
+then sideload a ZIP to run the app on your TV.
 
 **Experimental · Roku OS 16+** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
 allows development and sideloading. Streaming Store submission is unavailable during the beta.
@@ -21,7 +24,7 @@ pnpm typecheck
 pnpm dev
 ```
 
-Open the URL printed by the terminal. The 0.88.2 starter opens the catalog.
+Open the URL printed by the terminal. The starter opens the catalog.
 If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
 from `src/App.tsx` to `src/Catalog.tsx` and save.
 Use the arrow keys to move through the grid. Press Enter to open a route.
@@ -87,6 +90,17 @@ Roku firmware fetch may follow redirects without reporting them. In that case
 firmware transport, `redirect: "error"` rejects before sending the request.
 
 ## Add Roku to your React Native app
+
+Start with [the Expo guide](https://react-native-roku.dev/docs/expo/) or
+[the react-native-tvos guide](https://react-native-roku.dev/docs/react-native-tvos/).
+For a React Native 0.88 project, check your imports before making changes.
+
+```sh
+npx --yes react-native-roku@rn-0.88 audit
+```
+
+The audit reads your source. Check the [API and library matrix](https://react-native-roku.dev/docs/compatibility/)
+for limitations, then test the screens you depend on with a remote.
 
 Match your app’s React Native version. Use `react-native-roku@rn-0.88` for
 React Native 0.88 and React 19.3. Use `react-native-roku@rn-0.86` for React
