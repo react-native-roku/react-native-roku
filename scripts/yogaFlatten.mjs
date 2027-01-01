@@ -718,12 +718,11 @@ return $rnrLib}
   });
   program.scope.crawl();
 
-  // Short names keep the repeated scratch and edge table reads compact.
+  // The float-bit scratch views are named in about 150 places.
   for (const [from, to] of [
     ["$rnrI32", "$I"],
     ["$rnrF32", "$F"],
     ["$rnrF64", "$D"],
-    ["$rnrDefaultEdges", "$E"],
   ])
     if (program.scope.getBinding(from) && !program.scope.hasBinding(to))
       program.scope.rename(from, to);

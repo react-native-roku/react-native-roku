@@ -119,19 +119,6 @@ function skipDefaultEdges(source) {
   return source;
 }
 
-// An undefined maximum cannot change either the proposed size or the measure mode.
-// The two margin readers use fc to unpack a value and unit. When the compact
-// margin is the canonical undefined word the result is the same NaN and unit 0.
-function skipUnsetLengths(source) {
-  const maximum = "h=N[g+216>>2];a:{b:{g=J[g+216>>2];";
-  const margin = "fc(a,d);}";
-  if (source.split(maximum).length !== 2 || source.split(margin).length !== 3)
-    throw Error("The Yoga length readers changed shape");
-  return source
-    .replace(maximum, "if(J[g+216>>2]===0x7fc00000)return;" + maximum)
-    .replaceAll(margin, "if(d===0x7fc00000){J[a>>2]=d;J[a+4>>2]=0;}else fc(a,d);}");
-}
-
 export function deriveYoga(source) {
   const stats = { nanTests: 0, helpers: 0, constants: 0 };
   for (const name of Object.values(views))
@@ -282,7 +269,7 @@ export function deriveYoga(source) {
 // yogaAssemblyInlined.test.ts checks that it lays out trees exactly as the
 // vendored file does.
 `;
-  return { code: header + flattenYoga(skipUnsetLengths(result.code), source) + "\n", stats };
+  return { code: header + flattenYoga(result.code, source) + "\n", stats };
 }
 
 if (import.meta.main) {
