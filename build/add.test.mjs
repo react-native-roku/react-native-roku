@@ -268,12 +268,27 @@ test("add scopes SDK fixes and leaves existing dependency policies alone", (t) =
   const npm = create({});
   addRokuToProject(npm);
   const manifest = (root) => JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  assert.equal(manifest(npm).overrides["@roku-sdk/dev-tools"].parse5, "8.1.1");
+  const fixes = manifest(npm).overrides;
+  assert.equal(fixes["@roku-sdk/dev-tools"].parse5, "8.1.1");
+  assert.equal(fixes["@roku-sdk/dev-tools"].glob, "15.0.14");
+  assert.equal(fixes["@roku-sdk/dev-tools"].minimatch, "11.0.26");
+  assert.equal(fixes["@roku-sdk/tooling"].ws, "8.23.4");
+  assert.equal(fixes["@roku-sdk/tooling"]["chrome-remote-interface"].ws, "7.5.16");
   const pnpm = create({ "package.json": { name: "test", packageManager: "pnpm@11.23.0" } });
   addRokuToProject(pnpm);
   const yaml = readFileSync(join(pnpm, "pnpm-workspace.yaml"), "utf8");
   assert.match(yaml, /babel-plugin-jsx-dom-expressions>parse5": 8\.1\.1/);
   assert.match(yaml, /nodeLinker: hoisted/);
+  for (const [selector, version] of Object.entries({
+    "test-exclude>glob": "15.0.14",
+    "test-exclude>minimatch": "11.0.26",
+    "@roku-sdk/tooling>ws": "8.23.4",
+    "chrome-remote-interface>ws": "7.5.16",
+    "@istanbuljs/load-nyc-config>js-yaml": "3.15.3",
+    "@eslint/eslintrc>js-yaml": "4.3.3",
+  })) {
+    assert.ok(yaml.includes(`"${selector}": ${version}\n`), selector);
+  }
   const overrides = { something: "1.0.0" };
   const custom = create({ "package.json": { name: "test", overrides } });
   assert.match(addRokuToProject(custom).notes.join(" "), /audit the installed lockfile/);

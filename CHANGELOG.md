@@ -9,6 +9,8 @@ Upgrading from 0.88.3? This preview removes bundled adapters. Check
 and save your lockfile before trying the [migration](docs/upgrading.md#migrating-to-the-platform-only-candidate).
 Keep 0.88.3 if your app depends on a missing adapter.
 
+- Update the build tool overrides for glob, minimatch, ws and js-yaml in new apps. Existing
+  apps can use the [workspace settings](docs/upgrading.md) to refresh their lockfile.
 - Removed the deprecated Planned renderer. Direct handles source imports, previews,
   packaged channels and tests. Remove any `planned` setting from `RNR_ENGINE`
   and `roku.config.json` before rebuilding. The native focus router remains optional.

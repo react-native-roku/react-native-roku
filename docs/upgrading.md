@@ -123,8 +123,8 @@ modules and unsupported operations now fail explicitly.
 
 ## Existing app dependency checks
 
-The SDK's build tools can install affected versions of parse5, uuid, glob and
-minimatch. Run the package manager's audit after installation. For a standalone
+The SDK's build tools can install affected versions of parse5, uuid, glob,
+minimatch, ws and js-yaml. Run the package manager's audit after installation. For a standalone
 npm or pnpm app without an existing policy, `add` supplies scoped overrides.
 For an existing policy or monorepo, review and merge the relevant entries at
 the workspace root. Rebuild and test other tools using the same dependencies.
@@ -138,8 +138,20 @@ For npm, merge into package.json.
     "@roku-sdk/dev-tools": {
       "parse5": "8.1.1",
       "uuid": "11.1.1",
-      "glob": "14.0.6",
-      "minimatch": "11.0.10"
+      "glob": "15.0.14",
+      "minimatch": "11.0.26",
+      "@istanbuljs/load-nyc-config": {
+        "js-yaml": "3.15.3"
+      },
+      "@eslint/eslintrc": {
+        "js-yaml": "4.3.3"
+      }
+    },
+    "@roku-sdk/tooling": {
+      "ws": "8.23.4",
+      "chrome-remote-interface": {
+        "ws": "7.5.16"
+      }
     }
   }
 }
@@ -151,12 +163,16 @@ For pnpm, merge into pnpm-workspace.yaml.
 overrides:
   "babel-plugin-jsx-dom-expressions>parse5": 8.1.1
   "jest-junit>uuid": 11.1.1
-  "test-exclude>glob": 14.0.6
-  "jest-runtime>glob": 14.0.6
-  "jest-config>glob": 14.0.6
-  "@jest/reporters>glob": 14.0.6
-  "test-exclude>minimatch": 11.0.10
-  "glob@14.0.6>minimatch": 11.0.10
+  "test-exclude>glob": 15.0.14
+  "jest-runtime>glob": 15.0.14
+  "jest-config>glob": 15.0.14
+  "@jest/reporters>glob": 15.0.14
+  "test-exclude>minimatch": 11.0.26
+  "glob@15.0.14>minimatch": 11.0.26
+  "@roku-sdk/tooling>ws": 8.23.4
+  "chrome-remote-interface>ws": 7.5.16
+  "@istanbuljs/load-nyc-config>js-yaml": 3.15.3
+  "@eslint/eslintrc>js-yaml": 4.3.3
 ```
 
 ## React Native 0.88

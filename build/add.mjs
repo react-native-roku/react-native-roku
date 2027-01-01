@@ -300,10 +300,39 @@ function enclosingWorkspace(root) {
 // Only standalone apps without a dependency policy get automatic fixes.
 // Keep the selectors below limited to the SDK and the affected tool packages.
 const npmFixes = {
-  "@roku-sdk/dev-tools": { parse5: "8.1.1", uuid: "11.1.1", glob: "14.0.6", minimatch: "11.0.10" },
+  "@roku-sdk/dev-tools": {
+    parse5: "8.1.1",
+    uuid: "11.1.1",
+    glob: "15.0.14",
+    minimatch: "11.0.26",
+    "@istanbuljs/load-nyc-config": {
+      "js-yaml": "3.15.3",
+    },
+    "@eslint/eslintrc": {
+      "js-yaml": "4.3.3",
+    },
+  },
+  "@roku-sdk/tooling": {
+    ws: "8.23.4",
+    "chrome-remote-interface": {
+      ws: "7.5.16",
+    },
+  },
 };
-const pnpmFixes =
-  'overrides:\n  "babel-plugin-jsx-dom-expressions>parse5": 8.1.1\n  "jest-junit>uuid": 11.1.1\n  "test-exclude>glob": 14.0.6\n  "jest-runtime>glob": 14.0.6\n  "jest-config>glob": 14.0.6\n  "@jest/reporters>glob": 14.0.6\n  "test-exclude>minimatch": 11.0.10\n  "glob@14.0.6>minimatch": 11.0.10\n';
+const pnpmFixes = `overrides:
+  "babel-plugin-jsx-dom-expressions>parse5": 8.1.1
+  "jest-junit>uuid": 11.1.1
+  "test-exclude>glob": 15.0.14
+  "jest-runtime>glob": 15.0.14
+  "jest-config>glob": 15.0.14
+  "@jest/reporters>glob": 15.0.14
+  "test-exclude>minimatch": 11.0.26
+  "glob@15.0.14>minimatch": 11.0.26
+  "@roku-sdk/tooling>ws": 8.23.4
+  "chrome-remote-interface>ws": 7.5.16
+  "@istanbuljs/load-nyc-config>js-yaml": 3.15.3
+  "@eslint/eslintrc>js-yaml": 4.3.3
+`;
 
 function applyToolFixes(root, manifest, plan) {
   const { manager, notes } = plan;
