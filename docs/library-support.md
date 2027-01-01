@@ -222,7 +222,7 @@ The [binding API report](../build/bindingAPI.json) lists names, type signatures
 and the first renderer release providing each name. The version of the API
 report is independent of the manifest's binding level. `pnpm bindings:check`
 checks the generated declarations against the report and
-[release notes](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/binding-releases.json)
+[release notes](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/compatibility/binding-releases.json)
 in the same checkout. Match the report’s `version` to the corresponding
 entry in the notes. For example, API 1.6.0 lists renderer 0.88.4-rc.2,
 while 1.7.0 and 1.8.0 list 0.88.4-rc.3. When targeting a published
@@ -250,7 +250,7 @@ helpers. A computed import can evade this check.
 - `react-native-roku/native` for platform types and native registration
 - `react-native-roku/react-native` for React Native types and components
 - `react-native-roku/primitives` for host hooks, device operations and views
-- `react-native-roku/drawing` for [dynamic shapes and bitmap limits](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/DynamicSvg.md)
+- `react-native-roku/drawing` for [dynamic shapes and bitmap limits](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/DynamicSvg.md)
 - `react-native-roku/image` for images
 - `react-native-roku/motion` for animation
 - `react-native-roku/scene` for scene types and host errors

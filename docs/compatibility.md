@@ -15,7 +15,7 @@ See [library registration](#library-registration) before porting an app.
 before using an example from an older release. The preview pair failed
 to load five of those libraries on the recording host. The other eight
 still need a run. For controls that ship with the renderer, see the
-[component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md).
+[component reference](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/README.md).
 
 The implemented surface includes View/Text/Pressable, the Touchable
 components, images and gradients,
@@ -267,7 +267,7 @@ check how the group handles interruption.
 The renderer exposes `Animated.Color`, `modulo`, `diffClamp`, `forkEvent`,
 `useAnimatedValueXY` and `useAnimatedColor`. Use `Animated.event` with
 `onScroll` for numeric mappings. `attachNativeEvent` does nothing.
-See the [animated components](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#animated-components)
+See the [animated components](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/README.md#animated-components)
 for examples. Device frame timing needs a separate measurement.
 
 The previous Reanimated adapter used the same runner. `withTiming`, `withSpring`,
@@ -458,7 +458,7 @@ true synchronously from an observer marks the key handled. This can
 prevent JavaScript directional navigation and the default Back action.
 It does not stop other observers or suppress a focused control’s Select
 sequence. A focus request, text entry or lost foreground can send
-`cancel`. See [remote and dialog examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#remote-and-dialog-apis).
+`cancel`. See [remote and dialog examples](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/README.md#remote-and-dialog-apis).
 
 Focusable host views report Select down and release through `onPressIn` and
 `onPressOut`. Each callback receives the native numeric `target`.
@@ -489,7 +489,7 @@ These small `react-native` APIs exist so ordinary app code runs unmodified. They
 are host contracts for the JavaScript surface, not claims about a phone or Apple
 TV behavior that Roku does not have.
 
-- [StyleSheet](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/StyleSheet.md)
+- [StyleSheet](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/StyleSheet.md)
   merges style arrays from left to right. A nonzero numeric style ID
   throws `C05_STYLE`. A custom preprocessor uses the same code for a
   development warning and leaves the built-in converters in place by default.
@@ -506,11 +506,11 @@ TV behavior that Roku does not have.
   `allowRTL`, `forceRTL` and `swapLeftAndRightInRTL` do nothing.
   Both layout engines pass left-to-right direction to Yoga. Test translated
   labels, truncation and the path through remote controls separately.
-- `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md).
+- `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Appearance.md).
   An app override takes priority over the host scheme. With neither,
   the hook returns the configured `colorDefaults` value or `null`.
   `Appearance.setColorScheme("auto")` clears the override.
-- [Platform](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Platform.md)
+- [Platform](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Platform.md)
   adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
@@ -568,7 +568,7 @@ on a Roku. Three kinds:
   It has run in host
   tests only.
 - **Accepted and ignored (`no-op`).**
-  [LayoutAnimation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/LayoutAnimation.md)
+  [LayoutAnimation](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/LayoutAnimation.md)
   applies the next layout on commit. The end callback runs asynchronously
   without waiting for the requested duration. `RefreshControl` draws
   nothing and never refreshes, and the `refreshControl`, `refreshing` and `onRefresh`
@@ -620,7 +620,7 @@ in `onVideoError` when it cannot resolve a format for a nonempty URI.
 For an HLS URL without a file extension, set `source.type` to `"m3u8"`.
 An explicit type other than `"auto"` takes precedence over the extension,
 so also check for a stale type after changing the URL. The renderer’s
-[SceneGraphVideo](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphVideo.md)
+[SceneGraphVideo](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/SceneGraphVideo.md)
 takes a source with a `format` field instead.
 
 The following table records the historical v6 adapter behavior.
@@ -764,7 +764,7 @@ adapter tour's `Asset.loadAsync` of a packaged image passed (unreleased branch).
 
 The preview failed the new architecture check on the host. See the
 [tested version](library-support.md#does-not-load-yet) and the
-[FlatList grid example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md).
+[FlatList grid example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/FlatList.md).
 
 The [0.88.3 FlashList adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/shopifyFlashList.ts)
 issued `C03_FLASH_LIST` for masonry. Neither the preview renderer nor
@@ -1716,7 +1716,7 @@ anchor a row below the viewport or below that minimum index.
 `numColumns` groups equal-height items into vertical rows, with
 `columnWrapperStyle` composed after the default row direction. Incomplete final
 rows retain only their actual items. The
-[FlatList guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md)
+[FlatList guide](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/FlatList.md)
 walks through a four-column restore. `renderItem` and `keyExtractor`
 receive original item indices, while `getItemLayout` receives the original data
 and a **row index**. `initialScrollIndex`, `scrollToIndex`, failed-index reports,
@@ -2006,7 +2006,7 @@ cannot manufacture this event. New editors and retired roots fence old callbacks
 provides a close promise. A show can occur without a matching hide.
 `Keyboard.isVisible()` can become false when the field releases a session,
 before the host confirms closure. See the
-[search example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Keyboard.md)
+[search example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Keyboard.md)
 for a way to check the two paths separately.
 The Will and frame events are accepted and never fire. Events carry a
 zero-size `endCoordinates` because the dialog covers the app. `Keyboard.metrics()`
@@ -2238,7 +2238,7 @@ and check the [installed bindings](library-support.md#what-changed-in-0884-rc2).
 The preview companion supplies `RNSScreenStack` for `react-native-screens`.
 The `C09_SCREENS_SEARCH_BAR` warning below belonged to the
 [0.88.3 SearchBar adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/screens.ts).
-For a search field, see [TextInput](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TextInput.md).
+For a search field, see [TextInput](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/TextInput.md).
 The versions, host runs and device results below describe the earlier
 bundled adapters.
 
@@ -2364,7 +2364,7 @@ keyboard dialog while the app re-rendered behind it kept the dialog focused.
 
 ## System state
 
-Use [AppState](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AppState.md)
+Use [AppState](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/AppState.md)
 to respond to channel lifecycle changes and memory warnings. A `change`
 event alone does not imply a `focus` or `blur` event. Those depend on
 `appFocused` observations. To track a card in a row, use `onFocus` and
@@ -2470,8 +2470,8 @@ with the same authored ID, including through a delayed font/native commit.
 Only the `focus` accessibility event is implemented. By default,
 `AccessibilityInfo.sendAccessibilityEvent` ignores other event types
 and warns in development (`C25_ACCESSIBILITY_EVENT`). See the
-[focus shortcut](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/findNodeHandle.md)
-and [motion preference example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AccessibilityInfo.md).
+[focus shortcut](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/findNodeHandle.md)
+and [motion preference example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/AccessibilityInfo.md).
 Committed accessibility hiding and ordinary native focus admission
 still apply. A TextInput ref resolves its current backing host for tag lookup
 and accessibility requests, without invoking editing `focus()` or opening its
@@ -2634,7 +2634,7 @@ down calls `onPressIn`. A tap on the same eligible target calls `onPressOut`
 then `onPress`. A recognized hold calls `onLongPress` once and suppresses
 `onPress`. The default `delayLongPress` is 500 ms. The global `longSelect`
 event follows key repeats on a separate path. See the
-[tap and hold example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Pressable.md#distinguish-a-tap-from-a-hold).
+[tap and hold example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Pressable.md#distinguish-a-tap-from-a-hold).
 
 Style and children functions receive
 `{ pressed, focused, hovered }`; `hovered` is always false because there is no
@@ -2669,7 +2669,7 @@ see the selected control before pressing Select.
 - `TouchableOpacity` sets its opacity to `activeOpacity` (default 0.2) while
   focused and enabled, and restores the style's opacity on blur. The change is
   immediate.
-- [`TouchableNativeFeedback`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TouchableNativeFeedback.md)
+- [`TouchableNativeFeedback`](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/TouchableNativeFeedback.md)
   renders a `TouchableOpacity` and warns in development. It drops
   `background` and `useForeground`. The Android ripple helpers return
   descriptors, but no ripple is drawn.
@@ -2737,7 +2737,7 @@ at the end, the last row of the list. A list with no rows throws `C05_LIST_INDEX
 `initialScrollIndex` addresses the flattened rows. A nonzero starting row
 needs `getItemLayout(sections, index)`, whose index counts a header and
 a footer slot for every section, even when you omit the renderers.
-See [the two-day schedule](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SectionList.md)
+See [the two-day schedule](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/SectionList.md)
 for an example where the row and slot differ.
 
 `stickySectionHeadersEnabled` is accepted but headers do not stick. `inverted: true`

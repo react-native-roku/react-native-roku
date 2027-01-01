@@ -243,7 +243,7 @@ the native host. React code can extend `react-native-roku/tsconfig`. See
 
 ## Fast focus moves
 
-See the [component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+See the [component reference](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/README.md)
 for remote examples, Roku limits and troubleshooting.
 
 A card's highlight reaches the screen in the first update after a remote key
@@ -270,7 +270,7 @@ and the measurements](docs/tv-focus-performance.md).
 ## Develop the package itself
 
 Follow a screen from import to SceneGraph in the
-[architecture guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/architecture.md).
+[architecture guide](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/architecture.md).
 
 This section is for contributors working in the
 [package repository](https://github.com/react-native-roku/react-native-roku). The
@@ -336,5 +336,5 @@ Third-party libraries document support in their own packages.
 | --------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `react-native` (core) | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx --yes react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->

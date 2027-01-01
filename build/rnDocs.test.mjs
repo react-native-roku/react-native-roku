@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   applyReadme,
+  loadDocsData,
   overallStatus,
   renderMatrix,
   renderReadmeBlock,
@@ -10,6 +11,11 @@ import {
   replaceBetween,
 } from "../scripts/rnDocs.mjs";
 import { packageRoot } from "./index.mjs";
+
+test("the generated audit command stays on the stable React Native line during previews", () => {
+  const current = loadDocsData(packageRoot);
+  assert.equal(current.packageSpec, `react-native-roku@rn-${current.minor}`);
+});
 
 const ledger = {
   header: { reactNative: "0.99.1", reactNativeTvos: "0.99.1-0" },

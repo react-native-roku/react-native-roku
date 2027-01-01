@@ -3,12 +3,12 @@
 The project uses the [MIT License](LICENSE). See [maintenance](docs/maintenance.md)
 for release qualification and the owner approval step.
 
-Follow the [code of conduct](https://github.com/react-native-roku/react-native-roku/blob/HEAD/CODE_OF_CONDUCT.md).
+Follow the [code of conduct](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/CODE_OF_CONDUCT.md).
 Use the [issue forms](https://github.com/react-native-roku/react-native-roku/issues/new/choose)
 for bugs and compatibility requests. Include a [small reproduction](docs/getting-started.md#report-an-issue)
 with public sample data. Report [security issues privately](https://github.com/react-native-roku/react-native-roku/blob/HEAD/SECURITY.md).
 
-Use the [architecture guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/architecture.md)
+Use the [architecture guide](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/architecture.md)
 to find the code that handles an import, a render or a remote key.
 Use macOS or Linux. Windows fails the host OS check in `doctor`.
 Use the pinned Node/pnpm versions and run `pnpm check`. That command validates

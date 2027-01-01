@@ -34,7 +34,7 @@ const WIDTH = 20;
 /** Everything the documents are built from, read from `root`. */
 export function loadDocsData(root, { minor } = {}) {
   const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
-  const { name, publishConfig } = read("package.json");
+  const { name } = read("package.json");
   const registry = read("compatibility/registry.json");
   const core = registry.modules["react-native"];
   const version = core.reactNativeVersion ?? core.version;
@@ -56,7 +56,7 @@ export function loadDocsData(root, { minor } = {}) {
     records,
     apps: APPS,
     minor: line,
-    packageSpec: publishConfig.tag === "latest" ? name : `${name}@${publishConfig.tag}`,
+    packageSpec: `${name}@rn-${line}`,
   };
 }
 

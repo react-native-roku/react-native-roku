@@ -144,7 +144,7 @@ Explicit text and background colors take precedence.
 When the device has no appearance setting, `Appearance.getColorScheme()` and
 `useColorScheme()` use the configured value. If you omit `colorDefaults`, they
 return `null` until the app or device supplies an appearance. The
-[reading mode example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md)
+[reading mode example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Appearance.md)
 shows how to set a temporary override and clear it again.
 
 The default font is Inter from the template's pinned `@expo-google-fonts/inter`
@@ -173,7 +173,7 @@ that layout size, and `PixelRatio.get()` reports the UI's pixels per point
 (2/3 on a 1280 × 720 UI, 1 on a 1920 × 1080 UI). Roku can render 4K video
 with a separate FHD application UI. Set `"nativeUiResolution": false` in
 `roku.config.json` to use the FHD-only manifest and legacy paint path.
-See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Dimensions.md)
+See [Dimensions](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Dimensions.md)
 for a four-card layout and its HD and FHD measurements.
 
 The starter configures `fonts.variants: ["tabular-nums"]`. Open the
@@ -182,7 +182,7 @@ face for **each** asset. If adding one custom font causes
 `C04_FONT_VARIANT_BUILD`, check that file for the supported static
 single-glyph `tnum` feature. If the app has no need for tabular digits,
 remove the `variants` setting and the corresponding `fontVariant` styles.
-See [Text](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Text.md)
+See [Text](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Text.md)
 for runtime fallbacks.
 
 Custom pipelines can call `prepareRokuFontAssets` from the public
@@ -370,7 +370,7 @@ Press Back again on a device to check the channel exit.
 - Register the handler only while the screen that owns it is mounted, as
   `Detail` does. If the screen stays mounted underneath a modal, suspend
   its listener while the dialog is open, as `Catalog.tsx` does. Change
-  `visible` in the [modal’s](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Modal.md)
+  `visible` in the [modal’s](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Modal.md)
   `onRequestClose` callback.
 - Give the first control of each screen `hasTVPreferredFocus`. To return focus
   to the item the user opened, remember it (`lastOpened`) and set
@@ -483,7 +483,7 @@ with a component file instead leaves no matching entry provider.
 #### Check incoming links
 
 The host passes a URL-shaped `url` or `contentId` to React Native
-[Linking](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Linking.md).
+[Linking](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Linking.md).
 Try `contentId=shelf://detail/42` and check whether your installed router
 maps it to `/detail/42`. The host also accepts an absolute path such as
 `/detail/42` and passes web URLs through unchanged. Your router decides
@@ -559,7 +559,7 @@ export default function App() {
   for a parameterized item route. To make Back work when the first
   screen is an item link, the example sets `initialRouteName: "Shelf"`
   in the **linking config**. Test [a cold launch, a running channel and
-  a push](https://github.com/react-native-roku/react-native-roku/blob/HEAD/examples/native-stack/README.md)
+  a push](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/examples/native-stack/README.md)
   separately.
 
 The [earlier navigation results](compatibility.md#react-navigation)
@@ -868,7 +868,7 @@ native commit. Decide whether that first screen is ready for the viewer.
   Release it when the first usable screen is ready, including a recovery
   screen if loading fails.
 - **The viewer must choose a profile or sign in.** Mark the interactive
-  step with [launchDialogRef](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/launchDialogRef.md).
+  step with [launchDialogRef](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/launchDialogRef.md).
   This lets the host report time spent in the dialog separately.
 
 For an Expo app using a compatible `expo-splash-screen` adapter, request
@@ -1197,7 +1197,7 @@ replaced.
 Start with a screen that uses the remote. Check focus, selection,
 text entry and Back before adding navigation libraries. Compare
 [earlier device evidence](compatibility.md#device-evidence) with the
-[component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md)
+[component reference](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/README.md)
 for this candidate.
 
 - Focus starts somewhere even if no control asks for it, as on tvOS and
@@ -1211,7 +1211,7 @@ for this candidate.
   selection target. Draw the highlight with `Pressable`’s `focused`
   style state. Check [focus guides](compatibility.md#tvfocusguideview)
   before adding individual links such as `nextFocusRight`.
-- For confirmation, use [Alert](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Alert.md)
+- For confirmation, use [Alert](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/Alert.md)
   with up to three buttons. For a custom dialog, use `Modal`.
   `KeyboardAvoidingView` acts as a normal `View`. The keyboard opens in
   its own dialog. `StatusBar` and `LogBox` have no visible effect.
@@ -1224,12 +1224,12 @@ Check these differences when sharing code with other platforms.
   Android wins and development builds warn once. Use a
   [`.roku.tsx` file](compatibility.md#how-roku-resolves-platform-code)
   to keep a mobile dependency out of the Roku bundle.
-- Use [useTVEventHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/useTVEventHandler.md)
+- Use [useTVEventHandler](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/useTVEventHandler.md)
   for remote shortcuts. The ✱ key is `options` and Instant Replay is
   `instantReplay`. The first repeat also reports a long event such as
   `longSelect`. A `Pressable` has its own `delayLongPress` timer.
   For screen navigation handle `hardwareBackPress` through
-  [BackHandler](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/BackHandler.md).
+  [BackHandler](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/BackHandler.md).
 - Text draws only the fonts packaged through `roku.config.json`. `add`
   configures Inter with real bold and italic faces; a weight or style that is
   not declared uses the nearest declared face. Add your own font files under
@@ -1331,7 +1331,7 @@ to the application. Playback speed and fractional volume need additional output
 mechanics. For a short effect, `wav` selects a packaged PCM sound without
 headers. Pausing stops the effect and it has no position clock.
 See the [compatibility boundary](compatibility.md#audio-resource) and
-[audio example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphAudio.md).
+[audio example](https://github.com/react-native-roku/react-native-roku/blob/66d27d644575e75d9e40aed748f336c8e4ed221f/docs/components/SceneGraphAudio.md).
 
 ## Existing build pipelines and Metro
 
