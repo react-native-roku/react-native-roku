@@ -11,7 +11,7 @@ import {
   fieldsOf,
   resetNative,
   tmFieldChangeHandlerApi,
-} from "./sdkTeardown.fixture";
+} from "./SdkSceneGraph.teardown.fixture";
 
 // A FlatList revealed from under a cover, at every point of its incremental
 // preparation, must end with the same rows, no unreachable scene handles, and

@@ -3,7 +3,7 @@ import type { TmNodeRef, TreeManipulationApi } from "@roku-sdk/interfaces";
 
 // Runs SdkSceneGraph on the real SDK 2.19.1 transaction manager and focus bookkeeping,
 // with the SDK's own in-memory reference adapter as the native tree (as in
-// sdkTeardown.fixture.ts), and the SDK logger at WARN so its focus warning is seen.
+// SdkSceneGraph.teardown.fixture.ts), and the SDK logger at WARN so its focus warning is seen.
 const logged = vi.hoisted(() => {
   const lines: string[] = [];
   const runtime = globalThis as unknown as Record<string, unknown>;

@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { DomNode, TmNodeRef, TmStringRef, TreeManipulationApi } from "@roku-sdk/interfaces";
 
-// Shared by the sdkTeardown.*.test.ts probes. These tests run SdkSceneGraph on the real SDK 2.19.1 transaction manager and
+// Shared by the SdkSceneGraph.teardown.*.test.ts probes. These tests run SdkSceneGraph on the real SDK 2.19.1 transaction manager and
 // Solid tree bookkeeping. Only two things are stand-ins, both unavoidable off
 // device: the `roku` runtime globals the SDK logger reads at import time (the
 // same stub the SDK's own Jest setup installs), and the native tree API, for

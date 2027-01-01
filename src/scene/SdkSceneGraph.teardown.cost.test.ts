@@ -13,7 +13,7 @@ import {
   resetNative,
   transactions,
   tree,
-} from "./sdkTeardown.fixture";
+} from "./SdkSceneGraph.teardown.fixture";
 
 // Continuous open/close cycles of one screen shape in a single root, with the
 // SDK tree API mirrored in a parent model. After the last cycle and unmount,

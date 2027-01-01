@@ -9,7 +9,7 @@ import {
   fieldsOf,
   native,
   resetNative,
-} from "./sdkTeardown.fixture";
+} from "./SdkSceneGraph.teardown.fixture";
 
 // A hidden shelf that comes back at a different offset keeps its cell and its
 // logical position, and leaves no scene handles, field listeners or timers behind.

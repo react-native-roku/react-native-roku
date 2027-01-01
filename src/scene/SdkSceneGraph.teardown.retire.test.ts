@@ -12,7 +12,7 @@ import {
   native,
   resetNative,
   transactions,
-} from "./sdkTeardown.fixture";
+} from "./SdkSceneGraph.teardown.fixture";
 
 // A screen that closes while its covered preparation is still partway leaves
 // handles the scene graph never saw an owner for. Every shape must be released
