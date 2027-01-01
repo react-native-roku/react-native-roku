@@ -28,10 +28,13 @@ import { makeReferenceAdapter } from "@roku-sdk/interfaces/tm/v1/conformance";
 import { makeSolidRenderer, tmTransaction } from "@roku-sdk/solid";
 import { createElement as h, useState } from "react";
 import { sceneTransform } from "../layout/transform";
-import { createPreparedSceneRoot } from "../renderer/SceneRoot";
+import { createRawSceneRoot as createSceneRoot } from "../direct/rawRoot";
 import { createNativeRoot } from "../react-native/createNativeRoot";
 import { Text } from "../react-native/primitives";
+import { TextRasterCache } from "../graphics/TextRasterCache";
 import type { TextRasterLease } from "../graphics/textRaster.types";
+import { SdkTextRasterTransport } from "./SdkTextRasterTransport";
+import { acquireForCommit, decodedTextKey } from "../graphics/acquireRaster";
 import { SdkSceneGraph } from "./SdkSceneGraph";
 
 const adapter = makeReferenceAdapter();
@@ -192,7 +195,13 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     await settle();
     expect(transactions()).toEqual(["start", "end"]);
     const poster = owner.c![1];
+    native.order.length = 0;
+    port.set(first, "rnrBitmap", { ...image });
+    await settle();
+    expect(native.order).toEqual([]);
     port.set(first, "rnrBitmap", { ...image, width: 52 });
+    await settle();
+    expect(native.order).toEqual(["start", "width=52", "end"]);
     expect(owner.c![1]).toBe(poster);
     expect(fieldsOf(poster).width).toBe(52);
     port.set(first, "rnrBitmap", {});
@@ -204,6 +213,226 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     await settle();
     expect(native.removed).toContain(owner.r);
     expect(() => port.set(first, "rnrBitmap", image)).toThrow(/retired/);
+  });
+
+  it("skips the default shader flag and placeholder only on initial Poster assignment", async () => {
+    const port = createScene(),
+      poster = port.create("poster");
+    port.setInitial(poster, "shaderCompatible", false);
+    expect(fieldsOf(port.native(poster)).shaderCompatible).toBeUndefined();
+    port.setInitial(poster, "shaderCompatible", true);
+    expect(fieldsOf(port.native(poster)).shaderCompatible).toBe(true);
+    port.set(poster, "shaderCompatible", false);
+    expect(fieldsOf(port.native(poster)).shaderCompatible).toBe(false);
+    port.setInitial(poster, "loadingBitmapUri", "");
+    expect(fieldsOf(port.native(poster)).loadingBitmapUri).toBeUndefined();
+    port.set(poster, "loadingBitmapUri", "pkg:/placeholder.png");
+    port.set(poster, "loadingBitmapUri", "");
+    expect(fieldsOf(port.native(poster)).loadingBitmapUri).toBe("");
+    await settle();
+  });
+
+  it("batches current mask measurements and cancels pending observations", async () => {
+    const port = createScene(),
+      mask = port.create("maskGroup");
+    const width = vi.fn(),
+      height = vi.fn();
+    const off = port.subscribe(mask, "maskBitmapWidth", width);
+    const offHeight = port.subscribe(mask, "maskBitmapHeight", height);
+    const emit = (name: string, value: string) =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange(
+        {},
+        port.native(mask).r,
+        adapter.intern.internString(name),
+        value,
+      );
+    emit("maskBitmapWidth", "0");
+    emit("maskBitmapWidth", "32");
+    emit("maskBitmapHeight", "16");
+    expect(width).not.toHaveBeenCalled();
+    await settle();
+    expect(width).toHaveBeenCalledExactlyOnceWith("32");
+    expect(height).toHaveBeenCalledExactlyOnceWith("16");
+    emit("maskBitmapWidth", "44");
+    off();
+    offHeight();
+    await settle();
+    expect(width).toHaveBeenCalledTimes(1);
+  });
+
+  function decodedFixture() {
+    transactionManager.startTransaction();
+    const control = tmTransaction.createElement("RNRAppControl");
+    const port = new SdkSceneGraph(
+      tmTransaction.createElement("group"),
+      control,
+      undefined,
+      undefined,
+      true,
+    );
+    const ref = port.createBitmapLabel!();
+    const owner = port.native(ref);
+    port.insert(port.root, ref);
+    const report = (poster: DomNode, status: string) =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange(
+        control.r,
+        poster.r,
+        adapter.intern.internString("loadStatus"),
+        status,
+      );
+    const show = (uri: string, key: { bytes: number }, target = ref) => {
+      port.set(
+        target,
+        "rnrBitmap",
+        Object.defineProperty({ uri, width: 48, height: 19, x: 0, y: 0 }, decodedTextKey, {
+          value: key,
+        }),
+      );
+    };
+    return { port, ref, owner, show, report };
+  }
+
+  it("joins a title to a mask reveal and cancels a superseded decode", async () => {
+    const { port, owner, ref, report, show } = decodedFixture();
+    const mask = port.create("maskGroup");
+    const off = port.subscribe(mask, "maskBitmapWidth", () => {
+      port.batch(() => port.set(mask, "visible", true));
+    });
+    const measure = () =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange(
+        {},
+        port.native(mask).r,
+        adapter.intern.internString("maskBitmapWidth"),
+        "48",
+      );
+    const listener = vi.fn();
+    const stop = port.subscribe(ref, "loadStatus", listener);
+    show("tmp:/one", { bytes: 1024 });
+    const first = owner.c![1];
+    await settle();
+    native.calls.length = 0;
+    measure();
+    report(first, "ready");
+    expect(fieldsOf(first).visible).toBe(false);
+    await settle();
+    expect(fieldsOf(first).visible).toBe(true);
+    expect(listener).toHaveBeenCalledExactlyOnceWith("ready");
+    expect(transactions()).toEqual(["start", "end"]);
+    listener.mockClear();
+    show("tmp:/two", { bytes: 1024 });
+    measure();
+    report(owner.c!.at(-1)!, "ready");
+    show("tmp:/three", { bytes: 1024 });
+    await settle();
+    expect(listener).not.toHaveBeenCalled();
+    expect(fieldsOf(owner.c![0]).visible).toBe(true);
+    off();
+    stop();
+    port.remove(port.root, ref);
+    await settle();
+  });
+
+  it("groups concurrent title decodes even without a subsequent commit and keeps a failed label visible", async () => {
+    const { port, owner, ref, report, show } = decodedFixture();
+    const other = port.createBitmapLabel!();
+    port.insert(port.root, other);
+    show("tmp:/one", { bytes: 1024 });
+    show("tmp:/two", { bytes: 1024 }, other);
+    const first = owner.c![1],
+      second = port.native(other).c![1];
+    await settle();
+    native.calls.length = 0;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      report(first, "ready");
+      report(second, "ready");
+      expect(transactions()).toEqual([]);
+      vi.advanceTimersByTime(4);
+      await Promise.resolve();
+      expect(transactions()).toEqual(["start", "end"]);
+      expect(fieldsOf(first).visible).toBe(true);
+      expect(fieldsOf(second).visible).toBe(true);
+      show("tmp:/three", { bytes: 1024 });
+      show("tmp:/four", { bytes: 1024 }, other);
+      const third = owner.c!.at(-1)!;
+      report(third, "ready");
+      report(third, "failed");
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fieldsOf(third).visible).toBe(false);
+      expect(fieldsOf(owner.c![0]).visible).toBe(true);
+      port.remove(port.root, other);
+      show("tmp:/single", { bytes: 1024 });
+      const single = owner.c!.at(-1)!;
+      report(single, "ready");
+      expect(fieldsOf(single).visible).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      port.remove(port.root, ref);
+      await settle();
+    }
+  });
+
+  it("reuses only a decoded title with the same cache identity and suppresses retired readiness", async () => {
+    const { port, owner, ref, show, report } = decodedFixture();
+    const key = { bytes: 4096 };
+    const listener = vi.fn();
+    const off = port.subscribe(ref, "loadStatus", listener);
+    show("tmp:/a", key);
+    const a = owner.c![1];
+    report(a, "ready");
+    show("tmp:/b", { bytes: 4096 });
+    expect(fieldsOf(a).visible).toBe(false);
+    const b = owner.c![2];
+    report(b, "ready");
+    listener.mockClear();
+    const start = native.order.length;
+    show("tmp:/a", key);
+    expect(
+      native.order.slice(start).filter((write) => /^(width|height|translation|uri)=/.test(write)),
+    ).toEqual([]);
+    expect(fieldsOf(a).visible).toBe(true);
+    expect(fieldsOf(b).visible).toBe(false);
+    expect(owner.c).toHaveLength(3);
+    await settle();
+    expect(listener).toHaveBeenCalledExactlyOnceWith("ready");
+    port.releaseDecodedText();
+    expect(owner.c).toHaveLength(2);
+    expect(owner.c![1]).toBe(a);
+    port.set(ref, "rnrBitmap", null);
+    show("tmp:/a", { bytes: 4096 });
+    expect(owner.c![2]).not.toBe(a);
+    show("tmp:/a2", { bytes: 4096 });
+    show("tmp:/a", key);
+    expect(fieldsOf(a).visible).toBe(true);
+    port.remove(port.root, ref);
+    off();
+    await settle();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(() => port.releaseDecodedText()).not.toThrow();
+  });
+
+  it("bounds idle titles by count and bytes and discards a lost decode", async () => {
+    const { port, owner, ref, show, report } = decodedFixture();
+    for (let i = 0; i < 12; i++) {
+      show("tmp:/" + i, { bytes: 4096 });
+      report(owner.c!.at(-1)!, "ready");
+    }
+    expect(owner.c).toHaveLength(10);
+    port.releaseDecodedText();
+    for (let i = 0; i < 3; i++) {
+      show("tmp:/big" + i, { bytes: 600 * 1024 });
+      report(owner.c!.at(-1)!, "ready");
+    }
+    expect(owner.c).toHaveLength(3);
+    report(owner.c![1], "failed");
+    expect(owner.c).toHaveLength(2);
+    show("tmp:/oversize", { bytes: 1024 * 1024 + 1 });
+    report(owner.c!.at(-1)!, "ready");
+    port.releaseDecodedText();
+    port.set(ref, "rnrBitmap", null);
+    expect(owner.c).toHaveLength(1);
+    port.remove(port.root, ref);
+    await settle();
   });
 
   it("shows a ready text Poster and ignores status from a retired source", async () => {
@@ -233,24 +462,101 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     expect(fieldsOf(first).visible).toBe(true);
     expect(fieldsOf(fallback).visible).toBe(false);
     expect(listener).toHaveBeenCalledExactlyOnceWith("ready");
+    await settle();
+    const writes = native.order.length;
+    report(first, "ready");
+    await settle();
+    expect(native.order).toHaveLength(writes);
+    expect(listener).toHaveBeenCalledTimes(2);
+    listener.mockClear();
+    transactionManager.startTransaction();
 
     port.set(ref, "rnrBitmap", { ...image, uri: "tmp:/second.png" });
     const second = owner.c![1];
     report(first, "ready");
     expect(fieldsOf(second).visible).toBe(false);
     expect(fieldsOf(fallback).visible).toBe(true);
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).not.toHaveBeenCalled();
     report(second, "failed");
     expect(listener).toHaveBeenLastCalledWith("failed");
     unsubscribe();
     report(second, "ready");
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(1);
     port.remove(port.root, ref);
     await settle();
   });
 
-  it("presents tracked text through the selected renderer's native image path", async () => {
-    const direct = process.env.RNR_TEST_ENGINE === "direct";
+  it("submits the first restored title at the end of the existing tree transaction", async () => {
+    const port = createScene();
+    const control = tmTransaction.createElement("RNRTextRasterTask");
+    const transport = new SdkTextRasterTransport(
+      control,
+      { RokuDefault: "pkg:/test.ttf" },
+      "restore",
+    );
+    const cache = new TextRasterCache(transport, undefined, undefined, true);
+    const slots = Reflect.get(
+      cache.resumeQueued!,
+      Symbol.for("react-native-roku.pendingBitmapSlots"),
+    );
+    let visible = false;
+    const title = (text: string) => {
+      const priority = () => (visible ? ("visible" as const) : ("covered" as const));
+      slots.set(priority, { kind: "text" });
+      return Promise.resolve(
+        cache[acquireForCommit]({
+          priority,
+          width: 24,
+          height: 12,
+          style: { fontSize: 10 },
+          layout: { text, lines: [text], width: 24, height: 12 },
+          metrics: { lineHeight: 10, width: () => 10 },
+        }),
+      );
+    };
+    const reply = (id: number) =>
+      tmFieldChangeHandlerApi.onNodeStringFieldChange(
+        {},
+        control.r,
+        adapter.intern.internString("reply"),
+        JSON.stringify({ id, version: 3, uri: "tmp:/react-native-roku-text-" + id + ".png" }),
+      );
+    const first = title("a"),
+      second = title("b");
+    const done = Promise.allSettled([first, second]);
+    try {
+      await settle();
+      expect(fieldsOf(control).request).toBeUndefined();
+      const from = native.order.length;
+      visible = true;
+      port.batch(() => {
+        port.set(port.root, "opacity", 1);
+        cache.resumeQueued!();
+        expect(fieldsOf(control).request).toBeUndefined();
+        port.set(port.root, "visible", true);
+        cache.resumeQueued!();
+      });
+      await settle();
+      expect(native.order.slice(from)).toEqual([
+        "start",
+        "opacity=1",
+        "visible=true",
+        expect.stringContaining('request={"type":"draw"'),
+        "end",
+      ]);
+      reply(1);
+      await settle();
+      expect(JSON.parse(String(fieldsOf(control).request)).id).toBe(2);
+      reply(2);
+      (await first).release();
+      (await second).release();
+    } finally {
+      cache.dispose();
+      await done;
+    }
+  });
+
+  it("assigns a cached title and its fallback in one SDK transaction on return", async () => {
     transactionManager.startTransaction();
     const control = tmTransaction.createElement("RNRAppControl");
     const port = new SdkSceneGraph(
@@ -258,7 +564,51 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       control,
       undefined,
       undefined,
-      direct,
+      true,
+    );
+    const draw = vi.fn(async (_runs: unknown, name: string) => "tmp:/" + name);
+    const textRaster = new TextRasterCache(
+      { draw, mask: vi.fn(), write: vi.fn(), delete: vi.fn(), dispose() {} },
+      undefined,
+      undefined,
+      true,
+    );
+    const root = createNativeRoot(port, {
+      textRaster,
+      viewport: { width: 300, height: 200 },
+      text: {
+        prepare() {},
+        metrics: () => ({ lineHeight: 20, width: (value) => value.length * 10 }),
+      },
+    });
+    const title = (text: string) =>
+      h(Text, { style: { fontSize: 20, letterSpacing: 1, width: 100, height: 20 } }, text);
+    try {
+      for (const text of ["First", "Next"]) {
+        root.render(title(text));
+        await settle();
+      }
+      native.calls.length = 0;
+      const from = native.order.length;
+      root.render(title("First"));
+      await settle();
+      expect(native.order.slice(from)).toContain("uri=tmp:/text-1.png");
+      expect(transactions()).toEqual(["start", "end"]);
+      expect(draw).toHaveBeenCalledTimes(2);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("presents tracked text through the selected renderer's native image path", async () => {
+    transactionManager.startTransaction();
+    const control = tmTransaction.createElement("RNRAppControl");
+    const port = new SdkSceneGraph(
+      tmTransaction.createElement("group"),
+      control,
+      undefined,
+      undefined,
+      true,
     );
     const pending: Array<(lease: TextRasterLease) => void> = [];
     const textRaster = {
@@ -286,12 +636,12 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
         ),
       );
       await vi.waitFor(() => expect(pending).toHaveLength(1));
-      if (direct) {
-        const visible = port.native(port.root).c![0];
-        expect(visible.t).toBe("group");
-        expect(fieldsOf(visible.c![0])).toMatchObject({ text: "Text" });
-        expect(visible.c).toHaveLength(1);
-      }
+
+      const visible = port.native(port.root).c![0];
+      expect(visible.t).toBe("group");
+      expect(fieldsOf(visible.c![0])).toMatchObject({ text: "Text" });
+      expect(visible.c).toHaveLength(1);
+
       pending[0]({
         image: { uri: "tmp:/tracked.png", width: 120, height: 26, inset: 3 },
         release,
@@ -299,22 +649,17 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       await root.whenCommitted();
       await vi.waitFor(() => {
         const owner = port.native(port.root).c![0];
-        if (direct) {
-          expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
-          expect(fieldsOf(owner.c![1])).toEqual({
-            loadSync: true,
-            loadDisplayMode: "scaleToFill",
-            visible: false,
-            uri: "tmp:/tracked.png",
-            width: 120,
-            height: 26,
-            translation: [-3, -3],
-          });
-        } else {
-          expect(owner.t).toBe("poster");
-          expect(fieldsOf(owner).uri).toBe("tmp:/tracked.png");
-          expect(fieldsOf(control).bitmapLabelPresentation).toBeUndefined();
-        }
+
+        expect(owner.c?.map((node) => node.t)).toEqual(["label", "poster"]);
+        expect(fieldsOf(owner.c![1])).toEqual({
+          loadSync: true,
+          loadDisplayMode: "scaleToFill",
+          visible: false,
+          uri: "tmp:/tracked.png",
+          width: 120,
+          height: 26,
+          translation: [-3, -3],
+        });
       });
       expect(release).not.toHaveBeenCalled();
     } finally {
@@ -322,6 +667,40 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     }
     expect(release).toHaveBeenCalledTimes(1);
     expect(textRaster.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out a new node's first fields that repeat SceneGraph's defaults", () => {
+    const scene = createScene();
+    const label = scene.create("label");
+    scene.insert(scene.root, label);
+    const first = {
+      visible: true,
+      opacity: 1,
+      rotation: 0,
+      scale: [1, 1],
+      horizAlign: "left",
+      vertAlign: "top",
+      translation: [0, 0],
+    };
+    for (const [field, value] of Object.entries(first)) scene.setInitial(label, field, value);
+    expect(fieldsOf(scene.native(label))).toEqual({});
+    const component = scene.create("RNRAnimatedImage");
+    scene.setInitial(component, "visible", true);
+    expect(fieldsOf(scene.native(component)).visible).toBe(true);
+    const other = {
+      visible: false,
+      opacity: 0,
+      rotation: 1,
+      scale: [1, 1.5],
+      horizAlign: "right",
+      vertAlign: "center",
+      translation: [0, 8],
+    };
+    for (const [field, value] of Object.entries(other)) scene.setInitial(label, field, value);
+    scene.setInitial(label, "lineSpacing", 0);
+    expect(fieldsOf(scene.native(label))).toEqual({ ...other, lineSpacing: 0 });
+    for (const [field, value] of Object.entries(first)) scene.set(label, field, value);
+    expect(fieldsOf(scene.native(label))).toEqual({ ...first, lineSpacing: 0 });
   });
 
   it("restores visible opacity when a translucent or hidden style is removed", () => {
@@ -587,11 +966,18 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     await settle();
     native.calls.length = 0;
     const node = scene.create("group");
-    scene.batch(() => {
-      scene.insert(scene.root, node);
-      scene.batch(() => scene.set(node, "visible", false));
-    });
-    scene.set(node, "opacity", 0.5);
+    const joins = vi.spyOn(transactionManager, "startTransaction");
+    try {
+      scene.batch(() => {
+        scene.insert(scene.root, node);
+        scene.batch(() => scene.set(node, "visible", false));
+      });
+      expect(joins).toHaveBeenCalledTimes(1);
+      scene.set(node, "opacity", 0.5);
+      expect(joins).toHaveBeenCalledTimes(2);
+    } finally {
+      joins.mockRestore();
+    }
     await settle();
     expect(transactions()).toEqual(["start", "end"]);
   });
@@ -603,7 +989,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     try {
       const scene = createScene();
       await Promise.resolve();
-      const root = createPreparedSceneRoot(scene);
+      const root = createSceneRoot(scene);
       let select: (value: number) => void = () => undefined;
       function Screen() {
         const [selected, setSelected] = useState(0);
@@ -646,7 +1032,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
     try {
       const scene = createScene();
       await Promise.resolve();
-      const root = createPreparedSceneRoot(scene);
+      const root = createSceneRoot(scene);
       let select: (value: number) => void = () => undefined;
       function Screen() {
         const [selected, setSelected] = useState(0);
@@ -665,14 +1051,7 @@ describe("SdkSceneGraph on the SDK tree and transaction manager", () => {
       root.runDeferred(() => scene.batch(() => scene.set(first, "opacity", 0.25)));
       await Promise.resolve();
       await Promise.resolve();
-      expect(native.order).toEqual([
-        "start",
-        "opacity=0.25",
-        "end",
-        "start",
-        "opacity=0.75",
-        "end",
-      ]);
+      expect(native.order).toEqual(["start", "opacity=0.25", "opacity=0.75", "end"]);
       root.unmount();
     } finally {
       vi.useRealTimers();

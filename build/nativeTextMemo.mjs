@@ -1,3 +1,5 @@
+import { retainNativeView } from "./nativeViewMemo.mjs";
+
 // A literal style object created inside this JSX expression has no application
 // owner. Sharing the element is safe when its input is primitive, it has no
 // attached ref, and both the text and every style value still agree.
@@ -37,7 +39,7 @@ export function nativeTextMemo(babel, selected) {
   ]);
   const nonWhitespace = (child) =>
     !t.isJSXText(child) || child.value.trim() || !/[\r\n]/.test(child.value);
-  let markStyle, markElement;
+  let markStyle, markElement, memoView;
 
   const optsOut = (node) => node.directives?.some(({ value }) => value.value === "use no memo");
   const fromNative = (path, name, names) => {
@@ -250,8 +252,23 @@ function ${helper.name}() {
       JSXElement: {
         enter(path, state) {
           if (state.hasCustomJsxRuntime) return;
-          if (!path.getFunctionParent() || emitted.has(path.node)) return;
+          if (emitted.has(path.node)) {
+            path.skip();
+            return;
+          }
+          if (!path.getFunctionParent()) return;
           const program = path.scope.getProgramParent();
+          if (
+            retainNativeView(babel, path, program, {
+              fromNative,
+              optsOut,
+              nonWhitespace,
+              emitted,
+              selected,
+              importMemo: () => (memoView ??= program.generateUidIdentifier("memoNativeView")),
+            })
+          )
+            return;
           if (retainImage(path, program)) return;
           const node = path.node;
           const { name, attributes } = node.openingElement;
@@ -376,13 +393,20 @@ function ${helper.name}() {
           state.hasCustomJsxRuntime = /@jsx(?:ImportSource|Runtime|Frag)?\b/.test(state.file.code);
         },
         exit(path) {
-          if (markStyle) {
+          if (markStyle || memoView) {
             path.unshiftContainer(
               "body",
               t.importDeclaration(
                 [
-                  t.importSpecifier(markStyle, t.identifier("markPressableStyle")),
-                  t.importSpecifier(markElement, t.identifier("markPressableElement")),
+                  ...(memoView
+                    ? [t.importSpecifier(memoView, t.identifier("memoNativeView"))]
+                    : []),
+                  ...(markStyle
+                    ? [
+                        t.importSpecifier(markStyle, t.identifier("markPressableStyle")),
+                        t.importSpecifier(markElement, t.identifier("markPressableElement")),
+                      ]
+                    : []),
                 ],
                 t.stringLiteral("roku-compiler:pressable"),
               ),

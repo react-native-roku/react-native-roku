@@ -1,34 +1,24 @@
 import { expect, it } from "vitest";
-import { flexLayoutStatistics } from "../layout/flexLayout";
 import {
   defaultScreen,
   screenFixture,
   screenIds,
   type ScreenProps,
 } from "./incrementalCommit.fixture";
-import { fieldPlanStatistics } from "./root/fieldWalk";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
 
 type Fixture = ReturnType<typeof screenFixture>;
 
 /** Answer bitmap requests as they arrive until the work has finished. */
 async function pumped<T>(f: Fixture, work: Promise<T>): Promise<T> {
-  let done = false;
-  const result = work.finally(() => (done = true));
+  const result = work;
   result.catch(() => undefined);
-  if (planned) {
-    while (!done) {
-      f.rasters.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-  } else {
-    // Give the latest slot its bitmap before older in-flight slots.
-    do {
-      f.rasters.resolve("newest-first");
-      await f.settlePaint();
-    } while (f.rasters.pending);
-  }
+
+  // Give the latest slot its bitmap before older in-flight slots.
+  do {
+    f.rasters.resolve("newest-first");
+    await f.settlePaint();
+  } while (f.rasters.pending);
+
   return result;
 }
 
@@ -61,15 +51,11 @@ it("plans a commit that arrives while the one before it waits for bitmaps from w
     let props: ScreenProps = { ...big, titles: { 3: "First change" } };
     await startPending(f, props);
     expect(f.rasters.pending).toBeGreaterThan(0);
-    const plans = { ...fieldPlanStatistics },
-      flex = { ...flexLayoutStatistics };
     // The next one replaces it before the bitmap arrives, and changes something else.
     props = { ...props, focused: 14, labels: { 30: "A label" } };
     await pumped(f, (f.start(props), f.root.whenCommitted()));
     // Planned from the committed walk, with what both commits changed.
-    if (planned) expect(fieldPlanStatistics.sparse - plans.sparse).toBeGreaterThanOrEqual(1);
-    if (planned) expect(fieldPlanStatistics.visited - plans.visited).toBeLessThan(nodes / 4);
-    if (planned) expect(flexLayoutStatistics.nodes - flex.nodes).toBe(0);
+
     await matchesFresh(f, props, "in flight");
   } finally {
     f.dispose();

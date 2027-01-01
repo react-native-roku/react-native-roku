@@ -5,17 +5,28 @@
 This package implements a documented subset of React Native for Roku. It is not
 a general claim of React Native or third-party library compatibility, and what
 counts as stable is set in [API stability](api-stability.md). Supported versions are pinned in the
-manifest and lockfile. The adapter inventory is exported from `/build`; it is
-the source of truth for consumer bundlers and evidence tools.
+manifest and lockfile. The registry covers React Native.
+Third-party adapter descriptions and device records below refer to earlier
+releases. For this candidate, start with the original libraries and add
+[a companion](library-support.md) when a library needs a binding.
+See [library registration](#library-registration) before porting an app.
+
+**Upgrading from 0.88.3?** Check the [13 missing adapters](library-support.md#does-not-load-yet)
+before using an example from an older release. The preview pair failed
+to load five of those libraries on the recording host. The other eight
+still need a run. For controls that ship with the renderer, see the
+[component reference](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md).
 
 The implemented surface includes View/Text/Pressable, the Touchable
 components, images and gradients,
 scroll and input mechanics, nested text, Yoga layout, native measurements,
 focus/input transport, accessibility observations, bounded animation, SVG
 geometry/raster adapters, navigation, device services, network/web primitives,
-and SceneGraph video execution. Reanimated/worklets and Expo adapters implement
-bounded subsets. Worklets run on the JavaScript host; this is not the upstream
-native UI thread architecture. Private React Native imports are unsupported.
+and SceneGraph video execution. External packages own third-party APIs including Expo,
+Reanimated and Worklets. Historical third-party results in this document
+refer to earlier releases. Verify your installed packages independently.
+Only selected private React Native imports resolve for compatibility.
+Use the [stable binding imports](library-support.md#binding-imports) for new code.
 An established React Native app that adds Roku should just work, so react-native-roku
 follows Rule 1 of the [failure policy](failure-policy.md): it never crashes on
 something React Native apps normally do. A cosmetic or approximate feature does
@@ -223,8 +234,7 @@ durations or composition admit a replacement. Retirement removes subscriptions
 before canceling work. These are JS host semantics, including effect replay;
 they do not establish upstream UI-thread scheduling or native presentation parity.
 
-`Animated` runs on this same JS runner and follows react-native 0.86's
-semantics. `timing` lasts 500 ms by default with `Easing.inOut(Easing.ease)`
+`Animated` runs on this same JS runner. `timing` lasts 500 ms by default with `Easing.inOut(Easing.ease)`
 and honors `delay`. `spring` is the closed-form damped oscillator (`tension` and
 `friction`, `bounciness` and `speed`, or `stiffness`, `damping` and `mass`;
 `velocity`, `overshootClamping` and the two rest thresholds), and a spring that
@@ -234,13 +244,33 @@ move both axes), `Value.resetAnimation` and the `Easing` curves `back`,
 `bounce`, `elastic`, `sin`, `circle`, `exp`, `poly`, `step0` and `step1` exist.
 `interpolate` takes `easing`, `extrapolateLeft` and `extrapolateRight`, and
 string output ranges: units such as `'0deg'` to `'360deg'`, and colors, which
-come out as `rgba(r, g, b, a)`. `useNativeDriver` is accepted and ignored (it
-warns once), so nothing runs off the JS thread. Not supported: `toValue` or
-`delay` taking another Animated value to follow, `Animated.Color`, `modulo`,
-`diffClamp`, `forkEvent`, `useAnimatedValueXY` and `useAnimatedColor`. Frame
-timing on a device is unmeasured.
+come out as `rgba(r, g, b, a)`. Requesting `useNativeDriver` on an animation
+warns once in development. Springs can use elapsed time with this flag,
+but the animation still runs in JavaScript. Use numeric delays and
+concrete targets. Following another animated value as `toValue` is unsupported.
 
-`react-native-reanimated` resolves to the same runner. `withTiming`, `withSpring`,
+When a viewer moves to the next card during a fade, update the selection
+immediately. Stopping a running `timing` animation, even during its
+`delay`, can call its completion handler with `finished: false`. For a
+[group of animations](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/animation/legacyAnimated.composition.test.ts),
+check how the group handles interruption.
+
+- `sequence` stops at the interrupted step. Call `reset()` before
+  restarting a stopped sequence from the beginning.
+- `parallel` normally stops the remaining animations when one is
+  interrupted. With `stopTogether: false`, the others can finish. The
+  group reports the last completion result, so `finished: true` can
+  still follow an interrupted child.
+- `loop` repeats indefinitely by default and resets its child before
+  each iteration. Stop it when the screen no longer needs it.
+
+The renderer exposes `Animated.Color`, `modulo`, `diffClamp`, `forkEvent`,
+`useAnimatedValueXY` and `useAnimatedColor`. Use `Animated.event` with
+`onScroll` for numeric mappings. `attachNativeEvent` does nothing.
+See the [animated components](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#animated-components)
+for examples. Device frame timing needs a separate measurement.
+
+The previous Reanimated adapter used the same runner. `withTiming`, `withSpring`,
 `withDecay`, `withDelay`, `withSequence`, `withRepeat`, `useAnimatedReaction`,
 `useAnimatedProps`, `useAnimatedScrollHandler`, `useFrameCallback`,
 `interpolateColor`, `Extrapolation` (and the older `Extrapolate`), `clamp` and
@@ -259,7 +289,7 @@ immediately. Apps can pass the layout animation builders such as `FadeIn`.
 An entering `Keyframe` invokes its completion callback when the view mounts.
 Work meant for the UI thread (`runOnUI`, `scheduleOnUI`,
 `createWorkletRuntime`, `runOnRuntime`) runs on the one JavaScript runtime, a
-turn later and in order. `react-native-reanimated/package.json` and
+turn later and in order. In legacy mode, `react-native-reanimated/package.json` and
 `react-native-worklets/package.json` resolve to the adapter's name and reviewed
 version, which is what Skia reads to detect Reanimated.
 
@@ -298,17 +328,50 @@ app polyfill through normal properties take effect immediately. A polyfill that
 checks for missing constructors with `in` or own property checks can still
 install its own implementation.
 
-`react-native-roku/intl/en` uses FormatJS to install missing Intl implementations.
-It includes English number and calendar data, collation data and the golden
-time-zone set. Import this profile before application formatting and
-call `configureIntlTimeZone(observedTimeZone)`. Working native constructors and
-their system time zone remain in place. The polyfill requires a nonempty, valid
-observed zone; an unknown zone must not silently become UTC. The SDK host obtains
-the raw zone through its DeviceInfo task before mounting. A few documented Roku
-geographic names are normalized; other names use the formatter's IANA validation.
-`bindIntlTimeZone(system)` applies the system's observed zone now and again whenever
-it publishes a new `timeZone`, and returns the function that stops following; a mounted
-application calls it from `setup` and returns the result as its release.
+For a program guide that needs named time zones, `react-native-roku/intl/en`
+uses FormatJS to install missing Intl implementations. It includes English
+number and calendar data, collation data and the golden time-zone set.
+Import it before formatting any times.
+
+For a custom mount, subscribe in `setup` and return the function that stops
+the subscription. `mountApplication` runs setup before `createContent` and
+releases the subscription before calling the content’s disposer.
+
+```ts
+import {
+  mountApplication,
+  type RokuApplicationContent,
+  type RokuApplicationContext,
+} from "react-native-roku/application";
+import { bindIntlTimeZone } from "react-native-roku/intl/en";
+
+export function mountGuide(
+  context: RokuApplicationContext,
+  createContent: () => RokuApplicationContent,
+) {
+  return mountApplication(context, {
+    setup: () => bindIntlTimeZone(context.system),
+    createContent,
+  });
+}
+```
+
+`bindIntlTimeZone` applies the initial observation and reads a fresh snapshot
+on each `timeZone` event. For a single observation, call
+`configureIntlTimeZone(observedTimeZone)`. Check the returned `source` and
+`timeZone` when a guide shows the wrong local hour.
+
+- `"native"` keeps the formatter’s own default zone. Passing another
+  zone to this helper leaves that default in place.
+- `"polyfill"` means the helper set the default. A missing or blank
+  observation throws `C23_TIME_ZONE`. An invalid zone can throw
+  `RangeError`. The SDK host checks the device task result and falls back
+  to the SDK zone if available. A custom host needs to supply the observation
+  before setup.
+- The [English profile](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/services/intlEnglish.ts)
+  maps `US/Guam` to `Pacific/Guam`, `US/Samoa` to `Pacific/Pago_Pago`
+  and `US/Puerto Rico-Virgin Islands` to `America/Puerto_Rico`.
+  The formatter validates the resulting name.
 
 This profile has a material bundle cost, especially collation data. It is opt-in
 and does not claim all locales, calendars, or native timezone behavior. Host
@@ -371,7 +434,7 @@ gaps between rows. `trapFocusUp`, `trapFocusDown`, `trapFocusLeft` and
 
 ## Sliders
 
-`@react-native-community/slider` resolves to `react-native-roku/slider`. Select
+The previous renderer supplied `@react-native-community/slider`. Select
 starts adjustment. Left and Right change a horizontal slider, and Up and Down
 change a vertical slider. Select, Back or loss of focus completes adjustment.
 A press moves by `step` or one twentieth of the range when `step` is zero, and
@@ -384,16 +447,18 @@ warning. Remote adjustment is host-tested.
 ## Remote keys
 
 `useTVEventHandler` and `TVEventHandler` receive `up`, `down`, `left`,
-`right`, `select`, `playPause`, `rewind`, `fastForward`, `back` and `options`
-(Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
+`right`, `select`, `playPause`, `rewind`, `fastForward`, `instantReplay`, `back`
+and `options` (Roku's ✱ key), with `eventKeyAction` 0 on press and 1 on release and
 `repeat` while a key is held. `tag` and `target` identify the observed focus
 target when it has a native tag. A `body` is populated only when the host
 supplies one. A held key also reports its long press once,
 when it starts repeating, as `longSelect`, `longUp` and so on, as
 react-native-tvos does on Android TV. Back is not tvOS's `menu`. Returning
-true from an observer marks the key handled, which stops focus movement and
-the default Back. A focus request or a lost foreground cancels a gesture with
-the event `cancel`.
+true synchronously from an observer marks the key handled. This can
+prevent JavaScript directional navigation and the default Back action.
+It does not stop other observers or suppress a focused control’s Select
+sequence. A focus request, text entry or lost foreground can send
+`cancel`. See [remote and dialog examples](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/README.md#remote-and-dialog-apis).
 
 Focusable host views report Select down and release through `onPressIn` and
 `onPressOut`. Each callback receives the native numeric `target`.
@@ -424,22 +489,34 @@ These small `react-native` APIs exist so ordinary app code runs unmodified. They
 are host contracts for the JavaScript surface, not claims about a phone or Apple
 TV behavior that Roku does not have.
 
+- [StyleSheet](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/StyleSheet.md)
+  merges style arrays from left to right. A nonzero numeric style ID
+  throws `C05_STYLE`. A custom preprocessor uses the same code for a
+  development warning and leaves the built-in converters in place by default.
 - `StatusBar` renders nothing. `setHidden`, `setBarStyle`, `setBackgroundColor`,
   `setTranslucent`, `setNetworkActivityIndicatorVisible` and the stack-entry
   calls are accepted and do nothing; `currentHeight` is `undefined`.
 - `KeyboardAvoidingView` is a plain `View`. Its keyboard props are accepted and
   ignored because the Roku keyboard is a separate dialog.
 - `LogBox` (`ignoreLogs`, `ignoreAllLogs`, `install`, `uninstall`),
-  `TVEventControl`, `TVMenuControl` and `Vibration` are no-ops. `I18nManager`
-  reports `isRTL: false` and `doLeftAndRightSwapInRTL: true`; its setters do nothing.
-- `useColorScheme()` follows `Appearance`, so it returns what the host published
-  (possibly `null`) and updates on change. `Appearance.setColorScheme("auto")`
-  clears the override and resumes following the host.
-- `Platform` adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
+  `TVEventControl` and `TVMenuControl` are no-ops. `Vibration.vibrate`
+  reports `C32_PLATFORM_API` in development. Pair actions with visible feedback.
+- `I18nManager.getConstants()` returns `isRTL: false` and
+  `doLeftAndRightSwapInRTL: true` without a `localeIdentifier`.
+  `allowRTL`, `forceRTL` and `swapLeftAndRightInRTL` do nothing.
+  Both layout engines pass left-to-right direction to Yoga. Test translated
+  labels, truncation and the path through remote controls separately.
+- `useColorScheme()` follows [Appearance](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Appearance.md).
+  An app override takes priority over the host scheme. With neither,
+  the hook returns the configured `colorDefaults` value or `null`.
+  `Appearance.setColorScheme("auto")` clears the override.
+- [Platform](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Platform.md)
+  adds `isTVOS: false`, `isVision: false` and `isTesting: false`.
   `Platform.Version` never throws: it is the device-reported OS version, or `0`
   before one is known or outside a mounted root. `Platform.constants` carries
   `isTesting`, `reactNativeVersion` (0.88.1) and `osVersion` when known.
-  `Platform.OS` stays `"roku"`, and `select` has no iOS or Android fallback.
+  `Platform.OS` stays `"roku"` even when `select` falls back to an Android
+  or iOS value. See [platform selection](#how-roku-resolves-platform-code).
 - `processColor` returns the same signed `0xAARRGGBB` number as React Native on
   Android, and `undefined` for an unparseable string. Roku has no platform colors.
   `PlatformColor` uses a valid trailing `{ fallback: "color" }` option and
@@ -490,9 +567,10 @@ on a Roku. Three kinds:
   callbacks report the scroller's numeric `tag` and `target` with `eventKeyAction: -1`.
   It has run in host
   tests only.
-- **Accepted and ignored (`no-op`).** `LayoutAnimation` does not animate: the
-  next layout applies on the next commit and the end callback of
-  `configureNext` and the presets runs asynchronously. `RefreshControl` draws
+- **Accepted and ignored (`no-op`).**
+  [LayoutAnimation](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/LayoutAnimation.md)
+  applies the next layout on commit. The end callback runs asynchronously
+  without waiting for the requested duration. `RefreshControl` draws
   nothing and never refreshes, and the `refreshControl`, `refreshing` and `onRefresh`
   props of `ScrollView`, `FlatList` and `SectionList` are accepted and ignored.
   `experimental_LayoutConformance` renders its children. `DevMenu`, `DevSettings` and
@@ -506,13 +584,14 @@ on a Roku. Three kinds:
   resolves `"denied"`, `ToastAndroid`, `ActionSheetIOS` and `PushNotificationIOS`
   do nothing, `Settings.get` gives `null`, `Clipboard` is empty,
   `DrawerLayoutAndroid` and the `unstable_Virtual*` containers draw their
-  children, `ProgressBarAndroid` is a spinner, `InputAccessoryView` draws
+  children, `ProgressBarAndroid` draws a spinner only when indeterminate,
+  `InputAccessoryView` draws
   nothing, `unstable_NativeView` and `unstable_NativeText` are `View` and `Text`.
   `DynamicColorIOS` and `PlatformColor` are described above. `codegenNativeComponent`,
-  `requireNativeComponent` and `NativeComponentRegistry` give a component that
-  draws its children, and `codegenNativeCommands` gives commands that do
-  nothing, each with one `C03_NATIVE_COMPONENT` warning that names the
-  component; `registerCallableModule` does nothing. Only an API whose made-up
+  `requireNativeComponent` and `NativeComponentRegistry.get` look for a
+  registered view. A missing view draws only its children and warns with
+  `C03_NATIVE_COMPONENT`. `codegenNativeCommands` drops each command and
+  warns with its name. `registerCallableModule` does nothing. Only an API whose made-up
   answer would make the app act wrongly still throws `C32_PLATFORM_API`:
   `Networking.sendRequest`, `unstable_VirtualColumnGenerator` and
   `unstable_createVirtualCollectionView`. `usePressability` gives handlers that
@@ -521,13 +600,30 @@ on a Roku. Three kinds:
   [failure policy](failure-policy.md#android-and-ios-only-apis) lists each API's
   answer.
 
+## Library registration
+
+Metro and esbuild discover [Roku declarations](library-support.md) across
+the application’s installed dependency graph. Library authors own their native
+names, views, entry files and behavior. A stock package without a declaration
+uses its ordinary JavaScript. For rollback, restore the older renderer and
+matching lockfile. The following adapter descriptions and device records
+document earlier releases. They do not qualify external implementations.
+
 ## Video through react-native-video
 
-An app that installs `react-native-video-roku` with a valid `roku` entry can
-import that component as either `react-native-video` or `react-native-video-roku`.
-Metro and esbuild share this resolution. Other apps use the built-in adapter
-`react-native-roku/video` for `import Video from "react-native-video"`. It renders the same Video node as `SceneGraphVideo` inside a
-View that takes `style`, and speaks react-native-video 6's API:
+Install `react-native-video` and the companion. Keep the ordinary import for
+standard v6 calls. Wrap the view with a [scoped observer](#observing-a-video-view)
+for native timing, buffering and download information.
+
+The preview companion’s `RCTVideo` binding reports `C30_VIDEO_FORMAT`
+in `onVideoError` when it cannot resolve a format for a nonempty URI.
+For an HLS URL without a file extension, set `source.type` to `"m3u8"`.
+An explicit type other than `"auto"` takes precedence over the extension,
+so also check for a stale type after changing the URL. The renderer’s
+[SceneGraphVideo](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SceneGraphVideo.md)
+takes a source with a `format` field instead.
+
+The following table records the historical v6 adapter behavior.
 
 | What                                                                                                                                                                                    | On Roku                                                                                                                                                                                           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -587,7 +683,7 @@ draw the children and emit one development warning.
 use flat stroke ends to preserve the light modules between dark runs. SVG
 logos, gradients and clip paths still follow the dynamic SVG limits.
 
-`react-native-linear-gradient` resolves to the same native gradient as the
+The previous `react-native-linear-gradient` adapter used the same native gradient as the
 `expo-linear-gradient` adapter (2 to 8 colors, the OS 16 Effect), as its default
 export. `useAngle` with `angle` (degrees, 0 runs bottom to top, 90 left to
 right) and `angleCenter` become start and end points.
@@ -606,7 +702,7 @@ drew a 756 by 413 PNG and reported that size, and a `LinearGradient` with
 
 ## Device facts through react-native-device-info
 
-`react-native-device-info` resolves to `react-native-roku/device-info`, with the
+The previous renderer supplied `react-native-device-info`, with the
 library's named exports and default object. The SDK host describes the device
 and channel the first time an app asks, so apps that never ask pay nothing at
 launch:
@@ -635,9 +731,11 @@ startup reply. On a Roku Ultra a sideloaded app read `Ultra`, `4850X`,
 
 ## Fonts through expo-font
 
-`expo-font` resolves to `react-native-roku/expo-font`. A Roku channel packages
-its fonts when it is built, from `roku.config.json` `"fonts"`, so nothing loads
-at run time:
+Install `expo-font` and the companion. The companion's build plugin checks
+literal font requests. Its `ExpoFontLoader` binding registers packaged
+faces. It does not implement `renderToImageAsync`. The `C21_FONT_IMAGE`
+error below came from the [0.88.3 font adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoFont.ts).
+The following table describes that adapter.
 
 | expo-font                                    | On Roku                                                                                                                                                        |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -654,7 +752,7 @@ adapter).
 
 ## Assets through expo-asset
 
-`expo-asset` resolves to `react-native-roku/expo-asset`. A channel's images and
+The previous renderer supplied `expo-asset`. A channel's images and
 fonts are packaged with it, so every asset is already on the device:
 `Asset.fromModule(require("./image.png"))`, `Asset.loadAsync` and `useAssets`
 resolve imported files to their packaged addresses (`pkg:/images/…`) with
@@ -664,40 +762,50 @@ adapter tour's `Asset.loadAsync` of a packaged image passed (unreleased branch).
 
 ## Lists through FlashList
 
-`@shopify/flash-list` resolves to `react-native-roku/flash-list`. FlashList 2
-needs React Native's new architecture, which Roku does not have, so this draws
-the list with the windowed [FlatList](#windowed-collections): `data`,
-`renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
+The preview failed the new architecture check on the host. See the
+[tested version](library-support.md#does-not-load-yet) and the
+[FlatList grid example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md).
+
+The [0.88.3 FlashList adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/shopifyFlashList.ts)
+issued `C03_FLASH_LIST` for masonry. Neither the preview renderer nor
+its companion supplies that adapter. An import failure can happen before
+the library sees any list props.
+
+The old adapter drew the list with the windowed [FlatList](#windowed-collections).
+`data`, `renderItem` (with `target: "Cell"`), `keyExtractor`, `numColumns`,
 `horizontal`, headers, footers, separators, `extraData`, viewability,
-`onEndReached`, `onStartReached`, `initialScrollIndex` and `onLoad` work as
-FlatList's. The ref's `scrollToIndex` reaches rows FlatList has not measured
-yet by jumping to their estimated offset and retrying, as FlashList does;
+`onEndReached`, `onStartReached`, `initialScrollIndex` and `onLoad` worked as
+FlatList's. The ref's `scrollToIndex` reached unmeasured rows
+by jumping to their estimated offset and retrying.
 `scrollToOffset`, `scrollToItem`, `scrollToEnd`, `scrollToTop` and
-`recordInteraction` work. `estimatedItemSize`, `drawDistance`, `getItemType`,
-`overrideItemLayout` and the recycle pool settings are accepted and ignored;
-`masonry` draws a grid with one `C03_FLASH_LIST` warning. `AnimatedFlashList`, `useRecyclingState`,
-`useLayoutState` and `useMappingHelper` are provided; the benchmark helpers
-are not. On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
+`recordInteraction` worked. The adapter ignored `estimatedItemSize`, `drawDistance`,
+`getItemType`, `overrideItemLayout` and the recycle pool settings. It drew
+`masonry` as a grid. It provided `AnimatedFlashList`, `useRecyclingState`,
+`useLayoutState` and `useMappingHelper` and omitted the benchmark helpers.
+On a Roku Ultra the adapter tour's horizontal FlashList drew its tiles
 and called `onLoad` (unreleased branch).
 
 ## Keep awake and web browser
 
-`expo-keep-awake` resolves to `react-native-roku/expo-keep-awake`. A Roku
+The previous renderer supplied `expo-keep-awake`. A Roku
 channel cannot keep the screen saver away; Roku suspends it only while video
 plays. `useKeepAwake`, `activateKeepAwakeAsync` and `deactivateKeepAwake`
 succeed and do nothing, and `isAvailableAsync` resolves `false`.
 
-`expo-web-browser` resolves to `react-native-roku/expo-web-browser`. A Roku has
-no web browser: `openBrowserAsync` resolves `{ type: "cancel" }` with one `C21_WEB_BROWSER`
-warning, and `openAuthSessionAsync` rejects with `C21_WEB_BROWSER`, because
-answering a sign-in for the person would be wrong. Show the address or a QR code
-for a phone instead, and sign in with a device code flow. The Android Custom Tabs helpers resolve empty, and
-`maybeCompleteAuthSession` fails as it does on Android and iOS.
+The preview companion’s `ExpoWebBrowser` module resolves `openBrowserAsync`
+with `{ type: "cancel" }`. Its `openAuthSessionAsync` rejects with
+`ERR_WEB_BROWSER_UNAVAILABLE`. For TV sign-in, show an address or QR code
+for a phone and use a device code flow.
+
+The [0.88.3 browser adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoWebBrowser.ts)
+used `C21_WEB_BROWSER`. The current renderer still uses that code in
+[React Native’s private link helper](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/privateImports/openURLInBrowser.ts)
+for a warning when a welcome screen link cannot open.
 
 ## Expo modules and native module shims
 
 `expo-modules-core` and the same names from `expo` (Expo SDK 57 and later
-re-export them) resolve to `react-native-roku/expo-modules-core`. The adapter is
+re-export them) previously used a renderer adapter. That adapter was
 the JavaScript half of Expo's native module system: `CodedError`,
 `UnavailabilityError`, `Platform` (`OS` is `"roku"`), `EventEmitter`, `NativeModule`,
 `SharedObject`, `SharedRef`, `useReleasingSharedObject`, `createPermissionHook`,
@@ -766,9 +874,8 @@ storage. Mixpanel's native autocapture features are unavailable.
 `DatadogProvider` when its mobile telemetry services are absent. The provider
 emits one development warning and leaves initialization callbacks uncalled.
 
-`react-native-encrypted-storage` uses its own encrypted channel registry
-document for get, set, remove and clear. The original package import supports
-both Promises and its legacy callback overloads.
+For the earlier `react-native-encrypted-storage` binding and migration
+limits, see [keychain and encrypted storage](#keychain-and-encrypted-storage).
 
 `lottie-react-native` uses Roku's AnimatedImage decoder for small animations.
 Pass animation JSON, a packaged URI, or an HTTP URL through the normal Lottie
@@ -793,13 +900,14 @@ The mapped paths are `Utilities/codegenNativeComponent`, `Utilities/codegenNativ
 `Components/View/ViewNativeComponent`, `Text/TextNativeComponent` and
 `Components/TextInput/TextInputState` (the focused input is the TextInput whose keyboard
 dialog is open), and `react-native/package.json`, which reports the React Native release whose API this
-package follows (`0.86.x`). A native component lookup draws children, an exception
+package follows (the version in `Platform.constants.reactNativeVersion`).
+A native component lookup draws children, an exception
 reaching `ExceptionsManager.handleException` goes to `console.error`, and there is
 no symbolication server or dev server.
 
 ## Random values and uuid
 
-`react-native-get-random-values` resolves to `react-native-roku/get-random-values`.
+The previous renderer supplied `react-native-get-random-values`.
 Importing it installs `crypto.getRandomValues` and `crypto.randomUUID`, which `uuid`
 and `nanoid` call. The bytes are the same ones `expo-crypto` returns: the Roku
 runtime's `crypto.getRandomBytes`, OpenSSL's `RAND_bytes` on the device. No call ever
@@ -822,26 +930,40 @@ WatermelonDB’s LokiJS adapter explicitly.
 
 ## Storage through react-native-mmkv
 
-`react-native-mmkv` resolves to `react-native-roku/mmkv`: version 3's `new MMKV()`
+The preview host failed at import in NitroModules. Keep the working
+renderer and lockfile for an existing store until you have verified
+a [replacement](library-support.md#does-not-load-yet).
+
+The [0.88.3 MMKV adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/mmkv.ts)
+issued the `C21_MMKV_` codes below. Neither preview package supplies
+that adapter. If the app fails in NitroModules, address the import first.
+That failure says nothing about the saved data or the key.
+
+The old adapter supplied version 3's `new MMKV()`
 and version 4's `createMMKV()`, with `getString`, `getNumber`, `getBoolean`,
 `getBuffer`, `set`, `remove` (and version 3's `delete`), `contains`, `getAllKeys`,
 `clearAll`, listeners and the hooks (`useMMKV`, `useMMKVString`, `useMMKVNumber`,
 `useMMKVBoolean`, `useMMKVBuffer`, `useMMKVObject`, `useMMKVListener`, `useMMKVKeys`).
-Data is kept in the channel's device registry, read and written synchronously.
-The registry is small (about 32 KB for a channel), so a write it refuses throws
-from `set`; a flush that fails later is reported and the next write throws
-`C21_MMKV_PERSIST`; a host without a synchronous registry throws `C21_MMKV_STORAGE`.
-An `encryptionKey` encrypts values synchronously with AES-GCM and random nonces
-from Roku. If the key is wrong or missing, MMKV warns once and reads an empty
-store. Writes, deletes through the instance and key changes fail with
-`C21_MMKV_ENCRYPTION` until the correct key is supplied. Both recovery strategies
-preserve the records. Only use `deleteMMKV(id)` for an intentional reset.
-Legacy plaintext reads still work and an encrypted store encrypts each value
-when it is next written.
-`encrypt(key)` and `recrypt(key)` rotate all stored values. `decrypt()` and
-`recrypt(undefined)` remove encryption.
+The adapter read and wrote the channel registry synchronously.
+
+- A host without synchronous registry access raised `C21_MMKV_STORAGE`.
+  A refused write threw from `set`. A later flush failure was reported
+  and the next write threw `C21_MMKV_PERSIST`.
+- With a wrong or missing key for an encrypted store, the adapter warned
+  and showed an empty store. Writes, deletes through the instance and key
+  changes failed with `C21_MMKV_ENCRYPTION`. Both recovery strategies
+  preserved records. Only use `deleteMMKV(id)` for an intentional reset.
+- The old adapter supported `encryptionKey` and could read legacy plaintext
+  values, encrypting them on the next write to each value. `encrypt(key)`
+  and `recrypt(key)` rotated stored values. `decrypt()` and
+  `recrypt(undefined)` removed encryption.
 
 ## Keychain and encrypted storage
+
+These are earlier bindings. The preview pair has no replacement for
+`react-native-encrypted-storage`. Its native module dependency was
+[identified in source](library-support.md#does-not-load-yet) and still
+needs a host test.
 
 `react-native-keychain` and `react-native-encrypted-storage` use Roku's device
 encryption and channel registry. Generic credentials, internet credentials and
@@ -854,58 +976,57 @@ storage rejects library credential operations. The registry capacity applies.
 
 ## Expo device, application and localization
 
-`expo-device`, `expo-application` and `expo-localization` read the same device
-description as `react-native-device-info` and `react-native-localize`. Their
-constants are read when the module loads, which in a Roku app is after the
-native root exists. `expo-device` reports `deviceType: DeviceType.TV`, the
-model name and number, `Roku OS` and its version; memory, year class and CPU
-facts are `null` and `getUptimeAsync` rejects with `C03_EXPO_DEVICE`.
-`isDevice` defaults to true and is false when the model identifies Roku Cloud
-Emulator at import time. `isSideLoadingEnabledAsync` confirms a
-sideloaded app from its channel ID and rejects when the status is unknown.
-`isRootedExperimentalAsync` rejects because Roku reports no rooting status.
-`expo-application` reports the channel's title, ID (`dev` when sideloaded) and
-`major.minor.build` version; install times reject with
-`C03_EXPO_APPLICATION`, and `getAndroidId` and the install referrer are empty
-strings, as outside Android. `expo-localization` returns one locale (with currency,
-separators, text direction, measurement system and temperature unit) and one
-Gregorian calendar in the device's time zone.
+The 0.88.3 renderer supplied all three adapters. Neither the 0.88.4-rc.2
+renderer nor `@react-native-roku/adapters@0.88.0-rc.1` registers them.
+Test each upstream import and the operation you use before relying on
+these earlier return values or catching these codes.
+
+- [`expo-device` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoDevice.ts)
+  reported `DeviceType.TV`, Roku OS and available model information.
+  Memory, year class and CPU facts were `null`. `getUptimeAsync` rejected
+  with `C03_EXPO_DEVICE`. The emulator check ran at import time.
+  `isSideLoadingEnabledAsync` returned true for channel ID `dev` and
+  rejected otherwise. `isRootedExperimentalAsync` also rejected.
+- [`expo-application` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoApplication.ts)
+  exposed the channel title, ID and version. Installation time requests
+  rejected with `C03_EXPO_APPLICATION`. `getAndroidId` and
+  `getInstallReferrerAsync` returned or resolved to empty strings.
+- [`expo-localization` in 0.88.3](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/expoLocalization.ts)
+  returned one locale with currency, separators, text direction,
+  measurement system and temperature unit, and one Gregorian calendar
+  in the device’s time zone.
 
 ## Locale through react-native-localize
 
-`react-native-localize` resolves to `react-native-roku/localize`. `getLocales()`
-returns the device's one locale from Roku's `currentLocale` (`en_US` becomes
-`languageTag: "en-US"`; Arabic, Hebrew, Persian and Urdu are right to left),
-`getCountry()` the device's country and `getTimeZone()` the time zone the
-device reported. `findBestLanguageTag` matches a full tag first, then the
+The preview no longer includes this adapter. Check the
+[native and shared paths](library-support.md#does-not-load-yet)
+before relying on a device locale.
+
+The [0.88.3 locale adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/localize.ts)
+used the device’s `currentLocale`. For example, `getLocales()` returned
+one entry with `languageTag: "en-US"` for `en_US`. The adapter marked
+Arabic, Hebrew, Persian and Urdu as right to left. That flag described
+the language. It did not switch the layout direction.
+`getCountry()` returned the country and `getTimeZone()` the device’s
+time zone, falling back to `Etc/UTC`. `findBestLanguageTag` matched a full tag first, then the
 language alone. `getCurrencies`, `getNumberFormatSettings`, `uses24HourClock`,
-`usesMetricSystem` and `getTemperatureUnit` come from a small country and
-language table; a country it does not list has no currency. `getCalendar` is
-`gregorian`, and `openAppLanguageSettings` resolves
-and opens nothing.
+`usesMetricSystem` and `getTemperatureUnit` used a small country and
+language table. An unlisted country had no currency entry. `getCalendar`
+returned `gregorian` and `openAppLanguageSettings` resolved without
+opening a settings screen.
 
-## Build settings through react-native-config
+## Public build settings
 
-Starting with 0.88.3, list public keys in `roku.config.json` using
-`"dotenvImports": ["API_URL"]`. Unlisted keys are excluded. An env file
-containing values requires at least one public name when this module loads.
-
-The Roku build resolves `react-native-config` to a module made from the app's
-env file when it bundles: `.env` in the app root, or the file the `ENVFILE`
-environment variable names (`ENVFILE=.env.production npm run roku:build`).
-Lines are `KEY=value`, optionally after `export`; quotes are removed, a `#`
-starts a comment outside quotes, and nothing is expanded, as in
-react-native-config. The module's default export, its `Config` export and
-`getConstants()` return the same frozen object; without an env file it is
-empty. The esbuild build watches the env file in `dev`; Metro builds write the
-module to `.roku/env/`. Values ship inside the channel, so they are not secret.
+The renderer has retired its `react-native-config` adapter. For named imports
+such as `import { API_BASE } from "@env"`, set
+`"dotenvImports": ["API_BASE"]` in `roku.config.json`. Both bundlers use
+`.env` or the file selected by `ENVFILE`. Missing values are `undefined`.
+Every selected value ships in the channel. Never include secrets.
 
 ## How Roku resolves platform code
 
-Roku is treated as an Android-flavoured TV when an app or library has nothing
-Roku-specific, so React Native code written for Android or iOS builds and runs
-without changes. Anything Roku-specific you write always wins, and a fallback
-never changes an app that already has Roku or native files.
+Platform file selection can reuse portable code. A fallback to an Android
+or iOS file cannot provide that platform's native runtime.
 
 - `Platform.OS` stays `"roku"`, with `Platform.isTV` true. Code that checks
   `Platform.OS === "android"` does not take the Android branch. Use
@@ -915,22 +1036,24 @@ never changes an app that already has Roku or native files.
   (`android` first), and a development build warns once, naming the keys, so you
   can add a `roku`, `native` or `default` key. Values are returned as given: a
   function is not called and a nested object is not merged.
-- Platform files are chosen in this order: `.roku` (or `.tv`), then the plain
-  file or a `.native` file, then `.android`, then `.ios`. A library that ships
-  only `Foo.ios.js` and `Foo.android.js` builds with `Foo.android.js`; a library
-  that ships `Foo.js` and `Foo.android.js` uses `Foo.js`. This applies inside
-  `node_modules`, in the esbuild and Metro frontends alike, and also to a
-  package entry (`"main": "src/index"`) or a folder's `index` file. The build
-  warns once per package, naming the first file it chose. With esbuild, a
-  `.native` file is used when there is no plain file. If an app's plain file
-  renders an HTML element and a native sibling exists, Roku uses the native
-  sibling for relative imports and bundler-resolved aliases.
-- One package is the exception for now: inside `react-native-drawer-layout` a
-  `.native` file beats the plain one, then `.android` does (its web `Drawer`
-  calls `addEventListener` on a view, and its plain `GestureHandler` does
-  nothing). `@react-navigation/drawer` takes its `.native` `addCancelListener`,
-  so Back closes the drawer. The general order above is unchanged; whether
-  `.native` should outrank the plain file everywhere is still the owner's decision.
+- For a relative import such as `./Card`, the [shared resolver](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/resolution.mjs)
+  normally tries `Card.roku`, `Card.tv` and `Card`, then the same variants
+  of `Card/index`. In app code a plain file that renders a recognized HTML
+  element can give way to a `.native` sibling. This also applies to
+  resolved app aliases.
+- For packages supplying Roku bindings and libraries served by a
+  companion, the default order is `.roku`, `.tv`, `.native`, then plain.
+  A [binding declaration](library-support.md) can set `nativeFiles: false`
+  to keep the usual order.
+- A dependency's plain file with a runtime import of `unstable_createElement`
+  from `react-native` or `react-native-web`, or a `react-native-web/` subpath,
+  can also select a native or mobile sibling. An explicit dependency order
+  disables this check. See [fallback selection](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/platformFallback.mjs).
+- When ordinary resolution fails, esbuild checks for a `.native` sibling
+  before mobile fallbacks. By default the mobile fallback order is
+  Android then iOS. For example, with just `Card.android.js` and
+  `Card.ios.js`, Android wins. The fallback warning identifies the first
+  such choice per package.
 - To prefer native siblings for relative imports in app and workspace source, set
   `"platformFileOrder": {"app": ["roku", "tv", "native", "android", "default"]}` in
   `roku.config.json`. A separate `dependencies` list applies to files under
@@ -942,16 +1065,21 @@ never changes an app that already has Roku or native files.
   map the import in `roku.config.json` `"modules"`; or set `"platformFallback"`
   in `roku.config.json` to `false` (no Android or iOS fallback) or to a list such
   as `["ios"]` or `["ios", "android"]` for the order to try.
-- Unknown native modules return `null` from `TurboModuleRegistry.get` and
-  `undefined` from `NativeModules`. Required lookup with `getEnforcing` throws.
-  RNSound, RNCClipboard and RNBootSplash have limited compatibility helpers
-  for loading libraries. Unsupported operations throw or reject.
-  Register real modules for storage, payments, authentication and consent.
+- The [starter TypeScript configuration](https://github.com/react-native-roku/react-native-roku/blob/HEAD/tsconfig.consumer.json)
+  uses `moduleSuffixes: [".roku", ""]` and the `roku` custom condition.
+  It does not mirror every bundler fallback. Use a `.roku.tsx` file
+  beside the shared screen when the editor and build disagree.
+- For an unregistered module, `TurboModuleRegistry.get` returns `null`,
+  `NativeModules` returns `undefined` for that property and
+  `getEnforcing` throws. This includes `RNSound`, `RNCClipboard` and
+  `RNBootSplash` in the [unbound renderer](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/nativeModules.test.ts).
+  Check [library bindings](library-support.md) before importing a package
+  that requires one of these modules at startup.
 
 ## Packages, Node modules and fonts
 
-Both builds (esbuild and Metro) choose a package's files the way React Native
-does, so a library that works in a React Native app resolves without changes.
+Both esbuild and Metro recognize React Native package entries. Check
+which entry your package supplies and whether it calls a native module.
 
 - **Entries.** A package's `react-native` entry is used first, then `browser`,
   then the ordinary ones. For `exports` the conditions are `roku`, `react-native`,
@@ -1023,39 +1151,38 @@ does, so a library that works in a React Native app resolves without changes.
 
 ## Libraries with Android or iOS code
 
-After bundling, the build looks at each installed package in the bundle. One
-with Android or iOS code (`codegenConfig`, `android/build.gradle` or a
-podspec) that has no Roku adapter gets a warning from `build` and `run`:
+The build checks bundled packages for `codegenConfig`, a top-level
+`.podspec` or an Android build file (`android/build.gradle` or
+`android/build.gradle.kts`). For example, the
+[warning fixture](https://github.com/react-native-roku/react-native-roku/blob/HEAD/build/nativeLibraries.test.mjs)
+has an app that imports `native-axis`. With the CLI prefix, the
+warning reads
 
 ```text
-Warning: react-native-splash-screen (imported by src/App.tsx) contains Android or iOS code,
-which Roku cannot load. Code that needs its native view gets a component that draws only its children
-(C03_NATIVE_COMPONENT), and missing required native modules throw. On Roku use
-nothing: Roku shows roku.config.json's background color while it starts, for example in a .roku.tsx file
-next to the importing file.
+Warning: native-axis (imported by src/App.tsx) contains Android or iOS code, which Roku cannot load. Check for a Roku binding or a .roku file. See docs/library-support.md.
 ```
 
-Code left out by tree shaking is not reported. Some of these libraries still
-work if the app never calls their native part, so this is a warning, not an
-error. When the bundler itself fails inside such a library (often Flow syntax
-written for Metro), the build error starts with the same explanation.
+The importer appears when the build finds a direct import outside
+`node_modules`. The check skips packages supplied by a Roku declaration,
+the core runtime packages and files that contribute zero bytes. It
+uses bundle metadata, so a clean report cannot establish that every
+native method works.
 
-A library can also bring its own Roku native module or native view and keep its
-real JavaScript, with no adapter and no warning. The library's author declares
-them in its `package.json`; see [supplying Roku native modules and views from a
-library](library-support.md). This is experimental.
+For a warning, identify which native feature the app needs. Check
+[installed bindings](library-support.md) and try the feature through
+its public API. If the library cannot run on Roku, move the import
+to the other platform's implementation and provide a `.roku.tsx`
+alternative. When bundling itself fails inside a native dependency,
+look for `The Roku build stopped inside a native library.` and the
+underlying error.
 
 ## Libraries with no Roku equivalent
 
-A Roku has no web view, no maps, no Skia GPU renderer, no share sheet and no
-Chromecast sender. These libraries resolve to adapters that keep the library's
-import shape, draw an empty view with the style they are given (and the children
-where the library has them), and say so once in development
-(`C32_PLATFORM_API`). They never report success for something that did not
-happen: `onLoad`, `onReady`, `onMapReady` and the other callbacks do not fire,
-hooks return the not-available answers, and an operation whose made-up answer
-would send the app the wrong way (a map snapshot, a Cast action) rejects.
-Guard them with `Platform.OS` and use the alternative below on Roku.
+**The table describes older bundled adapters.** In particular, the
+preview host failed to load Skia. WebView, the YouTube wrapper and
+Share need separate checks. See [versions and alternatives](library-support.md#does-not-load-yet).
+Keep unsupported imports in platform-specific files. A `Platform.OS`
+check around a component cannot prevent a top-level import from running.
 
 | Library                       | On Roku                                                                                                                                                                         | Use instead                                                                                                       |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -1076,39 +1203,33 @@ Loading hooks return `null`, and the Skia factory still returns inert objects.
 The `Matrix4`, `translate`, `scale` and `multiply4` helpers return row-major
 matrices for JavaScript calculations.
 
-`react-native-pager-view` has a real adapter: it draws the current page only
+The earlier `react-native-pager-view` adapter drew the current page only
 (`initialPage` first), and `setPage` and `setPageWithoutAnimation` move to
 another page at once and report it through `onPageSelected`. There is no touch
 swiping, scroll offset or overdrag, and pages that are not current are not
 mounted. Move between pages from a key press handler or a tab bar.
 
-`LayoutAnimation.configureNext` applies the next layout change at once, with one
-development warning. `PermissionsAndroid.check` resolves `false` and `request`
-resolves `"denied"`, with one warning. `codegenNativeComponent` and
-`codegenNativeCommands` are exported (a component that draws its children, and
-commands that do nothing). `react-native-keyboard-controller` provides
+The earlier `react-native-keyboard-controller` adapter provided
 `KeyboardProvider`, `KeyboardAvoidingView` and `KeyboardAwareScrollView`.
 The aware scroll view uses regular scrolling and preserves its children and
 ref. The system text-entry dialog leaves the application's viewport unchanged.
 Phone keyboard animations, hooks and native controller commands are unavailable.
 
-## Amplitude analytics
+### React Native APIs in the current renderer
 
-`@amplitude/analytics-react-native` uses its own JavaScript client for storage
-and delivery. The Roku bridge supplies observed device facts and network
-changes. It respects the client's tracking options and supplies no mobile
-advertising identifiers or legacy native events.
-
-## Segment analytics
-
-`@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
-Its Roku bridge reports channel, device, network and viewport facts. The
-channel-scoped device ID is included only when the app opts in through
-`collectDeviceId`. Mobile native plugins and native store actions are unavailable.
+`LayoutAnimation.configureNext` leaves layout changes immediate and
+schedules its completion callback asynchronously. `PermissionsAndroid.check`
+resolves `false` and `request` resolves `"denied"`. Both APIs warn in
+development. `codegenNativeComponent` looks up a registered component
+before falling back to a view that draws its children.
+`codegenNativeCommands` drops calls to the listed commands.
 
 ## Mobile permissions
 
-`react-native-permissions` resolves to `react-native-roku/permissions`. Phone
+For the preview, check the [shared package behavior](library-support.md#does-not-load-yet).
+The package is separate from React Native’s `PermissionsAndroid`.
+
+The previous renderer supplied `react-native-permissions`. Phone
 permission and notification checks and requests resolve as unavailable. A request
 for settings or a mobile picker resolves without opening anything and warns
 once in development. The TV has no location accuracy to report, so location
@@ -1116,40 +1237,31 @@ accuracy checks and requests reject.
 
 ## Amplitude analytics
 
-`@amplitude/analytics-react-native` uses its own JavaScript client for storage
-and delivery. The Roku bridge supplies observed device facts and network
-changes. It respects the client's tracking options and supplies no mobile
-advertising identifiers or legacy native events.
+The [0.88.3 bridge](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/amplitudeNative.ts)
+supplied device facts and network changes to `@amplitude/analytics-react-native`.
+The current renderer does not include that bridge.
 
 ## Segment analytics
 
-`@segment/analytics-react-native` uses its JavaScript client and AsyncStorage.
-Its Roku bridge reports channel, device, network and viewport facts. The
-channel-scoped device ID is included only when the app opts in through
-`collectDeviceId`. Mobile native plugins and native store actions are unavailable.
+The [0.88.3 bridge](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/services/segmentNative.ts)
+reported channel, device, network and viewport facts to
+`@segment/analytics-react-native`. It gated the channel-scoped device
+ID on `collectDeviceId`. The current renderer does not include that bridge.
 
 ## React Native Firebase
 
-A Roku has no Firebase native services. `@react-native-firebase/app` takes its
-web fallback, which expects the app to call `initializeApp` with real options;
-an app written for a phone only calls `getApp()`, `getCrashlytics()` or `log()`,
-and failed with "No Firebase App '[DEFAULT]' has been created". The build
-corrects that one file of the pinned 27.2.0 package (`build/firebase.mjs`,
-for the esbuild and Metro frontends; another shape of the file fails the build
-with a request to review it):
+The preview no longer applies the [0.88.3 correction](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/build/firebase.mjs)
+to `@react-native-firebase/app` 27.2.0. That build patched the web
+fallback for a phone app that called `getApp()` before initializing
+a default app. It provided an empty default configuration and a
+Crashlytics module that recorded nothing. It did not supply a backend
+for services such as authentication.
 
-- `getApp()` and `getApps()` find a `[DEFAULT]` app with empty options, and the
-  first use says once in development (`RNR_FIREBASE_UNAVAILABLE`) that Firebase
-  native services are not available on Roku. An app that calls
-  `initializeApp` for `[DEFAULT]` itself first keeps the library's own behavior.
-- `@react-native-firebase/crashlytics` has a native module that records
-  nothing: `log`, `recordError`, `setAttribute` and the rest do nothing, no
-  report is waiting, and `crash()` does not crash. Crash reporting that does
-  nothing is an accepted loss on a TV.
-- Nothing an app would act on is made up. Auth and the other services that
-  answer from a backend get no stand-in: a sign-in rejects with the library's
-  error, because the empty app has no project to sign in to. Use the Firebase
-  JavaScript SDK or its REST API, or a device-code flow, on Roku.
+If startup fails with `No Firebase App '[DEFAULT]' has been created`,
+check which SDK the Roku bundle selected and where initialization
+runs. Keep mobile-only imports out of the Roku entry. Verify that
+the installed implementation actually delivers events before relying
+on its reports.
 
 ## Library files that mix `export` and `module.exports`
 
@@ -1161,7 +1273,11 @@ frontend gives such a file under `node_modules` its own `module` and `exports`
 
 ## Network state through NetInfo
 
-`@react-native-community/netinfo` resolves to `react-native-roku/netinfo`. The
+The preview host reported a missing `RNCNetInfo` module. See the
+[version and fallback](library-support.md#does-not-load-yet) before
+using the earlier adapter behavior below.
+
+The previous renderer supplied `@react-native-community/netinfo`. The
 device-facts task enables Roku's link-status and internet-status events and
 publishes three facts after it answers the startup request, so the check never
 delays the first screen: whether there is a link, `GetConnectionType()`
@@ -1182,7 +1298,10 @@ under 1 ms. Changes (unplugging the cable) were checked with host tests only.
 
 ## Video through expo-video
 
-`expo-video` resolves to `react-native-roku/expo-video`, and `expo` to a small
+The preview host failed during startup. See the [package list](library-support.md#does-not-load-yet)
+and [video migration steps](upgrading.md#moving-video-integrations-from-the-preview).
+
+The retired adapter mapped `expo-video` to a video component and `expo` to a small
 module with `useEvent`, `useEventListener`, `registerRootComponent` (key
 `main`), `isRunningInExpoGo` and a JavaScript `EventEmitter`;
 `requireNativeModule` throws `C03_NATIVE_MODULE`, because Expo's native modules
@@ -1215,6 +1334,100 @@ On a Roku Ultra a screen with `useVideoPlayer` (setup calling `play()`),
 `readyToPlay`, playing, time updates and a 60-second duration, paused and
 resumed.
 
+## Video content fields
+
+`SceneVideoSource` from `react-native-roku/primitives` accepts sidecar files
+in `subtitleTracks`. Each entry needs a three-letter ISO 639-2/B `Language`,
+a nonempty `Description` and a `TrackName` containing a packaged or HTTP(S)
+file address. For example, set
+`[{ Language: "eng", Description: "English", TrackName: "pkg:/captions.srt" }]`.
+Available tracks, current selection and visible captions are separate. Roku's
+caption settings still apply.
+
+`minBandwidth` and `maxBandwidth` are positive integer limits in kbps, with
+the minimum below the maximum if both are present. Omit either for no bound.
+These are [content metadata](https://developer.roku.com/dev/docs/content-metadata)
+for adaptive sources. A field write cannot confirm the selected variant.
+Changing these source fields replaces the mounted content.
+
+## Native video protection
+
+`SceneVideoSource.drmParams` accepts a `keySystem` of `widevine` or
+`playready` and an HTTP(S) `licenseServerURL`. Prefer HTTPS. Roku handles
+the license request. These options do not configure custom license headers
+or return a challenge to JavaScript. Keep credentials out of logs. Media
+headers are separate. Removing the field on replacement starts clear content
+without retaining the prior configuration.
+
+For Widevine, set `"widevine": true` in `roku.config.json` and rebuild the
+channel. This adds `requires_widevine_drm=1` and `requires_widevine_version=1.0`
+to both SDK and CLI manifests. The default is off. Roku deprecates PlayReady
+and restricts it to UK Streaming Store apps. A successful field write cannot
+establish entitlement, decryption or playback. Review Roku's
+[content metadata](https://developer.roku.com/dev/docs/content-metadata),
+[manifest requirements](https://developer.roku.com/dev/docs/playing-videos)
+and [content protection rules](https://developer.roku.com/dev/docs/content-protection).
+
+## Observing a video view
+
+Use the binding level 1 entry `react-native-roku/primitives`. A
+`SceneVideoObserver` can wrap a direct `SceneGraphVideo` or a component that
+renders one internally. The observer adds no layout node. Use one scope per
+video. A nested scope owns its own view. If two views share the same scope,
+events and range reads are suppressed while the choice is ambiguous.
+
+```tsx
+import { SceneVideoObserver } from "react-native-roku/primitives";
+
+<SceneVideoObserver
+  ref={observer}
+  onObservation={({ kind, snapshot }) => {
+    if (kind === "frame") showFirstFrame(snapshot.renderedPosition);
+  }}
+  onLoad={({ snapshot, startPosition }) => recordStart(snapshot.state, startPosition)}
+  onBufferingProgress={showPercentage}
+>
+  <Movie />
+</SceneVideoObserver>;
+```
+
+The `SceneVideoObserverRef` exposes `hasActiveSource()` and
+`getDownloadedTimeRanges()`. The former checks for a mounted source,
+including a paused one. Calling Stop detaches it immediately. Resuming
+reattaches it. Switching sources clears the old ranges and starts a new
+sequence. A range is a pair of seconds. An absent list means unknown.
+
+For each `VideoObservation`, the scope’s `onObservation` runs synchronously
+before the view’s `onObservation` on the same turn, so the view can rely on
+the recorded frame when it acknowledges a seek. After that callback, `onLoad` reports the first playing or paused
+state or the first frame, whichever arrives first. Its optional
+`startPosition` is the requested time in seconds. Duration can arrive later.
+Keep a loading view until `frame`. A `progress` sample alone cannot establish
+presentation. `snapshot.renderedPosition` tracks the last observed VOD sample.
+Use `seek` for confirmation. Live UTC timestamps do not confirm VOD seeks.
+
+A direct view also accepts `onBufferingStatus`. It reports valid percentage
+and boolean `prebufferDone` fields as available, plus a finite nonnegative
+`actualStart` in seconds when prebuffering is complete. Prebuffer completion
+alone does not indicate presentation. See [Video](https://developer.roku.com/dev/docs/video).
+
+For native view bindings, use `resolveVideoFormat(uri, type?, fallback?)` and
+`videoSourceError(source)` before mounting. `videoTracks("audio" | "subtitle", value)`
+reads IDs and display metadata from the available track lists. Map IDs to
+the library's own selection model. `videoReady(event)` and
+`videoEndedBeforePlayback(snapshot)` classify observations. If a consumer
+needs a single terminal error, create one `createVideoFailureReporter(report)`
+per source, pass each event to `observe(event)` and call `retire()` on removal.
+It collects details for one turn. Use the raw stream for later updates.
+
+Allocate one `createVideoStateTracker()` per source when deriving playback events.
+Call it with each state, including `"error"` on native failure. The result gives
+`playing`, `buffering`, their `playingChanged` and `bufferingChanged` flags, and
+`finished` for the first finish since play. It leaves the raw stream intact.
+`dispatchMediaEvent(listener, onFailure, ...args)` calls one listener in the
+current turn and directs thrown errors and rejected promises to the binding's
+diagnostic callback. The binding controls subscriber order, retirement and payloads.
+
 ## Video error observations
 
 `SceneGraphVideo` observes native `errorCode` and structured `errorInfo` as well
@@ -1246,7 +1459,7 @@ stops, finishes, fails or the node retires.
 
 ## Sound clips through react-native-sound
 
-`react-native-sound` resolves to `react-native-roku/sound`. One Sound owns
+The previous renderer supplied `react-native-sound`. One Sound owns
 one Roku audio resource. It reports readiness and completion from the decoder.
 It plays packaged PCM WAV, packaged audio and supported HTTP audio. Use a
 packaged path or HTTP URL. Play, pause, stop, loops, release, mute and stream
@@ -1255,6 +1468,13 @@ provide no playback clock. System volume, channel count, stereo panning,
 variable speed and pitch are unavailable. Device playback is pending.
 
 ## Audio resource
+
+For a packaged PCM WAV, `format: "wav"` uses a separate SoundEffect
+node. Use a `pkg:/` URI without headers. A ready load status can arrive
+before playback. Pause stops the effect and the next play restarts it.
+Only zero is a valid seek target. `getCurrentPosition()` rejects because
+SoundEffect supplies no playback clock. The streaming rules below apply
+to the Audio node.
 
 `SceneGraphAudio` from `/media` mounts a nonvisual Audio node, with an explicit
 MP3, MP4, FLAC, HLS or AAC-ADTS stream format and optional request headers.
@@ -1285,12 +1505,23 @@ output, seek accuracy or firmware cleanup. See Roku's
 
 ## Wrapped styled text
 
-Nested `Text` with wrapping uses whole-run font widths to break attributed text
-into lines. Its native group retains one `MultiStyleLabel` per line, preserving
-fonts, colors, explicit blank lines, authored line heights and tail ellipsis.
+Without outer letter spacing or shadows, nested `Text` with wrapping uses
+whole-run font widths to break attributed text
+into lines, preserving fonts, colors, explicit blank lines, authored line
+heights and tail ellipsis. Its native group usually retains one
+`MultiStyleLabel` per line. A line with several runs including a packaged
+`monospace` face can use separate labels to preserve spaces between runs.
 Line nodes are reused across edits and retired when a paragraph shrinks or its
 ancestor unmounts. Exact packaged fonts must finish preparation before commit.
-Single-line mixed text retains the direct native label path.
+In this case, `numberOfLines={1}` uses a single native mixed label.
+
+With a raster provider, nonzero `letterSpacing`, a `textShadowColor` or
+a `textShadowRadius` on the outer mixed `Text` requests a bitmap first,
+even with `numberOfLines={1}`. The [mixed bitmap renderer](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/graphics/inlineRaster.ts)
+requires 1–64 runs that fit one line, share bitmap geometry and have no
+visible shadow. Overflow rejects the request with `C04_INLINE_WRAP`.
+If a current request still fails after a retry, the renderer can fall
+back to a plain label (`C04_TEXT_RASTER`), losing the nested styles.
 
 `FontResources` and both project builders select explicit physical font files
 from `fonts.families` before measurement, native Labels or raster work. Each
@@ -1299,17 +1530,22 @@ deletions keep existing readiness, metadata and newly sized font resources on
 that captured map; reconfiguration requires a new owner. Host URI checks and
 installed Node/Hermes raster-request checks establish this identity boundary. A logical
 family declares `normal`/`italic` maps for static weights 100–900 in steps of 100;
-RN `normal` and `bold` select 400 and 700. A missing face or unsupported weight
-fails before allocation. Named physical families remain usable by controls that
+RN `normal` and `bold` select 400 and 700. A declaration that points to an
+unknown asset fails with `C04_FONT_FACE_CONFIG`. When rendering a logical
+family, the selector prefers the requested slant and uses an available slant
+if needed. It then [matches a declared weight](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/layout/fontFaces.mjs).
+For example, with normal 400 and 700 but only italic 400, a request for
+italic 700 selects italic 400. Named physical families remain usable by controls that
 already select a concrete face and normalize their weight to 400. No synthetic
 bold/italic or variable-font axis selection is implied. Applying italic to a
 declared physical normal face selects the group's corresponding real italic
 file at that physical weight. Conflicting mappings fail explicitly.
 
-The paragraph budget is 64 runs, 32,768 code points and 512 native lines.
-Nested and plain `Text` share one line breaker, so adding a styled run does not
-move a line break. Wrapped tracked/shadowed mixed text still needs the raster
-adapter. Native shaping, baseline alignment,
+The wrapped paragraph budget is 64 runs, 32,768 code points and 512 laid-out
+lines. Nested and plain `Text` share a line breaker, but nested text measures
+each run separately. A new style can change the measured width and move a
+line break. Wrapped mixed text can lose letter spacing and shadows
+(`C04_INLINE_RASTER`). Native shaping, baseline alignment,
 accessibility and physical font fidelity remain device-pending. Host contracts
 and independent packed-consumer checks establish layout fields and cleanup.
 
@@ -1317,14 +1553,17 @@ Tabular digits use an explicit static font asset, shared by measurement, Labels,
 mixed text and raster requests. Configure `fonts.variants: ["tabular-nums"]` in
 the public project builder. `prepareRokuFontAssets` from `build/project` provides
 the same preparation for custom build integrations; `fontVariantFamily` from
-`fonts` owns the logical face key. A missing configured face fails before native
-allocation instead of silently drawing proportional digits.
+`fonts` owns the logical face key. When `Text` requests tabular digits
+without a packaged variant, `FontResources` uses the underlying face and
+reports `C04_FONT_VARIANT_ASSET` in development. An unsupported runtime
+variant uses the same fallback with `C04_FONT_VARIANT`.
 
 The build profile admits standalone static TrueType fonts with an unconditional
 single-glyph OpenType `tnum` feature. It retains outlines, advances, Unicode
 coverage and license records, changes family identifiers, and recalculates
-checksums. Contextual/language-specific feature profiles, variable fonts and
-other `fontVariant` values require further implementation and are rejected.
+checksums. Contextual or language-specific features and variable fonts
+fall outside that build profile. In `fonts.variants` the builder accepts
+only `"tabular-nums"` entries.
 Browser font output and SDK compilation do not qualify native typography.
 
 ## Text wrapping and truncation
@@ -1346,13 +1585,19 @@ within the constraint. A zero-width constraint shows no text. With
 a grapheme boundary before `…`; text after a newline also counts as cut
 content. Spaces before the ellipsis are dropped.
 
-`ellipsizeMode` accepts `tail` (default), `head`, `middle` and `clip`. `head`
+For plain text, `ellipsizeMode` accepts `tail` (default), `head`, `middle` and `clip`. `head`
 and `middle` apply to single-line text (`numberOfLines={1}`), where newlines
 read as spaces; with more lines they fall back to `tail`, like React Native on
 Android. `clip` cuts the last visible line at the last grapheme that fits,
-without an ellipsis, rather than clipping a glyph at the edge. Nested styled
-text always truncates at the tail. Changing only the mode remounts the native
-label.
+without an ellipsis. Changing only the mode remounts the plain native label.
+
+For nested styles on the [native label path](#wrapped-styled-text),
+the single-line `MultiStyleLabel` gets the
+complete styled text, wrapping disabled and `…` as its ellipsis. Roku
+controls the cut. For wrapped styles, the paragraph layout adds `…` at the
+tail when the line limit hides content. Neither path selects a different
+cut for `head`, `middle` or `clip`. Keep a filename or channel identifier
+in a single plain string if both ends must remain visible with `middle`.
 
 Text rasters sample whole-pixel shadows directly and use bilinear sampling
 for fractional offsets. The PNG writer keeps every scanline byte, encodes long
@@ -1470,8 +1715,9 @@ anchor a row below the viewport or below that minimum index.
 
 `numColumns` groups equal-height items into vertical rows, with
 `columnWrapperStyle` composed after the default row direction. Incomplete final
-rows retain only their actual items; this is not masonry. The mapping follows
-the pinned React Native 0.86.2-0 `FlatList.js`: `renderItem` and `keyExtractor`
+rows retain only their actual items. The
+[FlatList guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/FlatList.md)
+walks through a four-column restore. `renderItem` and `keyExtractor`
 receive original item indices, while `getItemLayout` receives the original data
 and a **row index**. `initialScrollIndex`, `scrollToIndex`, failed-index reports,
 initial/batch limits and separators likewise address rows. Declared offsets must
@@ -1511,22 +1757,20 @@ remain pending. See the upstream
 [batch configuration](https://reactnative.dev/docs/optimizing-flatlist-configuration)
 for the responsiveness/fill-rate tradeoff.
 
-`onEndReached({ distanceFromEnd })` and `onEndReachedThreshold` work as in
-React Native, so an infinite list can load its next page. The callback runs when
+Use `onEndReached({ distanceFromEnd })` to request the next page. It runs when
 the distance from the visible end to the content end is within the threshold
-(in viewport lengths, default 2), after the first layout, a scroll (including the
-scroll that moves focus into view), a content size change or new data. It runs
-once for a given content length, runs again after the data grows, and runs again
-after the list has been scrolled back beyond the threshold. Content shorter than
+(`onEndReachedThreshold` in viewport lengths, default 2). Check for a call
+on first layout, after a scroll (including one that moves focus into view)
+or when the content size changes. While within the threshold it runs once
+per content length. Moving outside and back in permits a fresh call even
+at the same length. Content shorter than
 the viewport reports a distance of 0. `onStartReached({ distanceFromStart })` and
 `onStartReachedThreshold` behave the same way at the start. Both work for
 horizontal lists, and with `numColumns` the distance is measured along the rows.
-An edge is reported only once the row there has a declared or measured length, so
-a list without `getItemLayout` waits until that row has mounted. One difference
-from React Native 0.86: when no threshold is given, this list uses the documented
-default of 2 viewport lengths, where the reference code checks only 2 points.
-Content with zero length never reports. These are host contracts; native scrolling
-is not qualified.
+For a nonempty list the row at that edge must have a declared or measured
+length. Content with zero length never reports. If the callback throws or
+returns a rejected promise, the list warns once in development and still
+counts the notification as delivered. Handle retries in the app.
 
 `onViewableItemsChanged` and one `viewabilityConfig` form a bounded JavaScript
 profile. Known row metrics in the retained range determine viewability after
@@ -1557,7 +1801,16 @@ programmatic scroll does not fabricate a native drag or record interaction.
 Native drag delivery remains pending. Callback function replacement uses the
 current committed function, including pending timer delivery. Same-value configs
 are allowed; changing config values or callback nullability requires a new list
-React key. `viewabilityConfigCallbackPairs` fails explicitly. Retirement cancels
+React key.
+
+For TypeScript with `FlatList` or `VirtualizedList`, pass `viewabilityConfig`
+and `onViewableItemsChanged` separately. Only `SectionList` declares
+`viewabilityConfigCallbackPairs` among these three lists. At runtime, if
+pairs reach the list, only the first pair is used. Its config and callback
+each fall back to the corresponding list prop when missing. Extra pairs
+trigger `C05_LIST_VIEWABILITY_PAIRS` (a warning by default).
+
+Retirement cancels
 pending callbacks and revokes saved interaction handles. Independent consumers
 cover 30,001 items with bounded retained work; the SDK/Canvas column fixture
 separately checks original-item token delivery. This profile does not certify
@@ -1611,7 +1864,7 @@ observations. Null/empty recycling keys share the default identity. This follows
 the [Expo recycling intent](https://docs.expo.dev/versions/latest/sdk/image/#recyclingkey)
 within the existing Poster subset, rather than claiming the entire Image API.
 
-Success requires observed readiness and positive intrinsic dimensions. Public
+Success requires observed readiness and positive decoded dimensions. Public
 callback chains stop if a callback retires or replaces the image owner.
 `onDisplay` here describes a loaded renderable Poster raster; it does not
 acknowledge a physical device frame. Host fields and independent packed-consumer
@@ -1639,8 +1892,11 @@ them (`C08_IMAGE_HEADERS` warning), because the Poster cannot send headers.
 
 `Image.getSize`, `getSizeWithHeaders` and `prefetch` load the image through a
 Poster that is attached with zero opacity and removed afterwards, and wait for
-the Poster to report that the bitmap is ready and its size. Callers of the same
-address share one load. They need a mounted native root; without one, or if
+the Poster to report that the bitmap is ready and its size. On the same
+root, concurrent size queries for a resolved URI share one load. Concurrent
+prefetches of that URI share a separate load with bounded decode dimensions.
+The [image probe](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/imageProbe.ts)
+belongs to the most recently mounted native root. Without a root, or if
 the root unmounts, or after 30 seconds, `getSize` rejects (`C08_IMAGE_NO_ROOT`,
 `C08_IMAGE_RETIRED`, `C08_IMAGE_TIMEOUT`) and `prefetch` resolves `false`, as it
 does when any image fails to load. Whether the device keeps the bitmap after
@@ -1648,18 +1904,32 @@ the Poster is removed is not verified, so `queryCache` always resolves `{}` and
 `clearMemoryCache`/`clearDiskCache` resolve `false`. `resolveAssetSource`
 returns `{ uri, width, height, scale }` (0 and 1 when the source does not say).
 
-`defaultSource`, `loadingIndicatorSource` and `placeholder` set the Poster's
-loading bitmap. `tintColor` (prop or style) sets `blendColor`, which multiplies
+The loading bitmap comes from `placeholder`, then `defaultSource`, then
+`loadingIndicatorSource`, using the first non-null value.
+`tintColor` (prop or style) sets `blendColor`, which multiplies
 the image color, so it matches a tint only for white or transparent artwork.
 `src`, `width`, `height` and `alt` work. `blurRadius`, `fadeDuration`,
 `progressiveRenderingEnabled`, `crossOrigin`, `referrerPolicy`, `srcSet`,
-`resizeMethod` and `onProgress` are accepted and have no effect (the Poster has
-no blur, fade, CORS or progress report). `resizeMode="repeat"` cannot tile and
-shows the image at its own size. Device behavior of all of this is pending.
+`resizeMultiplier` and `onProgress` are accepted and have no effect (the Poster has
+no blur, fade, CORS or progress report).
+
+`resizeMode` controls how the image fits the frame. `repeat` and `center`
+request no scaling, with no tiling. When the texture bounds are smaller
+than the viewport, even these modes use `limitSize`. `resizeMethod="resize"`
+requests decode bounds from the laid-out frame for scaled images unless
+`allowDownscaling={false}`. A smaller texture budget can independently
+require bounds. The direct renderer with a UI resolution also bounds
+`cover`, `contain` and `stretch` in physical pixels. A bounded Poster
+with zero width or height gets no image URI until the frame has room.
+Actual device decoding remains unverified.
 
 ## Clipboard text
 
-`@react-native-clipboard/clipboard` resolves to `react-native-roku/clipboard`.
+The preview pair has no replacement for the previous adapter.
+The [source review](library-support.md#does-not-load-yet) found
+a requirement for `RNCClipboard`. A host run is pending.
+
+The previous renderer supplied `@react-native-clipboard/clipboard`.
 Text and text arrays are shared by the channel's React roots while the
 JavaScript runtime is active. The hook and removable listeners get updates
 when the text changes. Image clipboard methods return the empty answer with
@@ -1678,7 +1948,11 @@ This does not qualify native focus styling or a new TextInput press API.
 
 An editable `TextInput` is a remote focus target, as on react-native-tvos:
 Select on it opens the keyboard, and `autoFocus` gives it focus when it mounts
-(without opening the keyboard). `editable={false}` keeps it out of focus. Its
+(without opening the keyboard). Set `readOnly` to keep it out of remote
+focus. With `readOnly` omitted, `editable={false}` has the same effect.
+Explicit `readOnly={false}` wins over `editable={false}`. Setting
+`inputMode="none"` or `showSoftInputOnFocus={false}` blocks opening
+the dialog but can leave the remote target in place. Its
 default accessibility role is `text`. `onChange` receives
 `{ nativeEvent: { text, eventCount, target } }` with every `onChangeText`.
 The field display applies `textAlign` to the value and the placeholder.
@@ -1693,8 +1967,10 @@ One dialog is admitted at a time. SDK and Canvas ports publish observed edits to
 updates the same editor; an unchanged controlled echo preserves its draft and
 revision. Programmatic updates do not manufacture input events. OK submits the
 accepted text through `onSubmitEditing`, without repeating an already observed
-change. Cancel/Back ends editing without submission; changes already published
-to React are retained. Legacy custom ports without `subscribeText` provide only
+change. Cancel/Back ends editing without submission. Changes already published
+to React are retained. For the current session, `onEndEditing` can receive
+that draft on Cancel, followed by `onBlur`. Only `onSubmitEditing` signals
+acceptance. Legacy custom ports without `subscribeText` provide only
 accepted-value delivery. Blur, unmount, backgrounding and host retirement
 cancel the request; stale replies cannot edit a replacement field. The bridge
 limits title/text size, masks secure entry, bounds editing to ten minutes and
@@ -1726,13 +2002,15 @@ have host contracts; actual native editing and race behavior remain unqualified.
 closure observation, after accepted text/submission/blur callbacks. Logical
 cancellation alone, an unshown editor, a missing acknowledgement or host disposal
 cannot manufacture this event. New editors and retired roots fence old callbacks.
-`keyboardDidShow` fires when an editor opens Roku's keyboard dialog, on ports
-that report its close (the SDK host's does), so every show is followed by
-`keyboardDidHide` once the close is observed. As on
-Android, the Will and frame events are accepted and never fire. Events carry a
-zero-size `endCoordinates`, because the dialog covers the app instead of
-resizing it; `Keyboard.metrics()` is `undefined` and `isVisible()` follows the
-open dialog. Custom ports can provide the optional
+`keyboardDidShow` fires when the renderer starts tracking a session that
+provides a close promise. A show can occur without a matching hide.
+`Keyboard.isVisible()` can become false when the field releases a session,
+before the host confirms closure. See the
+[search example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Keyboard.md)
+for a way to check the two paths separately.
+The Will and frame events are accepted and never fire. Events carry a
+zero-size `endCoordinates` because the dialog covers the app. `Keyboard.metrics()`
+is `undefined`. Custom ports can provide the optional
 `TextEntrySession.closed` promise: true means an observed close, false means
 unconfirmed/disposed/failed admission; omit it when closure cannot be observed.
 
@@ -1767,7 +2045,10 @@ Physical focus restoration, masking and firmware behavior remain device-pending.
 
 ## Navigation history
 
-The Expo Router adapter owns a JavaScript location history when an app builds its
+Use [Expo Router's own entry and hooks](getting-started.md#expo-router) today.
+The next two paragraphs describe the previous provider.
+
+The old Expo Router adapter owns a JavaScript location history when an app builds its
 own shell with `RouterStore` and `RokuRouterProvider` (file-based routes are in
 [Expo Router](#expo-router) below). `dismissTo` returns
 to the most recent identical normalized href, preserving that entry's identity;
@@ -1810,6 +2091,16 @@ arrival or native event-order guarantees.
 
 ## Expo Router
 
+Use the [companion's build plugin](getting-started.md#expo-router) to
+generate the route context and load the original Expo Router. A Stack
+with hidden headers and no transition animation passed push and Back
+on the Ultra and Stick. The earlier provider and store are unavailable.
+
+### Historical behavior of the bundled router
+
+The following route and subpath descriptions apply to the previous
+implementation. Check any other behavior against your installed library.
+
 An app with an `app` (or `src/app`) folder keeps its route files and its
 layouts: `_layout` files with `Stack`, `Tabs` or `Slot`, `index`, `[id]`,
 `[...rest]`, `(group)` folders, `+not-found`, `Redirect`, `Link`, `useRouter`,
@@ -1818,7 +2109,7 @@ lists. The adapter implements these on its own navigation state. It does not run
 Expo Router or React Navigation underneath, so an app still depends on neither
 at run time; see the registry for each export's status and limits.
 
-How the build finds the routes. Expo Router's entry gets its routes from
+The following description covers how earlier releases found routes. Expo Router's entry gets its routes from
 `require.context`, which neither the esbuild nor the Metro build provides on a
 Roku. The build instead lists the files of the routes folder (`app`, then
 `src/app`, or `"routes"` in `roku.config.json`) and generates the root component
@@ -1907,6 +2198,8 @@ What does not, or differs:
 
 ### Expo Router subpaths
 
+These are historical results for the bundled router.
+
 `expo-router/react-navigation` resolves to the router's own answers for the
 names Expo Router re-exports from React Navigation: `useNavigation`, `useRoute`,
 `useNavigationState`, `useIsFocused`, `useFocusEffect`, the themes (`DefaultTheme`,
@@ -1939,6 +2232,17 @@ warning, as are icons given only as `sf`, `xcasset`, `drawable` or `md` (pass `s
 Routes without a trigger still get a tab, and `BottomAccessory` draws nothing.
 
 ## React Navigation
+
+For this candidate use the [navigation setup](getting-started.md#react-navigation)
+and check the [installed bindings](library-support.md#what-changed-in-0884-rc2).
+The preview companion supplies `RNSScreenStack` for `react-native-screens`.
+The `C09_SCREENS_SEARCH_BAR` warning below belonged to the
+[0.88.3 SearchBar adapter](https://github.com/react-native-roku/react-native-roku/blob/v0.88.3/src/react-native/screens.ts).
+For a search field, see [TextInput](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TextInput.md).
+The versions, host runs and device results below describe the earlier
+bundled adapters.
+
+### Historical behavior of the bundled navigators
 
 `@react-navigation/native` 7.5.2 with `@react-navigation/native-stack` 7.21.1
 runs on the Roku adapters, and so do `@react-navigation/stack` 7.12.2 and
@@ -2023,11 +2327,9 @@ What does not, or differs:
   runtime (the drawer and its screens, through the Reanimated and gesture-handler
   adapters); it has not been tried on a device. Nothing can swipe it open.
 
-The Roku build takes the React Native variants of three files in
-`@react-navigation/native` (`useBackButton`, `useDocumentTitle` and
-`useLinking`). The portable variants never listen for Back, and read `document`
-and `window.history`, which a channel does not have. Other `.native` files are
-not used: most import native modules that this package does not implement.
+The earlier build selected native variants of `useBackButton`,
+`useDocumentTitle` and `useLinking`. Check the [current file selection](#how-roku-resolves-platform-code)
+if a different version assumes a browser or misses remote Back presses.
 
 ## Focus recovery
 
@@ -2062,6 +2364,12 @@ keyboard dialog while the app re-rendered behind it kept the dialog focused.
 
 ## System state
 
+Use [AppState](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AppState.md)
+to respond to channel lifecycle changes and memory warnings. A `change`
+event alone does not imply a `focus` or `blur` event. Those depend on
+`appFocused` observations. To track a card in a row, use `onFocus` and
+`onBlur` on the card.
+
 `react-native-roku/system` exports `NativeSystemState`, the store behind
 `AppState`, `Appearance` and `AccessibilityInfo`. A host publishes the facts it
 observed (`appState`, `colorScheme`, `reduceMotion`, `screenReader`,
@@ -2093,6 +2401,25 @@ protection, durable relaunch, interrupted-write or revocation behavior. Those
 requirements remain pending native qualification.
 
 ## Firmware web boundary
+
+The runtime supplies `navigator.product` as `"ReactNative"` when there is no
+`navigator`. It leaves an existing navigator alone. React Native's `FormData`
+supports `append`, `getAll` and `getParts`. Pass it as the body of a `Request`
+or `fetch` to send text fields, including repeated names. Leave `Content-Type`
+unset so the runtime can include the matching multipart boundary. A supplied
+header is preserved. A header without a boundary triggers a development
+warning because the server may be unable to parse the form. If you supply
+a boundary, use one nonempty value that does not start a delimiter line in
+the form. Ambiguous or empty boundaries fail before dispatch. When forwarding
+a request, omitting `body` or passing `body: null` keeps its original text,
+including an encoded form. An empty string replaces the body. Sending a
+portable request with its own body consumes that body, and so does building
+another request from it with `new Request(request)`. Call `request.clone()`
+first if you need another copy.
+A file part (`{ uri, name, type }`) fails with
+`C22_FETCH_BODY` before dispatch because the transport carries text only.
+Roku has no `XMLHttpRequest`, `Blob`, `File` or `FileReader` shim. Use the
+fetch path in HTTP libraries. Firmware delivery of multipart forms is unverified.
 
 Roku's [documented fetch deviations](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-runtime-and-debugging-fetch-spec-deviations)
 include absent typed feature metadata, a throwing global AbortController
@@ -2140,8 +2467,12 @@ same native request; they do not simulate a separate OS reader
 cursor or certify accessibility traversal. Unknown/retired tags cannot select a
 replacement node. Retired refs cannot measure, focus or mutate a later mount
 with the same authored ID, including through a delayed font/native commit.
-Only the `focus` accessibility event is implemented; other event types fail
-explicitly. Committed accessibility hiding and ordinary native focus admission
+Only the `focus` accessibility event is implemented. By default,
+`AccessibilityInfo.sendAccessibilityEvent` ignores other event types
+and warns in development (`C25_ACCESSIBILITY_EVENT`). See the
+[focus shortcut](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/findNodeHandle.md)
+and [motion preference example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/AccessibilityInfo.md).
+Committed accessibility hiding and ordinary native focus admission
 still apply. A TextInput ref resolves its current backing host for tag lookup
 and accessibility requests, without invoking editing `focus()` or opening its
 keyboard. Its non-focusable display label does not become a separately movable
@@ -2298,9 +2629,14 @@ physical layout still needs device review. Other view props, including
 
 ## Pressable controls
 
-Pressable registers a remote-control target. It becomes focused only when Roku
-reports focus, then calls `onPressIn`, `onPressOut` and `onPress` for Select, or
-`onLongPress` after `delayLongPress`. Style and children functions receive
+Pressable registers a remote-control target. After observed focus, Select
+down calls `onPressIn`. A tap on the same eligible target calls `onPressOut`
+then `onPress`. A recognized hold calls `onLongPress` once and suppresses
+`onPress`. The default `delayLongPress` is 500 ms. The global `longSelect`
+event follows key repeats on a separate path. See the
+[tap and hold example](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/Pressable.md#distinguish-a-tap-from-a-hold).
+
+Style and children functions receive
 `{ pressed, focused, hovered }`; `hovered` is always false because there is no
 pointer. Rendering is pure: the latest props reach input callbacks through an
 effect, so StrictMode replay and unfinished concurrent renders cannot run stale
@@ -2325,17 +2661,18 @@ as in React Native.
 
 ### Touchables
 
-`TouchableOpacity`, `TouchableHighlight` and `TouchableWithoutFeedback` are thin
-wrappers over Pressable, so focus, Select, long press, `disabled`,
-`hasTVPreferredFocus`, `nextFocus*`, accessibility props and refs behave the
-same way. React Native on TV shows touchable feedback on focus rather than on
-touch-down, and so does this package; feedback is therefore visible while Select
-is held. As with Pressable here, `disabled` also takes the control out of
-focus, while React Native keeps disabled touchables focusable.
+The touchables use Pressable for remote input. `disabled` removes the
+control from focus. Use `hasTVPreferredFocus` and `nextFocus*` for focus
+requests. Opacity and underlay feedback follow focus, so the viewer can
+see the selected control before pressing Select.
 
 - `TouchableOpacity` sets its opacity to `activeOpacity` (default 0.2) while
   focused and enabled, and restores the style's opacity on blur. The change is
-  immediate; React Native animates it over 150–250 ms.
+  immediate.
+- [`TouchableNativeFeedback`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/TouchableNativeFeedback.md)
+  renders a `TouchableOpacity` and warns in development. It drops
+  `background` and `useForeground`. The Android ripple helpers return
+  descriptors, but no ripple is drawn.
 - `TouchableHighlight` needs exactly one child. While focused, and only when it
   has a press handler, it shows `underlayColor` (default black) as its
   background, sets the child's opacity to `activeOpacity` (default 0.85) and
@@ -2346,8 +2683,8 @@ focus, while React Native keeps disabled touchables focusable.
   Pressable that sizes to its content. Its own `style` prop is not accepted,
   because React Native ignores it.
 
-Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
-`delayPressOut` are not accepted. `TouchableNativeFeedback` is not exported.
+Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn`
+and `delayPressOut` do not change how the remote selects a control.
 
 ### Switch
 
@@ -2356,10 +2693,11 @@ Touch-only props such as `hitSlop`, `pressRetentionOffset`, `delayPressIn` and
 calls `onChange({ nativeEvent: { value, target, timestamp } })` and then
 `onValueChange(next)`. `trackColor`, `thumbColor`, `ios_backgroundColor` (the
 off-track fallback), `disabled`, `hasTVPreferredFocus`, `nextFocus*`, `testID`
-and `accessibilityLabel` work as upstream; the role is `switch` with a checked
-state. The track is a fixed 64x32 square with a 28x28 thumb, with a white ring
-while focused. Rounded corners are not drawn (they need the OS 16 effect
-capability), and the deprecated tint props are not accepted.
+and `accessibilityLabel` are supported. The default role is `switch` with a
+checked state. The track is a fixed 64 × 32 rectangle with a 28 × 28 thumb
+and a white focus ring. The [control tests](https://github.com/react-native-roku/react-native-roku/blob/HEAD/src/react-native/controlPropReview.test.ts)
+cover ignored children and obsolete `onTintColor`, `tintColor` and
+`thumbTintColor` props.
 
 ### VirtualizedList
 
@@ -2391,14 +2729,20 @@ Row keys are the section `key` (or its index) plus the item key.
 
 The ref method `scrollToLocation({ sectionIndex, itemIndex, animated, viewOffset,
 viewPosition })` maps to `scrollToIndex`. As upstream, `itemIndex` 0 is the
-section header and 1 is the first item; the footer follows the last item. A
-slot whose header or footer is not rendered goes to the nearest row of that
-section. `getItemLayout(sections, index)` counts a header and a footer slot for
-every section, as upstream, whether or not they render.
+section header and 1 is the first item. The footer follows the last item.
+An omitted header or footer resolves to the first or last row of the section.
+If the section has no rows, the target becomes the next available row or,
+at the end, the last row of the list. A list with no rows throws `C05_LIST_INDEX`.
+
+`initialScrollIndex` addresses the flattened rows. A nonzero starting row
+needs `getItemLayout(sections, index)`, whose index counts a header and
+a footer slot for every section, even when you omit the renderers.
+See [the two-day schedule](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/components/SectionList.md)
+for an example where the row and slot differ.
 
 `stickySectionHeadersEnabled` is accepted but headers do not stick. `inverted: true`
-draws the rows in their normal order with one warning; `refreshing` and `onRefresh` are accepted and ignored; `numColumns` and
-`initialScrollIndex` are not accepted.
+draws the rows in their normal order with one warning. `refreshing` and `onRefresh`
+are accepted and ignored. `numColumns` is unavailable.
 
 ## Windowed collections
 
@@ -2417,7 +2761,8 @@ and all items in that row share one controller, matching the pinned upstream
 cell renderer. Replaced item objects refresh `leadingItem` while retaining
 other separator state. Retired controllers cannot update a returning key.
 Measured separators can change size; declared layout remains the consumer's
-responsibility. Viewability callbacks remain outside this subset.
+responsibility. Viewability callbacks report qualifying items, with one
+configuration per list.
 
 `removeClippedSubviews` is an optimization hint: native groups remain attached
 inside the retained React window for both values. React windowing still unmounts

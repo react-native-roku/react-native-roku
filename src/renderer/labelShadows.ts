@@ -1,6 +1,12 @@
 import type { SceneGraphPort, SceneNodeRef } from "../scene/sceneGraph.types";
 import { sceneAffine, inverseAffine } from "../layout/affine";
 
+/** Internal optimization between Direct and the SDK adapter. */
+export interface RendererPort extends SceneGraphPort {
+  /** Only for a node's first fields, before any earlier values need restoring. */
+  setInitial?: SceneGraphPort["set"];
+}
+
 interface LabelShadow {
   readonly ref: SceneNodeRef;
   x: number;
@@ -43,7 +49,7 @@ function updateClip(port: SceneGraphPort, shadow: LabelShadow) {
  * Label in the same transaction. Its font and line fields come from the final
  * foreground plan, after display-density adjustments. Only the foreground owns
  * an id, focus, events and an entry in Yoga. */
-export function withLabelShadows(port: SceneGraphPort): SceneGraphPort {
+export function withLabelShadows(port: RendererPort): RendererPort {
   const shadows = new WeakMap<SceneNodeRef, LabelShadow>();
   return {
     root: port.root,
@@ -59,6 +65,11 @@ export function withLabelShadows(port: SceneGraphPort): SceneGraphPort {
       const shadow = shadows.get(child);
       if (shadow) port.remove(parent, shadow.ref);
       port.remove(parent, child);
+    },
+    setInitial(node, field, value) {
+      if (!port.setInitial || field === "rnrTextShadow" || shadows.has(node))
+        this.set(node, field, value);
+      else port.setInitial(node, field, value);
     },
     set(node, field, value) {
       let shadow = shadows.get(node);

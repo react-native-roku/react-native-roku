@@ -41,7 +41,7 @@ const shelfEnv = {
   ROKU_SHELF_ACTIVATION: "0",
 };
 
-const media = ["video", "expo-video", "tracks"];
+const media = ["video", "tracks"];
 
 /** Every fixture: how to build it into `dir`, and which nested files a run reads. */
 export const fixtures = {
@@ -69,9 +69,6 @@ export const fixtures = {
   },
   dense: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "dense"]],
-  },
-  adapters: {
-    command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "adapters"]],
   },
   large: {
     command: (tgz, dir) => ["node", ["benchmarks/consumers/prepare.mjs", tgz, dir, "large"]],

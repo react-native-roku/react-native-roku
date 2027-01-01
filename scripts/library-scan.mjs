@@ -47,6 +47,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const checkout = resolve(here, "..");
 const GIB = 1024 ** 3;
 const usage = `Usage: pnpm scan:libraries [options]
+  --operations       Exercise Zustand, AsyncStorage and Video after their first host commit
+  --library-archive=TGZ  Test a local package in place of one --only library
+  --pair=DIR         With --operations, compare without/with a reviewed local companion pair
   --rnr=DIR          Pack this react-native-roku checkout and scan it (default: this checkout)
   --archive=TGZ      Scan this packed react-native-roku archive instead
   --only=a,b         Scan only these libraries (exact names); writes under the work directory
@@ -83,6 +86,9 @@ for (const value of args) {
   if (
     !value.startsWith("--") ||
     ![
+      "operations",
+      "pair",
+      "library-archive",
       "rnr",
       "archive",
       "only",
@@ -119,6 +125,18 @@ if (flag("help")) {
   process.exit(0);
 }
 
+const probing = flag("operations");
+if (
+  args.some((arg) => arg.startsWith("--operations=")) ||
+  (probing && (flag("no-render") || flag("refresh-data") || flag("resume"))) ||
+  (args.some((arg) => arg.split("=")[0] === "--pair") &&
+    (!option("pair") || !probing || option("archive") || option("rnr")))
+)
+  throw Error(
+    "Use --operations with rendering and fresh inputs. --pair=DIR supplies both archives.",
+  );
+const probes = probing ? await import("./libraryOperations.mjs") : null;
+const pair = option("pair") ? probes.readPair(resolve(option("pair"))) : null;
 const scanDirectory = resolve(checkout, "compatibility/library-scan");
 const listPath = resolve(scanDirectory, "libraries.json");
 const libraryList = JSON.parse(readFileSync(listPath, "utf8"));
@@ -129,8 +147,42 @@ if (!["esbuild", "metro"].includes(bundler)) {
 }
 const metroRun = bundler === "metro";
 // A Metro run keeps its own files beside the esbuild ones and is merged into them.
-const label = option("label") ?? (metroRun ? "metro" : undefined);
-const only = option("only")?.split(",").filter(Boolean);
+const label = option("label") ?? (metroRun && !probing ? "metro" : undefined);
+const only =
+  option("only")?.split(",").filter(Boolean) ?? (probing ? Object.keys(probes.operations) : null);
+if (probing && (!only.length || only.some((name) => !Object.hasOwn(probes.operations, name))))
+  throw Error("Choose a library with an operation probe");
+// A local library is an explicit input. Keep its bytes separate from catalog runs.
+const subjectArgs = args.filter((arg) => arg.split("=")[0] === "--library-archive");
+let localLibrary;
+if (subjectArgs.length) {
+  if (
+    subjectArgs.length !== 1 ||
+    !option("library-archive") ||
+    only?.length !== 1 ||
+    pair ||
+    flag("resume") ||
+    flag("refresh-data") ||
+    flag("report-only")
+  )
+    throw Error(
+      "Use --library-archive=TGZ with a single --only name and a fresh scan without --pair.",
+    );
+  const bytes = readFileSync(option("library-archive"));
+  const result = spawnSync("tar", ["-xOzf", "-", "package/package.json"], {
+    input: bytes,
+    encoding: "utf8",
+  });
+  if (result.status !== 0)
+    throw Error("Cannot read package/package.json from the library archive.");
+  const { name, version } = JSON.parse(result.stdout);
+  if (name !== only[0] || typeof version !== "string" || !version)
+    throw Error("Library archive must match --only and have a version.");
+  localLibrary = {
+    bytes,
+    identity: { name, version, sha256: createHash("sha256").update(bytes).digest("hex") },
+  };
+}
 const top = option("top") ? Number(option("top")) : null;
 if (top !== null && !(Number.isInteger(top) && top > 0)) {
   console.error(`--top is a positive whole number\n\n${usage}`);
@@ -145,7 +197,10 @@ if (args.some((value) => value.startsWith("--offline-render=")) || (offlineRende
 const renderNetworkPolicy = offlineRender ? "macos-deny-network" : "host-default";
 const devWarningsOn = renderOn && (flag("dev-warnings") || (!metroRun && !flag("no-dev-warnings")));
 const work = resolve(option("work") ?? resolve(checkout, ".local/library-scan"));
-const out = resolve(option("out") ?? (only ? resolve(work, "only") : scanDirectory));
+const out = resolve(
+  option("out") ??
+    (probing ? resolve(work, "operations", bundler) : only ? resolve(work, "only") : scanDirectory),
+);
 const resultsPath = resolve(out, label ? `results.${label}.json` : "results.json");
 const reportPath = resolve(out, label ? `REPORT.${label}.md` : "REPORT.md");
 
@@ -165,6 +220,14 @@ function formatFiles(files) {
 function writeOutputs(meta, results, comparison, comparisonLabels) {
   mkdirSync(out, { recursive: true });
   const summary = summarize(results);
+  if (meta.operations)
+    summary.operations = {
+      passed: results.filter((row) => row.operation?.status === "passed").length,
+      regressions: results
+        .filter((row) => row.issues?.length)
+        .map((row) => ({ name: row.name, issues: row.issues })),
+      deviceQualified: false,
+    };
   writeFileSync(
     resultsPath,
     JSON.stringify(
@@ -202,7 +265,7 @@ if (flag("report-only")) {
  * class and the report shows it beside the esbuild one. Either run can come first.
  */
 function mergeCompanion(comparison, comparisonLabels) {
-  if (label && label !== "metro") return;
+  if (probing || (label && label !== "metro")) return;
   const basePath = resolve(out, "results.json");
   const metroPath = resolve(out, "results.metro.json");
   if (!existsSync(basePath) || !existsSync(metroPath)) return;
@@ -294,8 +357,8 @@ let archive;
 let source;
 let branch = null;
 let commit = null;
-if (option("archive")) {
-  archive = resolve(option("archive"));
+if (pair || option("archive")) {
+  archive = pair?.archive ?? resolve(option("archive"));
   source = "archive";
 } else {
   const directory = resolve(option("rnr") ?? checkout);
@@ -357,7 +420,8 @@ const slug = (name) => name.replace(/^@/, "").replace(/[/@]/g, "__");
 const recordsDirectory = resolve(
   work,
   "records",
-  "isolated-v1",
+  probing ? "operations-v1" : "isolated-v1",
+  localLibrary?.identity.sha256 ?? "",
   `${archiveSha256}${metroRun ? "-metro" : ""}${renderOn ? "" : "-norender"}${devWarningsOn ? "" : "-nodev"}${offlineRender ? "-offline-render" : ""}`,
 );
 mkdirSync(recordsDirectory, { recursive: true });
@@ -365,6 +429,7 @@ const timeoutMs = Number(option("timeout") ?? (metroRun ? 480 : 240)) * 1000;
 const renderTimeoutMs = Number(option("render-timeout") ?? 60) * 1000;
 
 function appSource(library) {
+  if (library.probe) return probes.operationSource(library.name);
   return [
     "// @ts-nocheck",
     'import * as React from "react";',
@@ -394,9 +459,14 @@ function createConsumer(directory, library) {
     // Every React Native app template installs it, and libraries compiled by Babel assume it.
     "@babel/runtime": "7.29.16",
   };
+  if (library.withCompanion) dependencies[pair.receipt.name] = "file:" + pair.companion;
   // The Metro frontend needs its tool cohort, as `react-native-roku init --bundler=metro` installs it.
   if (metroRun) Object.assign(dependencies, metroCohort);
   for (const name of library.packages) dependencies[name] = library.versions?.[name] ?? "latest";
+  if (localLibrary && library.name === localLibrary.identity.name) {
+    writeFileSync(resolve(directory, "subject.tgz"), localLibrary.bytes);
+    dependencies[library.name] = "file:./subject.tgz";
+  }
   writeFileSync(
     resolve(directory, "package.json"),
     JSON.stringify(
@@ -413,7 +483,12 @@ function createConsumer(directory, library) {
   writeFileSync(
     resolve(directory, "roku.config.json"),
     JSON.stringify(
-      { name: "LibraryScan", entry: "src/App.tsx", ...(metroRun ? { bundler: "metro" } : {}) },
+      {
+        name: "LibraryScan",
+        entry: "src/App.tsx",
+        ...(library.withCompanion ? { trustedLibraries: pair.trustedLibraries } : {}),
+        ...(metroRun ? { bundler: "metro" } : {}),
+      },
       null,
       2,
     ),
@@ -576,14 +651,17 @@ function renderConsumer(directory, build, roots) {
 }
 
 function scanLibrary(library) {
-  const directory = resolve(consumers, slug(library.name));
+  const directory = resolve(
+    consumers,
+    slug(library.name) + (library.withCompanion ? "-companion" : ""),
+  );
   rmSync(directory, { recursive: true, force: true });
   createConsumer(directory, library);
   const roots = [directory, scratch, work];
   const observation = {
     name: library.name,
     adapter: adapted.has(library.name),
-    nativeLibrarySupport: registry.nativeLibrarySupport?.[library.name],
+
     fallbacks,
   };
   const timings = {};
@@ -640,10 +718,16 @@ function scanLibrary(library) {
   if (installed.status === 0) {
     const libraryRoot = resolve(directory, "node_modules", library.name);
     inspection = existsSync(libraryRoot) ? inspectPackage(libraryRoot) : null;
+    if (localLibrary && inspection?.version !== localLibrary.identity.version)
+      throw Error("Installed library version differs from the supplied archive.");
     const buildOut = resolve(directory, "scan-build.json");
     const harness = resolve(directory, ".scan", "harness.mjs");
     started = Date.now();
-    const child = runBuild(directory, buildOut, renderOn ? [`--harness=${harness}`] : []);
+    const child = runBuild(
+      directory,
+      buildOut,
+      renderOn ? [`--harness=${harness}`, ...(probing ? ["--operation=" + library.name] : [])] : [],
+    );
     timings.buildMs = Date.now() - started;
     if (existsSync(buildOut)) build = JSON.parse(readFileSync(buildOut, "utf8"));
     else
@@ -664,6 +748,7 @@ function scanLibrary(library) {
         })),
       );
     }
+    if (Object.hasOwn(build.registrations ?? {}, library.name)) observation.adapter = false;
     observation.bundledPackage = observation.adapter
       ? null
       : Boolean(build.packages?.[library.name]);
@@ -745,6 +830,13 @@ function scanLibrary(library) {
       .slice(0, 3),
     bundle: build?.ok
       ? {
+          ...(probing ? { bundler: build.bundler } : {}),
+          implementation: observation.adapter
+            ? "adapter"
+            : observation.bundledPackage
+              ? "installed"
+              : "unobserved",
+          registration: build.registrations?.[library.name] ?? null,
           outputBytes: build.outputBytes ?? null,
           packages: Object.keys(build.packages ?? {}).length,
           nativeLibraries: (build.nativeLibraries ?? []).map((item) => item.name),
@@ -776,6 +868,22 @@ function scanLibrary(library) {
     ...(peers.length ? { peersInstalled: peers } : {}),
     timings: { ...timings, total: Date.now() - startedLibrary },
   };
+  if (probing) {
+    record.operation = render?.operation ?? {
+      status: "blocked",
+      stage: build?.ok ? "render" : observation.install.ok ? "build" : "install",
+      message: render?.message ?? record.reason,
+    };
+    record.selectedFiles = build?.selectedFiles ?? [];
+    record.audit = build?.audit ?? null;
+    record.provider =
+      record.bundle?.registration?.providers?.join(", ") ||
+      (observation.adapter ? "renderer" : null);
+    if (record.operation.status !== "passed" && record.fix === "none") {
+      record.fix = "investigate";
+      record.fixNote = record.operation.message;
+    }
+  }
   record.scratchBytes = directorySize(directory);
   if (!keep) rmSync(directory, { recursive: true, force: true });
   return record;
@@ -865,7 +973,14 @@ for (const [index, library] of selected.entries()) {
   try {
     ensureKeeper();
     ensureBaseline();
-    record = scanLibrary(library);
+    const subject = { ...library, probe: probing, versions: { ...library.versions } };
+    if (pair?.pins[library.name]) subject.versions[library.name] = pair.pins[library.name];
+    record = scanLibrary(subject);
+    if (pair) {
+      const control = record;
+      record = scanLibrary({ ...subject, withCompanion: true });
+      record.control = control;
+    }
   } catch (error) {
     record = {
       name: library.name,
@@ -884,6 +999,10 @@ for (const [index, library] of selected.entries()) {
       warnings: [],
       timings: { total: Date.now() - startedLibrary },
     };
+  }
+  if (probing) {
+    record.issues = probes.issuesFor(record, pair);
+    console.log(library.name, record.operation?.status ?? "unverified", ...record.issues);
   }
   peakScratch = Math.max(peakScratch, record.scratchBytes ?? 0);
   if (!keepStore) peakStore = Math.max(peakStore, pruneStore() ?? 0);
@@ -907,8 +1026,10 @@ for (const record of results) {
 const complete = results.length === selected.length;
 const storeBytes = directorySize(store);
 const meta = {
+  ...(localLibrary ? { libraryArchive: localLibrary.identity } : {}),
   scannedAt: new Date().toISOString().slice(0, 10),
   node: process.versions.node,
+  ...(probing ? { operations: true, device: "unverified", pair: pair?.receipt ?? null } : {}),
   stage: "frontend",
   bundler,
   rnr: {
@@ -953,6 +1074,8 @@ for (const [name, count] of Object.entries(summary.counts))
 console.log(
   `Wrote ${relative(process.cwd(), resultsPath)} and ${relative(process.cwd(), reportPath)}`,
 );
+if (probing && (!results.length || results.some((row) => row.issues.length > 0)))
+  process.exitCode = 1;
 if (stoppedFor) {
   console.error(`Stopped early: ${stoppedFor}. Run again with --resume to continue.`);
   process.exit(stoppedFor === "time limit" ? 4 : 3);

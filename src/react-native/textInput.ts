@@ -2,6 +2,7 @@ import {
   createElement,
   forwardRef,
   useEffect,
+  useInsertionEffect,
   useMemo,
   useLayoutEffect,
   useImperativeHandle,
@@ -15,9 +16,13 @@ import { RokuHostError } from "../scene/sceneGraph.types";
 import { useNativeHost } from "./nativeHostContext";
 import type { TextEntrySession } from "../services/DeviceServices";
 import { MAX_TEXT_ENTRY_LENGTH } from "../services/textEntryRequest";
+import { graphemeBoundaries } from "../layout/textSegmentation";
 import { AppState } from "./environment";
 import { prepareKeyboardFocus, trackKeyboardSession } from "./keyboard";
 import { warnOnce } from "../host/degrade";
+import { warnIgnoredProps } from "./ignoredProps";
+
+declare const __DEV__: boolean;
 
 export interface NativeTextInputProps extends NativeTextProps {
   readonly value?: string;
@@ -28,7 +33,7 @@ export interface NativeTextInputProps extends NativeTextProps {
   readonly inputMode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
   readonly onEndEditing?: (event: { nativeEvent: { text: string } }) => void;
   readonly placeholder?: string;
-  readonly placeholderTextColor?: string;
+  readonly placeholderTextColor?: string | number;
   readonly textAlign?: "left" | "right" | "center" | "start" | "end";
   readonly secureTextEntry?: boolean;
   readonly multiline?: boolean;
@@ -65,10 +70,83 @@ const warnTextInputObserver = () =>
     "A TextInput callback failed. The current editor and other notifications can still continue.",
   );
 
-function textInputLimit(maxLength: number | undefined): number {
-  return maxLength == null || Number.isNaN(maxLength)
+const warnEditorCleanup = () =>
+  warnOnce(
+    "text-input-cleanup",
+    "C07_TEXT_ENTRY",
+    "TextInput stopped using a keyboard session after a cleanup failure. Check the keyboard port.",
+  );
+
+// Like React Native, only a string controls the editor. Never log the draft.
+function inputText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value != null)
+    degraded("C04_INPUT_TEXT", "Ignoring a non-string TextInput value. Pass text as a string.");
+}
+
+function isEditable(input: NativeTextInputProps) {
+  return input.readOnly !== undefined ? !input.readOnly : input.editable !== false;
+}
+
+function allowsKeyboard(input: NativeTextInputProps) {
+  return isEditable(input) && input.showSoftInputOnFocus !== false && input.inputMode !== "none";
+}
+
+function keyboardTitle(input: NativeTextInputProps): string {
+  const title =
+    inputText(input["aria-label"]) ??
+    inputText(input.accessibilityLabel) ??
+    inputText(input.placeholder) ??
+    "Enter text";
+  // validateTextEntryRequest limits just the dialog title to 256 UTF-16 units.
+  if (title.length <= 256) return title;
+  degraded(
+    "C07_TEXT_ENTRY",
+    "Shortening the keyboard title to fit Roku. The field keeps its full label.",
+    "C07_TEXT_ENTRY:title",
+  );
+  let end = 0;
+  for (const boundary of graphemeBoundaries(title.slice(0, 260))) {
+    if (boundary > 255) break;
+    end = boundary;
+  }
+  return title.slice(0, end) + "…";
+}
+
+function textInputLimit(maxLength: unknown): number {
+  const value = typeof maxLength === "string" ? Number(maxLength) : maxLength;
+  return typeof value !== "number" || Number.isNaN(value)
     ? MAX_TEXT_ENTRY_LENGTH
-    : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(maxLength)));
+    : Math.min(MAX_TEXT_ENTRY_LENGTH, Math.max(0, Math.trunc(value)));
+}
+
+function keyboardDraft(text: string, limit: number): string {
+  if (limit === MAX_TEXT_ENTRY_LENGTH && text.length > limit)
+    warnOnce(
+      "text-input-draft-limit",
+      "C07_TEXT_ENTRY_MAX_LENGTH",
+      "Roku can edit up to 4096 UTF-16 units. Split longer text into smaller fields.",
+    );
+  // A port slices its reply at the limit it opened with. That can be shorter
+  // than the present one, so look at the last unit of a short text as well.
+  const end = Math.min(text.length, limit);
+  const last = text.charCodeAt(end - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end);
+}
+
+function warnKeyboardProps(input: NativeTextInputProps, opening: boolean) {
+  const props = input as NativeTextInputProps & Record<string, unknown>;
+  // React Native gives the newer controls precedence and treats a single-line
+  // newline request as the normal submit-and-close behavior.
+  warnIgnoredProps("TextInput", {
+    submitBehavior:
+      props.multiline || props.submitBehavior !== "newline" ? props.submitBehavior : null,
+    blurOnSubmit: props.submitBehavior == null ? props.blurOnSubmit : null,
+    enterKeyHint: props.enterKeyHint,
+    returnKeyType: props.enterKeyHint ? null : props.returnKeyType,
+    selection: props.selection,
+    selectTextOnFocus: opening && props.selectTextOnFocus,
+  });
 }
 
 function notifyTextInput<Args extends unknown[]>(
@@ -87,51 +165,67 @@ function notifyTextInput<Args extends unknown[]>(
 
 /** Text-backed input with an optional, explicitly admitted platform dialog. */
 const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProps>((props, ref) => {
+  if (
+    typeof __DEV__ !== "undefined" &&
+    __DEV__ &&
+    props.multiline &&
+    "onContentSizeChange" in props
+  )
+    warnIgnoredProps("TextInput", { onContentSizeChange: props.onContentSizeChange });
   const host = useNativeHost();
   const label = useRef<NativeViewHandle>(null);
   const changeCount = useRef(0);
   /** React Native's onChange, sent with every onChangeText. */
   const emitChange = (text: string) => {
-    const { onChange } = current.current;
-    if (onChange)
-      notifyTextInput(onChange, {
-        nativeEvent: {
-          text,
-          eventCount: ++changeCount.current,
-          target: findNodeHandle(label.current),
-        },
-      });
+    // Count the editor's changes even before an onChange listener is attached.
+    const eventCount = ++changeCount.current;
+    // The first callback can synchronously remove or replace the label.
+    // Both notifications describe the same edit on the original target.
+    const { onChange, onChangeText } = current.current;
+    const target = onChange ? findNodeHandle(label.current) : null;
+    notifyTextInput(onChangeText, text);
+    if (onChange) notifyTextInput(onChange, { nativeEvent: { text, eventCount, target } });
   };
-  const [text, setText] = useState(props.defaultValue ?? "");
+  const [text, setText] = useState(() => inputText(props.defaultValue) ?? "");
   const [editCount, setEditCount] = useState(0);
-  const value = props.value ?? text;
-  const editable = props.readOnly !== undefined ? !props.readOnly : props.editable !== false;
+  const controlled = inputText(props.value);
+  const value = controlled ?? text;
+  const editable = isEditable(props);
   const latestValue = useRef(value);
-  latestValue.current = value;
   const mounted = useRef(true);
   const current = useRef(props);
-  current.current = props;
   const session = useRef<TextEntrySession | undefined>(undefined);
+  const editorSecure = useRef(false);
+  // A suspended replacement cannot supply the visible field's draft or callbacks.
+  useInsertionEffect(() => {
+    latestValue.current = value;
+    current.current = props;
+    if (typeof __DEV__ !== "undefined" && __DEV__ && session.current)
+      warnKeyboardProps(props, false);
+  });
   const requestEpoch = useRef(0);
   const editorText = useRef("");
   const textRelease = useRef<(() => void)[]>([]);
-  const releaseText = () => {
+  const keyboardRelease = useRef<(() => void) | undefined>(undefined);
+  // A failed remover must not drop an accepted result or interrupt a React
+  // commit. Explicit blur still reports a synchronous port error to its caller.
+  const releaseEditor = (pending?: TextEntrySession, imperative = false) => {
     const releases = textRelease.current;
     textRelease.current = [];
-    let failure: unknown;
-    for (const release of releases) {
-      try {
-        release();
-      } catch (error) {
-        failure ??= error;
-      }
-    }
-    if (failure) throw failure;
-  };
-  const keyboardRelease = useRef<(() => void) | undefined>(undefined);
-  const releaseKeyboard = () => {
     keyboardRelease.current?.();
     keyboardRelease.current = undefined;
+    if (pending) releases.push(() => pending.close());
+    let failure: { error: unknown } | undefined;
+    for (const release of releases) {
+      try {
+        void Promise.resolve(release()).catch(warnEditorCleanup);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (!failure) return;
+    if (imperative) throw failure.error;
+    warnEditorCleanup();
   };
   useLayoutEffect(() => {
     mounted.current = true;
@@ -141,33 +235,17 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       const pending = session.current;
       session.current = undefined;
       editorText.current = "";
-      try {
-        releaseKeyboard();
-      } finally {
-        try {
-          releaseText();
-        } finally {
-          pending?.close();
-        }
-      }
+      releaseEditor(pending);
     };
   }, []);
-  const blur = () => {
+  const blur = (imperative = false) => {
     const pending = session.current;
     if (!pending) return;
     const epoch = ++requestEpoch.current;
     const finalText = editorText.current;
     session.current = undefined;
     editorText.current = "";
-    try {
-      releaseKeyboard();
-    } finally {
-      try {
-        releaseText();
-      } finally {
-        pending.close();
-      }
-    }
+    releaseEditor(pending, imperative);
     notifyTextInput(current.current.onEndEditing, { nativeEvent: { text: finalText } });
     if (mounted.current && requestEpoch.current === epoch)
       notifyTextInput(current.current.onBlur, { nativeEvent: {} });
@@ -175,27 +253,55 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
   const updateEditor = (next: string) => {
     const pending = session.current;
     if (!pending) return;
+    // A ref callback can run before the layout effect retires the old dialog.
+    if (editorSecure.current !== !!current.current.secureTextEntry) return;
+    const previous = editorText.current;
     try {
       if (!pending.setText)
         throw new RokuHostError(
           "C07_TEXT_ENTRY",
           "The keyboard port cannot update an active editor",
         );
-      const admitted = next.slice(0, MAX_TEXT_ENTRY_LENGTH);
-      editorText.current = admitted.slice(0, textInputLimit(current.current.maxLength));
-      if (pending.setText(admitted) === false) blur();
+      const admitted = keyboardDraft(next, textInputLimit(current.current.maxLength));
+      editorText.current = admitted;
+      // A port can publish a selection synchronously, then report a closed editor.
+      if (pending.setText(admitted) === false && session.current === pending) {
+        editorText.current = previous;
+        blur();
+      }
     } catch (error) {
       // An uncertain update cannot later submit the preceding draft.
-      blur();
+      if (session.current === pending) {
+        editorText.current = previous;
+        blur();
+      }
       throw error;
     }
   };
   useLayoutEffect(() => {
-    if (!editable) blur();
-  }, [editable]);
+    if (!session.current) return;
+    if (editorSecure.current !== !!props.secureTextEntry) {
+      // setText can replace the draft, but cannot change how the dialog displays it.
+      warnOnce(
+        "text-input-secure-mode",
+        "C07_TEXT_ENTRY",
+        "TextInput ended editing because secureTextEntry changed. Focus it again to continue.",
+      );
+      blur();
+    } else if (!editable) blur();
+  }, [editable, props.secureTextEntry]);
   useLayoutEffect(() => {
-    if (props.value !== undefined) updateEditor(props.value);
-  }, [props.value, editCount]);
+    if (controlled === undefined) return;
+    try {
+      updateEditor(controlled);
+    } catch {
+      degraded(
+        "C07_TEXT_ENTRY",
+        "The keyboard could not update its draft. TextInput ended editing and kept the controlled value.",
+        "C07_TEXT_ENTRY:controlled",
+      );
+    }
+  }, [controlled, editCount]);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "background" || state === "inactive") blur();
@@ -217,15 +323,13 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             label.current?.measureLayout(relative, success, failure),
           requestTVFocus: () => label.current?.requestTVFocus(),
           setNativeProps(values) {
-            if (!mounted.current || !host.active)
-              throw new RokuHostError(
-                "RETIRED_VIEW",
-                "A retired input cannot receive native props",
-              );
-            const { text: next, ...rest } = values;
+            if (!mounted.current || !host.active) {
+              degraded("RETIRED_VIEW", "Ignoring setNativeProps after the input unmounted.");
+              return;
+            }
+            const { text, ...rest } = values;
+            const next = inputText(text);
             if (next !== undefined) {
-              if (typeof next !== "string")
-                throw new RokuHostError("C04_INPUT_TEXT", "Text input updates require a string");
               updateEditor(next);
               host.runSync(() => setText(next));
             }
@@ -237,13 +341,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             host.runSync(() => setText(""));
           },
           focus() {
-            const input = current.current;
             if (
               !mounted.current ||
               !host.active ||
-              (input.readOnly !== undefined ? input.readOnly : input.editable === false) ||
-              input.showSoftInputOnFocus === false ||
-              input.inputMode === "none" ||
+              !allowsKeyboard(current.current) ||
               session.current ||
               AppState.currentState === "background" ||
               AppState.currentState === "inactive"
@@ -263,6 +364,10 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
             host.cancelInput();
             // Press-out/cancel callbacks may have admitted a newer editor.
             if (!ownsRequest() || !mounted.current || !host.active || session.current) return;
+            // Blur and press-out handlers may have changed the field and its draft.
+            const input = current.current;
+            if (!allowsKeyboard(input)) return;
+            const secure = !!input.secureTextEntry;
             const epoch = ++requestEpoch.current;
             const domain =
               input.inputMode === undefined
@@ -282,15 +387,12 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                 "C07_TEXT_ENTRY_MAX_LENGTH",
                 "Roku's keyboard accepts limits from 1 to 4096. TextInput applies its supported limit to the submitted text.",
               );
+            const draft = keyboardDraft(latestValue.current, limit);
             const pending = port.open({
-              title:
-                input["aria-label"] ??
-                input.accessibilityLabel ??
-                input.placeholder ??
-                "Enter text",
-              text: latestValue.current.slice(0, limit === 0 ? 0 : MAX_TEXT_ENTRY_LENGTH),
-              secure: input.secureTextEntry === true,
-              domain: input.secureTextEntry
+              title: keyboardTitle(input),
+              text: draft,
+              secure,
+              domain: secure
                 ? "password"
                 : domain === "email-address"
                   ? "email"
@@ -299,32 +401,40 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                     : "generic",
               maxLength: Math.max(1, limit),
             });
-            if (!ownsRequest() || !mounted.current || !host.active) {
+            if (
+              !ownsRequest() ||
+              !mounted.current ||
+              !host.active ||
+              secure !== !!current.current.secureTextEntry
+            ) {
+              void pending.result.catch(() => {});
               pending.close();
               return;
             }
+            editorSecure.current = secure;
             session.current = pending;
-            editorText.current = latestValue.current.slice(0, limit);
+            editorText.current = draft;
+            if (typeof __DEV__ !== "undefined" && __DEV__) warnKeyboardProps(input, true);
             const currentRequest = () =>
               mounted.current && host.active && requestEpoch.current === epoch;
             void pending.result
               .then((result) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = result?.slice(0, textInputLimit(current.current.maxLength));
+                const next =
+                  result == null
+                    ? undefined
+                    : keyboardDraft(result, textInputLimit(current.current.maxLength));
                 const finalText = next ?? editorText.current;
                 const changed = next !== editorText.current;
                 session.current = undefined;
                 editorText.current = "";
-                releaseKeyboard();
-                releaseText();
+                releaseEditor();
+                if (!currentRequest()) return;
                 host.runSync(() => {
                   if (next !== undefined) {
                     setText(next);
-                    if (current.current.value === undefined) latestValue.current = next;
-                    if (changed) {
-                      notifyTextInput(current.current.onChangeText, next);
-                      emitChange(next);
-                    }
+                    if (typeof current.current.value !== "string") latestValue.current = next;
+                    if (changed) emitChange(next);
                     if (!currentRequest()) return;
                     notifyTextInput(current.current.onSubmitEditing, {
                       nativeEvent: { text: next },
@@ -353,13 +463,20 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
                   "The TextInput editing session could not finish; the field remains editable.",
                 );
               });
-            keyboardRelease.current = trackKeyboardSession(
+            const untrack = trackKeyboardSession(
               pending,
               () => {
                 if (session.current === pending) blur();
               },
               () => mounted.current && host.active,
             );
+            // A keyboardDidShow listener can dismiss this editor and even
+            // reopen the same field before trackKeyboardSession returns.
+            if (!currentRequest() || session.current !== pending) {
+              untrack();
+              return;
+            }
+            keyboardRelease.current = untrack;
             try {
               notifyTextInput(current.current.onFocus, { nativeEvent: {} });
               if (!currentRequest() || session.current !== pending) return;
@@ -375,14 +492,13 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               };
               const removeText = pending.subscribeText?.((text) => {
                 if (!currentRequest() || session.current !== pending) return;
-                const next = text.slice(0, textInputLimit(current.current.maxLength));
+                const next = keyboardDraft(text, textInputLimit(current.current.maxLength));
                 if (next === editorText.current) return;
                 editorText.current = next;
                 host.runSync(() => {
                   setText(next);
                   setEditCount((count) => count + 1);
-                  if (current.current.value === undefined) latestValue.current = next;
-                  notifyTextInput(current.current.onChangeText, next);
+                  if (typeof current.current.value !== "string") latestValue.current = next;
                   emitChange(next);
                 });
               });
@@ -420,7 +536,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
               throw error;
             }
           },
-          blur,
+          blur: () => blur(true),
           isFocused: () => mounted.current && session.current !== undefined,
         },
         () => label.current,
@@ -452,7 +568,7 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       canceled = true;
     };
   }, []);
-  const display = value || props.placeholder || "";
+  const display = value || inputText(props.placeholder) || "";
   const alignment = props.textAlign && resolveTextInputAlignment(props.textAlign, props.style);
   return createElement(
     Text,
@@ -475,7 +591,9 @@ const TextInputComponent = forwardRef<NativeTextInputHandle, NativeTextInputProp
       style: [
         props.style,
         alignment && { textAlign: alignment },
-        !value && props.placeholderTextColor ? { color: props.placeholderTextColor } : undefined,
+        !value && props.placeholderTextColor != null
+          ? { color: props.placeholderTextColor }
+          : undefined,
       ],
     },
     props.secureTextEntry && value ? "•".repeat(value.length) : display,

@@ -211,11 +211,7 @@ export const directReconcilerPlugin = {
   name: namespace,
   setup(builder) {
     const defines = builder.initialOptions.define;
-    if (
-      defines?.__RNR_EXPERIMENT_DIRECT_COMMIT__ !== "true" ||
-      defines["process.env.NODE_ENV"] !== '"production"'
-    )
-      return;
+    if (defines?.["process.env.NODE_ENV"] !== '"production"') return;
 
     let directConfig;
     const resolving = Symbol();

@@ -28,40 +28,6 @@ First device result (Roku Ultra 4850X, Roku OS 16.0.4, November 28, 2026): all
 pause and resume reached the app in about 0.4 s, and seeks landed within 0.5 s
 of their targets (HLS +20 s from 7.0 s: 27.0 s; MP4: 28.5 s from 8.0 s).
 
-## Expo Video replacement and disposal
-
-Use the same server and archive to build the Expo screen separately.
-
-```sh
-node benchmarks/fixtures.mjs "$ARCHIVE" "$RUN/expo" --only=expo-video
-```
-
-Install `$RUN/expo/expo-video/fixture.zip` on a reserved device and start
-console collection before opening the app. This screen runs without keys.
-Read the `RNR_EXPO` records and sample ECP `media-player` and `app-ui` until
-the stage label reads `release` or 90 seconds have elapsed.
-
-1. HLS advances to three seconds. Check the pause against ECP during the
-   3.5 second hold. Playback resumes. Two consecutive seeks request 15 and
-   26 seconds. A native update near 26 starts the next session.
-2. MP4 must advance from the start twice, including after replacement with
-   the same address. The third session seeks to 52 seconds and runs to the end.
-3. Expect one first frame per session, duration over 50 seconds, fresh
-   position updates and exactly one `playToEnd` in the third session. After
-   release, the view stays mounted. Check that its Video node is gone and
-   ECP shows no active playback. Count errors, duplicate events and timeouts.
-
-A command record shows intent. Only observations count as playback evidence.
-The same-address retry exercises session isolation, not network recovery.
-
-For an offline check, save the JSON payloads of the console records in order
-as an array. At roughly half-second intervals record one JSON object per
-line with `at` (elapsed ms), `xml` (raw media-player response), `stage` (the
-label) and `video` (whether app-ui contains a Video node). Run
-`node benchmarks/media/check-expo.mjs EVENTS.json ECP.jsonl`. This checks
-adapter events and a second view of native state. It cannot establish when
-a frame appeared at the display.
-
 ## Failed load and track selection
 
 Generate the clip above first, then run the following from the package root.

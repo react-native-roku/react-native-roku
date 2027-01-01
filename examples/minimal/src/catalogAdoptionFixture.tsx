@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useRef, type ElementRef } from "react";
 import { BackHandler, FlatList, Modal, Pressable, Text, TextInput, View } from "react-native";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 const items = [
   { id: "atlas", title: "Atlas" },
@@ -15,15 +14,11 @@ const metrics = {
 type CatalogEvent = (event: string) => void;
 
 export function CatalogAdoptionFixture({ onEvent }: { onEvent?: CatalogEvent } = {}) {
-  return (
-    <SafeAreaProvider initialMetrics={metrics}>
-      <Catalog onEvent={onEvent} />
-    </SafeAreaProvider>
-  );
+  return <Catalog onEvent={onEvent} />;
 }
 
 function Catalog({ onEvent }: { onEvent?: CatalogEvent }) {
-  const insets = useSafeAreaInsets();
+  const insets = metrics.insets;
   const [selected, setSelected] = useState<Item>();
   const [last, setLast] = useState(items[0].id);
   const [listGeneration, setListGeneration] = useState(1);

@@ -168,3 +168,29 @@ export function satisfiesRange(version, range) {
   if (sets.some((set) => !set)) return undefined;
   return sets.some((set) => set.every((comparator) => holds(parsed, comparator)));
 }
+
+// A lower bound must hold in every alternative. Keep malformed peers on
+// the existing diagnostic path instead of guessing their meaning.
+export function rangeAllowsEarlier(range, version) {
+  if (typeof range !== "string") return undefined;
+  const target = parseVersion(version);
+  const sets = range.split("||").map(parseComparatorSet);
+  if (!target || sets.some((set) => !set)) return undefined;
+  return sets.some((set) => {
+    let first = make(0, 0, 0, "0");
+    for (const { op, version: bound } of set) {
+      if (op === "<" || op === "<=") continue;
+      let candidate = bound;
+      if (op === ">") {
+        const [major, minor, patch] = bound.numbers;
+        candidate = bound.prerelease.length
+          ? { ...bound, prerelease: [...bound.prerelease, "0"] }
+          : make(major, minor, patch + 1, "0");
+      }
+      if (compareVersions(candidate, first) > 0) first = candidate;
+    }
+    return (
+      compareVersions(first, target) < 0 && set.every((comparator) => holds(first, comparator))
+    );
+  });
+}

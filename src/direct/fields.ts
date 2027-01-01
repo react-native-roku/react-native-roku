@@ -19,7 +19,7 @@ import { PaintResources } from "./compactPaint";
 import { surfaceFields } from "./surfaces";
 import { paintedTextParent, setScaledLabelClip, snapScaledLabelClip } from "./displayTextDensity";
 import { resolveReferences, sceneReferences } from "../renderer/sceneElements";
-import { type Element, type FieldChange, emptyStyle, nodeForHandle } from "./node";
+import { type Element, type FieldChange, emptyStyle, nodeForHandle, rasterContent } from "./node";
 
 export function measureLabel(
   node: Element,
@@ -29,14 +29,14 @@ export function measureLabel(
 ) {
   const props = node.props.layout;
   if (node.richText) {
-    const runs = node.rasterContent().runs;
+    const runs = rasterContent(node).runs;
     const maxLines = props?.numberOfLines ?? 0;
     return node.type === "inlineText"
       ? layoutInlineParagraph(runs, fonts, width, maxLines)
       : measureInlineText(runs, fonts, width, maxLines);
   }
   const metrics = fonts.metrics(node.style);
-  const inline = props?.inlineRaster ? node.rasterContent() : undefined;
+  const inline = props?.inlineRaster ? rasterContent(node) : undefined;
   const value = layoutText(
     inline?.text ?? textOf(node),
     inline ? (node.fallbackStyle ?? node.style) : node.style,
@@ -321,7 +321,7 @@ export function fieldsFor(node: Element, fonts: DirectFonts): FieldChange[] {
       }
     }
   }
-  node.baseTranslation = geometry.translation;
+  node.baseTranslation = geometry.translation as readonly number[] | undefined;
   const scroll = props?.scrollTranslation;
   if (!node.scrollByYoga && scroll && (scroll[0] || scroll[1])) {
     const offset = geometry.translation as number[];
@@ -484,7 +484,17 @@ export function syncEvents(node: Element) {
       subscriptions.set(
         key,
         node.scene.port.subscribe(ref, key, (value) => {
-          if (node.attached && node.ref === ref) node.props.events?.[key]?.(value);
+          if (!node.attached || node.ref !== ref) return;
+
+          if (
+            node.type === "maskGroup" &&
+            node.props.layout?.composedMask &&
+            (key === "maskBitmapWidth" || key === "maskBitmapHeight") &&
+            node.scene.maskReply
+          ) {
+            const notify = node.props.events?.[key];
+            if (notify) node.scene.maskReply(node, notify, value);
+          } else node.props.events?.[key]?.(value);
         }),
       );
     }

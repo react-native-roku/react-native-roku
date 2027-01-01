@@ -44,37 +44,6 @@ test("Metro adapter selects Roku only for its target and preserves other native 
   assert.deepEqual(config.resolver.platforms, ["android", "ios", "roku"]);
 });
 
-test("Metro takes the .native and .android files of react-native-drawer-layout for Roku only", (t) => {
-  const config = withRoku({
-    projectRoot: packageRoot,
-    resolver: {
-      platforms: ["android", "ios"],
-      resolveRequest: () => ({ type: "sourceFile", filePath: "native-original" }),
-    },
-  });
-  const root = mkdtempSync(resolve(tmpdir(), "roku-metro-drawer-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const views = resolve(root, "node_modules/react-native-drawer-layout/lib/module/views");
-  mkdirSync(views, { recursive: true });
-  for (const name of [
-    "Drawer.js",
-    "Drawer.native.js",
-    "GestureHandler.js",
-    "GestureHandler.android.js",
-  ])
-    writeFileSync(resolve(views, name), "");
-  const context = { originModulePath: resolve(views, "../index.js") };
-  const resolveFor = (name, platform) =>
-    config.resolver.resolveRequest(context, name, platform).filePath;
-  assert.equal(resolveFor("./views/Drawer", "roku"), resolve(views, "Drawer.native.js"));
-  const inside = { originModulePath: resolve(views, "Drawer.native.js") };
-  assert.equal(
-    config.resolver.resolveRequest(inside, "./GestureHandler", "roku").filePath,
-    resolve(views, "GestureHandler.android.js"),
-  );
-  assert.equal(resolveFor("./views/Drawer", "android"), "native-original");
-});
-
 test("Metro preserves upstream transform behavior", async () => {
   // The Yoga build the layout code loads is an ordinary module: Hermes cannot run
   // local eval or the Function constructor, and Metro passes it through unchanged.
@@ -116,45 +85,17 @@ test("Metro preserves upstream transform behavior", async () => {
   }
 });
 
-test("Metro uses the common pinned NativeWind preparation only on Roku", () => {
+test("Metro leaves installed dependency source unchanged across platforms", () => {
   const transformer = withRokuBabelTransformer(
     { transform: (args) => args },
     { root: packageRoot },
   );
-  const path = require.resolve("react-native-css-interop/dist/runtime/native/api.js");
-  const args = {
-    filename: path,
-    src: readFileSync(path, "utf8"),
-    options: { projectRoot: packageRoot, platform: "roku" },
-  };
-  assert.match(transformer.transform(args).src, /installStyleInterop/);
-  assert.match(transformer.transform(args).src, /withPressableStyleCallbacks/);
-  assert.equal(transformer.transform({ ...args, options: { platform: "android" } }).src, args.src);
-  const preferences =
-    require.resolve("react-native-css-interop/dist/runtime/native/appearance-observables.js");
-  assert.match(
-    transformer.transform({
-      ...args,
-      filename: preferences,
-      src: readFileSync(preferences, "utf8"),
-    }).src,
-    /C25_PREFERENCE_PENDING/,
-  );
-  assert.throws(
-    () => transformer.transform({ ...args, src: "changed registry" }),
-    /pinned NativeWind/,
-  );
-  const events = require.resolve("react-native-css-interop/dist/runtime/native/native-interop.js");
-  const input = { ...args, filename: events, src: readFileSync(events, "utf8") };
-  assert.match(transformer.transform(input).src, /component !== react_native_1.TextInput/);
-  for (const platform of ["android", "ios", "web"]) {
-    const other = { ...input, options: { ...input.options, platform } };
-    assert.equal(transformer.transform(other), other);
+  const filename = resolve(packageRoot, "node_modules", "fixture", "index.js");
+  for (const platform of ["roku", "android", "ios", "web"]) {
+    const src = "export const state = new Map();";
+    const args = { filename, src, options: { projectRoot: packageRoot, platform } };
+    assert.equal(transformer.transform(args).src, src);
   }
-  assert.throws(
-    () => transformer.transform({ ...input, src: "changed state bridge" }),
-    /pinned NativeWind/,
-  );
 });
 
 test("Metro transformer leaves ordinary source, options and failures with the configured upstream", () => {

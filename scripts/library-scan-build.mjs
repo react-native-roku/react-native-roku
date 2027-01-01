@@ -50,9 +50,37 @@ try {
   // A library whose Roku native code is supplied (by itself or by a companion package) runs
   // its own files, so it is counted as a bundled package and not as a built-in adapter.
   const suppliedPath = resolve(installed, "libraryNativeModules.mjs");
-  const supplied = existsSync(suppliedPath)
-    ? (await import(pathToFileURL(suppliedPath).href)).libraryNativeModules(consumer).packages
-    : new Set();
+  const registrations = existsSync(suppliedPath)
+    ? (await import(pathToFileURL(suppliedPath).href)).libraryNativeModules(consumer)
+    : undefined;
+  const supplied = registrations?.packages ?? new Set();
+  record.registrations = Object.fromEntries(
+    [...supplied].map((name) => [
+      name,
+      {
+        ...(option("operation")
+          ? {
+              providers: [
+                ...new Set(
+                  [...(registrations.modules ?? []), ...(registrations.components ?? [])]
+                    .filter((item) => (item.for?.name ?? item.package) === name)
+                    .map((item) => item.package),
+                ),
+              ],
+            }
+          : {}),
+        modules: (registrations.modules ?? [])
+          .filter((item) => !item.absent && (item.for?.name ?? item.package) === name)
+          .map((item) => item.name),
+        views: (registrations.components ?? [])
+          .filter((item) => (item.for?.name ?? item.package) === name)
+          .map((item) => item.name),
+        overlays: (registrations.overlays ?? [])
+          .filter((item) => item.library === name)
+          .map((item) => item.key),
+      },
+    ]),
+  );
   const packageOf = (specifier) =>
     specifier
       .split("/")
@@ -61,7 +89,6 @@ try {
   const adapted = (specifier) => adapterModules[specifier] && !supplied.has(packageOf(specifier));
   try {
     const result = await project.prepareRokuProject(consumer, { profile });
-    record.ok = true;
     record.warnings = result.warnings ?? [];
     record.application = resolve(result.generated, "application.mjs");
     // esbuild writes the metafile on its own; the Metro frontend keeps it in its record.
@@ -74,6 +101,32 @@ try {
         : null;
     record.bundler = existsSync(metroPath) ? "metro" : "esbuild";
     if (metafile) {
+      if (option("operation")) {
+        const { auditCompatibility } = await import(
+          pathToFileURL(resolve(installed, "compatibility.mjs")).href
+        );
+        const target = option("operation");
+        const audit = auditCompatibility({
+          root: consumer,
+          files: ["src/App.tsx"],
+          libraries: {
+            react: { imports: target === "react-native-video" ? ["*", "createRef"] : ["*"] },
+            [target]: { imports: [target === "zustand" ? "createStore" : "default"] },
+          },
+        });
+        record.audit = {
+          imports: audit.imports,
+          violations: audit.violations.map((v) => v.message),
+        };
+        record.selectedFiles = Object.keys(metafile.inputs)
+          .map((file) => file.split("node_modules/").at(-1))
+          .filter(
+            (file) =>
+              file.startsWith(option("operation") + "/") ||
+              file.startsWith("@react-native-roku/adapters/"),
+          )
+          .sort();
+      }
       const packages = {};
       const files = [];
       let outputBytes = 0;
@@ -98,15 +151,16 @@ try {
       const { findNativeLibraries } = await import(
         pathToFileURL(resolve(installed, "nativeLibraries.mjs")).href
       );
-      record.nativeLibraries = findNativeLibraries(metafile, consumer);
+      record.nativeLibraries = findNativeLibraries(metafile, consumer, supplied);
       record.packages = packages;
       record.files = files;
       record.adaptersUsed = [...adapters].sort();
       record.outputBytes = outputBytes;
     }
+    record.ok = true;
     if (harnessFile) {
       try {
-        await buildRenderHarness(consumer, harnessFile);
+        await buildRenderHarness(consumer, harnessFile, undefined, option("operation"));
         record.harness = harnessFile;
       } catch (error) {
         record.harnessError = serializable(error).message;

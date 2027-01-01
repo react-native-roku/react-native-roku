@@ -40,6 +40,12 @@ export interface FocusTableEntry {
   readonly lose?: readonly PreparedWrite[];
 }
 
+/** A planned horizontal scroll expressed in screen coordinates. */
+export interface RowShift {
+  readonly id: number;
+  readonly dx: number;
+}
+
 /** What the table needs to know about the screen. */
 export interface FocusTableSource {
   /** A directional key's answer from `from`; `dynamic` marks one that reads
@@ -47,6 +53,8 @@ export interface FocusTableSource {
   destination(
     from: string,
     direction: FocusDirection,
+    /** Recheck from the position a native gain will paint. */
+    shift?: RowShift,
   ): { readonly handled: boolean; readonly target?: string; readonly dynamic: boolean };
   /** The screen changed: forget anything held between searches. */
   refresh?(): void;
@@ -54,22 +62,27 @@ export interface FocusTableSource {
    * source without one is asked again after every commit. */
   stamp?(): string;
   /** A focus request would be sent to this node now: placed, visible, enabled,
-   * outside a blocking modal. */
-  usable(id: string): boolean;
+   * outside a blocking modal. Only reuse sampled registrations when
+   * stamp ran in this same synchronous preparation. */
+  usable(id: string, sampled?: boolean): boolean;
+  /** Release any label geometry sampled for this synchronous preparation. */
+  finishTable?(): void;
   /** The native writes of a move onto and off this node, when it presents one. */
   writes?(
     id: string,
     detail: "full" | "plain",
-  ): { gain?: readonly PreparedWrite[]; lose?: readonly PreparedWrite[] } | undefined;
+  ):
+    | { gain?: readonly PreparedWrite[]; lose?: readonly PreparedWrite[]; rowShift?: RowShift }
+    | undefined;
 }
 
-/** How far from the focused node the table reaches, in key presses. */
+/** Depth of the search in all four directions, before extending a held row key. */
 export const tableRadius = 4;
+// A held horizontal key can advance along a shelf while JS is still handling
+// the first move. Extend only those two paths, within the same entry budget.
+const rowReach = 6;
 /** The most nodes one table holds, so a large screen costs a bounded amount. */
 export const tableLimit = 64;
-/** Nodes this many presses from focus or closer also carry their title writes. */
-const labelRadius = 1;
-
 /**
  * The entries of every node within `radius` key presses of `origin`, nearest
  * first, up to `limit` of them. A target that is not usable, or whose answer is
@@ -88,34 +101,55 @@ export function focusTableAround(
   const entries = new Map<string, FocusTableEntry>();
   if (!source.usable(origin)) return entries;
   const spellings = new Map<string, string>([[origin.toLowerCase(), origin]]);
-  const distinct = (id: string) => {
-    const known = spellings.get(id.toLowerCase());
-    if (known === undefined) {
-      spellings.set(id.toLowerCase(), id);
-      return true;
+  let unavailable: Set<string> | undefined;
+  function targetOf(id: string, direction: FocusDirection, next?: string[]) {
+    const { target, dynamic } = source.destination(id, direction);
+    if (!target || target === id || dynamic) return "";
+    const key = target.toLowerCase();
+    const known = spellings.get(key);
+    if (known !== undefined) return known === target ? target : "";
+    if (unavailable?.has(target)) return "";
+    if (!source.usable(target)) {
+      (unavailable ??= new Set()).add(target);
+      return "";
     }
-    return known === id;
-  };
+    spellings.set(key, target);
+    next?.push(target);
+    return target;
+  }
+
   let layer = [origin];
   for (let hops = 0; layer.length && hops <= radius; hops++) {
     const next: string[] = [];
     for (const id of layer) {
       if (entries.size >= limit) return finish(source, entries, origin);
-      const dirs = tableDirections.map((direction) => {
-        const answer = source.destination(id, direction);
-        const target = answer.target;
-        // Reaching the end of the table is not an answer: stop following there.
-        if (!target || target === id || answer.dynamic || !source.usable(target)) return "";
-        return distinct(target) ? target : "";
-      }) as unknown as FocusTableEntry["dirs"];
+      const dirs: [string, string, string, string] = ["", "", "", ""];
+      for (let i = 0; i < tableDirections.length; i++) {
+        dirs[i] = targetOf(id, tableDirections[i], hops < radius ? next : undefined);
+      }
       entries.set(id, { dirs });
-      if (hops < radius)
-        for (const target of dirs)
-          if (target && !entries.has(target) && !next.includes(target)) next.push(target);
     }
     layer = next;
   }
-  return finish(source, entries, origin);
+  let row: Set<string> | undefined;
+  if (radius === tableRadius && source.writes) {
+    for (const direction of [2, 3] as const) {
+      let at = origin;
+      for (let distance = 1; distance <= rowReach; distance++) {
+        const id = entries.get(at)?.dirs[direction];
+        if (!id || id === origin) break;
+        if (!entries.has(id)) {
+          if (entries.size >= limit) break;
+          // A reversal need not lead back to the previous card. Query both
+          // directions, leaving other keys for JS outside the usual radius.
+          entries.set(id, { dirs: ["", "", targetOf(id, "left"), targetOf(id, "right")] });
+        }
+        if (distance > 1) (row ??= new Set()).add(id);
+        at = id;
+      }
+    }
+  }
+  return finish(source, entries, origin, row);
 }
 
 /** Adds the writes of each entry once its neighbourhood is known. A target
@@ -125,30 +159,36 @@ function finish(
   source: FocusTableSource,
   entries: Map<string, FocusTableEntry>,
   origin: string,
+  row?: ReadonlySet<string>,
 ): Map<string, FocusTableEntry> {
-  const near = new Set<string>([origin]);
-  const cleared = new Map<string, FocusTableEntry>();
-  const origins = [origin];
-  // Presses from the origin, for the nodes whose title is written too.
-  for (let hops = 0; hops < labelRadius; hops++) {
-    for (const id of origins.splice(0)) {
-      for (const target of entries.get(id)?.dirs ?? [])
-        if (target && !near.has(target)) {
-          near.add(target);
-          origins.push(target);
-        }
-    }
-  }
+  const neighbours = entries.get(origin)?.dirs;
   for (const [id, entry] of entries) {
-    const dirs = entry.dirs.map((target) =>
-      target && entries.has(target) ? target : "",
-    ) as unknown as FocusTableEntry["dirs"];
-    const writes = source.writes?.(id, near.has(id) ? "full" : "plain");
-    cleared.set(id, {
-      dirs,
-      ...(writes?.gain ? { gain: writes.gain } : {}),
-      ...(writes?.lose ? { lose: writes.lose } : {}),
-    });
+    let trimmed: [string, string, string, string] | undefined;
+    const original = entry.dirs;
+    const writes = source.writes?.(
+      id,
+      id === origin || neighbours?.includes(id) || row?.has(id) ? "full" : "plain",
+    );
+    // Only adjust existing routes inside the prepared neighbourhood. A turn
+    // from the current control still uses its committed position.
+    const shift = id !== origin && writes?.rowShift;
+    for (let i = 0; i < original.length; i++) {
+      const target = original[i];
+      if (!target) continue;
+      let next = target;
+      if (shift && i < 2) {
+        const turn = source.destination(id, tableDirections[i], shift);
+        next = turn.dynamic ? "" : (turn.target ?? "");
+      }
+      if (!entries.has(next) || next === id) next = "";
+      if (next !== target) (trimmed ??= [...original])[i] = next;
+    }
+    if (trimmed || writes?.gain || writes?.lose)
+      entries.set(id, {
+        dirs: trimmed ?? original,
+        ...(writes?.gain ? { gain: writes.gain } : {}),
+        ...(writes?.lose ? { lose: writes.lose } : {}),
+      });
   }
-  return cleared;
+  return entries;
 }

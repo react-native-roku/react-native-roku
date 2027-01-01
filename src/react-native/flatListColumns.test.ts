@@ -236,8 +236,8 @@ describe("FlatList fixed-height column rows", () => {
       InteractionManager.clearInteractionHandle(interaction);
       await vi.advanceTimersByTimeAsync(1);
       await settle(f.root);
-      const waitsForRelease = process.env.RNR_TEST_ENGINE === "direct";
-      expect(f.items()).toHaveLength(waitsForRelease ? 9 : 12);
+
+      expect(f.items()).toHaveLength(9);
       expect(f.items()[0]).toBe(first);
       expect(f.input.focusedID).toBe("item-0");
 

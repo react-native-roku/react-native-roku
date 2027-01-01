@@ -30,8 +30,8 @@ it("counts files and bytes recursively, excluding directories and files evicted 
     ["tmp:/name%20space/empty", { exists: true, size: 0 }],
   ]);
   const native = {
-    readDirectoryAsync: async (uri: string) => directories.get(uri)!,
-    getInfoAsync: async (uri: string) => files.get(uri) ?? { exists: false },
+    request: async ({ op, uri }: { op: string; uri: string }) =>
+      op === "list" ? directories.get(uri)! : (files.get(uri) ?? { exists: false }),
   };
   await expect(countTemporaryFiles(native)).resolves.toEqual({ count: 3, bytes: 401 });
   files.set("tmp:/font.png", { exists: true });

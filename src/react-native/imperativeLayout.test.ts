@@ -212,3 +212,41 @@ it("lays out string aspect ratios and clears the ratio on auto", async () => {
     root.unmount();
   }
 });
+
+it("moves a view through setNativeProps and yields when React changes the transform", async () => {
+  const scene = new RecordingSceneGraph(),
+    ref = createRef<NativeViewHandle>();
+  const root = createNativeRoot(scene, {
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+    viewport: { width: 800, height: 600 },
+  });
+  const render = (translateX: number) =>
+    root.render(
+      createElement(View, {
+        ref,
+        nativeID: "box",
+        style: { width: 120, height: 120, transform: [{ translateX }], opacity: 1 },
+      }),
+    );
+  const box = () => [...scene.nodes.values()].find((n) => n.fields.id === "box")!.fields;
+  try {
+    render(0);
+    await root.whenCommitted();
+    ref.current!.setNativeProps({ style: { transform: [{ translateX: 180 }] } });
+    await root.whenCommitted();
+    expect(box().translation).toEqual([180, 0]);
+    ref.current!.setNativeProps({ style: { transform: [{ translateX: 360 }], opacity: 0.5 } });
+    await root.whenCommitted();
+    expect(box().translation).toEqual([360, 0]);
+    expect(box().opacity).toBe(0.5);
+    render(0);
+    await root.whenCommitted();
+    expect(box().translation).toEqual([360, 0]);
+    render(30);
+    await root.whenCommitted();
+    expect(box().translation).toEqual([30, 0]);
+    expect(box().opacity).toBe(0.5);
+  } finally {
+    root.unmount();
+  }
+});

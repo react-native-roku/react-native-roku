@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { button, label } from "../../../controls";
 
 export default function Feed() {
   const [count, setCount] = useState(0);
@@ -9,11 +10,14 @@ export default function Feed() {
       <Pressable
         nativeID="feed-counter"
         testID="feed-counter"
+        accessibilityRole="button"
         hasTVPreferredFocus
-        style={{ width: 480, height: 80, justifyContent: "center" }}
+        style={button}
         onPress={() => setCount((value) => value + 1)}
       >
-        <Text style={{ color: "#ffffff", fontSize: 36 }}>Pressed {count} times</Text>
+        <Text style={label}>
+          {count} {count === 1 ? "press" : "presses"}
+        </Text>
       </Pressable>
     </View>
   );

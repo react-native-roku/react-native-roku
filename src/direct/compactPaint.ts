@@ -1,5 +1,5 @@
 import type { LayoutStyle } from "../layout/flexLayout";
-import { surfaceRadii } from "../graphics/surfaces";
+import { paintsNothing, surfaceRadii } from "../graphics/surfaces";
 import type { CompactPaint } from "../react-native/nativeLayout";
 import type { SceneTreeElement } from "../renderer/sceneElements";
 import type { SceneNodeRef, SceneValue } from "../scene/sceneGraph.types";
@@ -124,7 +124,11 @@ export class PaintResources {
         const width = Math.max(0, owner.width - 2 * inset),
           height = Math.max(0, owner.height - 2 * inset);
         this.field(1, "translation", [inset, inset]);
-        this.field(1, "visible", width > 0 && height > 0);
+        this.field(
+          1,
+          "visible",
+          width > 0 && height > 0 && !paintsNothing(paint.fill, border, paint.color),
+        );
         this.field(1, "width", width);
         this.field(1, "height", height);
         this.field(1, "color", paint.fill);
@@ -169,14 +173,16 @@ export class PaintResources {
     this.field(4, "visible", paint.ready);
     return this.pending.length;
   }
+  private partCount(node: Element, paint: CompactPaint) {
+    return paint.kind === "corners"
+      ? 5
+      : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
+        ? 2
+        : 1;
+  }
   allocate(node: Element, paint: CompactPaint) {
     const port = node.scene.port;
-    const parts =
-      paint.kind === "corners"
-        ? 5
-        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
-          ? 2
-          : 1;
+    const parts = this.partCount(node, paint);
     if (!this.refs.length) this.refs.push(node.ref!);
     while (this.refs.length < parts) {
       this.refs.push(
@@ -186,14 +192,9 @@ export class PaintResources {
       );
     }
   }
-  issue(node: Element, paint: CompactPaint) {
+  issue(node: Element, paint: CompactPaint, fresh: boolean) {
     const port = node.scene.port;
-    const parts =
-      paint.kind === "corners"
-        ? 5
-        : paint.kind === "surface" && !node.props.layout?.roundedSurfaceRect
-          ? 2
-          : 1;
+    const parts = this.partCount(node, paint);
     // A retained semantic View can acquire leaf paint after its children leave.
     if (this.refs.length < parts) this.allocate(node, paint);
     if (paint.kind === "corners" && this.observers.length < 8) {
@@ -215,7 +216,10 @@ export class PaintResources {
       }
     }
     for (const { part, field, value } of this.pending) {
-      port.set(this.refs[part], field, value);
+      // Child masks and the decode gate are allocated with the owner. A
+      // later transition or retry must write even a value equal to a default.
+      if (fresh && part > 0 && port.setInitial) port.setInitial(this.refs[part], field, value);
+      else port.set(this.refs[part], field, value);
       (this.applied[part] ??= Object.create(null))[field] = value;
       this.maskParts?.[part]?.uncertainFields?.delete(field);
     }

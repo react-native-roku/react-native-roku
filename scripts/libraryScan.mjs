@@ -1,8 +1,9 @@
 // Pure logic of the library compatibility scan: static inspection of a
 // downloaded package, classification of one library's build, and the report.
 // Nothing here runs a package's code: packages are read as text and parsed.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { calleeName, nativeTrigger, sourceFile } from "../build/packageInspection.mjs";
+export { inspectPackage, packageHasNativeCode } from "../build/packageInspection.mjs";
 import ts from "@typescript/typescript6";
 
 export const classes = Object.freeze([
@@ -34,163 +35,6 @@ export const fixes = Object.freeze({
   "build-support": "bundler support needed (resolution or syntax)",
   investigate: "investigate",
 });
-
-const nativeNamePatterns = [
-  /NativeModules\s*\.\s*([A-Za-z_$][\w$]*)/g,
-  /NativeModules\s*\[\s*["']([^"']+)["']\s*\]/g,
-  /TurboModuleRegistry\s*\.\s*(?:getEnforcing|get)\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireNativeModule\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireOptionalNativeModule\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /createHybridObject\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-];
-const nativeComponentPatterns = [
-  /requireNativeComponent\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /codegenNativeComponent\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-  /requireNativeViewManager\s*(?:<[^>()]*>)?\s*\(\s*["']([^"']+)["']/g,
-];
-const nativeTrigger =
-  /getEnforcing|requireNativeComponent|codegenNativeComponent|requireNativeModule|requireOptionalNativeModule|requireNativeViewManager|NativeModules|createHybridObject/;
-const sourceFile = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const skippedDirectories = new Set([
-  "node_modules",
-  "android",
-  "ios",
-  "macos",
-  "windows",
-  "cpp",
-  "harmony",
-  "example",
-  "examples",
-  "docs",
-  "__tests__",
-  "__mocks__",
-  "test",
-  "tests",
-  ".git",
-]);
-const platformSuffix = /^(.*)\.(ios|android|native|web)\.([cm]?[jt]sx?)$/;
-// The Roku build tries .roku, then .tv, then the plain file; .web and .native are not tried.
-const portableSuffixes = ["", ".roku", ".tv"];
-
-function walk(root, visit, budget = { files: 4000 }) {
-  const stack = [root];
-  while (stack.length && budget.files > 0) {
-    const directory = stack.pop();
-    let entries;
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) {
-        if (!skippedDirectories.has(entry.name)) stack.push(path);
-      } else if (entry.isFile()) {
-        budget.files -= 1;
-        visit(path);
-      }
-    }
-  }
-}
-
-/** Android or iOS code that React Native links at build time. */
-export function packageHasNativeCode(packageRoot, manifest = readManifest(packageRoot)) {
-  if (manifest?.codegenConfig) return true;
-  if (
-    existsSync(join(packageRoot, "android", "build.gradle")) ||
-    existsSync(join(packageRoot, "android", "build.gradle.kts")) ||
-    existsSync(join(packageRoot, "expo-module.config.json"))
-  )
-    return true;
-  try {
-    return readdirSync(packageRoot).some((entry) => entry.endsWith(".podspec"));
-  } catch {
-    return false;
-  }
-}
-
-function readManifest(packageRoot) {
-  try {
-    return JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-function collect(patterns, text, into) {
-  for (const pattern of patterns) {
-    pattern.lastIndex = 0;
-    for (const match of text.matchAll(pattern)) into.add(match[1]);
-  }
-}
-
-/**
- * Static facts about an installed package, read from its files as text:
- * platform-only source files, native code, native module and view names, and
- * whether it publishes a React Native entry that a bundler without the
- * `react-native` field or condition will not take.
- */
-export function inspectPackage(packageRoot) {
-  const manifest = readManifest(packageRoot) ?? {};
-  const files = new Set();
-  const platformFiles = [];
-  const nativeModules = new Set();
-  const nativeComponents = new Set();
-  const textFiles = [];
-  walk(packageRoot, (path) => {
-    const name = relative(packageRoot, path).split(sep).join("/");
-    files.add(name);
-    if (!sourceFile.test(name) || name.endsWith(".d.ts") || /\.(?:test|spec)\./.test(name)) return;
-    if (platformSuffix.test(name)) platformFiles.push(name);
-    textFiles.push(path);
-  });
-  // A platform file is "only" when no portable sibling of the same stem exists:
-  // the Roku build looks for .roku, .tv, then the plain file.
-  const platformOnly = [];
-  for (const name of platformFiles) {
-    const stem = name.replace(platformSuffix, "$1");
-    const sibling = portableSuffixes.some(
-      (suffix) =>
-        files.has(stem + suffix) ||
-        ["js", "jsx", "ts", "tsx", "mjs", "cjs"].some((ext) =>
-          files.has(`${stem}${suffix}.${ext}`),
-        ),
-    );
-    const index = ["js", "jsx", "ts", "tsx", "mjs", "cjs"].some((ext) =>
-      files.has(`${stem}/index.${ext}`),
-    );
-    if (!sibling && !index) platformOnly.push(name);
-  }
-  for (const path of textFiles) {
-    let size;
-    try {
-      size = statSync(path).size;
-    } catch {
-      continue;
-    }
-    if (size > 2_000_000) continue;
-    const text = readFileSync(path, "utf8");
-    if (!nativeTrigger.test(text)) continue;
-    collect(nativeNamePatterns, text, nativeModules);
-    collect(nativeComponentPatterns, text, nativeComponents);
-  }
-  const exportsField = JSON.stringify(manifest.exports ?? null);
-  return {
-    version: manifest.version ?? null,
-    hasNativeCode: packageHasNativeCode(packageRoot, manifest),
-    platformFiles: platformFiles.sort(),
-    platformOnlyFiles: platformOnly.sort(),
-    nativeModules: [...nativeModules].sort(),
-    nativeComponents: [...nativeComponents].sort(),
-    reactNativeEntry:
-      typeof manifest["react-native"] === "string" ||
-      /"react-native"\s*:/.test(exportsField) ||
-      Boolean(manifest.codegenConfig),
-    browserEntry: typeof manifest.browser === "string" || /"browser"\s*:/.test(exportsField),
-    peerDependencies: Object.keys(manifest.peerDependencies ?? {}).sort(),
-  };
-}
 
 const functionKinds = new Set([
   ts.SyntaxKind.FunctionDeclaration,
@@ -256,18 +100,6 @@ export function stubbedKinds(fallbacks) {
     ...(fallbacks?.expoNativeModule ? ["requireNativeModule"] : []),
     ...(fallbacks?.nitroHybridObject ? ["createHybridObject"] : []),
   ]);
-}
-
-function calleeName(expression) {
-  let node = expression;
-  while (ts.isParenthesizedExpression(node)) node = node.expression;
-  // Babel's `(0, _module.name)(...)`.
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken)
-    return calleeName(node.right);
-  if (ts.isIdentifier(node)) return { name: node.text, owner: "" };
-  if (ts.isPropertyAccessExpression(node))
-    return { name: node.name.text, owner: node.expression.getText().replace(/\s+/g, "") };
-  return null;
 }
 
 /**
@@ -496,7 +328,7 @@ export function classify(observation) {
     install,
     build,
     inspection,
-    importTime = [],
+    importTime: lookups = [],
     bundledPackage,
     fallbacks,
   } = observation;
@@ -589,6 +421,18 @@ export function classify(observation) {
     };
   }
   if (adapter) return { class: "builds-adapted", reasonCode: "adapter", reason: "rnr adapter" };
+  // A real factory is registered before imports. Keep unmatched names and
+  // dynamic lookups in the normal fallback analysis.
+  const registrations = Object.values(build.registrations ?? {});
+  const modules = new Set(registrations.flatMap((item) => item.modules));
+  const views = new Set(registrations.flatMap((item) => item.views));
+  const importTime = lookups.filter((item) => {
+    if (!item.name) return true;
+    if (item.kind === "getEnforcing") return !modules.has(item.name);
+    if (item.kind === "requireNativeComponent" || item.kind === "codegenNativeComponent")
+      return !views.has(item.name);
+    return true;
+  });
   const covered = stubbedKinds(fallbacks);
   const unguardedStrong = importTime.filter((item) => item.strong && !item.guarded);
   const strong = unguardedStrong.filter((item) => !covered.has(item.kind));
@@ -604,18 +448,6 @@ export function classify(observation) {
     };
   }
   const nativeLibraries = build.nativeLibraries ?? [];
-  const partial = observation.nativeLibrarySupport;
-  if (
-    partial &&
-    (stubbed.length || nativeLibraries.length || importTime.some((item) => !item.guarded))
-  ) {
-    return {
-      class: "builds-degraded",
-      reasonCode: "native-partially-adapted",
-      reason: partial.supported,
-      limitations: partial.limitations,
-    };
-  }
   if (stubbed.length) {
     const first = stubbed[0];
     return {
@@ -639,6 +471,12 @@ export function classify(observation) {
       reason:
         "builds, but the bundle did not include the library (tree-shaken), so it was not exercised",
     };
+  if (name && Object.hasOwn(build.registrations ?? {}, name))
+    return {
+      class: "builds-adapted",
+      reasonCode: "native-registration",
+      reason: "installed JavaScript with Roku native registration",
+    };
   const adapters = (build.adaptersUsed ?? []).filter((name) => name !== "react-native");
   return {
     class: "builds-pure-js",
@@ -659,8 +497,6 @@ const firstLine = (value) =>
  */
 export function suggestFix(result, outlook) {
   const state = result.class;
-  if (result.reasonCode === "native-partially-adapted")
-    return { fix: "bounded-adapter", note: result.limitations };
   if (state === "builds-adapted" || state === "builds-pure-js") return { fix: "none", note: "" };
   const alternative = outlook?.alternative ? ` ${outlook.alternative}` : "";
   if (outlook?.roku === "none")
@@ -901,7 +737,20 @@ export function compareResults(before, after) {
     if (!prior) continue;
     const renderChanged =
       prior.render?.status && item.render?.status && prior.render.status !== item.render.status;
-    if (prior.class !== item.class || prior.reasonCode !== item.reasonCode || renderChanged)
+    const operationChanged = [item, item.control].some((row, index) => {
+      const before = index ? prior.control : prior;
+      return (
+        row?.operation?.status !== before?.operation?.status ||
+        row?.operation?.stage !== before?.operation?.stage ||
+        row?.provider !== before?.provider
+      );
+    });
+    if (
+      prior.class !== item.class ||
+      prior.reasonCode !== item.reasonCode ||
+      renderChanged ||
+      operationChanged
+    )
       changes.push({ name: item.name, downloads: item.downloads, from: prior, to: item });
     else unchanged.push(item.name);
   }
@@ -1087,7 +936,61 @@ function metroLines(results) {
 }
 
 /** The readable report for a result set, as Markdown. */
+function operationReport(meta, results) {
+  const lines = [
+    "# Library operation checks",
+    "",
+    "These probes exercise the production frontend on a recording host with simulated storage and Video events. Device playback, audio and persistence remain unverified.",
+    "",
+    "Renderer \`" + meta.rnr.version + "\` · " + meta.bundler + " · " + meta.scannedAt,
+    "",
+    "Archive SHA-256 \`" + meta.rnr.archiveSha256 + "\`.",
+    ...(meta.pair
+      ? [
+          "",
+          "Companion \`" +
+            meta.pair.name +
+            "@" +
+            meta.pair.version +
+            "\`. Controls use the same library pins without this package.",
+        ]
+      : []),
+    "",
+    "| Library | Configuration | Build | First draw | Operation | Cleanup |",
+    "| --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const result of results) {
+    for (const row of [result.control, result].filter(Boolean)) {
+      const op = row.operation;
+      lines.push(
+        `| ${cell(row.name)} ${cell(row.version)} | ${row === result.control ? "Control" : meta.pair ? "With companion" : "Standalone"} | ${row.bundle ? "built" : "failed"} | ${cell(row.render?.status ?? "unrun")} | ${cell(op?.status ?? "unrun")} · ${cell(op?.stage)} | ${cell(op?.cleanup ?? "unverified")} |`,
+      );
+    }
+  }
+  lines.push("", "## Findings", "");
+  for (const row of results) {
+    const outcome = row.issues?.length ? row.issues.join(", ") : "expected results";
+    lines.push(
+      `- **${cell(row.name)}** — ${cell(outcome)}. Provider ${cell(row.provider ?? "none")}.`,
+    );
+    const registration = row.bundle?.registration;
+    const bindings = [...(registration?.modules ?? []), ...(registration?.views ?? [])];
+    if (bindings.length) lines.push("  - Native bindings — " + cell(bindings.join(", ")));
+    if (row.operation?.steps?.length)
+      lines.push("  - Exercised — " + cell(row.operation.steps.join(", ")));
+    for (const r of [row.control, row].filter(Boolean)) {
+      if (r.operation?.message)
+        lines.push(
+          "  - " + (r === row ? "App" : "Control") + " — " + cell(clip(r.operation.message, 180)),
+        );
+    }
+  }
+  if (!meta.complete) lines.push("", "Incomplete scan. Some results are missing.");
+  return lines.join("\n") + "\n";
+}
+
 export function renderReport({ meta, results, comparison, comparisonLabels }) {
+  if (meta.operations) return operationReport(meta, results);
   const summary = summarize(results);
   const anyMetro = results.some((item) => item.metro);
   const lines = [
@@ -1137,7 +1040,7 @@ export function renderReport({ meta, results, comparison, comparisonLabels }) {
     "| Reason | Libraries |",
     "| --- | ---: |",
     ...Object.entries(summary.reasons)
-      .filter(([code]) => !["adapter", "pure-js"].includes(code))
+      .filter(([code]) => !["adapter", "native-registration", "pure-js"].includes(code))
       .sort((a, b) => b[1] - a[1])
       .map(([code, count]) => `| \`${code}\` | ${count} |`),
     "",

@@ -1,6 +1,6 @@
 import { displayFontSize } from "../../layout/displayFontSize";
 import type { LayoutStyle } from "../../layout/flexLayout";
-import type { TextMetricProvider } from "../../layout/textLayout";
+import type { TextMetricProvider, TextMetrics } from "../../layout/textLayout";
 import type { SceneFields, SceneValue } from "../../scene/sceneGraph.types";
 
 /** Give layout the device font's metrics expressed in the view's local units.
@@ -8,6 +8,8 @@ import type { SceneFields, SceneValue } from "../../scene/sceneGraph.types";
 export function displayText(text: TextMetricProvider, density: number) {
   const fontSize = (style: LayoutStyle) => displayFontSize(Number(style.fontSize ?? 14), density);
   const deviceStyle = (style: LayoutStyle) => ({ ...style, fontSize: fontSize(style) });
+  // One prepared font serves every text of its size, so it is wrapped once.
+  const wrapped = new WeakMap<TextMetrics, TextMetrics>();
   return {
     density,
     displayScale: density,
@@ -20,13 +22,18 @@ export function displayText(text: TextMetricProvider, density: number) {
     hasFont: text.hasFont?.bind(text),
     metrics(style) {
       const metrics = text.metrics(deviceStyle(style));
-      return {
-        lineHeight: metrics.lineHeight / density,
-        width: (value) => metrics.width(value) / density,
-        ...(metrics.labelWidth && {
-          labelWidth: (value: string) => metrics.labelWidth!(value) / density,
-        }),
-      };
+      let local = wrapped.get(metrics);
+      if (!local) {
+        local = {
+          lineHeight: metrics.lineHeight / density,
+          width: (value) => metrics.width(value) / density,
+          ...(metrics.labelWidth && {
+            labelWidth: (value: string) => metrics.labelWidth!(value) / density,
+          }),
+        };
+        wrapped.set(metrics, local);
+      }
+      return local;
     },
   } satisfies TextMetricProvider & { density: number; fontSize(style: LayoutStyle): number };
 }

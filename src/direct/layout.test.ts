@@ -4,7 +4,7 @@ import {
   type LayoutInput,
   type LayoutRect,
   type LayoutStyle,
-} from "../layout/flexLayout";
+} from "../layout/flexLayout.fixture";
 import { DirectLayout, type LayoutNode } from "./layout";
 import Yoga, { setMeasureFunc, yogaMemory } from "../layout/yoga";
 
@@ -56,8 +56,8 @@ interface Model extends LayoutInput {
   node: LayoutNode;
 }
 
-function fixture() {
-  const engine = new DirectLayout(viewport);
+function fixture(pointScaleFactor = 0) {
+  const engine = new DirectLayout(viewport, pointScaleFactor);
   function create(style: LayoutStyle, text?: string, root = false): Model {
     const item: Model = { style, text, children: [], node: root ? engine.root : engine.create() };
     engine.updateStyle(item.node, style);
@@ -113,6 +113,292 @@ function fixture() {
   return { engine, create, root, insert, remove, style, verify };
 }
 
+it("solves only changed fixed boxes while covered and restores the full screen on Back", () => {
+  const { engine, root, create, insert, style, verify, remove } = fixture();
+  try {
+    const visible = { width: 600, height: 320 };
+    const screen = insert(root, create(visible));
+    const list = insert(screen, create({ flexDirection: "row", flexWrap: "wrap" }));
+    const cards = Array.from({ length: 18 }, () =>
+      insert(list, create({ width: 90, height: 80, marginRight: 5 })),
+    );
+    const labels = cards.map((card) => insert(card, create({}, "item")));
+    verify("initial");
+    style(screen, { ...visible, display: "none" });
+    engine.calculate();
+    const covered = { node: screen.node, x: 0, y: 0 };
+    function prepare() {
+      engine.calculate(covered);
+      const fresh = calculateFlexLayout({ ...screen, style: visible }, visible, (item, width) =>
+        measure(item.text!, width),
+      );
+      for (const [item, rect] of fresh)
+        if ((item as Model).node !== screen.node) expect((item as Model).node.rect).toEqual(rect);
+    }
+    prepare();
+    const full = cards.length;
+    style(labels[8], { width: 14 });
+    const badge = insert(cards[14], create({ height: 12 }), 0);
+    prepare();
+    expect(engine.visits).toBeLessThan(full / 2);
+    remove(cards[14], badge);
+    insert(cards[9], badge);
+    prepare();
+    expect(engine.visits).toBeLessThan(full / 2);
+    // A local edit to an already dirty ancestor must cancel both tentative solves.
+    style(labels[8], { width: 28 });
+    style(labels[9], { width: 35 });
+    style(list, { ...list.style, paddingLeft: 8 });
+    prepare();
+    expect(engine.visits).toBeGreaterThanOrEqual(full);
+    style(cards[4], { width: 100, height: 80 });
+    prepare();
+    style(labels[8], { width: 21 });
+    prepare();
+    expect(engine.visits).toBeLessThan(full / 2);
+    style(screen, visible);
+    verify("immediate reveal");
+    style(list, { flexDirection: "row-reverse", flexWrap: "wrap" });
+    verify("live relayout");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("uses the last visible layout for the first covered paint at the same origin", () => {
+  const { engine, create, insert, style, root } = fixture(2 / 3);
+  try {
+    const screen = insert(root, create({ width: 600, height: 320 }));
+    const label = insert(screen, create({ width: 120 }, "Before"));
+    engine.calculate();
+    const original = label.node.rect;
+    style(screen, { ...screen.style, display: "none" });
+    engine.calculate();
+    const before = engine.calculations;
+    const covered = { node: screen.node, x: 0, y: 0 };
+    engine.calculate(covered);
+    expect(engine.calculations).toBe(before);
+    expect(engine.visits).toBe(0);
+    expect(label.node.rect).toBe(original);
+    engine.setMeasure(label.node, () => ({ width: 120, height: 48 }));
+    engine.calculate(covered);
+    expect(engine.calculations).toBeGreaterThan(before);
+    expect(label.node.logicalRect?.height).toBe(48);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("keeps covered text aligned on the paint grid and falls back for changed constraints", () => {
+  const engine = new DirectLayout(viewport, 2 / 3);
+  try {
+    function add(parent: LayoutNode, style: LayoutStyle) {
+      const node = engine.create();
+      engine.updateStyle(node, style);
+      engine.insert(parent, node, parent.children.length);
+      return node;
+    }
+    const screen = add(engine.root, { width: 600, height: 320, display: "none" });
+    const row = add(screen, { width: 320, height: 120, marginLeft: 13 });
+    const label = add(row, { marginLeft: 7 });
+    engine.setMeasure(label, (width) => measure("short", width));
+    for (let i = 0; i < 8; i++) add(screen, { width: 40, height: 16 });
+    const covered = { node: screen, x: 0.25, y: 0 };
+    engine.calculate(covered);
+    const full = screen.children.length;
+    engine.setMeasure(label, (width) => measure("a much longer title ".repeat(4), width));
+    engine.calculate(covered);
+    expect(engine.visits).toBeLessThan(full);
+    const painted = label.rect;
+    expect(label.absoluteX).toBe(20.25);
+    const calculations = engine.calculations;
+    // A paint-only preparation at the same origin already has the exact boxes.
+    expect(engine.calculate(covered)).toHaveLength(0);
+    expect(engine.calculations).toBe(calculations);
+    expect(engine.visits).toBe(0);
+    expect(label.rect).toBe(painted);
+    engine.updateStyle(label, { width: "50%" });
+    engine.calculate(covered);
+    expect(engine.visits).toBeGreaterThanOrEqual(full);
+    expect(label.logicalRect?.width).toBe(160);
+    engine.updateStyle(label, { marginLeft: 7 });
+    engine.calculate({ ...covered, x: 1.25 });
+    expect(engine.visits).toBeGreaterThanOrEqual(full);
+    expect(label.absoluteX).toBe(21.25);
+    engine.updateStyle(screen, { width: 480, height: 320, display: "none" });
+    engine.updateStyle(row, { width: 280, height: 120, marginLeft: 13 });
+    engine.calculate(covered);
+    expect(engine.visits).toBeGreaterThanOrEqual(full);
+    expect(label.logicalRect?.width).toBe(273);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("finishes horizontal cell layout in the covered row before Back", () => {
+  const { engine, root, create, insert, style, verify } = fixture();
+  try {
+    const visible = { width: 600, height: 320 };
+    const screen = insert(root, create(visible));
+    const row = insert(screen, create({ width: 560, height: 96 }));
+    const strip = insert(row, create({ flexDirection: "row" }));
+    const labels = Array.from({ length: 4 }, () => {
+      const cell = insert(
+        strip,
+        create({
+          flexDirection: "row",
+          flexShrink: 0,
+          [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+        }),
+      );
+      const card = insert(cell, create({ width: 120, height: 90 }));
+      return insert(card, create({ height: 24 }));
+    });
+    verify("mounted");
+    style(screen, { ...visible, display: "none" });
+    const covered = { node: screen.node, x: 0, y: 0 };
+    engine.calculate(covered);
+    const solves = engine.calculations;
+    for (const label of labels) style(label, { height: 36 });
+    engine.calculate(covered);
+    expect(engine.calculations - solves).toBe(1);
+    expect(row.node.yoga.isDirty()).toBe(false);
+    expect(strip.node.yoga.isDirty()).toBe(false);
+    for (const label of labels) expect(label.node.rect?.height).toBe(36);
+    style(screen, visible);
+    verify("reveal prepared cells");
+  } finally {
+    engine.dispose();
+  }
+});
+
+describe("horizontal items filled after placement", () => {
+  function staged(pointScaleFactor = 0) {
+    const f = fixture(pointScaleFactor);
+    const { create, root, insert, verify } = f;
+    const visible = { width: 600, height: 320 };
+    const screen = insert(root, create(visible));
+    const row = insert(screen, create({ flexDirection: "row", width: 560, height: 100 }));
+    const cell = insert(
+      row,
+      create({
+        flexDirection: "row",
+        flexShrink: 0,
+        [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+      }),
+    );
+    const item = insert(
+      cell,
+      create({ width: 121, height: 91, marginLeft: 5, marginRight: 8, marginTop: 3 }),
+    );
+    insert(row, create({ width: 36, height: 80 }));
+    verify("empty item");
+    return { ...f, visible, screen, row, cell, item };
+  }
+
+  it("finishes a chain of covered edits without dirtying the row or deferring work to Back", () => {
+    const { engine, style, insert, create, screen, visible, row, item, verify } = staged(1);
+    try {
+      const covered = { node: screen.node, x: 0, y: 0 };
+      style(screen, { ...visible, display: "none" });
+      engine.calculate(covered);
+      const calls = vi.spyOn(row.node.yoga, "calculateLayout");
+      const padded = insert(item, create({ padding: 6 }));
+      engine.calculate(covered);
+      const label = insert(padded, create({}, "a long item title that wraps"));
+      expect(row.node.yoga.isDirty()).toBe(false);
+      engine.calculate(covered);
+      expect(label.node.absoluteX).toBe(11);
+      expect(label.node.absoluteY).toBe(9);
+      expect(label.node.rect?.width).toBe(109);
+      expect(calls).not.toHaveBeenCalled();
+      expect(item.node.contentRoot?.isDirty()).toBe(false);
+      const measures = engine.measures;
+      style(screen, visible);
+      verify("immediate Back");
+      expect(engine.measures).toBe(measures);
+      label.text = "a much longer string that should wrap twice";
+      engine.markTextDirty(label.node, true);
+      verify("new label while visible");
+      expect(label.node.rect?.height).toBe(48);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it("uses the checked text width once when another line is needed", () => {
+    const { engine, create, insert, item, verify } = staged();
+    try {
+      const label = insert(item, create({}, "short"));
+      const callback = vi.fn((width?: number) => measure(label.text!, width));
+      engine.setMeasure(label.node, callback);
+      verify("first line");
+      callback.mockClear();
+      label.text = "now the title occupies two lines";
+      engine.markTextDirty(label.node, true);
+      verify("wrapped");
+      expect(callback).toHaveBeenCalledTimes(1);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it.each(["percentage", "baseline", "resize", "reparent"])(
+    "rejoins ordinary layout for %s",
+    (reason) => {
+      const { engine, style, create, insert, remove, verify, row, item, cell } = staged();
+      try {
+        const first = insert(item, create({ height: 14 }));
+        const last = insert(item, create({ height: 15 }));
+        const middle = insert(item, create({ height: 12 }), 1);
+        verify("fill");
+        expect(item.node.contentRoot).toBeDefined();
+        style(middle, { display: "none" });
+        verify("hide");
+        style(middle, { height: 8 });
+        verify("show in order");
+        remove(item, first);
+        insert(item, first);
+        verify("move to end");
+        if (reason === "percentage") style(last, { width: "50%", height: 13 });
+        if (reason === "baseline") style(row, { ...row.style, alignItems: "baseline" });
+        if (reason === "resize") style(item, { width: 99, height: 81, padding: 5 });
+        if (reason === "reparent") {
+          remove(cell, item);
+          insert(row, item);
+        }
+        verify(reason);
+        expect(item.node.contentRoot).toBeUndefined();
+        style(last, { height: 22 });
+        verify("later sibling change");
+      } finally {
+        engine.dispose();
+      }
+    },
+  );
+
+  it("releases detached contents when an item is retired or becomes a measured leaf", () => {
+    const { engine, create, insert, remove, verify, cell, item } = staged();
+    try {
+      const child = insert(item, create({ height: 2 }));
+      verify("filled");
+      remove(item, child);
+      engine.destroy(child.node);
+      engine.setMeasure(item.node, () => ({ width: 10, height: 20 }));
+      expect(item.node.contentRoot).toBeUndefined();
+      engine.clearMeasure(item.node);
+      insert(item, create({ height: 4 }));
+      verify("filled again");
+      remove(cell, item);
+      engine.destroy(item.node);
+      expect(item.node.contentRoot).toBeUndefined();
+      verify("retired");
+    } finally {
+      engine.dispose();
+    }
+  });
+});
+
 it.each([
   { property: "position", unsupported: "static", fallback: "relative", previous: "absolute" },
   { property: "display", unsupported: "contents", fallback: "flex", previous: "none" },
@@ -142,6 +428,82 @@ it.each([
     }
   },
 );
+
+it.each([
+  { width: "100", expected: 100 },
+  { width: "50px", expected: viewport.width },
+  { width: "max-content", expected: viewport.width },
+  { width: "calc(100% - 20px)", expected: viewport.width },
+  { width: -12, expected: 0 },
+  { width: "-10%", expected: 0 },
+  { width: Number.MAX_VALUE, expected: viewport.width },
+  { width: "1e80", expected: viewport.width },
+  { width: "1e80%", expected: viewport.width },
+])("updates a retained width to $width on both paths", ({ width, expected }) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ width: 20, height: 8 }));
+    engine.calculate();
+    style(box, { width, height: 8 });
+    verify("updated width");
+    expect(box.node.rect?.width).toBe(expected);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { width: 80, height: 8 });
+    verify("restored width");
+    expect(box.node.rect?.width).toBe(80);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it.each([
+  ["alignItems", "center", "unknown"],
+  ["flexDirection", "row", "constructor"],
+  ["padding", 10, "auto"],
+  ["maxWidth", 42, "auto"],
+  ["margin", 8, "10px"],
+  ["left", 18, "auto"],
+  ["flexGrow", 1, "unknown"],
+  ["flexGrow", 1, "1e80"],
+  ["aspectRatio", 2, "1/0"],
+  ["aspectRatio", 2, 0],
+  ["aspectRatio", 2, -1],
+  ["aspectRatio", 2, Number.MIN_VALUE],
+  ["aspectRatio", 2, "1e100"],
+] as const)("clears unsupported %s on both paths", (key, previous, invalid) => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ [key]: previous }));
+    insert(box, create({ height: 10 }));
+    insert(box, create({ height: 8 }));
+    engine.calculate();
+    style(box, { [key]: invalid });
+    verify("unsupported value");
+    expect(box.node.rect).toEqual({ x: 0, y: 0, width: viewport.width, height: 18 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("uses space-around for alignContent space-evenly on both paths", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const wrap = { flexDirection: "row", flexWrap: "wrap" };
+    style(root, { ...wrap, alignContent: "space-evenly" });
+    const first = insert(root, create({ width: 400, height: 20 }));
+    const second = insert(root, create({ width: 400, height: 20 }));
+    verify("space-evenly");
+    const offsets = [first.node.rect?.y, second.node.rect?.y];
+    expect(offsets).toEqual([80, 260]);
+    style(root, { ...wrap, alignContent: "space-around" });
+    verify("space-around");
+    expect([first.node.rect?.y, second.node.rect?.y]).toEqual(offsets);
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
 
 it("resets a nonfinite layout style to the same value as an absent style", () => {
   const { engine, create, root, insert, style, verify } = fixture();
@@ -235,6 +597,55 @@ it.each([2 / 3, 1, 2])("preserves Yoga's native pixel grid at scale %s", (scale)
   }
 });
 
+it("keeps exact boxes shared and re-snaps when text measurement changes", () => {
+  const direct = new DirectLayout(viewport, 1);
+  const child = direct.create();
+  const sibling = direct.create();
+  try {
+    direct.insert(direct.root, child, 0);
+    direct.insert(direct.root, sibling, 1);
+    const box = { width: 23, height: 12, left: -4 };
+    direct.updateStyle(child, box);
+    direct.calculate();
+    const first = child.rect;
+    expect(first).toEqual({ x: -4, y: 0, width: 23, height: 12 });
+    expect(first).toBe(child.logicalRect);
+    direct.updateStyle(child, { ...box, left: -3.25 });
+    direct.calculate();
+    const logical = child.logicalRect;
+    expect(child.rect?.x).toBe(-3);
+    expect(logical?.x).toBe(-3.25);
+    direct.setMeasure(child, () => ({ width: 23, height: 12 }));
+    direct.calculate();
+    const measured = child.rect;
+    expect(measured?.x).toBe(-4);
+    direct.updateStyle(sibling, { height: 6 });
+    direct.calculate();
+    expect(child.rect).toBe(measured);
+    direct.clearMeasure(child);
+    direct.calculate();
+    expect(child.logicalRect).toBe(logical);
+    expect(child.rect?.x).toBe(-3);
+    expect(first?.x).toBe(-4);
+  } finally {
+    direct.dispose();
+  }
+});
+
+it("rounds both unit-scale endpoints beyond float32's consecutive integers", () => {
+  const direct = new DirectLayout(viewport, 1);
+  const child = direct.create();
+  try {
+    direct.insert(direct.root, child, 0);
+    direct.updateStyle(child, { position: "absolute", left: 2 ** 24, width: 1, height: 1 });
+    direct.calculate();
+    expect(child.logicalRect?.width).toBe(1);
+    expect(child.rect?.width).toBe(0);
+  } finally {
+    direct.dispose();
+  }
+});
+
 describe("direct layout", () => {
   it("gives a flex section usable height inside a centered intrinsic parent", () => {
     const { engine, create, root, insert } = fixture();
@@ -273,20 +684,50 @@ describe("direct layout", () => {
       insert(content, create({ width: 100, height: 38 }));
 
       engine.calculate();
-      const planned = calculateFlexLayout(root, viewport, (input, width) =>
+      const fresh = calculateFlexLayout(root, viewport, (input, width) =>
         measure(input.text!, width),
       );
       for (const [section, headline] of [
         [hero.node.rect!, title.node.rect!],
-        [planned.get(hero)!, planned.get(title)!],
+        [fresh.get(hero)!, fresh.get(title)!],
       ]) {
         expect(section.height).toBeGreaterThan(54);
         expect(headline.height).toBe(16);
       }
       expect(card.node.rect!.y).toBeGreaterThan(hero.node.rect!.y + hero.node.rect!.height);
-      expect(planned.get(card)!.y).toBeGreaterThan(
-        planned.get(hero)!.y + planned.get(hero)!.height,
+      expect(fresh.get(card)!.y).toBeGreaterThan(fresh.get(hero)!.y + fresh.get(hero)!.height);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it("shares a definite item box across cells but snaps each position independently", () => {
+    const { engine, root, insert, create, style } = fixture(2 / 3);
+    try {
+      const row = insert(root, create({ width: 600, height: 100, flexDirection: "row" }));
+      const cells = Array.from({ length: 2 }, () =>
+        insert(
+          row,
+          create({
+            flexDirection: "row",
+            flexShrink: 0,
+            [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
+          }),
+        ),
       );
+      const items = cells.map((cell) =>
+        insert(cell, create({ width: 100, height: 65, marginLeft: 1 })),
+      );
+      const read = vi.spyOn(items[1].node.yoga, "getComputedLayout");
+      engine.calculate();
+      expect(cells[0].node.itemBox).toEqual({ left: 1, top: 0, width: 100, height: 65 });
+      expect(cells[1].node.itemBox).toBe(cells[0].node.itemBox);
+      expect(read).not.toHaveBeenCalled();
+      expect(items[0].node.rect?.width).not.toBe(items[1].node.rect?.width);
+      style(items[1], { ...items[1].style, alignSelf: "center" });
+      engine.calculate();
+      expect(cells[1].node.itemBox).toBeUndefined();
+      expect(read).toHaveBeenCalled();
     } finally {
       engine.dispose();
     }
@@ -478,6 +919,55 @@ it("diffs in-place style edits and leaves Yoga idle for paint-only changes", () 
     expect(engine.calculate()).toEqual([]);
     expect(engine.calculations).toBe(before);
     expect(engine.visits).toBe(0);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("reveals lower-priority insets when an edge value becomes unreadable", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    const base = { position: "absolute", inset: 4, insetInline: 8 };
+    const box = insert(root, create({ ...base, left: 24, top: 10 }));
+    verify("explicit offsets");
+    expect(box.node.rect).toEqual({ x: 24, y: 10, width: 608, height: 346 });
+    const overrides = { left: "12px", top: "invalid", insetBlockStart: "auto" };
+    style(box, { ...base, ...overrides });
+    verify("fall through to axis and overall insets");
+    expect(box.node.rect).toEqual({ x: 8, y: 4, width: 624, height: 352 });
+    style(box, { ...overrides, ...base, insetInline: "10%", insetBlockStart: 12 });
+    verify("shorthand changed behind an invalid edge");
+    expect(box.node.rect).toEqual({ x: 64, y: 12, width: 512, height: 344 });
+    style(box, { ...base, insetInlineStart: "bad", start: 12 });
+    verify("logical start");
+    expect(box.node.rect).toEqual({ x: 12, y: 4, width: 620, height: 352 });
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+  } finally {
+    engine.dispose();
+  }
+});
+
+it.each([
+  ["row", "columnGap", "x"],
+  ["column", "rowGap", "y"],
+] as const)("reveals the current gap under an invalid %s gutter", (flexDirection, key, axis) => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ flexDirection, gap: 3, [key]: 8 }));
+    insert(box, create({ width: 10, height: 10 }));
+    const second = insert(box, create({ width: 10, height: 10 }));
+    verify("valid override");
+    expect(second.node.rect?.[axis]).toBe(18);
+    for (const gap of [3, 7, undefined]) {
+      style(box, { flexDirection, gap, [key]: "12px" });
+      verify("gap changed under an invalid override");
+      expect(second.node.rect?.[axis]).toBe(10 + (gap ?? 0));
+    }
+    expect(warnings.count("C03_LAYOUT_VALUE")).toBe(1);
+    style(box, { flexDirection, gap: 7, [key]: "2%" });
+    verify("unsupported percentage still means zero");
+    expect(second.node.rect?.[axis]).toBe(10);
+    expect(warnings.count("C03_GAP")).toBe(1);
   } finally {
     engine.dispose();
   }
@@ -926,6 +1416,41 @@ it("keeps a stretched text box when height is unchanged and refreshes Yoga at th
   }
 });
 
+it("rechecks a fixed label's ancestors after unrelated layout work starts", () => {
+  const { engine, create, insert, style, verify, root } = fixture();
+  const other = insert(root, create({ height: 60 }));
+  const card = insert(root, create({ width: 148, height: 100 }));
+  const pad = insert(card, create({ padding: 14 }));
+  const title = insert(pad, create({}, "short"));
+  try {
+    verify("initial placement");
+    const dirty = vi.spyOn(title.node.yoga, "markDirty");
+    style(other, { height: 75 });
+    title.text = "longer title";
+    engine.markTextDirty(title.node, true);
+    verify("sibling moves the card");
+    expect(dirty).not.toHaveBeenCalled();
+    expect(title.node.rect).toMatchObject({ width: 120, height: 16 });
+
+    style(other, { height: 80 });
+    title.text = "a title that now needs a second line";
+    engine.markTextDirty(title.node, true);
+    verify("different height");
+    expect(dirty).toHaveBeenCalledOnce();
+    dirty.mockClear();
+
+    style(other, { height: 90 });
+    title.text = "another title";
+    engine.markTextDirty(title.node, true);
+    style(pad, { padding: 40 });
+    verify("a later change to an intermediate constraint");
+    expect(dirty).toHaveBeenCalledOnce();
+    expect(title.node.rect?.width).toBe(68);
+  } finally {
+    engine.dispose();
+  }
+});
+
 it("keeps an exact-width sibling cached when the first edited label wraps", () => {
   const { engine, create, root, insert, style, verify } = fixture();
   const column = insert(root, create({ width: 120 }));
@@ -1011,11 +1536,11 @@ it("respects the text height available in an explicitly collapsed flex section",
     insert(column, create({}, "Get started"));
     insert(column, create({ width: 250, height: 90 }));
     engine.calculate();
-    const planned = calculateFlexLayout(root, viewport, (input, width) =>
+    const fresh = calculateFlexLayout(root, viewport, (input, width) =>
       measure(input.text!, width),
     );
     expect(hero.node.rect?.height).toBe(0);
-    expect([title.node.rect?.height, planned.get(title)?.height]).toEqual([0, 0]);
+    expect([title.node.rect?.height, fresh.get(title)?.height]).toEqual([0, 0]);
   } finally {
     engine.dispose();
   }
@@ -1161,4 +1686,75 @@ describe("replacing an absolutely positioned leaf", () => {
       f.engine.dispose();
     }
   });
+});
+
+it("keeps the matched prefix and pending retirements attached during a partial reorder", () => {
+  const { engine, create, root, insert, remove, verify } = fixture();
+  try {
+    const prefix = insert(root, create({ height: 10 }));
+    const retiring = insert(root, create({ height: 15 }));
+    const a = insert(root, create({ height: 18 }));
+    const b = insert(root, create({ height: 24 }));
+    verify("mount");
+
+    engine.reorder(root.node, 1, [b.node, a.node]);
+    root.children = [prefix, b, a, retiring];
+    expect(root.node.children[3]).toBe(retiring.node);
+    verify("pending retirement");
+    remove(root, retiring);
+    engine.destroy(retiring.node);
+    verify("retired");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("matches a fresh layout after moving measured and percentage-sized siblings around a new child", () => {
+  const { engine, create, root, insert, style, verify } = fixture();
+  try {
+    style(root, { flexDirection: "row", alignItems: "baseline" });
+    const prefix = insert(root, create({ width: 10, height: 10 }));
+    const label = insert(root, create({ width: "10%" }, "wrap this title"));
+    const a = insert(root, create({ width: 20, height: 24 }));
+    const b = insert(root, create({ width: "15%", height: 12 }));
+    const c = insert(root, create({ width: 24, height: 10 }));
+    const d = insert(root, create({ width: 50, height: 20 }));
+    verify("mount");
+
+    const added = create({ width: 5, height: 10 });
+    const suffix = [b, added, c, d, label, a];
+    root.children = [prefix, ...suffix];
+    engine.reorder(
+      root.node,
+      1,
+      suffix.map((child) => child.node),
+    );
+    verify("reorder");
+    style(root, { flexDirection: "row", alignItems: "baseline", paddingLeft: 80 });
+    verify("resize");
+  } finally {
+    engine.dispose();
+  }
+});
+
+it("matches a fresh solve when a fixed box gains children and changes constraints before layout", () => {
+  const { engine, create, insert, root, style, verify } = fixture();
+  try {
+    const box = insert(root, create({ width: 240, height: 90 }));
+    const first = insert(box, create({ width: "50%" }, "first"));
+    verify("initial size");
+    const second = create({ width: "75%" }, "second");
+    style(second, { width: "25%" });
+    insert(box, second);
+    style(first, { width: "30%" });
+    style(box, { height: 90, width: "50%" });
+    insert(box, create({ height: 12, width: "15%" }));
+    verify("relative width after several changes");
+    style(box, { width: 200, height: 90 });
+    style(first, { width: "62%" });
+    style(second, { width: "89%" });
+    verify("fixed width restored");
+  } finally {
+    engine.dispose();
+  }
 });

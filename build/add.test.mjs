@@ -136,32 +136,14 @@ test("add builds an Expo root component, or a lone App component, in component m
   });
 });
 
-test("add keeps the stock Expo Router entry and allows an explicit component", (t) => {
+test("add never approves a plugin implicitly from the app main entry", (t) => {
   const root = app({
-    "package.json": { name: "expo-template-default", main: "expo-router/entry" },
+    "package.json": { name: "template", main: "fixture-router/entry" },
     "app.json": { expo: { name: "HelloWorld" } },
     "src/app/index.tsx": "export default () => null;",
   });
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const { fonts, ...config } = planRokuAddition(root).config;
-  assert.deepEqual(config, {
-    name: "HelloWorld",
-    entry: "expo-router/entry",
-    colorDefaults: "light",
-  });
-  const { MonospaceRegular, MonospaceBold, ...otherFaces } = fonts.assets;
-  assert.deepEqual(otherFaces, starterFonts.assets);
-  for (const [face, file] of [
-    [MonospaceRegular, "SourceCodePro-Regular.ttf"],
-    [MonospaceBold, "SourceCodePro-Bold.ttf"],
-  ]) {
-    assert.equal(face, `./node_modules/react-native-roku/build/fonts/${file}`);
-    assert.ok(existsSync(resolve(packageRoot, "build/fonts", file)));
-  }
-  assert.deepEqual(fonts.families.monospace.normal, {
-    400: "MonospaceRegular",
-    700: "MonospaceBold",
-  });
+  assert.throws(() => planRokuAddition(root), /Pass --entry/);
   assert.deepEqual(withoutFonts(planRokuAddition(root, { entry: "src/app/index.tsx" }).config), {
     name: "HelloWorld",
     entry: "src/app/index.tsx",

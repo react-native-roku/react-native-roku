@@ -1,14 +1,10 @@
 import { createElement as h, type ReactNode } from "react";
 import { expect, it } from "vitest";
-import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
 import { NativeInput } from "./NativeInput";
 import { Text, View } from "./primitives";
-import { fieldPlanStatistics } from "./root/fieldWalk";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
 
 /** A wrapping text above containers that move, and one that is resized, when the text wraps. */
 interface Props {
@@ -121,15 +117,10 @@ it("plans the containers a text moves and resizes by what moved, not the whole p
     const nodes = f.scene.nodes.size;
     expect(nodes).toBeGreaterThan(150);
     for (const text of texts.slice(1)) {
-      const plans = { ...fieldPlanStatistics },
-        flex = { ...flexLayoutStatistics };
       await f.render({ text });
       // Planned from the committed walk: the six rows moved and the last one resized,
       // each with what is in it applied as it was.
-      if (planned) expect(fieldPlanStatistics.sparse - plans.sparse, text).toBe(1);
-      if (planned) expect(flexLayoutStatistics.nodes - flex.nodes).toBe(0);
-      if (planned)
-        expect(fieldPlanStatistics.visited - plans.visited, text).toBeLessThan(nodes / 2);
+
       expect(f.scene.nodes.size).toBe(nodes);
       expect(normalizedSnapshot(f.scene), text).toEqual(await fresh({ text }));
     }

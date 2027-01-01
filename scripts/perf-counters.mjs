@@ -35,43 +35,6 @@ const reasonLine = (reason) =>
 const journeyCapsName = "host-counters-reference-journey-caps.json";
 const directBaselineName = "host-counters-direct-baseline.json";
 
-function printJourneyPair(planned, direct) {
-  const payload = planned.payloadBytes;
-  const resolution = payload ? ` at ${payload.uiResolution.height}p` : "";
-  console.log(`TV Reference with late replies${resolution} (planned/direct)`);
-  if (payload) assert.deepEqual(payload.uiResolution, direct.payloadBytes.uiResolution);
-  console.log(
-    "Journey / phase | JS calls | Visits | Yoga | Writes | Creates | Focus ms | Planned starts/discards" +
-      (payload ? " | Focus table B | Native string B | Native structured B" : ""),
-  );
-  for (const [name, phases] of Object.entries(planned.workloads))
-    for (const [label, from] of Object.entries(phases)) {
-      const to = direct.workloads[name][label];
-      const pair = (counter) => from[counter] + "/" + to[counter];
-      const bytes = payload?.workloads[name][label];
-      const toBytes = direct.payloadBytes?.workloads[name][label];
-      console.log(
-        [
-          name + "/" + label,
-          ...[
-            "jsFunctionCalls",
-            "nodeVisits",
-            "yogaCalculations",
-            "nativeFieldWrites",
-            "nativeNodeCreates",
-            "focusWaitMs",
-          ].map(pair),
-          from.preparationsStarted + "/" + from.preparationsDiscarded,
-          ...(bytes
-            ? ["focusTableBytes", "nativeStringBytes", "nativeStructuredBytes"].map(
-                (key) => bytes[key] + "/" + toBytes[key],
-              )
-            : []),
-        ].join(" | "),
-      );
-    }
-}
-
 if (command === "gate-direct") {
   assert.ok(!files.length && !Object.keys(values).length, "Usage: perf:counters gate-direct");
   mkdirSync(resolve(root, ".local"), { recursive: true });
@@ -93,10 +56,10 @@ if (command === "gate-direct") {
 } else {
   assert.deepEqual(files, [], "Unexpected file argument");
   assert.ok(["check", "record", "update"].includes(command), `Unknown command ${command}`);
-  const engine = values.engine ?? "planned";
-  assert.ok(["planned", "direct"].includes(engine), "Choose --engine=planned or --engine=direct");
+  const engine = values.engine ?? "direct";
+  assert.equal(engine, "direct", "Only --engine=direct is supported");
   assert.ok(!values.extended || command === "record", "--extended requires record");
-  const baselineName = engine === "direct" ? directBaselineName : "host-counters-baseline.json";
+  const baselineName = directBaselineName;
   const baselinePath = resolve(root, "benchmarks", baselineName);
   const reason = values.reason?.trim();
   if (command === "update")
@@ -131,7 +94,6 @@ if (command === "gate-direct") {
       runtime: values.runtime && resolve(values.runtime),
       workload: values.workload,
       engine,
-      extended: values.extended || engine === "direct",
       journeys: values.journeys,
       replyDelayMs: delay === undefined ? undefined : Number(delay),
       payloadResolution: payload ? payloadResolutions[display] : undefined,
@@ -158,12 +120,13 @@ if (command === "gate-direct") {
       "Direct journey counter limits can only tighten",
     );
     save(journeyCapsName, journeyCapsFromReport(direct));
-  } else if (values.journeys && command === "check" && !values.engine) {
+  } else if (values.journeys && command === "check") {
     const resolutions = payload && !resolution ? Object.keys(payloadResolutions) : [resolution];
     for (const display of resolutions) {
-      const planned = await record("planned", display);
-      const direct = await record("direct", display);
-      printJourneyPair(planned, direct);
+      const report = await record(engine, display);
+      if (payload || delay !== undefined) process.stdout.write(json(report));
+      else if (!printJourneyComparison(read(resolve(root, "benchmarks", journeyCapsName)), report))
+        process.exitCode = 1;
     }
   } else {
     assert.ok(!values.journeys || command === "record", "Use record for one journey engine");

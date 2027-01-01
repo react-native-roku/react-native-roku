@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { createNativeRoot } from "react-native-roku";
-import { Image } from "expo-image";
+import { Image } from "react-native-roku/image";
 import { RecordingSceneGraph } from "react-native-roku/testing";
 
 /** The Expo alias reaches the same public Poster owner; observations here are synthetic. */

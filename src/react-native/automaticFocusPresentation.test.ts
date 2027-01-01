@@ -201,6 +201,29 @@ describe("automatic focus presentation", () => {
         }),
       ],
       [
+        "a rounded border",
+        ({ focused }: PressableState) => ({
+          borderWidth: 3,
+          borderRadius: 4,
+          borderColor: focused ? "white" : "black",
+        }),
+      ],
+      [
+        "a per-edge override",
+        ({ focused }: PressableState) => ({
+          borderWidth: 3,
+          borderLeftColor: "red",
+          borderColor: focused ? "white" : "black",
+        }),
+      ],
+      [
+        "a border color missing in one state",
+        ({ focused }: PressableState) => ({
+          borderWidth: 4,
+          borderColor: focused ? "white" : undefined,
+        }),
+      ],
+      [
         "a border",
         ({ focused }: PressableState) => ({
           opacity: focused ? 1 : 0.5,

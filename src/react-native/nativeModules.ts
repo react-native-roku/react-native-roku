@@ -10,7 +10,7 @@ import { LayoutAnimation } from "./layoutAnimation";
 import { degraded, warnOnce } from "../host/degrade";
 import { nativeComponentFor } from "./nativeComponentFallback";
 import { NativeModules } from "./environment";
-import { reviewedNativeShim, registeredNativeModules } from "./nativeModuleStubs";
+import { registeredNativeModules } from "./nativeModuleTable";
 type Listener = (...values: unknown[]) => void;
 const emitterListeners = new WeakMap<EventEmitter, Map<string, Set<Listener>>>();
 
@@ -215,9 +215,6 @@ export function requireNativeComponent(name: string) {
   return nativeComponentFor(name);
 }
 export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
-  // Preserve a null probe for unknown modules. Published VectorIcons uses
-  // get(), rather than getEnforcing(), for its packaged glyph images; the build
-  // registers Roku's RNVectorIcons when that library is installed.
   get(name: string) {
     return registeredNativeModules.find?.(name) ?? null;
   },
@@ -228,13 +225,13 @@ export const TurboModuleRegistry = /* @__PURE__ */ Object.freeze({
     if (registered !== null) {
       const own = Object.hasOwn(NativeModules, name)
         ? (NativeModules as Record<string, unknown>)[name]
-        : reviewedNativeShim(name);
+        : undefined;
       if (own) return own as object;
     }
     throw new Error(
       "TurboModuleRegistry.getEnforcing(...): '" +
         name +
-        "' could not be found. Verify that a module by this name is registered in the native binary.",
+        "' could not be found. Check the native module name and Roku binding in docs/library-support.md.",
     );
   },
 });

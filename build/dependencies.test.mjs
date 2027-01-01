@@ -74,12 +74,12 @@ test("cohort checks reject unanchored peers and untested development versions", 
   );
   assert.ok(
     check((value) => {
-      value.dependencies.react = "19.2.9";
+      value.dependencies.react = "0.0.1";
     }).some((failure) => failure.includes("react")),
   );
   assert.ok(
     check((value) => {
-      value.dependencies["react-reconciler"] = "0.34.1";
+      value.dependencies["react-reconciler"] = "0.0.1";
     }).some((failure) => failure.includes("cohort")),
   );
 });

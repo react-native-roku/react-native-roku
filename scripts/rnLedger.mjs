@@ -12,10 +12,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { compare, sortedObject } from "./rnSurface.mjs";
+import { MEMBER_FIELDS } from "./rnShared.mjs";
 
 export const LEDGER_SCHEMA = "react-native-roku-rn-status/v1";
 export const STATUSES = ["supported", "partial", "no-op", "unsupported", "unclassified"];
-export const MEMBER_FIELDS = ["props", "members", "instanceMembers"];
+export { MEMBER_FIELDS };
 const ERROR_CODE = /^C\d{2}_[A-Z0-9_]+$/;
 
 const REGISTRY_PROP_NOTE =

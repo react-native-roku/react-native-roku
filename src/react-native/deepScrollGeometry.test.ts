@@ -1,16 +1,39 @@
 import { createElement as h } from "react";
-import { afterEach, expect, it, vi } from "vitest";
-import * as flex from "../layout/flexLayout";
-import { layoutText } from "../layout/textLayout";
+import { expect, it } from "vitest";
+
 import { RecordingSceneGraph, type RecordedSceneNode } from "../testing/RecordingSceneGraph";
+import type { GeometryElement } from "../direct/engine.types";
+import { contentExtent } from "./root/scrollPlans";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Image } from "./image";
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
-afterEach(() => vi.restoreAllMocks());
+it("uses the published scroll path until a reparent is committed", () => {
+  const group: GeometryElement = {
+    kind: "element",
+    type: "group",
+    props: {},
+    children: [],
+    handle: { nativeRef: null },
+    rect: { x: 10, y: 20, width: 80, height: 40 },
+  };
+  const pending = { ...group };
+  const layer = {
+    ...group,
+    props: { layout: { scrollTranslation: [-3, -5] as const } },
+    parent: pending,
+    publishedPlacement: { parent: group },
+  };
+  const target = { ...group, parent: layer, publishedPlacement: { parent: layer } };
+  const position = { x: 17, y: 35, width: 80, height: 40 };
+  expect(contentExtent(target, group)).toEqual(position);
+  expect(contentExtent(target, pending)).toBeUndefined();
+  layer.publishedPlacement = { parent: pending };
+  expect(contentExtent(target, group)).toBeUndefined();
+  expect(contentExtent(target, pending)).toEqual(position);
+  expect(contentExtent({ ...target, publishedPlacement: undefined }, pending)).toBeUndefined();
+});
 
 it("matches a fresh Yoga solve while replacing, resizing, removing and reordering rows", async () => {
   const scene = new RecordingSceneGraph();
@@ -39,37 +62,6 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
             children: node.children.flatMap(visiblePaint),
           },
         ];
-  // Every persistent, incremental solve must equal a fresh tree built from the
-  // same inputs.
-  const persistentSolve = flex.FlexLayoutTree.prototype.layout;
-  const observed: {
-    expected: Map<flex.LayoutInput, flex.LayoutRect>;
-    actual: Map<flex.LayoutInput, flex.LayoutRect>;
-    created: number;
-  }[] = [];
-  vi.spyOn(flex.FlexLayoutTree.prototype, "layout").mockImplementation(function (
-    this: flex.FlexLayoutTree,
-    input,
-    view,
-    measure,
-    options,
-  ) {
-    const nodes = flex.flexLayoutStatistics.nodes;
-    const actual = persistentSolve.call(this, input, view, measure, options);
-    const created = flex.flexLayoutStatistics.nodes - nodes;
-    const fresh = new flex.FlexLayoutTree();
-    let expected: Map<flex.LayoutInput, flex.LayoutRect>;
-    try {
-      expected = persistentSolve.call(fresh, input, view, (label, width) =>
-        layoutText(label.text!, label.style, metrics(), width, 2),
-      );
-    } finally {
-      fresh.dispose();
-    }
-    observed.push({ expected, actual, created });
-    return actual;
-  });
-
   let rows = [0, 1, 2, 3, 4, 5, 6];
   let width = 100;
   let scrollWidth = 590;
@@ -82,8 +74,7 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
   // Every render paints each view a little differently. Rows that were left as they are would
   // be kept, and the retained inputs of a kept row have no children to solve a fresh tree with.
   let tick = 0;
-  const render = async (phase: string, createdRows: number, createdFrame = 0) => {
-    observed.length = 0;
+  const render = async (phase: string) => {
     const opacity = 1 - ++tick / 1000;
     const tree = h(
       View,
@@ -148,53 +139,47 @@ it("matches a fresh Yoga solve while replacing, resizing, removing and reorderin
     );
     root.render(tree);
     await root.whenCommitted();
-    if (planned) {
-      const last = observed.at(-1)!;
-      expect(last.actual, phase).toEqual(last.expected);
-      expect(last.created, phase).toBe(createdRows * 14 + createdFrame);
-    } else {
-      const freshScene = new RecordingSceneGraph();
-      const freshInput = new NativeInput();
-      const freshRoot = createNativeRoot(freshScene, { viewport, text, input: freshInput });
-      try {
-        freshRoot.render(tree);
-        await freshRoot.whenCommitted();
-        expect(visiblePaint(scene.root), phase).toEqual(visiblePaint(freshScene.root));
-      } finally {
-        freshRoot.unmount();
-        freshInput.dispose();
-      }
+
+    const freshScene = new RecordingSceneGraph();
+    const freshInput = new NativeInput();
+    const freshRoot = createNativeRoot(freshScene, { viewport, text, input: freshInput });
+    try {
+      freshRoot.render(tree);
+      await freshRoot.whenCommitted();
+      expect(visiblePaint(scene.root), phase).toEqual(visiblePaint(freshScene.root));
+    } finally {
+      freshRoot.unmount();
+      freshInput.dispose();
     }
   };
   try {
     // The first solve also creates the scene, frame and scroll content nodes.
-    await render("initial", 7, 3);
+    await render("initial");
     rows = [1, 2, 3, 4, 5, 6, 7];
     offset = 88;
-    await render("replace window", 1);
+    await render("replace window");
     rows = [2, 3, 4, 5, 6, 7, 8];
     width = 122;
     scrollWidth = 523;
-    await render("resize content and cards", 1);
+    await render("resize content and cards");
     rows = [2, 3, 5, 6, 7, 8];
     offset = 176;
-    await render("remove row", 0);
+    await render("remove row");
     rows = [8, 3, 5, 2, 7, 6];
-    await render("reorder rows", 0);
+    await render("reorder rows");
     rows = [9, 8, 3, 5, 2, 7, 6];
     titleRevision = true;
-    await render("changed text in a retained row", 1);
+    await render("changed text in a retained row");
     rows = [10, 8, 3, 5, 2, 7, 6];
-    if (planned) viewport.width = 615;
-    else scrollWidth = 499;
-    await render("resize the visible scroll area", 1);
+    scrollWidth = 499;
+    await render("resize the visible scroll area");
     rows = [11, 8, 3, 5, 2, 7, 6];
     orderBaseline = true;
-    await render("baseline-aligned ancestor", 1);
+    await render("baseline-aligned ancestor");
     rows = [12, 8, 3, 5, 2, 7, 6];
     orderBaseline = false;
     hidden = true;
-    await render("hide mounted rows", 1);
+    await render("hide mounted rows");
   } finally {
     root.unmount();
     input.dispose();

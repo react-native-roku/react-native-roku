@@ -61,13 +61,23 @@ it("refuses a lockfile without exactly one runtime entry", () => {
 
 it("selects a frozen graph by the archive's React dependency and refuses missing dependencies", () => {
   const old = archive("0.88.1", { "rnr-renderer-react": "npm:react@19.3.0" });
-  const current = archive("0.88.2-rc.2", { react: "19.3.0", sax: "1.6.1" });
+  const previous = archive("0.88.2-rc.2", {
+    react: "19.3.0",
+    sax: "1.6.1",
+    "@noble/ciphers": "1.3.0",
+  });
+  const pkg = JSON.parse(readFileSync(join(import.meta.dirname, "../../package.json"), "utf8"));
+  const current = archive(pkg.version, pkg.dependencies);
   const unknown = archive("0.88.3", { absent: "1.0.0" });
   try {
     expect(fixtureLock(old.path)).toContain("rnr-renderer-react: react@19.3.0");
-    expect(fixtureLock(current.path)).not.toContain("rnr-renderer-react:");
+    expect(fixtureLock(previous.path)).toContain("'@noble/ciphers': 1.3.0");
+    const pinned = fixtureLock(current.path);
+    expect(pinned).not.toContain("rnr-renderer-react:");
+    expect(pinned).not.toContain("'@noble/ciphers': 1.3.0");
     expect(() => fixtureLock(unknown.path)).toThrow(/renderer dependency absent/);
   } finally {
-    for (const { root } of [old, current, unknown]) rmSync(root, { recursive: true, force: true });
+    for (const { root } of [old, previous, current, unknown])
+      rmSync(root, { recursive: true, force: true });
   }
 });

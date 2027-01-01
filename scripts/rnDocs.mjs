@@ -142,6 +142,8 @@ export function renderStatusLine(data) {
   const { counts, libs, verified, device: roku } = summary(data);
   const { exports } = counts;
   const react = data.ledger.header.reactNative.split(".").slice(0, 2).join(".");
+  if (!libs.length)
+    return `Runs React Native ${react} apps on Roku. Third-party packages supply their own Roku integrations.`;
   const working = libs.filter((lib) => lib.status.startsWith("works")).length;
   const partlyAvailable = libs.filter((lib) => lib.status === "partly unavailable").length;
   const unavailable = libs.filter((lib) => lib.status === "unavailable").length;
@@ -207,7 +209,9 @@ export function renderReadmeBlock(data) {
     "",
     `Members (the methods and values of APIs such as \`Platform\` or \`Animated\`): ${members.total - members.unclassified} of ${members.total} classified.`,
     "",
-    `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status comes from the mix of a library's APIs: *works* when every API is supported, *works, with limits* when they are supported, partial or no-op, *partly unavailable* when some APIs throw.`,
+    !libs.length
+      ? "Third-party libraries document support in their own packages."
+      : `**Libraries: ${libs.length}** (${verified} verified on a Roku, ${libs.length - verified} pending). Status comes from the mix of a library's APIs: *works* when every API is supported, *works, with limits* when they are supported, partial or no-op, *partly unavailable* when some APIs throw.`,
     "",
     "| Library | Version | Status | APIs | On a Roku |",
     "| --- | --- | --- | --- | --- |",

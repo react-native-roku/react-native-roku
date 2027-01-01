@@ -74,6 +74,7 @@ function release(edit = {}) {
 
   const packed = resolve(root, "work/package");
   write(resolve(packed, "package.json"), { name: "react-native-roku", version, exports: {} });
+  write(resolve(packed, "compatibility/registry.json"), { modules: { "react-native": {} } });
   write(resolve(packed, "provenance.json"), {
     schema: "react-native-roku-provenance/v1",
     name: "react-native-roku",

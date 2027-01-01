@@ -1,7 +1,13 @@
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { Element } from "./node";
 
+// Timers outlive an interrupted reveal. Detach clears the link so a pending
+// repaint cannot keep a retired screen or its scene graph alive.
+interface Reveal {
+  node?: Element;
+}
 export interface MaskPaintState {
+  pending?: Reveal;
   count: number;
   ownsPaint: boolean;
   hidden: boolean;
@@ -32,22 +38,13 @@ function adjust(node: Element | undefined, delta: number) {
 // Counts follow the issued tree. A hidden group retains its local count but
 // contributes zero to ancestors, so revealing a kept screen needs no walk.
 export class MaskRepaint {
-  private candidates: Element[] = [];
-
-  constructor(private readonly root: Element) {}
-
-  private isVisible(node: Element) {
-    if (!node.attached || !node.maskPaint?.count) return false;
-    for (let at: Element | undefined = node; at; at = at.nativeParent) {
-      if (hidden(at)) return false;
-      if (at === this.root) return true;
-    }
-    return false;
-  }
+  private candidates: Reveal[] = [];
 
   sync(node: Element) {
     const ownsPaint =
-      node.props.layout?.maskReadiness === true && node.parent?.props.layout?.composedMask === true;
+      node.props.layout?.maskReadiness === true &&
+      !node.props.layout.maskOverdue &&
+      node.parent?.props.layout?.composedMask === true;
     if (!node.maskPaint && !ownsPaint) return;
     const state = stateOf(node);
     const wasHidden = state.hidden;
@@ -58,14 +55,15 @@ export class MaskRepaint {
     state.hidden = hidden(node);
     const after = state.hidden ? 0 : state.count;
     adjust(node.nativeParent, after - before);
-    if (after > 0 && (wasHidden || (ownsPaint && !wasReady))) this.candidates.push(node);
+    if (after > 0 && (wasHidden || (ownsPaint && !wasReady)))
+      this.candidates.push((state.pending ??= { node }));
   }
 
   move(node: Element, parent?: Element) {
     const previous = node.nativeParent;
     const state = node.maskPaint;
     if (previous === parent || !state?.count || state.hidden) return;
-    if (parent && !this.isVisible(node)) this.candidates.push(node);
+    if (parent && !isVisible(node)) this.candidates.push((state.pending ??= { node }));
     adjust(previous, -state.count);
     adjust(parent, state.count);
   }
@@ -74,7 +72,19 @@ export class MaskRepaint {
     if (!this.candidates.length) return;
     const candidates = this.candidates;
     this.candidates = [];
-    const isVisible = () => candidates.some((node) => this.isVisible(node));
-    if (isVisible()) port.requestMaskRepaint?.(isVisible);
+    const visible = checkReveals(candidates);
+    if (visible()) port.requestMaskRepaint?.(visible);
   }
+}
+
+function isVisible(node: Element) {
+  if (!node.attached || !node.maskPaint?.count) return false;
+  for (let at: Element | undefined = node; at; at = at.nativeParent) {
+    if (hidden(at)) return false;
+    if (at === node.scene.root) return true;
+  }
+  return false;
+}
+function checkReveals(candidates: Reveal[]) {
+  return () => candidates.some(({ node }) => node !== undefined && isVisible(node));
 }

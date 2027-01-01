@@ -6,9 +6,7 @@ import {
   performanceDefines,
   performanceOptions,
 } from "./performanceOptions.mjs";
-import { withRoku } from "./metro.cjs";
 import { rokuPlugin } from "./esbuild.mjs";
-import { nativeRootEnginePlugin } from "./nativeRootEngine.mjs";
 import { scriptScopePlugin } from "./scriptScope.mjs";
 
 test("switches are validated, sorted, deduplicated and compiled into the SDK program", async () => {
@@ -61,49 +59,29 @@ test("ordinary SDK builds erase raster trace markers and their clocks without mi
   }
 });
 
-test("selects one native engine before esbuild and Metro collect dependencies", async () => {
-  for (const enabled of [false, true]) {
-    const defines = performanceDefines(
-      environmentPerformanceOptions(enabled ? {} : { RNR_ENGINE: "planned" }),
-    );
-    assert.equal(defines.__RNR_EXPERIMENT_DIRECT_COMMIT__, String(enabled));
-    const result = await build({
-      stdin: {
-        contents: 'export {mountApplication} from "./src/application/mountApplication";',
-        resolveDir: process.cwd(),
-      },
-      bundle: true,
-      format: "esm",
-      write: false,
-      metafile: true,
-      define: defines,
-      plugins: [nativeRootEnginePlugin, rokuPlugin()],
-    });
-    const graph = Object.keys(result.metafile.inputs);
-    assert.equal(graph.includes("src/direct/index.ts"), enabled);
-    assert.equal(graph.includes("src/react-native/createNativeRoot.ts"), !enabled);
-    assert.equal(graph.includes("src/renderer/SceneRoot.ts"), !enabled);
-
-    const { resolver } = withRoku({ projectRoot: process.cwd() }, { defines });
-    const path = resolver.resolveRequest(
-      {
-        originModulePath: new URL("../src/application/mountApplication.ts", import.meta.url)
-          .pathname,
-      },
-      "../react-native/nativeRootEngine",
-      "roku",
-    ).filePath;
-    assert.match(path, enabled ? /src[/\\]direct[/\\]index\.ts$/ : /nativeRootEngine\.ts$/);
-  }
+test("mountApplication always reaches the Direct renderer without a build alias", async () => {
+  const result = await build({
+    stdin: {
+      contents: 'export {mountApplication} from "./src/application/mountApplication";',
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    format: "esm",
+    write: false,
+    metafile: true,
+    plugins: [rokuPlugin()],
+  });
+  const graph = Object.keys(result.metafile.inputs);
+  assert.ok(graph.includes("src/direct/root.ts"));
+  assert.ok(!graph.includes("src/renderer/SceneRoot.ts"));
 });
 
-test("the legacy experiment has no effect on either engine selection", () => {
-  for (const environment of [{}, { RNR_ENGINE: "planned" }]) {
-    assert.deepEqual(
-      environmentPerformanceOptions({ ...environment, RNR_EXPERIMENTS: "direct-commit" }),
-      environmentPerformanceOptions(environment),
-    );
-  }
+test("the legacy opt-in is inert and other renderers are rejected", () => {
+  assert.deepEqual(
+    environmentPerformanceOptions({ RNR_EXPERIMENTS: "direct-commit" }),
+    environmentPerformanceOptions({}),
+  );
+  assert.throws(() => performanceOptions({ engine: "planned" }), /must be "direct"/);
   assert.throws(() => environmentPerformanceOptions({ RNR_ENGINE: "typo" }), /RNR_ENGINE/);
   assert.throws(
     () => environmentPerformanceOptions({ RNR_EXPERIMENTS: "typo" }),
@@ -111,11 +89,7 @@ test("the legacy experiment has no effect on either engine selection", () => {
   );
 });
 
-test("can disable the direct mask repaint without affecting the planned build", () => {
+test("can disable mask repaint", () => {
   const environment = { RNR_DISABLE_MASK_REPAINT: "1" };
-  assert.equal(
-    performanceDefines({ engine: "planned" }, undefined, environment).__RNR_DISABLE_MASK_REPAINT__,
-    undefined,
-  );
   assert.equal(performanceDefines({}, undefined, environment).__RNR_DISABLE_MASK_REPAINT__, "true");
 });

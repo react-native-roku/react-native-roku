@@ -70,25 +70,29 @@ export interface PlacementRegistry extends Iterable<readonly [string, NativePlac
   has(id: string): boolean;
 }
 
+/** Internal read-only geometry on Direct elements used by focus and scroll. */
+export interface GeometryElement extends SceneTreeElement {
+  /** Solved box and native translation before applying the scroll offset. */
+  readonly rect?: LayoutRect;
+  readonly baseTranslation?: readonly number[];
+  /** Scroll planning must follow the last publication. A pending reparent
+   * can already have changed the element's live parent. */
+  readonly publishedPlacement?: {
+    readonly parent?: GeometryElement;
+    readonly world?: import("../layout/affine").Affine;
+    readonly scrollX?: number;
+    readonly scrollY?: number;
+  };
+}
+
 /** Geometry from the last issued native commit. Keep the snapshot identity until
  * geometry changes so readers can memoize derived answers against it. */
 export interface CommittedGeometry {
-  readonly rectangles: Pick<ReadonlyMap<SceneTreeElement, LayoutRect>, "get">;
-  readonly parents: Pick<
-    ReadonlyMap<
-      SceneTreeElement,
-      { parent?: SceneTreeElement; scrollX?: number; scrollY?: number }
-    >,
-    "get"
-  >;
   readonly fields: Pick<ReadonlyMap<SceneTreeElement, SceneFields>, "get">;
-  readonly bases: Pick<ReadonlyMap<SceneTreeElement, SceneFields>, "get">;
   /** Present when the engine can reproduce committed geometry for early writes. */
   readonly retained?: unknown;
   /** Physical masks whose offsets are relative to a mask above this scroll layer. */
   readonly relativeMasks?: (layer: SceneTreeElement) => readonly SceneTreeElement[];
-  /** Present while the planned engine is applying a sparse geometry update. */
-  readonly local?: unknown;
 }
 
 export interface PlacementSource<Geometry extends CommittedGeometry = CommittedGeometry> {
@@ -101,7 +105,6 @@ export interface PlacementSource<Geometry extends CommittedGeometry = CommittedG
 export interface FocusHandover {
   readonly placements: Pick<PlacementRegistry, "get">;
   readonly removedIds: ReadonlySet<string>;
-  readonly local: boolean;
 }
 
 export interface RootLifetime {
@@ -123,4 +126,26 @@ export interface NativeFieldWriter {
   forgetAppliedFields(handle: SceneHandle, fields: string[]): void;
   tryUpdateCommittedOpacity(handle: SceneHandle, value: number): boolean;
   restoreScrollFields: NativeReconcilerRoot["restoreScrollFields"];
+}
+
+export interface SceneRootOptions {
+  /** Opt into React's development StrictMode effect/ref replay at the root. */
+  strictMode?: boolean;
+  prepareFields?(
+    tree: readonly SceneTreeElement[],
+    reactCommit?: boolean,
+  ):
+    | ReadonlyMap<SceneTreeElement, SceneFields>
+    | Promise<ReadonlyMap<SceneTreeElement, SceneFields>>;
+  /** Layout owns line fields; the reconciler owns their native lifetime. */
+  inlineTextLines?(node: SceneTreeElement): readonly SceneFields[];
+  afterCommit?(tree: readonly SceneTreeElement[]): void;
+  /**
+   * Called inside the native batch of a commit, once everything it creates and writes is in
+   * place and before what it removes is: the place to give focus to a control that is
+   * replacing one that is about to go, so that focus is never between the two.
+   */
+  handover?(tree: readonly SceneTreeElement[]): void;
+  /** A React commit changed nothing in the tree, so there was nothing to write. */
+  afterIdleCommit?(): void;
 }

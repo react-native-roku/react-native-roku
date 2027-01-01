@@ -571,3 +571,70 @@ it("settles a deferred native video command when the media error observer reject
     root.unmount();
   }
 });
+
+it("sets only the named caption and adaptive bitrate fields for one content generation", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const track = {
+    Language: "eng",
+    Description: "English",
+    TrackName: "pkg:/captions.srt",
+    extra: "ignored",
+  };
+  const source = { uri: "https://fixture.invalid/clip.m3u8", format: "hls" as const };
+  const draw = async (options: Partial<import("./SceneGraphVideo").SceneVideoSource>) => {
+    root.render(createElement(SceneGraphVideo, { source: { ...source, ...options } }));
+    await root.whenCommitted();
+    const nodes = [...scene.nodes.values()];
+    const content = nodes.find((n) => n.type === "contentNode")!;
+    expect(nodes.find((n) => n.type === "video")!.fields.content).toBe(content);
+    return content;
+  };
+  try {
+    const first = await draw({ subtitleTracks: [track], minBandwidth: 64, maxBandwidth: 2500 });
+    expect(first.fields.subtitleTracks).toEqual([
+      { Language: "eng", Description: "English", TrackName: "pkg:/captions.srt" },
+    ]);
+    expect(first.fields).toMatchObject({ minBandwidth: 64, maxBandwidth: 2500 });
+    const second = await draw({ maxBandwidth: 4800 });
+    expect(second.id).not.toBe(first.id);
+    expect(second.fields.maxBandwidth).toBe(4800);
+    expect(second.fields).not.toHaveProperty("minBandwidth");
+    expect(second.fields).not.toHaveProperty("subtitleTracks");
+    const last = await draw({ subtitleTracks: [] });
+    expect(last.fields).not.toHaveProperty("maxBandwidth");
+    expect(last.fields).not.toHaveProperty("subtitleTracks");
+  } finally {
+    root.unmount();
+  }
+});
+
+it("sets only native license fields and never carries them into clear content", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, { viewport: { width: 640, height: 360 }, text });
+  const source = { format: "dash" as const, uri: "https://fixture.invalid/start.mpd" };
+  const licenseServerURL = "https://fixture.invalid/license?id=7";
+  try {
+    for (const keySystem of ["widevine", "playready"] as const) {
+      const drmParams = {
+        keySystem,
+        licenseServerURL,
+        headers: { Authorization: "extra" },
+        licenseRenewURL: "private",
+      };
+      root.render(createElement(SceneGraphVideo, { source: { ...source, drmParams } }));
+      await root.whenCommitted();
+      const node = [...scene.nodes.values()].find((n) => n.type === "contentNode")!;
+      expect(node.fields.drmParams).toEqual({ keySystem, licenseServerURL });
+      expect(node.fields.httpHeaders).toEqual([]);
+      expect(JSON.stringify(node.fields)).not.toMatch(/extra|private/);
+    }
+    root.render(createElement(SceneGraphVideo, { source }));
+    await root.whenCommitted();
+    const nodes = [...scene.nodes.values()].filter((n) => n.type === "contentNode");
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]!.fields).not.toHaveProperty("drmParams");
+  } finally {
+    root.unmount();
+  }
+});

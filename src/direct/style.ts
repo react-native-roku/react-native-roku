@@ -1,8 +1,14 @@
-import { yogaAspectRatio } from "../layout/aspectRatio";
 import Yoga, { type YogaNode } from "../layout/yoga";
-import type { LayoutStyle } from "../layout/flexLayout";
-import { degraded } from "../host/degrade";
-import { RokuHostError } from "../scene/sceneGraph.types";
+import {
+  dimension,
+  enumValue,
+  gapValue,
+  layoutAspectRatio,
+  numeric,
+  POSITION_EDGES,
+  positionLength,
+  type LayoutStyle,
+} from "../layout/flexLayout";
 
 const DIMENSIONS = [
   ["width", "setWidth", "setWidthPercent"],
@@ -49,49 +55,6 @@ const JUSTIFY = {
   "space-evenly": Yoga.JUSTIFY_SPACE_EVENLY,
 };
 
-function dimension(value: unknown, name: string): number | string {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && (value === "auto" || /^-?\d+(?:\.\d+)?%$/.test(value)))
-    return value;
-  throw new RokuHostError(
-    "C03_LAYOUT_VALUE",
-    `${name}=${String(value)} is not a supported dimension`,
-  );
-}
-function numeric(value: unknown, name: string): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  throw new RokuHostError("C03_LAYOUT_VALUE", `${name} must be finite`);
-}
-function enumValue<T extends Record<string, number>>(
-  values: T,
-  value: unknown,
-  name: string,
-): T[keyof T] {
-  if (typeof value === "string" && value in values) return values[value] as T[keyof T];
-  throw new RokuHostError("C03_LAYOUT_VALUE", `${name}=${String(value)} is not implemented`);
-}
-
-function gapValue(value: unknown, name: string): number {
-  if (typeof value === "string" && /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)%$/.test(value)) {
-    degraded(
-      "C03_GAP",
-      "Yoga 2 supports point gutters only. Percentage gaps are treated as 0.",
-      "percentage-gap",
-    );
-    return 0;
-  }
-  const gap = numeric(value, name);
-  if (gap < 0) {
-    // Yoga treats a negative gap as none, as React Native does.
-    degraded(
-      "C03_GAP",
-      `A negative ${name} (${gap}) is not supported by Yoga; it is treated as 0.`,
-    );
-    return 0;
-  }
-  return gap;
-}
-
 type Writer = (node: YogaNode, value: unknown) => void;
 const writers: Record<string, Writer> = Object.create(null);
 const enumWriter =
@@ -111,7 +74,7 @@ const enumWriter =
     name: string,
   ): Writer =>
   (node, value) =>
-    node[setter](value == null ? fallback : enumValue(values, value, name));
+    node[setter](value == null ? fallback : enumValue(values, value, name, fallback));
 
 writers.flexDirection = enumWriter(
   "setFlexDirection",
@@ -165,7 +128,7 @@ for (const [name, setter] of [
 ] as const) {
   writers[name] = (node, value) => node[setter](value == null ? NaN : numeric(value, name));
 }
-writers.aspectRatio = (node, value) => node.setAspectRatio(yogaAspectRatio(value));
+writers.aspectRatio = (node, value) => node.setAspectRatio(layoutAspectRatio(value));
 for (const [name, setter, percentSetter] of DIMENSIONS) {
   writers[name] = (node, authored) => {
     const value = authored == null ? undefined : dimension(authored, name);
@@ -173,8 +136,7 @@ for (const [name, setter, percentSetter] of DIMENSIONS) {
       if (name === "width") node.setWidthAuto();
       else if (name === "height") node.setHeightAuto();
       else if (name === "flexBasis") node.setFlexBasisAuto();
-      else if (value === undefined) node[setter](NaN);
-      else throw new RokuHostError("C03_LAYOUT_VALUE", name + " does not admit auto");
+      else node[setter](NaN);
     } else if (typeof value === "string") node[percentSetter](Number.parseFloat(value));
     else node[setter](value);
   };
@@ -184,17 +146,15 @@ for (const [suffix, edge] of Object.entries(EDGES)) {
     padding = "padding" + suffix,
     border = "border" + suffix + "Width";
   writers[margin] = (node, authored) => {
-    const value = authored == null ? NaN : dimension(authored, margin);
+    const value = authored == null ? NaN : dimension(authored, margin, true);
     if (value === "auto") node.setMarginAuto(edge);
     else if (typeof value === "string") node.setMarginPercent(edge, Number.parseFloat(value));
-    else node.setMargin(edge, value);
+    else node.setMargin(edge, value ?? NaN);
   };
   writers[padding] = (node, authored) => {
     const value = authored == null ? NaN : dimension(authored, padding);
-    if (value === "auto")
-      throw new RokuHostError("C03_LAYOUT_VALUE", padding + " does not admit auto");
     if (typeof value === "string") node.setPaddingPercent(edge, Number.parseFloat(value));
-    else node.setPadding(edge, value);
+    else node.setPadding(edge, value ?? NaN);
   };
   writers[border] = (node, value) =>
     node.setBorder(edge, value == null ? NaN : numeric(value, border));
@@ -202,22 +162,10 @@ for (const [suffix, edge] of Object.entries(EDGES)) {
 
 // Aliases can affect multiple edges. Diff their resolved values so deleting a
 // longhand reveals the shorthand, independently of property insertion order.
-const compound = [
-  ["left", "insetInline", "inset"],
-  ["top", "insetBlockStart", "insetBlock", "inset"],
-  ["right", "insetInline", "inset"],
-  ["bottom", "insetBlockEnd", "insetBlock", "inset"],
-  ["insetInlineStart", "start"],
-  ["insetInlineEnd", "end"],
-  ["columnGap", "gap"],
-  ["rowGap", "gap"],
-];
+const compound = [...POSITION_EDGES, ["columnGap", "gap"], ["rowGap", "gap"]];
 const aliasBits: Record<string, number> = Object.create(null);
 for (const [i, keys] of compound.entries()) {
   for (const key of keys) aliasBits[key] = (aliasBits[key] ?? 0) | (1 << i);
-}
-function resolved(style: LayoutStyle, keys: string[]) {
-  for (const key of keys) if (style[key] != null) return style[key];
 }
 
 export function applyChangedStyle(
@@ -250,20 +198,23 @@ export function applyChangedStyle(
     if (!(mask & 1)) continue;
     const keys = compound[i],
       key = keys[0],
-      value = resolved(next, keys);
+      gap = i >= POSITION_EDGES.length;
+    let value = gap ? (next[key] ?? next.gap ?? undefined) : positionLength(next, keys);
+    // An unreadable override can stay the same while its fallback changes.
+    if (
+      gap &&
+      value != null &&
+      (typeof value !== "number" || value < 0 || !Number.isFinite(Math.fround(value)))
+    )
+      value = gapValue(next[key], key, next.gap);
     if (value === applied[key]) continue;
-    if (i >= 6)
+    if (gap)
       node.setGap(
-        i === 6 ? Yoga.GUTTER_COLUMN : Yoga.GUTTER_ROW,
-        value == null ? 0 : gapValue(value, key),
+        i === POSITION_EDGES.length ? Yoga.GUTTER_COLUMN : Yoga.GUTTER_ROW,
+        typeof value === "number" ? value : 0,
       );
-    else {
-      const length = value == null ? NaN : dimension(value, key);
-      if (length === "auto")
-        throw new RokuHostError("C03_LAYOUT_VALUE", key + " does not admit auto");
-      if (typeof length === "string") node.setPositionPercent(i, Number.parseFloat(length));
-      else node.setPosition(i, length);
-    }
+    else if (typeof value === "string") node.setPositionPercent(i, Number.parseFloat(value));
+    else node.setPosition(i, typeof value === "number" ? value : NaN);
     if (value === undefined) delete applied[key];
     else applied[key] = value;
     changed |= 1;

@@ -70,7 +70,7 @@ it.each([1, 2 / 3])(
       await vi.advanceTimersByTimeAsync(650);
       await app.whenCommitted();
       scene.router.flush();
-      if (process.env.RNR_TEST_ENGINE !== "direct") expect(ready).toHaveBeenCalled();
+
       expect(draw).toHaveBeenCalled();
       expect(app.inputSnapshot().focusedID).toBe("startup:tab:0");
       expect(scene.router.keyEvents).toHaveLength(0);

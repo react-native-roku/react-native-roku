@@ -361,9 +361,26 @@ export function verifyArchive(archive, { commit, mode, version } = {}) {
     failures.push("Archive was packed from a dirty working tree");
   if (mode === "release" && provenance.tag !== `v${manifest.version}`)
     failures.push(`Archive was not packed at tag v${manifest.version}`);
-  for (const target of Object.values(manifest.exports ?? {}))
+  const registry = read("compatibility/registry.json");
+  if (Object.keys(registry.modules).join() !== "react-native")
+    failures.push("Archive must register React Native alone");
+  for (const [name, target] of Object.entries(manifest.exports ?? {})) {
+    const runtime = typeof target === "string" ? target : target.default;
+    if (!runtime || !listing.has("package/" + runtime.slice(2)))
+      failures.push("Archive is missing runtime " + name);
     if (typeof target === "object" && !listing.has(`package/${target.types.slice(2)}`))
       failures.push(`Archive is missing declarations ${target.types}`);
+  }
+  for (const path of listing)
+    if (
+      /^package\/(?:legacy\/|scripts\/lab\/spatialNavigation|build\/(?:labSpatialNavigation|fontRequests)\.)/.test(
+        path,
+      ) ||
+      /^package\/src\/(?:compatibility\/legacy|navigation\/RouterStore|interop\/nativewind|media\/reactNativeVideo|animation\/(?:reanimated|worklets)\.|builtInModules\/)/.test(
+        path,
+      )
+    )
+      failures.push("Archive includes retired implementation " + path);
   if (failures.length) throw Error(failures.join("\n"));
   return { archive, sha256: sha256File(archive), provenance };
 }

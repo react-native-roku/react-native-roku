@@ -16,6 +16,12 @@ export interface SceneElementProps {
   readonly backgroundFields?: SceneFields;
 }
 
+/** View and Pressable emit paint last for React and draw it behind their content.
+ * This ordering hint is private to the renderer's own decorations. */
+export interface PaintElementProps extends SceneElementProps {
+  readonly layout?: NativeLayout & { readonly behindContent?: true };
+}
+
 export interface SceneTreeElement {
   readonly kind: "element";
   readonly hidden?: boolean;

@@ -23,7 +23,7 @@ export const getRandomBytesAsync = async (length: number) => getRandomBytes(leng
 
 type IntegerArray =
   Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Uint8ClampedArray;
-/** Fills an integer typed array with strong random bytes and returns it, as `expo-crypto` does. */
+/** Fills an integer typed array with strong random bytes and returns it. */
 export function getRandomValues<T extends IntegerArray>(array: T): T {
   if (array.byteLength > 65_536)
     throw new RokuHostError(
@@ -85,5 +85,3 @@ export async function digest(
   const out = hash(algorithm, bytes);
   return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
 }
-
-export * from "../compatibility/crypto";

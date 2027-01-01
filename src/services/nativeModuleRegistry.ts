@@ -9,7 +9,7 @@ import {
   subscribeNativeSystem,
 } from "../react-native/environment";
 import { registeredNativeComponents } from "../react-native/nativeComponentFallback";
-import { registeredNativeModules } from "../react-native/nativeModuleStubs";
+import { registeredNativeModules } from "../react-native/nativeModuleTable";
 import {
   aliasNativeViewHandle,
   unaliasNativeViewHandle,
@@ -25,6 +25,13 @@ export interface RokuStorageSection {
   read(key: string): Promise<string | null>;
   /** Writes the value; `null` removes the key. */
   write(key: string, value: string | null): Promise<void>;
+  /** Available for plain sections while a synchronous registry is mounted. */
+  readonly sync?: {
+    keys(): string[];
+    read(key: string): string | null;
+    /** Applies immediately or throws. The promise reports persistence. Pass null to remove. */
+    write(key: string, value: string | null): Promise<void>;
+  };
 }
 
 /**
@@ -107,13 +114,66 @@ export type RokuNativeModuleFactory = (platform: RokuPlatform) => object;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type RokuNativeComponentFactory = (platform: RokuPlatform) => ComponentType<any>;
 
+function plainRegistry(storage: DeviceStorage, section: string) {
+  return section === "secure" ? undefined : storage.sync;
+}
+
 async function listKeys(storage: DeviceStorage, section: string): Promise<string[]> {
   if (storage.keys) return storage.keys(section);
-  if (storage.sync) return storage.sync.keys(section);
+  const registry = plainRegistry(storage, section);
+  if (registry) return registry.keys(section);
   throw new RokuHostError(
     "C21_STORAGE_HOST",
     "This host cannot list the keys of a storage section",
   );
+}
+
+function synchronousStorage(section: string) {
+  let storage: DeviceStorage;
+  try {
+    storage = nativeDeviceServices().storage;
+  } catch (error) {
+    if (
+      error instanceof RokuHostError &&
+      (error.code === "C01_ENVIRONMENT" || error.code === "C21_DEVICE_SERVICES")
+    )
+      return undefined;
+    throw error;
+  }
+  return plainRegistry(storage, section);
+}
+
+function storageSection(section: string): RokuStorageSection {
+  // A module can keep the methods across root changes. Never capture the host.
+  const current = () => {
+    const port = synchronousStorage(section);
+    if (!port) throw new RokuHostError("C21_STORAGE_HOST", "Synchronous storage is unavailable");
+    return port;
+  };
+  const sync: NonNullable<RokuStorageSection["sync"]> = {
+    keys: () => current().keys(section),
+    read: (key) => current().read(section, key),
+    write(key, value) {
+      const port = current();
+      // A failed earlier write can roll back this key before our flush runs.
+      // Check the same registry, even if a different root has mounted since.
+      return port.write(section, key, value).then(() => {
+        if (port.read(section, key) !== value)
+          throw new RokuHostError(
+            "C21_STORAGE_FLUSH",
+            "The value changed before the registry confirmed persistence",
+          );
+      });
+    },
+  };
+  return {
+    keys: async () => listKeys(nativeDeviceServices().storage, section),
+    read: async (key) => nativeDeviceServices().storage.read(section, key),
+    write: async (key, value) => nativeDeviceServices().storage.write(section, key, value),
+    get sync() {
+      return synchronousStorage(section) ? sync : undefined;
+    },
+  };
 }
 
 let appManifestSource: (() => Record<string, unknown> | null) | undefined;
@@ -146,11 +206,7 @@ const platform: RokuPlatform = {
     registerPackaged: nativeRegisterPackagedFont,
     has: (family) => nativeFontPackaged(family) === true,
   },
-  storage: (section) => ({
-    keys: async () => listKeys(nativeDeviceServices().storage, section),
-    read: async (key) => nativeDeviceServices().storage.read(section, key),
-    write: async (key, value) => nativeDeviceServices().storage.write(section, key, value),
-  }),
+  storage: storageSection,
   viewHandle(root, methods) {
     // A ref that is not mounted gives no view: the view's own methods then do nothing.
     const view = () => (root.current as NativeViewHandle | null | undefined) ?? null;
@@ -264,3 +320,9 @@ export function registerNativeComponent(name: string, factory: RokuNativeCompone
     return component;
   };
 }
+
+// Platform primitives used by independently installed animation backends.
+export { observeScrollOffset } from "../react-native/scrollView";
+export { styleComponent } from "../react-native/styleInterop";
+export { rokuColor } from "../react-native/styleSheet";
+export { degraded, warnOnce } from "../host/degrade";

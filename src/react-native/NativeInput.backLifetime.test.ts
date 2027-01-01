@@ -4,8 +4,7 @@ import { NativeInput } from "./NativeInput";
 import { BackHandler } from "./environment";
 import { createNativeRoot } from "./createNativeRoot";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { RouterStore } from "../navigation/RouterStore";
-import { RokuRouterProvider, useRouter } from "../navigation/expoRouter";
+import { ScreenFixture } from "./screen.fixture";
 
 it("does not call a Back subscription removed by a newer handler during delivery", () => {
   const input = new NativeInput(),
@@ -114,7 +113,7 @@ it("retains callback deduplication, LIFO priority, and consumption before older 
 it("does not deliver a captured Back callback after its real React route has unmounted", async () => {
   const input = new NativeInput(),
     scene = new RecordingSceneGraph(),
-    store = new RouterStore("/origin"),
+    store = new ScreenFixture("/origin"),
     calls: string[] = [];
   const root = createNativeRoot(scene, {
     input,
@@ -123,26 +122,22 @@ it("does not deliver a captured Back callback after its real React route has unm
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
   });
   function Route({ path }: { path: string }) {
-    const router = useRouter();
     useLayoutEffect(() => {
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         calls.push(path + ":back");
-        router.replace("/stale");
+        store.replace("/stale");
         return true;
       });
       return () => {
         calls.push(path + ":cleanup");
         subscription.remove();
       };
-    }, [router, path]);
+    }, [path]);
     return null;
   }
   function App() {
     const route = useSyncExternalStore(store.subscribe, store.getSnapshot);
-    return createElement(RokuRouterProvider, {
-      store,
-      children: createElement(Route, { key: route.key, path: route.pathname }),
-    });
+    return createElement(Route, { key: route, path: route });
   }
   let current: { remove(): void } | undefined;
   try {
@@ -157,7 +152,7 @@ it("does not deliver a captured Back callback after its real React route has unm
     });
     const handled = input.dispatch({ key: "back", phase: "down" });
     await root.whenCommitted();
-    expect(store.getSnapshot().pathname).toBe("/successor");
+    expect(store.getSnapshot()).toBe("/successor");
     expect(calls).not.toContain("/origin:back");
     expect(calls).not.toContain("/successor:back");
     expect(handled).toBe(false);

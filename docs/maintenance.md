@@ -25,7 +25,7 @@ pnpm check          # ~10-20 min: check:fast plus every packed-consumer lane
 touch a device or publish anything. Set `ROKU_TEST_CHROMIUM` when Chrome or
 Chromium is not in a standard location.
 
-`check:fast` runs on any machine with a checkout. Its package check also
+`check:fast` needs only a macOS or Linux checkout, with no Roku. Its package check also
 validates `native/components` as a BrightScript project, so a missing function
 or `onChange` callback fails before packing. `check` packs the package
 once and runs the six packed-consumer lanes against that tarball (see
@@ -88,6 +88,31 @@ libraries and records whether it builds for Roku and whether the app loads and d
 
 `pnpm north-star` builds unmodified open-source TV apps with this checkout.
 See [`compatibility/north-star/README.md`](https://github.com/react-native-roku/react-native-roku/blob/HEAD/compatibility/north-star/README.md).
+
+## Deciding whether a fix belongs in the renderer
+
+Start with the smallest failing operation. If a React Native example without
+the third-party package has the same failure, fix the shared behavior here
+and keep the example as a regression test. A reusable device service belongs
+here when its inputs and observations make sense without a particular
+library or app.
+
+Run the original import through the operation and cleanup first. When it
+works, keep the test and leave the library alone. The renderer's public
+registry contains React Native only. Keep third-party names, version checks
+and API translation with the integration owner.
+
+An app or community maintainer can supply the smallest missing binding
+in a separate package. The library author can opt in. Without a maintainer,
+document the unsupported operation. Adding a test or finding a new release
+does not commit this project to supplying a port.
+For example, the host reports playback position and releases its surface.
+The Video binding converts that observation to the library's event format.
+The app chooses when to show controls. Exercise platform behavior with small fixtures. Maintain library code outside the renderer.
+
+See [maintaining library support](porting-a-library.md#maintaining-support-as-the-library-changes)
+for upstream changes and [the adapters strategy](https://github.com/react-native-roku/adapters/blob/main/ARCHITECTURE.md)
+for reviewing a replacement.
 
 ## Compatibility register
 
@@ -214,7 +239,15 @@ to custom callers.
 
 ## Dependencies
 
-`config/toolchain.json` defines the accepted Node, pnpm and runtime versions.
+`config/line.json` owns the React Native and TV versions, React, the reconciler,
+Scheduler, Metro, the React Native build tools and the Expo SDK. Run
+`pnpm line:set <version>` to update the checkout and `pnpm line:check` to see
+every mismatch. Both commands run offline. Learn how to select the TV revision
+and coordinated versions in the [line guide](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/keeping-up-with-react-native.md#the-line-manifest).
+The fast check includes `line:check`.
+
+`config/toolchain.json` defines the accepted Node and pnpm versions and carries
+the runtime pins used by the build.
 React, react-reconciler and scheduler move together; all `@roku-sdk/*` packages
 share one version. NativeWind/Tailwind have their own upgrade group. Yoga is
 vendored as `src/layout/yogaAssembly.mjs` (source and checksum in NOTICE.md);
@@ -228,8 +261,9 @@ file, regenerating the derived one, and passing `yogaAssemblyInlined.test.ts`
 method set, the other methods' answers, and the caps on code run when Yoga
 loads and on the scopes around its functions; `node scripts/yogaFirstCalls.mjs`
 prints the numbers), the layout property tests and the core UI parity lane.
-Dependabot proposes grouped upgrades; review them, never auto-merge, and update
-templates, adapters and the compatibility register in the same change.
+Review grouped Dependabot upgrades manually. Update affected renderer
+templates, tests and register entries together. Verify external bindings
+against the packed renderer in their owning projects.
 `babel-plugin-react-compiler` and `@babel/core` are runtime dependencies because
 every esbuild build runs the React Compiler on the application's source; take a
 new compiler version only after rebuilding and re-measuring the shelf fixture
@@ -368,3 +402,12 @@ Use `pnpm test:device-smoke` for the automated smoke test and the
 [navigation suite](https://github.com/react-native-roku/react-native-roku/blob/HEAD/benchmarks/navigation/README.md) for performance work.
 Supply device credentials through the environment and keep receipts outside
 the checkout.
+
+### Renderer checks
+
+`pnpm test` exercises the renderer with the same registry the package ships.
+`pnpm check:fast` also runs the Direct performance comparisons.
+
+The installed consumer compares the entire shipped implementation against the
+unpacked tarball and verifies the hashes of shipped sources against the
+checkout.

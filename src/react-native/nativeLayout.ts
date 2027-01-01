@@ -30,8 +30,20 @@ export const coveredCollectionLayouts = /* @__PURE__ */ new WeakMap<
   (rect: LayoutRect) => void
 >();
 
-export const layoutOnlyCollectionCell = Symbol("layoutOnlyCollectionCell");
 export const nativeImage = Symbol("nativeImage");
+/** On the two spacers around a list's mounted items. Its value is the list's
+ * `CollectionSpace`; the spacer before the items comes first. */
+export const collectionSpace = Symbol("collectionSpace");
+/** What a list says about itself to a directional key, as of its last commit. */
+export interface CollectionSpace {
+  readonly horizontal: boolean;
+  /** The length of the visible part along the scrolling axis. */
+  viewport: number;
+  /** Items are not mounted on this side: the list wants no more there for now,
+   * or `"filling"` when it has yet to mount some that it wants. */
+  before: false | "unmounted" | "filling";
+  after: false | "unmounted" | "filling";
+}
 
 /** Semantic view: identity, focus, accessibility and layout callbacks. */
 export interface NativeViewLayout {
@@ -110,6 +122,8 @@ export interface NativeDecorationLayout {
   readonly paintWrapper?: boolean;
   /** Hidden until its corner masks have loaded. */
   readonly maskReadiness?: boolean;
+  /** Shown before its mask has loaded, which has yet to repaint it. */
+  readonly maskOverdue?: true;
   /** A generated composed-mask gate whose drawing children hold its visibility. */
   readonly layoutOnlyMaskGate?: true;
   /** Rounded clip drawn with one composed mask bitmap. */

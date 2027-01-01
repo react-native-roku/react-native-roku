@@ -1,10 +1,9 @@
-import { writeEnvConfigModule } from "./envConfig.mjs";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { rokuBuildProfile, installedPackage, toolchain } from "./environment.mjs";
+import { rokuBuildProfile, checkMetroPackage, toolchain } from "./environment.mjs";
 import { prepareIntlDataModules } from "./intl.mjs";
 import { writeMetroModules } from "./metroModules.mjs";
 import { withRoku } from "./metro.cjs";
@@ -53,6 +52,7 @@ export async function buildRokuMetroModules({
   refresh,
   routerNavigation,
   lightTextDefaults,
+  library,
 }) {
   root = resolve(root);
   if (typeof entry !== "string" || typeof outfile !== "string")
@@ -67,21 +67,7 @@ export async function buildRokuMetroModules({
   )
     throw Error("Roku refresh requires a development profile and a refresh session");
   const require = createRequire(resolve(root, "package.json"));
-  for (const [name, version] of Object.entries(toolchain.optionalPackages.metro)) {
-    const expected = version.startsWith("npm:")
-      ? version.slice(version.lastIndexOf("@") + 1)
-      : version;
-    let actual;
-    try {
-      actual = installedPackage(root, name).version;
-    } catch {
-      throw Error(
-        `Install the optional Metro tool cohort before using the Metro frontend: ${name}@${version}`,
-      );
-    }
-    if (actual !== expected)
-      throw Error(`Review the Metro tool cohort: expected ${name}@${expected}, found ${actual}`);
-  }
+  for (const name of Object.keys(toolchain.optionalPackages.metro)) checkMetroPackage(root, name);
   const Metro = require("metro");
   const { getDefaultConfig, mergeConfig } = require("@react-native/metro-config");
   if (configuration && configPath) throw Error("Choose a Metro configuration object or configPath");
@@ -133,8 +119,6 @@ export async function buildRokuMetroModules({
       transformer,
       `const {withRokuBabelTransformer}=require(${JSON.stringify(platformRequire.resolve("react-native-roku/metro"))});module.exports=withRokuBabelTransformer(require(${JSON.stringify(upstream)}),${JSON.stringify({ root, generatedDirectory, imageAssets: images ? false : undefined, preparedSourcesPath, fastRefresh: !!refresh, ...(lightTextDefaults ? { lightTextDefaults } : {}), plugins: [require.resolve("@babel/plugin-transform-class-static-block")] })});\n`,
     );
-    // Written before Metro crawls the project, so its file map has it.
-    writeEnvConfigModule(root);
     const effective = withRoku(
       mergeConfig(config, {
         ...(metroCache ? { cacheStores: metroCache.stores } : {}),
@@ -171,7 +155,7 @@ export async function buildRokuMetroModules({
             : {}),
         },
       }),
-      { root, routerNavigation, defines, outputDirectory: dirname(outfile) },
+      { root, library, routerNavigation, defines, outputDirectory: dirname(outfile) },
     );
     if (refresh)
       effective.serializer.createModuleIdFactory = refresh.session.createModuleIdFactory(

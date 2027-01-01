@@ -158,3 +158,56 @@ it("revalidates the key extractor for replaced data and warns about a duplicate"
     expect([scene.nodes.size, scene.listenerCount]).toEqual([1, 0]);
   }
 });
+
+it.each([false, true])(
+  "keeps cells mounted when switching between declared and measured lengths (horizontal=%s)",
+  async (horizontal) => {
+    const scene = new RecordingSceneGraph(),
+      ref = createRef<FlatListHandle>();
+    const root = createNativeRoot(scene, { viewport: { width: 200, height: 120 }, text });
+    let offset = 0;
+    const find = () => [...scene.nodes.values()].find((n) => n.fields.id === items[2].id);
+    const render = async (declared: boolean, length: number) => {
+      root.render(
+        createElement(FlatList<Item>, {
+          ref,
+          data: items,
+          keyExtractor: key,
+          horizontal,
+          initialNumToRender: items.length,
+          getItemLayout: declared ? layout(length) : undefined,
+          style: { width: 80, height: 80, flexGrow: 0 },
+          renderItem: ({ item }) =>
+            createElement(View, {
+              nativeID: item.id,
+              collapsable: false,
+              style: { width: length, height: length },
+            }),
+          onScroll: (e) => {
+            offset = e.nativeEvent.contentOffset[horizontal ? "x" : "y"];
+          },
+        }),
+      );
+      await settle(root);
+    };
+    try {
+      await render(true, 20);
+      const node = find();
+      expect(node).toBeDefined();
+      await render(false, 25);
+      expect(find()).toBe(node);
+      ref.current!.scrollToIndex({ index: 2, animated: false });
+      await settle(root);
+      expect(offset).toBe(50);
+      await render(true, 30);
+      expect(find()).toBe(node);
+      ref.current!.scrollToIndex({ index: 2, animated: false });
+      await settle(root);
+      expect(offset).toBe(60);
+    } finally {
+      root.unmount();
+      await root.whenCommitted();
+      expect(scene.listenerCount).toBe(0);
+    }
+  },
+);

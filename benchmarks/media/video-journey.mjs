@@ -1,6 +1,6 @@
 // Device journey for the video fixture (Video.tsx built by build-fixture.sh).
 //
-//   ROKU_HOST=192.168.1.125 ROKU_DEV_PASSWORD=... \
+//   Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment first.
 //     node video-journey.mjs <roku-app.zip> <out-dir> [--console] [--skip-install] [--phases=hls,mp4]
 //
 // Install (skipped when the installer already reports this ZIP's md5), cold

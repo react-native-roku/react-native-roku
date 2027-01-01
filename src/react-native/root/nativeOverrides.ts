@@ -1,7 +1,10 @@
+import { captureValue, sameCapturedValue } from "../../layout/layoutReuse";
 import { degraded } from "../../host/degrade";
 import type { LayoutStyle } from "../../layout/flexLayout";
 import { RokuHostError } from "../../scene/sceneGraph.types";
 import { flattenStyle, type NativeStyle } from "../styleSheet";
+
+type Geometry = { width?: number; height?: number; transform?: readonly unknown[] };
 
 export type FocusDirection = "up" | "right" | "down" | "left";
 
@@ -16,7 +19,7 @@ export interface ImperativeChange {
   readonly opacity?: number;
   /** The call only set style.opacity. */
   readonly opacityOnly: boolean;
-  readonly dimensions: boolean;
+  readonly geometry: boolean;
   readonly presentation: boolean;
 }
 
@@ -36,10 +39,10 @@ export class NativeOverrides {
     string,
     { value: number; baseline: unknown; initialized: boolean }
   >();
-  private readonly dimensions = new Map<
+  private readonly geometry = new Map<
     string,
     {
-      values: Partial<Record<"width" | "height", number>>;
+      values: Geometry;
       baseline: LayoutStyle;
       initialized: boolean;
     }
@@ -53,14 +56,14 @@ export class NativeOverrides {
 
   /** No override changes layout or placement inputs. */
   get empty(): boolean {
-    return !this.opacity.size && !this.dimensions.size && !this.presentations.size;
+    return !this.opacity.size && !this.geometry.size && !this.presentations.size;
   }
 
   set(id: string, props: Readonly<Record<string, unknown>>): ImperativeChange {
     const next = { ...this.focus.get(id) };
     let opacity: number | undefined;
     let opacityOnly = true;
-    const dimensions: Partial<Record<"width" | "height", number>> = {};
+    const geometry: Geometry = {};
     const prior = this.presentations.get(id);
     const presentation = { ...prior?.values };
     const baseline = { ...prior?.baseline };
@@ -106,7 +109,8 @@ export class NativeOverrides {
             Number.isFinite(field) &&
             field >= 0
           )
-            dimensions[name] = field;
+            geometry[name] = field;
+          else if (name === "transform" && Array.isArray(field)) geometry.transform = field;
           else if (
             name === "pointerEvents" &&
             ["auto", "none", "box-none", "box-only"].includes(String(field))
@@ -158,14 +162,16 @@ export class NativeOverrides {
       baseline,
       initialized: this.declaredPresentation.has(id),
     });
-    if (Object.keys(dimensions).length) {
-      const previous = this.dimensions.get(id),
+    if (Object.keys(geometry).length) {
+      const previous = this.geometry.get(id),
         declared = this.declaredStyles.get(id);
-      this.dimensions.set(id, {
-        values: { ...previous?.values, ...dimensions },
+      this.geometry.set(id, {
+        values: { ...previous?.values, ...geometry },
         baseline: {
           ...previous?.baseline,
-          ...Object.fromEntries(Object.keys(dimensions).map((name) => [name, declared?.[name]])),
+          ...Object.fromEntries(
+            Object.keys(geometry).map((name) => [name, captureValue(declared?.[name])]),
+          ),
         },
         initialized: !!declared,
       });
@@ -179,27 +185,27 @@ export class NativeOverrides {
     return {
       opacity,
       opacityOnly,
-      dimensions: Object.keys(dimensions).length > 0,
+      geometry: Object.keys(geometry).length > 0,
       presentation: Object.keys(presentation).length > 0,
     };
   }
 
   /** Record a view's declarative style and return it with imperative width,
-   * height and opacity applied while their declarative baselines hold. */
+   * height, transform and opacity applied while their declarative baselines hold. */
   layoutStyle(id: string, declared: LayoutStyle): LayoutStyle {
     let style = declared;
     this.declaredStyles.set(id, style);
-    const dimensions = this.dimensions.get(id);
-    if (dimensions) {
-      if (!dimensions.initialized) {
-        dimensions.baseline = { ...style };
-        dimensions.initialized = true;
+    const geometry = this.geometry.get(id);
+    if (geometry) {
+      if (!geometry.initialized) {
+        geometry.baseline = { ...style, transform: captureValue(style.transform) };
+        geometry.initialized = true;
       }
-      for (const name of ["width", "height"] as const)
-        if (name in dimensions.values) {
-          if (Object.is(style[name], dimensions.baseline[name]))
-            style = { ...style, [name]: dimensions.values[name] };
-          else delete dimensions.values[name];
+      for (const name of ["width", "height", "transform"] as const)
+        if (name in geometry.values) {
+          if (sameCapturedValue(style[name], geometry.baseline[name]))
+            style = { ...style, [name]: geometry.values[name] };
+          else delete geometry.values[name];
         }
     }
     const override = this.opacity.get(id);
@@ -248,7 +254,7 @@ export class NativeOverrides {
     for (const map of [
       this.focus,
       this.opacity,
-      this.dimensions,
+      this.geometry,
       this.presentations,
       this.declaredStyles,
       this.declaredPresentation,
@@ -259,7 +265,7 @@ export class NativeOverrides {
   clear(): void {
     this.focus.clear();
     this.opacity.clear();
-    this.dimensions.clear();
+    this.geometry.clear();
     this.presentations.clear();
     this.declaredPresentation.clear();
     this.declaredStyles.clear();

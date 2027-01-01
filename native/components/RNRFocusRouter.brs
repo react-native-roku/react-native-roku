@@ -83,17 +83,30 @@ sub onFocusTable(event as object)
         ' A new table can reuse IDs from a retired screen. A detached node
         ' still reports its owning Scene, so that cannot invalidate this cache.
         m.found = {}
+    else if table.resetCache = true
+        ' A commit can replace a card or just its ring under the same ID.
+        ' Forget both before applying any focus repair below.
+        m.found = {}
     end if
     ' A newly prepared table carries JS scroll positions in its entries.
     ' Keep later native moves on top of a table that has not heard of them yet.
     if table.full = true or (table.prepared = true and table.seq >= m.sequence) then m.scrollPositions = {}
-    for each id in table.nodes
-        m.nodes[id] = table.nodes[id]
-    end for
+    ' These keys ignore case. An ID that changed only its case is dropped under the
+    ' old spelling and added under the new one, so the drops must come first.
     if table.drop <> invalid
         for each id in table.drop
             m.nodes.delete(id)
             m.found.delete(id)
+        end for
+    end if
+    for each id in table.nodes
+        m.nodes[id] = table.nodes[id]
+    end for
+    ' A retained control can point to a new neighbor without changing paint.
+    if table.routes <> invalid
+        for each id in table.routes
+            entry = m.nodes[id]
+            if entry <> invalid then entry.dirs = table.routes[id]
         end for
     end if
     m.generation = table.gen
@@ -233,7 +246,8 @@ end sub
 function nodeFor(id as string) as dynamic
     node = m.found[id]
     if node <> invalid
-        if node.getScene() <> invalid then return node
+        ' Two mounted controls can trade IDs without any change to the table.
+        if node.getScene() <> invalid and node.id = id then return node
         m.found.delete(id)
     end if
     node = m.top.findNode(id)

@@ -20,40 +20,44 @@ warm pnpm store; hosted CI runners are usually slower.
 
 | Layer                             | Command                                | Typical time                                                                                          | Runs in             |
 | --------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------- |
-| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                                                                                                  | every push          |
-| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                                                                                                   | every push          |
-| Fast check: the above plus checks | `pnpm check:fast`                      | 35–60 s                                                                                               | every push          |
+| Unit host tests                   | `pnpm test:coverage` (or `pnpm test`)  | 10 s                                                                                                  | fast CI             |
+| Build tests                       | `node --test build/…` (or `pnpm test`) | 6 s                                                                                                   | fast CI             |
+| Fast checks                       | `pnpm check:fast`                      | 35–60 s                                                                                               | fast CI             |
 | Packed consumer and browser lanes | `pnpm check`                           | tens of minutes                                                                                       | nightly             |
 | Parity with React Native Web      | `pnpm test:parity`                     | 35 s                                                                                                  | nightly             |
 | Host performance trend            | `node scripts/host-performance.mjs …`  | 45 s, or 70 s with a base                                                                             | nightly             |
-| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)                                                                              | nightly, lab runner |
+| Device smoke                      | `pnpm test:device-smoke --zip=…`       | about 1–2 min (estimate)                                                                              | manual, self-hosted |
 | Device lab journeys               | `pnpm lab:device --app=…`              | see the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) | by hand             |
 | Device campaigns                  | `node benchmarks/navigation/lab.mjs …` | minutes to hours                                                                                      | by hand             |
 
+Fast CI runs on pull requests and pushes to `main` and `standalone-main`.
+It runs `pnpm check:fast` and then `pnpm test:coverage` as a separate step.
+
 ### Unit host tests
 
-Vitest runs `src/**/*.test.ts` against in-memory scene graphs
-(`RecordingSceneGraph`, synthetic native ports and fake timers).
+Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`.
+Host tests can use `RecordingSceneGraph`, synthetic native ports and fake timers.
+All cases run on Direct. Use `pnpm exec vitest run PATH` to run one file.
 
 - **Proves:** the React renderer, layout, focus, input, text, media and service
   adapters behave as specified on the host, including cleanup and error paths.
 - **Does not prove:** anything about real SceneGraph nodes, BrightScript,
   firmware timing or pixels.
-- **Run:** `pnpm test` runs these and the build tests. `pnpm test:coverage`
-  runs only Vitest with V8 coverage and writes `coverage/index.html`,
-  `coverage/coverage-summary.json` and a text summary. It fails if total
-  statements, branches, functions or lines fall below the thresholds in
-  `vitest.config.ts`, which sit just under the measured totals (November 2026:
-  84.7% lines, 81.5% branches). Raise them when coverage goes up.
+- **Run:** `pnpm test` includes the Node tests below. `pnpm test:coverage`
+  runs Vitest with V8 coverage and writes `coverage/index.html`,
+  `coverage/coverage-summary.json` and a text summary. The thresholds live
+  in `vitest.config.ts`.
 
 The focus router (`native/components/RNRFocusRouter.brs`) cannot run on the
 host. `FocusRouterModel` and `RoutedSceneGraph` in `src/testing/FocusRouterModel.ts`
-are a line-for-line model of it that tests drive with key presses and flush in
-the order they choose, to check what JavaScript does with the router's reports
-and tables. The build tests compile the BrightScript and check its structure.
+model its behavior. Tests control the order of key presses and reports
+to check how JavaScript responds. The build tests compile the BrightScript
+and check its structure.
 Neither says how the real component behaves on a device.
 
-Coverage includes everything under `src/` except tests and declaration files.
+Coverage includes `.ts`, `.tsx`, `.mts` and `.mjs` under `src/` except tests,
+declaration files and the original `src/layout/yogaAssembly.mjs` used to check
+the inlined build.
 `src/testing` is included on purpose: `RecordingSceneGraph` and the Canvas
 preview are public exports. The Canvas preview's text entry and much of
 `CanvasSceneGraph` show low unit coverage because the browser lanes exercise
@@ -61,8 +65,14 @@ them instead.
 
 ### Build tests
 
-`node --test` runs `build/*.test.mjs` and `build/testing/node.test.mjs`. Run
-one file with `node --test build/dev.test.mjs`.
+`pnpm test` runs `build/*.test.mjs`, `build/testing/node.test.mjs` and the
+script and benchmark tests listed in `scripts/checked-commands.mjs`. Run
+one file with `node --test build/dev.test.mjs`. For the standalone example
+checks, run `node --test examples/hello-roku.test.mjs` and
+`node --test examples/router-stack.test.mjs` separately. Run
+`node --test examples/stream.test.mjs` to exercise the
+[episode journey](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/examples.md#check-playback-and-back-in-the-lab)
+with a virtual clock.
 
 - **Proves:** the CLI, project generator, esbuild and Metro adapters, the
   development server, release and compatibility checks, the device client and
@@ -78,17 +88,53 @@ one file with `node --test build/dev.test.mjs`.
 contents, public exports and toolchain versions (`check:package`,
 `check:compatibility`), source independence (`check:independence`) and the
 offline navigation scorer regressions (`pnpm test:navigation`, Python 3.9+).
+It also checks binding declarations, the React Native surface, the README
+compatibility table and the Direct performance counters.
+For a counter regression, [replay the title steps](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/host-counters.md#replay-the-title-steps)
+and check which comparison ran. The direct check in `check:fast` covers
+six counters and includes the TV Reference journeys.
+
+### Check a generated starter
+
+To reproduce a nightly onboarding failure outside your checkout,
+choose one input for the [starter check](https://github.com/react-native-roku/react-native-roku/blob/HEAD/scripts/check-starter.mjs).
+Run the command from the repository root. The script creates the
+app in a temporary directory.
+
+```sh
+node scripts/check-starter.mjs /absolute/runtime.tgz
+```
+
+For a registry run, replace the path with `rn-0.88` or `next`.
+These are the two tags the script accepts. It checks that the generated
+dependency matches the installed version. For an exact archive use
+the `.tgz` path. That run checks that the default entry is `src/Catalog.tsx`.
+
+Both paths install, run doctor, type-check and run `audit --strict`.
+The script starts `pnpm dev`, waits for a ready `/__roku/status` and
+checks for HTML at the preview URL. It appends a comment to the entry
+and expects a later generation in the same session with zero failures.
+It then restores the source, builds and tests `dist/roku-app.zip` with
+`unzip`. A ready preview here doesn't establish that a card received
+focus in a browser.
+
+The archive run also generates the stream and settings configurations.
+It copies each configuration into the installed demo, rebuilds and tests
+the ZIP. Those extra builds reuse the demo's dependencies. The script
+removes its temporary directory even on failure. Save the command output
+or [create an app you can inspect](getting-started.md#test-a-specific-archive).
 
 ### Packed consumer and browser lanes
 
 `pnpm check` runs `check:fast`, packs the package once and runs six lanes
-against that exact archive, each in a fresh temporary project: the npm
+against that exact archive in a temporary workspace. They cover the npm
 consumer, the official SDK channel build, the browser development loop
 (edit, compile error, fix, activation), the Metro consumer, Metro development
-and Fast Refresh. [Exact-archive lanes](qualification.md) describes running
-them one at a time.
+and Fast Refresh. Browser development reuses the SDK consumer. Follow
+[exact-archive qualification](qualification.md) to check an existing tarball
+and preserve the evidence.
 
-- **Proves:** the published bytes install from a clean project, type-check,
+- **Proves:** the packed bytes install from a clean project, type-check,
   build a channel ZIP with the pinned Roku SDK, and run in the Canvas preview
   in a real Chromium with live reload.
 - **Does not prove:** device rendering, focus, performance or memory.
@@ -157,58 +203,76 @@ differed by at most 1.26 times on any metric on the M2.
 
 ### Device smoke
 
-`scripts/device-smoke.mjs` takes a channel ZIP and a developer-mode Roku on the
-local network. It:
+`scripts/device-smoke.mjs` replaces the installed developer channel on a
+local Roku. **Without `--rollback` the test channel stays installed.**
+To restore the original, supply its matching ZIP. The runner rejects an
+instant-resume rollback ZIP and checks the installed channel against the
+rollback file before sideloading.
 
-1. reads `device-info`, takes the shared device lease and refuses to interrupt
-   playing media;
-2. connects to the BrightScript debug console (port 8085);
-3. sideloads the ZIP through the developer installer
-   (`POST /plugin_install`, digest auth) and waits for the installed MD5 and
-   size to match;
-4. stops the channel and launches it over ECP (`POST :8060/launch/dev`), then
-   waits until `query/active-app` shows it, its first scene renders and the
-   console shows `RNR_HOST_READY` from this launch. The generated host logs
-   that line after React's first commit. Keys sent before it are dropped,
-   even though the Scene is already on screen;
-5. sends the key presses (default `Down,Select,Select`) and checks that every
-   `--expect-text` appears in `query/app-ui`;
-6. takes a developer installer screenshot and compares it with `--reference`;
-   a pixel differs when a color channel is off by more than 32, and the run
-   fails when more than 1% of pixels differ (`--channel-tolerance`,
-   `--tolerance`);
-7. fails on any crash or error line from the console (runtime errors,
-   `BRIGHTSCRIPT: ERROR`, the Micro Debugger);
-8. reinstalls and relaunches `--rollback` if given, or returns to Home, and
-   releases the lease. If restoring fails, the lease stays so no other job
-   uses a device in an unknown state.
+1. The runner reads `device-info` and takes the shared device lease.
+   It checks for media activity in another app. A Home preview can continue
+   until launch.
+2. It connects to the BrightScript debug console on port 8085, sideloads
+   through the developer installer and waits for the installed MD5 and size
+   to match.
+3. It stops the channel for a cold launch over ECP. Before sending keys,
+   it waits for the channel in `query/active-app`, the first scene and
+   a new `RNR_HOST_READY` console line. A line from the installer’s launch
+   does not count.
+4. It sends `Down,Select,Select` by default, checks that the channel is
+   still in front and looks for each `--expect-text` in `query/app-ui`.
+   It can take a screenshot even when that text check fails.
+5. It compares the capture if you supplied `--reference`. Different image
+   sizes fail. By default, a pixel differs when any RGB channel differs
+   by more than 32 (`--channel-tolerance`). More than 1% differing pixels
+   fails the comparison (`--tolerance=0.01`).
+6. It checks retained console lines for errors such as `ROKU_HOST_ERROR`,
+   `BRIGHTSCRIPT: ERROR` and the Micro Debugger.
+7. It restores the rollback ZIP if supplied. It brings that channel back
+   to the foreground only if the developer channel was active at the start.
+   Otherwise it closes the developer channel. If restoration fails, it
+   keeps the lease. Check the device before clearing the lease.
 
 For the following smoke check, initialize the app with `--template=counter`
 or set `entry` to `src/App.tsx` before building. The catalog has different
-controls and cannot produce the counter assertion.
+controls and cannot produce the counter assertion. From the renderer
+checkout, point `COUNTER_ZIP` at the app’s built ZIP, `REFERENCE` at a
+known-good screenshot and `ROLLBACK_ZIP` at the original developer channel.
 
 ```sh
-ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=... \
-  pnpm test:device-smoke --zip=dist/roku-app.zip --expect-text="Pressed 2 times" \
-  --reference=hello-reference.jpg --rollback="$ROLLBACK_ZIP"
+# Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment first.
+pnpm test:device-smoke --zip="${COUNTER_ZIP:?}" --expect-text="Pressed 2 times" \
+  --reference="${REFERENCE:?}" --rollback="${ROLLBACK_ZIP:?}"
 ```
 
-`report.json`, the screenshot, `difference.png` (differing pixels in magenta)
-and the console lines go to `--output` or `.local/device-smoke/<time>`. Create a
-reference with `--write-reference=PATH` on a known-good run; references are
-specific to the device model and display resolution. `ROKU_LEASE_DIR` defaults
-to `~/.roku-leases`; point it at the directory every lab job shares. To share the
+Use a new `--output` directory or the default `.local/device-smoke/<time>`.
+Start with `report.json`, especially `failures` and `restoration`. Check
+`console.json` and the screenshot if captured. A same-size comparison adds
+`difference.png` with differing pixels in magenta.
+
+To collect a first reference, replace `--reference` with
+`--write-reference=NEW_PATH`. **Use a fresh path.** The runner can overwrite
+an existing image before it knows whether the run passed. Check the final
+report and review the capture before using it as the reference for that
+model and display resolution. Without a comparison, a passing run gives
+no pixel agreement result.
+
+`ROKU_LEASE_DIR` defaults to `~/.roku-leases`. Point it at the directory
+every lab job shares. To share the
 device with tools outside the lab, set `RNR_DEVICE_LOCK` (see the
 [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md#rules-for-a-shared-device)).
 JPEG screenshots are decoded with ffmpeg.
 
-- **Proves:** the channel installs, starts, reacts to keys, draws roughly the
-  expected screen and does not crash on that device and firmware.
+- **Proves:** the example above checks installation, launch, the counter
+  after the key sequence and agreement with the reference within tolerance
+  on this device and firmware. Check `console.droppedLines` in the report
+  for gaps in the console capture.
 - **Does not prove:** timing, memory, long sessions, other models or
   accessibility.
 
-`.github/workflows/device-smoke.yml` runs this nightly on a self-hosted runner
-labelled `roku-lab`. It builds `hello-roku` from this commit's packed archive
+`.github/workflows/device-smoke.yml` requires manual dispatch from protected
+`main` in a private repository. It uses the `roku-lab` environment and a
+self-hosted runner labelled `roku-lab`. It builds the counter template from the packed archive
 with the package CLI (as in [getting started](getting-started.md)), then runs
 the smoke. Set the `ROKU_HOST` and `ROKU_DEV_PASSWORD` secrets, and optionally
 the `ROKU_LEASE_DIR`, `ROKU_SMOKE_REFERENCE` and `ROKU_ROLLBACK_ZIP` repository
@@ -216,14 +280,14 @@ variables (paths on the lab machine). A manual run can save a new reference.
 
 ### Device lab journeys
 
-`pnpm lab:device --app=examples/tv-reference` builds an app from this checkout,
-sideloads it with the same lifecycle as the smoke (`scripts/lib/deviceSession.mjs`:
-lease, console, sideload, launch, restore), and runs journeys: key sequences with the
-control that must have focus after each key. It reads the focused control from
-`query/app-ui` before every key and refuses to press anything when focus is not where
-the journey says, measures the time from each key to its focus change and writes a
-JSON report, a text report and the console. The [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md) describes the
-journey format, the report and how to compare two runs.
+`pnpm lab:device --app=examples/tv-reference` builds the reference app
+and checks the expected focus before and after each key. The lab shares
+the smoke runner’s [lease and rollback checks](#device-smoke). It uses
+ECP termination for cleanup. Without a rollback ZIP the lab app stays
+installed. Follow the [dev loop](https://github.com/react-native-roku/react-native-roku/blob/HEAD/docs/dev-loop.md#run-the-journeys)
+to check a journey file, run a specific ZIP and compare two reports.
+For a supplied ZIP, match the report’s `build.zipSha256` to your build
+record. The reported commit belongs to the checkout running the lab.
 
 - **Proves:** the reference app's real screens move focus to the intended control, in
   the measured time, on that device, without console errors.
@@ -373,17 +437,19 @@ measurement; a visible frame needs separate display evidence.
 
 ## Continuous integration
 
-- `.github/workflows/ci.yml`: `pnpm check:fast` and `pnpm test:coverage` on
-  Ubuntu for every push to `standalone-main` and every pull request, with a
-  10-minute limit. The coverage report is uploaded as the `coverage` artifact.
-- `.github/workflows/nightly.yml`: `pnpm check` on Ubuntu and macOS with
-  Chrome, uploading `.local/ci-qualification/` and any kept temporary
-  directories (without `node_modules`) when it fails; the host performance
-  trend against the commit from a day earlier; and `pnpm test:parity`. It can
-  also be started by hand.
-- `.github/workflows/device-smoke.yml`: the device smoke on the lab runner.
-- `.github/workflows/release.yml`: release preparation; see
-  [maintenance](maintenance.md).
+- `.github/workflows/ci.yml` runs [fast CI](#the-test-layers) on Ubuntu
+  with a 20-minute limit. Look for the `coverage` artifact.
+- `.github/workflows/nightly.yml` checks [generated starters](#check-a-generated-starter)
+  on Ubuntu and runs `pnpm check` on Ubuntu and macOS with Chrome.
+  If a full check fails, look for
+  `.local/ci-qualification/` and the retained scratch files in the
+  corresponding `full-check-` artifact. Separate jobs compare host
+  performance against an earlier commit and check core UI parity.
+  You can also start this workflow by hand.
+- `.github/workflows/device-smoke.yml` runs the [manual smoke](#device-smoke)
+  on the lab runner.
+- `.github/workflows/release.yml` handles release preparation and staging.
+  See [maintenance](maintenance.md).
 
 A workflow file is not a result. Link the run and its artifacts when you
 report a remote pass.
@@ -402,24 +468,3 @@ result for the selected archive and target.
 | Input, overlays and accessibility                   | Settings modal, editable field, preferred focus, accessible labels, dismissal and focus return, host text-input and accessibility tests | Text entry with a physical keyboard or dialog, and spoken focus.                                                                                                |
 | Animation, surfaces, navigation, services and media | Registry-linked tests, public composed UI and SDK fixtures                                                                              | Per device and firmware: animation pacing, playback and speech.                                                                                                 |
 | Developer experience                                | Packed initializer, clean builds, both bundlers, reload, public compatibility checks, device smoke                                      | Cold launch, lower-end hardware, memory, long sessions and failure recovery.                                                                                    |
-
-## Direct engine parity
-
-Vitest uses the direct engine by default. Set `RNR_TEST_ENGINE=planned` to
-run a suite under the planned engine. The existing `pnpm test:coverage`
-thresholds are measured under planned.
-
-Run `pnpm test:direct --output=/path/to/test-matrix.json` for the full host
-matrix. Without an output path it writes `.local/direct-test-matrix.json`.
-Each file lists its pass and failure counts and the first failure message.
-Tests tied to planned-engine internals are listed in `plannedOnly` and
-excluded from the matrix counts. The checked-in list names the reason and,
-for mixed files, the affected tests. These tests still run in the default
-suite. The matrix command succeeds once it has written a valid report,
-including when it records direct-engine test failures.
-
-By default, `pnpm check:fast` and `pnpm check` run Vitest under both engines.
-The cases named in `direct-test-planned-only.json` run under the planned
-engine. Every other case runs under the direct engine. The check verifies that
-each case ran exactly once under its assigned engine and rejects additions to
-the planned-only manifest.

@@ -24,6 +24,8 @@ function counted(cache = new ParagraphLayoutCache(), lineHeight = 40) {
   return { metrics, calls, cache };
 }
 
+const oneLine = "A title that is longer than a short line but still fits on one";
+
 describe("paragraph layout cache", () => {
   it("serves a repeated layout without touching the font and equals a fresh layout", () => {
     const { metrics, calls, cache } = counted();
@@ -42,7 +44,7 @@ describe("paragraph layout cache", () => {
 
   it.each([
     ["a text that wraps", title],
-    ["a short text stored on its second layout", "Row title"],
+    ["a text on one line stored on its second layout", oneLine],
   ])("misses when any input that can change the layout changes: %s", (_name, baseText) => {
     const base = {
       text: baseText,
@@ -115,21 +117,40 @@ describe("paragraph layout cache", () => {
     expect(layoutText("abc", {}, metrics, -0)).toBe(negative);
   });
 
-  it("notes a short text the first time and stores it the second, but stores a text that had to be broken at once", () => {
+  it("notes a text on one line the first time and stores it the second, but stores a text that had to be broken at once", () => {
     const { metrics, calls, cache } = counted();
-    layoutText("A short title", {}, metrics, 1050);
+    layoutText(oneLine, {}, metrics, 1050);
     expect(cache.size).toBe(0);
-    const second = layoutText("A short title", {}, metrics, 1050);
+    const second = layoutText(oneLine, {}, metrics, 1050);
     expect(cache.size).toBe(1);
     const reads = calls.length;
-    expect(layoutText("A short title", {}, metrics, 1050)).toBe(second);
+    expect(layoutText(oneLine, {}, metrics, 1050)).toBe(second);
     expect(calls).toHaveLength(reads);
     // Another width of a stored text is stored on its first layout.
-    layoutText("A short title", {}, metrics, 40);
+    layoutText(oneLine, {}, metrics, 40);
     expect(cache.size).toBe(2);
     // Breaking a long title takes many width reads, so it is stored at once.
     layoutText(title, {}, metrics, 1050);
     expect(cache.size).toBe(3);
+  });
+
+  it("lays out a short line that fits with one width read and stores nothing", () => {
+    const { metrics, calls, cache } = counted();
+    for (let time = 1; time <= 3; time++) {
+      const layout = layoutText("Row title", { lineHeight: 33 }, metrics, 1050, 1, "middle");
+      expect(layout).toEqual({
+        text: "Row title",
+        lines: ["Row title"],
+        width: metrics.width("Row title"),
+        height: 33,
+      });
+    }
+    expect(calls).toHaveLength(6);
+    expect(cache.size).toBe(0);
+    // A short text that does not fit, or has its own line breaks, is laid out in full.
+    expect(layoutText("Row title", {}, metrics, 60).lines.length).toBeGreaterThan(1);
+    expect(layoutText("Row\ntitle", {}, metrics, 1050).lines).toEqual(["Row", "title"]);
+    expect(layoutText("Row\ntitle", {}, metrics, 1050, 1).lines).toEqual(["Row…"]);
   });
 
   it("stores nothing for texts that are each laid out once", () => {
@@ -319,4 +340,43 @@ describe("font-owned paragraph caches", () => {
     layoutText("a b c d e f", {}, metrics, 40);
     expect(metrics.paragraphs!.size).toBe(0);
   });
+});
+
+it("uses a cached short wrapped title without remeasuring its whole width", () => {
+  const { metrics, calls } = counted();
+  const text = "A narrow card title";
+  const first = layoutText(text, {}, metrics, 60);
+  expect(first.lines.length).toBeGreaterThan(1);
+  calls.length = 0;
+  expect(layoutText(text, {}, metrics, 60)).toBe(first);
+  expect(calls).toHaveLength(0);
+  const wide = layoutText(text, {}, metrics, 600);
+  expect(wide.lines).toEqual([text]);
+  expect(calls.length).toBeGreaterThan(0);
+});
+
+it("shares a short presented title with the following commit, within its font and constraints", () => {
+  const { metrics, calls, cache } = counted();
+  const first = layoutText("Watch", {}, metrics, 240, 1, "tail", true);
+  expect(layoutText("Watch", {}, metrics, 240, 1)).toBe(first);
+  expect(calls).toEqual(["Watch"]);
+  expect(cache.size).toBe(0);
+  expect(layoutText("Watch", { lineHeight: 18 }, metrics, 240, 1).height).toBe(18);
+  expect(layoutText("Watch", { textTransform: "uppercase" }, metrics, 240, 1).text).toBe("WATCH");
+  expect(layoutText("Watch", {}, metrics, 40, 1)).not.toBe(first);
+  cache.clear();
+  expect(layoutText("Watch", {}, metrics, 240, 1)).not.toBe(first);
+});
+
+it("does not retain a short presentation when a font retires during measurement", () => {
+  const { metrics, cache } = counted();
+  const width = vi.fn(() => {
+    cache.retire();
+    return 32;
+  });
+  const retired = { ...metrics, width };
+  layoutText("Go", {}, retired, 100, 1, "tail", true);
+  layoutText("Go", {}, retired, 100, 1, "tail", true);
+  expect(cache.presentedLine).toBeUndefined();
+  expect(width).toHaveBeenCalledTimes(2);
 });

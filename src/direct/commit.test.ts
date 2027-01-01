@@ -1,7 +1,9 @@
 import { createElement as h, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
+import { generatedSceneFields } from "../renderer/sceneElements";
 import { createDirectReconciler } from "./reconciler";
+import Yoga from "../layout/yoga";
 import { DirectScene } from "./scene";
 import type { NativeRootOptions } from "../react-native/nativeRoot.types";
 
@@ -19,6 +21,37 @@ function setup(opts = options) {
   const scene = new DirectScene(port, opts);
   return { port, scene, root: createDirectReconciler(scene) };
 }
+it("writes a plain group opacity independently and includes simultaneous parent movement", () => {
+  const { port, scene, root } = setup();
+  const fields = generatedSceneFields({ id: "fading-view" });
+  const render = (opacity: number, offset: number) =>
+    root.render(
+      h(
+        "group",
+        { layout: { style: { width: 400, height: 100, flexDirection: "row" } } },
+        h("group", { layout: { style: { width: offset, height: 40 } } }),
+        h("group", { fields, layout: { style: { width: 50, height: 40, opacity } } }),
+      ),
+    );
+  try {
+    render(1, 20);
+    const group = scene.root.children[0];
+    if (group.kind !== "element") throw Error("group");
+    const node = group.children[1];
+    if (node.kind !== "element") throw Error("child");
+    const style = vi.spyOn(scene.layout, "updateStyle");
+    port.operations.length = 0;
+    render(0.5, 20);
+    expect(style).not.toHaveBeenCalled();
+    expect(port.operations.map((x) => [x.field, x.value])).toEqual([["opacity", 0.5]]);
+    render(0.75, 40);
+    expect(node.applied.translation).toEqual([40, 0]);
+    expect(node.applied.opacity).toBe(0.75);
+  } finally {
+    root.unmount();
+  }
+});
+
 describe.each([
   { mode: "1080p", uiResolution: undefined },
   {
@@ -288,4 +321,110 @@ it("counts decoder stops and fences synchronous SDK observations during ancestor
   expect(observe).toHaveBeenCalledOnce();
   expect(port.root.children).toHaveLength(0);
   root.unmount();
+});
+
+it("frees each visible and hidden layout handle once when a panel retires", () => {
+  const { scene, root, port } = setup();
+  const render = (show: boolean, hide = false) =>
+    root.render(
+      h(
+        "group",
+        { layout: { style: { width: 300 } } },
+        show &&
+          h(
+            "group",
+            { key: "panel", layout: { style: { height: 100 } } },
+            h(
+              "group",
+              { layout: { paintWrapper: true } },
+              h("group", { layout: { style: { width: "50%", height: 20 } } }),
+              h(
+                "group",
+                { layout: { style: { display: hide ? "none" : "flex" } } },
+                h("group", { layout: { style: { height: 10 } } }),
+              ),
+            ),
+          ),
+        h("group", { key: "keep", layout: { style: { height: 30 } } }),
+      ),
+    );
+  const free = vi.spyOn(Yoga.Node, "destroy");
+  try {
+    render(true);
+    const owner = scene.layout.root.children[0];
+    const [panel, keep] = owner.children;
+    const [visible, hidden] = panel.children;
+    const nested = hidden.children[0];
+    render(true, true);
+    expect(hidden.hidden).toBe(true);
+    expect(hidden.children[0]).toBe(nested);
+    const remove = vi.spyOn(scene.layout, "remove");
+    const unlink = vi.spyOn(panel.yoga, "removeChild");
+    free.mockClear();
+    render(false);
+    expect(remove).toHaveBeenCalledExactlyOnceWith(owner, panel);
+    expect(unlink).not.toHaveBeenCalled();
+    expect(free).toHaveBeenCalledTimes(4);
+    for (const node of [panel, visible, hidden, nested]) {
+      expect(free.mock.calls.filter(([handle]) => handle === node.yoga)).toHaveLength(1);
+      expect(node.parent).toBeUndefined();
+    }
+    expect(owner.children).toHaveLength(1);
+    expect(owner.children[0]).toBe(keep);
+    expect(keep.rect?.y).toBe(0);
+    expect(port.root.children[0].children).toHaveLength(1);
+    render(true);
+    expect(keep.rect?.y).toBe(100);
+  } finally {
+    free.mockRestore();
+    root.unmount();
+  }
+});
+
+it("moves only the layout children that cross their siblings, including through a paint wrapper", () => {
+  const { scene, root } = setup();
+  const render = (keys: string, hidden?: string) =>
+    root.render(
+      h(
+        "group",
+        { layout: { paintWrapper: true } },
+        [...keys].map((key) =>
+          h("group", {
+            key,
+            fields: { id: key },
+            layout: { style: { width: 10, height: 10, display: key === hidden ? "none" : "flex" } },
+          }),
+        ),
+      ),
+    );
+  try {
+    render("abcdef");
+    const parent = scene.layout.root;
+    const original = new Map([..."abcdef"].map((key, i) => [key, parent.children[i]]));
+    const insert = vi.spyOn(scene.layout, "insert");
+    const remove = vi.spyOn(scene.layout, "remove");
+    const check = (keys: string, moves: number, hidden?: string) => {
+      insert.mockClear();
+      render(keys, hidden);
+      expect(insert).toHaveBeenCalledTimes(moves);
+      expect(parent.children).toHaveLength(keys.length);
+      let y = 0;
+      for (const [i, key] of [...keys].entries()) {
+        const child = parent.children[i];
+        if (original.has(key)) expect(child).toBe(original.get(key));
+        if (key !== hidden) {
+          expect(child.rect?.y).toBe(y);
+          y += 10;
+        }
+      }
+    };
+    check("bcdefa", 1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    check("efabcd", 3, "c");
+    check("exbcfa", 3, "c");
+    check("exbcfa", 0);
+    check("xefbca", 2);
+  } finally {
+    root.unmount();
+  }
 });

@@ -113,6 +113,33 @@ Native view and module registration fails with the existing
 `C03_NATIVE_COMPONENT` and `C03_NATIVE_MODULE`, and platform colors with
 `C05_PLATFORM_COLOR`.
 
+## What the diff lists
+
+`changes` holds API differences. Each has one class: `new`, `removed`,
+`types only` (only deprecation, stability or optionality moved) or `runtime`.
+Declarations cannot show that a new type needs no new behavior, so every other
+change is `runtime` until someone reads it.
+
+Differences of spelling or tags are under `quiet` with their reason, and the
+summary counts them:
+
+- `moved`: another interface declares the prop;
+- `reordered`: a union lists the same members in another order. A type text cut
+  for length cannot be compared this way and stays a change;
+- `alias`: the types are written differently and expand to the same text;
+- `platform`: only the platform tag differs, possibly with a move.
+
+Props and members record `expandedHash`, a hash of the type with its aliases
+followed four levels deep, and `expanded` where that text differs from the
+written one. The diff compares them only when both surfaces have schema
+`react-native-roku-rn-surface/v2`, so an alias that changed behind the same name
+shows up too. Older surfaces are still read. The committed 0.86 and 0.88
+surfaces are older: regenerate both to get this comparison.
+
+A removed item with `check: "tv-declarations"` belongs to react-native-tvos, and
+the two sides read its declarations from different sources. Look in the fork's
+source before dropping support.
+
 ## Adopting a new React Native minor
 
 1. `pnpm compat:surface <new version>`.
@@ -120,5 +147,23 @@ Native view and module registration fails with the existing
    the status the current ledger gave them: those need a decision first.
 3. `pnpm compat:ledger <new minor> --from <current minor>`. Entries carry over for
    items that still exist; new items arrive as `unclassified`.
-4. Classify what the diff touched, then `pnpm compat:report <new minor>`.
-5. Follow [versioning](versioning.md) for the release line.
+4. `pnpm line:report <current minor> <new minor>` prints the work list: each
+   change with its class, what Roku does with it today, what to do and the tests
+   that cover it. Items several components share are listed once.
+5. Classify what the diff touched, then `pnpm compat:report <new minor>`.
+6. Follow [versioning](versioning.md) for the release line.
+
+`line:report` reads the two surfaces and their ledgers and needs no install and
+no network, so it can be run again after each step to see what is left. To
+compare two patches of one line, keep the old `surface.json` and `status.json`
+in another folder before regenerating and pass the two `surface.json` paths.
+`--json` prints every item with all its ids, and `--out <file>` writes to a file.
+
+The classes follow the declarations, not the behavior. `New upstream` lists only
+items the new ledger has not classified. `Removed upstream` marks the items the
+owner decides about: ones applications may use today. `Behavior` lists names that
+now throw or are no longer public, and the React Native feature flags whose
+default changed, appeared switched on or disappeared. Flags are compared when
+`compat:surface` has downloaded both packages; the report says when it could not.
+A behavior change that no flag or type shows is in none of these: read the React
+Native release notes for it.

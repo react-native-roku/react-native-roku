@@ -1,11 +1,11 @@
 import type {
   CommittedGeometry,
+  GeometryElement,
   NativeCommitRoot,
   PlacementSource,
   SceneFieldWrite,
 } from "../../direct/engine.types";
 import { trySubmitSceneFields } from "../../renderer/fieldWriter";
-import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { NativeOverrides } from "./nativeOverrides";
 
 export interface ScrollLayerOffset {
@@ -37,7 +37,7 @@ export function presentScrollLayers(
   layers: readonly ScrollLayerOffset[],
 ): boolean {
   const walk = context.committed.walk;
-  if (!walk?.retained || walk.local || !context.overrides.empty) return false;
+  if (!walk?.retained || !context.overrides.empty) return false;
   const writes: SceneFieldWrite[] = [];
   for (const { id, scroll, opacity } of layers) {
     const node = context.committed.placements.get(id)?.node;
@@ -64,14 +64,14 @@ export function presentScrollLayers(
  */
 export function scrollTranslator(
   walk: CommittedGeometry,
-  node: SceneTreeElement,
+  node: GeometryElement,
 ): ((offset: readonly [number, number]) => readonly [number, number]) | undefined {
-  const committedScroll = walk.parents.get(node);
-  const base = walk.bases.get(node)?.translation as readonly number[] | undefined;
-  const solved = walk.rectangles.get(node);
+  const committedScroll = node.publishedPlacement;
+  const base = node.baseTranslation ?? [0, 0];
+  const solved = node.rect;
   const applied = walk.fields.get(node)?.translation as readonly number[] | undefined;
   const authored = node.props.layout?.scrollTranslation;
-  if (!committedScroll || !base || !solved || !applied || !authored) return undefined;
+  if (!committedScroll || !solved || !applied || !authored) return undefined;
   const translate = (offset: readonly [number, number]): readonly [number, number] => {
     if (!offset[0] && !offset[1]) return [base[0], base[1]];
     return [
@@ -85,7 +85,7 @@ export function scrollTranslator(
     !Object.is(authored[1], committedScroll.scrollY) ||
     !Object.is(committedTranslation[0], applied[0]) ||
     !Object.is(committedTranslation[1], applied[1]) ||
-    !visibleOutsideBaseline(walk.parents, node)
+    !visibleOutsideBaseline(node)
   )
     return undefined;
   return translate;
@@ -93,11 +93,8 @@ export function scrollTranslator(
 
 /** A hidden layer keeps its unscrolled translation, and Yoga positions scrolled
  * content inside a baseline-aligned ancestor; neither follows the formula. */
-function visibleOutsideBaseline(
-  parents: CommittedGeometry["parents"],
-  node: SceneTreeElement,
-): boolean {
-  for (let current: SceneTreeElement | undefined = node; current;) {
+function visibleOutsideBaseline(node: GeometryElement): boolean {
+  for (let current: GeometryElement | undefined = node; current;) {
     const style = current.props.layout?.style;
     if (
       current.hidden === true ||
@@ -106,7 +103,7 @@ function visibleOutsideBaseline(
       style?.alignSelf === "baseline"
     )
       return false;
-    current = parents.get(current)?.parent;
+    current = current.publishedPlacement?.parent;
   }
   return true;
 }

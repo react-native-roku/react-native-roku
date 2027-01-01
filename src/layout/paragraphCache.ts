@@ -41,10 +41,21 @@ type Slot = number | Variant[];
  */
 export class ParagraphLayoutCache {
   private current = new Map<string, Slot>();
-  private previous = new Map<string, Slot>();
+  private previous?: Map<string, Slot>;
   private readonly half: number;
   private retired = false;
   private emptied = 0;
+  private line?: { width: number; layout: TextLayout };
+
+  /** At most one single-line presentation per font, separate from wrapped layouts. */
+  get presentedLine() {
+    return this.line;
+  }
+  rememberLine(generation: number, width: number, layout: TextLayout) {
+    if (this.retired || generation !== this.emptied) return;
+    Object.freeze(layout.lines);
+    this.line = { width, layout: Object.freeze(layout) };
+  }
 
   constructor(capacity = cachedParagraphsPerFont) {
     this.half = Math.max(1, Math.ceil(capacity / 2));
@@ -58,10 +69,15 @@ export class ParagraphLayoutCache {
 
   /** Number of stored layouts. */
   get size(): number {
-    const slots = new Set<Slot>([...this.current.values(), ...this.previous.values()]);
+    const slots = new Set<Slot>([...this.current.values(), ...(this.previous?.values() ?? [])]);
     let count = 0;
     for (const slot of slots) if (typeof slot !== "number") count += slot.length;
     return count;
+  }
+
+  /** A short title that wrapped may already have an exact layout. */
+  hasLayout(text: string): boolean {
+    return typeof (this.current.get(text) ?? this.previous?.get(text)) === "object";
   }
 
   /** The stored layout for these inputs. A text not seen before is noted. */
@@ -76,7 +92,7 @@ export class ParagraphLayoutCache {
     fontLineHeight: number,
   ): TextLayout | undefined {
     let slot = this.current.get(text);
-    if (slot === undefined && this.previous.size !== 0) {
+    if (slot === undefined && this.previous) {
       slot = this.previous.get(text);
       if (slot !== undefined) this.insert(text, slot);
     }
@@ -121,7 +137,7 @@ export class ParagraphLayoutCache {
     layout: TextLayout,
   ): void {
     if (this.retired || generation !== this.emptied) return;
-    const slot = this.current.get(text) ?? this.previous.get(text);
+    const slot = this.current.get(text) ?? this.previous?.get(text);
     if (typeof slot === "number" || slot === undefined) {
       if (slot !== SEEN_TWICE && !expensive) return;
     }
@@ -146,8 +162,9 @@ export class ParagraphLayoutCache {
 
   clear(): void {
     this.emptied++;
-    this.current = new Map();
-    this.previous = new Map();
+    this.line = undefined;
+    this.current.clear();
+    this.previous = undefined;
   }
 
   /** Empties the cache for good. Later stores are ignored. */

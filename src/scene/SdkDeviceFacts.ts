@@ -79,7 +79,7 @@ function observedMemoryLevel(level: unknown): string | undefined {
 export class SdkDeviceFacts {
   private sequence = 0;
   private disposed = false;
-  private tail = Promise.resolve();
+  private tail?: Promise<void>;
   private current?: {
     id: number;
     resolve(value: unknown): void;
@@ -154,36 +154,40 @@ export class SdkDeviceFacts {
       return Promise.reject(
         new RokuHostError("C31_DEVICE_FACTS", "Decoder request exceeds the bridge limit"),
       );
-    const result = this.tail.then(
-      () =>
-        new Promise<unknown>((resolve, reject) => {
-          if (this.disposed) {
-            reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
-            return;
+    const send = () =>
+      new Promise<unknown>((resolve, reject) => {
+        if (this.disposed) {
+          reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts bridge retired"));
+          return;
+        }
+        const id = ++this.sequence;
+        const timer = setTimeout(() => {
+          if (this.current?.id === id) {
+            this.current = undefined;
+            reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts query timed out"));
           }
-          const id = ++this.sequence;
-          const timer = setTimeout(() => {
-            if (this.current?.id === id) {
-              this.current = undefined;
-              reject(new RokuHostError("C31_DEVICE_FACTS", "Device facts query timed out"));
-            }
-          }, 5000);
-          this.current = { id, resolve, reject, timer };
-          try {
-            // Native code reads the final id from raw text even when it cannot parse the request.
-            const wire = payload === "{}" ? `{"id":${id}}` : `${payload.slice(0, -1)},"id":${id}}`;
-            this.batch(() => tmTransaction.setProperty(this.node, "request", wire));
-          } catch (error) {
-            if (this.current?.id === id) this.current = undefined;
-            clearProbeDeadline(timer);
-            reject(error);
-          }
-        }),
-    );
-    this.tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
+        }, 5000);
+        this.current = { id, resolve, reject, timer };
+        try {
+          // Native code reads the final id from raw text even when it cannot parse the request.
+          const wire = payload === "{}" ? `{"id":${id}}` : `${payload.slice(0, -1)},"id":${id}}`;
+          this.batch(() => tmTransaction.setProperty(this.node, "request", wire));
+        } catch (error) {
+          if (this.current?.id === id) this.current = undefined;
+          clearProbeDeadline(timer);
+          reject(error);
+        }
+      });
+    // Reserve the queue position before writing, even if a native callback
+    // asks for another probe synchronously. The first request can then join
+    // the mount transaction. Later requests wait for the previous reply.
+    const previous = this.tail;
+    let release!: () => void;
+    this.tail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const result = previous ? previous.then(send) : send();
+    void result.then(release, release);
     return result;
   }
   addListener(

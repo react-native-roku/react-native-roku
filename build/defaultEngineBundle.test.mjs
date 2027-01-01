@@ -6,10 +6,6 @@ import { packageRoot } from "./index.mjs";
 import { prepareRokuProject } from "./project.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 
-// The original c5cdd4b9 budget plus 11,617 bytes for the TV Reference shapes
-// entry, preserving the previous headroom in the planned frontend.
-const maximumBytes = 1_800_137;
-
 function tvReference(t) {
   const local = resolve(packageRoot, ".local");
   mkdirSync(local, { recursive: true });
@@ -43,27 +39,6 @@ async function buildFrontend(app) {
     components: readFileSync(resolve(generated, "nativeComponents.ts"), "utf8"),
   };
 }
-
-test("TV Reference keeps the direct engine out of the planned frontend", async (t) => {
-  const app = tvReference(t);
-  process.env.RNR_ENGINE = "planned";
-  const { bundles, inputs, fontMetrics, components } = await buildFrontend(app);
-  assert.ok(
-    inputs.some((name) => /src[/\\]react-native[/\\]createNativeRoot\.ts$/.test(name)),
-    "The planned frontend must reach the planned engine",
-  );
-  assert.deepEqual(
-    inputs.filter((name) => /src[/\\]direct[/\\]/.test(name)),
-    [],
-  );
-  assert.equal(fontMetrics, undefined);
-  assert.doesNotMatch(components, /RNRBitmapLabel/);
-  const bytes = Object.values(bundles).reduce((total, bundle) => total + bundle.length, 0);
-  assert.ok(
-    bytes > 0 && bytes <= maximumBytes,
-    "TV Reference frontend: " + bytes + " bytes, limit " + maximumBytes,
-  );
-});
 
 test("TV Reference defaults to the same direct frontend as the legacy opt-in", async (t) => {
   const app = tvReference(t);

@@ -34,6 +34,8 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   const scale = size / face.units;
   // The Roku card captures fit whole-pixel advances at each glyph. Carrying
   // fractions to the end of a run can add a complete glyph to its measured width.
+  // Each character's width is worked out when a text first uses it, because
+  // a screen draws a few dozen characters in each of its sizes.
   const ascii = new Uint32Array(128);
   const labelAscii = new Uint32Array(128);
   // The native Label's 26.6 precision carries an advance within half a
@@ -47,17 +49,22 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
   const advanceMask = 0x3fffffff;
   const space = 0x20;
   const pairs = face.pairAdvances;
-  for (let i = 0; i < ascii.length; i++) {
-    const advance = face.ascii.charCodeAt(i) * scale;
-    ascii[i] = advance;
-    labelAscii[i] = advance + halfSubpixel;
-    const rounded = labelAscii[i];
-    if (advance < rounded) {
-      if (rounded < advance + halfSubpixel) labelAscii[i] |= strictCarryBit;
-      else if (i !== space) labelAscii[i] |= tieBit;
-    }
+  function asciiAdvance(code: number) {
+    const advance = face.ascii.charCodeAt(code) * scale;
+    const rounded = Math.floor(code === space ? advance + halfSubpixel : advance);
+    ascii[code] = rounded;
+    return rounded;
   }
-  ascii[space] = labelAscii[space] & advanceMask;
+  function labelAdvance(code: number) {
+    const advance = face.ascii.charCodeAt(code) * scale;
+    const rounded = Math.floor(advance + halfSubpixel);
+    labelAscii[code] = rounded;
+    if (advance < rounded) {
+      if (rounded < advance + halfSubpixel) labelAscii[code] |= strictCarryBit;
+      else if (code !== space) labelAscii[code] |= tieBit;
+    }
+    return labelAscii[code];
+  }
   const ascent = face.ascent * scale;
   const descent = face.descent * scale;
   const gap = face.gap * scale;
@@ -72,7 +79,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
     let width = 0;
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
-      if (code < 128) width += ascii[code];
+      if (code < 128) width += ascii[code] || asciiAdvance(code);
       else {
         const scalar = text.codePointAt(i)!;
         width += Math.floor((unicodeAdvance(face, scalar) ?? face.missing) * scale);
@@ -89,7 +96,7 @@ export function measurePackagedFace(face: PackagedFontFace, size: number): Prepa
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i);
       if (code < 128) {
-        const advance = labelAscii[code];
+        const advance = labelAscii[code] || labelAdvance(code);
         width += advance & advanceMask;
         carries += advance >>> 30;
         if (pairs) {

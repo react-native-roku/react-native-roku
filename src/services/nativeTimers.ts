@@ -1,7 +1,19 @@
 import { warnOnce } from "../host/degrade";
 
 /** JS turn scheduling only; these callbacks never acknowledge native presentation. */
-const normalizedDisposers = new WeakSet<Function>();
+const normalizedTimers = new WeakSet<Function>();
+// The SDK can deliver several expired timers in one Hermes call. A new
+// screen's first response should get a microtask checkpoint before the
+// next wave of data. Only the timers installed during that synchronous
+// commit share this token. Never retain a root through a long-lived timer.
+export interface ForegroundTimers {
+  active: boolean;
+  firstDelay?: number;
+  deferred?: boolean;
+  parent?: ForegroundTimers;
+}
+export const commitTimers: { current?: ForegroundTimers } = {};
+const waiting = new Map<unknown, object>();
 const intervals = new Map<number, { timer?: ReturnType<typeof setTimeout> }>();
 let intervalSequence = 0;
 
@@ -68,6 +80,42 @@ function invokeFallbackTimerCallback(callback: () => void, code: string, name: s
 
 export function installNativeAnimationFrames(): void {
   installPerformanceClock();
+  const nativeTimeout = globalThis.setTimeout;
+  if (typeof nativeTimeout === "function" && !normalizedTimers.has(nativeTimeout)) {
+    // The SDK binding requires a delay argument even for a next-turn callback.
+    const schedule = (callback: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) => {
+      const group = commitTimers.current;
+      if (!group || typeof callback !== "function" || typeof delay !== "number" || !(delay > 0))
+        return nativeTimeout(callback, delay, ...args);
+      const handle = nativeTimeout(
+        function (this: unknown, ...values: unknown[]) {
+          if (!group.active) return callback.apply(this, values);
+          if (group.firstDelay === undefined) {
+            group.firstDelay = delay;
+            queueMicrotask(() => {
+              group.active = false;
+            });
+          }
+          if (!group.deferred && delay <= group.firstDelay) return callback.apply(this, values);
+          group.deferred = true;
+          // The native timer is already delivered. Keep it cancellable until
+          // the checkpoint and preserve its arguments and receiver.
+          const ticket = {};
+          waiting.set(handle, ticket);
+          queueMicrotask(() => {
+            if (waiting.get(handle) !== ticket) return;
+            waiting.delete(handle);
+            callback.apply(this, values);
+          });
+        },
+        delay,
+        ...args,
+      );
+      return handle;
+    };
+    normalizedTimers.add(schedule);
+    globalThis.setTimeout = schedule as typeof setTimeout;
+  }
   if (typeof Promise.allSettled !== "function")
     Object.defineProperty(Promise, "allSettled", {
       configurable: true,
@@ -159,13 +207,14 @@ export function installNativeAnimationFrames(): void {
   }
   for (const name of ["clearTimeout", "clearInterval"] as const) {
     const native = globalThis[name];
-    if (typeof native !== "function" || normalizedDisposers.has(native)) continue;
+    if (typeof native !== "function" || normalizedTimers.has(native)) continue;
     // Browser/RN callers routinely clear an optional timer. Bare Hermes and
     // firmware bindings accept a numeric handle and may throw for undefined.
     const dispose = (handle: Parameters<typeof clearTimeout>[0]) => {
-      if (!retireFallbackInterval(handle) && handle != null) native(handle);
+      if (!retireFallbackInterval(handle) && handle != null && !waiting.delete(handle))
+        native(handle);
     };
-    normalizedDisposers.add(dispose);
+    normalizedTimers.add(dispose);
     globalThis[name] = dispose as typeof native;
   }
   if (typeof globalThis.requestAnimationFrame !== "function") {

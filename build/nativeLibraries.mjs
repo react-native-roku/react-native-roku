@@ -1,22 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { hasNativeCode } from "./packageInspection.mjs";
+export { hasNativeCode };
 import { relative, resolve, sep } from "node:path";
-import { adapterModules } from "./index.mjs";
 
-const nativeLibrarySupport =
-  JSON.parse(readFileSync(new URL("../compatibility/registry.json", import.meta.url), "utf8"))
-    .nativeLibrarySupport ?? {};
-
-/** What to use on Roku instead of a native library that has no Roku code. */
-export const nativeLibraryAlternatives = Object.freeze({
-  "react-native-encrypted-storage": "expo-secure-store",
-  "react-native-keychain": "expo-secure-store",
-  "react-native-webview": "nothing: Roku has no web view",
-  "react-native-orientation-locker": "nothing: a TV does not rotate",
-  "react-native-splash-screen":
-    "nothing: Roku shows roku.config.json's background color while it starts",
-  "react-native-bootsplash":
-    "nothing: Roku shows roku.config.json's background color while it starts",
-});
+const advice = "Check for a Roku binding or a .roku file. See docs/library-support.md.";
 
 /** The installed package a bundled file belongs to, or undefined for app source. */
 function packageOf(path) {
@@ -29,34 +15,12 @@ function packageOf(path) {
   return { name, root };
 }
 
-/** Android or iOS code that React Native would link at build time. */
-export function hasNativeCode(packageRoot) {
-  try {
-    const manifest = JSON.parse(readFileSync(resolve(packageRoot, "package.json"), "utf8"));
-    if (manifest.codegenConfig) return true;
-  } catch {
-    return false;
-  }
-  if (
-    existsSync(resolve(packageRoot, "android", "build.gradle")) ||
-    existsSync(resolve(packageRoot, "android", "build.gradle.kts"))
-  )
-    return true;
-  try {
-    return readdirSync(packageRoot).some((entry) => entry.endsWith(".podspec"));
-  } catch {
-    return false;
-  }
-}
-
 const ignored = new Set(["react", "react-native", "react-native-roku", "react-dom", "scheduler"]);
 
 /**
  * Installed packages in the Roku bundle that carry Android or iOS code, with
- * the app file that imports each and a Roku alternative when there is one.
- * Such code cannot load on Roku: its views throw C03_NATIVE_COMPONENT and its
- * native modules are stubs that do nothing. A package in `supplied` ships its own
- * Roku native modules (build/libraryNativeModules.mjs) and is left out.
+ * their first app importer. A package in `supplied` has a Roku declaration
+ * and is left out.
  */
 export function findNativeLibraries(metafile, root, supplied = new Set()) {
   if (!metafile) return [];
@@ -67,13 +31,7 @@ export function findNativeLibraries(metafile, root, supplied = new Set()) {
   const libraries = new Map();
   for (const path of bundled) {
     const owner = packageOf(resolve(root, path));
-    if (
-      !owner ||
-      ignored.has(owner.name) ||
-      adapterModules[owner.name] ||
-      supplied.has(owner.name) ||
-      libraries.has(owner.name)
-    )
+    if (!owner || ignored.has(owner.name) || supplied.has(owner.name) || libraries.has(owner.name))
       continue;
     if (hasNativeCode(owner.root))
       libraries.set(owner.name, { name: owner.name, root: owner.root });
@@ -93,25 +51,14 @@ export function findNativeLibraries(metafile, root, supplied = new Set()) {
     .map(({ name }) => ({
       name,
       ...(importers.has(name) ? { importer: importers.get(name) } : {}),
-      ...(nativeLibraryAlternatives[name] ? { alternative: nativeLibraryAlternatives[name] } : {}),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function nativeLibraryWarning({ name, importer, alternative }) {
-  const partial = nativeLibrarySupport[name];
-  if (partial)
-    return [
-      name + (importer ? ` (imported by ${importer})` : "") + " includes platform-specific code.",
-      partial.supported,
-      partial.limitations,
-    ].join(" ");
+export function nativeLibraryWarning({ name, importer }) {
   return [
     `${name}${importer ? ` (imported by ${importer})` : ""} contains Android or iOS code, which Roku cannot load.`,
-    "Code that needs its native view throws C03_NATIVE_COMPONENT on the device, and its native modules do nothing.",
-    alternative
-      ? `On Roku use ${alternative}, for example in a .roku.tsx file next to the importing file.`
-      : `Give Roku its own version: map "${name}" to a file in roku.config.json "modules", use a .roku.tsx file next to the importing file, or leave it out of the Roku build.`,
+    advice,
   ].join(" ");
 }
 
@@ -129,18 +76,13 @@ export function explainNativeBuildFailure(error, root) {
       owners.set(owner.name, owner);
   }
   if (!owners.size) return;
-  const advice = [...owners.keys()].map((name) => {
-    const alternative = nativeLibraryAlternatives[name];
-    return `${name} contains Android or iOS code, which Roku cannot load, and its JavaScript is written for React Native's own bundler. ${
-      alternative
-        ? `On Roku use ${alternative}, for example in a .roku.tsx file next to the file that imports it.`
-        : "Give Roku its own version in a .roku.tsx file next to the file that imports it, or leave it out of the Roku build."
-    }`;
-  });
+  const details = [...owners.keys()].map(
+    (name) => `${name} includes Android or iOS code. ${advice}`,
+  );
   const explained = new Error(
     [
       `The Roku build stopped inside a native library.`,
-      ...advice,
+      ...details,
       "",
       String(error.message ?? error),
     ].join("\n"),

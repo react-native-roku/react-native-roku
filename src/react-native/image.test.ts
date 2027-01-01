@@ -13,6 +13,40 @@ function imagePoster(scene: RecordingSceneGraph) {
   return posters[0];
 }
 
+it("subscribes only while a retained Image has load observers", () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 10 }) },
+  });
+  const render = (onDisplay?: () => void) =>
+    root.render(
+      createElement(Image, {
+        source: { uri: "pkg:/photo.png" },
+        style: { width: 30, height: 20 },
+        onDisplay,
+      }),
+    );
+  const calls: string[] = [];
+  try {
+    render();
+    const poster = imagePoster(scene);
+    expect(scene.listenerCount).toBe(0);
+    render(() => calls.push("old"));
+    expect(scene.listenerCount).toBe(3);
+    scene.emit(poster, "bitmapWidth", 50);
+    render(() => calls.push("new"));
+    scene.emit(poster, "bitmapHeight", 40);
+    scene.emit(poster, "loadStatus", "ready");
+    expect(calls).toEqual(["new"]);
+    render();
+    expect(imagePoster(scene)).toBe(poster);
+    expect(scene.listenerCount).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("delivers display and completion despite rejecting or throwing Image observers", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
@@ -81,9 +115,9 @@ describe("native Poster image lifecycle", () => {
       );
       const poster = imagePoster(scene);
       expect(poster.fields).toMatchObject({ uri: packaged, width: 20, height: 20 });
-      const direct = process.env.RNR_TEST_ENGINE === "direct";
-      expect(poster.parent).toBe(direct ? scene.root : scene.root.children[0]);
-      expect(scene.nodes.size).toBe(direct ? 2 : 3);
+
+      expect(poster.parent).toBe(scene.root);
+      expect(scene.nodes.size).toBe(2);
       expect(() => registerPackagedImage(original, "file:/outside.png")).toThrow(/registration/);
     } finally {
       root.unmount();

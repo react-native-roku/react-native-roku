@@ -122,13 +122,9 @@ it("lays out a declared horizontal cell without an extra native group", async ()
     const second = f.items().find((item) => item.fields.id === "horizontal-1")!;
     expect(f.rect("horizontal-0")).toMatchObject({ x: 0, y: 0, width: 20 });
     expect(f.rect("horizontal-1")).toMatchObject({ x: 20, y: 0, width: 30 });
-    if (process.env.RNR_TEST_ENGINE === "direct") {
-      expect(second.parent).toBe(first.parent);
-      expect(second.fields.translation).toEqual([20, 0]);
-    } else {
-      expect(second.parent?.parent).toBe(first.parent?.parent);
-      expect(second.fields.translation).toEqual([0, 0]);
-    }
+
+    expect(second.parent).toBe(first.parent);
+    expect(second.fields.translation).toEqual([20, 0]);
   } finally {
     f.dispose();
   }
@@ -335,8 +331,8 @@ it("batches horizontal work behind interaction leases and preserves a held curre
     InteractionManager.clearInteractionHandle(lease);
     await vi.advanceTimersByTimeAsync(1);
     await settle(f.root);
-    const waitsForRelease = process.env.RNR_TEST_ENGINE === "direct";
-    expect(f.items()).toHaveLength(waitsForRelease ? count : count + 1);
+
+    expect(f.items()).toHaveLength(count);
     expect(f.items()[0]).toBe(first);
 
     f.input.dispatch({ key: "select", phase: "up" });

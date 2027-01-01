@@ -10,8 +10,6 @@ import type { SceneFields } from "../scene/sceneGraph.types";
  * as a change. These helpers decide that by value.
  */
 
-const none: Pick<ReadonlySet<string>, "has"> = new Set<string>();
-
 /**
  * A detached copy of a style, taken when its props were accepted: apps mutate
  * style objects and transform arrays in place and render again, so a style
@@ -21,12 +19,12 @@ const none: Pick<ReadonlySet<string>, "has"> = new Set<string>();
 export type StyleCapture = LayoutStyleSnapshot | null | undefined;
 
 export function captureStyleOf(style: LayoutStyle | undefined): StyleCapture {
-  return style ? captureStyle(style, none) : null;
+  return style ? captureStyle(style) : null;
 }
 
 function sameCapturedStyle(style: LayoutStyle | undefined, capture: StyleCapture): boolean {
   if (capture === null) return style === undefined || style === null;
-  return !!style && !!capture && sameStyle(style, capture, none);
+  return !!style && !!capture && sameStyle(style, capture);
 }
 
 /**
@@ -42,7 +40,7 @@ function sameValue(a: unknown, b: unknown, depth = 0): boolean {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     const length = a.length;
     for (let index = 0; index < length; index++) {
-      if (!(index in a)) continue;
+      if (index in a !== index in b) return false;
       const left: unknown = a[index];
       const right: unknown = b[index];
       if (!Object.is(left, right) && !sameValue(left, right, depth + 1)) return false;

@@ -24,7 +24,7 @@ test("reports named, default and namespace imports with their Roku status", () =
     "App.tsx": `import { View, ToastAndroid, UTFSequence, unstable_createVirtualCollectionView } from "react-native";
 import * as RN from "react-native";
 import ReactNative from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "fixture-storage";
 import type { ViewProps } from "react-native";
 RN.PixelRatio.get();
 ReactNative.Dimensions.get("window");
@@ -57,10 +57,7 @@ unstable_createVirtualCollectionView({});
     // Through a namespace and through the default import.
     assert.ok(find(report, "react-native", "PixelRatio"));
     assert.ok(find(report, "react-native", "Dimensions"));
-    assert.equal(
-      find(report, "@react-native-async-storage/async-storage", "default").status,
-      "partial",
-    );
+    assert.deepEqual(report.otherLibraries, ["fixture-storage"]);
     assert.ok(!find(report, "react-native", "ViewProps"), "a type import is not a use");
     assert.ok(!find(report, "react-native", "default"));
     assert.ok(!find(report, "react-native", "*"));
@@ -72,14 +69,14 @@ unstable_createVirtualCollectionView({});
   }
 });
 
-test("only reports runtime APIs and external libraries, with browser cancellation as a no-op", () => {
+test("only reports runtime APIs and external libraries", () => {
   const root = app({
     "tsconfig.json": JSON.stringify({
       compilerOptions: { paths: { "@/*": ["./src/*"], "@theme": ["./src/theme.ts"] } },
     }),
-    "src/App.tsx": `import { Href, Link } from "expo-router";
+    "src/App.tsx": `import { Href, Link } from "fixture-links";
 import { type ReactNode } from "react";
-import { openBrowserAsync, openAuthSessionAsync } from "expo-web-browser";
+import { openBrowserAsync, openAuthSessionAsync } from "fixture-web";
 import { type MissingType } from "types-only-package";
 import "./styles.css";
 import "@/styles.css";
@@ -99,15 +96,7 @@ export function App({ href }: { href: Href }) {
   });
   try {
     const report = auditApp({ root });
-    assert.deepEqual(report.otherLibraries, ["@vendor/unreviewed"]);
-    assert.equal(find(report, "expo-router", "Href"), undefined);
-    assert.ok(find(report, "expo-router", "Link"));
-    assert.equal(find(report, "expo-web-browser", "openBrowserAsync").status, "no-op");
-    assert.match(
-      find(report, "expo-web-browser", "openBrowserAsync").limitations.join(" "),
-      /resolves as cancelled/i,
-    );
-    assert.equal(find(report, "expo-web-browser", "openAuthSessionAsync").status, "unsupported");
+    assert.deepEqual(report.otherLibraries, ["@vendor/unreviewed", "fixture-links", "fixture-web"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -188,12 +177,12 @@ test("follows a local barrel file one level and says what it does not follow", (
     "ui/index.ts": `import { View } from "react-native";
 export { View as Box };
 export { Text as Label, ToastAndroid } from "react-native";
-export * from "react-native-svg";
+
 export * from "./inner";
 `,
     "ui/inner.ts": `export { Pressable } from "react-native";\n`,
-    "screen.tsx": `import { Box, Label, Circle, Pressable } from "./ui";
-export const S = () => (<Box tvFocusable><Label numberOfLines={1} /><Circle /><Pressable onPress={() => {}} /></Box>);
+    "screen.tsx": `import { Box, Label, Pressable } from "./ui";
+export const S = () => (<Box tvFocusable><Label numberOfLines={1} /><Pressable onPress={() => {}} /></Box>);
 `,
   });
   try {
@@ -208,8 +197,6 @@ export const S = () => (<Box tvFocusable><Label numberOfLines={1} /><Circle /><P
       find(report, "react-native", "Text").props.map((prop) => prop.name),
       ["numberOfLines"],
     );
-    // `export * from "react-native-svg"` supplies Circle.
-    assert.ok(find(report, "react-native-svg", "Circle"));
     // Pressable comes through ./ui -> ./inner: two levels, so the screen's props are not attributed;
     // the barrel's own re-export is still a use.
     const pressable = find(report, "react-native", "Pressable");

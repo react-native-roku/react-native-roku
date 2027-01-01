@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
 import type { DomNode } from "@roku-sdk/interfaces";
 const bridge = vi.hoisted(() => ({
+  onRequest: undefined as (() => void) | undefined,
   fields: new Map<string, unknown>(),
   requests: [] as { id: number }[],
   calls: [] as { field: string; value: unknown; previous: unknown }[],
@@ -14,12 +15,16 @@ vi.mock("@roku-sdk/solid", () => ({
     setProperty(_node: unknown, field: string, value: unknown, previous?: unknown) {
       bridge.calls.push({ field, value, previous });
       bridge.fields.set(field, value);
-      if (field === "request") bridge.requests.push(JSON.parse(String(value)));
+      if (field === "request") {
+        bridge.requests.push(JSON.parse(String(value)));
+        bridge.onRequest?.();
+      }
     },
   },
 }));
 import { SdkDeviceFacts } from "./SdkDeviceFacts";
 afterEach(() => {
+  bridge.onRequest = undefined;
   bridge.fields.clear();
   bridge.requests.length = 0;
   bridge.calls.length = 0;
@@ -319,7 +324,29 @@ it("ignores malformed native packets without losing the live probe or observer",
   }
 });
 
-it("writes a startup probe to the native node in the turn that asks for it", async () => {
+it("keeps a reentrant probe behind the first native write", async () => {
+  const facts = new SdkDeviceFacts({} as DomNode, vi.fn(), vi.fn());
+  const reply = bridge.fields.get("onReply") as (value: string) => void;
+  let second: Promise<unknown> | undefined;
+  bridge.onRequest = () => {
+    bridge.onRequest = undefined;
+    second = facts.probe({ audio: [] });
+  };
+  try {
+    const first = facts.probe({ uiResolution: true });
+    await Promise.resolve();
+    expect(bridge.requests).toEqual([{ uiResolution: true, id: 1 }]);
+    reply(JSON.stringify({ id: 1, facts: "first" }));
+    await expect(first).resolves.toBe("first");
+    await vi.waitFor(() => expect(bridge.requests[1]).toEqual({ audio: [], id: 2 }));
+    reply(JSON.stringify({ id: 2, facts: "second" }));
+    await expect(second).resolves.toBe("second");
+  } finally {
+    facts.dispose();
+  }
+});
+
+it("issues the startup probe before the mount transaction closes", async () => {
   const facts = new SdkDeviceFacts(
     {} as DomNode,
     () => {},
@@ -327,9 +354,10 @@ it("writes a startup probe to the native node in the turn that asks for it", asy
   );
   const pending = facts.probe({ video: [], audio: [], uiResolution: true });
   void pending.catch(() => {});
-  // One microtask hop, no timer and no flush: the native Task is not kept waiting by this side.
-  await Promise.resolve();
-  expect(bridge.requests).toEqual([{ video: [], audio: [], uiResolution: true, id: 1 }]);
-  facts.dispose();
+  try {
+    expect(bridge.requests).toEqual([{ video: [], audio: [], uiResolution: true, id: 1 }]);
+  } finally {
+    facts.dispose();
+  }
   await expect(pending).rejects.toThrow("retired");
 });

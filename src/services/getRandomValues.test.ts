@@ -34,7 +34,7 @@ async function mount() {
   return { root, requests };
 }
 
-describe("react-native-get-random-values on Roku", () => {
+describe("Web Crypto globals", () => {
   it("installs crypto.getRandomValues from the device's secure random bytes, never Math.random", async () => {
     delete (globalThis as { crypto?: unknown }).crypto;
     vi.resetModules();
@@ -42,7 +42,7 @@ describe("react-native-get-random-values on Roku", () => {
     vi.spyOn(Math, "random").mockImplementation(() => {
       throw new Error("Math.random must not be used");
     });
-    await import("./getRandomValues");
+    (await import("./randomValueGlobals")).installRandomValueGlobals();
     const crypto = (globalThis as unknown as { crypto: Crypto }).crypto;
     const bytes = new Uint8Array(4);
     expect(crypto.getRandomValues(bytes)).toBe(bytes);
@@ -61,7 +61,7 @@ describe("react-native-get-random-values on Roku", () => {
     delete (globalThis as { crypto?: unknown }).crypto;
     vi.resetModules();
     const { root } = await mount();
-    await import("./getRandomValues");
+    (await import("./randomValueGlobals")).installRandomValueGlobals();
     const crypto = (globalThis as unknown as { crypto: Crypto }).crypto;
     expect(crypto.randomUUID()).toBe("00010203-0405-4607-8809-0a0b0c0d0e0f");
     expect(crypto.randomUUID()).toMatch(
@@ -74,7 +74,7 @@ describe("react-native-get-random-values on Roku", () => {
     delete (globalThis as { crypto?: unknown }).crypto;
     vi.resetModules();
     const { root } = await mount();
-    const { getRandomValues } = await import("./getRandomValues");
+    const { getRandomValues } = await import("./randomValueGlobals");
     try {
       expect(() => getRandomValues(new Float32Array(2) as never)).toThrow(/integer array/);
       expect(() => getRandomValues(new DataView(new ArrayBuffer(2)) as never)).toThrow(
@@ -99,7 +99,7 @@ describe("react-native-get-random-values on Roku", () => {
       writable: true,
     });
     vi.resetModules();
-    await import("./getRandomValues");
+    (await import("./randomValueGlobals")).installRandomValueGlobals();
     const crypto = (globalThis as unknown as { crypto: { getRandomValues: unknown } }).crypto;
     expect(crypto.getRandomValues).toBe(host);
   });
@@ -111,6 +111,8 @@ describe("react-native-get-random-values on Roku", () => {
       writable: true,
     });
     vi.resetModules();
-    await expect(import("./getRandomValues")).rejects.toThrow(/C21_RANDOM_VALUES/);
+    expect((await import("./randomValueGlobals")).installRandomValueGlobals).toThrow(
+      /C21_RANDOM_VALUES/,
+    );
   });
 });

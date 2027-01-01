@@ -52,6 +52,8 @@ async function main() {
     const { buildDeclarations } = await import("./declarations.mjs");
     buildDeclarations(root);
     console.error(JSON.stringify(writeProvenance(root, { git, mode })));
+    const { preparePlatformPackage } = await import("./platform-package.mjs");
+    preparePlatformPackage(root);
   } else if (command === "--postpack") removeProvenance(root);
   else if (command === "--pack") {
     const result = packArchive(root, {

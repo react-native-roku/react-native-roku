@@ -41,8 +41,8 @@ react-native-macos and react-native-tvos do. A version is `0.<RN minor>.<patch>`
 - Caret ranges do what an application wants: `^0.86.0` means `>=0.86.0 <0.87.0`,
   so an application stays on its React Native minor and takes fixes.
 
-What each part may change, replacing "semver from 1.0" in
-[API stability](api-stability.md):
+Use the [API stability classes](api-stability.md#what-each-class-promises)
+to check what can change in a release.
 
 | Release                            | Stable exports                                                                  | Experimental exports       |
 | ---------------------------------- | ------------------------------------------------------------------------------- | -------------------------- |
@@ -51,6 +51,18 @@ What each part may change, replacing "semver from 1.0" in
 
 The deprecation steps stay (deprecate, keep for a line, then remove), counted in
 lines instead of minors.
+
+## Beta exception in 0.88.4
+
+This patch makes one breaking change during the beta. Libraries that used
+the adapters bundled in 0.88.3 now need their own Roku implementation or
+a companion. Follow the [upgrade steps](upgrading.md). The patch rule above
+still applies to subsequent releases.
+
+`@react-native-roku/adapters` also follows the React Native minor. Its patch
+counter is independent, with `0.88.0-rc.1` targeting the 0.88 line. Its
+optional renderer peer is `>=0.88.4-rc.2 <0.89.0-0`. Binding compatibility
+is checked separately by level.
 
 ## Branches, tags and dist-tags
 

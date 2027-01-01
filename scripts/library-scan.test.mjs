@@ -90,6 +90,11 @@ test("scan consumers never resolve packages from the checkout enclosing the work
         if (error.code !== "MODULE_NOT_FOUND") throw error;
       }
       fs.cpSync(process.env.SCAN_FIXTURE_RUNTIME, "node_modules/react-native-roku", { recursive: true });
+      if (requireFromConsumer("./package.json").dependencies?.["fixture-library"] === "file:./subject.tgz") {
+        const json = require("node:child_process").execFileSync("tar", ["-xOzf", "subject.tgz", "package/package.json"]);
+        fs.mkdirSync("node_modules/fixture-library", {recursive:true});
+        fs.writeFileSync("node_modules/fixture-library/package.json", json);
+      }
       fs.appendFileSync(process.env.SCAN_FIXTURE_INSTALLS, process.cwd() + "\\n");`,
   });
   const checkout = join(root, "checkout");
@@ -129,7 +134,7 @@ test("scan consumers never resolve packages from the checkout enclosing the work
   ])
     copyFileSync(new URL(script, import.meta.url), join(checkout, "scripts", script));
   mkdirSync(join(checkout, "build"));
-  for (const file of ["applicationGlobals.mjs", "rokuGlobals.json"])
+  for (const file of ["applicationGlobals.mjs", "rokuGlobals.json", "packageInspection.mjs"])
     copyFileSync(new URL(`../build/${file}`, import.meta.url), join(checkout, "build", file));
   mkdirSync(join(root, "node_modules/@typescript"), { recursive: true });
   symlinkSync(
@@ -191,6 +196,27 @@ test("scan consumers never resolve packages from the checkout enclosing the work
   scan(work, "--resume");
   assert.equal(readFileSync(installs, "utf8"), firstInstalls);
   assert.ok(existsSync(join(consumer, "scan-build.json")));
+
+  const candidate = join(root, "candidate.tgz");
+  writeFileSync(
+    join(root, "package/package.json"),
+    JSON.stringify({ name: library, version: "2.0.0" }),
+  );
+  assert.equal(spawnSync("tar", ["-czf", candidate, "-C", root, "package/package.json"]).status, 0);
+  scan(work, `--library-archive=${candidate}`);
+  const local = JSON.parse(readFileSync(join(work, "only/results.json")));
+  assert.equal(local.results[0].version, "2.0.0");
+  assert.deepEqual(local.meta.libraryArchive, {
+    name: library,
+    version: "2.0.0",
+    sha256: createHash("sha256").update(readFileSync(candidate)).digest("hex"),
+  });
+  assert.throws(() => scan(work, `--library-archive=${archive}`), /must match --only/);
+  assert.throws(() => scan(work, `--library-archive=${candidate}`, "--resume"), /fresh scan/);
+  assert.throws(
+    () => scan(work, `--library-archive=${candidate}`, "--library-archive=other"),
+    /fresh scan/,
+  );
 });
 
 test("a top-level getEnforcing or requireNativeComponent call is an import-time call", () => {
@@ -1161,45 +1187,189 @@ test("the render harness reports ok, throws, timeout and degradation warnings", 
   }
 });
 
-test("bounded native implementations keep the historical class and describe supported and missing operations", () => {
-  const registry = JSON.parse(
-    readFileSync(new URL("../compatibility/registry.json", import.meta.url)),
-  );
-  for (const entry of Object.values(registry.nativeLibrarySupport)) {
-    assert.ok(readFileSync(new URL("../" + entry.source, import.meta.url)).length);
-    assert.ok(entry.supported && entry.limitations);
-  }
-  const original = {
-    name: "expo-av",
-    build: { ok: true, nativeLibraries: [{ name: "expo-av" }] },
-    importTime: [{ kind: "requireNativeModule", name: "ExponentAV", strong: true, guarded: false }],
-    fallbacks: { expoNativeModule: true },
-  };
-  const before = classify(original);
-  const after = classify({
-    ...original,
-    nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
+test("registered views and modules use the installed library without hiding unrelated native lookups", () => {
+  const sample = built({
+    build: {
+      registrations: { video: { modules: ["Manager"], views: ["VideoSurface"], overlays: [] } },
+    },
+    rest: {
+      name: "video",
+      importTime: [
+        { kind: "getEnforcing", name: "Manager", strong: true },
+        { kind: "requireNativeComponent", name: "VideoSurface", strong: true },
+      ],
+    },
   });
-  assert.equal(before.class, "builds-degraded");
-  assert.equal(before.class, after.class);
-  assert.equal(before.reasonCode, "native-stubbed-at-import");
-  assert.equal(after.reasonCode, "native-partially-adapted");
-  assert.match(after.reason, /plays Sound and Video/);
-  assert.match(suggestFix(after, { roku: "adapter" }).note, /recording and input selection/);
-  assert.equal(
-    classify({
-      ...original,
-      nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
-      fallbacks: {},
-    }).class,
-    "fails-resolution",
+  assert.equal(classify(sample).reasonCode, "native-registration");
+  assert.equal(classify({ ...sample, bundledPackage: false }).reasonCode, "not-bundled");
+  sample.importTime.push({ kind: "codegenNativeComponent", name: "Manager", strong: true });
+  assert.equal(classify(sample).reasonCode, "native-at-import");
+});
+
+test("operation probes distinguish a visible screen, a failed operation and a leaked root", async (t) => {
+  const root = resolve(import.meta.dirname, "..");
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "rnr-operations-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const harness = join(dir, "harness.mjs");
+  await buildRenderHarness(root, harness, undefined, "zustand");
+  const { renderApplication } = await import("./hostRender.mjs");
+  function exercise(change, cleanup) {
+    const application = join(dir, "app.mjs");
+    writeFileSync(
+      application,
+      `
+    export function mountApplication({scene}) {
+      const n=scene.create("label");
+      scene.set(n,"text","Ready");
+      scene.insert(scene.root,n);
+      let fn, value;
+      globalThis.__rokuLibraryProbe.store={
+        subscribe(cb){fn=cb;return ()=>{fn=null}},
+        setState(next){${change}},
+        getState(){return value}
+      };
+      return {whenCommitted:async()=>{}, dispose:async()=>{${cleanup}}};
+    }`,
+    );
+    return renderApplication(dir, { application, harness }, [dir], 10000);
+  }
+  const update = "value=next; fn?.(next);";
+  const cleanup = "scene.remove(scene.root,n);";
+  const ok = exercise(update, cleanup);
+  assert.equal(ok.status, "ok");
+  assert.equal(ok.operation.status, "passed", JSON.stringify(ok));
+  assert.deepEqual(ok.operation.steps, ["subscribe", "update", "unsubscribe"]);
+  const failed = exercise("throw Error('broken update')", cleanup);
+  assert.equal(failed.status, "ok");
+  assert.equal(failed.operation.stage, "update");
+  assert.equal(failed.operation.status, "failed");
+  assert.equal(failed.operation.cleanup, "passed");
+  const leaked = exercise(update, "");
+  assert.equal(leaked.operation.status, "failed");
+  assert.equal(leaked.operation.stage, "dispose");
+});
+
+test("a companion scan fails closed on unknown control failures and mismatched inputs", async () => {
+  const { issuesFor } = await import("./libraryOperations.mjs");
+  const pair = {
+    receipt: { name: "@react-native-roku/adapters" },
+    pins: { "react-native-video": "6.20.0" },
+  };
+  const control = {
+    operation: {
+      stage: "native view",
+      status: "failed",
+      message: "Missing RCTVideo surface",
+      cleanup: "passed",
+    },
+    version: "6.20.0",
+    provider: null,
+    render: { status: "ok" },
+    bundle: {},
+    name: "react-native-video",
+    audit: { violations: [] },
+    selectedFiles: ["react-native-video/src/Video.tsx"],
+  };
+  const row = {
+    ...control,
+    control,
+    provider: pair.receipt.name,
+    operation: { status: "passed", cleanup: "passed", stage: "end event" },
+  };
+  assert.deepEqual(issuesFor(row, pair), []);
+  assert.ok(issuesFor({ ...row, control: undefined }, pair).length);
+  const wrongControl = { ...control, name: "zustand", operation: row.operation };
+  assert.deepEqual(issuesFor({ ...row, control: wrongControl }, pair), ["unmatched libraries"]);
+  assert.ok(issuesFor({ ...row, audit: { violations: ["unexpected API"] } }, pair).length);
+  assert.ok(issuesFor({ ...row, provider: null }, pair).length);
+  assert.ok(issuesFor({ ...row, version: "6.21.0" }, pair).length);
+  assert.ok(
+    issuesFor(
+      { ...row, control: { ...control, operation: { ...control.operation, message: "broken" } } },
+      pair,
+    ).length,
   );
-  assert.equal(
-    classify({
-      ...original,
-      nativeLibrarySupport: registry.nativeLibrarySupport["expo-av"],
-      install: { ok: false, error: "offline" },
-    }).class,
-    "fails-other",
-  );
+  const results = [row];
+  const meta = { operations: true, complete: true, rnr: { version: "test" }, pair: pair.receipt };
+  const md = renderReport({ meta, results });
+  assert.match(md, /First draw/);
+  assert.match(md, /Control/);
+  assert.match(md, /expected results/);
+  assert.doesNotMatch(md, /TV score/);
+});
+
+test("paired scans reject changed bytes before inspecting or executing an archive", async (t) => {
+  const { readPair } = await import("./libraryOperations.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "scan-pair-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const version = "0.0.0-local.h0123456789abcdef0123";
+  const receipt = { version, rendererIntegrity: "wrong", companionIntegrity: "wrong" };
+  const save = () => writeFileSync(join(dir, "verified.json"), JSON.stringify(receipt));
+  writeFileSync(join(dir, "renderer.tgz"), "renderer");
+  writeFileSync(join(dir, "adapters.tgz"), "adapters");
+  save();
+  assert.throws(() => readPair(dir), /Renderer integrity mismatch/);
+  receipt.rendererIntegrity = "sha512-" + createHash("sha512").update("renderer").digest("base64");
+  save();
+  assert.throws(() => readPair(dir), /Companion integrity mismatch/);
+});
+
+test("paired scans bind host evidence to the clean renderer commit", async (t) => {
+  const { readPair } = await import("./libraryOperations.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "pair-provenance-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "package"));
+  const renderer = { name: "react-native-roku", version: "0.88.4-rc.1" };
+  const receipt = {
+    name: "@react-native-roku/adapters",
+    version: "0.0.0-local.h0123456789abcdef0123",
+    commit: "a".repeat(40),
+    hosts: ["rn", "tv", "video-only rn"],
+  };
+  receipt.trustedLibraries = [receipt.name + "@" + receipt.version];
+  const pack = (file, pkg) => {
+    writeFileSync(join(dir, "package/package.json"), JSON.stringify(pkg));
+    const result = spawnSync("tar", ["-czf", file, "package"], { cwd: dir });
+    assert.equal(result.status, 0);
+    return (
+      "sha512-" +
+      createHash("sha512")
+        .update(readFileSync(join(dir, file)))
+        .digest("base64")
+    );
+  };
+  receipt.companionIntegrity = pack("adapters.tgz", {
+    name: receipt.name,
+    version: receipt.version,
+    private: true,
+    peerDependencies: {
+      "react-native-roku": renderer.version,
+      "react-native-video": "6.20.0",
+      "@react-native-async-storage/async-storage": "2.2.0",
+    },
+  });
+  const write = (clean) => {
+    writeFileSync(
+      join(dir, "package/provenance.json"),
+      JSON.stringify({
+        ...renderer,
+        schema: "react-native-roku-provenance/v1",
+        clean,
+        commit: "a".repeat(40),
+      }),
+    );
+    receipt.rendererIntegrity = pack("renderer.tgz", renderer);
+    writeFileSync(join(dir, "verified.json"), JSON.stringify(receipt));
+  };
+  write(false);
+  assert.throws(() => readPair(dir), /clean renderer/);
+  write(true);
+  assert.equal(readPair(dir).receipt.commit, receipt.commit);
+  receipt.commit = "b".repeat(40);
+  write(true);
+  assert.throws(() => readPair(dir), /Renderer commit mismatch/);
+  receipt.commit = "a".repeat(40);
+  receipt.hosts.pop();
+  write(true);
+  assert.throws(() => readPair(dir), /Missing check for video-only rn/);
 });

@@ -44,32 +44,30 @@ it("draws normal reference cards in six direct nodes with shared rounded effects
         rows[0][index].title,
       );
       expect(card.fields.focusable).toBe(true);
-      if (process.env.RNR_TEST_ENGINE === "direct") {
-        expect(descendants.length).toBeLessThanOrEqual(6);
-        const mask = descendants.find(({ type }) => type === "maskGroup")!;
-        expect(mask.parent).toBe(card);
-        expect(mask.fields.clippingRect).toEqual([0, 0, 260, 238]);
-        const label = descendants.find(({ type }) => type === "label")!;
-        expect(label.parent?.type).toBe("maskGroup");
-        expect(label.fields.translation).toEqual([12, 158]);
-      }
+
+      expect(descendants.length).toBeLessThanOrEqual(6);
+      const mask = descendants.find(({ type }) => type === "maskGroup")!;
+      expect(mask.parent).toBe(card);
+      expect(mask.fields.clippingRect).toEqual([0, 0, 260, 238]);
+      const label = descendants.find(({ type }) => type === "label")!;
+      expect(label.parent?.type).toBe("maskGroup");
+      expect(label.fields.translation).toEqual([12, 158]);
     }
-    if (process.env.RNR_TEST_ENGINE === "direct") {
-      expect(second.parent).toBe(first.parent);
-      const ring = (id: string) => {
-        const node = find(`ring:${id}`);
-        expect(node.type).toBe("rectangle");
-        expect(node.parent?.fields.id).toBe(id);
-        expect(node.fields.translation).toEqual([4, 4]);
-        expect(node.fields.width).toBe(252);
-        expect(node.fields.height).toBe(230);
-        expect(node.children).toHaveLength(0);
-        return node.fields.effect as RecordedSceneNode;
-      };
-      const effect = ring("card:0:0");
-      expect(ring("card:0:1")).toBe(effect);
-      expect(scene.nodes.get(effect.id)).toBe(effect);
-    }
+
+    expect(second.parent).toBe(first.parent);
+    const ring = (id: string) => {
+      const node = find(`ring:${id}`);
+      expect(node.type).toBe("rectangle");
+      expect(node.parent?.fields.id).toBe(id);
+      expect(node.fields.translation).toEqual([4, 4]);
+      expect(node.fields.width).toBe(252);
+      expect(node.fields.height).toBe(230);
+      expect(node.children).toHaveLength(0);
+      return node.fields.effect as RecordedSceneNode;
+    };
+    const effect = ring("card:0:0");
+    expect(ring("card:0:1")).toBe(effect);
+    expect(scene.nodes.get(effect.id)).toBe(effect);
   } finally {
     root.unmount();
     input.dispose();

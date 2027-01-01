@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -74,23 +74,25 @@ const require = createRequire(resolve(consumer, "package.json"));
 const { build } = await import(pathToFileURL(require.resolve("esbuild")));
 const helpers = await import(pathToFileURL(require.resolve("react-native-roku/build")));
 assert.ok(!helpers.packageRoot.startsWith(packageRoot));
-assert.deepEqual(
-  helpers.runtimeInputs().filter((entry) => entry.path !== "package.json"),
-  runtimeInputs().filter((entry) => entry.path !== "package.json"),
-  "Packed installed implementation must exactly match source inputs",
-);
-const { packageManager, ...sourceManifest } = JSON.parse(
-  readFileSync(resolve(packageRoot, "package.json")),
-);
-assert.ok(packageManager);
-// pnpm omits pack and publish hooks from installed archives as well as packageManager.
-for (const hook of ["prepublishOnly", "prepack", "postpack"]) delete sourceManifest.scripts[hook];
-assert.deepEqual(
-  JSON.parse(readFileSync(resolve(helpers.packageRoot, "package.json"))),
-  sourceManifest,
-  "Only pnpm's packageManager and pack/publish hook normalization is allowed",
-);
-
+// The distribution excludes migration-only sources. Compare the complete installed
+// implementation to the archive and each shipped input to its authored source.
+const unpacked = resolve(temporary, "unpacked");
+mkdirSync(unpacked);
+const extraction = spawnSync("tar", ["-xzf", archive, "-C", unpacked], { encoding: "utf8" });
+assert.equal(extraction.status, 0, extraction.stderr);
+assert.ok(!existsSync(resolve(unpacked, "package/build/device-lock-fixture.mjs")));
+const original = await import(pathToFileURL(resolve(unpacked, "package/build/index.mjs")));
+const inputs = helpers.runtimeInputs();
+assert.deepEqual(inputs, original.runtimeInputs());
+const source = new Map(runtimeInputs().map((file) => [file.path, file]));
+for (const file of inputs)
+  if (file.path !== "package.json") assert.deepEqual(file, source.get(file.path), file.path);
+const manifest = (dir) => JSON.parse(readFileSync(resolve(dir, "package.json")));
+const installedManifest = manifest(helpers.packageRoot);
+assert.deepEqual(installedManifest, manifest(resolve(unpacked, "package")));
+const { packageManager, scripts, ...expected } = manifest(packageRoot);
+delete expected.publishConfig.directory;
+assert.deepEqual(installedManifest, expected);
 assert.throws(() => require.resolve("react-native-roku/src/react-native/primitives.ts"), {
   code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
 });
@@ -104,11 +106,14 @@ assert.equal(TestChannelStore, "RNRTestChannelStore");
 const directComponents = { ...productionComponents, BitmapLabel: "RNRBitmapLabel" };
 assert.deepEqual(native.components, directComponents);
 assert.equal(native.files.length, Object.keys(directComponents).length * 2);
-const planned = helpers.prepareNativeComponents(resolve(consumer, "generated-planned"), {
-  bitmapLabels: false,
-});
-assert.deepEqual(planned.components, productionComponents);
-assert.equal(planned.files.length, Object.keys(productionComponents).length * 2);
+const withoutBitmapLabels = helpers.prepareNativeComponents(
+  resolve(consumer, "generated-without-bitmap-labels"),
+  {
+    bitmapLabels: false,
+  },
+);
+assert.deepEqual(withoutBitmapLabels.components, productionComponents);
+assert.equal(withoutBitmapLabels.files.length, Object.keys(productionComponents).length * 2);
 const development = helpers.prepareNativeComponents(resolve(consumer, "generated-development"), {
   bitmapLabels: false,
   testChannelStore: true,

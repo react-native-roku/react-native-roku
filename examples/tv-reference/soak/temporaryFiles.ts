@@ -1,7 +1,6 @@
 type FileInfo = { exists: boolean; isDirectory?: boolean; size?: number };
-export type TemporaryFiles = {
-  readDirectoryAsync(uri: string): Promise<string[]>;
-  getInfoAsync(uri: string): Promise<FileInfo>;
+type TemporaryFiles = {
+  request(options: { op: "list" | "info"; uri: string }): Promise<unknown>;
 };
 
 export async function countTemporaryFiles(files: TemporaryFiles) {
@@ -9,9 +8,11 @@ export async function countTemporaryFiles(files: TemporaryFiles) {
   let count = 0;
   let bytes = 0;
   for (const directory of pending) {
-    for (const name of await files.readDirectoryAsync(directory)) {
+    const names = await files.request({ op: "list", uri: directory });
+    if (!Array.isArray(names)) throw Error("Missing temporary directory listing");
+    for (const name of names) {
       const uri = directory + encodeURIComponent(name);
-      const detail = await files.getInfoAsync(uri);
+      const detail = (await files.request({ op: "info", uri })) as FileInfo;
       if (!detail.exists) continue;
       if (detail.isDirectory) pending.push(uri + "/");
       else {

@@ -203,6 +203,23 @@ async function submitted() {
 const answer = (reply: Record<string, unknown>) =>
   (boundary.fields.get("onReply") as (value: string) => void)(JSON.stringify(reply));
 
+it("submits an idle request inline and serializes reentrant work behind its reply", async () => {
+  const port = fixture();
+  let second: Promise<void> | undefined;
+  boundary.onSet = () => {
+    second = port.delete("tmp:/second.png");
+  };
+  const first = port.delete("tmp:/first.png");
+  expect(second).toBeDefined();
+  expect(boundary.calls.filter((call) => call.field === "request")).toHaveLength(1);
+  answer({ id: 1, version: 3 });
+  await first;
+  expect((await submitted()).id).toBe(2);
+  answer({ id: 2, version: 3 });
+  await second;
+  port.dispose();
+});
+
 it("accepts a distinct packaged icon filename on the native bitmap transport", async () => {
   const port = fixture();
   try {

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { installNativeAnimationFrames } from "./nativeTimers";
+import { commitTimers, installNativeAnimationFrames } from "./nativeTimers";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -179,4 +179,77 @@ it("retires a fallback interval when the timer rejects rearming and keeps future
   pending.shift()!();
   expect(tick).toHaveBeenCalledTimes(2);
   expect(pending).toEqual([]);
+});
+
+it("passes a numeric zero for omitted timeout delays on strict native hosts", () => {
+  const schedule = vi.fn(
+    (callback: (...args: unknown[]) => void, delay: number, ...args: unknown[]) => {
+      if (typeof delay !== "number") throw new TypeError("Numeric delay expected");
+      return pending.push(() => callback(...args));
+    },
+  );
+  const pending: (() => void)[] = [];
+  const cancel = vi.fn();
+  vi.stubGlobal("setTimeout", schedule);
+  vi.stubGlobal("clearTimeout", cancel);
+  installNativeAnimationFrames();
+  const installed = globalThis.setTimeout;
+  installNativeAnimationFrames();
+  expect(globalThis.setTimeout).toBe(installed);
+  const callback = vi.fn();
+  const payload = { value: 3 };
+  const handle = setTimeout(callback);
+  expect(handle).toBe(1);
+  clearTimeout(handle);
+  expect(cancel).toHaveBeenCalledWith(1);
+  setTimeout(callback, undefined, payload, undefined, "last");
+  setTimeout(callback, 25, 42);
+  expect(schedule.mock.calls).toEqual([
+    [callback, 0],
+    [callback, 0, payload, undefined, "last"],
+    [callback, 25, 42],
+  ]);
+  expect(callback).not.toHaveBeenCalled();
+  pending[1]!();
+  expect(callback).toHaveBeenCalledWith(payload, undefined, "last");
+});
+
+it("gives the first foreground response a checkpoint when the SDK delivers timers together", async () => {
+  const pending: (() => void)[] = [];
+  const cancel = vi.fn();
+  vi.stubGlobal(
+    "setTimeout",
+    (callback: (...args: unknown[]) => void, _delay: number, ...args: unknown[]) =>
+      pending.push(() => callback(...args)),
+  );
+  vi.stubGlobal("clearTimeout", cancel);
+  vi.stubGlobal("clearInterval", cancel);
+  installNativeAnimationFrames();
+  const log: string[] = [];
+  const old = commitTimers.current;
+  const group = { active: false };
+  try {
+    commitTimers.current = group;
+    setTimeout(() => {
+      log.push("first");
+      void Promise.resolve().then(() => {
+        log.push("response");
+        clearTimeout(canceled);
+      });
+    }, 10);
+    setTimeout(() => log.push("same"), 10);
+    const canceled = setTimeout(() => log.push("canceled"), 20);
+    setTimeout((name: string) => log.push(name), 30, "later");
+    setTimeout(() => log.push("next turn"), 40);
+    group.active = true;
+  } finally {
+    commitTimers.current = old;
+  }
+  for (const task of pending.slice(0, 4)) task();
+  expect(log).toEqual(["first", "same"]);
+  await Promise.resolve();
+  expect(log).toEqual(["first", "same", "response", "later"]);
+  pending[4]!();
+  expect(log.at(-1)).toBe("next turn");
+  expect(cancel).not.toHaveBeenCalled();
 });

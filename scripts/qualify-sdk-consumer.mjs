@@ -156,7 +156,7 @@ assert.deepEqual(
   "Packed SDK consumer must ship all four default rounded clipping masks",
 );
 assert.match(
-  readFileSync(resolve(consumer, ".roku/src/generated/RokuAnchor.ts"), "utf8"),
+  readFileSync(resolve(consumer, ".roku/src/generated/RokuHost.ts"), "utf8"),
   /cornerMasks,/,
 );
 assert.ok(files.some((path) => path.startsWith("fonts/") && path.endsWith(".ttf")));
@@ -169,7 +169,7 @@ assert.match(
   /InterRegular::tabular-nums/,
 );
 assert.match(
-  readFileSync(resolve(consumer, ".roku/src/generated/RokuAnchor.ts"), "utf8"),
+  readFileSync(resolve(consumer, ".roku/src/generated/RokuHost.ts"), "utf8"),
   /families:\{"Inter":\{"normal":\{"400":"InterRegular","700":"InterBold"\},"italic":\{"400":"InterItalic","700":"InterBoldItalic"\}\}\}/,
 );
 const program = readFileSync(resolve(bundle, "source/compiled/index.js"), "utf8");
@@ -571,7 +571,13 @@ async function qualifySdkObserverLifetimes() {
       setter +
       "};\n",
     entry = sdkObserverProgram(),
-    transaction = "export const transactionManager={startTransaction(){}};";
+    // This probe exercises observer lifetimes without an active scene transaction.
+    transaction = `
+      export const transactionManager = { startTransaction() {}, inTransaction() { return false; } };
+      export function registerPreCommitHook() {
+        throw new Error("Unexpected scene transaction hook in observer fixture");
+      }
+    `;
   const fixtureFiles = { "bridge.ts": bridge, "entry.ts": entry, "transaction.ts": transaction };
   for (const [name, contents] of Object.entries(fixtureFiles))
     writeFileSync(resolve(directory, name), contents);

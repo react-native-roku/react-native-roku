@@ -21,7 +21,7 @@ const d3 = {
   home: { total: 1178, masks: 84, labels: 40, posters: 85 },
   title: { total: 2005, masks: 112, labels: 89, posters: 118 },
 };
-const direct = process.env.RNR_TEST_ENGINE === "direct";
+
 const require = createRequire(import.meta.url);
 const { packagedFontMetrics } = require("../../build/packagedFontMetrics.mjs") as {
   packagedFontMetrics(paths: Record<string, string>): Record<string, PackagedFontFace>;
@@ -114,17 +114,16 @@ it("mounts the D3-sized catalog and detail in six waves each and returns to the 
         values.length -
         effects.size +
         effectUses.length +
-        (direct ? masks + singleNodeRings + paddedLabels + clippedMasks : 0),
+        (masks + singleNodeRings + paddedLabels + clippedMasks),
       masks,
       labels: values.filter(({ type }) => ["label", "multiStyleLabel"].includes(type)).length,
       posters: values.filter(({ type }) => type === "poster").length,
     };
-    if (direct) {
-      expect(effects.size).toBeGreaterThan(0);
-      expect(effects.size).toBeLessThan(effectUses.length);
-      for (const key of ["total", "masks", "labels", "posters"] as const)
-        range(counts[key], d3[page][key], `${page} ${key} (${JSON.stringify(counts)})`);
-    }
+
+    expect(effects.size).toBeGreaterThan(0);
+    expect(effects.size).toBeLessThan(effectUses.length);
+    for (const key of ["total", "masks", "labels", "posters"] as const)
+      range(counts[key], d3[page][key], `${page} ${key} (${JSON.stringify(counts)})`);
   };
   try {
     expect(homeWaves).toHaveLength(6);

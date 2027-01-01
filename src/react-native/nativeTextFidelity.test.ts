@@ -226,6 +226,31 @@ it.each([false, true])(
   },
 );
 
+it.each([true, false])("preserves the valid shadow axis (native %s)", async (native) => {
+  vi.stubGlobal("__DEV__", true);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const f = fixture(native);
+  try {
+    const textShadowOffset = Object.freeze({ width: Infinity, height: -3 });
+    for (const textShadowRadius of [-2, Number.NaN]) {
+      const paint = { ...style, letterSpacing: 0, textShadowRadius, textShadowOffset };
+      await f.render(h(Text, { style: paint }, "Title"));
+      if (native) {
+        const labels = f.scene.root.children.filter((node) => node.type === "label");
+        expect(labels).toHaveLength(2);
+        expect(labels[0].fields.translation).toEqual([0, -3]);
+      } else {
+        expect(f.acquire.mock.calls[0][0]).toMatchObject({
+          style: { textShadowRadius: 0, textShadowOffset: { width: 0, height: -3 } },
+        });
+      }
+    }
+    expect(warn.mock.calls.filter(([code]) => code === "C04_TEXT_SHADOW")).toHaveLength(1);
+  } finally {
+    f.dispose();
+  }
+});
+
 it("keeps shadow order and updates both copies without duplicating focus or retaining removed labels", async () => {
   const f = fixture(true);
   const line = (id: string, value: string, offset: number) =>

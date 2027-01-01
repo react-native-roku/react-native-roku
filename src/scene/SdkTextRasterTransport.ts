@@ -1,7 +1,9 @@
 import { warnOnce } from "../host/degrade";
 import { nativeJsonRecord } from "./nativeJsonRecord";
 import type { DomNode, TmValue } from "@roku-sdk/interfaces";
+import { registerPreCommitHook, transactionManager } from "@roku-sdk/common/transaction";
 import { tmTransaction } from "@roku-sdk/solid";
+import { joinRasterBatch } from "../graphics/acquireRaster";
 import type { TextRasterTransport } from "../graphics/TextRasterCache";
 import type { TextRasterSpec } from "../graphics/textRaster.types";
 import { decodeBase64, encodeBase64 } from "../services/base64";
@@ -25,6 +27,27 @@ interface Reply {
   readonly pixels?: string;
   readonly uri?: string;
 }
+// Register once, after the SDK tree hook. A restored title can then follow
+// removals and focus in the same transaction. Never start one just to draw.
+// The queue still has its normal microtask if this opportunity is missed.
+let restoredTitles: WeakMap<object, () => void> | undefined;
+function joinRestoredTitle(submit: () => void) {
+  if (!transactionManager.inTransaction()) return;
+  if (!restoredTitles) {
+    const pending = (restoredTitles = new WeakMap<object, () => void>());
+    registerPreCommitHook(() => {
+      const transaction = transactionManager.startTransaction();
+      if (!transaction) return;
+      const draw = pending.get(transaction);
+      if (!draw) return;
+      pending.delete(transaction);
+      draw();
+    });
+  }
+  const transaction = transactionManager.startTransaction();
+  if (transaction && !restoredTitles.has(transaction)) restoredTitles.set(transaction, submit);
+}
+
 /** Two-phase native font mask / portable JS paint pipeline. All payloads are mechanical graphics. */
 export class SdkTextRasterTransport implements TextRasterTransport {
   private sequence = 0;
@@ -32,7 +55,8 @@ export class SdkTextRasterTransport implements TextRasterTransport {
   private disposing = false;
   private disposalSubmitted = false;
   private listenerDetached = false;
-  private tail = Promise.resolve();
+  readonly [joinRasterBatch] = joinRestoredTitle;
+  private tail?: Promise<void>;
   private current?: {
     id: number;
     resolve(reply: Reply): void;
@@ -84,43 +108,46 @@ export class SdkTextRasterTransport implements TextRasterTransport {
       return Promise.reject(
         new RokuHostError("C04_RASTER_DISPOSED", "Native text raster transport retired"),
       );
-    const result = this.tail.then(
-      () =>
-        new Promise<Reply>((resolve, reject) => {
-          if (this.disposed) {
-            reject(
-              new RokuHostError("C04_RASTER_DISPOSED", "Native text raster transport retired"),
-            );
-            return;
-          }
-          const id = ++this.sequence;
-          const timer = setTimeout(() => {
-            if (this.current?.id !== id) return;
-            this.current = undefined;
-            reject(
-              new RokuHostError("C04_RASTER_TIMEOUT", "Native text raster operation timed out"),
-            );
-          }, 20_000);
-          this.current = { id, resolve, reject, timer };
-          try {
-            this.batch(() =>
-              tmTransaction.setProperty(
-                this.node,
-                "request",
-                JSON.stringify({ ...payload, version: textRasterProtocol, id }),
-              ),
-            );
-          } catch (error) {
-            if (this.current?.id === id) this.current = undefined;
-            clearRequestDeadline(timer);
-            reject(error);
-          }
-        }),
-    );
-    this.tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
+    // Install the barrier before touching the SDK. An idle transport can
+    // join this transaction, but even a reentrant request must wait its turn.
+    const previous = this.tail;
+    let release!: () => void;
+    const barrier = (this.tail = new Promise<void>((resolve) => {
+      release = resolve;
+    }));
+    const done = () => {
+      if (this.tail === barrier) this.tail = undefined;
+      release();
+    };
+    const send = () =>
+      new Promise<Reply>((resolve, reject) => {
+        if (this.disposed) {
+          reject(new RokuHostError("C04_RASTER_DISPOSED", "Native text raster transport retired"));
+          return;
+        }
+        const id = ++this.sequence;
+        const timer = setTimeout(() => {
+          if (this.current?.id !== id) return;
+          this.current = undefined;
+          reject(new RokuHostError("C04_RASTER_TIMEOUT", "Native text raster operation timed out"));
+        }, 20_000);
+        this.current = { id, resolve, reject, timer };
+        try {
+          this.batch(() =>
+            tmTransaction.setProperty(
+              this.node,
+              "request",
+              JSON.stringify({ ...payload, version: textRasterProtocol, id }),
+            ),
+          );
+        } catch (error) {
+          if (this.current?.id === id) this.current = undefined;
+          clearRequestDeadline(timer);
+          reject(error);
+        }
+      });
+    const result = previous ? previous.then(send) : send();
+    void result.then(done, done);
     return result;
   }
   async mask(spec: TextRasterSpec): Promise<Uint8Array> {

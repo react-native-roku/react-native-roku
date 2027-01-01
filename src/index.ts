@@ -1,4 +1,4 @@
-export { createNativeRoot, createSceneRoot } from "./react-native/nativeRootEngine";
+export { createNativeRoot, createSceneRoot } from "./direct/index";
 export { NativeInput } from "./react-native/NativeInput";
 export { NativeSystemState } from "./react-native/NativeSystemState";
 export type { NativeRemoteEvent, NativeRemoteKey, TVEvent } from "./react-native/NativeInput";
@@ -8,10 +8,10 @@ export type { TextMetricProvider, TextMetrics } from "./layout/textLayout";
 export type {
   SceneElementProps,
   SceneHandle,
-  SceneRoot,
+  NativeCommitRoot as SceneRoot,
   SceneRootOptions,
   SceneTreeElement,
-} from "./renderer/SceneRoot";
+} from "./direct/engine.types";
 export { RokuHostError } from "./scene/sceneGraph.types";
 export type {
   SceneFields,

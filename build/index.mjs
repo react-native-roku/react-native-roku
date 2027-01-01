@@ -1,45 +1,26 @@
+export { supportedBindingLevels } from "./dependencyGraph.mjs";
+import { registry } from "./registry.mjs";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
-import { environmentPerformanceOptions } from "./performanceOptions.mjs";
 import { fileURLToPath } from "node:url";
 
 export const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(new URL("../package.json", import.meta.url));
 /** Public import aliases implemented by this version of the platform. */
+const modules = registry.modules;
 export const adapterModules = Object.freeze(
   Object.fromEntries(
-    Object.entries(
-      JSON.parse(readFileSync(new URL("../compatibility/registry.json", import.meta.url))).modules,
-    ).map(([name, module]) => [name, module.adapter]),
+    Object.entries(modules)
+      .filter(([, m]) => m.adapter)
+      .map(([name, module]) => [name, module.adapter]),
   ),
 );
-/**
- * Subpaths of an adapted package that hold data and no code. Libraries read the
- * version in `react-native-reanimated/package.json` to detect Reanimated.
- */
-export const adapterSubpaths = Object.freeze({
-  "react-native-reanimated/package.json": "react-native-roku/reanimated/package.json",
-  "react-native-worklets/package.json": "react-native-roku/worklets/package.json",
-});
+export const adapterSubpaths = Object.freeze({});
 export function resolveAdapter(specifier) {
-  const adapter = adapterModules[specifier] ?? adapterSubpaths[specifier];
-  return adapter ? require.resolve(adapter) : null;
-}
-/**
- * The adapted package a subpath import belongs to (`react-native-screens` for
- * `react-native-screens/native-stack`), or null. The Roku build replaces only
- * the package's main entry, so its subpaths would load the native library.
- * `react-native` subpaths have their own error.
- */
-export function adaptedPackageOf(specifier) {
-  for (const name of Object.keys(adapterModules))
-    if (name !== "react-native" && specifier.startsWith(name + "/")) return name;
-  return null;
-}
-export function adaptedSubpathMessage(specifier, name, importer) {
-  return `${specifier}${importer ? ` (from ${importer})` : ""} is part of ${name}, which the Roku build replaces with its adapter, and the adapter covers only "${name}" itself. Import from "${name}", or give Roku its own version in a .roku.tsx file.`;
+  const adapter = adapterModules[specifier];
+  return adapter ? resolveRuntime(adapter.slice("react-native-roku/".length)) : null;
 }
 export function resolveRuntime(subpath = "") {
   return require.resolve(`react-native-roku${subpath ? "/" + subpath : ""}`);
@@ -54,10 +35,7 @@ export const nativeComponents = Object.freeze(
 /** Copy package-owned native mechanics into the consumer's generated tree. */
 export function prepareNativeComponents(
   generatedDirectory,
-  {
-    bitmapLabels = environmentPerformanceOptions().engine === "direct",
-    testChannelStore = false,
-  } = {},
+  { bitmapLabels = true, testChannelStore = false } = {},
 ) {
   const { TestChannelStore, ...production } = nativeComponents;
   const selected = testChannelStore ? nativeComponents : production;

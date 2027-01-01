@@ -1,14 +1,14 @@
-import { createElement } from "react";
+import { createElement, useLayoutEffect, useRef } from "react";
 import { createNativeRoot } from "react-native-roku";
 import { View } from "react-native";
 import { RecordingSceneGraph } from "react-native-roku/testing";
 import {
   Easing,
   makeMutable,
-  useAnimatedStyle,
-  useDerivedValue,
+  useReactive,
+  useSharedValue,
   withTiming,
-} from "react-native-reanimated";
+} from "react-native-roku/motion";
 
 /** Exercise the installed public animation adapter with an explicit host clock. */
 export async function qualifyAnimations() {
@@ -74,8 +74,11 @@ export async function qualifyAnimations() {
     clockSource = makeMutable(0);
   const timingCalls: Array<[string, boolean, number]> = [];
   function Consumer({ multiplier, alternate }: { multiplier: number; alternate: boolean }) {
-    const derived = useDerivedValue(() => (alternate ? second.value : first.value) * multiplier);
-    const style = useAnimatedStyle(() => ({ width: 100, height: 50, opacity: derived.value }));
+    const style = useReactive(() => ({
+      width: 100,
+      height: 50,
+      opacity: (alternate ? second.value : first.value) * multiplier,
+    }));
     return createElement(View, { style });
   }
   const render = async (multiplier: number, alternate = false) => {
@@ -83,17 +86,22 @@ export async function qualifyAnimations() {
     await root.whenCommitted();
   };
   function TimingConsumer({ label }: { label: string }) {
-    const derived = useDerivedValue(() =>
-      withTiming(
-        clockSource.value,
-        {
-          duration: 80,
-          easing: (progress) => progress,
-        },
-        (finished, current) => timingCalls.push([label, finished, Number(current)]),
-      ),
-    );
-    const style = useAnimatedStyle(() => ({ width: 100, height: 50, opacity: derived.value }));
+    const target = useReactive(() => clockSource.value);
+    const opacity = useSharedValue(0);
+    const currentLabel = useRef(label);
+    useLayoutEffect(() => {
+      currentLabel.current = label;
+    }, [label]);
+    useLayoutEffect(() => {
+      if (target !== opacity.value)
+        opacity.value = withTiming(
+          target,
+          { duration: 80, easing: Easing.linear },
+          (finished, current) =>
+            timingCalls.push([currentLabel.current, finished, Number(current)]),
+        );
+    }, [target, opacity]);
+    const style = useReactive(() => ({ width: 100, height: 50, opacity: opacity.value }));
     return createElement(View, { style });
   }
   try {

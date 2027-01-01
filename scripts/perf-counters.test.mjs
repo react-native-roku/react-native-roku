@@ -150,13 +150,15 @@ test("reports UTF-8 payloads by step and counts a prepared focus write once", as
 
 test("instrumentation fails closed if probe sites move or duplicate", () => {
   const installed = new Set();
-  assert.match(
-    instrumentRenderer("var solved = layout.solve();", ["layoutEntries"], installed),
-    /solved\.entries\.length/,
-  );
+  const source = "function focusTableAround(root) { return root; }";
   assert.throws(() => assertRendererProbes(installed), /Missing host counter probe/);
+  assert.match(
+    instrumentRenderer(source, ["focusTableRebuilds"], installed),
+    /add\("focusTableRebuilds"\)/,
+  );
+  assertRendererProbes(installed);
   assert.throws(
-    () => instrumentRenderer("const solved = layout.solve();", ["layoutEntries"], installed),
+    () => instrumentRenderer(source, ["focusTableRebuilds"], installed),
     /Duplicate host counter probe/,
   );
 });

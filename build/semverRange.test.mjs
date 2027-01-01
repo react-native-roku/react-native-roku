@@ -43,3 +43,13 @@ test("a version or range that cannot be read gives no answer", () => {
     assert.equal(satisfiesRange(version, "^1.0.0"), undefined, String(version));
   assert.equal(satisfiesRange("1.2.3", undefined), undefined);
 });
+
+test("an earlier admissible version in any nonempty alternative lowers the floor", async () => {
+  const { rangeAllowsEarlier } = await import("./semverRange.mjs");
+  const check = (range) => rangeAllowsEarlier(range, "0.88.4-rc.1");
+  for (const range of ["*", "^0.88.0", ">0.88.4-rc.0", "<0.88.3 || 0.88.4"])
+    assert.equal(check(range), true, range);
+  for (const range of ["~0.88.4", ">=0.88.4-rc.1 <0.89.0-0", ">0.88.4", ">1.0.0 <0.88.0 || 0.88.4"])
+    assert.equal(check(range), false, range);
+  assert.equal(check("unknown"), undefined);
+});

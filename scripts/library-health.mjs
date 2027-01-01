@@ -1,150 +1,154 @@
 #!/usr/bin/env node
-// How much of each supported library's native side works on Roku, read from the companion
-// packages in packages/ (docs/library-support.md, "Library health").
-//
-//   node scripts/library-health.mjs            a table
-//   node scripts/library-health.mjs --json     the same facts as JSON
-//
-// For each library a companion serves, the numbers come from the companion's coverage file:
-// every native name the library asks for (methods, props, events, globals) is listed there as
-// works, partial or not-on-roku, and a test in the companion fails when the installed library
-// asks for a name the file does not list. The count of replaced files is library code that
-// does not run on Roku because the companion supplies its own file instead.
+// Report observed operations. A native declaration alone says nothing about behavior.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
-const statuses = ["works", "partial", "not-on-roku"];
-const isEntry = (value) =>
-  value !== null && typeof value === "object" && statuses.includes(value.status);
-const isTable = (value) =>
-  value !== null &&
-  typeof value === "object" &&
-  !Array.isArray(value) &&
-  Object.keys(value).length > 0 &&
-  Object.values(value).every(isEntry);
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const text = (value) => typeof value === "string" && value.trim() !== "";
 
-/** The sections of a companion's "react-native-roku" field, as `[library, section]`. */
-function sectionsOf(field) {
-  if (!field || typeof field !== "object") return [];
-  if (field.libraries && typeof field.libraries === "object")
-    return Object.entries(field.libraries);
-  if (typeof field.for === "string") {
-    const { for: library, ...section } = field;
-    return [[library, section]];
+function observation(result, path) {
+  if (!record(result) || !["tv", "host", "unsupported"].includes(result.status))
+    throw Error(path + ": expected tv, host or unsupported");
+  const { status, devices, reason } = result;
+  if (result.cost !== undefined && !text(result.cost))
+    throw Error(path + ": expected measured cost");
+  if (status === "tv") {
+    if (
+      !Array.isArray(devices) ||
+      !devices.length ||
+      !devices.every((device) => text(device?.model) && text(device.os))
+    )
+      throw Error(path + ": tv requires a Roku model and OS for every device");
+    return { status, devices };
   }
-  return [];
-}
-
-/**
- * The coverage file of `library` in the companion at `directory`: `roku/<library>/coverage.ts`
- * in a companion for several libraries, `roku/coverage.ts` in a companion for one.
- */
-function coverageFile(directory, library, alone) {
-  const candidates = [
-    resolve(directory, "roku", library.replace(/^@[^/]+\//, ""), "coverage.ts"),
-    ...(alone ? [resolve(directory, "roku", "coverage.ts")] : []),
-  ];
-  return candidates.find((file) => existsSync(file));
-}
-
-/** Sums the entries of every exported table of a coverage file. */
-async function countCoverage(file) {
-  const exported = await import(pathToFileURL(file).href);
-  const counts = { works: 0, partial: 0, "not-on-roku": 0, total: 0 };
-  for (const table of Object.values(exported)) {
-    if (!isTable(table)) continue;
-    for (const { status } of Object.values(table)) {
-      counts[status] += 1;
-      counts.total += 1;
-    }
+  if (status === "unsupported") {
+    if (!text(reason)) throw Error(path + ": unsupported requires the documented error");
+    return { status, reason };
   }
-  return counts;
+  return { status };
 }
 
-/**
- * The health facts of every library that a companion under `packagesRoot` serves, sorted by
- * library name: `{ library, companion, version, range, coverage, modules, absent, views,
- * setup, replacedFiles }`. `coverage` is undefined when the companion has no coverage file
- * for the library.
- */
+/** Read one package or a folder containing unpacked packages. Never execute their code. */
 export async function libraryHealth(packagesRoot) {
+  if (!existsSync(packagesRoot)) return [];
+  const directories = existsSync(resolve(packagesRoot, "roku-support.json"))
+    ? [packagesRoot]
+    : readdirSync(packagesRoot)
+        .sort()
+        .map((name) => resolve(packagesRoot, name));
   const rows = [];
-  const names = existsSync(packagesRoot) ? readdirSync(packagesRoot).sort() : [];
-  for (const name of names) {
-    const directory = resolve(packagesRoot, name);
-    const manifestPath = resolve(directory, "package.json");
-    if (!existsSync(manifestPath)) continue;
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const sections = sectionsOf(manifest["react-native-roku"]);
-    const served = new Set(sections.map(([library]) => library));
-    // A library that needs nothing from native code has a coverage file and no section.
-    const rokuDirectory = resolve(directory, "roku");
-    if (sections.length > 1 && existsSync(rokuDirectory))
-      for (const entry of readdirSync(rokuDirectory, { withFileTypes: true }))
-        if (
-          entry.isDirectory() &&
-          !served.has(entry.name) &&
-          Object.hasOwn(manifest.peerDependencies ?? {}, entry.name) &&
-          existsSync(resolve(rokuDirectory, entry.name, "coverage.ts"))
+  for (const directory of directories) {
+    const file = resolve(directory, "roku-support.json");
+    if (!existsSync(file)) continue;
+    const manifest = read(resolve(directory, "package.json"));
+    const field = manifest["react-native-roku"];
+    const libraries = field?.libraries
+      ? Object.keys(field.libraries)
+      : field
+        ? [field.for ?? manifest.name]
+        : [];
+    const inventoryFile = resolve(directory, "roku-inventory.json");
+    const inventory = existsSync(inventoryFile) ? read(inventoryFile) : undefined;
+    const support = read(file);
+    if (!record(support)) throw Error(file + ": expected a map of libraries");
+    for (const library of Object.keys(support).sort()) {
+      if (!libraries.includes(library)) throw Error(file + ": undeclared library " + library);
+      const spec = field.libraries?.[library] ?? field;
+      const details = inventory?.[library];
+      const files = Object.keys(spec.files ?? {});
+      const platform = details?.platformFiles ?? {};
+      if (
+        !record(platform) ||
+        Object.entries(platform).some(
+          ([key, path]) =>
+            !files.includes(key) || !text(path) || !/\.roku\.[cm]?[jt]sx?$/.test(path),
         )
-          sections.push([entry.name, undefined]);
-    for (const [library, section] of sections) {
-      const file = coverageFile(directory, library, sections.length === 1);
-      const modules = Object.entries(section?.nativeModules ?? {});
-      rows.push({
-        library,
-        companion: manifest.name,
-        version: manifest.version,
-        range: manifest.peerDependencies?.[library],
-        coverage: file ? await countCoverage(file) : undefined,
-        modules: modules.filter(([, target]) => target !== null).map(([module]) => module),
-        absent: modules.filter(([, target]) => target === null).map(([module]) => module),
-        views: Object.keys(section?.nativeComponents ?? {}),
-        setup: section?.setup !== undefined,
-        replacedFiles: Object.keys(section?.files ?? {}).length,
-        supplied: section !== undefined,
-      });
+      )
+        throw Error(inventoryFile + ": invalid platform file for " + library);
+      const kind =
+        spec.entry || spec.subpaths || files.some((key) => !Object.hasOwn(platform, key))
+          ? "replacement"
+          : files.length
+            ? "platform file"
+            : "binding";
+      if (
+        inventory !== undefined &&
+        (!record(details) ||
+          details.class !== kind ||
+          !Number.isInteger(details.lines) ||
+          details.lines < 1 ||
+          !text(details.tested) ||
+          !Array.isArray(details.privateImports) ||
+          !details.privateImports.every(text))
+      )
+        throw Error(inventoryFile + ": invalid " + kind + " inventory for " + library);
+      const operations = support[library];
+      if (!record(operations) || !Object.keys(operations).length)
+        throw Error(file + ": expected operations for " + library);
+      for (const operation of Object.keys(operations).sort()) {
+        if (!text(operation)) throw Error(file + ": missing operation name");
+        rows.push({
+          library,
+          operation,
+          class: kind,
+          lines: details?.lines,
+          tested: details?.tested ?? (library === manifest.name ? manifest.version : undefined),
+          privateImports: details?.privateImports,
+          ...observation(operations[operation], file + ": " + library + " " + operation),
+          cost: operations[operation].cost,
+          range:
+            library === manifest.name ? manifest.version : manifest.peerDependencies?.[library],
+          provider: manifest.name,
+          version: manifest.version,
+        });
+      }
     }
   }
-  return rows.sort((a, b) => (a.library < b.library ? -1 : a.library > b.library ? 1 : 0));
+  return rows;
 }
 
-/** The table, one line for each library. */
 export function formatHealth(rows) {
-  const header = [
-    "Library",
-    "Written for",
-    "Works",
-    "Partial",
-    "Not on Roku",
-    "Replaced files",
-    "Companion",
+  const cell = (s) => s.replaceAll("|", "&#124;").replace(/[\r\n]+/g, " ");
+  const lines = [
+    "| Library | Class | Lines | Tested | Version range | Operation | Support | Device or error | Measured cost | Private imports |",
+    "| --- | --- | ---: | --- | --- | --- | --- | --- | --- | --- |",
   ];
-  const lines = rows.map((row) => [
-    row.library + (row.supplied ? "" : " (uses the built-in rewrite)"),
-    row.range ?? "any",
-    row.coverage ? String(row.coverage.works) : "no record",
-    row.coverage ? String(row.coverage.partial) : "",
-    row.coverage ? String(row.coverage["not-on-roku"]) : "",
-    String(row.replacedFiles),
-    `${row.companion}@${row.version}`,
-  ]);
-  const widths = header.map((title, column) =>
-    Math.max(title.length, ...lines.map((line) => line[column].length)),
-  );
-  const format = (line) =>
-    line
-      .map((cell, column) => cell.padEnd(widths[column]))
-      .join("  ")
-      .trimEnd();
-  return [format(header), format(widths.map((width) => "-".repeat(width))), ...lines.map(format)]
-    .join("\n")
-    .concat("\n");
+  for (const row of rows) {
+    const detail =
+      row.devices?.map(({ model, os }) => model + " (Roku OS " + os + ")").join(", ") ??
+      row.reason ??
+      "";
+    lines.push(
+      "| " +
+        [
+          row.library,
+          row.class,
+          String(row.lines ?? "—"),
+          row.tested ?? "—",
+          row.range ?? "",
+          row.operation,
+          row.status,
+          detail,
+          row.cost ?? "—",
+          row.privateImports?.join(", ") || "—",
+        ]
+          .map(cell)
+          .join(" | ") +
+        " |",
+    );
+  }
+  return lines.join("\n") + "\n";
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "packages");
+if (import.meta.main) {
+  const directory = process.argv
+    .find((arg) => arg.startsWith("--packages="))
+    ?.slice("--packages=".length);
+  const root = directory
+    ? resolve(directory)
+    : resolve(dirname(fileURLToPath(import.meta.url)), "..", "packages");
   const rows = await libraryHealth(root);
   process.stdout.write(
     process.argv.includes("--json") ? JSON.stringify(rows, null, 2) + "\n" : formatHealth(rows),

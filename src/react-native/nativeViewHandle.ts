@@ -1,4 +1,4 @@
-import { warnOnce } from "../host/degrade";
+import { degraded, warnOnce } from "../host/degrade";
 import type { NativeHostContextValue, NativePlacement } from "./nativeHostContext";
 import { RokuHostError } from "../scene/sceneGraph.types";
 import { affineBounds, inverseAffine, multiplyAffine } from "../layout/affine";
@@ -144,6 +144,13 @@ export function bindNativeViewHandle(handle: NativeViewHandle): () => void {
   };
 }
 
+// The reconciler resolves class components that wrap a native child without forwarding its ref.
+type HostViewLookup = (component: object) => NativeViewHandle | undefined;
+let hostViewForComponent: HostViewLookup | undefined;
+export function registerHostViews(lookup: HostViewLookup): void {
+  hostViewForComponent = lookup;
+}
+
 /** Stable shadow-node identity, available before asynchronous native placement. */
 export function findNodeHandle(instance: unknown): number | null {
   if (typeof instance === "number")
@@ -156,6 +163,15 @@ export function findNodeHandle(instance: unknown): number | null {
     instance = aliases.get(instance)!();
   }
   if (!instance || typeof instance !== "object") return null;
+  if ("render" in instance && typeof instance.render === "function") {
+    try {
+      const view = hostViewForComponent?.(instance);
+      return view ? findNodeHandle(view) : null;
+    } catch {
+      // React throws for a detached or unmounted component.
+      return null;
+    }
+  }
   const entry = tags.get(instance);
   return entry?.active && entry.host.active ? entry.tag : null;
 }
@@ -262,8 +278,10 @@ export function createNativeViewHandle(id: string, host: NativeHostContextValue)
       if (active(generation)) host.requestFocus(handle.nativeID, handle, () => active(generation));
     },
     setNativeProps(props) {
-      if (!active())
-        throw new RokuHostError("RETIRED_VIEW", "A retired view cannot receive native props");
+      if (!active()) {
+        degraded("RETIRED_VIEW", "Ignoring setNativeProps after the view unmounted.");
+        return;
+      }
       host.setNativeProps(handle.nativeID, props, handle);
     },
   };

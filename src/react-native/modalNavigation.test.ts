@@ -5,8 +5,8 @@ import { Modal } from "./modal";
 import { View, Text, Pressable } from "./primitives";
 import { NativeInput } from "./NativeInput";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-import { RouterStore } from "../navigation/RouterStore";
-import { RokuRouterProvider, useRouter } from "../navigation/expoRouter";
+import { ScreenFixture } from "./screen.fixture";
+
 import { TextInput, type NativeTextInputHandle } from "./textInput";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { Keyboard } from "./nativeModules";
@@ -217,7 +217,7 @@ it.each(["fade", "slide"] as const)(
     vi.useFakeTimers();
     const scene = new RecordingSceneGraph(),
       input = new NativeInput(),
-      store = new RouterStore("/a");
+      store = new ScreenFixture("/a");
     const calls: string[] = [];
     let reopen: () => void = () => {
       throw Error("No mounted modal");
@@ -229,7 +229,6 @@ it.each(["fade", "slide"] as const)(
       viewport: { width: 800, height: 600 },
     });
     function Route({ path }: { path: string }) {
-      const router = useRouter();
       const [visible, setVisible] = useState(true);
       reopen = () => setVisible(true);
       return createElement(
@@ -255,17 +254,14 @@ it.each(["fade", "slide"] as const)(
           createElement(Pressable, {
             nativeID: "modal-control",
             style: { width: 100, height: 40 },
-            onPress: () => router.push("/from-modal"),
+            onPress: () => store.replace("/from-modal"),
           }),
         ),
       );
     }
     function App() {
       const route = useSyncExternalStore(store.subscribe, store.getSnapshot);
-      return createElement(RokuRouterProvider, {
-        store,
-        children: createElement(Route, { key: route.key, path: route.pathname }),
-      });
+      return createElement(Route, { key: route, path: route });
     }
     const advance = async (ms: number) => {
       await vi.advanceTimersByTimeAsync(ms);
@@ -286,7 +282,7 @@ it.each(["fade", "slide"] as const)(
       await settle(root);
       scene.emit(retiredNode, "focusedChild", "modal-control");
       input.dispatch({ key: "select", phase: "up" });
-      expect(store.getSnapshot().pathname).toBe("/a");
+      expect(store.getSnapshot()).toBe("/a");
       await advance(320);
       expect(calls.filter((value) => value.endsWith(":show"))).toEqual(["/a:show"]);
       expect(calls).not.toContain("/b:show");
@@ -311,7 +307,6 @@ it.each(["fade", "slide"] as const)(
     } finally {
       root.unmount();
       input.dispose();
-      store.dispose();
     }
     expect(vi.getTimerCount()).toBe(0);
     expect(store.listenerCount).toBe(0);

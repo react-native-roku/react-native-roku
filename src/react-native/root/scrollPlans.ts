@@ -2,7 +2,7 @@ import type { SceneTreeElement } from "../../renderer/sceneElements";
 import type { FocusScrollSource } from "../nativeLayout";
 import type { PreparedScrollRange } from "./focusTable";
 import type { TVFocusScrollTarget } from "../nativeHostContext";
-import type { CommittedGeometry } from "../../direct/engine.types";
+import type { CommittedGeometry, GeometryElement } from "../../direct/engine.types";
 import { scrollTranslator } from "./scrollPresentation";
 import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../layout/affine";
 
@@ -15,7 +15,7 @@ import { identityAffine, nestedMaskSpace, sceneWorld, type Affine } from "../../
  * the layer.
  */
 export interface ScrollAlignment {
-  readonly layer: SceneTreeElement;
+  readonly layer: GeometryElement;
   readonly translation: readonly [number, number];
   readonly scrollRange?: PreparedScrollRange;
 }
@@ -25,10 +25,14 @@ type Answer = ReturnType<FocusScrollSource["plan"]>;
 const answers = new WeakMap<object, Map<string, Answer>>();
 const ANSWER_LIMIT = 128;
 
-function planned(plan: FocusScrollSource["plan"], target: TVFocusScrollTarget): Answer {
+function planned(source: FocusScrollSource, target: TVFocusScrollTarget): Answer {
+  const { plan } = source;
   let known = answers.get(plan);
   if (!known) answers.set(plan, (known = new Map()));
-  const key = `${target.horizontal}|${target.start}|${target.size}|${target.viewport}|${target.content}|${target.offset}`;
+  // Built-in bounds depend on cell and viewport geometry alone. The native
+  // layer still translates from its current position on every publication.
+  // An app plan can consult the current offset, so keep it in that key.
+  const key = `${target.horizontal}|${target.start}|${target.size}|${target.viewport}|${target.content}|${source.inferred ? "" : target.offset}`;
   if (known.has(key)) return known.get(key);
   if (known.size >= ANSWER_LIMIT) known.clear();
   let answer: Answer;
@@ -48,22 +52,21 @@ function planned(plan: FocusScrollSource["plan"], target: TVFocusScrollTarget): 
  * included. Undefined when `layer` is not an ancestor or a rectangle is missing.
  */
 export function contentExtent(
-  walk: CommittedGeometry,
-  node: SceneTreeElement,
-  layer: SceneTreeElement,
+  node: GeometryElement,
+  layer: GeometryElement,
 ): { x: number; y: number; width: number; height: number } | undefined {
-  const own = walk.rectangles.get(node);
+  const own = node.rect;
   if (!own) return undefined;
   let x = 0,
     y = 0;
-  for (let at: SceneTreeElement | undefined = node; at;) {
+  for (let at: GeometryElement | undefined = node; at;) {
     if (at === layer) return { x, y, width: own.width, height: own.height };
-    const rect = walk.rectangles.get(at);
+    const rect = at.rect;
     if (!rect) return undefined;
     const scroll = at.props.layout?.scrollTranslation;
     x += rect.x + (scroll?.[0] ?? 0);
     y += rect.y + (scroll?.[1] ?? 0);
-    at = walk.parents.get(at)?.parent;
+    at = at.publishedPlacement?.parent;
   }
   return undefined;
 }
@@ -78,27 +81,27 @@ export function contentExtent(
  */
 export function scrollAlignments(
   walk: CommittedGeometry,
-  node: SceneTreeElement,
+  node: GeometryElement,
   mode: "native" | "request" = "native",
 ): ScrollAlignment[] {
-  const own = walk.rectangles.get(node);
+  const own = node.rect;
   const result: ScrollAlignment[] = [];
   let hasFocusHandler = false;
   if (!own) return result;
   let x = 0,
     y = 0;
-  for (let at: SceneTreeElement | undefined = node; at;) {
+  for (let at: GeometryElement | undefined = node; at;) {
     if (mode === "request" && !hasFocusHandler) {
       const binding = at.props.layout?.focusEvents;
       const handlers = typeof binding === "function" ? binding() : binding;
       hasFocusHandler = !!(handlers?.onFocus || handlers?.onFocusCapture);
     }
-    const rect = walk.rectangles.get(at);
+    const rect = at.rect;
     if (!rect) return result;
     const scroll = at.props.layout?.scrollTranslation;
     x += rect.x + (scroll?.[0] ?? 0);
     y += rect.y + (scroll?.[1] ?? 0);
-    const parent: SceneTreeElement | undefined = walk.parents.get(at)?.parent;
+    const parent: GeometryElement | undefined = at.publishedPlacement?.parent;
     const source = parent?.props.layout?.focusScroll;
     const committed = parent?.props.layout?.scrollTranslation;
     // A screen may use its focus handler to position a plain scroller. Give it
@@ -115,7 +118,7 @@ export function scrollAlignments(
         extents &&
         (!source.inferred || (extents.viewport > 0 && extents.content > extents.viewport))
       ) {
-        const answer = planned(source.plan, {
+        const answer = planned(source, {
           horizontal,
           start: horizontal ? x : y,
           size: horizontal ? own.width : own.height,
@@ -123,7 +126,7 @@ export function scrollAlignments(
           content: extents.content,
           offset: (horizontal ? -committed[0] : -committed[1]) || 0,
         });
-        const translate = scrollTranslator(walk, parent);
+        const translate = answer !== undefined && scrollTranslator(walk, parent);
         if (answer !== undefined && translate) {
           const atOffset = (offset: number) =>
             translate(horizontal ? [-offset, committed[1]] : [committed[0], -offset]);
@@ -137,13 +140,14 @@ export function scrollAlignments(
             if (mode === "native" && !masksUnder(walk, parent)) {
               const axis = horizontal ? 0 : 1;
               const origin = translate(committed);
+              const min = atOffset(maximum)[axis];
               result.push({
                 layer: parent,
                 translation: origin,
                 scrollRange: {
                   axis,
-                  min: atOffset(maximum)[axis],
-                  max: atOffset(minimum)[axis],
+                  min,
+                  max: Object.is(minimum, maximum) ? min : atOffset(minimum)[axis],
                   origin,
                 },
               });
@@ -174,14 +178,14 @@ interface LayerMasks {
 }
 const layerMasks = new WeakMap<CommittedGeometry, Map<SceneTreeElement, LayerMasks | null>>();
 
-function masksUnder(walk: CommittedGeometry, layer: SceneTreeElement): LayerMasks | null {
+function masksUnder(walk: CommittedGeometry, layer: GeometryElement): LayerMasks | null {
   let known = layerMasks.get(walk);
   if (!known) layerMasks.set(walk, (known = new Map()));
   const cached = known.get(layer);
   if (cached !== undefined) return cached;
   let result: LayerMasks | null = null;
   const ancestors: SceneTreeElement[] = [];
-  for (let at = walk.parents.get(layer)?.parent; at; at = walk.parents.get(at)?.parent)
+  for (let at = layer.publishedPlacement?.parent; at; at = at.publishedPlacement?.parent)
     ancestors.push(at);
   let outermost = -1;
   ancestors.forEach((node, index) => {
@@ -202,8 +206,8 @@ function masksUnder(walk: CommittedGeometry, layer: SceneTreeElement): LayerMask
     const space = root && nestedMaskSpace(root, world);
     if (space) {
       const masks: SceneTreeElement[] = [];
-      const visit = (node: SceneTreeElement) => {
-        RNR_DIRECT: if (node === layer && walk.relativeMasks) {
+      const visit = (node: GeometryElement) => {
+        if (node === layer && walk.relativeMasks) {
           masks.push(...walk.relativeMasks(layer));
           return;
         }
@@ -224,7 +228,7 @@ function masksUnder(walk: CommittedGeometry, layer: SceneTreeElement): LayerMask
 /**
  * The offsets of the masks that the planned scrolls move relative to a mask
  * outside them. A Roku places a nested mask from the outermost mask's origin
- * (see fieldWalk), so a render-thread scroll between the two leaves the inner
+ * (see DirectScene), so a render-thread scroll between the two leaves the inner
  * mask behind unless it is written in the same transaction. A mask inside
  * several moving layers moves by all of them.
  */

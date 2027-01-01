@@ -6,7 +6,6 @@ import { createNativeRoot } from "./createNativeRoot";
 import { normalizedSnapshot, recordingRasters } from "./incrementalCommit.fixture";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
-import { ScreenStack } from "./screens";
 
 const textProvider = (scene: RecordingSceneGraph) => ({
   prepare() {},
@@ -233,8 +232,7 @@ it("applies changes made while the screen was hidden when it is shown, as a fres
     // Data and structure change under the hidden root.
     await f.render(home({ hidden: true, titleA: "A new title", extra: true, width: 500 }));
     // A direct hidden screen does not create its new native children until reveal.
-    if (process.env.RNR_TEST_ENGINE === "direct") expect(f.node("added")).toBeUndefined();
-    else expect(f.node("added")).toBeDefined();
+    expect(f.node("added")).toBeUndefined();
     await f.render(home({ hidden: false, titleA: "A new title", extra: true, width: 500 }));
     expect(normalizedSnapshot(f.scene)).toEqual(
       await fresh({ hidden: false, titleA: "A new title", extra: true, width: 500 }),
@@ -293,7 +291,7 @@ it("keeps hidden controls out of focus and gives them back when shown", async ()
   }
 });
 
-it("keeps a screen under a pushed one in a ScreenStack at no cost, and uncovers it on pop", async () => {
+it("keeps a screen under a pushed one at no cost, and uncovers it on pop", async () => {
   const homeScreen = h(
     View,
     { key: "home", nativeID: "home-screen", style: { flex: 1 } },
@@ -306,7 +304,13 @@ it("keeps a screen under a pushed one in a ScreenStack at no cost, and uncovers 
     h(
       View,
       { style: { width: 1920, height: 1080 } },
-      h(ScreenStack, { style: { flex: 1 } }, items),
+      items.map((item, index) =>
+        h(
+          View,
+          { key: index, style: { flex: 1, display: index === items.length - 1 ? "flex" : "none" } },
+          item,
+        ),
+      ),
     );
   const f = mount();
   try {

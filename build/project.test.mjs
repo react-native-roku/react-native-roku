@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { Program } from "brighterscript";
+import ts from "@typescript/typescript6";
 import { packageRoot } from "./index.mjs";
 import { generatedChannel } from "./testing/generatedChannel.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
@@ -35,76 +36,8 @@ function temporaryRoot(t, prefix) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
-test("packages bundled fonts used through a computed Expo font map", async (t) => {
-  const root = temporaryRoot(t, "roku-bundled-font-");
-  writeFileSync(resolve(root, "package.json"), '{"name":"bundled-font-fixture"}');
-  writeFileSync(resolve(root, "roku.config.json"), '{"name":"FontFixture","entry":"App.tsx"}');
-  mkdirSync(resolve(root, "assets"));
-  const face = resolve(packageRoot, "build/fonts/SourceCodePro-Bold.ttf");
-  cpSync(face, resolve(root, "assets/display.ttf"));
-  cpSync(face, resolve(root, "assets/unused.ttf"));
-  writeFileSync(
-    resolve(root, "App.tsx"),
-    `import { useFonts } from "expo-font";
-import display from "./assets/display.ttf";
-const faces = Object.fromEntries([["WelcomeHeading", display]]);
-export default function App() { return useFonts(faces)[0] ? "Loaded" : null; }`,
-  );
-  ensureAppLinks(root);
-  const result = await prepareRokuProject(root);
-  assert.equal(Object.keys(result.fonts.assets).length, 2);
-  const packaged = result.fonts.assets["rnr-font:assets/display.ttf"];
-  assert.ok(packaged);
-  assert.deepEqual(readFileSync(packaged), readFileSync(face));
-});
 
-test("the esbuild frontend registers NativeWind CSS with the native JSX runtime", async (t) => {
-  const root = temporaryRoot(t, "roku-nativewind-css-");
-  writeFileSync(
-    resolve(root, "package.json"),
-    JSON.stringify({ name: "nativewind-fixture", dependencies: { nativewind: "4.2.0" } }),
-  );
-  writeFileSync(resolve(root, "roku.config.json"), '{"name":"Styles","entry":"App.tsx"}');
-  writeFileSync(
-    resolve(root, "metro.config.js"),
-    'const { withNativeWind } = require("nativewind/metro"); module.exports = withNativeWind({}, { input: "./global.css" });',
-  );
-  writeFileSync(
-    resolve(root, "tailwind.config.js"),
-    'module.exports = { content: ["./App.tsx"], presets: [require("nativewind/preset")] };',
-  );
-  writeFileSync(resolve(root, "global.css"), "@tailwind utilities;");
-  writeFileSync(
-    resolve(root, "App.tsx"),
-    'import "./global.css"; import {Text, View} from "react-native"; export default () => <View className="h-[72px] bg-red-500"><Text>Styled</Text></View>;',
-  );
-  ensureAppLinks(root);
-  // The CSS converter reads the app's installed React Native version. Copy
-  // these two dependencies so Node sees the fixture's package next to them.
-  for (const name of ["nativewind", "react-native-css-interop"]) {
-    const destination = resolve(root, "node_modules", name);
-    rmSync(destination, { force: true });
-    cpSync(realpathSync(resolve(packageRoot, "node_modules", name)), destination, {
-      recursive: true,
-    });
-  }
-  const reactNative = resolve(root, "node_modules/react-native");
-  if (!existsSync(reactNative)) {
-    mkdirSync(reactNative);
-    writeFileSync(
-      resolve(reactNative, "package.json"),
-      '{"name":"react-native","version":"0.85.0"}',
-    );
-  }
-  const { generated } = await prepareRokuProject(root);
-  const metadata = JSON.parse(readFileSync(resolve(generated, "frontend.metafile.json"), "utf8"));
-  assert.ok(Object.keys(metadata.inputs).some((file) => /nativewind[/\\]jsx-runtime/.test(file)));
-  assert.equal(existsSync(resolve(generated, "application.css")), false);
-  const script = readFileSync(resolve(generated, "application.mjs"), "utf8");
-  assert.match(script, /registerCompiled\(\{[^;]*"h-\[72px\]"/);
-});
-
-test("a project can select planned and a build environment can override it", async (t) => {
+test("rejects removed renderer settings in both project and environment", async (t) => {
   const root = temporaryRoot(t, "roku-engine-");
   const config = resolve(root, "roku.config.json");
   writeFileSync(resolve(root, "App.tsx"), "export default 1;");
@@ -114,16 +47,14 @@ test("a project can select planned and a build environment can override it", asy
   t.mock.property(process, "env", { ...process.env });
   delete process.env.RNR_ENGINE;
   configure("planned");
-  assert.deepEqual(rokuConfigWarnings(root), []);
-  assert.equal(readRokuConfig(root).engine, "planned");
-  const result = await prepareRokuProject(root, { frontend: false });
-  assert.deepEqual(
-    result.warnings.filter((warning) => warning.includes("planned engine")),
-    ["The planned engine is deprecated and will be removed in the next release."],
-  );
-
+  assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json must be "direct"/);
   process.env.RNR_ENGINE = "direct";
+  assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json/);
+  configure("direct");
   assert.equal(readRokuConfig(root).engine, "direct");
+  process.env.RNR_ENGINE = "planned";
+  assert.throws(() => readRokuConfig(root), /RNR_ENGINE must be "direct"/);
+  delete process.env.RNR_ENGINE;
   configure("typo");
   assert.throws(() => readRokuConfig(root), /"engine" in roku.config.json/);
   configure(undefined);
@@ -524,8 +455,13 @@ test("config rejects absent entry/assets and generates literal native registrati
     readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8"),
     /componentName:"ConsumerAnchor"/,
   );
+  // Loading the host here would run the whole application before Roku creates the scene.
+  assert.doesNotMatch(
+    readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8"),
+    /from "(?!@roku-sdk\/rsg-ts")/,
+  );
   assert.match(result.mainSource, /ConsumerScene/);
-  const anchor = readFileSync(resolve(root, "generated/RokuAnchor.ts"), "utf8");
+  const anchor = readFileSync(resolve(root, "generated/RokuHost.ts"), "utf8");
   assert.match(anchor, /import \{staticAssets\} from "\.\/imageAssets"/);
   assert.match(anchor, /staticAssets\.some/);
   assert.throws(
@@ -545,7 +481,7 @@ test("generated native startup exposes whitelisted identity and ready/memory/err
         secret: "must-not-ship",
       },
     });
-    const anchor = readFileSync(resolve(root, "RokuAnchor.ts"), "utf8");
+    const anchor = readFileSync(resolve(root, "RokuHost.ts"), "utf8");
     for (const marker of ["RNR_BUILD", "RNR_HOST_READY", "RNR_HOST_MEMORY", "ROKU_HOST_ERROR"])
       assert.ok(anchor.includes(marker), marker);
     const memory = /onMemorySnapshot:(info=>.+?),onError:/.exec(anchor)?.[1];
@@ -607,7 +543,7 @@ test("standalone SDK preparation honors configured native identity and storage n
     );
     assert.equal(result.native.scene, "ConfiguredAppScene");
     assert.match(
-      readFileSync(resolve(result.generated, "RokuAnchor.ts"), "utf8"),
+      readFileSync(resolve(result.generated, "RokuHost.ts"), "utf8"),
       /storageNamespace:"ConfiguredStorage"/,
     );
     for (const invalid of [
@@ -646,7 +582,7 @@ test("logical font families survive standalone configuration and native generati
     writeConfig();
     const result = await prepareRokuProject(root, { frontend: false });
     assert.deepEqual(JSON.parse(JSON.stringify(result.fonts.families)), fonts.families);
-    const anchor = readFileSync(resolve(result.generated, "RokuAnchor.ts"), "utf8");
+    const anchor = readFileSync(resolve(result.generated, "RokuHost.ts"), "utf8");
     assert.ok(anchor.includes(`families:${JSON.stringify(fonts.families)}`));
     assert.deepEqual(
       readFileSync(result.fonts.assets.Bold),
@@ -733,7 +669,7 @@ test("both build paths write the same manifest entries, including the configured
       /^import \{ rokuSdkPipeline \} from "react-native-roku\/build\/project";$/m,
     );
     const body =
-      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\["direct-commit"\],"perfTrace":false,"engine":"direct"\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
+      /export default \{ \.\.\.([\s\S]+), pipeline: rokuSdkPipeline\(undefined, \{"experiments":\[\],"perfTrace":false,"engine":"direct"\}, "production"\) \} satisfies RokuConfig;\n$/.exec(
         source,
       )?.[1];
     assert.ok(body, source);
@@ -781,6 +717,50 @@ test("both build paths write the same manifest entries, including the configured
   assert.equal((await generatedManifest()).ui_resolutions, "fhd");
   writeConfig({ ...config, nativeUiResolution: "yes" });
   await assert.rejects(generatedManifest(), /"nativeUiResolution" must be a boolean/);
+  writeConfig({ ...config, widevine: true });
+  const protectedChannel = {
+    ...expected,
+    requires_widevine_drm: 1,
+    requires_widevine_version: "1.0",
+  };
+  assert.deepEqual(await generatedManifest(), protectedChannel);
+  // Validate the generated object against the actual SDK declarations.
+  // Parsing its JSON alone cannot catch an excess-property error.
+  const modules = resolve(root, "node_modules");
+  mkdirSync(modules, { recursive: true });
+  symlinkSync(
+    resolve(packageRoot, "node_modules/@roku-sdk"),
+    resolve(modules, "@roku-sdk"),
+    "junction",
+  );
+  symlinkSync(packageRoot, resolve(modules, "react-native-roku"), "junction");
+  const input = resolve(
+    (await prepareRokuProject(root, { frontend: false })).directory,
+    "roku-config.ts",
+  );
+  const program = ts.createProgram([input], {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ES2022,
+    strict: true,
+    noEmit: true,
+    types: [],
+    skipLibCheck: true,
+  });
+  assert.deepEqual(
+    ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+    [],
+  );
+  assert.deepEqual(
+    createRokuSdkConfiguration(root, preBuild).app.manifestEntries,
+    protectedChannel,
+  );
+  writeConfig({ ...config, widevine: false });
+  assert.deepEqual(await generatedManifest(), expected);
+  writeConfig({ ...config, widevine: "yes" });
+  await assert.rejects(generatedManifest(), /"widevine" must be a boolean/);
   writeConfig({ ...config, instantResume: true });
   assert.deepEqual(await generatedManifest(), { ...expected, sdk_instant_resume: 1 });
   writeConfig({ ...config, instantResume: "yes" });
@@ -1370,6 +1350,41 @@ test("the raster Task declines a shadow when native region allocation or drawing
   );
 });
 
+test("the raster Task keeps one small canvas instead of allocating a bitmap per text", (t) => {
+  const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
+  // Allocating an roBitmap waited 50-95 ms for the render thread on a Roku Stick
+  // (OS 16.0.4); clearing a kept canvas took none, and every text's PNG kept its size.
+  const make = task.split("function newTextBitmap(")[1].split("end function")[0];
+  assert.match(
+    make,
+    /if width \* height > keptCanvasPixels\(\)\s+bitmap = CreateObject\("roBitmap"/,
+  );
+  assert.match(
+    make,
+    /kept = m\.canvas\s+if kept = invalid or kept\.getWidth\(\) < width or kept\.getHeight\(\) < height/,
+  );
+  // A kept canvas grows to fit, but never past the bound.
+  assert.match(
+    make,
+    /if keptWidth \* keptHeight > keptCanvasPixels\(\)\s+keptWidth = width\s+keptHeight = height/,
+  );
+  // The text's region is replaced, alpha included, before anything is drawn on it.
+  assert.match(
+    make,
+    /kept\.setAlphaEnable\(false\)\s+kept\.drawRect\(0, 0, width, height, background\)\s+kept\.setAlphaEnable\(true\)\s+return \{ bitmap: kept, width: width, height: height \}/,
+  );
+  assert.match(task, /function keptCanvasPixels\(\) as integer\s+return 131072/);
+  // Every readback and shadow layer uses the text's own size, not the canvas's.
+  assert.doesNotMatch(task, /canvas\.bitmap\.get(Width|Height)\(\)/);
+  assert.match(task, /png = canvas\.bitmap\.getPng\(0, 0, canvas\.width, canvas\.height\)/);
+  assert.match(task, /getPng\(0, 0, canvas\.width, canvas\.height\) = invalid then return/);
+  assert.match(task, /rgba = bitmap\.getByteArray\(0, 0, width, height\)/);
+  assert.match(
+    task,
+    /layer = CreateObject\("roBitmap", \{ width: canvas\.width, height: canvas\.height/,
+  );
+});
+
 test("the raster Task checks the PNG transfer buffer before decoding", (t) => {
   const task = generatedChannel(t).get("components/RNRTextRasterTask.brs");
   const write = task.split("function writeTextAsset(")[1].split("end function")[0];
@@ -1578,17 +1593,18 @@ test("configuration errors name the file, the field and the offending value", (t
   assert.throws(read({ ...base, background: "red" }), /"background".*"red"/);
   assert.throws(read({ ...base, viewport: { width: 0, height: 1 } }), /"viewport".*"width":0/);
   assert.throws(read({ ...base, version: "1.2" }), /"version" must be.*"1\.2"/);
-  assert.throws(read({ ...base, device: "192.168.1.5" }), (error) => {
-    assert.ok(error.message.includes(file));
-    assert.match(error.message, /"device" must be an object.*"192\.168\.1\.5"/);
-    return true;
-  });
-  assert.throws(read({ ...base, device: { host: "http://192.168.1.5:8060/" } }), (error) => {
-    assert.ok(error.message.includes(file));
-    assert.match(error.message, /"device\.host" must be.*"http:\/\/192\.168\.1\.5:8060\/"/);
-    return true;
-  });
-  assert.throws(read({ ...base, device: { host: 5 } }), /"device\.host" must be.*got 5/);
+  const invalidHost = "http://user:private-value@192.0.2.10:8060/";
+  for (const device of [invalidHost, { host: invalidHost }, { host: 5 }]) {
+    assert.throws(read({ ...base, device }), (error) => {
+      assert.ok(error.message.includes(file));
+      assert.match(
+        error.message,
+        typeof device === "string" ? /"device" must be an object/ : /"device\.host" must be/,
+      );
+      assert.doesNotMatch(error.message, /private-value/);
+      return true;
+    });
+  }
   assert.throws(read({ ...base, displayName: 5 }), /"displayName" must be a nonempty.*5/);
   assert.throws(read("{ not json"), (error) => {
     assert.ok(error.message.includes(file));
@@ -1650,7 +1666,7 @@ test("the generated entry signals the launch beacon unless launchCompleteBeacon 
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const entry = (options) => {
     generateSdkEntry({ directory, name: "Beacon", ...options });
-    return readFileSync(resolve(directory, "RokuAnchor.ts"), "utf8");
+    return readFileSync(resolve(directory, "RokuHost.ts"), "utf8");
   };
   assert.doesNotMatch(entry({}), /launchCompleteBeacon/);
   assert.match(entry({ launchCompleteBeacon: false }), /launchCompleteBeacon:false,/);
@@ -1841,53 +1857,4 @@ test("real fonts outside a workspace app can be packaged through relative, absol
   );
   const project = await prepareRokuProject(root, { frontend: false });
   assert.deepEqual(readFileSync(project.fonts.assets.Brand), bytes);
-});
-
-test("the default frontend preserves SVG component imports selected by the app's Metro config", async (t) => {
-  const root = temporaryRoot(t, "roku-metro-svg-");
-  ensureAppLinks(root);
-  const library = resolve(root, "node_modules/react-native-svg-transformer");
-  mkdirSync(library, { recursive: true });
-  writeFileSync(resolve(library, "package.json"), '{"name":"react-native-svg-transformer"}');
-  const { fileURLToPath } = await import("node:url");
-  const babel = fileURLToPath(import.meta.resolve("@babel/core"));
-  writeFileSync(
-    resolve(library, "index.js"),
-    `const { parseSync } = require(${JSON.stringify(babel)});
-exports.transform = async ({ src, filename, options }) => {
-  if (!src.includes("<path") || !filename.endsWith(".svg") || options.platform !== "roku")
-    throw new Error("Unexpected SVG transformer input");
-  const output = "import Svg, { Path } from 'react-native-svg'; export default function StockComponent() { return <Svg accessibilityLabel='stock-svg-component'><Path d='M0 0L16 0L16 16Z'/></Svg>; }";
-  return { ast: parseSync(output, {
-    babelrc: false,
-    configFile: false,
-    parserOpts: { plugins: ["jsx"] }
-  }) };
-};`,
-  );
-  writeFileSync(
-    resolve(root, "metro.config.js"),
-    `module.exports = {
-      transformer: { babelTransformerPath: require.resolve("react-native-svg-transformer") },
-      resolver: { assetExts: ["png"], sourceExts: ["js", "svg"] }
-    };`,
-  );
-  writeFileSync(resolve(root, "package.json"), '{"name":"svg-consumer"}');
-  writeFileSync(
-    resolve(root, "App.tsx"),
-    'import Icon from "./icon.svg"; export default function App() { return <Icon/>; }',
-  );
-  writeFileSync(
-    resolve(root, "icon.svg"),
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M0 0L16 0L16 16Z"/></svg>',
-  );
-  writeFileSync(
-    resolve(root, "roku.config.json"),
-    '{"name":"SvgConsumer","entry":"App.tsx","reactCompiler":false}',
-  );
-  const prepared = await prepareRokuProject(root);
-  assert.match(
-    readFileSync(resolve(prepared.generated, "application.mjs"), "utf8"),
-    /stock-svg-component/,
-  );
 });

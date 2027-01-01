@@ -6,17 +6,15 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { builtInNativeModules } from "./builtInNativeModules.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
+import { checkLibrary, renderLibraryCheck } from "./checkLibrary.mjs";
 import { ensureAppLinks } from "../scripts/lab/app.mjs";
 import {
   libraryNativeModules,
@@ -24,6 +22,7 @@ import {
   nativeModuleRegistrations,
   nativeModulesMessage,
   packageNameOf,
+  suppliesImport,
 } from "./libraryNativeModules.mjs";
 import { prepareRokuProject } from "./project.mjs";
 import { resolveRokuRelative } from "./resolution.mjs";
@@ -217,7 +216,7 @@ test("a package name comes from the first one or two segments of an import", () 
 });
 
 /** Bundles an app file like the Roku frontend does and returns the code. */
-async function bundle(root, source) {
+async function bundle(root, source, plan) {
   const result = await build({
     stdin: { contents: source, resolveDir: root, loader: "ts" },
     absWorkingDir: root,
@@ -226,7 +225,7 @@ async function bundle(root, source) {
     format: "esm",
     logLevel: "silent",
     define: { __DEV__: "false" },
-    plugins: [rokuPlugin({ root, generatedDirectory: resolve(root, ".generated") })],
+    plugins: [rokuPlugin({ root, library: plan, generatedDirectory: resolve(root, ".generated") })],
   });
   return result.outputFiles[0].text;
 }
@@ -243,16 +242,10 @@ test("esbuild bundles the real library, not its adapter, when it supplies native
   assert.match(code, /library-subpath/);
 });
 
-test("esbuild still replaces the library with its adapter when it supplies nothing", async (t) => {
+test("esbuild preserves an ordinary library import", async (t) => {
   // The same installed package, but the app does not depend on it by name in package.json.
   const root = app(t, adaptedFiles, {});
-  const code = await bundle(root, `import storage from "${storage}"; console.log(storage);`);
-  assert.match(code, /C21_STORAGE_HOST/);
-  assert.doesNotMatch(code, /library-javascript/);
-  await assert.rejects(
-    bundle(root, `import "${storage}/jest/mock";`),
-    /is part of @react-native-async-storage\/async-storage, which the Roku build replaces/,
-  );
+  assert.match(await bundle(root, useStorage), /library-javascript/);
 });
 
 /** A library with a web file and a React Native file of the same name, as many libraries have. */
@@ -318,8 +311,10 @@ test("Metro takes the real library, not its adapter, when it supplies native mod
   };
   assert.equal(resolver(own)(storage).filePath, resolve(own, "node_modules", storage, "index.js"));
   assert.doesNotThrow(() => resolver(own)(`${storage}/jest/mock`));
-  assert.match(resolver(other)(storage).filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
-  assert.throws(() => resolver(other)(`${storage}/jest/mock`), /which the Roku build replaces/);
+  assert.equal(
+    resolver(other)(storage).filePath,
+    resolve(other, "node_modules", storage, "index.js"),
+  );
 });
 
 test("a package that supplies native modules gets no native-code warning", () => {
@@ -936,10 +931,14 @@ const versionWarnings = (t, installed, peerDependencies) =>
 
 test("a library outside the companion's peer range gives one warning, and others none", (t) => {
   assert.deepEqual(versionWarnings(t, "3.0.0", { [storage]: "^2.1.0" }), [
-    `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.0.0 is installed. Its Roku support may be incomplete.`,
+    `${companionName}@0.1.0 was tested with ${storage} ^2.1.0, and 3.0.0 is installed. Its Roku support may be incomplete.`,
   ]);
   assert.deepEqual(versionWarnings(t, "2.0.0", { [storage]: "^2.1.0" }).length, 1);
   assert.deepEqual(versionWarnings(t, "2.2.0", { [storage]: "^2.1.0" }), []);
+  assert.deepEqual(versionWarnings(t, "2.2.9", { [storage]: "~2.2.0" }), []);
+  assert.deepEqual(versionWarnings(t, "2.3.0", { [storage]: "~2.2.0" }), [
+    `${companionName}@0.1.0 was tested with ${storage} ~2.2.0, and 2.3.0 is installed. Its Roku support may be incomplete.`,
+  ]);
   // A prerelease of a matching version satisfies the range.
   assert.deepEqual(versionWarnings(t, "2.2.0-rc.1", { [storage]: "^2.1.0" }), []);
   // No range for the library, a range for something else, or a range that is not semver.
@@ -1004,23 +1003,6 @@ test("esbuild and Metro take the real library when a companion serves it", async
   assert.doesNotThrow(() => resolveAs(`${storage}/jest/mock`));
 });
 
-test("without the library, Metro still takes the adapter", (t) => {
-  const root = app(t, companion(serves), { [companionName]: "0.1.0" });
-  const config = withRoku({ projectRoot: root, resolver: {} }, { root });
-  const resolved = config.resolver.resolveRequest(
-    {
-      originModulePath: resolve(root, "App.tsx"),
-      resolveRequest: (_context, request) => ({
-        type: "sourceFile",
-        filePath: resolve(root, "node_modules", request, "index.js"),
-      }),
-    },
-    storage,
-    "roku",
-  );
-  assert.match(resolved.filePath, /src[\\/]services[\\/]asyncStorage\.ts$/);
-});
-
 test("the build registers a companion's files and bundles them with the library's own", async (t) => {
   const { root, result } = await project(
     t,
@@ -1064,9 +1046,9 @@ test("the build warns once when the library is outside the companion's range", a
     bothInstalled,
   );
   assert.deepEqual(
-    result.warnings.filter((text) => text.includes("was written for")),
+    result.warnings.filter((text) => text.includes("was tested with")),
     [
-      `${companionName}@0.1.0 was written for ${storage} ^2.1.0, and 3.1.0 is installed. Its Roku support may be incomplete.`,
+      `${companionName}@0.1.0 was tested with ${storage} ^2.1.0, and 3.1.0 is installed. Its Roku support may be incomplete.`,
     ],
   );
 });
@@ -1097,170 +1079,11 @@ test("the build leaves a companion out and says so when its library is not insta
   );
 });
 
-// Built-in native modules: rnr's own modules for libraries it supports, registered only
-// when the app has the library installed (build/builtInNativeModules.mjs).
-
 /** A fake installed package with no Roku declarations. */
 const installed = (name, version = "1.0.0") => ({
   [`node_modules/${name}/package.json`]: JSON.stringify({ name, version, main: "index.js" }),
   [`node_modules/${name}/index.js`]: "export const marker = 'plain-library';\n",
 });
-const builtInNames = (root) => libraryNativeModules(root).builtIns.map((item) => item.name);
-const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-test("the built-in list names one source file per module, each of which exists", () => {
-  assert.deepEqual(
-    builtInNativeModules.map((item) => item.name),
-    [
-      "AmplitudeReactNative",
-      "AmplitudeReactNativeConnectivity",
-      "AnalyticsReactNative",
-      "RNEncryptedStorage",
-      "RNFSManager",
-      "RNKeychainManager",
-      "RNPurchases",
-      "RNVectorIcons",
-      "Sovran",
-      "TrackPlayerModule",
-    ],
-  );
-  for (const { name, file, packages } of builtInNativeModules) {
-    assert.equal(file, resolve(packageRoot, "src/builtInModules", `${name}.ts`));
-    assert.ok(statSync(file).isFile(), file);
-    assert.ok(packages.length > 0, name);
-  }
-});
-
-test("a built-in is registered when its library is installed, and not otherwise", (t) => {
-  for (const { name, file, packages } of builtInNativeModules) {
-    const library = packages[0];
-    const absent = app(t, {}, { [library]: "1" });
-    assert.deepEqual(builtInNames(absent), [], `${name} without ${library} installed`);
-    const root = app(t, installed(library), { [library]: "1" });
-    const result = libraryNativeModules(root);
-    assert.ok(
-      result.builtIns.some((item) => item.name === name && item.file === file),
-      `${name} with ${library} installed`,
-    );
-  }
-});
-
-test("each library includes exactly its own modules", (t) => {
-  const expected = {
-    "@amplitude/analytics-react-native": [
-      "AmplitudeReactNative",
-      "AmplitudeReactNativeConnectivity",
-    ],
-    "@segment/analytics-react-native": ["AnalyticsReactNative"],
-    "@segment/sovran-react-native": ["Sovran"],
-    "react-native-encrypted-storage": ["RNEncryptedStorage"],
-    "react-native-fs": ["RNFSManager"],
-    "react-native-keychain": ["RNKeychainManager"],
-    "react-native-purchases": ["RNPurchases"],
-    "react-native-track-player": ["TrackPlayerModule"],
-    "react-native-vector-icons": ["RNVectorIcons"],
-  };
-  for (const [library, names] of Object.entries(expected)) {
-    const root = app(t, installed(library), { [library]: "1" });
-    assert.deepEqual(builtInNames(root), names, library);
-  }
-});
-
-test("a built-in is not a library's own Roku code: no message, no skipped adapter", (t) => {
-  const root = app(t, installed("react-native-fs"), { "react-native-fs": "1" });
-  const result = libraryNativeModules(root);
-  assert.deepEqual(result.modules, []);
-  assert.deepEqual(result.components, []);
-  assert.equal(result.packages.size, 0);
-  assert.deepEqual(result.warnings, []);
-  assert.equal(nativeModulesMessage(result.modules, result.components), undefined);
-  assert.deepEqual(nativeModuleRegistrations(result.builtIns), [
-    'import { registerNativeModule } from "react-native-roku/native";',
-    `registerNativeModule("RNFSManager", (platform) => require(${JSON.stringify(resolve(packageRoot, "src/builtInModules/RNFSManager.ts"))}).default(platform));`,
-  ]);
-});
-
-test("a library installed above the app, as a workspace does, includes its built-in", (t) => {
-  const root = app(t, installed("react-native-keychain"));
-  const inner = resolve(root, "packages/app");
-  mkdirSync(inner, { recursive: true });
-  writeFileSync(
-    resolve(inner, "package.json"),
-    JSON.stringify({ name: "inner", dependencies: { "react-native-keychain": "1" } }),
-  );
-  assert.deepEqual(builtInNames(inner), ["RNKeychainManager"]);
-});
-
-test("the scoped icon packages do not include the old icon module", (t) => {
-  // They ask for a module named VectorIcons, which this package does not supply.
-  const family = "@react-native-vector-icons/ionicons";
-  assert.deepEqual(builtInNames(app(t, installed(family), { [family]: "1" })), []);
-});
-
-test("a name that a library or companion declares wins over the built-in, silently", (t) => {
-  // A library that declares the built-in's name.
-  const own = app(
-    t,
-    {
-      ...library("react-native-fs", { RNFSManager: "./roku/RNCAsyncStorage.ts" }),
-      ...installed("react-native-keychain"),
-    },
-    { "react-native-fs": "1", "react-native-keychain": "1" },
-  );
-  const result = libraryNativeModules(own);
-  assert.deepEqual(
-    result.modules.map((item) => item.name),
-    ["RNFSManager"],
-  );
-  assert.deepEqual(
-    result.builtIns.map((item) => item.name),
-    ["RNKeychainManager"],
-  );
-  assert.deepEqual(result.warnings, []);
-  assert.equal(nativeModuleRegistrations([...result.modules, ...result.builtIns]).length, 3);
-  // A companion for the library that declares it.
-  const served = app(
-    t,
-    {
-      ...installed("react-native-fs"),
-      "node_modules/fs-companion/package.json": JSON.stringify({
-        name: "fs-companion",
-        version: "0.1.0",
-        "react-native-roku": {
-          for: "react-native-fs",
-          nativeModules: { RNFSManager: "./roku/fs.ts" },
-        },
-      }),
-      "node_modules/fs-companion/roku/fs.ts": "export default () => ({ marker: 'companion' });\n",
-    },
-    { "react-native-fs": "1", "fs-companion": "1" },
-  );
-  const withCompanion = libraryNativeModules(served);
-  assert.deepEqual(
-    withCompanion.modules.map((item) => item.name),
-    ["RNFSManager"],
-  );
-  assert.deepEqual(withCompanion.builtIns, []);
-  assert.deepEqual(withCompanion.warnings, []);
-  // A companion whose library is not installed declares nothing, so the built-in is not displaced either.
-  const unserved = app(
-    t,
-    {
-      ...installed("react-native-keychain"),
-      "node_modules/fs-companion/package.json": JSON.stringify({
-        name: "fs-companion",
-        "react-native-roku": {
-          for: "react-native-fs",
-          nativeModules: { RNKeychainManager: "./roku/fs.ts" },
-        },
-      }),
-      "node_modules/fs-companion/roku/fs.ts": "export default () => ({});\n",
-    },
-    { "react-native-keychain": "1", "fs-companion": "1" },
-  );
-  assert.deepEqual(builtInNames(unserved), ["RNKeychainManager"]);
-});
-
 /** An app that reads `NativeModules` and installs the given libraries. */
 async function builtInProject(t, libraries) {
   const { root, result } = await project(
@@ -1298,28 +1121,528 @@ test("a build of an app that reads NativeModules and installs none of the librar
   t.diagnostic(`bundle with no supported library installed: ${Buffer.byteLength(code)} bytes`);
 });
 
-test("a build with one library installed holds that library's module and no other", async (t) => {
-  const track = await builtInProject(t, ["react-native-track-player"]);
-  const file = resolve(packageRoot, "src/builtInModules/TrackPlayerModule.ts");
-  assert.equal(
-    track.entry,
-    entryText("App", resolve(track.root, "App.tsx"), [
-      'import { registerNativeModule } from "react-native-roku/native";',
-      `registerNativeModule("TrackPlayerModule", (platform) => require(${JSON.stringify(file)}).default(platform));`,
-    ]),
+test("installing ordinary packages never injects native factories", async (t) => {
+  const plain = await builtInProject(t, [
+    "react-native-track-player",
+    "react-native-purchases",
+    "react-native-fs",
+  ]);
+  assert.equal(plain.entry, entryText("App", resolve(plain.root, "App.tsx")));
+  assert.doesNotMatch(
+    plain.code,
+    new RegExp(`${trackPlayerText}|${purchasesText}|registerNativeModule`),
   );
-  assert.match(track.code, new RegExp(trackPlayerText));
-  assert.doesNotMatch(track.code, new RegExp(purchasesText));
-  // The build does not mention a built-in.
-  assert.equal(
-    track.result.warnings.some((text) => text.startsWith("Native modules")),
-    false,
-  );
-  t.diagnostic(
-    `bundle with react-native-track-player installed: ${Buffer.byteLength(track.code)} bytes`,
-  );
+});
 
-  const purchases = await builtInProject(t, ["react-native-purchases"]);
-  assert.match(purchases.code, new RegExp(purchasesText));
-  assert.doesNotMatch(purchases.code, new RegExp(trackPlayerText));
+async function ownedEntry(t) {
+  const files = {
+    ...servedLibrary(),
+    ["node_modules/" + storage + "/package.json"]: JSON.stringify({
+      name: storage,
+      version: "2.2.0",
+      main: "index.js",
+      "react-native-roku": { entry: "./roku/index.ts" },
+    }),
+    ["node_modules/" + storage + "/roku/index.ts"]: 'export default "library-owned-roku";',
+    ["node_modules/other/node_modules/" + storage + "/package.json"]: JSON.stringify({
+      name: storage,
+      version: "3.0.0",
+    }),
+  };
+  const root = app(t, files, { [storage]: "2.2.0" });
+  const plan = libraryNativeModules(root);
+  assert.equal(suppliesImport(plan, storage, root), true);
+  assert.equal(suppliesImport(plan, storage, resolve(root, "node_modules/other")), false);
+  const source = 'import value from "' + storage + '"; console.log(value)';
+  assert.match(await bundle(root, source, plan), /library-owned-roku/);
+  const metro = withRoku({ projectRoot: root }, { library: plan }).resolver.resolveRequest;
+  const context = { originModulePath: resolve(root, "entry.js") };
+  assert.equal(
+    metro(context, storage, "roku").filePath,
+    resolve(root, "node_modules", storage, "roku/index.ts"),
+  );
+  return { root, source, context };
+}
+test("a package owns its Roku entry without changing the app or other platforms", async (t) => {
+  const { root } = await ownedEntry(t);
+  writeFileSync(resolve(root, "roku.config.json"), JSON.stringify({ legacyAdapters: true }));
+  assert.throws(() => libraryNativeModules(root), /retired/);
+});
+
+test("package-owned Roku entries must stay in the declaring package", (t) => {
+  for (const entry of ["../outside.ts", "./missing.ts", 42]) {
+    const root = app(
+      t,
+      {
+        ["node_modules/" + storage + "/package.json"]: JSON.stringify({
+          name: storage,
+          "react-native-roku": { entry },
+        }),
+      },
+      { [storage]: "2" },
+    );
+    assert.throws(() => libraryNativeModules(root), /entry/);
+  }
+});
+
+test("package-owned subpaths are scoped to the declaring copy in both bundlers", async (t) => {
+  const root = app(t, {
+    "node_modules/example/package.json": JSON.stringify({
+      name: "example",
+      "react-native-roku": { subpaths: { "widgets/view": "./roku/view.ts" } },
+    }),
+    "node_modules/example/roku/view.ts": 'export default "third-party-widget"',
+  });
+  const plan = libraryNativeModules(root, ["example"]);
+  const source = 'import view from "example/widgets/view"; console.log(view);';
+  assert.match(await bundle(root, source, plan), /third-party-widget/);
+  const metro = withRoku({ projectRoot: root }, { library: plan }).resolver.resolveRequest;
+  assert.equal(
+    metro({ originModulePath: resolve(root, "app.ts") }, "example/widgets/view", "roku").filePath,
+    resolve(root, "node_modules/example/roku/view.ts"),
+  );
+  assert.equal(plan.entries.has("example"), false);
+  assert.equal(libraryNativeModules(root).entries.size, 0);
+});
+
+test("subpaths reject unsafe keys and files outside the package", (t) => {
+  for (const subpaths of [
+    { "/name": "./view.ts" },
+    { "../sibling": "./view.ts" },
+    { "package.json": "./view.ts" },
+    { view: "../outside.ts" },
+    [],
+    null,
+  ]) {
+    const root = app(
+      t,
+      {
+        "node_modules/example/package.json": JSON.stringify({
+          name: "example",
+          "react-native-roku": { subpaths },
+        }),
+        "node_modules/example/view.ts": "export default 1",
+        "node_modules/outside.ts": "export default 2",
+      },
+      { example: "1" },
+    );
+    assert.throws(() => libraryNativeModules(root), /subpath/i);
+  }
+});
+
+test("a bare app keeps library implementations out of React Native core", async (t) => {
+  const root = app(t, {});
+  ensureAppLinks(root);
+  const result = await build({
+    stdin: {
+      contents:
+        'import {Animated,ActivityIndicator,Linking,SafeAreaView} from "react-native"; console.log(Animated,ActivityIndicator,Linking,SafeAreaView);',
+      resolveDir: root,
+    },
+    absWorkingDir: root,
+    bundle: true,
+    write: false,
+    metafile: true,
+    format: "esm",
+    define: { __DEV__: "false" },
+    plugins: [rokuPlugin({ root })],
+  });
+  const files = Object.keys(result.metafile.inputs);
+  assert.ok(files.some((file) => file.endsWith("/animation/motion.ts")));
+  assert.deepEqual(
+    files.filter((file) =>
+      /\/(?:animation\/(?:reanimated|worklets)|react-native\/(?:gestureHandler|safeArea|screens)|media\/reactNativeVideo|navigation\/expoRouter|services\/(?:expoLinking|expoConstants|asyncStorage))\.ts$/.test(
+        file,
+      ),
+    ),
+    [],
+  );
+});
+
+test("workspace, transitive, optional and peer links use their own manifests exactly once", (t) => {
+  const root = app(
+    t,
+    {
+      "packages/ui/package.json": JSON.stringify({
+        name: "ui",
+        dependencies: { animation: "*" },
+        optionalDependencies: { absent: "*", optional: "*" },
+      }),
+      "packages/ui/node_modules/animation/package.json": JSON.stringify({
+        name: "animation",
+        peerDependencies: { worklets: "*" },
+      }),
+      "packages/ui/node_modules/worklets/package.json": JSON.stringify({
+        name: "worklets",
+        dependencies: { ui: "*" },
+        "react-native-roku": { entry: "./entry.ts" },
+      }),
+      "packages/ui/node_modules/worklets/entry.ts": "export default 'worklets';",
+      "node_modules/optional/package.json": JSON.stringify({
+        name: "optional",
+        "react-native-roku": { nativeModules: { Storage: "./store.ts" } },
+      }),
+      "node_modules/optional/store.ts": "export default () => ({});",
+      "node_modules/worklets/package.json": JSON.stringify({ name: "worklets" }),
+      "node_modules/unrelated/package.json": JSON.stringify({
+        name: "unrelated",
+        "react-native-roku": { entry: "./missing.js" },
+      }),
+    },
+    { ui: "workspace:*", optional: "*" },
+  );
+  symlinkSync(resolve(root, "packages/ui"), resolve(root, "node_modules/ui"), "dir");
+  const plan = libraryNativeModules(root);
+  assert.equal(
+    plan.entries.get("worklets"),
+    resolve(root, "packages/ui/node_modules/worklets/entry.ts"),
+  );
+  assert.deepEqual(
+    plan.modules.map((m) => m.name),
+    ["Storage"],
+  );
+  assert.equal(suppliesImport(plan, "worklets", root), false);
+  assert.equal(
+    suppliesImport(plan, "worklets", resolve(root, "packages/ui/node_modules/animation")),
+    true,
+  );
+});
+
+test("an optional renderer peer is checked before registration and in the author CLI", (t) => {
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
+  const root = app(t, library("example", declared), { example: "*" });
+  const directory = resolve(root, "node_modules/example");
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  const legacy = checkLibrary(directory);
+  assert.equal(legacy.rendererPeer.range, null);
+  assert.match(renderLibraryCheck(legacy), /no peer declared/);
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  pkg.peerDependenciesMeta = { "react-native-roku": { optional: true } };
+  const setRange = (range) => {
+    pkg.peerDependencies = { "react-native-roku": range };
+    writeFileSync(file, JSON.stringify(pkg));
+  };
+  for (const range of ["0.88.4-rc.0", "invalid"]) {
+    setRange(range);
+    assert.match(
+      renderLibraryCheck(checkLibrary(directory)),
+      /Warning: example declares react-native-roku peer/,
+    );
+    const result = libraryNativeModules(root);
+    assert.equal(result.modules.length, 1);
+    assert.deepEqual(result.warnings, [checkLibrary(directory).rendererPeer.warning]);
+    assert.ok(result.warnings[0].includes(range));
+  }
+  pkg["react-native-roku"].binding = 1;
+  setRange(version);
+  const checked = checkLibrary(directory);
+  assert.deepEqual(checked.rendererPeer, { binding: 1, version, range: version, optional: true });
+  assert.match(renderLibraryCheck(checked), /optional peer/);
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  for (const level of [2, null, "1"]) {
+    pkg["react-native-roku"].binding = level;
+    setRange(version);
+    assert.throws(() => checkLibrary(directory), /unsupported Roku binding level/);
+    assert.throws(() => libraryNativeModules(root), /unsupported Roku binding level/);
+  }
+});
+
+test("duplicate native providers stop registration even with mismatched peers", (t) => {
+  const pkg = (range) =>
+    JSON.stringify({
+      name: "other",
+      peerDependencies: { "react-native-roku": range },
+      "react-native-roku": { entry: "./index.js" },
+    });
+  const root = app(
+    t,
+    {
+      "node_modules/other/package.json": pkg("^1.0.0"),
+      "node_modules/other/index.js": "export default 1",
+      "node_modules/ui/package.json": JSON.stringify({ dependencies: { other: "*" } }),
+      "node_modules/ui/node_modules/other/package.json": pkg("*"),
+      "node_modules/ui/node_modules/other/index.js": "export default 2",
+    },
+    { other: "*", ui: "*" },
+  );
+  assert.throws(() => libraryNativeModules(root), /Multiple installed copies.*other/);
+});
+
+test("both bundlers honor package declarations without including local environment files", async (t) => {
+  const root = app(
+    t,
+    {
+      "node_modules/fixture-config/package.json": JSON.stringify({
+        name: "fixture-config",
+        "react-native-roku": { entry: "./roku.js" },
+      }),
+      "node_modules/fixture-config/roku.js": 'export default "declared-entry";',
+      ".env": "SAMPLE=must-not-bundle",
+      "App.js": 'import config from "fixture-config";globalThis.result = config;',
+    },
+    { "fixture-config": "*" },
+  );
+  const metro = withRoku({ projectRoot: root, resolver: {} }).resolver;
+  assert.equal(
+    metro.resolveRequest({ originModulePath: resolve(root, "App.js") }, "fixture-config", "roku")
+      .filePath,
+    resolve(root, "node_modules/fixture-config/roku.js"),
+  );
+  const output = await build({
+    entryPoints: [resolve(root, "App.js")],
+    write: false,
+    bundle: true,
+    plugins: [rokuPlugin({ root })],
+  });
+  assert.match(output.outputFiles[0].text, /declared-entry/);
+  assert.doesNotMatch(output.outputFiles[0].text, /must-not-bundle/);
+});
+
+test("a companion cannot reassign a different installed copy's entry in either dependency order", (t) => {
+  for (const names of [
+    ["widget", "helper"],
+    ["helper", "widget"],
+  ]) {
+    const root = app(
+      t,
+      {
+        "node_modules/widget/package.json": JSON.stringify({
+          name: "widget",
+          version: "2.0.0",
+          "react-native-roku": { entry: "./roku.js" },
+        }),
+        "node_modules/widget/roku.js": "export default 2",
+        "node_modules/helper/package.json": JSON.stringify({
+          name: "helper",
+          dependencies: { widget: "1" },
+          "react-native-roku": { for: "widget", setup: "./setup.js" },
+        }),
+        "node_modules/helper/setup.js": "export default () => {}",
+        "node_modules/helper/node_modules/widget/package.json": JSON.stringify({
+          name: "widget",
+          version: "1.0.0",
+        }),
+      },
+      Object.fromEntries(names.map((name) => [name, "*"])),
+    );
+    assert.throws(() => libraryNativeModules(root), /Multiple installed copies of widget/);
+  }
+});
+
+test("linked providers select native siblings in both frontends without affecting nested dependencies", async (t) => {
+  for (const native of [true, false]) {
+    const root = app(
+      t,
+      {
+        "packages/widget/package.json": JSON.stringify({
+          name: "widget",
+          main: "index.js",
+          "react-native-roku": {
+            nativeModules: { Widget: "./module.js" },
+            ...(!native ? { nativeFiles: false } : {}),
+          },
+        }),
+        "packages/widget/index.js": 'export { default } from "./impl"',
+        "packages/widget/impl.js": 'export default "plain-widget"',
+        "packages/widget/impl.native.js": 'export default "native-widget"',
+        "packages/widget/module.js": "export default () => ({})",
+        "packages/widget/node_modules/other/impl.js": "export default 1",
+        "packages/widget/node_modules/other/impl.native.js": "export default 2",
+      },
+      { widget: "*" },
+    );
+    const directory = resolve(root, "packages/widget");
+    mkdirSync(resolve(root, "node_modules"));
+    symlinkSync(directory, resolve(root, "node_modules/widget"), "dir");
+    const plan = libraryNativeModules(root);
+    const result = await bundle(root, 'import widget from "widget";console.log(widget)', plan);
+    assert.match(result, native ? /native-widget/ : /plain-widget/);
+    const metro = withRoku({ projectRoot: root }, { library: plan }).resolver.resolveRequest;
+    const from = (dir) =>
+      metro(
+        {
+          originModulePath: resolve(dir, "index.js"),
+          resolveRequest: () => ({ type: "sourceFile", filePath: resolve(dir, "impl.js") }),
+        },
+        "./impl",
+        "roku",
+      ).filePath;
+    assert.equal(from(directory), resolve(directory, native ? "impl.native.js" : "impl.js"));
+    const nested = resolve(directory, "node_modules/other");
+    assert.equal(from(nested), resolve(nested, "impl.js"));
+  }
+});
+
+test("the app can choose a companion over a library for one name in either discovery order", (t) => {
+  const spec = { nativeModules: declared, nativeComponents: declared };
+  for (const dependencies of [bothInstalled, { [companionName]: "1", [storage]: "2" }]) {
+    const root = app(
+      t,
+      {
+        ...library(storage, declared),
+        [`node_modules/${storage}/package.json`]: JSON.stringify({
+          name: storage,
+          "react-native-roku": spec,
+        }),
+        ...companion({ binding: 1, libraries: { [storage]: spec } }),
+      },
+      dependencies,
+    );
+    const initial = libraryNativeModules(root);
+    assert.equal(initial.modules[0].package, storage);
+    assert.equal(initial.components[0].package, storage);
+    assert.ok(initial.warnings[0].includes("Selected " + storage));
+    const select = (provider) =>
+      writeFileSync(
+        resolve(root, "roku.config.json"),
+        JSON.stringify({ nativeProviders: { nativeModules: { RNCAsyncStorage: provider } } }),
+      );
+    select(companionName);
+    const result = libraryNativeModules(root);
+    assert.equal(result.modules[0].package, companionName);
+    assert.equal(result.components[0].package, storage);
+    assert.ok(result.warnings[0].includes("Selected " + companionName));
+    select("missing");
+    assert.throws(() => libraryNativeModules(root), /does not supply this name/);
+  }
+});
+
+test("the author check recommends optional target peers on the tested minor", (t) => {
+  const root = app(t, companion(serves));
+  const directory = resolve(root, "node_modules", companionName);
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  const report = () => renderLibraryCheck(checkLibrary(directory));
+  assert.match(report(), /optional peer with a tilde range/);
+  pkg.peerDependencies = { [storage]: "~2.2.0" };
+  pkg.peerDependenciesMeta = { [storage]: { optional: true } };
+  writeFileSync(file, JSON.stringify(pkg));
+  assert.doesNotMatch(report(), /optional peer with a tilde range/);
+});
+
+test("a binding warns once for each renderer import outside its stable contract", (t) => {
+  const root = app(
+    t,
+    {
+      "node_modules/captions/package.json": JSON.stringify({
+        name: "captions",
+        version: "1.0.0",
+        "react-native-roku": {
+          nativeModules: { Caption: "./module.js" },
+          nativeComponents: { CaptionView: "./view.js" },
+          setup: "./setup.js",
+        },
+      }),
+      "node_modules/captions/module.js":
+        'import "react-native-roku/native"; export * from "./helper";',
+      "node_modules/captions/helper.ts":
+        'import "./module"; import type { T } from "react-native-roku/media";',
+      "node_modules/captions/view.js": 'require("react-native-roku/crypto");',
+      "node_modules/captions/setup.js": 'import("react-native-roku/crypto");',
+      "node_modules/captions/not-used.js": 'import "react-native-roku/services";',
+    },
+    { captions: "1" },
+  );
+  const plan = libraryNativeModules(root);
+  assert.equal(plan.modules.length, 1);
+  const warnings = plan.warnings.filter((line) => line.includes("outside the binding"));
+  assert.equal(warnings.length, 2);
+  assert.match(
+    warnings.join("\n"),
+    /helper.ts.*react-native-roku\/media.*docs\/library-support.md/,
+  );
+  assert.match(warnings.join("\n"), /setup.js.*react-native-roku\/crypto/);
+});
+
+test("the renderer peer must cover the first version of a name imported through a binding helper", (t) => {
+  const manifest = (range) =>
+    JSON.stringify({
+      name: "captions",
+      version: "1.0.0",
+      peerDependencies: { "react-native-roku": range },
+      "react-native-roku": { binding: 1, nativeModules: { Caption: "./module.ts" } },
+    });
+  const file = "node_modules/captions/package.json";
+  const root = app(
+    t,
+    {
+      [file]: manifest(">=0.88.4-rc.0 <0.89.0-0"),
+      "node_modules/captions/module.ts": 'export { default } from "./helper";',
+      "node_modules/captions/helper.ts":
+        'import type {SceneGraphVideoRef as Ref} from "react-native-roku/primitives"; export default () => ({});',
+    },
+    { captions: "1" },
+  );
+  assert.throws(
+    () => libraryNativeModules(root),
+    /helper.ts.*SceneGraphVideoRef.*first available in 0.88.4-rc.1.*earlier/,
+  );
+  writeFileSync(resolve(root, file), manifest(">=0.88.4-rc.1 <0.89.0-0"));
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+});
+
+test("only an explicit binding key sets the minimum for providers with older imports", (t) => {
+  const root = app(t, library("example", declared), { example: "*" });
+  const directory = resolve(root, "node_modules/example");
+  const file = resolve(directory, "package.json");
+  const pkg = JSON.parse(readFileSync(file));
+  function setPeer(range) {
+    pkg.peerDependencies = { "react-native-roku": range };
+    writeFileSync(file, JSON.stringify(pkg));
+  }
+  setPeer(">=0.88.4-rc.0 <0.89.0-0");
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  pkg["react-native-roku"].binding = 1;
+  for (const range of [">=0.88.4-rc.0 <0.89.0-0", "0.88.4-rc.0 || >=0.88.4-rc.1", "*", ""]) {
+    setPeer(range);
+    for (const check of [() => libraryNativeModules(root), () => checkLibrary(directory)])
+      assert.throws(check, /binding level 1.*0.88.4-rc.1.*earlier/);
+  }
+  setPeer(">=0.88.4-rc.1 <0.89.0-0");
+  assert.equal(libraryNativeModules(root).modules.length, 1);
+  assert.equal(checkLibrary(directory).rendererPeer.binding, 1);
+});
+
+test("a new field raises the peer only for bindings using the field, including spread helpers", (t) => {
+  const write = (name, source) =>
+    writeFileSync(resolve(root, "node_modules/fixture", name), source);
+  const manifest = (peer) =>
+    JSON.stringify({
+      name: "fixture",
+      peerDependencies: { "react-native-roku": peer },
+      "react-native-roku": { binding: 1, nativeComponents: { Movie: "./view.tsx" } },
+    });
+  const root = app(
+    t,
+    {
+      "node_modules/fixture/package.json": manifest(">=0.88.4-rc.1"),
+      "node_modules/fixture/view.tsx":
+        'import {SceneGraphVideo as Movie} from "react-native-roku/primitives"; import {src} from "./source"; export default () => <Movie source={{...src}}/>;',
+      "node_modules/fixture/source.ts":
+        'const title = "drmParams"; export const src = {uri: "pkg:/maxBandwidth.mp4",format:"mp4",title}; // subtitleTracks',
+    },
+    { fixture: "*" },
+  );
+  assert.equal(libraryNativeModules(root).components.length, 1);
+  for (const [key, source] of [
+    ["drmParams", 'export const src = {drmParams: {keySystem:"widevine"}}'],
+    ["maxBandwidth", "export const src = {maxBandwidth: 512}"],
+    ["minBandwidth", "const minBandwidth = 1; export const src = {minBandwidth}"],
+    ["subtitleTracks", 'export const src = {["subtitleTracks"]: []}'],
+    ["maxBandwidth", 'const src={}; src["maxBandwidth"] = 1; export {src}'],
+    ["maxBandwidth", 'const src={}; src[("maxBandwidth" as const)] = 1; export {src}'],
+    ["drmParams", 'const key="drmParams" as const, alias=key; export const src = {[alias]:value}'],
+    ["minBandwidth", 'const key="minBandwidth"; export const src={}; src[key] = 1;'],
+    ["minBandwidth", "const src={}; src.minBandwidth = 1; export {src}"],
+    ["subtitleTracks", "const {subtitleTracks: tracks} = options; export const src = {}"],
+  ]) {
+    write("source.ts", source);
+    assert.throws(
+      () => libraryNativeModules(root),
+      new RegExp("source.ts.*SceneGraphVideo field " + key + ".*first available in 0.88.4-rc.2"),
+    );
+  }
+  write("package.json", manifest(">=0.88.4-rc.2 <0.89.0-0"));
+  assert.equal(libraryNativeModules(root).components.length, 1);
 });

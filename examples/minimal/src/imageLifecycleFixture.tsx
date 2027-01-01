@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Image } from "expo-image";
+import { Image } from "react-native-roku/image";
 import type { NativeViewHandle } from "react-native";
 
 // Authored 2x2 RGBA PNG, all pixels [34,102,136,255].

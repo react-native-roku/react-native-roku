@@ -130,14 +130,16 @@ console.log(
 }
 
 const consumerConfig = JSON.parse(readFileSync(resolve(packageRoot, "tsconfig.consumer.json")));
-// Adapter paths resolve declarations, so consumers type-check only their own code.
+// Third-party declarations must come from the installed packages.
 assert.deepEqual(
   consumerConfig.compilerOptions.paths,
   Object.fromEntries(
-    Object.entries(adapterModules).map(([name, specifier]) => [
-      name,
-      [manifest.exports["." + specifier.slice("react-native-roku".length)].types],
-    ]),
+    Object.entries(adapterModules)
+      .filter(([name]) => name === "react-native")
+      .map(([name, specifier]) => [
+        name,
+        [manifest.exports["." + specifier.slice("react-native-roku".length)].types],
+      ]),
   ),
 );
 
@@ -283,7 +285,7 @@ const reactDiagnostics = typedConsumer({
     "index.tsx": `${importAll(reactExports)}
 import manifest from "${manifest.name}/package.json";
 import { Text, View } from "react-native";
-import { Image } from "expo-image";
+import { Image } from "react-native";
 const names: Record<string, string> = { app: manifest.name };
 export function App({ title }: { title?: string }) {
   return (
@@ -293,6 +295,24 @@ export function App({ title }: { title?: string }) {
     </View>
   );
 }
+`,
+    "library.tsx": `
+import {
+  registerNativeModule, registerNativeComponent, runNativeSetup, provideAppManifest,
+  declareNativeModuleAbsent, type RokuPlatform, type RokuNativeComponentFactory,
+  type RokuNativeModuleFactory, type RokuSetup,
+} from "${manifest.name}/native";
+const makeModule: RokuNativeModuleFactory = (platform: RokuPlatform) => ({
+  read: (key: string) => platform.storage("preferences").read(key),
+});
+const makeView: RokuNativeComponentFactory = () => () => null;
+const setup: RokuSetup = () => provideAppManifest(() => ({ name: "Example" }));
+registerNativeModule("Example", makeModule);
+registerNativeComponent("ExampleView", makeView);
+runNativeSetup("Example", () => setup);
+declareNativeModuleAbsent("OptionalExample");
+// @ts-expect-error Native modules must return objects.
+registerNativeModule("Invalid", () => 1);
 `,
     "rn-088.tsx": `
 import { createRef } from "react";
@@ -336,7 +356,7 @@ export function getScroll(
   compilerOptions: {
     extends: `${manifest.name}/tsconfig`,
     compilerOptions: { ...strictFlags, resolveJsonModule: true, types: [] },
-    files: ["index.tsx", "rn-088.tsx"],
+    files: ["index.tsx", "rn-088.tsx", "library.tsx"],
   },
 });
 assert.deepEqual(

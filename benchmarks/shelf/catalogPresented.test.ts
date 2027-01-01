@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createElement as h, type ComponentType } from "react";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { ParagraphLayoutCache } from "../../src/layout/paragraphCache";
-import { flexLayoutStatistics } from "../../src/layout/flexLayout";
+import { observeLayout } from "../../src/direct/layoutCounters.fixture";
 import type { SdkSceneGraph } from "../../src/scene/SdkSceneGraph";
 import { SdkTextMetrics } from "../../src/scene/SdkTextMetrics";
 import { RecordingSceneGraph, type RecordedSceneNode } from "../../src/testing/RecordingSceneGraph";
@@ -75,10 +75,11 @@ function numbered(generated: Map<string, string>, value: unknown): unknown {
 }
 
 /** Work counted over one phase of a move. */
+let layout: ReturnType<typeof observeLayout>;
 const counters = {
-  yogaSolves: () => flexLayoutStatistics.solves,
-  yogaMeasures: () => flexLayoutStatistics.measures,
-  yogaStyleWrites: () => flexLayoutStatistics.styleWrites,
+  yogaSolves: () => layout.solves,
+  yogaMeasures: () => layout.measures,
+  yogaStyleWrites: () => layout.styles,
   // Reads of text width and font height from Roku, which are native calls.
   widthReads: () => roku.widthReads,
   heightProbes: () => roku.heightProbes,
@@ -202,6 +203,7 @@ async function journey(Screen: ComponentType, idle = false) {
 }
 
 beforeAll(() => {
+  layout = observeLayout();
   const store = ParagraphLayoutCache.prototype.store;
   vi.spyOn(ParagraphLayoutCache.prototype, "store").mockImplementation(function (
     this: unknown,
@@ -326,8 +328,7 @@ it("lays the neighbours' titles out in idle time so no key lays one out", async 
     // Prefetching laid the long titles out in idle time.
     expect(prefetched.reduce((total, { idle }) => total + idle!.textLayouts, 0)).toBeGreaterThan(0);
     const idleReads = prefetched.reduce((total, { idle }) => total + idle!.widthReads, 0);
-    if (process.env.RNR_TEST_ENGINE === "direct") expect(idleReads).toBe(0);
-    else expect(idleReads).toBeGreaterThan(0);
+    expect(idleReads).toBe(0);
     // Without idle time, a first visit to a long title laid it out at key time.
     expect(unprefetched.some(({ key }) => key.textLayouts > 0)).toBe(true);
   } finally {

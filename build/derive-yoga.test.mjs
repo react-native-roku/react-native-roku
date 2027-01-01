@@ -116,3 +116,63 @@ test("Yoga leaves an unbounded size alone without decoding compact bounds", () =
     lib.Config.destroy(config);
   }
 });
+
+test("Yoga skips unset constraints and still resolves explicit maxima and margin units", () => {
+  // Run the actual generated measure helpers. Count the work they call, so a
+  // reintroduced decode fails even if it still produces the right rectangle.
+  const calls = { margin: 0, unpack: 0 };
+  const code = readFileSync(resolve(packageRoot, yogaDerived), "utf8")
+    .replace("export default function loadYoga", "function loadYoga")
+    .replace("function Qa(a,b,c){", "function Qa(a,b,c){calls.margin++;")
+    .replace("function Ta(a,b,c){", "function Ta(a,b,c){calls.margin++;")
+    .replace("function fc(a,b){", "function fc(a,b){calls.unpack++;");
+  const { lib, constrain, leading, trailing } = runInNewContext(
+    code + "\n({lib:loadYoga(),constrain:qb,leading:ob,trailing:nb})",
+    { calls },
+  );
+  const config = lib.Config.create();
+  const node = lib.Node.createWithConfig(config);
+  const words = lib.HEAP32;
+  const floats = new Float32Array(words.buffer);
+  const pointer = words[node.L.N >> 2];
+  const result = lib._malloc(8);
+  const at = result >> 2;
+  try {
+    const limit = (mode, size) => {
+      words[at] = mode;
+      floats[at + 1] = size;
+      calls.margin = 0;
+      constrain(pointer, 2, 160, 160, result, result + 4);
+      return [words[at], floats[at + 1], calls.margin];
+    };
+    const margin = (reader) => {
+      calls.unpack = 0;
+      reader(result, pointer, 2);
+      return [floats[at], words[at + 1], calls.unpack];
+    };
+    assert.deepEqual(limit(0, NaN), [0, NaN, 0]);
+    assert.deepEqual(limit(2, 256), [2, 256, 0]);
+    assert.deepEqual(margin(leading), [NaN, 0, 0]);
+    assert.deepEqual(margin(trailing), [NaN, 0, 0]);
+    node.setMargin(0, 4);
+    node.setMargin(2, 8);
+    node.setMaxWidth(64);
+    assert.deepEqual(limit(2, 256), [2, 76, 2]);
+    node.setMaxWidthPercent(50);
+    assert.deepEqual(limit(0, NaN), [2, 92, 2]);
+    node.setMaxWidth(NaN);
+    assert.deepEqual(limit(1, 256), [1, 256, 0]);
+    node.setMargin(0, 0);
+    node.setMarginPercent(2, 0);
+    assert.deepEqual(margin(leading), [0, 1, 1]);
+    assert.deepEqual(margin(trailing), [0, 2, 1]);
+    node.setMarginAuto(0);
+    assert.deepEqual(margin(leading), [NaN, 3, 1]);
+    node.setMargin(0, NaN);
+    assert.deepEqual(margin(leading), [NaN, 0, 0]);
+  } finally {
+    lib._free(result);
+    lib.Node.destroy(node);
+    lib.Config.destroy(config);
+  }
+});

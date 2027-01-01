@@ -288,7 +288,7 @@ it.each([
     expect(drawingOrder.at(-1)).toBe("front");
     const border = ring.children[0];
     const surface = avatar.children[0];
-    const content = process.env.RNR_TEST_ENGINE === "direct" ? mask : mask.children[0];
+    const content = mask;
     const photo = content.children[0].children[0];
     expect(photo.type).toBe("poster");
     expect(photo.fields.uri).toBe(asset.uri);
@@ -328,10 +328,10 @@ it.each([
 
     const label = f.byID("caption");
     const font = label.fields.font as SceneNodeRef;
-    if (process.env.RNR_TEST_ENGINE === "direct") {
-      expect(f.measureWidths).not.toHaveBeenCalled();
-      expect(label.fields.text).toBe(textValue);
-    } else expect(f.measureWidths).toHaveBeenCalledWith(font, textValue);
+
+    expect(f.measureWidths).not.toHaveBeenCalled();
+    expect(label.fields.text).toBe(textValue);
+
     expect(f.scene.nodes.get(font.id)?.fields.size).toBe(Math.round(19 * scale));
     expect(f.world(label)[0]).toBeCloseTo(1);
     expect(f.world(label)[3]).toBeCloseTo(1);
@@ -409,13 +409,12 @@ it("reveals the avatar behind the rectangular clip if firmware never opens the m
     expect(attempts()).toHaveLength(1);
     await tickDeadline(0);
 
-    if (process.env.RNR_TEST_ENGINE === "direct") {
-      await vi.waitFor(() => expect(attempts()).toHaveLength(2), settle);
-      const second = writes.indexOf(attempts()[1]!);
-      expect(writes.slice(1, second).some(({ uri }) => !uri)).toBe(true);
-      expect(clipWarnings()).toHaveLength(0);
-      await tickDeadline(1);
-    }
+    await vi.waitFor(() => expect(attempts()).toHaveLength(2), settle);
+    const second = writes.indexOf(attempts()[1]!);
+    expect(writes.slice(1, second).some(({ uri }) => !uri)).toBe(true);
+    expect(clipWarnings()).toHaveLength(0);
+    await tickDeadline(1);
+
     await vi.waitFor(() => expect(mask.children[0].fields.visible).toBe(true), settle);
     expect(mask.fields.maskUri).toBeFalsy();
     expect(f.byID("avatar").fields.clippingRect).toEqual([0, 0, 70.5, 72]);

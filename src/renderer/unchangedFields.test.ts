@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createElement as h, createRef } from "react";
-import { createSceneRoot, sceneNodeReference, type SceneHandle } from "./SceneRoot";
+import { createSceneRoot } from "../direct/index";
+import { sceneNodeReference, type SceneHandle } from "./sceneElements";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 
 function setup({ strict = true } = {}) {

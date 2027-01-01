@@ -1,0 +1,79 @@
+name: Something does not work
+description: A crash, a wrong result, or a screen that looks different on a Roku
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security problems use [private reporting](https://github.com/react-native-roku/react-native-roku/blob/HEAD/SECURITY.md).
+        This issue is public. Remove addresses, account data, local paths, tokens and private media.
+        Keep logs, channel ZIPs and source maps private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected. Add the error code if one was shown (for example `C03_LAYOUT_VALUE`).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: The smallest code that shows it
+      description: Share a small component with sample data or a public reproduction. Include the remote key sequence for a focus problem.
+      render: tsx
+  - type: input
+    id: version
+    attributes:
+      label: react-native-roku version
+      placeholder: "0.88.4-rc.2"
+    validations:
+      required: true
+  - type: input
+    id: react-native
+    attributes:
+      label: React Native version (and Expo SDK, if you use Expo)
+      placeholder: "react-native-tvos 0.88.1-0"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - On a Roku
+        - In the browser preview
+        - During the build
+        - During install or setup
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Roku model, OS version and firmware build
+      description: Look under Settings, System, About. Omit serial numbers. Leave empty for host results.
+      placeholder: "Roku Ultra 4850X, Roku OS 16.0.4"
+  - type: dropdown
+    id: bundler
+    attributes:
+      label: Bundler
+      options:
+        - esbuild (the default)
+        - Metro
+        - I do not know
+  - type: input
+    id: engine
+    attributes:
+      label: Build profile
+      description: Mention the bundler and whether this was a development or production build.
+  - type: input
+    id: tools
+    attributes:
+      label: Computer OS, Node and package manager versions
+      placeholder: "Linux, Node 24.18.1, pnpm 11.23.0"
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Which doctor check failed?
+      description: Use `pnpm run doctor` in a starter or `npm run roku:doctor` in an npm app after `add`. Include only the relevant message with private details removed.
+      render: text

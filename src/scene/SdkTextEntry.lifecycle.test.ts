@@ -301,7 +301,7 @@ it("fences a pending background focus request when an editor opens before font c
       metrics: () => ({ lineHeight: 20, width: (value: string) => value.length * 7 }),
     },
   });
-  const direct = process.env.RNR_TEST_ENGINE === "direct";
+
   function openEditor() {
     target.current!.requestTVFocus();
     editor.current!.focus();
@@ -310,7 +310,7 @@ it("fences a pending background focus request when an editor opens before font c
     // Exercise the actual pending commit on each engine. Direct issues the first
     // native batch after layout effects, while planned can still be preparing.
     useLayoutEffect(() => {
-      if (direct) openEditor();
+      openEditor();
     }, []);
     return h(
       Fragment,
@@ -327,7 +327,7 @@ it("fences a pending background focus request when an editor opens before font c
       finish = resolve;
     });
     render("Background again");
-    if (!direct) openEditor();
+
     expect(editor.current!.isFocused()).toBe(true);
     finish();
     await root.whenCommitted();

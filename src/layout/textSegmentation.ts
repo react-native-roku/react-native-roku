@@ -118,10 +118,12 @@ export function latin1Opportunities(text: string): number[] {
   const opportunities: number[] = [];
   const length = text.length;
   let before = text.charCodeAt(0);
+  let beforeSpace = isLatin1Space(before);
   for (let index = 1; index < length; index++) {
     const after = text.charCodeAt(index);
-    if (!isLatin1Space(after)) {
-      if (isLatin1Space(before)) opportunities.push(index);
+    const afterSpace = isLatin1Space(after);
+    if (!afterSpace) {
+      if (beforeSpace) opportunities.push(index);
       else if (before !== 0xa0 && after !== 0xa0 && after !== 0x2d && before === 0x2d) {
         // "-5" and a hyphen that starts a word stay attached to what follows.
         if (index >= 2 && !isDigit(after)) {
@@ -131,6 +133,7 @@ export function latin1Opportunities(text: string): number[] {
       }
     }
     before = after;
+    beforeSpace = afterSpace;
   }
   opportunities.push(length);
   return opportunities;
@@ -286,11 +289,20 @@ export function breakParagraph(
     // Search the break opportunities inside a window about twice the previous
     // line's length. Widen it only when the window's whole text fits, so a long
     // word or a long remainder is never measured in full.
+    let available = 0;
     for (let limit = Math.max(32, graphemeGuess * 2); ; limit *= 2) {
       const windowEnd = Math.min(count, start + limit);
-      let available = 0;
-      while (next + available < opportunities.length && candidate(available + 1) <= windowEnd)
-        available++;
+      // A break inside the window always fits the search range. Only a
+      // break past its edge can need trimming to account for hanging spaces.
+      // Widening keeps all the opportunities we already found.
+      if (windowEnd === count) available = opportunities.length - next;
+      else {
+        while (
+          next + available < opportunities.length &&
+          (opportunities[next + available] <= windowEnd || candidate(available + 1) <= windowEnd)
+        )
+          available++;
+      }
       if (!available) {
         // The first word reaches past the window.
         const graphemes = fittingGraphemes(windowEnd - start);

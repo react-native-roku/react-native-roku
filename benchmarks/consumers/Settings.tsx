@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, Text, TextInput, View } from "react-native";
 
-import storage from "react-native-roku/async-storage";
+import { runNativeSetup, type RokuStorageSection } from "react-native-roku/native";
+
+let storage: RokuStorageSection;
+runNativeSetup("settings", () => (platform) => {
+  storage = platform.storage("preferences");
+});
 
 const layoutKey = "compact-layout";
 
@@ -12,7 +17,7 @@ export default function Settings() {
   const saving = useRef(false);
   useEffect(() => {
     let mounted = true;
-    storage.getItem(layoutKey).then(
+    storage.read(layoutKey).then(
       (value) => {
         if (mounted)
           setLayout(value === "1" ? "Compact" : value === null ? "Comfortable" : "Error");
@@ -30,10 +35,10 @@ export default function Settings() {
     saving.current = true;
     try {
       if (layout === "Compact") {
-        await storage.removeItem(layoutKey);
+        await storage.write(layoutKey, null);
         setLayout("Comfortable");
       } else {
-        await storage.setItem(layoutKey, "1");
+        await storage.write(layoutKey, "1");
         setLayout("Compact");
       }
     } catch {

@@ -8,7 +8,7 @@ import { dirname, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { rokuPlugin } from "./esbuild.mjs";
 import { packageRoot } from "./index.mjs";
-import { prepareRokuProject } from "./project.mjs";
+
 import {
   browserRemap,
   entryByPreference,
@@ -19,7 +19,6 @@ import {
 } from "./packageResolution.mjs";
 import { isPromisePolyfill, nodeBuiltinName, nodeShimFile, standInFile } from "./nodeBuiltins.mjs";
 import { hasFlowPragma, stripFlow } from "./flowStrip.mjs";
-import { iconFontAssets, iconFontsIn, iconSetNamesImported } from "./iconFonts.mjs";
 const require = createRequire(import.meta.url);
 const { withRoku } = require("./metro.cjs");
 const { packageRokuMetroAsset } = require("./assets.cjs");
@@ -79,7 +78,7 @@ const pkg = (name, manifest, files) => ({
 });
 
 test("workspace query hooks share the app provider across React peer variants of the same version", async () => {
-  const name = "@tanstack/react-query";
+  const name = "fixture-context";
   const main = "index.mjs";
   const query = (version) =>
     pkg(
@@ -99,6 +98,7 @@ test("workspace query hooks share the app provider across React peer variants of
       Object.entries(query(version)).map(([path, source]) => ["workspace/" + path, source]),
     );
   const shared = {
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...query("5.102.8"),
     "entry.js": `import { QueryClientProvider } from "${name}";
       import { client } from "./workspace/hooks.js";
@@ -128,7 +128,7 @@ test("workspace query hooks share the app provider across React peer variants of
 });
 
 test("Metro resolves the app and workspace QueryClientProvider from the same matching installation", (t) => {
-  const name = "@tanstack/react-query";
+  const name = "fixture-context";
   const query = pkg(
     name,
     { version: "5.102.8", main: "index.js", peerDependencies: { react: "^19" } },
@@ -136,6 +136,7 @@ test("Metro resolves the app and workspace QueryClientProvider from the same mat
   );
   const directory = fixture({
     "package.json": '{"name":"app"}',
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...query,
     ...Object.fromEntries(
       Object.entries(query).map(([path, source]) => ["workspace/" + path, source]),
@@ -157,7 +158,7 @@ test("Metro resolves the app and workspace QueryClientProvider from the same mat
 });
 
 test("esbuild honors Metro's require condition for a declared Query singleton", async () => {
-  const name = "@tanstack/react-query";
+  const name = "fixture-context";
   const appQuery = pkg(
     name,
     { version: "4.43.0", exports: { ".": { import: "./index.mjs", default: "./index.cjs" } } },
@@ -175,6 +176,7 @@ test("esbuild honors Metro's require condition for a declared Query singleton", 
     },
   );
   const result = await run({
+    "roku.config.json": JSON.stringify({ sharedPackages: [name] }),
     ...appQuery,
     ...Object.fromEntries(
       Object.entries(workspaceQuery).map(([path, source]) => ["workspace/" + path, source]),
@@ -629,95 +631,6 @@ test("Node module and stand-in names", () => {
   assert.equal(nodeShimFile("fs"), null);
 });
 
-test("icon sets name the font a bundle needs, and only the sets in the bundle", () => {
-  const expo = `import createIconSet from './createIconSet';
-import font from './vendor/Fonts/Ionicons.ttf';
-import glyphMap from './glyphmaps/Ionicons.json';
-export default createIconSet(glyphMap, 'ionicons', font);`;
-  const vectorIcons = `import createIconSet from './lib/create-icon-set';
-const iconSet = createIconSet(glyphMap, 'Ionicons', 'Ionicons.ttf');`;
-  const compiled = `const font_1 = require("./vendor/Fonts/Feather.ttf");
-exports.default = (0, createIconSet_1.default)(glyphMap, 'feather', font_1);`;
-  const root = fixture({
-    "node_modules/@expo/vector-icons/build/Ionicons.js": expo,
-    "node_modules/@expo/vector-icons/build/Feather.js": compiled,
-    "node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf": "ionicons",
-    "node_modules/@expo/vector-icons/build/vendor/Fonts/Feather.ttf": "feather",
-    "node_modules/react-native-vector-icons/Ionicons.js": vectorIcons,
-    "node_modules/react-native-vector-icons/Fonts/Ionicons.ttf": "Ionicons",
-    "node_modules/other/Icons.js": expo,
-  });
-  try {
-    const at = (path) => resolve(root, "node_modules", path);
-    const packageDirectory = at("@expo/vector-icons");
-    assert.deepEqual(
-      iconFontsIn(expo, at("@expo/vector-icons/build/Ionicons.js"), packageDirectory),
-      [{ family: "ionicons", file: at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf") }],
-    );
-    const files = [
-      at("@expo/vector-icons/build/Ionicons.js"),
-      at("@expo/vector-icons/build/Feather.js"),
-      at("react-native-vector-icons/Ionicons.js"),
-      at("other/Icons.js"),
-      at("@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf"),
-    ];
-    assert.deepEqual(Object.keys(iconFontAssets(files)).sort(), [
-      "Ionicons",
-      "feather",
-      "ionicons",
-    ]);
-    // A bundler that cannot drop unused sets packages the ones the app imports.
-    assert.deepEqual(Object.keys(iconFontAssets(files, { only: new Set(["Feather"]) })), [
-      "feather",
-    ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-  assert.deepEqual(
-    [
-      ...iconSetNamesImported(
-        `import {Ionicons, MaterialIcons as MI} from "@expo/vector-icons";
-import Feather from "@expo/vector-icons/build/Feather";
-const Fa = require("react-native-vector-icons/FontAwesome");
-import {Other} from "somewhere-else";`,
-      ),
-    ].sort(),
-    ["Feather", "FontAwesome", "Ionicons", "MaterialIcons"],
-  );
-});
-
-test("FontAwesome multi-style sets package the families their React Native components request", (t) => {
-  const packageName = "node_modules/react-native-vector-icons";
-  const root = fixture({
-    [`${packageName}/FontAwesome5.js`]: "export default createFA5iconSet(map, metadata, false);",
-    [`${packageName}/FontAwesome6.js`]: "export default createFA6iconSet(map, metadata, false);",
-    [`${packageName}/FontAwesome6Pro.js`]: "export default createFA6iconSet(map, metadata, true);",
-    [`${packageName}/Fonts/FontAwesome5_Brands.ttf`]: "brands 5",
-    [`${packageName}/Fonts/FontAwesome5_Regular.ttf`]: "regular 5",
-    [`${packageName}/Fonts/FontAwesome5_Solid.ttf`]: "solid 5",
-    [`${packageName}/Fonts/FontAwesome6_Brands.ttf`]: "brands 6",
-    [`${packageName}/Fonts/FontAwesome6_Regular.ttf`]: "regular 6",
-    [`${packageName}/Fonts/FontAwesome6_Solid.ttf`]: "solid 6",
-    [`${packageName}/Fonts/FontAwesome6_Pro_Thin.ttf`]: "thin 6",
-    [`${packageName}/Fonts/FontAwesome6_Pro_Sharp_Solid.ttf`]: "sharp 6",
-  });
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const at = (path) => resolve(root, packageName, path);
-  const files = ["FontAwesome5.js", "FontAwesome6.js", "FontAwesome6Pro.js"].map(at);
-  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome5"]) }), {
-    "FontAwesome5Brands-Regular": at("Fonts/FontAwesome5_Brands.ttf"),
-    "FontAwesome5Free-Regular": at("Fonts/FontAwesome5_Regular.ttf"),
-    "FontAwesome5Free-Solid": at("Fonts/FontAwesome5_Solid.ttf"),
-  });
-  assert.deepEqual(iconFontAssets(files, { only: new Set(["FontAwesome6", "FontAwesome6Pro"]) }), {
-    "FontAwesome6Brands-Regular": at("Fonts/FontAwesome6_Brands.ttf"),
-    "FontAwesome6Free-Regular": at("Fonts/FontAwesome6_Regular.ttf"),
-    "FontAwesome6Free-Solid": at("Fonts/FontAwesome6_Solid.ttf"),
-    "FontAwesome6Pro-Thin": at("Fonts/FontAwesome6_Pro_Thin.ttf"),
-    "FontAwesome6Sharp-Solid": at("Fonts/FontAwesome6_Pro_Sharp_Solid.ttf"),
-  });
-});
-
 test("esbuild: a .ttf import is a small description of the file", async () => {
   const { exports } = await run({
     "fonts/Face.ttf": "not really a font",
@@ -826,80 +739,6 @@ test("Metro: font files become a description, and image preparation is unchanged
   }
 });
 
-test("a build packages the icon fonts its bundle uses, and roku.config.json fonts win by name", async (t) => {
-  const parent = resolve(packageRoot, ".local");
-  mkdirSync(parent, { recursive: true });
-  const root = mkdtempSync(resolve(parent, "icon-fonts-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const write = (path, text) => {
-    mkdirSync(resolve(root, path, ".."), { recursive: true });
-    writeFileSync(resolve(root, path), text);
-  };
-  const set = (name, family) =>
-    write(
-      `node_modules/@expo/vector-icons/build/${name}.js`,
-      `import createIconSet from "./createIconSet";
-import font from "./vendor/Fonts/${name}.ttf";
-const glyphMap = { home: 1 };
-export default createIconSet(glyphMap, "${family}", font);`,
-    );
-  write(
-    "node_modules/@expo/vector-icons/package.json",
-    '{"name":"@expo/vector-icons","sideEffects":false,"main":"build/Icons.js"}',
-  );
-  write(
-    "node_modules/@expo/vector-icons/build/createIconSet.js",
-    `import { Text } from "react-native";
-import { createElement } from "react";
-export default (glyphMap, fontFamily, font) => (props) =>
-  createElement(Text, { style: { fontFamily } }, String.fromCodePoint(glyphMap[props.name]));`,
-  );
-  write(
-    "node_modules/@expo/vector-icons/build/Icons.js",
-    `export { default as Ionicons } from "./Ionicons";
-export { default as Feather } from "./Feather";
-export { default as Entypo } from "./Entypo";`,
-  );
-  set("Ionicons", "ionicons");
-  set("Feather", "feather");
-  set("Entypo", "entypo");
-  for (const name of ["Ionicons", "Feather", "Entypo"])
-    write(`node_modules/@expo/vector-icons/build/vendor/Fonts/${name}.ttf`, name + " bytes");
-  write("assets/Mine.ttf", "my own bytes");
-  write(
-    "roku.config.json",
-    JSON.stringify({
-      name: "IconApp",
-      entry: "src/App.tsx",
-      fonts: {
-        defaultFamily: "Mine",
-        assets: { Mine: "./assets/Mine.ttf", feather: "./assets/Mine.ttf" },
-      },
-    }),
-  );
-  write(
-    "src/App.tsx",
-    `import { Ionicons, Feather } from "@expo/vector-icons";
-export default function App() { return <><Ionicons name="home" /><Feather name="home" /></>; }`,
-  );
-  const result = await prepareRokuProject(root);
-  // Ionicons is used and packaged; Entypo is in the package but unused, so it is left out;
-  // Feather's family is already named in roku.config.json, which wins.
-  const importedIonicons =
-    "rnr-font:node_modules/@expo/vector-icons/build/vendor/Fonts/Ionicons.ttf";
-  assert.deepEqual(Object.keys(result.fonts.assets).sort(), [
-    "Mine",
-    "feather",
-    "ionicons",
-    importedIonicons,
-  ]);
-  assert.equal(result.fonts.assets[importedIonicons], result.fonts.assets.ionicons);
-  assert.equal(readFileSync(result.fonts.assets.ionicons, "utf8"), "Ionicons bytes");
-  assert.equal(readFileSync(result.fonts.assets.feather, "utf8"), "my own bytes");
-  const source = readFileSync(resolve(result.generated, "fontAssets.ts"), "utf8");
-  assert.match(source, /"ionicons":font\d/);
-});
-
 test("esbuild: the plain file beats a .native file, a lone .native file is used, and .roku beats both", async () => {
   const files = {
     "node_modules/drawer/package.json": '{"name":"drawer","main":"index.js"}',
@@ -940,56 +779,15 @@ test("esbuild: require() takes the require condition and import takes import", a
   assert.deepEqual(JSON.parse(JSON.stringify(exports.out)), ["cjs", "esm"]);
 });
 
-test("both video imports select the installed fork's Roku entry in esbuild and Metro", async () => {
-  const files = pkg(
-    "react-native-video-roku",
-    { roku: "src/index.roku.js", main: "plain.js" },
-    {
-      "src/index.roku.js": 'export default {source:"roku-video"};',
-      "plain.js": 'throw Error("unexpected generic entry");',
-    },
-  );
-  const compiled = await run(
-    files,
-    'import a from "react-native-video"; import b from "react-native-video-roku"; export const same = a === b && b.source === "roku-video";',
-  );
-  assert.equal(compiled.exports.same, true);
-  const root = fixture(files);
-  try {
-    const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
-    for (const name of ["react-native-video", "react-native-video-roku"])
-      assert.equal(
-        metro({ originModulePath: resolve(root, "entry.js") }, name, "roku").filePath,
-        resolve(root, "node_modules/react-native-video-roku/src/index.roku.js"),
-      );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("a missing fork or invalid Roku entry leaves the built-in video adapter available", () => {
-  for (const entry of [undefined, "", "../outside.js", "missing.js"]) {
-    const root = fixture(
-      entry === undefined ? {} : pkg("react-native-video-roku", { roku: entry }, {}),
-    );
-    try {
-      const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
-      assert.match(
-        metro({ originModulePath: resolve(root, "entry.js") }, "react-native-video", "roku")
-          .filePath,
-        /reactNativeVideo\.ts$/,
-      );
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-});
-
-test("Paper selects its native ripple leaf without enabling native files for other modules", async (t) => {
+test("a package selects a native leaf without enabling native files for other modules", async (t) => {
   const base = "src/components/TouchableRipple/TouchableRipple";
   const files = pkg(
     "react-native-paper",
-    { main: "./index.js", "react-native": "./index.js" },
+    {
+      main: "./index.js",
+      "react-native": "./index.js",
+      "react-native-roku": { nativeFiles: false, files: { [base]: "./" + base + ".native.js" } },
+    },
     {
       "index.js": `export { default as ripple } from "./${base}"; export { default as unrelated } from "./other";`,
       [base + ".js"]: 'export default "DOM ripple";',
@@ -998,6 +796,10 @@ test("Paper selects its native ripple leaf without enabling native files for oth
       "other.native.js": 'export default "native sibling";',
     },
   );
+  files["package.json"] = JSON.stringify({
+    name: "app",
+    dependencies: { "react-native-paper": "*" },
+  });
   const { exports } = await run(files, 'export * from "react-native-paper";');
   assert.deepEqual({ ...exports }, { ripple: "native ripple", unrelated: "regular sibling" });
   const root = fixture(files);
@@ -1010,30 +812,57 @@ test("Paper selects its native ripple leaf without enabling native files for oth
   );
 });
 
-test("a nested project adopts a hoisted video fork only when its own manifest opts in", (t) => {
-  const parent = fixture({
-    ...pkg(
-      "react-native-video-roku",
-      { roku: "index.roku.js" },
-      { "index.roku.js": "export default 1;" },
-    ),
-    "nested/package.json": '{"name":"replacement"}',
-  });
-  t.after(() => rmSync(parent, { recursive: true, force: true }));
-  const root = resolve(parent, "nested");
-  const context = { originModulePath: resolve(root, "entry.js") };
-  const resolveVideo = () =>
-    withRoku({ projectRoot: root }).resolver.resolveRequest(context, "react-native-video", "roku");
-  assert.match(resolveVideo().filePath, /reactNativeVideo\.ts$/);
-  writeFileSync(
-    resolve(root, "package.json"),
-    JSON.stringify({
-      name: "replacement",
-      dependencies: { "react-native-video-roku": "6.19.2-roku.1" },
+test("a library can isolate a phone SDK with one TV or Roku file and no registration", async (t) => {
+  const guide = readFileSync(resolve(packageRoot, "docs/porting-a-library.md"), "utf8");
+  const example = guide.split("**`picker.roku.js`**\n\n```js\n")[1].split("\n```")[0];
+  for (const platform of ["tv", "roku"]) {
+    const sibling = "picker." + platform + ".js";
+    const files = pkg(
+      "example-picker",
+      { main: "index.js" },
+      {
+        "index.js": 'export * from "./picker";',
+        "picker.js": 'import "missing-phone-sdk";',
+        "picker.tv.js": 'throw Error("Roku variant should win");',
+        [sibling]: example,
+      },
+    );
+    const result = await run(files, 'export * from "example-picker";');
+    assert.equal(result.exports.canPick(), false);
+    await assert.rejects(result.exports.pick(), { code: "ERR_UNAVAILABLE" });
+    const root = fixture({
+      ...files,
+      "package.json": '{"name":"app","dependencies":{"example-picker":"1"}}',
+    });
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const entry = resolve(root, "node_modules/example-picker/index.js");
+    const metro = withRoku({ projectRoot: root }).resolver.resolveRequest;
+    assert.equal(
+      metro({ originModulePath: entry }, "./picker", "roku").filePath,
+      resolve(dirname(entry), sibling),
+    );
+  }
+});
+
+test("consumer TypeScript resolves the roku export and .roku sibling first", (t) => {
+  const ts = require("@typescript/typescript6");
+  const root = fixture({
+    "app.ts": "",
+    "node_modules/widget/package.json": JSON.stringify({
+      name: "widget",
+      exports: { roku: "./entry.ts", default: "./other.ts" },
     }),
-  );
-  assert.equal(
-    resolveVideo().filePath,
-    resolve(parent, "node_modules/react-native-video-roku/index.roku.js"),
-  );
+    "node_modules/widget/entry.ts": "export * from './view'",
+    "node_modules/widget/other.ts": "",
+    "node_modules/widget/view.roku.ts": "",
+    "node_modules/widget/view.ts": "",
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const config = JSON.parse(readFileSync(resolve(packageRoot, "tsconfig.consumer.json"), "utf8"));
+  const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, packageRoot);
+  const file = (name, from) =>
+    ts.resolveModuleName(name, from, options, ts.sys).resolvedModule?.resolvedFileName;
+  const entry = resolve(root, "node_modules/widget/entry.ts");
+  assert.equal(file("widget", resolve(root, "app.ts")), entry);
+  assert.equal(file("./view", entry), resolve(root, "node_modules/widget/view.roku.ts"));
 });

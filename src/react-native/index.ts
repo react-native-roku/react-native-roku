@@ -2,7 +2,7 @@ export { AppRegistry } from "../application/AppRegistry";
 export { AssetRegistry } from "./assetRegistry";
 export type { AssetDestPathResolver, PackagerAsset } from "./assetRegistry";
 export { View, Text, Pressable } from "./primitives";
-export type { PressableStateCallbackType } from "./primitives";
+export type { PressableStateCallbackType, ViewProps } from "./primitives";
 export { StyleSheet } from "./styleSheet";
 export type { NativeStyle } from "./styleSheet";
 export type {
@@ -88,7 +88,8 @@ export {
 } from "./propTypes";
 export { InteractionManager } from "./interactionManager";
 export { Appearance, AppState, AccessibilityInfo } from "./environment";
-export { SafeAreaView } from "./safeArea";
+// Roku channels fill their viewport. The third-party provider owns inset contexts.
+export { View as SafeAreaView } from "./primitives";
 export { Image, ImageBackground } from "./image";
 export { ScrollView } from "./scrollView";
 export type { ScrollViewInstance } from "./scrollView";

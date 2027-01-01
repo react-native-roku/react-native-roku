@@ -67,3 +67,66 @@ export function packagedFontMetrics(assets) {
   }
   return faces;
 }
+
+// The SDK emits non-ASCII literals as six-byte escapes. For long runs of
+// advances a list of decimal widths is smaller. Bound the number of arguments
+// passed to fromCharCode and leave large contiguous scripts intact.
+function encodeRanges(ranges) {
+  if (
+    !Array.isArray(ranges) ||
+    ranges.some(
+      (range) => !Array.isArray(range) || range.length !== 2 || typeof range[1] !== "string",
+    )
+  )
+    return ranges;
+  const packed = ranges.map(([start, widths]) => {
+    if (widths.length > 1024) return [start, widths];
+    const units = Array.from({ length: widths.length }, (_, i) => widths.charCodeAt(i));
+    return [start, units];
+  });
+  const source = JSON.stringify(packed);
+  const literalSize = (text) => JSON.stringify(text).replace(/[^ -~]/g, "......").length;
+  return literalSize(source) + 512 < literalSize(ranges) ? source : ranges;
+}
+
+/** Generate a mount expression. Keep non-ASCII data out of the initial JSON
+ * parse. Each face restores its own original ranges once, on the first lookup. */
+export function optionsSource(options) {
+  if (!Object.keys(options).length) return "{}";
+  const metrics = options.packagedFontMetrics;
+  const packed = [];
+  if (metrics && typeof metrics === "object" && !Array.isArray(metrics)) {
+    const faces = Object.create(null);
+    for (const [name, face] of Object.entries(metrics)) {
+      if (!Array.isArray(face?.ranges))
+        return `JSON.parse(${JSON.stringify(JSON.stringify(options))})`;
+      const ranges = encodeRanges(face.ranges);
+      // Store the blobs separately so startup need not scan their contents.
+      faces[name] = {
+        ...face,
+        ranges: typeof ranges === "string" ? packed.push(ranges) - 1 : ranges,
+      };
+    }
+    if (packed.length) options = { ...options, packagedFontMetrics: faces };
+  }
+  const parsed = `JSON.parse(${JSON.stringify(JSON.stringify(options))})`;
+  if (!packed.length) return parsed;
+  return `((options) => {
+    const packed = ${JSON.stringify(packed)};
+    const metrics = options.packagedFontMetrics;
+    for (const name of Object.keys(metrics)) {
+      const face = metrics[name];
+      if (typeof face.ranges !== "number") continue;
+      const data = packed[face.ranges];
+      Object.defineProperty(face, "ranges", { get() {
+        const ranges = JSON.parse(String(data));
+        for (const range of ranges) {
+          if (typeof range[1] !== "string") range[1] = String.fromCharCode(...range[1]);
+        }
+        Object.defineProperty(face, "ranges", {value:ranges, writable:true});
+        return ranges;
+      }});
+    }
+    return options;
+  })(${parsed})`;
+}

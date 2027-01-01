@@ -16,7 +16,12 @@ import {
   type ReactNode,
   type RefAttributes,
 } from "react";
-import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
+import {
+  View,
+  useCollectionCell,
+  type NativeElementProps,
+  type NativeRemotePressHandlers,
+} from "./primitives";
 import { firstFrameMatch } from "./flatListBounds";
 import {
   itemKey,
@@ -36,7 +41,7 @@ import {
 } from "./scrollView";
 import { flattenStyle, type NativeStyle } from "./styleSheet";
 import type { LayoutStyle } from "../layout/flexLayout";
-import { coveredCollectionLayouts, layoutOnlyCollectionCell } from "./nativeLayout";
+import { coveredCollectionLayouts, collectionSpace, type CollectionSpace } from "./nativeLayout";
 import { useNativeHost } from "./nativeHostContext";
 import { degraded, warnOnce } from "../host/degrade";
 import { RokuHostError } from "../scene/sceneGraph.types";
@@ -51,7 +56,6 @@ import {
 } from "./flatListViewability";
 export type { ViewabilityConfig, ViewabilityInfo, ViewToken } from "./flatListViewability";
 
-declare const __RNR_EXPERIMENT_DIRECT_COMMIT__: boolean;
 export const EMPTY_LIST_DATA: readonly never[] = [];
 type Boundary = ReactElement | ComponentType<Record<string, never>> | null;
 export interface FlatListSeparators {
@@ -191,68 +195,58 @@ interface CellProps<T> {
   readonly updates: Map<string, SeparatorUpdate>;
 }
 
-/** Separator state and callback authority belong to one mounted keyed cell.
- * A retired callback cannot target a later cell that reuses the same key. */
-let horizontalCollectionCellStyle: LayoutStyle;
-let horizontalLayoutOnlyCellStyle: LayoutStyle & { readonly [layoutOnlyCollectionCell]: true };
-RNR_DIRECT: horizontalCollectionCellStyle = {
+const horizontalCellStyle: LayoutStyle = {
   flexDirection: "row",
   flexShrink: 0,
   [Symbol.for("react-native-roku.horizontalCollectionCell")]: true,
 };
-RNR_DIRECT: horizontalLayoutOnlyCellStyle = {
-  ...horizontalCollectionCellStyle,
-  [layoutOnlyCollectionCell]: true,
-};
+const verticalCellStyle: LayoutStyle = {};
 
-function FlatListCellContent<T>(props: CellProps<T>) {
-  const host = useNativeHost(),
-    current = useRef(props),
-    live = useRef(false),
-    [separatorProps, setSeparatorProps] = useState<Readonly<Record<string, unknown>>>({
-      highlighted: false,
-    });
-  const update = useCallback<SeparatorUpdate>(
-    (next) => {
-      if (live.current && host.active) setSeparatorProps((previous) => ({ ...previous, ...next }));
-    },
-    [host],
-  );
-  useLayoutEffect(() => {
-    current.current = props;
+/** Separator state and callback authority belong to one mounted keyed cell.
+ * A retired callback cannot target a later cell that reuses the same key. */
+function FlatListCellContent<T>(props: CellProps<T>): ReactElement {
+  const host = useNativeHost();
+  const { cellKey, horizontal, measure, updates, previousKey } = props;
+  const [separatorProps, setSeparatorProps] = useState<Readonly<Record<string, unknown>>>({
+    highlighted: false,
   });
-  useLayoutEffect(() => {
-    live.current = true;
-    props.updates.set(props.cellKey, update);
-    return () => {
-      live.current = false;
-      if (props.updates.get(props.cellKey) === update) props.updates.delete(props.cellKey);
+  // The registration itself is the lifetime check. Keep only the adjacent
+  // key from the last commit, so abandoned renders cannot redirect a press.
+  const binding = useMemo(() => {
+    const update: SeparatorUpdate = (next) => {
+      if (host.active && updates.get(cellKey) === update)
+        setSeparatorProps((previous) => ({ ...previous, ...next }));
     };
-  }, [props.updates, props.cellKey, update]);
-  const separators = useMemo<FlatListSeparators>(() => {
     const submit = (
       keys: readonly (string | undefined)[],
       next: Readonly<Record<string, unknown>>,
     ) => {
-      const owner = current.current;
-      if (!live.current || !host.active || owner.updates.get(owner.cellKey) !== update) return;
+      if (!host.active || updates.get(cellKey) !== update) return;
       host.runSync(() => {
-        for (const key of keys) if (key != null) owner.updates.get(key)?.(next);
+        for (const key of keys) if (key != null) updates.get(key)?.(next);
       });
     };
-    return {
-      highlight: () =>
-        submit([current.current.cellKey, current.current.previousKey], { highlighted: true }),
-      unhighlight: () =>
-        submit([current.current.cellKey, current.current.previousKey], { highlighted: false }),
-      updateProps: (select, next) =>
-        submit(
-          [select === "leading" ? current.current.previousKey : current.current.cellKey],
-          next,
-        ),
+    const owner = {
+      previousKey: undefined as string | undefined,
+      mount() {
+        updates.set(cellKey, update);
+        return () => {
+          if (updates.get(cellKey) === update) updates.delete(cellKey);
+        };
+      },
+      separators: {
+        highlight: () => submit([cellKey, owner.previousKey], { highlighted: true }),
+        unhighlight: () => submit([cellKey, owner.previousKey], { highlighted: false }),
+        updateProps: (select, next) =>
+          submit([select === "leading" ? owner.previousKey : cellKey], next),
+      } satisfies FlatListSeparators,
     };
-  }, [host, update]);
-  const { cellKey, horizontal, measure } = props;
+    return owner;
+  }, [host, updates, cellKey]);
+  useLayoutEffect(() => {
+    binding.previousKey = previousKey;
+  }, [binding, previousKey]);
+  useLayoutEffect(binding.mount, [binding]);
   const onLayout = useCallback(
     (event: unknown) =>
       measure(
@@ -268,20 +262,18 @@ function FlatListCellContent<T>(props: CellProps<T>) {
       : isValidElement(props.separator)
         ? props.separator
         : createElement(props.separator, { ...separatorProps, leadingItem: props.item });
+  // The item and separator still share one keyed layout box. A declared
+  // length never consumes the internal measurement callback.
+  const cell = useCollectionCell(
+    host,
+    horizontal ? horizontalCellStyle : verticalCellStyle,
+    horizontal && !!props.declaredLayout,
+    props.declaredLayout ? undefined : onLayout,
+  );
   return createElement(
-    View,
-    {
-      style: horizontal
-        ? typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ === "undefined" ||
-          __RNR_EXPERIMENT_DIRECT_COMMIT__
-          ? props.declaredLayout
-            ? horizontalLayoutOnlyCellStyle
-            : horizontalCollectionCellStyle
-          : { flexDirection: "row", flexShrink: 0 }
-        : undefined,
-      onLayout,
-    },
-    props.renderItem({ item: props.item, index: props.index, separators }),
+    "group",
+    cell,
+    props.renderItem({ item: props.item, index: props.index, separators: binding.separators }),
     separator,
   );
 }
@@ -308,9 +300,19 @@ function useBatchedWindow(
   batch: number,
   period: number,
   scroll: { readonly current: ScrollViewHandle | null },
+  committed: {
+    readonly window: { current: CollectionWindow };
+    readonly space: CollectionSpace;
+    readonly viewport: number;
+  },
 ) {
   const host = useNativeHost();
-  const [retained, setRetained] = useState(target);
+  // The visible window is already committed by the time the layout effect
+  // runs. Only a deferred batch needs to schedule another render. Keep its
+  // identity until commit so an interrupted render cannot consume the batch.
+  const [batchWindow, setRetained] = useState(target);
+  const consumed = useRef<CollectionWindow | undefined>(undefined);
+  const retained = consumed.current === batchWindow ? committed.window.current : batchWindow;
   const committedKeys = useRef(keys);
   const committedVisible = useRef<CollectionWindow | undefined>(undefined);
   // True once the mounted window has reached its wanted overscan. From then on a
@@ -378,14 +380,16 @@ function useBatchedWindow(
           : settled;
   const { first, last } = window;
   useLayoutEffect(() => {
+    consumed.current = batchWindow;
     committedKeys.current = keys;
     committedVisible.current = measured ? visible : undefined;
+    committed.window.current = window;
+    const { space } = committed;
+    space.viewport = committed.viewport;
+    space.before = first > 0 && (measured && first > target.first ? "filling" : "unmounted");
+    space.after = last < keys.length && (measured && last < target.last ? "filling" : "unmounted");
   });
   useLayoutEffect(() => {
-    if (retained.first !== first || retained.last !== last) {
-      setRetained({ first, last });
-      return;
-    }
     if (!measured) return;
     if (first === target.first && last === target.last) {
       caughtUp.current = true;
@@ -405,32 +409,29 @@ function useBatchedWindow(
       function queueBatch(waitForFocus?: true) {
         deferred = InteractionManager.runAfterInteractions(() => {
           if (cancelled || !host.active) return;
-          RNR_DIRECT: if (
-            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__
-          ) {
-            const input = host.input;
-            const id = scroll.current?.nativeID;
-            if (id !== undefined && host.whenCollectionUncovered) {
-              stopWaiting = host.whenCollectionUncovered(id, () => queueBatch(true));
-              if (stopWaiting) return;
-            }
-            if (input && (input.selectDown || (waitForFocus && input.focusRequestPending))) {
-              // Let Select publish its own commit, and let a revealed screen
-              // restore native focus before materializing more offscreen rows.
-              stopWaiting = input.subscribeActivity((activity) => {
-                if (
-                  (waitForFocus && input.focusRequestPending) ||
-                  (activity !== "key" && input.selectDown)
-                )
-                  return;
-                stopWaiting?.();
-                stopWaiting = undefined;
-                queueBatch(waitForFocus);
-              });
-              return;
-            }
+
+          const input = host.input;
+          const id = scroll.current?.nativeID;
+          if (id !== undefined && host.whenCollectionUncovered) {
+            stopWaiting = host.whenCollectionUncovered(id, () => queueBatch(true));
+            if (stopWaiting) return;
           }
+          if (input && (input.selectDown || (waitForFocus && input.focusRequestPending))) {
+            // Let Select publish its own commit, and let a revealed screen
+            // restore native focus before materializing more offscreen rows.
+            stopWaiting = input.subscribeActivity((activity) => {
+              if (
+                (waitForFocus && input.focusRequestPending) ||
+                (activity !== "key" && input.selectDown)
+              )
+                return;
+              stopWaiting?.();
+              stopWaiting = undefined;
+              queueBatch(waitForFocus);
+            });
+            return;
+          }
+
           caughtUp.current = false;
           const insideFirst = Math.max(first, target.first);
           const insideLast = Math.min(last, target.last);
@@ -442,17 +443,12 @@ function useBatchedWindow(
           const trailing = Math.min(after, batch - leading);
           const extra = Math.min(before - leading, batch - leading - trailing);
           const next = { first: insideFirst - leading - extra, last: insideLast + trailing };
-          RNR_DIRECT: if (
-            typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-            __RNR_EXPERIMENT_DIRECT_COMMIT__
-          ) {
-            // Native focus keys have their own commit. Queue overscan at the
-            // same default priority as the other data for the row.
-            if (host.hasNativeFocusRouter) setRetained(next);
-            else host.runSync(() => setRetained(next));
-            return yieldAfterInteractionTask;
-          }
-          host.runSync(() => setRetained(next));
+
+          // Native focus keys have their own commit. Queue overscan at the
+          // same default priority as the other data for the row.
+          if (host.hasNativeFocusRouter) setRetained(next);
+          else host.runSync(() => setRetained(next));
+          return yieldAfterInteractionTask;
         });
       },
       lagging ? Math.max(period, QUIET_PERIOD) : period,
@@ -461,7 +457,7 @@ function useBatchedWindow(
       cancelled = true;
       clearTimeout(timer);
       deferred?.cancel();
-      RNR_DIRECT: stopWaiting?.();
+      stopWaiting?.();
     };
   }, [
     host,
@@ -470,7 +466,7 @@ function useBatchedWindow(
     last,
     target.first,
     target.last,
-    retained,
+    batchWindow,
     keys,
     batch,
     period,
@@ -562,6 +558,13 @@ function FlatListWindow<T>(
   // Callback identity is compared over the last committed window. A scroll
   // commit keeps the same props, so it reuses both caches without callbacks.
   const committedWindow = useRef<CollectionWindow>({ first: 0, last: 0 });
+  // A directional key asks whether this list can still go on in its direction.
+  const space = useRef<CollectionSpace>({
+    horizontal,
+    viewport: 0,
+    before: false,
+    after: false,
+  }).current;
   const keyCache = useRef<CollectionKeys<T> | null>(null);
   const keyState = resolveKeys(
     keyCache.current,
@@ -679,6 +682,7 @@ function FlatListWindow<T>(
     batch,
     period,
     scroll,
+    { window: committedWindow, space, viewport },
   );
   const mounted = props.data.slice(first, last);
   const before = layout.frames[first]?.offset ?? 0,
@@ -777,15 +781,9 @@ function FlatListWindow<T>(
   useLayoutEffect(() => {
     live.current = true;
     let focusScroll: ReturnType<typeof bindFocusScrollOffset>;
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-      scroll.current
-    )
-      focusScroll = bindFocusScrollOffset(scroll.current, setOffset);
+    if (scroll.current) focusScroll = bindFocusScrollOffset(scroll.current, setOffset);
     return () => {
-      RNR_DIRECT: if (focusScroll?.onFocusScroll === setOffset)
-        focusScroll.onFocusScroll = undefined;
+      if (focusScroll?.onFocusScroll === setOffset) focusScroll.onFocusScroll = undefined;
       live.current = false;
       endGeneration.current++;
     };
@@ -867,9 +865,6 @@ function FlatListWindow<T>(
     for (const key of measurements.current.keys())
       if (!currentKeys.has(key)) measurements.current.delete(key);
   }, [keys]);
-  useLayoutEffect(() => {
-    committedWindow.current = { first, last };
-  }, [first, last]);
   const warnedDuplicates = useRef<readonly string[]>([]);
   useLayoutEffect(() => {
     if (duplicates.length === 0 || warnedDuplicates.current === duplicates) return;
@@ -977,13 +972,7 @@ function FlatListWindow<T>(
     let needsWindowUpdate = true;
     // A focus reveal can already have reconciled this offset in the same turn
     // as its translation. Keep the public event and edge delivery after commit.
-    RNR_DIRECT: if (
-      typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-      __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-      !forceWindowUpdate &&
-      observedOffset === value
-    )
-      needsWindowUpdate = false;
+    if (!forceWindowUpdate && observedOffset === value) needsWindowUpdate = false;
     nativeOffset.current = value;
     if (needsWindowUpdate) host.runSync(() => setOffset(value));
     observeEdges({ offset: value });
@@ -1153,7 +1142,11 @@ function FlatListWindow<T>(
             {},
             createElement(View, {
               key: "before",
-              style: { [dimension]: before, flexShrink: 0 },
+              style: {
+                [dimension]: before,
+                flexShrink: 0,
+                [collectionSpace]: space,
+              } as LayoutStyle,
               onLayout(event) {
                 if (props.ListHeaderComponent == null) return;
                 // The following cell's committed origin includes the header's
@@ -1184,7 +1177,7 @@ function FlatListWindow<T>(
             }),
             createElement(View, {
               key: "after",
-              style: { [dimension]: after, flexShrink: 0 },
+              style: { [dimension]: after, flexShrink: 0, [collectionSpace]: space } as LayoutStyle,
             }),
           ),
       props.ListFooterComponent
@@ -1196,12 +1189,7 @@ function FlatListWindow<T>(
         : null,
     ),
   };
-  RNR_DIRECT: if (
-    typeof __RNR_EXPERIMENT_DIRECT_COMMIT__ !== "undefined" &&
-    __RNR_EXPERIMENT_DIRECT_COMMIT__ &&
-    props.getItemLayout &&
-    !props.renderScrollComponent
-  ) {
+  if (props.getItemLayout && !props.renderScrollComponent) {
     coveredCollectionLayouts.set(scrollProps.onLayout!, (rect) => {
       const length = rect[dimension];
       if (length > 0) {

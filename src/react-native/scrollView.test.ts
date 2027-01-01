@@ -1,26 +1,20 @@
-import { createElement, createRef, useState, useId } from "react";
+import { createElement, createRef, startTransition, Suspense, useState, useId } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { developmentWarnings } from "../host/degrade.fixture";
-import { flexLayoutStatistics } from "../layout/flexLayout";
+import { observeLayout } from "../direct/layoutCounters.fixture";
 import { createNativeRoot } from "./createNativeRoot";
 import type { NativeViewHandle } from "./nativeViewHandle";
-import { ScrollView, type ScrollViewHandle, type ScrollViewProps } from "./scrollView";
+import {
+  observeScrollOffset,
+  readScrollViewExtents,
+  ScrollView,
+  type ScrollViewHandle,
+  type ScrollViewProps,
+} from "./scrollView";
 import { FlatList, type FlatListHandle } from "./flatList";
-import { View, Text } from "./primitives";
+import { NativeInput } from "./NativeInput";
+import { Pressable, View, Text } from "./primitives";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
-
-/** Counts Yoga calculations that had pending layout changes. */
-function solveCounter() {
-  let start = flexLayoutStatistics.solves;
-  return {
-    get calls() {
-      return flexLayoutStatistics.solves - start;
-    },
-    clear() {
-      start = flexLayoutStatistics.solves;
-    },
-  };
-}
 
 const text = {
   prepare() {},
@@ -308,6 +302,326 @@ it.each(["scroll", "list"] as const)(
 );
 
 describe("native scrolling and keyed windows", () => {
+  it("keeps paging on the visible axis while a horizontal replacement suspends", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 80 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    let replace!: () => void;
+    let pending!: () => void;
+    const reachedBarrier = new Promise<void>((resolve) => {
+      pending = resolve;
+    });
+    const suspended = new Promise<never>(() => {});
+    function Barrier(): never {
+      pending();
+      throw suspended;
+    }
+    function Screen() {
+      const [horizontal, setHorizontal] = useState(false);
+      replace = () => setHorizontal(true);
+      return createElement(
+        Suspense,
+        { fallback: null },
+        createElement(
+          ScrollView,
+          { ref, horizontal, style: { width: 100, height: 80 } },
+          createElement(View, { style: horizontal ? { width: 500 } : { height: 400 } }),
+        ),
+        horizontal ? createElement(Barrier) : null,
+      );
+    }
+    try {
+      root.render(createElement(Screen));
+      await settle(root);
+      const size = { viewport: 80, content: 400 };
+      expect(readScrollViewExtents(ref.current)).toEqual(size);
+      startTransition(replace);
+      await reachedBarrier;
+      expect(readScrollViewExtents(ref.current)).toEqual(size);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it.each([true, false])("scrolls by one offset, horizontal %s", async (horizontal) => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            ref,
+            horizontal,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            showsHorizontalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) =>
+              offsets.push(nativeEvent.contentOffset[horizontal ? "x" : "y"]),
+          },
+          createElement(View, { style: horizontal ? { width: 400 } : { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      const handle = ref.current!;
+      handle.scrollTo(60);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(60);
+      handle.scrollTo();
+      await settle(root);
+      expect(offsets.at(-1)).toBe(0);
+      handle.scrollTo(80, 90, false);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(horizontal ? 80 : 90);
+      handle.scrollToEnd(null as never);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(300);
+      handle.scrollTo(null as never);
+      await settle(root);
+      expect(offsets.at(-1)).toBe(0);
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(1);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("clamps bad offsets without converting them to text or reading unrelated fields", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            ref,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      for (const y of ["private value" as unknown as number, Object.create(null) as number]) {
+        ref.current!.scrollTo({ y: Infinity });
+        await settle(root);
+        expect(offsets.at(-1)).toBe(300);
+        const options = {
+          y,
+          get unused() {
+            throw Error("not part of scrollTo");
+          },
+        };
+        ref.current!.scrollTo(options);
+        await settle(root);
+        expect(offsets.at(-1)).toBe(0);
+      }
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(1);
+      expect(warnings.all().join(" ")).not.toContain("private value");
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("isolates offset observers during subscription, updates and release", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    try {
+      root.render(
+        createElement(
+          ScrollView,
+          { ref, style: { width: 100, height: 100 }, showsVerticalScrollIndicator: false },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      const handle = ref.current!;
+      const releaseFault = observeScrollOffset(handle, (value) => {
+        if (value === 0) throw new Error("initial observation failed");
+        return Promise.reject(new Error("update failed"));
+      });
+      const release = observeScrollOffset(handle, (value) => offsets.push(value));
+      handle.scrollTo({ y: 100 });
+      await settle(root);
+      expect(offsets).toEqual([0, 100]);
+      expect(warnings.count("C05_SCROLL_CALLBACK")).toBe(1);
+      release!();
+      releaseFault!();
+      handle.scrollToEnd();
+      await settle(root);
+      expect(offsets).toEqual([0, 100]);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("retires the previous scroll owner when nativeID changes without a new key", async () => {
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    const render = async (nativeID: string) => {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            nativeID,
+            ref,
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          createElement(View, { style: { height: 400 } }),
+        ),
+      );
+      await settle(root);
+      return ref.current!;
+    };
+    try {
+      const old = await render("first");
+      const listener = vi.fn();
+      const release = observeScrollOffset(old, listener);
+      const tag = old.getScrollableNode();
+      expect(tag).toBeTypeOf("number");
+      const current = await render("second");
+      expect(current.nativeID).toBe("second");
+      expect(current.getScrollableNode()).toBeTypeOf("number");
+      expect(current.getScrollableNode()).not.toBe(tag);
+      expect(old.getScrollableNode()).toBeNull();
+      expect(observeScrollOffset(old, listener)).toBeUndefined();
+      expect(readScrollViewExtents(old)).toBeUndefined();
+      expect(readScrollViewExtents(current)).toEqual({ viewport: 100, content: 400 });
+      offsets.length = 0;
+      old.scrollToEnd();
+      old.scrollTo({ y: 50 });
+      await settle(root);
+      expect(offsets).toEqual([]);
+      expect(warnings.count("RETIRED_VIEW")).toBe(1);
+      current.scrollTo({ y: 70 });
+      await settle(root);
+      expect(offsets.at(-1)).toBe(70);
+      expect(listener).toHaveBeenCalledTimes(1);
+      release!();
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it("retires the previous scroll owner when nativeID changes and the ref is dropped", async () => {
+    const input = new NativeInput();
+    const root = createNativeRoot(new RecordingSceneGraph(), {
+      input,
+      text,
+      viewport: { width: 100, height: 100 },
+    });
+    const ref = createRef<ScrollViewHandle>();
+    const offsets: number[] = [];
+    const render = async (nativeID: string, attached: boolean) => {
+      root.render(
+        createElement(
+          ScrollView,
+          {
+            nativeID,
+            ...(attached && { ref }),
+            style: { width: 100, height: 100 },
+            showsVerticalScrollIndicator: false,
+            onScroll: ({ nativeEvent }) => offsets.push(nativeEvent.contentOffset.y),
+          },
+          ["top", "middle", "end"].map((id) =>
+            createElement(Pressable, { key: id, nativeID: id, style: { height: 100 } }),
+          ),
+        ),
+      );
+      await settle(root);
+    };
+    const focus = async (id: string) => {
+      input.observeFocus(id, true);
+      await settle(root);
+    };
+    try {
+      await render("first", true);
+      const old = ref.current!;
+      const listener = vi.fn();
+      const release = observeScrollOffset(old, listener)!;
+      // Dropping only the ref leaves the same view mounted, so its observers stay.
+      await render("first", false);
+      await focus("middle");
+      expect(offsets.at(-1)).toBe(100);
+      expect(listener).toHaveBeenLastCalledWith(100);
+      await render("first", true);
+      expect(ref.current).toBe(old);
+      expect(readScrollViewExtents(old)).toEqual({ viewport: 100, content: 300 });
+
+      await render("second", false);
+      listener.mockClear();
+      expect(readScrollViewExtents(old)).toBeUndefined();
+      expect(observeScrollOffset(old, listener)).toBeUndefined();
+      await focus("end");
+      expect(offsets.at(-1)).toBe(200);
+      expect(listener).not.toHaveBeenCalled();
+      release();
+    } finally {
+      root.unmount();
+      input.dispose();
+    }
+  });
+
+  it("ignores saved scroll commands after replacement and root disposal", async () => {
+    const scene = new RecordingSceneGraph();
+    const root = createNativeRoot(scene, { text, viewport: { width: 400, height: 100 } });
+    const ref = createRef<ScrollViewHandle>();
+    const render = async (key: string) => {
+      root.render(
+        createElement(
+          ScrollView,
+          { key, ref, nativeID: "scroller", style: { width: 200, height: 100 } },
+          createElement(View, { style: { width: 200, height: 400 } }),
+        ),
+      );
+      await settle(root);
+      return ref.current!;
+    };
+    const commands = (handle: ScrollViewHandle) => {
+      const before = scene.operations.length;
+      expect(handle.getScrollableNode()).toBeNull();
+      handle.scrollTo(70);
+      handle.scrollTo({ y: 100, animated: false });
+      handle.scrollToEnd({ animated: true });
+      handle.flashScrollIndicators();
+      expect(scene.operations).toHaveLength(before);
+      expect(warnings.count("RETIRED_VIEW")).toBe(1);
+      expect(warnings.count("C05_SCROLL_OFFSET")).toBe(0);
+    };
+    let current: ScrollViewHandle;
+    try {
+      const old = await render("first");
+      current = await render("second");
+      expect(current).not.toBe(old);
+      commands(old);
+      current.scrollTo({ y: 50, animated: false });
+      await settle(root);
+    } finally {
+      root.unmount();
+    }
+    commands(current);
+  });
+
   it("reuses stable geometry and lays out content that shrinks during a scroll update", async () => {
     const scene = new RecordingSceneGraph();
     const root = createNativeRoot(scene, { text, viewport: { width: 800, height: 100 } });
@@ -315,7 +629,7 @@ describe("native scrolling and keyed windows", () => {
     const child = createRef<import("./nativeViewHandle").NativeViewHandle>();
     const sizes = vi.fn();
     const events = vi.fn();
-    const solve = solveCounter();
+    const solve = observeLayout();
     function Fixture() {
       const [height, setHeight] = useState(400);
       resize = setHeight;
@@ -356,7 +670,7 @@ describe("native scrolling and keyed windows", () => {
       solve.clear();
       scroll.current!.scrollTo({ y: 250, animated: false });
       await settle(root);
-      expect(solve.calls).toBe(0);
+      expect(solve.solves).toBe(0);
       assertPosition(250, 400);
 
       root.runSync(() => {
@@ -364,13 +678,14 @@ describe("native scrolling and keyed windows", () => {
         resize(180);
       });
       await settle(root);
-      expect(solve.calls).toBe(1);
+      expect(solve.solves).toBe(1);
       expect(sizes.mock.calls).toEqual([
         [200, 400],
         [200, 180],
       ]);
       assertPosition(80, 180);
     } finally {
+      solve.restore();
       root.unmount();
     }
   });

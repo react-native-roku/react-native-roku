@@ -4,12 +4,6 @@ The authored react-native-roku implementation is distributed under the MIT
 License. See [LICENSE](LICENSE). Dependencies retain their own licenses and
 notices and are installed separately.
 
-The optional MMKV adapter uses the AES-GCM implementation from
-[`@noble/ciphers@1.3.0`](https://github.com/paulmillr/noble-ciphers/releases/tag/1.3.0).
-The package is distributed under the MIT License and includes its copyright
-and permission notice in `LICENSE`. Preserve that notice when redistributing
-a generated channel that uses MMKV.
-
 The optional English Intl bootstrap uses FormatJS and its Unicode and CLDR
 data. `src/services/vendor/intlEnglish/` contains the NumberFormat 10.0.2 and
 DateTimeFormat 8.0.2 polyfills, their English locale modules and the golden
@@ -35,9 +29,9 @@ from it by `scripts/derive-yoga.mjs`. The derived build inlines float-bit helper
 calls and folds constant `Math.fround` calls. It declares the asm functions at
 module level and replaces the embind bindings, which the layout code uses for
 about sixty methods, with classes that call the asm functions behind them. The
-Direct engine also tries a
-second free region in the same allocator bucket and reuses intrinsic measurements
-for eligible horizontal list cells. Yoga is distributed under the MIT License:
+derived build skips decoding unset maximum dimensions and margin lengths.
+The Direct engine also tries a second free region in the same allocator bucket
+and reuses intrinsic measurements for eligible horizontal list cells. Yoga is distributed under the MIT License:
 
 > Copyright (c) Meta Platforms, Inc. and affiliates.
 >
@@ -58,6 +52,12 @@ for eligible horizontal list cells. Yoga is distributed under the MIT License:
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+## Trademarks
+
+ROKU is a registered trademark of Roku, Inc. in the United States and other
+countries. React and React Native are trademarks of their respective owners.
+This project is independent of Roku, Inc., Meta Platforms, Inc., and the React Foundation.
 
 ## Channel distribution
 

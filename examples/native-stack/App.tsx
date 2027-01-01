@@ -9,7 +9,8 @@ type Routes = { Shelf: undefined; Item: { id: string } };
 const Stack = createNativeStackNavigator<Routes>();
 const linking = {
   prefixes: ["shelf://"],
-  config: { screens: { Shelf: "", Item: "item/:id" } },
+  // A cold item link needs a screen underneath it for Back to reveal.
+  config: { initialRouteName: "Shelf" as const, screens: { Shelf: "", Item: "item/:id" } },
 };
 
 function Shelf({ navigation }: NativeStackScreenProps<Routes, "Shelf">) {
@@ -22,6 +23,7 @@ function Shelf({ navigation }: NativeStackScreenProps<Routes, "Shelf">) {
             key={index}
             nativeID={`card-${index}`}
             testID={`card-${index}`}
+            accessibilityRole="button"
             onPress={() => navigation.push("Item", { id: String(index) })}
             style={({ focused }) => ({
               width: 120,
@@ -44,9 +46,16 @@ function Item({ route, navigation }: NativeStackScreenProps<Routes, "Item">) {
       <Pressable
         nativeID={`close-${route.params.id}`}
         testID={`close-${route.params.id}`}
+        accessibilityRole="button"
+        style={({ focused }) => ({
+          width: 320,
+          height: 80,
+          justifyContent: "center",
+          backgroundColor: focused ? "#3258ac" : "#303742",
+        })}
         onPress={() => navigation.goBack()}
       >
-        <Text style={{ color: "white", fontSize: 26 }}>Back</Text>
+        <Text style={{ color: "white", fontSize: 26 }}>Back to shelf</Text>
       </Pressable>
     </View>
   );

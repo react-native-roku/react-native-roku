@@ -11,7 +11,6 @@ import { createNativeRoot } from "./createNativeRoot";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
 import { Text, View } from "./primitives";
 
-const direct = process.env.RNR_TEST_ENGINE === "direct";
 const table = {
   units: 100,
   ascent: 90,
@@ -374,7 +373,7 @@ it.each([
   try {
     const first = await f.render(2);
     // The fractional mock has no SDK UI resolution to identify the physical display.
-    const paintsAtRootDensity = direct && displayScale !== 1;
+    const paintsAtRootDensity = displayScale !== 1;
     expect(first.size).toBe(paintsAtRootDensity ? Math.round(10 * displayScale) : densitySize);
     expect(first.paint[0]).toBeCloseTo(paintsAtRootDensity ? 2 : 1);
     expect(first.paint[3]).toBeCloseTo(paintsAtRootDensity ? 2 : 1);
@@ -382,9 +381,8 @@ it.each([
     expect(first.paint[5]).toBeCloseTo(Math.round(first.paint[5]));
     expect(first.layout).toMatchObject({
       width: 300,
-      height: direct
-        ? (Math.round((5.25 + 13) * displayScale) - Math.round(5.25 * displayScale)) / displayScale
-        : 13,
+      height:
+        (Math.round((5.25 + 13) * displayScale) - Math.round(5.25 * displayScale)) / displayScale,
     });
 
     // A retained subtree must snap to the new origin without replacing the label.
@@ -415,15 +413,12 @@ it("keeps the logical Label when an enlarged face is unavailable, warning only i
     const fallback = await f.render(2);
     // This fixture rejects a prepared paint resource. The direct write failure
     // and retry use the native SDK readiness path in SdkTextMetrics.test.ts.
-    if (direct) expect(failFont).not.toHaveBeenCalled();
-    else expect(failFont).toHaveBeenCalledWith(20);
-    expect(fallback.size).toBe(direct ? 20 : 10);
-    expect(fallback.paint[0]).toBe(direct ? 1 : 2);
+    expect(failFont).not.toHaveBeenCalled();
+    expect(fallback.size).toBe(20);
+    expect(fallback.paint[0]).toBe(1);
     expect(fallback.label.fields.text).toBe("S3 E3 · The Book of Demi");
     await f.render(2, 21);
-    expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(
-      direct ? 0 : 1,
-    );
+    expect(warnings.mock.calls.filter(([code]) => code === "C04_DISPLAY_FONT")).toHaveLength(0);
   } finally {
     f.unmount();
     warnings.mockRestore();
@@ -443,7 +438,7 @@ it("paints a 13 pt caption on native HD when the larger size would exceed the li
     expect(result.label.fields.width).toBe(400);
     expect(Number(result.label.fields.height)).toBeGreaterThanOrEqual(13 * 1.2);
     // Direct publishes the pixel-snapped placement.
-    expect(result.layout).toMatchObject({ width: 300, height: direct ? 12 : 13 });
+    expect(result.layout).toMatchObject({ width: 300, height: 12 });
   } finally {
     f.unmount();
   }
@@ -453,8 +448,8 @@ it("uses the natural display-size font when the HD minimum would clip", async ()
   const f = fixture(2 / 3, { width: 132 });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(direct ? 7 : 13);
-    expect(result.paint[0]).toBeCloseTo(direct ? 2 : 1);
+    expect(result.size).toBe(7);
+    expect(result.paint[0]).toBeCloseTo(2);
     expect(result.label.fields.text).toBe("S3 E3 · The Book of Demi");
   } finally {
     f.unmount();
@@ -465,8 +460,8 @@ it("uses the natural display-size font when the HD minimum cannot be loaded", as
   const f = fixture(2 / 3, { failFont: (size) => size === 16 });
   try {
     const result = await f.render(2);
-    expect(result.size).toBe(direct ? 7 : 13);
-    expect(result.paint[0]).toBeCloseTo(direct ? 2 : 1);
+    expect(result.size).toBe(7);
+    expect(result.paint[0]).toBeCloseTo(2);
   } finally {
     f.unmount();
   }
@@ -478,8 +473,7 @@ it("keeps the measured caption sharp when the larger font has wider advances", a
   const width = value.length * 5;
   const f = fixture(1, {
     width,
-    // Planned probes the native width. Direct observes the same four-pixel
-    // overrun from the face installed in the fixture.
+    // The packaged face overruns the caption width by four pixels.
     packagedFace: {
       ...table,
       ascii: Array.from(table.ascii, (advance, code) =>
@@ -510,16 +504,12 @@ it("retains the existing face if the fitted native point size cannot be loaded",
   });
   try {
     const result = await f.render(2);
-    if (direct) {
-      // The packaged advances fit at 20 pt, so there is no 19 pt request to reject.
-      expect(failFont).not.toHaveBeenCalled();
-      expect(result.size).toBe(20);
-      expect(result.paint[0]).toBe(1);
-    } else {
-      expect(failFont).toHaveBeenCalledWith(19);
-      expect(result.size).toBe(10);
-      expect(result.paint[0]).toBe(2);
-    }
+
+    // The packaged advances fit at 20 pt, so there is no 19 pt request to reject.
+    expect(failFont).not.toHaveBeenCalled();
+    expect(result.size).toBe(20);
+    expect(result.paint[0]).toBe(1);
+
     expect(result.label.fields.text).toBe(value);
   } finally {
     f.unmount();

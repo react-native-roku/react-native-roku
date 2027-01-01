@@ -1,1 +1,1 @@
-{ "extends": "react-native-roku/tsconfig", "include": ["app"] }
+{ "extends": "@react-native-roku/adapters/tsconfig.json", "include": ["app"] }

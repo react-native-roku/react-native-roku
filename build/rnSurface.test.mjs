@@ -255,6 +255,141 @@ test("extractModule classifies exports and tags each prop with its declaring int
   }
 });
 
+test("extractModule expands aliases, so a rename matches and a new field does not", () => {
+  const root = temporary("rn-expand-");
+  try {
+    const settings = (file, alias, fields) => {
+      write(root, {
+        [file]: `
+type Mode = "on" | "off";
+type ${alias} = { ${fields} };
+export declare const Settings: { current: ${alias}; frozen: Readonly<${alias}> };
+`,
+      });
+      return extractModule({ entry: join(root, file) }).values.Settings.members;
+    };
+    const before = settings("before.d.ts", "Options", "b?: Mode; a: number");
+    const renamed = settings("renamed.d.ts", "Choices", "a: number; b?: Mode");
+    const grown = settings("grown.d.ts", "Options", "b?: Mode; a: number; c: string");
+    assert.equal(before.current.type, "Options");
+    assert.match(before.current.expanded, /a: number.*b\?: .*"off".*"on"/);
+    for (const name of ["current", "frozen"]) {
+      assert.equal(renamed[name].expandedHash, before[name].expandedHash, name);
+      assert.notEqual(grown[name].expandedHash, before[name].expandedHash, name);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("extractModule writes unions in declaration order although an alias is expanded first", () => {
+  const root = temporary("rn-order-");
+  try {
+    write(root, {
+      "order.d.ts": `
+type Last = { edge: "end" };
+export declare const Settings: { first: Last; second: "start" | "center" | "end" };
+`,
+    });
+    const { first, second } = extractModule({ entry: join(root, "order.d.ts") }).values.Settings
+      .members;
+    assert.equal(first.type, "Last");
+    assert.match(first.expanded, /"end"/);
+    assert.equal(second.type, '"start" | "center" | "end"');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("extractModule keeps what an unchanged name hides", () => {
+  const root = temporary("rn-hidden-");
+  try {
+    const hashOf = (file, declarations, member = "current") => {
+      write(root, { [file]: `${declarations}\n` });
+      const module = extractModule({ entry: join(root, file) });
+      return module.values.Settings.members[member].expandedHash;
+    };
+    const current = (file, options) =>
+      hashOf(
+        file,
+        `type Options = ${options};\nexport declare const Settings: { current: Options };`,
+      );
+    assert.notEqual(
+      current("a.d.ts", "{ a: number }"),
+      current("b.d.ts", "{ readonly a: number }"),
+    );
+    assert.notEqual(current("c.d.ts", "[number, number]"), current("d.d.ts", "[number, number?]"));
+    const set = (file, bound) =>
+      hashOf(
+        file,
+        `export declare const Settings: { set<T extends ${bound}>(value: T): void };`,
+        "set",
+      );
+    assert.notEqual(set("e.d.ts", "string"), set("f.d.ts", "number"));
+    const read = (file, first, second) =>
+      hashOf(
+        file,
+        `type Read = { ${first}; ${second} };\nexport declare const Settings: { current: Read };`,
+      );
+    const wide = "(x: string | number): number",
+      narrow = "(x: string): string";
+    assert.notEqual(read("g.d.ts", wide, narrow), read("h.d.ts", narrow, wide));
+    const factory = (file, order) =>
+      hashOf(
+        file,
+        [
+          "type Wide = new (x: string | number) => { wide: true };",
+          "type Narrow = new (x: string) => { narrow: true };",
+          `type Factory = ${order};`,
+          "export declare const Settings: { current: Factory };",
+        ].join("\n"),
+      );
+    assert.notEqual(factory("i.d.ts", "Wide & Narrow"), factory("j.d.ts", "Narrow & Wide"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("extractModule follows the types inside an outside container such as Promise", () => {
+  const root = temporary("rn-container-");
+  try {
+    const read = (file, { name = "Size", width = "number", container = "Promise" } = {}) => {
+      write(root, {
+        [file]: `
+type ${name} = { width: ${width} };
+interface Local<T> { value: T }
+declare class Box<T> { private value: T }
+export declare const Settings: {
+  read(): ${container}<${name}>;
+  keyed: Map<string, ${name}[]>;
+  boxed: Box<${name}>;
+  local: Local<${name}>;
+  plain: Promise<string>;
+};
+`,
+      });
+      return extractModule({ entry: join(root, file) }).values.Settings.members;
+    };
+    const before = read("a.d.ts");
+    const renamed = read("b.d.ts", { name: "Dimensions" });
+    const changed = read("c.d.ts", { width: "string" });
+    assert.match(before.read.signatures[0], /Promise<Size>/);
+    assert.match(before.read.expanded, /Promise<\{ width: number \}>/);
+    for (const name of ["read", "keyed", "boxed", "local"]) {
+      assert.equal(renamed[name].expandedHash, before[name].expandedHash, name);
+      assert.notEqual(changed[name].expandedHash, before[name].expandedHash, name);
+    }
+    // The container is still part of the type.
+    assert.notEqual(
+      read("d.d.ts", { container: "PromiseLike" }).read.expandedHash,
+      before.read.expandedHash,
+    );
+    assert.equal(before.plain.expanded, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("fetchPackage verifies the registry integrity, rejects links and reuses a verified cache", async () => {
   const root = temporary("rn-fetch-");
   try {
@@ -651,4 +786,29 @@ test("renderReport totals the ledger, lists unclassified exports by kind and che
       }),
     /Nope/,
   );
+});
+
+test("intake records private files and detects a move, edit or removal", async (t) => {
+  const { privateSurface } = await import("../scripts/rnSurface.mjs");
+  const root = temporary("rn-private-");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  write(root, { "Libraries/Host.js": "export default {}" });
+  const name = "react-native/Libraries/Host";
+  const baseline = privateSurface(root, [name]);
+  assert.equal(baseline[name].file, "Libraries/Host.js");
+  const surface = (native) => ({
+    header: { minor: "0.88", reactNative: { typesSource: { kind: "strict-api" } } },
+    privateImports: { native },
+    exports: {},
+    types: [],
+    typeOnlyExports: [],
+  });
+  writeFileSync(join(root, "Libraries/Host.js"), "export default 42");
+  const check = () =>
+    diffSurfaces(surface(baseline), surface(privateSurface(root, [name]))).warnings.join("\n");
+  assert.match(check(), /Review private native import .*Libraries\/Host/);
+  rmSync(join(root, "Libraries/Host.js"));
+  assert.match(check(), /Host.js → absent/);
+  write(root, { "Libraries/Host/index.js": "export default {}" });
+  assert.match(check(), /Host.js → Libraries\/Host\/index.js/);
 });

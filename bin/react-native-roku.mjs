@@ -33,6 +33,8 @@ instead) or unknown (not classified yet). It does not run the app.
   --strict=unclassified
                     Also exit 1 for an API, prop or member that is not classified yet.`;
 const usages = {
+  "check-library":
+    "Usage: react-native-roku check-library [directory] [--json]\nRead library source and check declared files and the renderer peer without running the library.",
   init: `${initUsage}\nCreates a new app in <new-directory>, which must not exist yet.`,
   add: addUsage,
   devices:
@@ -54,6 +56,7 @@ Commands:
   run                    Build, sideload and launch on a Roku in developer mode
   devices                List the Rokus on this network
   doctor                 Check the toolchain and this app's configuration
+  check-library [dir]    Find native calls and check Roku module and view files
   audit [app-root]       Report what the app uses of React Native and what each is on a Roku
 
 Run react-native-roku <command> --help for a command's options.
@@ -102,6 +105,17 @@ async function main(args) {
   }
   if (command === "init") return init(rest, usage);
   if (command === "add") return add(rest, usage);
+  if (command === "check-library") {
+    const paths = rest.filter((arg) => arg !== "--json");
+    if (paths.length > 1 || paths.some((arg) => arg.startsWith("-")))
+      throw new RokuUserError("Choose one library directory and optionally --json.", { usage });
+    const { checkLibrary, renderLibraryCheck } = await import("../build/checkLibrary.mjs");
+    const report = checkLibrary(resolve(paths[0] ?? "."));
+    console.log(
+      rest.includes("--json") ? JSON.stringify(report, null, 2) : renderLibraryCheck(report),
+    );
+    return;
+  }
   if (command === "audit") return audit(rest, usage);
   if (command === "devices") {
     if (rest.length)
@@ -343,7 +357,7 @@ async function add(options, usage) {
       .slice(1)
       .join("=");
   const { addRokuToProject, nextSteps } = await import("../build/add.mjs");
-  const { routerEntry } = await import("../build/expoRoutes.mjs");
+  const routerEntry = "expo-router/entry";
   const result = addRokuToProject(process.cwd(), {
     packageSpecifier: option("package") ?? packageVersion(),
     entry: option("entry"),

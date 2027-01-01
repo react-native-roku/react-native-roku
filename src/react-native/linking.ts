@@ -6,7 +6,7 @@ import {
   canOpenURL,
   getInitialURL,
   openURL,
-} from "../services/expoLinking";
+} from "../services/urlEvents";
 
 export interface LinkingSubscription {
   remove(): void;

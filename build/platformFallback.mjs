@@ -63,7 +63,8 @@ export function resolveBrowserApiSibling(file, platforms, order) {
   const sibling = resolveFallbackSource(file, platforms, { native: true });
   if (!sibling) return null;
   const source = readFileSync(file, "utf8");
-  if (!source.includes("unstable_createElement")) return null;
+  if (!source.includes("unstable_createElement") && !source.includes("react-native-web/"))
+    return null;
 
   const ts = require("@typescript/typescript6");
   const parsed = ts.createSourceFile(
@@ -76,9 +77,20 @@ export function resolveBrowserApiSibling(file, platforms, order) {
   return parsed.statements.some((statement) => {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
       return false;
-    if (!["react-native", "react-native-web"].includes(statement.moduleSpecifier.text))
-      return false;
+    const specifier = statement.moduleSpecifier.text;
     const { isTypeOnly, namedBindings } = statement.importClause ?? {};
+    // A runtime import of a web renderer subpath needs a browser. Type
+    // imports disappear and must not change the selected implementation.
+    if (specifier.startsWith("react-native-web/")) {
+      return (
+        !isTypeOnly &&
+        (!namedBindings ||
+          statement.importClause.name ||
+          ts.isNamespaceImport(namedBindings) ||
+          namedBindings.elements.some((element) => !element.isTypeOnly))
+      );
+    }
+    if (!["react-native", "react-native-web"].includes(specifier)) return false;
     return (
       !isTypeOnly &&
       namedBindings &&

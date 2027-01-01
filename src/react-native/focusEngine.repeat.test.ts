@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { RoutedSceneGraph } from "../testing/FocusRouterModel";
 import type { SceneGraphPort } from "../scene/sceneGraph.types";
 import type { NativeInput } from "./NativeInput";
 import { createFocusEngine } from "./root/focusEngine";
@@ -50,6 +51,23 @@ function engine(extra: Partial<FocusTableSource> = {}) {
 const turn = () => vi.advanceTimersByTimeAsync(5);
 
 describe("repeating a settled table", () => {
+  it("only shares registration checks within the preparation that sampled them", async () => {
+    const usable = vi.fn((_id: string, _sampled?: boolean) => true);
+    const f = engine({ usable });
+    f.made.settled();
+    await turn();
+    expect(usable).toHaveBeenCalledWith("b", true);
+    usable.mockClear();
+    f.input.focusedID = "b";
+    f.made.settled();
+    await turn();
+    expect(usable).toHaveBeenCalledWith("b", false);
+    usable.mockClear();
+    f.made.commit();
+    await turn();
+    expect(usable).toHaveBeenCalledWith("b", true);
+  });
+
   it("computes it once when input settles again with nothing changed", async () => {
     const f = engine();
     f.made.settled();
@@ -95,4 +113,76 @@ describe("repeating a settled table", () => {
     expect(f.made.stats.computations).toBe(2);
     expect(JSON.parse(f.published.at(-1)!).full).toBe(true);
   });
+});
+
+it("sends only changed directions when paint matches and replaces entries when paint leaves", async () => {
+  let reversed = false,
+    lit = true;
+  const gain = [{ node: "ring", fields: { opacity: 1 } }];
+  const f = engine({
+    destination: (from, direction) => ({
+      handled: true,
+      dynamic: false,
+      target:
+        from === "a" ? (direction === (reversed ? "left" : "right") ? "b" : undefined) : undefined,
+    }),
+    writes: (id) => (id === "a" && lit ? { gain } : undefined),
+  });
+  const latest = () => JSON.parse(f.published.at(-1)!);
+  f.made.commit();
+  await turn();
+  expect(latest().nodes.a.gain).toEqual(gain);
+  reversed = true;
+  f.made.topologyChanged();
+  await turn();
+  expect(latest().routes).toEqual({ a: ["", "", "b", ""] });
+  expect(latest().nodes).toEqual({});
+  const scene = new RoutedSceneGraph(() => {}, { cacheNativeNodes: true });
+  for (const message of f.published) scene.publishFocusTable(message);
+  expect(scene.router.nodes?.get("a")).toEqual({ dirs: ["", "", "b", ""], gain });
+  f.made.invalidate();
+  f.made.settled();
+  await turn();
+  expect(latest().full).toBe(true);
+  expect(latest().nodes.a.gain).toEqual(gain);
+  lit = false;
+  f.made.commit();
+  await turn();
+  expect(latest().nodes.a).toEqual({ dirs: ["", "", "b", ""] });
+  expect(latest().routes).toBeUndefined();
+});
+
+it("reads eligibility once when several commits settle before the table refresh", async () => {
+  const stamp = vi.fn(() => "current");
+  const f = engine({ stamp });
+  f.made.commit();
+  f.made.commit();
+  await turn();
+  expect(stamp).toHaveBeenCalledTimes(1);
+  f.made.settled();
+  await turn();
+  expect(stamp).toHaveBeenCalledTimes(1);
+  f.made.commit();
+  await turn();
+  expect(stamp).toHaveBeenCalledTimes(2);
+});
+
+it("carries a native sequence on the next table and acknowledges forwarded input at once", async () => {
+  const f = engine();
+  f.made.settled();
+  await turn();
+  const count = f.published.length;
+  f.state.sequence++;
+  f.made.settled();
+  expect(f.published).toHaveLength(count);
+  await turn();
+  expect(JSON.parse(f.published.at(-1)!)).toMatchObject({ seq: 1, prepared: true });
+  f.state.forwarded++;
+  f.made.settled();
+  expect(JSON.parse(f.published.at(-1)!)).toMatchObject({ seq: 1, ack: 1 });
+  const before = f.published.length;
+  f.made.commit();
+  expect(f.published).toHaveLength(before + 1);
+  f.made.retire();
+  expect(vi.getTimerCount()).toBe(0);
 });

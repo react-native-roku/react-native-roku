@@ -10,13 +10,7 @@ import {
   type Ref,
 } from "react";
 import { View, type NativeElementProps, type NativeRemotePressHandlers } from "./primitives";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "../animation/reanimated";
+import { Easing, useReactive, useSharedValue, withRepeat, withTiming } from "../animation/motion";
 import { useNativeHost } from "./nativeHostContext";
 import { styleComponent } from "./styleInterop";
 export interface ActivityIndicatorProps extends NativeElementProps, NativeRemotePressHandlers {
@@ -47,12 +41,12 @@ function SpinnerRotation({ extent, animating, children }: RotationProps) {
   }, [animating, phase]);
   // Only the rotating view subscribes to frame updates. The bars keep their
   // React elements until the indicator's props change.
-  const rotation = useAnimatedStyle(() => ({
+  const rotation = useReactive(() => ({
     width: extent,
     height: extent,
     transform: [{ rotate: `${phase.value}deg` }],
   }));
-  return createElement(Animated.View, { style: rotation }, children);
+  return createElement(View, { style: rotation }, children);
 }
 
 function NativeSpinnerRotation({ extent, children }: RotationProps) {

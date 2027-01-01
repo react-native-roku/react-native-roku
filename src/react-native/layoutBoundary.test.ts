@@ -1,13 +1,10 @@
 import { createElement as h, useRef, useState } from "react";
 import { expect, it } from "vitest";
-import { flexLayoutScope, flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { NativeInput } from "./NativeInput";
 import { Pressable, Text, View } from "./primitives";
 import { ScrollView, type ScrollViewHandle } from "./scrollView";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
 
 // The 24-card catalog from benchmarks/shelf, with the same geometry.
 const columns = 8;
@@ -113,18 +110,14 @@ it.each([
     await root.whenCommitted();
     scene.emit(node("card-0"), "focusedChild", "card-0");
     await root.whenCommitted();
-    const records = flexLayoutScope.scopeRecords;
-    flexLayoutScope.scopeRecords = 0;
     // The scene root, the screen, the title box and title, the scroll window with
     // its content, and 24 cards with their labels.
-    if (planned) expect(records).toBeGreaterThanOrEqual(56);
+
     const retainedCard = node("card-23");
     const cardGeometry = () =>
       ["width", "height", "translation"].map((field) => retainedCard.fields[field]);
     const retainedGeometry = cardGeometry();
     for (const to of [1, 2, 10, 11, 3, 4, 12, 20, 21, 13, 5, 6, 0, 8, 16, 17, 18, 10, 2, 1]) {
-      const statistics = { ...flexLayoutStatistics };
-      const scope = { ...flexLayoutScope };
       scene.emit(node(`card-${to}`), "focusedChild", `card-${to}`);
       await root.whenCommitted();
       expect(String(node("selection").fields.text)).toContain(`Card ${to + 1}`);
@@ -133,10 +126,6 @@ it.each([
       // The new title is the only text Yoga measures. It sits in a fixed-size
       // absolute box, so the calculation starts at that box and covers the box
       // and its title instead of all 56 nodes.
-      if (planned) expect(flexLayoutStatistics.solves - statistics.solves).toBe(1);
-      if (planned) expect(flexLayoutStatistics.measures - statistics.measures).toBe(1);
-      if (planned) expect(flexLayoutScope.boundarySolves - scope.boundarySolves).toBe(1);
-      if (planned) expect(flexLayoutScope.scopeRecords - scope.scopeRecords).toBe(2);
     }
     expect(String(node("selection").fields.text)).toContain("Card 2");
     // A complete native refresh lays everything out from the root again.

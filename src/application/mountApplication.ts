@@ -1,4 +1,4 @@
-import { createNativeRoot } from "../react-native/nativeRootEngine";
+import { createNativeRoot } from "../direct/index";
 import { NativeInput } from "../react-native/NativeInput";
 import { NativeSystemState } from "../react-native/NativeSystemState";
 import { installNativeAnimationFrames } from "../services/nativeTimers";

@@ -3,7 +3,7 @@ import { surfaceRadii } from "../graphics/surfaces";
 import { identityAffine, nestedMaskSpace, sceneWorld } from "../layout/affine";
 import { styleTransformFields } from "../layout/transform";
 import type { SceneValue } from "../scene/sceneGraph.types";
-import { Element, FIELDS } from "./node";
+import { type Element, FIELDS } from "./node";
 import { reorderPendingMask } from "./slots";
 import type { LayoutRect } from "../layout/flexLayout";
 

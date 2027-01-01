@@ -1,6 +1,5 @@
 import { automaticDisqualification } from "../automaticFocusPresentation";
 import type { SceneTreeElement } from "../../renderer/sceneElements";
-import type { SceneFields } from "../../scene/sceneGraph.types";
 
 declare const __DEV__: boolean;
 
@@ -40,7 +39,7 @@ export function hintStyleNotPresented(card: SceneTreeElement, side: "gaining" | 
   const id = layout.id;
   const subject = side === "gaining" ? `focus on "${id}"` : `focus leaving "${id}"`;
   const drawn = `${subject} is drawn after React renders because`;
-  const early = "only backgroundColor, opacity and scale are drawn early";
+  const early = "early paint supports backgroundColor, uniform borderColor, opacity and scale";
   let clause: string;
   let key: string;
   if (reason.kind === "hovered") {
@@ -50,8 +49,8 @@ export function hintStyleNotPresented(card: SceneTreeElement, side: "gaining" | 
     key = "threw";
     clause = `its style function threw (${reason.message}); it is called with focused true and false, so it must not throw for either`;
   } else if (reason.values === "color") {
-    key = "backgroundColor";
-    clause = `its backgroundColor is not a color in both the focused and the resting style; ${early}`;
+    key = reason.prop;
+    clause = `its ${key} is not a color in both the focused and the resting style; ${early}`;
   } else if (reason.values === "opacity") {
     key = "opacity";
     clause = `its opacity is not a number in both the focused and the resting style; ${early}`;
@@ -75,24 +74,4 @@ export function hintTitleNotPresented(titleID: string, targetID: string): void {
     `title\0${titleID}`,
     `a Text changed after focus moved to "${targetID}", so its new text is drawn after React renders. Pass tvFocusPresentation={{ label: { nativeID, text } }} on the Pressable to draw it early. See ${guide}#move-a-title-with-focus`,
   );
-}
-
-/**
- * The id of a Text whose text this commit changed, if any. `before` holds the
- * committed walk's prepared fields; `planned` the commit's planned ones (all of
- * them, or only the changed ones for a sparse walk).
- */
-export function changedTitle(
-  planned: ReadonlyMap<SceneTreeElement, SceneFields>,
-  before: ReadonlyMap<SceneTreeElement, SceneFields> | undefined,
-): string | undefined {
-  if (!development() || !before) return undefined;
-  for (const [node, fields] of planned) {
-    if (node.type !== "label" || typeof fields.text !== "string") continue;
-    const id = node.props.layout?.id;
-    const previous = before.get(node)?.text;
-    if (typeof id === "string" && typeof previous === "string" && previous !== fields.text)
-      return id;
-  }
-  return undefined;
 }

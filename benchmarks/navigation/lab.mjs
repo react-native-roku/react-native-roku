@@ -552,7 +552,6 @@ async function main() {
     }
     const screenshots =
       scenario === "clipping" ||
-      scenario === "adapters" ||
       (scenario === "catalog" && process.env.ROKU_CATALOG_SCREENSHOTS === "1");
     child = spawn(
       "python3",

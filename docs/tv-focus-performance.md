@@ -32,10 +32,11 @@ the restore comes shortly after that.
 You do not pass anything for the highlight. For a `Pressable` whose `style` is a
 function, the package calls it with `{ focused: true, pressed: false }` and
 `{ focused: false, pressed: false }`. If the two results differ only in
-`backgroundColor`, `opacity` and a `transform` made of `scale`, `scaleX` and
-`scaleY` steps, those values are used for early presentation. Any one of the
-three is enough; a card that only grows on focus qualifies without a background
-color.
+`backgroundColor`, uniform `borderColor`, `opacity` and a `transform` made of `scale`, `scaleX` and
+`scaleY` steps, those values are used for early presentation. A card that only grows
+on focus qualifies without a background color. An existing square border can
+change color with focus if both states specify the color and share one positive
+width. Per-edge and rounded borders wait for React.
 
 ```tsx
 <Pressable
@@ -101,6 +102,10 @@ exactly what it will show while this card has focus. The app still renders the
 same text from state; the early write only has to match it. If the two ever
 differ, the render replaces the early text.
 
+Cards with static styles can present a declared label without specifying
+focus colors. The renderer uses the title supplied for each card. It cannot
+predict text computed by an arbitrary `onFocus` callback.
+
 Only if the style function cannot be used (for example it reads `hovered` or
 changes other styles), pass both colors as well. Explicit colors present the
 colors only; opacity and scale are then left to React:
@@ -131,15 +136,15 @@ breaks; the move is just not early.
 For the highlight, on both the card losing focus and the card gaining it:
 
 - the card is a `Pressable` that is mounted, committed, visible and focusable;
-- its style function returns styles that differ only in `backgroundColor`,
+- its style function returns styles that differ only in `backgroundColor`, uniform `borderColor`,
   `opacity` and a `transform` of `scale`, `scaleX` and `scaleY` steps (at least
   one of them), never reads `hovered`, and does not throw. A difference in
-  anything else, including `zIndex`, size, position, borders, `transformOrigin`
+  anything else, including `zIndex`, size, position, border widths, `transformOrigin`
   or a transform step such as `rotate` or `translateY`, rules the card out;
-- if the background color changes, the background is a plain color (no border
-  and no rounded corners, so the package draws it as one rectangle). A card
+- if the background color changes, the background is a plain rectangle
+  without rounded corners. A card
   that changes only opacity or scale needs no background;
-- the card's current background color, opacity and scale are the ones it had in
+- the card's current fill and border colors, opacity and scale are the ones it had in
   its last commit for the state it is leaving. The scale is written with the
   same arithmetic the commit uses, so the commit finds the fields already equal;
 - the focus move was caused by an arrow key (not by `focus()` or a modal), and
@@ -158,7 +163,7 @@ For the title:
   `transform`);
 - no `alignItems: "baseline"` or `alignSelf: "baseline"` is set on the title or
   on any parent;
-- the committed title's height equals its line count times its line height.
+- the committed title's logical height before pixel rounding equals its line count times its line height.
 
 A wrapping title gets its text, line count and new height in the same update.
 When any of these does not hold, nothing is presented for that move, colors
@@ -167,6 +172,18 @@ included.
 A change of `numberOfLines` that is made in the same render as the move cannot
 be known in advance. The early title uses the limit the `Text` has now, and
 the render corrects it.
+
+For a held arrow, the native router prepares up to four moves in every
+direction. Along a horizontal row it can prepare up to six left or right
+moves, including eligible titles. The table still has room for at most 64
+controls. A missing, disabled or dynamic target leaves the key for JavaScript.
+Only mounted cards can participate. Keep the usual focus callbacks for all
+application state, including other text and artwork.
+
+On a scaled display the renderer measures a wrapping title at the same
+logical width as the last render. It rounds the new height at the title's
+position on the device pixel grid. A one-line title and a two-line title
+can therefore differ by more or less than one rounded line height.
 
 ## Focus rings that follow focus
 
@@ -200,6 +217,11 @@ numbers from the card's `focused` state, so React's later commit writes what is
 already there. A move is presented only when the View is committed with the
 resting value you named (for example `opacity: 0` when not focused); otherwise
 the move is not early, as for a card's own opacity.
+
+Adding or removing a border on a View or Pressable keeps its children
+mounted. Changing border width can still move the content. To keep the
+same layout while focus moves, use a fixed width and change the color,
+or use the separate ring above.
 
 ## Render-thread focus (experimental)
 
@@ -287,13 +309,23 @@ restores those offsets with the row when it limits the scroll.
 
 ## Hints in a development build
 
+The direct renderer warns once with `C03_ROUNDED_BUDGET` above 220 visible
+rounded rectangles. It samples after commits settle, at most once a second,
+and names up to three groups with the most rounded descendants. Check those
+groups for overlapping backgrounds and borders. Use fewer rounded boxes on
+screen. On the tested devices, earlier draws could turn black near 248 in one
+frame. The count includes rounded gradients drawn over a transparent base
+and skips effects whose fitted corner radii are all zero. It estimates
+visibility from committed bounds and clips. It cannot predict a particular
+device's limit or account for occlusion by siblings.
+
 A development build (`__DEV__` true, see the build profiles in
 [getting started](getting-started.md)) explains why a move was not drawn early.
 It prints one `console.warn` line, once for each reason on each card, and at
 most 12 lines in all:
 
 ```text
-react-native-roku: focus on "card-3" is drawn after React renders because its focused style also changes width; only backgroundColor, opacity and scale are drawn early. See docs/tv-focus-performance.md
+react-native-roku: focus on "card-3" is drawn after React renders because its focused style also changes width; early paint supports backgroundColor, uniform borderColor, opacity and scale. See docs/tv-focus-performance.md
 ```
 
 The reasons are a style that differs in a property other than the three above
@@ -314,8 +346,7 @@ it. Production builds contain none of this code and print nothing.
 
 - Scrolling. How a list's scroll offset reaches the screen is separate from
   this feature; see the report linked below for what was measured.
-- Anything that is not a background color, opacity, scale or a title: borders,
-  shadows, translation, rotation, images and other text on the card.
+- Border geometry, shadows, translation, rotation, images and other text on the card.
 - Moves started by `focus()` or by touch.
 
 ## Check that it works

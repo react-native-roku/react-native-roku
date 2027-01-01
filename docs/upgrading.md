@@ -1,23 +1,125 @@
 # Upgrading react-native-roku
 
+## Projects using the old renderer
+
+Direct is the only renderer. Remove `RNR_ENGINE=planned` and the `engine`
+setting from `roku.config.json`, then rebuild the channel. Existing explicit
+`direct` settings still work. Remove `RNR_TEST_ENGINE` from test commands
+and use `pnpm test` for the complete host suite. Raw `createSceneRoot` users
+should return prepared fields synchronously. A promise leaves the authored
+fields in place for that commit and triggers the `DIRECT_RAW_ROOT` warning.
+
+**Using 0.88.3?** Check the [13 libraries without a replacement binding](library-support.md#does-not-load-yet)
+before changing your lockfile. Five threw on the recording host and eight
+still need a run. If your app needs one of those adapters, keep the exact
+version `react-native-roku@0.88.3`. A range or a moving tag can pick up
+the [breaking change](#migrating-to-the-platform-only-candidate).
+
+## Inherited view styles
+
+Starting with 0.88.4-rc.2,
+`import type { ViewProps } from "react-native"` gives wrappers the same
+`style` type as `View`. Remove local declarations that supplied this missing
+type. The export adds no runtime code.
+
+## Moving video integrations from the preview
+
+Remove the `@react-native-roku/react-native-video-roku` alias and any
+override for it. Install `react-native-video@6.20.0` alongside the pair below.
+Import `Video` and the `VideoRef` type from `react-native-video`.
+The preview companion's `/video` entry and extension props are removed.
+For native fields, wrap a single view with [`SceneVideoObserver`](compatibility.md#observing-a-video-view)
+from `react-native-roku/primitives`. Move `hasActiveSource()` and
+`getDownloadedTimeRanges()` to its ref. Use its `onObservation`, `onLoad`
+and `onBufferingProgress` callbacks in place of `onRokuVideoObservation`,
+`onRokuLoad` and `onRokuBufferingProgress`. Replace `onRokuProgress` with
+`onProgress` and read ranges from the observer. Remove `rokuHandle`.
+The load now contains a native snapshot and optional requested
+`startPosition` in seconds. Read bounded error fields on `snapshot.error`.
+Track imperative replacements in the app when rendering a custom loader.
+
+Require a renderer peer covering all [binding names and fields](library-support.md#binding-imports)
+you use. Explicit binding level 1 requires at least 0.88.4-rc.1. New video
+fields require 0.88.4-rc.2. A package omitting the level retains the
+compatibility floor of its actual imports.
+
+## Migrating to the platform-only candidate
+
+Version 0.88.4 removes the library adapters bundled in 0.88.3. This is a
+[beta exception](versioning.md#beta-exception-in-0884) to patch compatibility.
+Save your dependencies, configuration and lockfile together for rollback.
+
+Install the original libraries your app uses. Replace rc.0 scoped aliases and
+overrides except for the CSS Interop alias. For the unpublished pair,
+use the supplied `react-native-roku@0.88.4-rc.2` and
+`@react-native-roku/adapters@0.88.0-rc.1` archives. In an npm app,
+install both directly from their local paths.
+
+```sh
+renderer=/absolute/path/to/renderer.tgz
+adapters=/absolute/path/to/adapters.tgz
+npm install --save-exact "$renderer" "$adapters"
+```
+
+Keep the files available for repeat installs. Check that both packages
+appear under `dependencies` and that the lockfile resolves the expected
+versions. For an isolated pnpm trial, see the
+[three-library starter](library-support.md#try-three-libraries-in-the-starter).
+
+For Reanimated, remove the scoped ports and install the original packages.
+Roku now resolves the library's own native style helper.
+
+```sh
+npm install --save-exact react-native-reanimated@4.7.1 react-native-worklets@0.13.0
+```
+
+Neither animation library requires a companion binding. Remove
+`react-native-web` from the Roku app if you installed it only for
+Reanimated. Keep it for web builds that use it.
+
+Check the [per-library memory changes](library-support.md#what-changed-in-0884-rc2)
+on your lowest-memory TV. Gesture Handler registers handlers but has no
+touch input on a TV. File and Directory now load from Expo File System
+itself. User file access is still unavailable. Handle rejection and picker
+cancellation explicitly.
+
+Library authors should check the [binding API](library-support.md#binding-imports).
+If your package declares a renderer peer, its range must exclude releases
+that lack any stable name your binding imports.
+
+Review [the library contract](library-support.md). Remove retired adapter
+flags. Keep normal library imports. Retest each operation before moving
+the rest of your apps.
+
+### Keep an existing Expo Router entry
+
+If 0.88.3 generated `roku.config.json` from `"main": "expo-router/entry"`,
+edit the existing file. Running `add` again stops at the existing config.
+
+1. Install the original `expo-router` and the matching companion. Add
+   `@react-native-roku/adapters` once to `buildPlugins` after reviewing
+   the plugin. This allows it to run code during builds.
+2. Keep `"entry": "expo-router/entry"` in the Roku configuration.
+   Remove an old `"entryMode": "registry"` if you previously registered
+   the app yourself. The generated root exports a component.
+3. Check the [Roku TypeScript project](getting-started.md#expo-router)
+   and run a type check. Open a detail route, return with Back and
+   [check incoming links](getting-started.md#check-incoming-links).
+
 ## Security changes after 0.88.2
 
-Before upgrading react-native-config users, set `"dotenvImports": ["API_URL"]`
-in roku.config.json, using your actual public key names. An env file with
-values requires an explicit list. Keep only public configuration in builds. Review previously generated
+Keep only public configuration in builds. Review previously generated
 bundles, maps and ZIPs privately. Rotate any credentials found there.
-See the existing app dependency checks below before installing.
-Review library setup, public manifest requests and file changes before
-adding exact provider versions to [trustedLibraries](library-support.md#review-startup-and-library-access).
+Review [existing app dependency checks](#existing-app-dependency-checks).
+Review setup, manifest requests and file changes when updating dependencies.
+For providers outside the app's `dependencies`, approve that access by name
+or range in [trustedLibraries](library-support.md#review-library-access).
 If MMKV cannot read a store, recover the original key before writing. Do not
 initialize defaults or discard existing records on startup.
 Use default SecureStore keys only. Named services and access groups now
 fail before accessing data. Verify ownership of existing keys before reuse.
 Use optional native module lookup for feature detection. Missing required
-modules and unsupported operations now fail explicitly. Import each library
-in a startup test before releasing, including libraries behind lazy routes.
-If a top-level required lookup fails, supply a Roku implementation or a
-platform-specific entry. For dynamic Expo configuration install @expo/config.
+modules and unsupported operations now fail explicitly.
 
 ## Existing app dependency checks
 
@@ -95,9 +197,7 @@ line-specific stable tag is `rn-0.86`. [API stability](api-stability.md) and the
 ## From 0.86.0 to 0.86.1
 
 Update to `react-native-roku@rn-0.86` and rebuild the channel to pick up the
-renderer changes. The direct engine remains the default. To use the deprecated
-planned engine for this build, set `RNR_ENGINE=planned` or set
-`"engine": "planned"` in `roku.config.json`.
+renderer changes.
 
 ## Behaviour changes
 
@@ -171,6 +271,10 @@ planned engine for this build, set `RNR_ENGINE=planned` or set
   with delays between keys, remove them.
 
 ### Libraries
+
+These notes describe the older bundled adapters. If you are moving on to
+0.88.4, [check each import](library-support.md#does-not-load-yet) before
+removing any Roku-specific implementation.
 
 - **Common libraries now resolve to adapters.** In the Roku build, imports of
   React Navigation's helpers (`react-native-screens`,

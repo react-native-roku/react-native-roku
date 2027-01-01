@@ -134,9 +134,11 @@ test("an installed CLI copies the starter and skips generated starter directorie
     "package.json",
     "bin",
     "config",
+    "compatibility/registry.json",
     "build/environment.mjs",
     "build/errors.mjs",
     "build/expoPlatformName.mjs",
+    "build/registry.mjs",
     "build/runUsage.mjs",
     "build/toolchain.cjs",
     "examples/hello-roku",
@@ -177,7 +179,7 @@ test("help and version flags print usage or the version without creating anythin
   const versionResult = run(["--version"], { cwd: root });
   assert.equal(versionResult.status, 0);
   assert.equal(versionResult.stdout.trim(), version);
-  for (const command of ["init", "build", "run", "dev", "doctor"])
+  for (const command of ["init", "build", "run", "dev", "doctor", "check-library"])
     for (const flag of ["-h", "--help"]) {
       const result = run([command, flag], { cwd: root });
       assert.equal(result.status, 0);
@@ -198,6 +200,11 @@ test("user mistakes print one error line and the relevant usage, without a stack
       ["build", "--profile=release"],
       /^Error: Choose Roku profile/,
       /Usage: react-native-roku build/,
+    ],
+    [
+      ["check-library", "--install"],
+      /^Error: Choose one library directory/,
+      /Usage: react-native-roku check-library/,
     ],
     [["doctor", "extra"], /^Error: doctor takes no arguments/, /Usage: react-native-roku doctor/],
     [["run", "--wat"], /^Error: Unknown option "--wat"/, /Usage: react-native-roku run/],
@@ -346,4 +353,71 @@ test("run lists its options in help and stops before any network use when it can
   const noZip = run(["run", "--no-build"], { cwd: root, env: { ...env, ROKU_DEV_PASSWORD: "x" } });
   assert.equal(noZip.status, 1);
   assert.match(noZip.stderr, /^Error: dist\/roku-app\.zip does not exist, so --no-build/);
+});
+
+test("check-library reads local bindings without running package code", (t) => {
+  const root = mkdtempSync(resolve(tmpdir(), "roku-library-check-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const check = (...args) =>
+    nodeCli([cli, "check-library", ...args], { cwd: root, encoding: "utf8" });
+  assert.equal(check().status, 1);
+  const manifest = (field) =>
+    writeFileSync(
+      resolve(root, "package.json"),
+      JSON.stringify({
+        name: "example",
+        main: "index.js",
+        "react-native-roku": field,
+      }),
+    );
+  manifest();
+  writeFileSync(
+    resolve(root, "index.js"),
+    'throw Error("must never run"); // NativeModules.Ignored',
+  );
+  assert.match(check().stdout, /ordinary import/);
+  writeFileSync(
+    resolve(root, "views.ts"),
+    `
+    // requireNativeModule("Comment")
+    const label = 'NativeModules.Label';
+    export const get = () => TurboModuleRegistry.get<Spec>("Caption");
+    NativeModules["Legacy"];
+    requireOptionalNativeModule(name);
+    codegenNativeComponent<Props>("CaptionView");
+  `,
+  );
+  manifest({ nativeModules: { Legacy: null }, nativeComponents: { CaptionView: "./views.ts" } });
+  const result = check(".", "--json");
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.review, { nativeModules: ["Caption"], nativeComponents: [] });
+  assert.equal(report.dynamic, true);
+  assert.equal(report.declarations[0].absent, true);
+  manifest();
+  assert.match(check().stdout, /optional factory in the library/);
+  const file = "./views.ts";
+  manifest({
+    libraries: { captions: { entry: file, subpaths: { ui: file }, files: { "src/view": file } } },
+  });
+  assert.deepEqual(JSON.parse(check("--json").stdout).replacements, [
+    { library: "captions", kind: "entry", name: "captions" },
+    { library: "captions", kind: "subpaths", name: "ui" },
+    { library: "captions", kind: "files", name: "src/view" },
+  ]);
+  assert.match(check().stdout, /Disable each replacement/);
+  manifest({ buildPlugin: "./index.js", libraries: { captions: { setup: file } } });
+  assert.deepEqual(JSON.parse(check("--json").stdout).declarations, [
+    { library: "example", kind: "buildPlugin", name: "./index.js", absent: false },
+    { library: "captions", kind: "setup", name: file, absent: false },
+  ]);
+  for (const key of ["setup", "buildPlugin"]) {
+    manifest({ [key]: "./missing.ts" });
+    assert.match(check().stderr, /not a file inside the package/);
+  }
+  manifest({ for: "captions", files: { "src/view": "./missing.ts" } });
+  assert.match(check().stderr, /not a file inside the package/);
+  manifest({ nativeModules: { Caption: "./../outside.ts" } });
+  assert.match(check().stderr, /not a file inside the package/);
+  assert.deepEqual(readdirSync(root).sort(), ["index.js", "package.json", "views.ts"]);
 });

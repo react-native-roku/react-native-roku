@@ -1,9 +1,7 @@
 /**
  * Roku's AppLaunchComplete beacon: Roku measures an app's launch time up to it.
  * The host signals it once the first screen is committed, unless the app held
- * its splash screen (expo-splash-screen's or Expo Router's
- * `SplashScreen.preventAutoHideAsync()`); then hiding the splash signals it, as
- * the app considers itself ready there.
+ * the signal until its launch screen was ready.
  */
 type Launch = {
   held: boolean;
@@ -108,7 +106,7 @@ export function launchCommitted(signal: () => void, dialogs?: DialogHost): void 
     launch.warning = setTimeout(
       () =>
         console.warn(
-          "AppLaunchComplete is still held by SplashScreen.preventAutoHideAsync(); call SplashScreen.hideAsync() once the first screen is ready, or Roku will not record the launch as complete.",
+          "AppLaunchComplete is still held. Call releaseLaunchComplete() once the first screen is ready, or Roku will not record the launch as complete.",
         ),
       launchHoldWarningMs,
     );

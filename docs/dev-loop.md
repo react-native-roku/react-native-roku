@@ -1,10 +1,9 @@
 # The development loop
 
-How to try a change to the renderer, from fastest to closest to a TV. Every loop
-runs on the same realistic app, [`examples/tv-reference`](../examples/tv-reference),
-so a result in one loop can be repeated in the next. It uses only the public API
-and has no network: local artwork and fixed timers stand in for a server, so two
-runs differ only by the renderer.
+Start with a host test. To follow a focus change from a browser to a TV, use
+[`examples/tv-reference`](../examples/tv-reference) for both. The app uses
+local artwork and fixed timers in place of a server. Host tests and
+[packed consumers](qualification.md) also exercise other fixtures.
 
 Run everything from a checkout of the repository, with the Node version in
 `.node-version` and pnpm 11.23.0 (`pnpm setup:repo` once). Times are from an Apple
@@ -25,14 +24,13 @@ so reproduce first in the preview and write the host test that pins the bug.
 
 ## 1. Host tests
 
-Vitest runs `src/**/*.test.ts` against an in-memory scene graph; `node --test` runs
-the build, CLI and lab tests in `build/`.
+Vitest discovers `src/**/*.test.ts` and `benchmarks/shelf/*.test.ts`. `pnpm test` runs all renderer tests on Direct. It also runs Node tests for the build, CLI, lab and other tools.
 
 ```sh
 pnpm exec vitest run src/react-native/focusEngine.test.ts   # one renderer test file
 pnpm exec vitest                                            # watch mode
 node --test build/lab-journeys.test.mjs                     # one tool test file
-pnpm test                                                   # all of both
+pnpm test                                                   # repository test suite
 pnpm check:fast                                             # before you hand a change over
 ```
 
@@ -45,6 +43,11 @@ Host tests cannot show how a Roku lays out, draws or times anything. Use them to
 pin a bug once you know it.
 
 ## 2. Browser preview
+
+Use a dedicated example directory. `lab:dev` replaces matching entries in the
+app's `node_modules` with links to this checkout, even for an app outside the
+repository. To keep an installed consumer's own dependencies, use its
+[development command](getting-started.md) instead.
 
 ```sh
 pnpm lab:dev --app=examples/tv-reference
@@ -61,9 +64,10 @@ It shows layout, clipping, scrolling, focus order and the shape of the screens. 
 not a Roku: focus, text rasterization, image decoding and timing differ, so a preview
 that looks right says nothing about the device.
 
-`lab:dev` creates a gitignored `node_modules` inside the example with links to this
-checkout's install. It changes no tracked file; the only write is the entry file's
-modification time when the renderer changes.
+If a renderer edit fails to reload, check the entry in `roku.config.json`.
+`lab:dev` installs its extra watcher only if that file exists at startup.
+For the TV reference the entry is `src/Entry.tsx`. Changes to renderer test
+files and `.d.ts` declarations do not trigger the extra watcher.
 
 ## 3. Device
 
@@ -73,7 +77,7 @@ Put the Roku in developer mode ([setup](getting-started.md#sideload-and-debug-on
 command through your device lock, so only one job drives the TV at a time:
 
 ```sh
-export ROKU_HOST=192.168.1.20 ROKU_DEV_PASSWORD=...   # the developer (rokudev) password
+# Set ROKU_HOST and ROKU_DEV_PASSWORD in the environment before running.
 pnpm lab:device --app=examples/tv-reference                       # every journey
 pnpm lab:device --app=examples/tv-reference --journey=open-back   # one journey (and what it requires)
 pnpm lab:device --app=examples/tv-reference --compare=.local/lab-device/EARLIER   # against an earlier run
@@ -82,34 +86,44 @@ pnpm lab:device --app=examples/tv-reference --dry-run             # build and ch
 pnpm lab:device --app=DIR --timeout-ms=120000                     # a large app: allow more time to sideload and first render
 ```
 
-It builds the app (the package CLI, from a copy of the package files in the example's
-`node_modules`, as a consumer's install would hold them; the first build also writes
-`dist/types`, about a minute), takes the shared device lease, sideloads over the
-installer's digest login, launches the channel and waits for `RNR_HOST_READY`, runs
-the journeys, then puts the device back: with `--rollback=ZIP` it reinstalls that
-channel (it must not use instant resume), otherwise it ends the lab channel and leaves
-the Roku on Home. Output goes to `.local/lab-device/<time>/`: `report.json`,
-`report.txt` and `console.json`. Use `--zip=PATH` to run a ZIP you built yourself.
-The exit status is 1 if a journey or the console shows a failure, and with
-`--fail-on-regression` also when `--compare` finds a slower step.
+The default production build for a checkout example can replace packages in
+its `node_modules` with links to the checkout and a copy of the renderer.
+This also happens with `--dry-run`. Use `--zip=PATH` to skip the build.
+You still need the app config and journeys. A dry run validates the selection
+and creates the output directory, then exits without a device report. Give
+the real run a fresh `--output` directory.
 
-The runner never presses a key blindly. Before every key it reads the focused control
-from `query/app-ui` and compares it with what the journey expects; if focus is
-anywhere else it stops, records what it found and presses nothing more. It presses
-Select only where the journey names the focused control exactly. It never presses
-Home. It ends a channel it does not control with ECP, not with Back keys. Journeys
-that cannot be checked this way are rejected before any device is touched.
+**Without `--rollback` the lab ZIP stays installed.** To restore the
+developer channel, pass its matching ZIP without instant resume. See the
+[rollback checks](standalone-testing.md#device-smoke). The lab takes the
+lease, sideloads the app and waits for `RNR_HOST_READY` on a fresh launch.
+It ends a channel with ECP and never sends Home.
+
+For the reference app, the runner checks focus before each key. A mismatch
+stops the journey before sending that key. Select requires an exact control
+name. A media journey can also require advancing playback before Back.
+The report goes to `.local/lab-device/<time>/` by default. Look for
+`report.json`, `report.txt` and, if captured, `console.json`.
 
 ### Journeys are data
 
-`examples/tv-reference/journeys.json`:
+This pair from [the reference journeys](../examples/tv-reference/journeys.json)
+can also run as a separate file. Save it as `.local/picker.json` and pass
+`--journeys=.local/picker.json --journey=open-back` to `lab:device`.
 
 ```json
 {
   "schema": "react-native-roku-journeys/v1",
   "journeys": {
+    "pick-profile": {
+      "start": "profile:0",
+      "steps": [
+        { "key": "Right", "expect": "profile:1", "label": "profile-move" },
+        { "key": "Left", "expect": "profile:0", "label": "profile-move" },
+        { "key": "Select", "expect": "card:0:0", "label": "enter-home", "timeoutMs": 10000 }
+      ]
+    },
     "open-back": {
-      "description": "Open a card's detail screen, let its waves land, go Back",
       "requires": ["pick-profile"],
       "start": "card:0:0",
       "repeat": 3,
@@ -138,29 +152,63 @@ a required setup journey's starting control before sending any key.
 A playback journey can send Select or Play from an exact named control and use
 `"expect": { "playback": "advancing" }`. The lab first checks that ECP reports a
 closed player and verifies the opener still has focus. It then requires the dev
-channel to stay active, an error-free play state and at least one second of
-position advance. The next Back rechecks those facts before sending the key.
-After Home focus returns, a standalone `{ "playback": "closed" }` step confirms
-that the stream stopped. HDCP errors, including error 020, fail the journey.
-The JSON report records the sampled states and positions.
+channel to stay active and samples with `state="play"` and `error="false"`.
+Both elapsed time and position must advance by at least one second.
+The next Back rechecks playback before sending the key. After focus
+returns, a separate `{ "playback": "closed" }` step checks for `close`
+or `none`. HDCP errors, including error 020, fail the journey.
+See [the streaming starter](examples.md#check-playback-and-back-in-the-lab)
+for a full run. The reported time for the opening key includes the
+observation interval. Measuring first-frame time requires separate evidence.
 
-The reference app's journeys:
+The reference app runs these journeys in file order by default.
 
-| Journey        | Does                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `pick-profile` | Moves across the profile cards, picks one, waits for Home's first row to arrive               |
-| `open-back`    | Select on a card, wait for the detail screen's three data waves, Back to the hidden Home (3x) |
-| `row-move`     | Six moves right along a row (the row scrolls), six back                                       |
-| `row-cross`    | Three moves down through the rows (the page scrolls), three back up                           |
-| `detail-modal` | Opens the detail screen and its modal, moves inside it, closes it, goes Back                  |
+| Journey                   | Does                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `renderer-shapes`         | Picks the fourth profile, captures Home and detail, then returns to the picker                |
+| `renderer-shapes-reentry` | Moves right and left on the picker after the text fixture                                     |
+| `pick-profile`            | Moves across the profile cards, picks one, waits for Home's first row to arrive               |
+| `open-back`               | Select on a card, wait for the detail screen's three data waves, Back to the hidden Home (3x) |
+| `row-move`                | Six moves right along a row (the row scrolls), six back                                       |
+| `row-cross`               | Three moves down through the rows (the page scrolls), three back up                           |
+| `detail-modal`            | Opens the detail screen and its modal, moves inside it, closes it, goes Back                  |
 
-To add one, edit `journeys.json`, run `--dry-run`, then run it alone with `--journey`.
-An app of your own needs `roku.config.json`, a `journeys.json` and an entry under
-`examples/`; every control a journey names needs a `nativeID`.
+To test reentry, request **both** journeys in order. On a fresh launch the
+picker already has `profile:0`, so selecting only `renderer-shapes-reentry`
+skips its prerequisite. To measure regular navigation from a fresh launch,
+select only the timed journeys. Run each command in a separate session.
+
+```sh
+pnpm lab:device --app=examples/tv-reference --journey=renderer-shapes,renderer-shapes-reentry
+pnpm lab:device --app=examples/tv-reference --journey=pick-profile,open-back,row-move,row-cross,detail-modal
+```
+
+For a screenshot, add a name like `"screenshot": "tight-labels"` to a `wait`
+step with an exact focus expectation. The runner checks focus after the wait
+and again after capture. Inspect the images listed in `report.json` against
+the [visual checklist](../examples/tv-reference/README.md#text-and-late-home-focus).
+Passing the focus checks alone cannot tell you whether the last word clipped.
+
+For another example, supply `roku.config.json` and a `journeys.json` beside
+it, or pass a separate file with `--journeys=FILE`. Give each named control
+a `nativeID`. Use `--dry-run` first. It checks the journey definitions and
+builds the example unless you provide a ZIP. It cannot confirm that the
+controls actually receive focus on the device.
 
 ### Reading the report
 
-`report.txt` is the summary; `report.json` has every step:
+`report.txt` is the summary. Use `report.json` to check `status`, `failures`,
+`restoration` and the individual steps under `journeys[].detail`. A failed
+step can disappear from the timing summary because only successful steps
+with a numeric `ms` contribute to it.
+
+For an existing ZIP, `build.profile` is `"given"` and `build.buildMs` is
+`null`. Match `build.zipSha256` against the artifact you meant to test.
+`build.commit` identifies the checkout running the lab. It cannot establish
+which commit produced a supplied ZIP. `build.dirty` checks only `src`,
+`examples`, `native` and `build`. Keep the original build record with the ZIP.
+
+Here is an earlier summary from the reference app.
 
 ```text
 Lab device report: TvReference (passed)
@@ -181,13 +229,21 @@ row-move: passed
 (A real run on a Roku Ultra, 1080p. These are the reference app's numbers on one
 device, not a benchmark of the renderer.)
 
-A time runs from the moment the key request is sent to the first poll of `app-ui`
-that shows the expected control focused. That is an **upper bound**: ECP polling has
-a resolution of tens of milliseconds (`report.json` has `lowMs`, the lower bound,
-and `firstChange`, the first different focus seen). A comparison marks a step slower
-only when its median grew by both 25% and 40 ms, so noise does not raise alarms; run
-the same journeys on the same device and firmware, and repeat a surprising result.
-It does not show when a frame was drawn, only when the tree said focus had moved.
+A focus step’s `ms` runs from sending the key through receiving the first
+matching focus poll. This upper bound includes the query time. `lowMs`
+uses the previous poll’s start, or zero for a match on the first poll.
+`firstChange` records an intermediate change seen before the match. It
+can be absent when focus moves straight to the expected control. These
+times tell you when the tree reported focus. Frame timing needs a separate
+measurement.
+
+`--compare` matches steps by journey name and label. Use the same device,
+firmware, polling interval and trace settings. A step is `slower` when
+its median rises by at least 40 ms and reaches at least 1.25 times the
+previous median. For a previous median of zero only the 40 ms test applies.
+Inspect `comparison.rows` for `new` and `missing` steps too. Only `slower`
+rows count toward `--fail-on-regression`. That option can return exit code 1
+even when `report.status` is `"passed"`. A failed report always returns 1.
 
 `--trace` compiles instrumentation into the renderer. With `--zip`, provide a ZIP built
 with `perfTrace: true` or `RNR_PERF_TRACE=1`. The report counts React commits and layout
@@ -246,8 +302,8 @@ Both modes require a ZIP built with the same setting and an available console.
 
 ## Measuring title navigation on the host
 
-Run `pnpm bench:host` for counts on a recording SceneGraph. The workload mounts four catalog shelves, opens a title with episode controls, returns to the retained catalog, then repeats the open and Back. Each phase reports native field writes, raster draw requests, RGBA bytes requested from the draw transport, new font loads, layout passes, Yoga solves and React commits. The font engine supplies deterministic metrics and the raster transport records requests. React's profiling callback counts commits. Device timings come from the physical queue.
+Run `pnpm bench:host` for counts on a recording SceneGraph. The workload mounts four catalog shelves, opens a title with episode controls, returns to the retained catalog, then repeats the open and Back. Each phase reports native field writes, raster draw requests, RGBA bytes requested from the draw transport, drawing font creations, measurement font loads, layout passes, Yoga solves and React commits. The font engine supplies deterministic metrics and the raster transport records requests. React's profiling callback counts commits. Device timings come from the physical queue.
 
-Use `pnpm bench:host --experiments=NAME --compare=GIT-REF` to run a candidate and reference against the same fixture and dependency graph. Deltas are candidate minus reference. The title proxy measures planned layout passes by default, and the reference always uses the planned engine. The JSON output includes the revision and working-tree state.
+Use `pnpm bench:host --experiments=NAME --compare=GIT-REF` to run a candidate and reference against the same fixture and dependency graph. Deltas are candidate minus reference. Both runs use Direct. The proxy counts layout passes and the Yoga solves they trigger separately. The JSON output includes the revision and working-tree state.
 
 A runtime that implements a performance experiment registers its name in `build/performanceOptions.mjs`. Set `experiments` in `roku.config.json` or `RNR_EXPERIMENTS` in the build environment. Set `perfTrace: true` in the configuration or `RNR_PERF_TRACE=1` to log raster and font wait intervals, Yoga, synchronous key handling, Metro module execution and React commit markers. Intervals can overlap.

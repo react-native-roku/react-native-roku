@@ -30,7 +30,6 @@ async function directReconcilerFrontend({
       define: {
         "process.env.NODE_ENV": '"production"',
         __DEV__: "false",
-        __RNR_EXPERIMENT_DIRECT_COMMIT__: "true",
         __RNR_PERF_TRACE__: "false",
         ...(timerScheduler && { setImmediate: "undefined", MessageChannel: "undefined" }),
       },
@@ -102,7 +101,8 @@ test("an alternate React reconciler resolution keeps the consumer's factory", as
 });
 
 const pressPriorityFixture = `
-import { createElement, useCallback, useLayoutEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { installNativeAnimationFrames } from "../src/services/nativeTimers.ts";
 import { createNativeRoot } from "../src/direct/index.ts";
 import { NativeInput } from "../src/react-native/NativeInput.ts";
 import { Pressable, View } from "../src/react-native/primitives.ts";
@@ -196,7 +196,7 @@ export async function exercise(nextTurn, interrupt) {
   }
 }
 
-export async function foreground(nextTurn, { paintBeforeData = false, secondResponseQueued = false } = {}) {
+export async function foreground(nextTurn, { paintBeforeData = false, secondResponseQueued = false, timers } = {}) {
   const scene = new RecordingSceneGraph();
   const input = new NativeInput();
   const root = createNativeRoot(scene, {
@@ -206,6 +206,7 @@ export async function foreground(nextTurn, { paintBeforeData = false, secondResp
   });
   const events = [];
   let paintShell, firstWave, secondWave, nextWave;
+  if(timers) installNativeAnimationFrames();
   function queueSecond(turn = nextTurn()) {
     nextWave = turn.then(() => {
       events.push("second-wave");
@@ -231,6 +232,11 @@ export async function foreground(nextTurn, { paintBeforeData = false, secondResp
     const [paint, setPaint] = useState(false);
     const [first, setFirst] = useState(false);
     const [second, setSecond] = useState(false);
+    useEffect(() => {
+      if (!picked || !timers) return;
+      new Promise(resolve=>setTimeout(resolve, 110)).then(()=>firstWave(true));
+      queueSecond(new Promise(resolve=>setTimeout(resolve, 220)));
+    }, [picked]);
     paintShell = setPaint;
     firstWave = setFirst;
     secondWave = setSecond;
@@ -255,7 +261,10 @@ export async function foreground(nextTurn, { paintBeforeData = false, secondResp
       paintShell(true);
       for (let turn = 0; turn < 40 && !events.includes("shell-paint"); turn++) await nextTurn();
     }
-    firstWave(true);
+    if(timers) {
+      if(timers.length !== 2) throw Error("Expected both timer callbacks");
+      for(const callback of timers) callback();
+    } else firstWave(true);
     if (secondResponseQueued) queueSecond(Promise.resolve());
     for (let turn = 0; turn < 100 && !events.includes("second-row"); turn++) await nextTurn();
     return events;
@@ -325,4 +334,34 @@ test("a default render yields to a key before all late rows render", async (t) =
   assert.deepEqual(result.settled, ["detail", "rows"]);
   assert.equal(result.detailClosed, true);
   assert.deepEqual(result.revealed, Array(result.count).fill(true));
+});
+
+test("foreground responses delivered together by the SDK still commit in separate waves", async (t) => {
+  const { foreground } = await loadPressPriorityFixture(t);
+  const timers = [];
+  const native = globalThis.setTimeout;
+  for (const name of [
+    "setTimeout",
+    "clearTimeout",
+    "clearInterval",
+    "requestIdleCallback",
+    "cancelIdleCallback",
+    "requestAnimationFrame",
+    "cancelAnimationFrame",
+  ]) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    t.after(() => {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    });
+  }
+  globalThis.setTimeout = (callback, ms, ...args) => {
+    if (ms === 110 || ms === 220) return timers.push(() => callback(...args));
+    return native(callback, ms, ...args);
+  };
+  assert.deepEqual(await foreground(nextTurn, { timers }), [
+    "first-row",
+    "second-wave",
+    "second-row",
+  ]);
 });

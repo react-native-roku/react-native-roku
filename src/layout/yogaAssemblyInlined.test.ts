@@ -13,6 +13,8 @@ import loadOriginal from "./yogaAssembly.mjs";
 // percentages, auto margins, absolute children, wrapping, gaps, display none
 // and measured leaves, at definite and undefined available sizes.
 type Lib = {
+  HEAP32: Int32Array;
+  rnrDefaultEdges?: Uint8Array;
   Config: { create(): { setPointScaleFactor(n: number): void } };
   Node: { createWithConfig(config: unknown): Record<string, (...args: never[]) => unknown> };
   MeasureCallback: { implement(methods: { measure: unknown }): unknown };
@@ -90,7 +92,14 @@ function plan(next: () => number, depth: number): Plan {
   return { ops, children, ...(leaf && next() < 0.7 ? { measure: Math.floor(next() * 1000) } : {}) };
 }
 
-function layout(lib: Lib, root: Plan, width: number, height: number, direction: number) {
+function layout(
+  lib: Lib,
+  root: Plan,
+  width: number,
+  height: number,
+  direction: number,
+  hints: boolean,
+) {
   const config = lib.Config.create();
   config.setPointScaleFactor(1);
   const results: number[] = [];
@@ -99,6 +108,18 @@ function layout(lib: Lib, root: Plan, width: number, height: number, direction: 
     const node = lib.Node.createWithConfig(config);
     nodes.push(node);
     for (const [method, ...args] of item.ops) (node[method] as (...a: number[]) => void)(...args);
+    // Direct populates this table from authored styles. Exercise both the
+    // shortcut and the ordinary path on the same seeded trees.
+    if (hints && lib.rnrDefaultEdges) {
+      const handle = (node as typeof node & { L: { N: number } }).L.N;
+      let mask = 7;
+      for (const [method] of item.ops) {
+        if (method.startsWith("setMargin")) mask &= ~1;
+        if (method.startsWith("setPadding")) mask &= ~2;
+        if (method === "setBorder") mask &= ~4;
+      }
+      lib.rnrDefaultEdges[lib.HEAP32[handle >> 2]! >>> 5] = mask;
+    }
     if (item.measure !== undefined) {
       const seed = item.measure;
       node.setMeasureFunc!(
@@ -128,51 +149,55 @@ function layout(lib: Lib, root: Plan, width: number, height: number, direction: 
   return results;
 }
 
-it("lays out random trees exactly as the vendored Yoga build", () => {
-  const next = random(20261129);
-  let libs = load(),
-    nodes = 0,
-    aborted = 0;
-  const silent = console.warn;
-  // Yoga prints its assertion before it aborts; both builds must abort alike.
-  console.warn = () => {};
-  try {
-    for (let index = 0; index < 600; index++) {
-      const root = plan(next, 0);
-      const width = [1920, 640, 333.5, Number.NaN][index % 4]!;
-      const height = [1080, Number.NaN, 200.25][index % 3]!;
-      const direction = index % 5 === 0 ? 2 : 1;
-      const [original, inlined] = libs.map((lib) => {
-        try {
-          return layout(lib, root, width, height, direction);
-        } catch (error) {
-          return String(error);
+it.each([false, true])(
+  "matches vendored Yoga with edge hints %s",
+  (hints) => {
+    const next = random(20261129);
+    let libs = load(),
+      nodes = 0,
+      aborted = 0;
+    const silent = console.warn;
+    // Yoga prints its assertion before it aborts; both builds must abort alike.
+    console.warn = () => {};
+    try {
+      for (let index = 0; index < 600; index++) {
+        const root = plan(next, 0);
+        const width = [1920, 640, 333.5, Number.NaN][index % 4]!;
+        const height = [1080, Number.NaN, 200.25][index % 3]!;
+        const direction = index % 5 === 0 ? 2 : 1;
+        const [original, inlined] = libs.map((lib) => {
+          try {
+            return layout(lib, root, width, height, direction, hints);
+          } catch (error) {
+            return String(error);
+          }
+        });
+        if (typeof original === "string") {
+          // An aborted instance cannot be used again.
+          expect(inlined).toBe(original);
+          aborted++;
+          libs = load();
+          continue;
         }
-      });
-      if (typeof original === "string") {
-        // An aborted instance cannot be used again.
-        expect(inlined).toBe(original);
-        aborted++;
-        libs = load();
-        continue;
+        nodes += original!.length / 4;
+        expect(Array.isArray(inlined) && inlined.length).toBe(original!.length);
+        for (let at = 0; at < original!.length; at++)
+          if (!Object.is((inlined as number[])[at], original![at]))
+            throw Error(
+              `tree ${index}: value ${at} is ${(inlined as number[])[at]}, not ${original![at]}`,
+            );
       }
-      nodes += original!.length / 4;
-      expect(Array.isArray(inlined) && inlined.length).toBe(original!.length);
-      for (let at = 0; at < original!.length; at++)
-        if (!Object.is((inlined as number[])[at], original![at]))
-          throw Error(
-            `tree ${index}: value ${at} is ${(inlined as number[])[at]}, not ${original![at]}`,
-          );
+    } finally {
+      console.warn = silent;
     }
-  } finally {
-    console.warn = silent;
-  }
-  // Yoga 2 asserts on some percentages under an undefined size; about one tree
-  // in eight here. The rest lay out, value for value.
-  expect(nodes).toBeGreaterThan(4500);
-  expect(aborted).toBeLessThan(120);
-  // 1,200 layouts: about half a second alone, much longer on a loaded machine.
-}, 60_000);
+    // Yoga 2 asserts on some percentages under an undefined size; about one tree
+    // in eight here. The rest lay out, value for value.
+    expect(nodes).toBeGreaterThan(4500);
+    expect(aborted).toBeLessThan(120);
+    // 1,200 layouts: about half a second alone, much longer on a loaded machine.
+  },
+  60_000,
+);
 
 it("reuses a fitting second region in the same allocator size bucket", () => {
   const lib = loadInlined({ INITIAL_MEMORY: initialYogaArenaBytes }) as unknown as ArenaLib;

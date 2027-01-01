@@ -390,6 +390,8 @@ export interface PresentedLabel {
   readonly node: SceneTreeElement;
   /** The label is a fixed-size one: its geometry does not depend on its text. */
   readonly fixed: boolean;
+  /** Convert a wrapping title's measured height to its snapped native extent. */
+  readonly paintHeight?: (height: number) => number;
   readonly style: LayoutStyle;
   readonly metrics: TextMetrics;
   readonly width: number;

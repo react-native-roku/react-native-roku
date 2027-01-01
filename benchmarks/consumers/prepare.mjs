@@ -16,15 +16,13 @@ assert.ok(
       "settings",
       "clipping",
       "video",
-      "expo-video",
       "tracks",
       "dense",
-      "adapters",
       "large",
       "large-lazy",
       "stack",
     ].includes(screen),
-  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|expo-video|tracks|dense|adapters|large|large-lazy|stack]",
+  "Usage: node prepare.mjs RENDERER.tgz NEW_DIRECTORY [catalog|images|settings|clipping|video|tracks|dense|large|large-lazy|stack]",
 );
 const output = resolve(directory);
 const app = join(output, "app"),
@@ -51,10 +49,8 @@ const entry = {
   settings: "Settings.tsx",
   clipping: "Clipping.tsx",
   video: "Video.tsx",
-  "expo-video": "ExpoVideo.tsx",
   tracks: "Tracks.tsx",
   dense: "Dense.tsx",
-  adapters: "Adapters.tsx",
   large: "Large.tsx",
   "large-lazy": "Large.tsx",
   stack: "Stack.tsx",
@@ -70,7 +66,7 @@ if (screen === "clipping") {
 }
 if (screen.startsWith("large"))
   writeLargeApp(join(app, "src", "large"), { lazy: screen === "large-lazy" });
-if (["video", "expo-video", "tracks"].includes(screen)) {
+if (["video", "tracks"].includes(screen)) {
   // The media server (benchmarks/media/serve.mjs) must be reachable from the Roku.
   const origin = process.env.ROKU_MEDIA_ORIGIN;
   assert.match(

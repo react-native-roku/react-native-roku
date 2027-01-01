@@ -3,6 +3,8 @@ import { expect, it, vi } from "vitest";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import type { SystemLabelSize } from "../layout/textLayout";
 import type { TextRasterLease } from "../graphics/textRaster.types";
+import { coveredCollectionLayouts, collectionSpace } from "../react-native/nativeLayout";
+import { NativeInput } from "../react-native/NativeInput";
 import { DirectScene } from "./scene";
 import { createDirectReconciler } from "./reconciler";
 import { createDirectRoot } from "./root";
@@ -204,6 +206,38 @@ it.each([false, true])(
   },
 );
 
+it("keeps a child moved out of a retiring panel in the same commit", () => {
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { viewport: box, text });
+  const panel = scene.create("group", { layout: { style: box } });
+  const next = scene.create("group", { layout: { style: box } });
+  const moving = scene.create("rectangle", {
+    layout: { style: { width: 20, height: 20 } },
+  });
+  scene.insert(scene.root, panel);
+  scene.insert(scene.root, next);
+  scene.insert(panel, moving);
+  scene.flush();
+  const ref = moving.ref,
+    layout = moving.layout!;
+  try {
+    scene.remove(scene.root, panel);
+    scene.insert(next, moving);
+    scene.flush();
+    expect(moving.ref).toBe(ref);
+    expect(moving.layout).toBe(layout);
+    expect(layout.parent).toBe(next.layout);
+    scene.update(moving, { layout: { style: { width: 37, height: 30 } } });
+    scene.flush();
+    expect(layout.rect).toMatchObject({ width: 37, height: 30 });
+  } finally {
+    scene.remove(scene.root, next);
+    scene.flush();
+    scene.layout.dispose();
+  }
+  expect(port.nodes.size).toBe(1);
+});
+
 it("moves an existing host across a hidden boundary without leaving it visible at the old parent", () => {
   const port = new RecordingSceneGraph(),
     scene = new DirectScene(port, { viewport: box, text });
@@ -283,6 +317,46 @@ it("retires pending removals and their bitmap leases when an entire covered scre
   root.unmount();
   expect(port.nodes.size).toBe(1);
   expect(release).toHaveBeenCalledTimes(1);
+});
+
+it("releases labels when a covered screen unmounts during bounded preparation", () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const viewport = { width: 800, height: 600 };
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { viewport, text });
+  const root = createDirectReconciler(scene);
+  const render = (covered: boolean, labelsPerRow: number) =>
+    root.render(
+      h(
+        "group",
+        { layout: { style: { ...viewport, display: covered ? "none" : "flex" } } },
+        Array.from({ length: 8 }, (_, row) =>
+          h(
+            "group",
+            { key: row, layout: { style: { width: 800, height: 25, flexDirection: "row" } } },
+            Array.from({ length: labelsPerRow }, (_, index) =>
+              h("label", {
+                key: index === 0 ? labelsPerRow : index,
+                layout: { scalarText: `Label ${row}/${index}`, style: { width: 100, height: 20 } },
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  try {
+    render(false, 1);
+    render(true, 5);
+    const owner = scene.root.children[0];
+    if (owner.kind !== "element") throw Error("Expected a screen element");
+    scene.prepareCollectionUnderCover(owner);
+    vi.advanceTimersByTime(32);
+    expect(port.root.children[0].fields.visible).toBe(false);
+  } finally {
+    root.unmount();
+    vi.useRealTimers();
+  }
+  expect([...port.nodes.values()].map((node) => node.type)).toEqual(["root"]);
 });
 
 it.each([false, true])(
@@ -467,6 +541,85 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  "bounds covered group retirement even on early reveal (%s)",
+  async (early) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const port = new RecordingSceneGraph();
+    const scene = new DirectScene(port, { viewport: box, text });
+    const root = createDirectReconciler(scene);
+    const keep = item("keep", "green");
+    const rows = Array.from({ length: 6 }, (_, row) =>
+      h(
+        "group",
+        { key: row, layout: { style: box } },
+        Array.from({ length: 10 }, (_, i) => item(row + "-" + i, "red")),
+      ),
+    );
+    const group = h("group", { key: "removed", layout: { style: box } }, rows);
+    try {
+      root.render(screen(false, [keep, group]));
+      const original = port.root.children[0].children[0];
+      root.render(screen(true, [keep, group]));
+      root.render(screen(true, [keep]));
+      for (let turn = 0; turn < (early ? 1 : 3); turn++) {
+        const before = port.nodes.size;
+        await vi.advanceTimersByTimeAsync(16);
+        expect(before - port.nodes.size).toBeGreaterThan(0);
+        expect(before - port.nodes.size).toBeLessThanOrEqual(24);
+      }
+      if (!early) expect(port.nodes.size).toBe(3);
+      root.render(screen(false, [keep]));
+      expect(port.root.children[0].children).toEqual([original]);
+      expect(port.nodes.size).toBe(3);
+    } finally {
+      root.unmount();
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("keeps list anchors mounted across an early reveal during bounded preparation", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { viewport: box, text });
+  const root = createDirectReconciler(scene);
+  const space = { horizontal: false, viewport: 100, before: false, after: "unmounted" };
+  const spacer = (id: string) =>
+    h("group", {
+      key: id,
+      fields: { id },
+      layout: { style: { height: 5, [collectionSpace]: space } },
+    });
+  const rows = [
+    spacer("before"),
+    ...Array.from({ length: 60 }, (_, i) => item("row-" + i, "red")),
+    spacer("after"),
+  ];
+  try {
+    root.render(screen(false, null));
+    root.render(screen(true, rows));
+    const owner = scene.root.children[0];
+    if (owner.kind !== "element") throw new Error("Expected a screen element");
+    scene.prepareCollectionUnderCover(owner);
+    await vi.advanceTimersByTimeAsync(16);
+    const host = port.root.children[0];
+    const anchor = host.children[0];
+    expect(anchor?.fields.id).toBe("before");
+    expect(host.children.length).toBeLessThan(rows.length);
+    root.render(screen(false, rows));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(host.children[0]).toBe(anchor);
+    expect(host.children.slice(1, -1).map((child) => child.fields.id)).toEqual(
+      Array.from({ length: 60 }, (_, i) => "row-" + i),
+    );
+    expect(host.children.at(-1)?.fields.id).toBe("after");
+  } finally {
+    root.unmount();
+    vi.useRealTimers();
+  }
+});
+
 it("delivers a prepared child's public layout event once after reveal", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const port = new RecordingSceneGraph();
@@ -496,3 +649,159 @@ it("delivers a prepared child's public layout event once after reveal", async ()
     vi.useRealTimers();
   }
 });
+
+it("removes a leaf before its parent when the parent goes as the screen is shown again", () => {
+  const port = new RecordingSceneGraph(),
+    scene = new DirectScene(port, { viewport: box, text }),
+    root = createDirectReconciler(scene);
+  const card = (children: ReactNode) =>
+    h("group", { key: "card", fields: { id: "card" }, layout: { style: box } }, children);
+  try {
+    root.render(screen(false, [card(item("leaf", "red")), item("stay", "blue")]));
+    root.render(screen(true, [card(null), item("stay", "blue")]));
+    root.render(screen(false, [item("stay", "blue")]));
+    expect(port.root.children[0].children.map((child) => child.fields.id)).toEqual(["stay"]);
+    expect([...port.nodes.values()].some((node) => node.fields.id === "leaf")).toBe(false);
+  } finally {
+    root.unmount();
+  }
+  expect(port.nodes.size).toBe(1);
+});
+
+it("removes a leaf before its parent when the parent goes as their owner leaves the screen", () => {
+  const port = new RecordingSceneGraph(),
+    scene = new DirectScene(port, { viewport: box, text });
+  const make = (type: string, id: string) =>
+    scene.create(type, { fields: { id }, layout: { style: box } });
+  const [hidden, owner, card, leaf] = ["hidden", "owner", "card", "leaf"].map((id) =>
+    make("group", id),
+  );
+  scene.insert(scene.root, hidden);
+  scene.insert(hidden, owner);
+  scene.insert(owner, card);
+  scene.insert(card, leaf);
+  scene.flush();
+  scene.update(hidden, {
+    fields: { id: "hidden" },
+    layout: { style: { ...box, display: "none" } },
+  });
+  scene.remove(card, leaf);
+  scene.flush();
+  scene.remove(owner, card);
+  scene.insert(scene.root, owner);
+  scene.flush();
+  expect(port.root.children.map((child) => child.fields.id)).toEqual(["hidden", "owner"]);
+  expect(port.root.children[1].children).toEqual([]);
+  expect(port.nodes.size).toBe(3);
+});
+
+it("cancels covered work waiting for input when its last screen unmounts", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const input = new NativeInput();
+  const pending = vi.spyOn(input, "inputPending", "get").mockReturnValue(true);
+  const unsubscribe = vi.fn();
+  const activity = vi.spyOn(input, "subscribeActivity").mockReturnValue(unsubscribe);
+  const port = new RecordingSceneGraph();
+  const scene = new DirectScene(port, { viewport: box, text, input });
+  const root = createDirectReconciler(scene);
+  try {
+    root.render(screen(false, item("base", "red")));
+    root.render(screen(true, [item("base", "red"), item("waiting", "blue")]));
+    await vi.advanceTimersByTimeAsync(32);
+    expect(activity).toHaveBeenCalledTimes(1);
+    expect(port.root.children[0].children).toHaveLength(1);
+    root.render(null);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(port.nodes.size).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    pending.mockRestore();
+    activity.mockRestore();
+    root.unmount();
+    input.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  { offset: 0, count: 1, deferred: true, scrollAfter: false },
+  { offset: 0, count: 1, deferred: true, scrollAfter: true },
+  { offset: -10, count: 1, deferred: false, scrollOnReveal: true },
+  { offset: -20, count: 1, deferred: false },
+  { offset: 0, count: 0, deferred: false },
+])(
+  "keeps nested trailing cell work bounded on reveal ($offset, $count)",
+  async ({ offset, count, deferred, scrollAfter, scrollOnReveal }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const port = new RecordingSceneGraph();
+    const scene = new DirectScene(port, { viewport: box, text });
+    const root = createDirectReconciler(scene);
+    const onLayout = vi.fn();
+    coveredCollectionLayouts.set(onLayout, () => {});
+    const cell = (key: string, children: ReactNode) =>
+      h(
+        "group",
+        {
+          key,
+          layout: { layoutOnlyCell: true, style: { width: 200, height: 100, flexShrink: 0 } },
+        },
+        h("group", { layout: { style: box } }, children),
+      );
+    const focusScroll = {
+      horizontal: true,
+      inferred: false,
+      plan: () => 0,
+      extents: () => ({ viewport: 200, content: 400 }),
+    };
+    const view = (hide: boolean, length: number, x = offset) =>
+      screen(
+        hide,
+        h(
+          "group",
+          { layout: { onLayout, style: { ...box, overflow: "hidden" } } },
+          h(
+            "group",
+            {
+              layout: {
+                style: { width: 400, height: 100, flexDirection: "row", flexShrink: 0 },
+                scrollTranslation: [x, 0],
+                focusScroll,
+              },
+            },
+            count ? cell("leading", item("first", "green")) : null,
+            cell(
+              "trailing",
+              Array.from({ length }, (_, i) => item("entry-" + i, "red")),
+            ),
+          ),
+        ),
+      );
+    try {
+      const initial = scrollOnReveal ? 0 : offset;
+      root.render(view(false, 1, initial));
+      root.render(view(true, 1, initial));
+      root.render(view(true, 80, initial));
+      await vi.advanceTimersByTimeAsync(16);
+      const content = port.root.children[0].children[0].children[0].children[count];
+      const original = content.children[0];
+      const prepared = content.children.length;
+      expect(prepared).toBeGreaterThan(1);
+      expect(prepared).toBeLessThanOrEqual(25);
+      root.render(view(false, 80));
+      expect(content.children.length).toBe(deferred ? prepared : 80);
+      if (scrollAfter) {
+        root.render(view(false, 80, -20));
+        expect(content.children.length).toBe(80);
+      }
+      await vi.advanceTimersByTimeAsync(500);
+      expect(content.children[0]).toBe(original);
+      expect(content.children.map((child) => child.fields.id)).toEqual(
+        Array.from({ length: 80 }, (_, i) => "entry-" + i),
+      );
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      root.unmount();
+      vi.useRealTimers();
+    }
+  },
+);

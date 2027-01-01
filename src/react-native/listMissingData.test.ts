@@ -1,7 +1,6 @@
 import { createElement, Fragment, type ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 import { Animated } from "../animation/legacyAnimated";
-import Reanimated from "../animation/reanimated";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { createNativeRoot } from "./createNativeRoot";
 import { FlatList } from "./flatList";
@@ -55,7 +54,6 @@ it.each([
   ["FlatList", FlatList<string>, 1],
   ["FlatList grid", FlatList<string>, 3],
   ["Animated.FlatList", Animated.FlatList<string>, 1],
-  ["Reanimated.FlatList", Reanimated.FlatList<string>, 1],
 ] as const)("%s renders its boundaries before data arrives", async (_name, List, numColumns) => {
   const { root, render, top } = fixture();
   const getItemLayout = vi.fn((items: unknown, index: number) => {

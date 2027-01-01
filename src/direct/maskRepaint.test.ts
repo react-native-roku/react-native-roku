@@ -212,3 +212,64 @@ it("serializes a due follow-up with another wave and retires timers on close", (
   vi.advanceTimersByTime(1_000);
   expect(f.writes).toHaveLength(6);
 });
+
+it("shares the trailing repaint across nearby waves and bounds postponement", () => {
+  const f = fixture();
+  try {
+    let lastVisible = true;
+    for (let i = 0; i < 4; i++) {
+      f.pulse.afterMaskReveal(() => i === 0 || lastVisible || i === 3);
+      vi.advanceTimersByTime(132);
+    }
+    expect(f.pulse.maskRepaintPulses).toBe(4);
+    lastVisible = false;
+    // Waves at 32, 164 and 296 share a repaint even if only the first survives.
+    vi.advanceTimersByTime(1295 - 528);
+    expect(f.pulse.maskRepaintPulses).toBe(4);
+    vi.advanceTimersByTime(1);
+    expect(f.pulse.maskRepaintPulses).toBe(5);
+    vi.advanceTimersByTime(132);
+    expect(f.pulse.maskRepaintPulses).toBe(6);
+    vi.runAllTimers();
+    expect(f.writes).toHaveLength(12);
+  } finally {
+    f.close();
+  }
+});
+
+it("joins a later batch once and leaves the normal restore and follow-up in place", () => {
+  const f = fixture();
+  try {
+    f.render(true, false);
+    vi.advanceTimersByTime(15);
+    f.pulse.joinBatch();
+    expect(f.writes).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    f.pulse.joinBatch();
+    f.pulse.joinBatch();
+    expect(f.writes).toHaveLength(1);
+    vi.advanceTimersByTime(99);
+    expect(f.writes).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(f.writes.at(-1)?.colour).toBe("0x00000000");
+    vi.runAllTimers();
+    expect(f.writes).toHaveLength(4);
+  } finally {
+    f.close();
+  }
+});
+
+it("never consumes a new reveal in its own batch or postpones the first deadline", () => {
+  const f = fixture();
+  try {
+    f.render(true, false);
+    vi.advanceTimersByTime(20);
+    f.render(true, true);
+    f.pulse.joinBatch();
+    expect(f.writes).toHaveLength(0);
+    vi.advanceTimersByTime(12);
+    expect(f.writes).toHaveLength(1);
+  } finally {
+    f.close();
+  }
+});

@@ -10,10 +10,396 @@ import {
   type WebRequest,
 } from "./webRuntime";
 import { installWebRuntime } from "./installWebRuntime";
+import * as language from "./languageRuntime";
+import { PortableFormData } from "./formData";
 
 const warnings = developmentWarnings();
 
 describe("application web API compatibility", () => {
+  it("releases the language runtime if inspecting a host global fails", () => {
+    const release = vi.fn();
+    const install = vi.spyOn(language, "installLanguageRuntime").mockReturnValueOnce(release);
+    const target = {
+      get Intl(): never {
+        throw new Error("Intl unavailable");
+      },
+    };
+    try {
+      expect(() => installWebRuntime(undefined, target)).toThrow("Intl unavailable");
+      expect(release).toHaveBeenCalledOnce();
+      expect(Reflect.ownKeys(target)).toEqual(["Intl"]);
+    } finally {
+      install.mockRestore();
+    }
+  });
+
+  it("leases FormData and navigator through overlapping installs and restores host globals", () => {
+    const target: Record<string, unknown> = {};
+    const first = installWebRuntime(undefined, target);
+    const navigator = target.navigator;
+    const second = installWebRuntime(undefined, target);
+    try {
+      first();
+      expect(target.navigator).toBe(navigator);
+      expect(navigator).toEqual({ product: "ReactNative" });
+      expect(target.FormData).toBe(PortableFormData);
+      for (const name of ["XMLHttpRequest", "Blob", "File", "FileReader"])
+        expect(name in target).toBe(false);
+    } finally {
+      second();
+      first();
+    }
+    expect("navigator" in target).toBe(false);
+    expect("FormData" in target).toBe(false);
+    const original = Object.freeze({ product: "host" });
+    Object.defineProperty(target, "navigator", { value: original });
+    class HostFormData {}
+    target.FormData = HostFormData;
+    const release = installWebRuntime(undefined, target);
+    try {
+      expect(target.navigator).toBe(original);
+      expect(target.FormData).toBe(PortableFormData);
+    } finally {
+      release();
+    }
+    expect(target.navigator).toBe(original);
+    expect(target.FormData).toBe(HostFormData);
+  });
+
+  it.each(["navigator", "FormData"])("retries a refused deletion of %s on release", (name) => {
+    let blocked = true;
+    const target = new Proxy<Record<string, unknown>>(
+      {},
+      {
+        deleteProperty(object, key) {
+          if (blocked && key === name) return false;
+          return Reflect.deleteProperty(object, key);
+        },
+      },
+    );
+    const release = installWebRuntime(undefined, target);
+    try {
+      expect(release).toThrow("Cannot release web global " + name);
+      expect(Reflect.ownKeys(target)).toEqual([name]);
+      blocked = false;
+      release();
+      expect(Reflect.ownKeys(target)).toEqual([]);
+      const successor = installWebRuntime(undefined, target);
+      try {
+        release();
+        expect(Object.hasOwn(target, name)).toBe(true);
+      } finally {
+        successor();
+      }
+    } finally {
+      blocked = false;
+      release();
+    }
+  });
+
+  it.each(["before", "after"])(
+    "finishes a refused rollback when the host allows it %s the next install",
+    (moment) => {
+      const headers = { value: "host", writable: false, configurable: true, enumerable: false };
+      const object: Record<string, unknown> = {};
+      Object.defineProperty(object, "Headers", headers);
+      let refuseHeaders = true;
+      let refuseDelete = true;
+      const target = new Proxy(object, {
+        defineProperty(owner, key, descriptor) {
+          if (key === "Headers" && refuseHeaders) {
+            refuseHeaders = false;
+            return false;
+          }
+          return Reflect.defineProperty(owner, key, descriptor);
+        },
+        deleteProperty(owner, key) {
+          return key === "FormData" && refuseDelete ? false : Reflect.deleteProperty(owner, key);
+        },
+      });
+      expect(() => installWebRuntime(undefined, target)).toThrow("Headers");
+      expect(Reflect.ownKeys(object).sort()).toEqual(["FormData", "Headers"]);
+      if (moment === "before") refuseDelete = false;
+      const release = installWebRuntime(undefined, target);
+      expect(object.FormData).toBe(PortableFormData);
+      refuseDelete = false;
+      release();
+      expect(Reflect.ownKeys(object)).toEqual(["Headers"]);
+      expect(Object.getOwnPropertyDescriptor(object, "Headers")).toEqual(headers);
+    },
+  );
+
+  it("does not probe a host navigator getter or replace one between leases", () => {
+    const get = vi.fn(() => {
+      throw new Error("Native navigator is not ready");
+    });
+    const prototype = Object.defineProperty({}, "navigator", { get });
+    const inherited = Object.create(prototype) as Record<string, unknown>;
+    const release = installWebRuntime(undefined, inherited);
+    try {
+      expect(Object.hasOwn(inherited, "navigator")).toBe(false);
+    } finally {
+      release();
+    }
+    const target: Record<string, unknown> = {};
+    const first = installWebRuntime(undefined, target);
+    try {
+      Object.defineProperty(target, "navigator", { get });
+      const second = installWebRuntime(undefined, target);
+      first();
+      second();
+    } finally {
+      first();
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(Object.getOwnPropertyDescriptor(target, "navigator")?.get).toBe(get);
+  });
+
+  it("restores an undefined navigator slot after overlapping roots close in reverse order", () => {
+    const target: Record<string, unknown> = {};
+    Object.defineProperty(target, "navigator", { value: undefined, writable: true });
+    const previous = Object.getOwnPropertyDescriptor(target, "navigator");
+    const first = installWebRuntime(undefined, target);
+    try {
+      const second = installWebRuntime(undefined, target);
+      second();
+      expect(target.navigator).toEqual({ product: "ReactNative" });
+    } finally {
+      first();
+    }
+    expect(Object.getOwnPropertyDescriptor(target, "navigator")).toEqual(previous);
+  });
+
+  it.each(["fetch", "Request"])("posts exact text multipart bytes through %s", async (via) => {
+    const requests: WebRequest[] = [];
+    const target: Record<string, unknown> = {};
+    const release = installWebRuntime(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "ok" };
+    }, target);
+    try {
+      const fetch = target.fetch as typeof globalThis.fetch;
+      const body = new (target.FormData as typeof FormData)();
+      body.append("tag", "café");
+      body.append("tag", "✓");
+      const url = "https://fixture.invalid/form";
+      const init = { method: "POST", body };
+      if (via === "Request") {
+        const request = new (target.Request as typeof Request)(url, init);
+        body.append("late", "ignored");
+        await fetch(request.clone());
+        expect(await request.text()).toBe(requests[0].body);
+      } else await fetch(url, init);
+      expect(requests).toHaveLength(1);
+      const type = requests[0].headers["content-type"];
+      expect(type).toMatch(/^multipart\/form-data; boundary=[a-zA-Z0-9-]+$/);
+      const boundary = type.split("boundary=")[1];
+      expect(requests[0].body).toBe(
+        `--${boundary}\r\nContent-Disposition: form-data; name="tag"\r\n\r\ncafé\r\n` +
+          `--${boundary}\r\nContent-Disposition: form-data; name="tag"\r\n\r\n✓\r\n` +
+          `--${boundary}--\r\n`,
+      );
+    } finally {
+      release();
+    }
+  });
+
+  it("consumes the submitted form request once and leaves its clone independent", async () => {
+    const sent: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      sent.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("tag", "first");
+    const source = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      body: form as unknown as FormData,
+    });
+    const copy = source.clone();
+    const request = source as unknown as Request;
+    await expect(fetch(request, { method: "GET" })).rejects.toThrow(TypeError);
+    expect(source.bodyUsed).toBe(false);
+    const first = fetch(request);
+    expect(source.bodyUsed).toBe(true);
+    expect(copy.bodyUsed).toBe(false);
+    await expect(fetch(request)).rejects.toThrow("already consumed");
+    await first;
+    expect(() => source.clone()).toThrow("already consumed");
+    expect(sent).toHaveLength(1);
+    await fetch(copy as unknown as Request);
+    expect(copy.bodyUsed).toBe(true);
+    expect(sent[1].body).toBe(sent[0].body);
+    expect(sent[1].headers).toEqual(sent[0].headers);
+  });
+
+  it("keeps the multipart bytes when forwarding a request with a null body option", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("tag", "original");
+    const source = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      body: form as unknown as FormData,
+    });
+    const data = await source.clone().text();
+    const copy = new PortableRequest(source, { body: null });
+    await fetch(copy as unknown as Request, { body: null });
+    expect(requests[0].body).toBe(data);
+    expect(data).toContain('name="tag"\r\n\r\noriginal');
+    expect(requests[0].headers["content-type"]).toBe(source.headers.get("content-type"));
+    expect(() => new PortableRequest(source)).toThrow("already consumed");
+    await expect(fetch(source as unknown as Request, { body: null })).rejects.toThrow(
+      "already consumed",
+    );
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([undefined, { body: null }])(
+    "moves the body to a request built from another one, options %j",
+    async (init) => {
+      const requests: WebRequest[] = [];
+      const fetch = createPortableFetch(async (request) => {
+        requests.push(request);
+        return { status: 200, headers: {}, body: "" };
+      });
+      const source = new PortableRequest("https://fixture.invalid/items", {
+        method: "POST",
+        body: "one item",
+      });
+      const spare = source.clone();
+      expect(source.bodyUsed).toBe(false);
+      // A construction that fails leaves the body where it was.
+      expect(() => new PortableRequest(source, { ...init, method: "GET" })).toThrow(TypeError);
+      expect(source.bodyUsed).toBe(false);
+      const replaced = new PortableRequest(source, { body: "other" });
+      expect(source.bodyUsed).toBe(false);
+      expect(await replaced.text()).toBe("other");
+
+      await fetch(new PortableRequest(source, init) as unknown as Request);
+      expect(source.bodyUsed).toBe(true);
+      await expect(fetch(source as unknown as Request)).rejects.toThrow("already consumed");
+      expect(() => new PortableRequest(source, init)).toThrow("already consumed");
+      expect(requests.map(({ body }) => body)).toEqual(["one item"]);
+      expect(spare.bodyUsed).toBe(false);
+      expect(await spare.text()).toBe("one item");
+    },
+  );
+
+  it("keeps missing and empty bodies distinct through method changes and clones", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const url = "https://fixture.invalid/form";
+    const empty = new PortableRequest(url, { method: "POST", body: "" });
+    const absent = new PortableRequest(url, { method: "POST" });
+    expect(await absent.text()).toBe("");
+    expect(absent.bodyUsed).toBe(false);
+    await fetch(absent.clone() as unknown as Request, { method: "GET" });
+    await fetch(empty.clone() as unknown as Request);
+    expect(requests[0]).not.toHaveProperty("body");
+    expect(requests[1].body).toBe("");
+    expect(() => new PortableRequest(empty, { method: "GET" })).toThrow(TypeError);
+    await expect(fetch(empty as unknown as Request, { method: "GET" })).rejects.toThrow(TypeError);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("preserves a bare content type and explains the missing boundary once", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const form = new PortableFormData();
+    form.append("field", "sample-value");
+    const url = "https://fixture.invalid/form";
+    const init = { method: "POST", body: form as unknown as FormData };
+    await fetch(url, init);
+    const headers = { "Content-Type": "multipart/form-data; boundary=ok" };
+    await fetch(url, { ...init, headers });
+    expect(warnings.count("C22_FETCH_BODY")).toBe(0);
+    headers["Content-Type"] = "multipart/form-data";
+    await fetch(url, { ...init, headers });
+    const request = new PortableRequest(url, { ...init, headers });
+    await fetch(request.clone() as unknown as Request);
+    expect(requests).toHaveLength(4);
+    for (const sent of requests.slice(2)) {
+      expect(sent.headers["content-type"]).toBe("multipart/form-data");
+      expect(sent.body).toContain("sample-value");
+    }
+    expect(warnings.count("C22_FETCH_BODY")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("sample-value");
+  });
+
+  it("respects a caller's multipart header and rejects files before transport", async () => {
+    const transport = vi.fn(async (_request: WebRequest) => ({
+      status: 200,
+      headers: {},
+      body: "",
+    }));
+    const fetch = createPortableFetch(transport);
+    const url = "https://fixture.invalid/form";
+    const form = new PortableFormData();
+    form.append("first", "hello");
+    const type = 'multipart/form-data; boundary="custom"';
+    const init = {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: form as unknown as FormData,
+    };
+    await fetch(url, init);
+    expect(transport.mock.calls[0][0].headers["content-type"]).toBe(type);
+    expect(transport.mock.calls[0][0].body).toContain("--custom--\r\n");
+    form.append("file", { uri: "file:///test" });
+    expect(() => new PortableRequest(url, init)).toThrow(/C22_FETCH_BODY.*file uploads/);
+    await expect(fetch(url, init)).rejects.toThrow(/C22_FETCH_BODY.*file uploads/);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the actual boundary in a cloned request with other quoted parameters", async () => {
+    const requests: WebRequest[] = [];
+    const fetch = createPortableFetch(async (request) => {
+      requests.push(request);
+      return { status: 200, headers: {}, body: "" };
+    });
+    const type = 'multipart/form-data; note="a; boundary=wrong"; BOUNDARY = "a:b"; charset=utf-8';
+    const form = new PortableFormData();
+    form.append("tag", "value");
+    const request = new PortableRequest("https://fixture.invalid/form", {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: form as unknown as FormData,
+    });
+    await fetch(request.clone() as unknown as Request);
+    expect(requests[0].headers["content-type"]).toBe(type);
+    expect(requests[0].body).toBe(
+      '--a:b\r\nContent-Disposition: form-data; name="tag"\r\n\r\nvalue\r\n--a:b--\r\n',
+    );
+    expect(await request.text()).toBe(requests[0].body);
+  });
+
+  it.each(["", '""', '"unfinished', "one; boundary=two"])(
+    "does not dispatch a form with a malformed boundary %s",
+    async (boundary) => {
+      const transport = vi.fn(async () => ({ status: 200, headers: {}, body: "" }));
+      const fetch = createPortableFetch(transport);
+      const url = "https://fixture.invalid/form";
+      const init = {
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data; boundary=" + boundary },
+        body: new PortableFormData() as unknown as FormData,
+      };
+      expect(() => new PortableRequest(url, init)).toThrow("C22_FETCH_BODY");
+      await expect(fetch(url, init)).rejects.toThrow("C22_FETCH_BODY");
+      expect(transport).not.toHaveBeenCalled();
+    },
+  );
+
   it("publishes a standard timeout reason once and retires its timer", async () => {
     vi.useFakeTimers();
     try {

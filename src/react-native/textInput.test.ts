@@ -48,6 +48,83 @@ it("updates an imperative read-only clock label and masks secure values", async 
 
 const warnings = developmentWarnings();
 
+it("ignores non-string values and keeps an active draft editable", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const updates: string[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+    textEntry: {
+      open(request) {
+        validateTextEntryRequest(request);
+        updates.push(request.text);
+        return {
+          result: new Promise<string | null>(() => {}),
+          setText(text) {
+            updates.push(text);
+            return true;
+          },
+          close() {},
+        };
+      },
+    },
+  });
+  const render = async (key: string, props: Record<string, unknown>) => {
+    root.render(createElement(TextInput, { ref, key, secureTextEntry: true, ...props }));
+    await root.whenCommitted();
+  };
+  try {
+    await render("first", { defaultValue: 123456 });
+    ref.current!.focus();
+    expect(updates).toEqual([""]);
+    await render("second", { defaultValue: "safe", value: 123456 });
+    ref.current!.focus();
+    expect(updates).toEqual(["", "safe"]);
+    ref.current!.setNativeProps({ text: 123456 });
+    ref.current!.setNativeProps({ text: "draft" });
+    await render("second", { value: null });
+    expect(ref.current!.isFocused()).toBe(true);
+    expect(updates).toEqual(["", "safe", "draft"]);
+    expect([...scene.nodes.values()].some((node) => node.fields.text === "•••••")).toBe(true);
+    await render("second", { value: "controlled" });
+    expect(updates.at(-1)).toBe("controlled");
+    expect(warnings.count("C04_INPUT_TEXT")).toBe(1);
+    expect(warnings.all().join(" ")).not.toContain("123456");
+  } finally {
+    root.unmount();
+  }
+});
+
+it("keeps a transparent numeric placeholder separate from the controlled text color", async () => {
+  const scene = new RecordingSceneGraph();
+  const root = createNativeRoot(scene, {
+    viewport: { width: 300, height: 120 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+  });
+  const render = async (value: string) => {
+    root.render(
+      createElement(TextInput, {
+        value,
+        style: { color: "red" },
+        placeholder: "Search",
+        placeholderTextColor: 0,
+      }),
+    );
+    await root.whenCommitted();
+    const shown = value || "Search";
+    return [...scene.nodes.values()].find((node) => node.fields.text === shown)?.fields.color;
+  };
+  try {
+    expect(await render("")).toBe("0x00000000");
+    expect(await render("Title")).toBe("0xFF0000FF");
+    expect(await render("")).toBe("0x00000000");
+    expect(warnings.count("C05_COLOR")).toBe(0);
+  } finally {
+    root.unmount();
+  }
+});
+
 it("resolves TextInput alignment for the placeholder and entered text in either direction", async () => {
   const scene = new RecordingSceneGraph();
   const root = createNativeRoot(scene, {
@@ -286,7 +363,11 @@ it("keeps one public ref, reads current text and retires keyboard requests on ba
     old.focus();
     old.clear();
     expect(old.isFocused()).toBe(false);
-    expect(() => old.setNativeProps({ text: "stale" })).toThrow("retired input");
+    const before = scene.operations.length;
+    old.setNativeProps({ text: "stale" });
+    old.setNativeProps({ text: "stale", style: { opacity: 0 } });
+    expect(scene.operations).toHaveLength(before);
+    expect(warnings.count("RETIRED_VIEW")).toBe(1);
     replies[2]("Late replacement edit");
     await Promise.resolve();
     await root.whenCommitted();
@@ -466,9 +547,46 @@ it("distinguishes remote press events and dialog facts from mobile keyboard prop
   }
 });
 
+it("shortens only the dialog title and keeps the draft and Unicode clusters intact", async () => {
+  const scene = new RecordingSceneGraph();
+  const ref = createRef<NativeTextInputHandle>();
+  const titles: string[] = [];
+  const root = createNativeRoot(scene, {
+    viewport: { width: 800, height: 600 },
+    text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 40 }) },
+    textEntry: {
+      open(request) {
+        validateTextEntryRequest(request);
+        titles.push(request.title);
+        expect(request.text).toBe("draft");
+        return { result: new Promise<string | null>(() => {}), close() {} };
+      },
+    },
+  });
+  const prefix = "a".repeat(254);
+  const render = async (props: NativeTextInputProps) => {
+    root.render(createElement(TextInput, { ref, defaultValue: "draft", ...props }));
+    await root.whenCommitted();
+    ref.current!.focus();
+    expect(ref.current!.isFocused()).toBe(true);
+    ref.current!.blur();
+  };
+  try {
+    await render({ "aria-label": prefix + "🙂", accessibilityLabel: "Other" });
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(0);
+    await render({ accessibilityLabel: prefix + "🙂 more" });
+    await render({ placeholder: prefix + "e\u0301 more" });
+    expect(titles).toEqual([prefix + "🙂", prefix + "…", prefix + "…"]);
+    expect(warnings.count("C07_TEXT_ENTRY")).toBe(1);
+  } finally {
+    root.unmount();
+  }
+});
+
 it.each([
   { maxLength: 0, nativeLimit: 1, logicalLimit: 0 },
   { maxLength: 5000, nativeLimit: 4096, logicalLimit: 4096 },
+  { maxLength: "auto" as unknown as number, nativeLimit: 4096, logicalLimit: 4096 },
 ])(
   "keeps the keyboard usable with maxLength $maxLength",
   async ({ maxLength, nativeLimit, logicalLimit }) => {

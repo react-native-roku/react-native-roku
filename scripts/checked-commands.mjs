@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { packageRoot } from "../build/index.mjs";
 import { prepareQualificationRun } from "./qualificationRun.mjs";
@@ -21,40 +20,12 @@ function run(program, args, env = process.env) {
     process.exit(result.status ?? 1);
   }
 }
-function measureCoverage() {
-  const directory = mkdtempSync(resolve(tmpdir(), "rnr-coverage-"));
-  process.on("exit", () => rmSync(directory, { recursive: true, force: true }));
-  const blobs = resolve(directory, "blobs"),
-    vitest = resolve(packageRoot, "node_modules/vitest/vitest.mjs");
-  const env = { ...process.env };
-  delete env.RNR_COVERAGE_PART;
-  run(
-    process.execPath,
-    [
-      vitest,
-      "run",
-      "--coverage",
-      "--reporter=blob",
-      "--outputFile=" + resolve(blobs, "planned.json"),
-    ],
-    {
-      ...env,
-      RNR_TEST_ENGINE: "planned",
-      RNR_COVERAGE_PART: resolve(directory, "planned"),
-    },
-  );
-  run(process.execPath, ["scripts/check-direct-tests.mjs", "--coverage=" + directory], env);
-  run(process.execPath, [vitest, "run", "--merge-reports=" + blobs, "--coverage"], env);
-}
+const vitest = resolve(packageRoot, "node_modules/vitest/vitest.mjs");
 if (group === "tests") {
-  if ((process.env.RNR_TEST_ENGINE ?? "direct") === "direct") {
-    run(process.execPath, ["--test", "scripts/direct-test-routing.test.mjs"]);
-    run(process.execPath, ["scripts/check-direct-tests.mjs"]);
-  } else {
-    run(process.execPath, [resolve(packageRoot, "node_modules/vitest/vitest.mjs"), "run"]);
-  }
+  run(process.execPath, [vitest, "run"]);
   run(process.execPath, [
     "--test",
+
     ...readdirSync(resolve(packageRoot, "build"))
       .filter((name) => name.endsWith(".test.mjs"))
       .sort()
@@ -68,20 +39,19 @@ if (group === "tests") {
     "scripts/hostJourney.test.mjs",
     "scripts/timedRaster.test.mjs",
     "benchmarks/consumers/settingsRaster.test.mjs",
-    "benchmarks/media/check-expo.test.mjs",
     "benchmarks/media/check-tracks.test.mjs",
     "scripts/perf-counters.test.mjs",
   ]);
 } else if (group === "coverage") {
-  measureCoverage();
+  run(process.execPath, [vitest, "run", "--coverage"]);
 } else if (group === "fast") {
   run("pnpm", ["format:check"]);
-  run("pnpm", ["perf:counters", "--engine=planned"]);
-  run("pnpm", ["perf:counters", "gate-direct"]);
   for (const script of [
+    "line:check",
     "typecheck",
     "test",
     "check:package",
+    "bindings:check",
     "check:compatibility",
     "check:rn-surface",
     "check:compat-readme",
@@ -89,6 +59,7 @@ if (group === "tests") {
     "test:navigation",
   ])
     run("pnpm", [script]);
+  run("pnpm", ["perf:counters", "gate-direct"]);
 } else {
   if (archiveArg !== undefined && existsSync(archiveArg))
     throw Error("Choose a fresh package-check archive; existing evidence is preserved");

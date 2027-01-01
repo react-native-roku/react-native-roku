@@ -9,6 +9,9 @@
 // against the registry's integrity value, extracted into a cache and only read
 // as text by the TypeScript compiler. Nothing from them is installed, imported
 // or run.
+import { privateImportAdapters } from "../build/privateImports.mjs";
+import { compare, sortedObject, SURFACE_SCHEMA } from "./rnShared.mjs";
+import { typeExpander } from "./rnTypeText.mjs";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -25,13 +28,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import ts from "@typescript/typescript6";
 
-export const SURFACE_SCHEMA = "react-native-roku-rn-surface/v1";
+export { compare, sortedObject, SURFACE_SCHEMA };
 const GENERATOR = "scripts/rnSurface.mjs";
-
-/** Stable code-unit order, independent of the machine's locale. */
-export const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-export const sortedObject = (entries) =>
-  Object.fromEntries([...entries].sort(([a], [b]) => compare(a, b)));
 
 // ---------------------------------------------------------------------------
 // Fetching and verifying packages
@@ -239,6 +237,25 @@ function sourceName(symbol) {
 
 const compareName = ([a], [b]) => compare(a, b);
 
+const expanders = new WeakMap();
+const isOutsideReactNative = (declaration) =>
+  isReactDeclaration(declaration) ||
+  /[\\/]lib\.[\w.]*d\.ts$/.test(declaration.getSourceFile().fileName);
+/**
+ * The expanded form of a type. The hash covers its whole text and is what a diff
+ * compares; the capped text is for reading and is left out when the written type
+ * already says the same.
+ */
+function expandedFields(checker, type, location) {
+  const expand = expanders.get(checker);
+  if (!expand) return {};
+  const text = expand(type, location);
+  return {
+    ...(text === checker.typeToString(type, undefined, FORMAT) ? {} : { expanded: cap(text, 600) }),
+    expandedHash: hash(text),
+  };
+}
+
 function describeProperty(checker, symbol, location) {
   const type = checker.getTypeOfSymbolAtLocation(symbol, location);
   const signatures = type.getCallSignatures();
@@ -253,6 +270,7 @@ function describeProperty(checker, symbol, location) {
       ...(optional ? { optional: true } : {}),
       ...base,
       ...signatureFields(checker, signatures),
+      ...expandedFields(checker, type, location),
     };
   const isObject =
     Boolean(type.flags & ts.TypeFlags.Object) &&
@@ -263,6 +281,7 @@ function describeProperty(checker, symbol, location) {
     ...(optional ? { optional: true } : {}),
     ...base,
     ...typeFields(checker.typeToString(type, undefined, FORMAT)),
+    ...expandedFields(checker, type, location),
   };
 }
 
@@ -289,6 +308,7 @@ function describeProps(checker, propsType, location) {
         ...(platformOf(prop) ? { platform: platformOf(prop) } : {}),
         ...(deprecatedOf(prop) ? { deprecated: true } : {}),
         ...typeFields(checker.typeToString(type, undefined, FORMAT)),
+        ...expandedFields(checker, type, location),
       },
     ]);
   }
@@ -409,19 +429,36 @@ export function extractModule({ entry, paths = {} }) {
   const source = program.getSourceFile(resolve(entry));
   const moduleSymbol = source && checker.getSymbolAtLocation(source);
   if (!moduleSymbol) throw Error(`Cannot read declarations from ${entry}`);
-  const values = [];
-  const types = [];
-  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-    const name = exported.name;
-    if (name === "default" || name === "export=") continue;
-    const typeOnly = isTypeOnlyAlias(exported);
-    const target =
-      exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
-    const location = target.valueDeclaration ?? target.declarations?.[0] ?? source;
-    if (!typeOnly && target.flags & ts.SymbolFlags.Value)
-      values.push([name, describeValue(checker, name, target, location)]);
-    else types.push(name);
-  }
+  const read = () => {
+    const values = [];
+    const types = [];
+    for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+      const name = exported.name;
+      if (name === "default" || name === "export=") continue;
+      const typeOnly = isTypeOnlyAlias(exported);
+      const target =
+        exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      const location = target.valueDeclaration ?? target.declarations?.[0] ?? source;
+      if (!typeOnly && target.flags & ts.SymbolFlags.Value)
+        values.push([name, describeValue(checker, name, target, location)]);
+      else types.push(name);
+    }
+    return { values, types };
+  };
+  // The compiler writes union members in the order it first met them. Expanding an
+  // alias meets members early and would reorder the written types that follow, so
+  // the first pass writes every type before anything is expanded.
+  read();
+  expanders.set(
+    checker,
+    typeExpander({
+      ts,
+      checker,
+      format: FORMAT,
+      isExternal: (symbol) => Boolean(symbol.declarations?.every(isOutsideReactNative)),
+    }),
+  );
+  const { values, types } = read();
   return {
     values: sortedObject(values),
     types: [...new Set(types)].sort(compare),
@@ -542,6 +579,32 @@ const WHY_TVOS =
 const WHY_TVOS_STRICT =
   "react-native-tvos ships types_generated/ in this release. What it adds is found by reading react-native's strict snapshot and react-native-tvos's strict snapshot with the same reader and keeping the difference; those items are marked tvos: true.";
 
+// Record private import dependencies separately. They are not public React
+// Native exports. A removal, move or implementation change needs a review.
+export function privateSurface(directory, paths = Object.keys(privateImportAdapters)) {
+  return Object.fromEntries(
+    [...paths].sort().map((name) => {
+      const stem = name.slice("react-native/".length);
+      const file = ["", ".js", ".ts", ".tsx", ".d.ts", "/index.js"]
+        .map((ext) => stem + ext)
+        .find(
+          (path) => existsSync(join(directory, path)) && lstatSync(join(directory, path)).isFile(),
+        );
+      return [
+        name,
+        file
+          ? {
+              file,
+              sha256: createHash("sha256")
+                .update(readFileSync(join(directory, file)))
+                .digest("hex"),
+            }
+          : null,
+      ];
+    }),
+  );
+}
+
 /**
  * Build the surface of one React Native version, with react-native-tvos
  * marked on top. `tvosVersion` may be null when the fork has no matching
@@ -567,6 +630,7 @@ export async function buildSurface({
   const types = new Set(primary.types);
   const tvosOnly = { exports: [], types: [] };
   let tvos = null;
+  const privateImports = { native: privateSurface(rn.fetched.directory), tvos: null };
   let legacyOnly = [];
   const legacyEntry = legacyTypesEntry(rn.fetched.directory);
   const legacyOf = () =>
@@ -593,6 +657,7 @@ export async function buildSurface({
       fetchImpl,
       reactTypes,
     });
+    privateImports.tvos = privateSurface(tv.fetched.directory);
     const tvEntry = chooseTypesEntry(tv.fetched.directory);
     const tvSurface = extractModule({
       entry: join(tv.fetched.directory, tvEntry.entry),
@@ -653,9 +718,10 @@ export async function buildSurface({
   const typeNames = [...types].filter((name) => !(name in sortedValues)).sort(compare);
   return {
     schema: SURFACE_SCHEMA,
+    privateImports,
     header: {
       about:
-        "Generated by `pnpm compat:surface`. Do not edit. Every runtime value export of the react-native entry with its props (inherited ones included, each tagged with the interface that declares it), members and signatures; type-only exports are listed by name. tvos: true marks items that react-native-tvos adds to react-native. A type text is the compiler's rendering and names aliases such as ColorValue without expanding them.",
+        "Generated by `pnpm compat:surface`. Do not edit. Every runtime value export of the react-native entry with its props (inherited ones included, each tagged with the interface that declares it), members and signatures; type-only exports are listed by name. tvos: true marks items that react-native-tvos adds to react-native. A type text is the compiler's rendering and names aliases such as ColorValue without expanding them; expanded and expandedHash on a prop or member follow them.",
       generator: GENERATOR,
       minor: minorOf(version),
       reactNative: {

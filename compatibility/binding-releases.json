@@ -1,0 +1,68 @@
+[
+  {
+    "version": "1.0.0",
+    "renderer": "0.88.4-rc.1",
+    "note": "Record binding level 1, the seven stable entries, and the new gradient, video and device operations.",
+    "sha256": "de261be07c506ff32746708c80963c069c9fb96fccbdd1b00e035410d4e33140"
+  },
+  {
+    "version": "1.1.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Include reachable declaration bodies and track new fields, including those inherited through aliases. Enforce the explicit level floor.",
+    "sha256": "dbfd0ea09926b6fb61a31ddef424305a844642b6df8c3850dd4262c252a73bb9"
+  },
+  {
+    "version": "1.2.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Accept sideloaded subtitle tracks and minimum and maximum variant bandwidth in kbps.",
+    "sha256": "380e51f839ddd4ca88d8b938ee11dadf424612a7b5df61eb13fe60f2a02ffdff"
+  },
+  {
+    "version": "1.3.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Expose a scoped video observer, validated prebuffer status, source checks, native track IDs and shared observation helpers.",
+    "sha256": "3f04ea71bf43bd370f5fb3d3987a6ebe4340a6b279d2f6fd301934227f98b8f1"
+  },
+  {
+    "version": "1.4.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Accept a typed drmParams field for native video license acquisition.",
+    "sha256": "8cfa5f8a8756924e58565684b37e72c3f1e7a003af2a5f5a418a4dd0e560e67f"
+  },
+  {
+    "version": "1.5.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Track video state changes per source and isolate media listeners.",
+    "sha256": "5d0e0bf947cda2ff1e3720a99ef0e0f7d0d7df0088ae3423c06721ad5ccf2407"
+  },
+  {
+    "version": "1.6.0",
+    "renderer": "0.88.4-rc.2",
+    "note": "Export ViewProps from the React Native entry so wrappers inherit the existing View style type.",
+    "sha256": "e9878b964b8cd0a159d978c42eebbeb3ecb53cfc4c67d29172f1ebf39defda87"
+  },
+  {
+    "version": "1.7.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Add the instantReplay remote key.",
+    "sha256": "6b6546af4d1d7d1eb3dba68f7866a80bba7935faa3659005719a584ab875b689"
+  },
+  {
+    "version": "1.8.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Mark the content of a rounded clip that is shown before its mask.",
+    "sha256": "ffaed9572749483841ef2319d9c0f8dd4047fc339f89364ee99be914cdfd9821"
+  },
+  {
+    "version": "1.9.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Expose synchronous reads and writes on plain storage sections, and accept a numeric placeholderTextColor.",
+    "sha256": "140564dacbe6380000414d26180bb0e49d833b65b083bc5325088b4b688824ad"
+  },
+  {
+    "version": "1.10.0",
+    "renderer": "0.88.4-rc.3",
+    "note": "Let a bitmap provider tell a rounded mask from other pixel requests.",
+    "sha256": "c6c33a8a590d727a78c69b4dc1a335b92bfdeaf1a912ab842459f758e7593066"
+  }
+]

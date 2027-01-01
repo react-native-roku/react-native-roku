@@ -9,7 +9,7 @@ All posters and avatars come from the existing local TV Reference assets.
 pnpm lab:device --app=examples/tv-reference/heavy --journey=heavy-open-back --dry-run
 ```
 
-Run the journey under both engines from the same commit. It checks
+Run the journey from a fresh build. It checks
 `profile:0`, the first Home card, the detail Play action, and return to
 the same Home card. Keep the settled Home and detail screenshots and the
 native node inventory alongside focus and settled timing. The twelve

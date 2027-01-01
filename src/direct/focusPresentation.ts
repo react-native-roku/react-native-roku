@@ -10,6 +10,7 @@ import type { SceneFields, SceneValue } from "../scene/sceneGraph.types";
 import type { SceneFieldWrite } from "./engine.types";
 import { CornerMask, type FieldTarget } from "./compactPaint";
 import { FIELDS, type Element } from "./node";
+import { paintExtent } from "./layout";
 import type { DirectScene } from "./scene";
 
 declare const __RNR_PERF_TRACE__: boolean;
@@ -149,7 +150,7 @@ export class DirectFocusPresentation {
 // fixed parent and its baseline cannot move any other view.
 function wrappingTitle(node: Element, lineHeight: number, lines: unknown) {
   const style = node.style,
-    rect = node.rect!,
+    rect = node.layout?.logicalRect ?? node.rect!,
     layout = node.layout;
   if (
     !layout?.measure ||
@@ -216,6 +217,31 @@ export function directTitle(
     typeof style.lineHeight === "number" ? style.lineHeight : node.measured.lineHeight;
   if (!fixed && !wrappingTitle(node, lineHeight, node.applied.numLines)) return;
   const display = node.scene.display;
+  if (!fixed && display && node.layout?.logicalRect) {
+    // Use the same measure constraint as the label commit. Its painted box
+    // can be wider than the text constraint by part of a physical pixel.
+    const { absoluteY } = node.layout;
+    const density = display.density;
+    if (node.displayTextPath && node.scene.displayForText(node)?.density !== density) return;
+    const width = node.measured.width;
+    if (width === undefined || width <= 0) return;
+    const paintHeight = (height: number) =>
+      Math.fround(
+        paintExtent(absoluteY, Math.fround(height), Math.fround(density), true) * density,
+      );
+    if (paintHeight(node.layout.logicalRect.height) !== Math.fround(Number(node.applied.height)))
+      return;
+    return {
+      node,
+      fixed,
+      style,
+      metrics: display.metrics(style),
+      width,
+      paintHeight,
+      lines: node.props.layout?.numberOfLines ?? 0,
+      ellipsizeMode: node.props.layout?.ellipsizeMode,
+    };
+  }
   const paintStyle = display
     ? Object.assign(
         {},

@@ -1,5 +1,6 @@
 {
   "name": "RouterStack",
+  "buildPlugins": ["@react-native-roku/adapters"],
   "displayName": "Router Stack",
   "labFocus": "native",
   "background": "#101014"

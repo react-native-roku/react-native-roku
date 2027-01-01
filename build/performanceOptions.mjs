@@ -2,13 +2,10 @@ import { RokuUserError } from "./errors.mjs";
 
 const directCommit = "direct-commit";
 export const experimentNames = Object.freeze([directCommit]);
-export const plannedEngineWarning =
-  "The planned engine is deprecated and will be removed in the next release.";
-
 export function resolveEngine(engine = "direct", setting = '"engine" in roku.config.json') {
-  if (engine !== "direct" && engine !== "planned")
+  if (engine !== "direct")
     throw new RokuUserError(
-      `${setting} must be "direct" or "planned". Got ${JSON.stringify(engine)}.`,
+      `${setting} must be "direct". Remove the setting to use Direct. Got ${JSON.stringify(engine)}.`,
     );
   return engine;
 }
@@ -28,11 +25,9 @@ export function performanceOptions(
       throw Error(`Unknown Roku experiment: ${String(name)}`);
   }
   engine = resolveEngine(engine);
-  // Keep the existing build switches and profile metadata. The legacy experiment name is
-  // accepted, but only the engine selection controls whether those switches are enabled.
+  // Older projects may still opt in to what is now the only renderer.
   const enabled = new Set(experiments);
   enabled.delete(directCommit);
-  if (engine === "direct" && supported.includes(directCommit)) enabled.add(directCommit);
   return { experiments: [...enabled].sort(), perfTrace, engine };
 }
 
@@ -52,14 +47,16 @@ export function performanceDefines(
   const { experiments, perfTrace } = performanceOptions(options, supported);
   return {
     __RNR_PERF_TRACE__: JSON.stringify(perfTrace),
-    ...(experiments.includes(directCommit) && environment.RNR_DISABLE_MASK_REPAINT === "1"
+    ...(environment.RNR_DISABLE_MASK_REPAINT === "1"
       ? { __RNR_DISABLE_MASK_REPAINT__: "true" }
       : {}),
     ...Object.fromEntries(
-      supported.map((name) => [
-        "__RNR_EXPERIMENT_" + name.replaceAll("-", "_").toUpperCase() + "__",
-        JSON.stringify(experiments.includes(name)),
-      ]),
+      supported
+        .filter((name) => name !== directCommit)
+        .map((name) => [
+          "__RNR_EXPERIMENT_" + name.replaceAll("-", "_").toUpperCase() + "__",
+          JSON.stringify(experiments.includes(name)),
+        ]),
     ),
   };
 }

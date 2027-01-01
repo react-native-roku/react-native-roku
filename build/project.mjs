@@ -1,5 +1,4 @@
-import { svgComponentsPlugin } from "./svgComponents.mjs";
-import { packagedFontMetrics } from "./packagedFontMetrics.mjs";
+import { optionsSource, packagedFontMetrics } from "./packagedFontMetrics.mjs";
 import { createRokuDevWorkspace } from "./devWorkspace.mjs";
 import { lowerBlockScoping } from "./blockScoping.mjs";
 export { lowerBlockScoping };
@@ -26,12 +25,12 @@ import {
   appReactSelection,
   doctorEnvironment,
   rokuBuildProfile,
-  installedPackage,
+  checkMetroPackage,
   toolchain,
 } from "./environment.mjs";
 import { rokuPlugin } from "./esbuild.mjs";
 import { validateDotenvImports } from "./envConfig.mjs";
-import { expoAppConfig, expoConfigFiles } from "./expoConstants.mjs";
+import { expoAppConfig, expoConfigFiles } from "./appManifest.mjs";
 import {
   explainNativeBuildFailure,
   findNativeLibraries,
@@ -47,27 +46,19 @@ import { sharedRuntimeModules } from "./sharedRuntimeModules.mjs";
 import { lightTextDefaultsPlugin } from "./textColorDefaults.mjs";
 import { createSdkTransformCache } from "./sdkTransformCache.mjs";
 import { openBuildCache } from "./buildCache.mjs";
-import { iconFontAssets, iconPackageOf, iconSetNamesImported } from "./iconFonts.mjs";
 import { readAppModules } from "./appModules.mjs";
 import {
-  keptAdaptersMessage,
   libraryFilesMessages,
   libraryNativeModules,
   nativeComponentRegistrations,
   nativeModuleRegistrations,
   nativeModulesMessage,
   nativeSetupRegistrations,
-  readKeptAdapters,
 } from "./libraryNativeModules.mjs";
 import { readPlatformFileOrder } from "./resolution.mjs";
 import { readPlatformFallback } from "./platformFallback.mjs";
-import {
-  findRoutesDirectory,
-  routerAppSource,
-  routerEntry,
-  routerNavigationSource,
-} from "./expoRoutes.mjs";
-import { fontRequestWarnings } from "./fontRequests.mjs";
+import { projectPlugins } from "./projectPlugins.mjs";
+
 import { isRokuDeviceHost } from "./device.mjs";
 import { absentApplicationGlobals } from "./applicationGlobals.mjs";
 import { previewGlobalsPlugin } from "./previewGlobals.mjs";
@@ -80,7 +71,7 @@ import {
   prepareFontFamilies,
 } from "../src/layout/fontFaces.mjs";
 import { createRokuImageAssets } from "./assets.cjs";
-import { nativewindProjectPlugin } from "./nativewind.mjs";
+
 import { buildSurfaceAssets } from "./surfaces.mjs";
 import sdkToolchain from "./toolchain.cjs";
 import { createHash } from "node:crypto";
@@ -91,7 +82,6 @@ import {
   environmentPerformanceOptions,
   performanceOptions,
   performanceDefines,
-  plannedEngineWarning,
   resolveEngine,
 } from "./performanceOptions.mjs";
 const optionalStrictFallbacks = new Set([
@@ -165,6 +155,10 @@ export const rokuConfigKeys = Object.freeze([
   "name",
   "displayName",
   "entry",
+  "buildPlugins",
+  "nativeProviders",
+  "trustedLibraries",
+  "sharedPackages",
   "entryMode",
   "bundler",
   "inlineRequires",
@@ -179,6 +173,7 @@ export const rokuConfigKeys = Object.freeze([
   "perfTrace",
   "strictFallbackCodes",
   "instantResume",
+  "widevine",
   "inputLaunch",
   "storageNamespace",
   "mountOptions",
@@ -197,8 +192,6 @@ export const rokuConfigKeys = Object.freeze([
   "modules",
   "platformFallback",
   "platformFileOrder",
-  "keepAdapters",
-  "trustedLibraries",
   "routes",
 ]);
 /** Keys `roku.config.json` understands inside `device`. */
@@ -324,10 +317,11 @@ function rokuManifestEntries(config) {
     ui_resolutions: config.nativeUiResolution === false ? "fhd" : "hd,fhd",
     rsg_version: "2.0",
     run_as_process: 1,
-    ...((config.inputLaunch ?? config.entry === routerEntry) ? { supports_input_launch: 1 } : {}),
+    ...((config.inputLaunch ?? Boolean(config.routes)) ? { supports_input_launch: 1 } : {}),
     // Off unless asked for: Home during the first seconds of a launch suspends a channel
     // that has not finished loading, and Roku OS 16 then never finishes resuming it.
     ...(config.instantResume ? { sdk_instant_resume: 1 } : {}),
+    ...(config.widevine ? { requires_widevine_drm: 1, requires_widevine_version: "1.0" } : {}),
     splash_color: `0x${config.background.slice(1)}FF`,
     splash_min_time: 0,
     ...Object.fromEntries(config.channelArtwork.map(({ key, file }) => [key, `pkg:/${file}`])),
@@ -361,11 +355,11 @@ function readProjectData(root = process.cwd()) {
   if (value.device !== undefined) {
     if (!value.device || typeof value.device !== "object" || Array.isArray(value.device))
       throw new RokuUserError(
-        `${path}: "device" must be an object such as {"host": "192.168.1.125"}; got ${show(value.device)}.`,
+        `${path}: "device" must be an object such as {"host": "192.0.2.10"}.`,
       );
     if (value.device.host !== undefined && !isRokuDeviceHost(value.device.host))
       throw new RokuUserError(
-        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.168.1.125"; got ${show(value.device.host)}.`,
+        `${path}: "device.host" must be a Roku's IPv4 address or hostname without a URL, credentials, path or port, for example "192.0.2.10".`,
       );
   }
   return { path, value };
@@ -383,11 +377,11 @@ export function readRokuConfig(root = process.cwd()) {
   const { path, value } = readProjectData(root);
   validateDotenvImports(value.dotenvImports);
   const environment = environmentPerformanceOptions();
-  const configuredEngine = resolveEngine(value.engine);
+  resolveEngine(value.engine);
   const options = runtimeBuildOptions({
     ...environment,
     ...value,
-    engine: process.env.RNR_ENGINE === undefined ? configuredEngine : environment.engine,
+    engine: environment.engine,
     ...(process.env.RNR_PERF_TRACE === "1" ? { perfTrace: true } : {}),
   });
   const name = value.name;
@@ -419,6 +413,8 @@ export function readRokuConfig(root = process.cwd()) {
     throw new RokuUserError(
       `${path}: "reactCompiler" must be a boolean (true or false); got ${show(value.reactCompiler)}.`,
     );
+  if (value.widevine !== undefined && typeof value.widevine !== "boolean")
+    throw new RokuUserError(`${path}: "widevine" must be a boolean (true or false).`);
   if (value.instantResume !== undefined && typeof value.instantResume !== "boolean")
     throw new RokuUserError(
       `${path}: "instantResume" must be a boolean (true or false); got ${show(value.instantResume)}.`,
@@ -462,29 +458,33 @@ export function readRokuConfig(root = process.cwd()) {
   readAppModules(root, value.modules, path);
   readPlatformFallback(value.platformFallback, path);
   readPlatformFileOrder(value.platformFileOrder, path);
-  readKeptAdapters(value.keepAdapters, path);
   if (value.routes !== undefined && (typeof value.routes !== "string" || !value.routes.trim()))
     throw new RokuUserError(
-      `${path}: "routes" must be the folder of your Expo Router routes, for example "src/app"; got ${show(value.routes)}.`,
+      `${path}: "routes" must be the folder of your routes, for example "src/app"; got ${show(value.routes)}.`,
     );
-  // An Expo Router app has no root component file: its routes folder is the app. That
-  // is the case when "entry" is "expo-router/entry", and when no "entry" is given, there
-  // is no src/App.tsx and an `app` or `src/app` folder exists.
-  const routesDirectory = findRoutesDirectory(root, value.routes);
+  const { provider } = projectPlugins(root, value);
+  if (
+    !provider &&
+    !value.entry &&
+    !existsSync(resolve(root, "src/App.tsx")) &&
+    (existsSync(resolve(root, "app")) || existsSync(resolve(root, "src/app")))
+  )
+    throw new RokuUserError(
+      'For file-based routing, select the provider in "buildPlugins" in roku.config.json, or set "entry" to a component file.',
+    );
+  const routesDirectory = provider?.findRoutesDirectory?.(root, value.routes);
   const routed =
-    value.entry === routerEntry ||
-    (value.entry === undefined &&
-      (value.routes !== undefined ||
-        (!existsSync(resolve(root, "src/App.tsx")) && routesDirectory !== null)));
+    provider &&
+    (value.entry === provider.entry ||
+      value.routes !== undefined ||
+      (!existsSync(resolve(root, "src/App.tsx")) && routesDirectory));
+  if (value.routes && !provider)
+    throw new RokuUserError("Configure a buildPlugins entry provider for routes.");
   if (routed && !routesDirectory)
     throw new RokuUserError(
-      `${path}: the Expo Router entry needs a routes folder, but ${
-        value.routes === undefined
-          ? `neither ${resolve(root, "app")} nor ${resolve(root, "src/app")} exists`
-          : `${resolve(root, value.routes)} is missing`
-      }. Create the folder or set "routes" to it.`,
+      `${path}: the ${provider.entryLabel ?? provider.entry} entry needs a routes folder, but ${value.routes === undefined ? `neither ${resolve(root, "app")} nor ${resolve(root, "src/app")} exists` : `${resolve(root, value.routes)} is missing`}. Create the folder or set "routes" to it.`,
     );
-  const entry = routed ? routerEntry : (value.entry ?? "src/App.tsx");
+  const entry = routed ? provider.entry : (value.entry ?? "src/App.tsx");
   if (!routed && (typeof entry !== "string" || !existsSync(resolve(root, entry))))
     throw new RokuUserError(
       `${path}: "entry" points to ${show(entry)}, but ${
@@ -665,8 +665,14 @@ export function generateSdkEntry({
     ? 'if(staticAssets.some(asset=>!asset.uri.startsWith("pkg:/images/")&&!asset.uri.startsWith("pkg:/sounds/")))throw Error("Invalid packaged asset URI");'
     : "";
   write(
+    resolve(directory, "RokuHost.ts"),
+    `import {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export function createHost(){${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},${nativeUiResolution ? "nativeUiResolution:true," : ""}storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${optionsSource(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});}\n`,
+  );
+  // Roku runs the whole program's top level before it creates the scene. The anchor is
+  // all the SDK needs by then; the host and the application load when it is created.
+  write(
     resolve(directory, "RokuAnchor.ts"),
-    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nimport {createRokuHost} from "react-native-roku/sdk-host";\nimport * as components from ${JSON.stringify(componentsModule)};\nimport {fontAssets} from ${JSON.stringify(fontsModule)};\nimport {${mountExport} as mount} from ${JSON.stringify(mountModule)};\n${svgAtlasModule ? `import {svgAtlas} from ${JSON.stringify(svgAtlasModule)};` : ""}\n${cornerMasksModule ? `import {cornerMasks} from ${JSON.stringify(cornerMasksModule)};` : ""}\n${assetImport}export default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>{${assetValidation}${identity ? `console.log("RNR_BUILD",${JSON.stringify(JSON.stringify(identity))});` : ""}return createRokuHost({onReady:info=>console.log("RNR_HOST_READY",JSON.stringify({application:${JSON.stringify(name)},...info})),onMemorySnapshot:info=>console.log("RNR_HOST_MEMORY",JSON.stringify(info,(_key,value)=>typeof value==="bigint"?value.toString():value)),onError:(error,phase)=>console.error("ROKU_HOST_ERROR",phase,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | ")),components,fonts:{defaultFamily:${JSON.stringify(defaultFamily)},assets:fontAssets,families:${JSON.stringify(fontFamilies)}},viewport:${JSON.stringify(viewport)},${nativeUiResolution ? "nativeUiResolution:true," : ""}storageNamespace:${JSON.stringify(storageNamespace)},${launchCompleteBeacon ? "" : "launchCompleteBeacon:false,"}${focusEngine ? "focusEngine:true," : ""}${svgAtlasModule ? "svgAtlas," : ""}${cornerMasksModule ? "cornerMasks," : ""}mount:context=>mount({...context,...${JSON.stringify(mountOptions)},onError:(error:Error,kind:string)=>console.error("ROKU_RENDER_ERROR",kind,error.message,String(error.stack??"").split(String.fromCharCode(10)).slice(1,6).map(line=>line.trim()).join(" | "))})});});\n`,
+    `import {defineAnchorNode} from "@roku-sdk/rsg-ts";\nexport default defineAnchorNode({componentName:${JSON.stringify(anchor)},extends:"Group",inputFields:{},outputFields:{}},()=>require("./RokuHost").createHost());\n`,
   );
   write(
     resolve(directory, "entry.ts"),
@@ -687,35 +693,32 @@ export function generateSdkEntry({
     mainSource: rokuMainSource(scene),
   };
 }
-/** The icon fonts the bundle used, minus any family roku.config.json already names. */
-function iconFontsToPackage(metafile, usedSources, root, config) {
-  if (!metafile) return {};
-  const files = [...usedSources].map((path) => resolve(root, path));
-  // Metro includes every module a package requires, so it packages only the sets the
-  // app's own files import. esbuild drops the sets nothing uses.
-  let only;
-  if (config.bundler === "metro") {
-    only = new Set();
-    for (const file of files) {
-      if (file.split(/[\\/]/).includes("node_modules") || !/\.[cm]?[jt]sx?$/.test(file)) continue;
-      try {
-        for (const name of iconSetNamesImported(readFileSync(file, "utf8"))) only.add(name);
-      } catch {}
-    }
-  }
-  const named = new Set([
-    ...Object.keys(config.fonts.assets),
-    ...Object.keys(config.fonts.families ?? {}),
-  ]);
-  return Object.fromEntries(
-    Object.entries(iconFontAssets(files, { only })).filter(([family]) => !named.has(family)),
-  );
-}
 function refuseProductionTestStore(...directories) {
   if (directories.some((directory) => existsSync(resolve(directory, "csfake"))))
     throw new RokuUserError(
       "A production Roku package cannot include csfake/ test-store resources.",
     );
+}
+
+/** Use the same plan in both resolvers and run these lines before loading a custom app. */
+export function prepareLibraryBindings(root, additionalDependencies = []) {
+  const library = libraryNativeModules(root, additionalDependencies);
+  return {
+    library,
+    code: libraryRegistrationLines(root, library).join("\n"),
+    warnings: library.warnings,
+  };
+}
+
+function libraryRegistrationLines(root, library) {
+  return [
+    ...nativeModuleRegistrations(library.modules),
+    ...nativeComponentRegistrations(library.components),
+    ...nativeSetupRegistrations(
+      library.setups,
+      library.wantsAppManifest ? (expoAppConfig(root) ?? null) : undefined,
+    ),
+  ];
 }
 
 export async function prepareRokuProject(
@@ -784,17 +787,24 @@ export async function prepareRokuProject(
   };
   writeFontAssets();
   const key = JSON.stringify(config.name);
+  const library = libraryNativeModules(root);
   let entryFile = resolve(root, config.entry),
     routerNavigation;
-  if (config.entry === routerEntry) {
-    // The app's routes become a context that Expo Router's own entry would have got from
-    // require.context, which neither bundler provides on a Roku.
-    entryFile = resolve(generated, "expo-router-app.js");
-    write(entryFile, routerAppSource(config.routes));
-    // Route files import useIsFocused, useNavigation and the other hooks from React
-    // Navigation; in a router app those answer from the router.
-    routerNavigation = resolve(generated, "react-navigation-router.js");
-    write(routerNavigation, routerNavigationSource(root));
+  const { plugins, warnings: pluginWarnings } = projectPlugins(root);
+  if (config.routes) {
+    const provider = plugins.find((p) => p.entry === config.entry);
+    const result = provider.prepareEntry({
+      root,
+      routes: config.routes,
+      entries: library.entries,
+      library,
+    });
+    entryFile = resolve(generated, "generated-app.js");
+    write(entryFile, result.source);
+    if (result.facade) {
+      routerNavigation = resolve(generated, provider.facadeFile ?? "entry-facade.js");
+      write(routerNavigation, result.facade);
+    }
   }
   const entry = JSON.stringify(entryFile);
   if (refresh && (config.bundler !== "metro" || !compilation.development))
@@ -814,17 +824,11 @@ export async function prepareRokuProject(
       ? []
       : [`      AppRegistry.registerComponent(${key}, () => entry.default);`];
   // Native modules and views that installed libraries supply, registered before the app's entry loads.
-  const library = libraryNativeModules(root);
   const contents = [
     'import { AppRegistry } from "react-native-roku/app-registry";',
     'import { mountRegisteredApplication } from "react-native-roku/application";',
     'import type { RokuHostContext } from "react-native-roku/host";',
-    ...nativeModuleRegistrations([...library.modules, ...library.builtIns]),
-    ...nativeComponentRegistrations(library.components),
-    ...nativeSetupRegistrations(
-      library.setups,
-      library.wantsAppManifest ? (expoAppConfig(root) ?? null) : undefined,
-    ),
+    ...libraryRegistrationLines(root, library),
     "",
     "export function mountApplication(context: RokuHostContext) {",
     "  return mountRegisteredApplication(context, {",
@@ -849,6 +853,7 @@ export async function prepareRokuProject(
     if (config.bundler === "metro") {
       const result = await buildRokuMetroModules({
         root,
+        library,
         entry: entryPath,
         engine,
         perfTrace: config.perfTrace,
@@ -868,7 +873,6 @@ export async function prepareRokuProject(
       if (!result.inlineRequires) frontendWarnings.push(inlineRequiresWarning);
       write(resolve(generated, "frontend.metro.json"), JSON.stringify(result, null, 2));
     } else {
-      const nativewind = nativewindProjectPlugin(root);
       const esbuildOptions = {
         absWorkingDir: root,
         entryPoints: [entryPath],
@@ -878,8 +882,6 @@ export async function prepareRokuProject(
         platform: "neutral",
         target: "es2021",
         jsx: "automatic",
-        minifySyntax: engine === "planned" && profile === "production",
-        minifyWhitespace: engine === "planned" && profile === "production",
         // A monorepo's workspace packages (packages/ui) import what only the app
         // installs; Metro finds those through nodeModulesPaths, so look in the app's
         // node_modules after the importing file's own folders, as NODE_PATH does.
@@ -891,14 +893,14 @@ export async function prepareRokuProject(
         plugins: [
           ...(sdkLink ? [sharedRuntimeModules()] : []),
           ...(config.colorDefaults === "light" ? [lightTextDefaultsPlugin] : []),
-          svgComponentsPlugin(root, compilation.development),
           images.esbuildPlugin(),
-          ...(nativewind ? [nativewind] : []),
+          ...plugins.map((plugin) => plugin.esbuildPlugin?.(root)).filter(Boolean),
           ...(config.reactCompiler
             ? [appReactCompiler(root, generated, profile === "production")]
             : []),
           rokuPlugin({
             root,
+            library,
             generatedDirectory: generated,
             routerNavigation,
             expandAppContexts: !config.reactCompiler,
@@ -923,15 +925,9 @@ export async function prepareRokuProject(
         .map(([path]) => path),
     ),
   );
-  // Icon fonts (@expo/vector-icons, react-native-vector-icons) the bundle reached are
-  // packaged beside the fonts roku.config.json names, which win by name.
-  const iconFonts = iconFontsToPackage(imageMetafile, usedImageSources, root, config);
-  const automaticFonts = { ...iconFonts };
+  const automaticFonts = {};
   const byFile = new Map(
-    Object.entries({ ...configuredFonts, ...iconFonts }).map(([family, path]) => [
-      realpathSync(path),
-      family,
-    ]),
+    Object.entries(configuredFonts).map(([family, path]) => [realpathSync(path), family]),
   );
   const aliases = new Map();
   for (const uri of usedImageSources) {
@@ -945,9 +941,6 @@ export async function prepareRokuProject(
       aliases.set(name, previous);
       continue;
     }
-    // Metro registers all of an icon package's sets. Keep its existing
-    // selection of the sets the app imports.
-    if (config.bundler === "metro" && iconPackageOf(path)) continue;
     const bytes = readExternalProjectFont(file);
     if (!bytes) {
       frontendWarnings.push(`Font asset ${JSON.stringify(uri)} is not a valid standalone font.`);
@@ -989,7 +982,7 @@ export async function prepareRokuProject(
     resolve(generated, "application.d.mts"),
     'import type {RokuHostContext,MountedRokuApplication} from "react-native-roku/host";export declare function mountApplication(context:RokuHostContext):MountedRokuApplication;\n',
   );
-  const fontMetrics = engine === "direct" ? packagedFontMetrics(preparedFonts.assets) : undefined;
+  const fontMetrics = packagedFontMetrics(preparedFonts.assets);
   const native = generateSdkEntry({
     directory: generated,
     name: config.name,
@@ -1013,7 +1006,14 @@ export async function prepareRokuProject(
   write(
     resolve(outputDirectory, "roku-config.ts"),
     [
-      'import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";',
+      // SDK 2.19 writes both Widevine entries but omits them from RokuManifestEntries.
+      // Keep excess-property checks for every other manifest field.
+      ...(config.widevine
+        ? [
+            'import type { RokuConfig as SdkConfig } from "@roku-sdk/rsg-ts/roku-config";',
+            'type RokuConfig = SdkConfig & { app: { manifestEntries: { requires_widevine_drm: 1; requires_widevine_version: "1.0" } } };',
+          ]
+        : ['import type { RokuConfig } from "@roku-sdk/rsg-ts/roku-config";']),
       'import { rokuSdkPipeline } from "react-native-roku/build/project";',
       "",
       `export default { ...${JSON.stringify(rokuSdkAppConfiguration(config), null, 2)}, pipeline: rokuSdkPipeline(undefined, ${JSON.stringify(sdkOptions)}, ${JSON.stringify(compilation.name)}) } satisfies RokuConfig;`,
@@ -1069,17 +1069,23 @@ export async function prepareRokuProject(
     videoAssets: Object.fromEntries(videos),
     imageDirectory,
     warnings: [
-      ...(engine === "planned" ? [plannedEngineWarning] : []),
       ...(reactWarning ? [reactWarning] : []),
       ...frontendWarnings,
       ...images.assetWarnings(usedImageSources),
       ...findNativeLibraries(imageMetafile, root, library.packages).map(nativeLibraryWarning),
       ...[nativeModulesMessage(library.modules, library.components)].filter(Boolean),
       ...libraryFilesMessages(library.overlays),
-      ...[keptAdaptersMessage(library.kept)].filter(Boolean),
-      ...library.warnings,
+      ...new Set([...library.warnings, ...pluginWarnings]),
       ...library.access.map((record) => "Roku library access " + JSON.stringify(record)),
-      ...fontRequestWarnings(imageMetafile, root, preparedFonts),
+      ...plugins.flatMap(
+        (plugin) =>
+          plugin.buildWarnings?.({
+            metafile: imageMetafile,
+            root,
+            fonts: preparedFonts,
+            bundledFontFamily,
+          }) ?? [],
+      ),
     ],
     ...(refreshGraph ? { refreshGraph } : {}),
   };
@@ -1211,14 +1217,8 @@ export function doctorRokuProject(root = process.cwd()) {
           throw Error("A font asset is missing");
     });
   if (config?.bundler === "metro")
-    for (const [name, version] of Object.entries(toolchain.optionalPackages.metro))
-      check(`Metro: ${name}`, () => {
-        const expected = version.startsWith("npm:")
-          ? version.slice(version.lastIndexOf("@") + 1)
-          : version;
-        if (installedPackage(root, name).version !== expected)
-          throw Error(`Install the reviewed optional Metro tool cohort: ${name}@${version}`);
-      });
+    for (const name of Object.keys(toolchain.optionalPackages.metro))
+      check(`Metro: ${name}`, () => checkMetroPackage(root, name));
   return {
     status: checks.every((value) => value.status !== "failed") ? "passed" : "failed",
     checks,
@@ -1517,7 +1517,6 @@ export function createRokuSdkConfiguration(root, preBuild, profile) {
     );
   const pipeline = rokuSdkPipeline(
     async (context) => {
-      if (config.engine === "planned") console.warn(`Warning: ${plannedEngineWarning}`);
       await preBuild?.(context);
       await stageArtwork(context);
       if (profile !== "development")

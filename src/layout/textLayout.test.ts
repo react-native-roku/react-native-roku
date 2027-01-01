@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { layoutText, type TextMetrics } from "./textLayout";
+import { developmentWarnings } from "../host/degrade.fixture";
+import { layoutText, usableTextDimensions, type TextMetrics } from "./textLayout";
 
+const warnings = developmentWarnings();
 const metrics: TextMetrics = {
   lineHeight: 20,
   width: (text) =>
@@ -8,6 +10,46 @@ const metrics: TextMetrics = {
 };
 
 describe("P02 text layout consumes supplied font metrics", () => {
+  it("measures the widest line even after more breaks than fit in a function call", () => {
+    const breaks = 150_000;
+    const text = "i\n".repeat(breaks) + "end";
+    const layout = layoutText(text, {}, metrics);
+    expect(layout.width).toBe(metrics.width("end"));
+    expect(layout.height).toBe((breaks + 1) * metrics.lineHeight);
+    expect(layout.text).toBe(text);
+    expect(warnings.all()).toEqual([]);
+  });
+
+  it.each([
+    { lineHeight: -4, height: 0 },
+    { lineHeight: NaN, height: 40 },
+    { lineHeight: Infinity, height: 40 },
+    { lineHeight: Number.MAX_VALUE, height: 40 },
+  ])("uses a safe line height for $lineHeight", ({ lineHeight, height }) => {
+    for (let pass = 0; pass < 2; pass++)
+      expect(layoutText("a\nb", { lineHeight }, metrics).height).toBe(height);
+    expect(warnings.count("C04_TEXT_METRICS")).toBe(1);
+    expect(() => layoutText("x", {}, { ...metrics, lineHeight: -1 })).toThrow("C04_TEXT_METRICS");
+  });
+
+  it("gives zero-size text zero height while keeping explicit line height", () => {
+    expect(layoutText("a", { fontSize: 0 }, metrics).height).toBe(0);
+    expect(layoutText("a", { fontSize: -1, lineHeight: 18 }, metrics).height).toBe(18);
+    expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+  });
+
+  it("normalizes numeric text styles before selecting a label or raster", () => {
+    const style = Object.freeze({ fontSize: "0", letterSpacing: "0" });
+    expect(usableTextDimensions(style)).toEqual({ fontSize: 1, lineHeight: 0, letterSpacing: 0 });
+    expect(layoutText("ab", style, metrics).height).toBe(0);
+    expect(layoutText("ab", { ...style, lineHeight: "18" }, metrics).height).toBe(18);
+    expect(layoutText("ab", { ...style, lineHeight: NaN }, metrics).height).toBe(0);
+    expect(warnings.count("C04_FONT_SIZE")).toBe(1);
+    expect(warnings.count("C04_LETTER_SPACING")).toBe(1);
+    expect(usableTextDimensions({ letterSpacing: "1.5" })).toEqual({ letterSpacing: 1.5 });
+    expect(usableTextDimensions({ letterSpacing: Number.MAX_VALUE })).toEqual({ letterSpacing: 0 });
+  });
+
   it("keeps a measured word on one line after Yoga rounds its own natural width to float32", () => {
     const measured: TextMetrics = {
       lineHeight: 21,
@@ -180,6 +222,17 @@ describe("text layout follows React Native line breaking and truncation", () => 
     expect(layoutText("🇨🇦XY", {}, units, 2.9, 1).text).toBe("…");
     expect(layoutText("🇨🇦XY", {}, units, 3, 1).text).toBe("🇨🇦…");
     expect(layoutText("🇨🇦XY", {}, units, 4, 1).text).toBe("🇨🇦XY");
+  });
+
+  it("warns about a multiline mode fallback only when the text is cut", () => {
+    for (const mode of ["head", "middle"] as const) {
+      expect(layoutText("abc", {}, units, 3, 2, mode).text).toBe("abc");
+      expect(layoutText("abcde", {}, units, 3, 1, mode).text).toContain("…");
+    }
+    expect(warnings.all()).toEqual([]);
+    for (const mode of ["head", "middle"] as const)
+      expect(layoutText("abcdefgh", {}, units, 3, 2, mode).text).toBe("abc\nde…");
+    expect(warnings.count("C04_TEXT_ELLIPSIS")).toBe(1);
   });
 
   it("supports head, middle and clip truncation for single-line text", () => {

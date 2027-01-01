@@ -25,11 +25,7 @@ for (const arg of process.argv.slice(2)) {
 }
 const experiments = options.experiments?.split(",");
 const selected = performanceOptions({
-  // The title proxy measures the planned engine's layout passes.
-  engine: resolveEngine(
-    process.env.RNR_ENGINE ?? (experiments?.includes("direct-commit") ? "direct" : "planned"),
-    "RNR_ENGINE",
-  ),
+  engine: resolveEngine(process.env.RNR_ENGINE, "RNR_ENGINE"),
   experiments,
 });
 const local = resolve(root, ".local");
@@ -48,9 +44,6 @@ async function replay(source, performance, label) {
     target: "node24",
     alias: {
       "@runtime": resolve(source, "src"),
-      ...(defines.__RNR_EXPERIMENT_DIRECT_COMMIT__ === "true"
-        ? { "@runtime/react-native/createNativeRoot.ts": resolve(source, "src/direct/index.ts") }
-        : {}),
     },
     define: {
       ...defines,
@@ -86,7 +79,7 @@ try {
     mkdirSync(source);
     const archive = git("archive", reference, "src");
     execFileSync("tar", ["-xf", "-", "-C", source], { input: archive });
-    const phases = await replay(source, { engine: "planned" }, "baseline");
+    const phases = await replay(source, { engine: "direct" }, "baseline");
     result.comparison = {
       reference,
       experiments: [],

@@ -1,8 +1,8 @@
 import { createElement, useLayoutEffect, useSyncExternalStore } from "react";
 import { createNativeRoot, NativeInput } from "react-native-roku";
 import { BackHandler } from "react-native";
-import { RouterStore } from "react-native-roku/router";
-import { RokuRouterProvider, useRouter } from "react-native-roku/expo-router";
+import { screenState } from "./screenState";
+
 import { RecordingSceneGraph } from "react-native-roku/testing";
 
 /** Real mounted route cleanup and public Back subscriptions; synthetic input only. */
@@ -12,7 +12,7 @@ export async function qualifyBackLifetimes() {
   };
   const input = new NativeInput(),
     scene = new RecordingSceneGraph(),
-    store = new RouterStore("/origin"),
+    store = screenState("/origin"),
     calls: string[] = [];
   const root = createNativeRoot(scene, {
     input,
@@ -21,26 +21,22 @@ export async function qualifyBackLifetimes() {
     text: { prepare() {}, metrics: () => ({ lineHeight: 20, width: () => 8 }) },
   });
   function Route({ path }: { path: string }) {
-    const router = useRouter();
     useLayoutEffect(() => {
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         calls.push(path + ":back");
-        router.replace("/stale");
+        store.replace("/stale");
         return true;
       });
       return () => {
         calls.push(path + ":cleanup");
         subscription.remove();
       };
-    }, [router, path]);
+    }, [path]);
     return null;
   }
   function App() {
     const route = useSyncExternalStore(store.subscribe, store.getSnapshot);
-    return createElement(RokuRouterProvider, {
-      store,
-      children: createElement(Route, { key: route.key, path: route.pathname }),
-    });
+    return createElement(Route, { key: route.key, path: route.pathname });
   }
   let current: { remove(): void } | undefined;
   try {

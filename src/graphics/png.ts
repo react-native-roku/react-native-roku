@@ -15,18 +15,19 @@ function u32(value: number): number[] {
   return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];
 }
 function chunk(name: string, data: Uint8Array): Uint8Array {
-  const payload = new Uint8Array(data.length + 4),
-    result = new Uint8Array(data.length + 12);
-  payload.set(Array.from(name, (char) => char.charCodeAt(0)));
-  payload.set(data, 4);
+  const result = new Uint8Array(data.length + 12);
   result.set(u32(data.length));
-  result.set(payload, 4);
-  result.set(u32(crc(payload)), data.length + 8);
+  result.set(
+    Array.from(name, (char) => char.charCodeAt(0)),
+    4,
+  );
+  result.set(data, 8);
+  result.set(u32(crc(result.subarray(4, data.length + 8))), data.length + 8);
   return result;
 }
 // The PNG scanlines retain their exact bytes. Use fixed DEFLATE matches (RFC 1951 §3.2.6) only
 // for long zero runs and preserve stored blocks for the remaining data.
-function deflateZeroRuns(raw: Uint8Array): Uint8Array | undefined {
+function compressScanlines(raw: Uint8Array): Uint8Array {
   const words = new Uint32Array(raw.buffer, raw.byteOffset, Math.floor(raw.length / 4));
   const next = (start: number): [number, number] | undefined => {
     for (let index = start; index < words.length;) {
@@ -40,9 +41,13 @@ function deflateZeroRuns(raw: Uint8Array): Uint8Array | undefined {
     }
   };
   let run = next(0);
-  if (!run) return;
-  const out = new Uint8Array(raw.length + 5 * (Math.ceil(raw.length / 65535) + 1));
-  let cursor = 0,
+  const compressed = !!run;
+  // Each run saves more than the cost of splitting its stored block.
+  const out = new Uint8Array(2 + raw.length + 5 * (Math.ceil(raw.length / 65535) + 1) + 4);
+  out.set([0x78, 0x01]);
+  let sum = 1,
+    weighted = 0;
+  let cursor = 2,
     held = 0,
     count = 0;
   const bits = (value: number, size: number) => {
@@ -66,18 +71,35 @@ function deflateZeroRuns(raw: Uint8Array): Uint8Array | undefined {
     out[cursor++] = (~length >>> 8) & 255;
   };
   const plain = (from: number, to: number) => {
+    let a = sum,
+      b = weighted;
+    // Adler-32 can reduce both sums once per group while keeping them exact.
+    for (let start = from; start < to; start += 2048) {
+      const end = Math.min(start + 2048, to);
+      for (let index = start; index < end; index++) {
+        a += raw[index];
+        b += a;
+      }
+      a %= 65521;
+      b %= 65521;
+    }
+    sum = a;
+    weighted = b;
     for (; from < to;) {
       const size = Math.min(65535, to - from);
-      header(size);
+      header(size, from + size === raw.length && !compressed);
       out.set(raw.subarray(from, from + size), cursor);
       from += size;
       cursor += size;
     }
   };
   let from = 0;
-  do {
+  while (run) {
     const [begin, end] = run;
     plain(from, begin * 4);
+    // Zero bytes leave the first Adler sum unchanged, so the second
+    // advances by the same amount for every byte in the run.
+    weighted = (weighted + sum * (end - begin) * 4) % 65521;
     bits(2, 3); // Nonfinal block with fixed Huffman codes.
     bits(0x0c, 8); // First zero literal.
     let remaining = (end - begin) * 4 - 1;
@@ -90,10 +112,11 @@ function deflateZeroRuns(raw: Uint8Array): Uint8Array | undefined {
     bits(0, 7); // Fixed end-of-block symbol 256.
     from = end * 4;
     run = next(end);
-  } while (run);
+  }
   plain(from, raw.length);
-  header(0, true);
-  return out.subarray(0, cursor);
+  if (compressed || !raw.length) header(0, true);
+  out.set(u32(((weighted << 16) | sum) >>> 0), cursor);
+  return out.subarray(0, cursor + 4);
 }
 /** Portable RGBA PNG writer using bounded DEFLATE blocks; no eval, Buffer or native codec. */
 export function rgbaPng(width: number, height: number, rgba: Uint8Array): Uint8Array {
@@ -109,18 +132,22 @@ export function rgbaPng(width: number, height: number, rgba: Uint8Array): Uint8A
   return pngFromScanlines(width, height, raw, 6, []);
 }
 
+let maskPalette: readonly Uint8Array[] | undefined;
+
 /** Each palette entry is white. Its index is the amount of opacity lost at that pixel. */
 export function whiteAlphaMaskPng(
   width: number,
   height: number,
   scanlines: Uint8Array,
 ): Uint8Array {
-  const palette = new Uint8Array(256 * 3).fill(255);
-  const alpha = Uint8Array.from({ length: 256 }, (_, index) => 255 - index);
-  return pngFromScanlines(width, height, scanlines, 3, [
-    chunk("PLTE", palette),
-    chunk("tRNS", alpha),
-  ]);
+  maskPalette ??= [
+    chunk("PLTE", new Uint8Array(256 * 3).fill(255)),
+    chunk(
+      "tRNS",
+      Uint8Array.from({ length: 256 }, (_, index) => 255 - index),
+    ),
+  ];
+  return pngFromScanlines(width, height, scanlines, 3, maskPalette);
 }
 
 function pngFromScanlines(
@@ -130,45 +157,7 @@ function pngFromScanlines(
   colorType: number,
   palette: readonly Uint8Array[],
 ): Uint8Array {
-  const packed = deflateZeroRuns(raw);
-  const blocks = Math.ceil(raw.length / 65535);
-  const zlib = new Uint8Array(2 + (packed?.length ?? blocks * 5 + raw.length) + 4);
-  zlib.set([0x78, 0x01]);
-  let cursor = 2,
-    a = 1,
-    b = 0;
-  if (packed) {
-    zlib.set(packed, cursor);
-    cursor += packed.length;
-  } else {
-    for (let start = 0; start < raw.length; start += 65535) {
-      const length = Math.min(65535, raw.length - start);
-      zlib.set(
-        [
-          start + length === raw.length ? 1 : 0,
-          length & 255,
-          length >>> 8,
-          ~length & 255,
-          (~length >>> 8) & 255,
-        ],
-        cursor,
-      );
-      cursor += 5;
-      zlib.set(raw.subarray(start, start + length), cursor);
-      cursor += length;
-    }
-  }
-  // Adler-32 can reduce both sums once per group while keeping them exact.
-  for (let start = 0; start < raw.length; start += 2048) {
-    const end = Math.min(start + 2048, raw.length);
-    for (let index = start; index < end; index++) {
-      a += raw[index];
-      b += a;
-    }
-    a %= 65521;
-    b %= 65521;
-  }
-  zlib.set(u32(((b << 16) | a) >>> 0), cursor);
+  const zlib = compressScanlines(raw);
   const chunks = [
     Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", Uint8Array.from([...u32(width), ...u32(height), 8, colorType, 0, 0, 0])),
@@ -177,7 +166,7 @@ function pngFromScanlines(
     chunk("IEND", new Uint8Array()),
   ];
   const result = new Uint8Array(chunks.reduce((sum, value) => sum + value.length, 0));
-  cursor = 0;
+  let cursor = 0;
   for (const value of chunks) {
     result.set(value, cursor);
     cursor += value.length;

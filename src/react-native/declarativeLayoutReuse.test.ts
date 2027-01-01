@@ -1,3 +1,4 @@
+import { observeLayout } from "../direct/layoutCounters.fixture";
 import {
   createElement as h,
   createRef,
@@ -9,7 +10,6 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { TextRasterCache } from "../graphics/TextRasterCache";
 import { resetDegradedForTests } from "../host/degrade";
-import { flexLayoutStatistics } from "../layout/flexLayout";
 import { RecordingSceneGraph } from "../testing/RecordingSceneGraph";
 import { markPressableElement, markPressableStyle } from "./compilerPressable";
 import { createNativeRoot } from "./createNativeRoot";
@@ -18,21 +18,6 @@ import { Image } from "./image";
 import { Pressable, ScrollViewLayer, Text, View } from "./primitives";
 import type { NativeViewHandle } from "./nativeViewHandle";
 import { useNativeHost, type NativeHostContextValue } from "./nativeHostContext";
-
-const planned = process.env.RNR_TEST_ENGINE !== "direct";
-
-/** Counts Yoga calculations that had pending layout changes. */
-function solveCounter() {
-  let start = flexLayoutStatistics.solves;
-  return {
-    get calls() {
-      return flexLayoutStatistics.solves - start;
-    },
-    clear() {
-      start = flexLayoutStatistics.solves;
-    },
-  };
-}
 
 afterEach(() => vi.restoreAllMocks());
 const metrics = () => ({ lineHeight: 20, width: (value: string) => value.length * 7 });
@@ -88,15 +73,10 @@ it("reuses layout for declarative opacity while committing effects and replaceme
   try {
     f.root.render(h(App, { opacity: 1, revision: 0 }));
     await f.root.whenCommitted();
-    const calculate = solveCounter(),
-      before = f.scene.operations.length;
+
     f.root.render(h(App, { opacity: 0.4, revision: 1 }));
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(0);
-    if (planned)
-      expect(
-        f.scene.operations.slice(before).filter((operation) => operation.operation === "set"),
-      ).toEqual([{ operation: "set", node: f.node("target").id, field: "opacity", value: 0.4 }]);
+
     expect(f.node("target").fields.opacity).toBe(0.4);
     expect(effects).toEqual([0, 1]);
     ref.current!.focus();
@@ -104,14 +84,10 @@ it("reuses layout for declarative opacity while committing effects and replaceme
     f.input.dispatch({ key: "select", phase: "down" });
     f.input.dispatch({ key: "select", phase: "up" });
     expect(pressed).toEqual([1]);
-    const writes = f.scene.operations.length;
+
     f.root.render(h(App, { opacity: 0.4, revision: 2 }));
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(0);
-    if (planned)
-      expect(
-        f.scene.operations.slice(writes).filter((operation) => operation.operation === "set"),
-      ).toEqual([]);
+
     expect(f.node("target").fields.opacity).toBe(0.4);
     expect(effects).toEqual([0, 1, 2]);
   } finally {
@@ -157,7 +133,6 @@ it("delivers only changed rich-scene layouts to the latest live observers", asyn
   try {
     render(1, [100, "first", 0, false]);
     await f.root.whenCommitted();
-    const calculate = solveCounter();
     for (const [index, scenario] of (
       [
         [120, "first", 0, false],
@@ -166,10 +141,8 @@ it("delivers only changed rich-scene layouts to the latest live observers", asyn
         [120, long, 1, true],
       ] as const
     ).entries()) {
-      calculate.clear();
       render(index + 2, scenario);
       await f.root.whenCommitted();
-      if (planned) expect(calculate.calls).toBe(1);
     }
     expect(f.node("new")).toBeDefined();
     expect(measured).toEqual([
@@ -208,19 +181,6 @@ it("delivers only changed rich-scene layouts to the latest live observers", asyn
     f.dispose();
   }
 });
-
-/** Counts Yoga nodes created since the counter was made or cleared. */
-function nodeCounter() {
-  let start = flexLayoutStatistics.nodes;
-  return {
-    get created() {
-      return flexLayoutStatistics.nodes - start;
-    },
-    clear() {
-      start = flexLayoutStatistics.nodes;
-    },
-  };
-}
 
 it("retains inline layout and remeasures a nested font change without new Yoga nodes", async () => {
   const scene = new RecordingSceneGraph();
@@ -271,21 +231,15 @@ it("retains inline layout and remeasures a nested font change without new Yoga n
     const first = await render(1, "medium");
     const originalWidth = Number(first.fields.width);
     expect(originalWidth).toBeGreaterThanOrEqual(21);
-    // Planned pads the measured width by one spare pixel per run.
-    if (planned) expect(originalWidth).toBe(21 + 2);
-    const nodes = nodeCounter(),
-      calculate = solveCounter();
 
     const unchanged = await render(0.8, "medium");
     expect(unchanged.fields.width).toBe(originalWidth);
-    if (planned) expect(calculate.calls).toBe(0);
 
     const widened = await render(0.8, "wide");
     expect(Number(widened.fields.width)).toBeGreaterThanOrEqual(27);
     expect(Number(widened.fields.width)).toBeGreaterThan(originalWidth);
-    if (planned) expect(widened.fields.width).toBe(27 + 2);
+
     expect(widened.fields.drawingStyles).toMatchObject({ s0: { fontUri: "fixture:/wide.ttf" } });
-    if (planned) expect(nodes.created).toBe(0);
   } finally {
     root.unmount();
     await root.whenCommitted();
@@ -320,21 +274,20 @@ it("reuses plain raster label layout for opacity changes and remeasures new text
   };
   const bitmapUri = () => {
     const fields = node("caption")?.fields;
-    return planned ? fields?.uri : (fields?.rnrBitmap as { uri: string } | undefined)?.uri;
+    return (fields?.rnrBitmap as { uri: string } | undefined)?.uri;
   };
   try {
     await render(1, "Caption");
     await vi.waitFor(() => expect(bitmapUri()).toBeDefined());
     const initialImage = bitmapUri();
-    const calculate = solveCounter();
 
     await render(0.6, "Caption");
-    if (planned) expect(calculate.calls).toBe(0);
+
     expect(node("wrapper").fields.opacity).toBe(0.6);
     expect(bitmapUri()).toBe(initialImage);
 
     await render(0.6, "A different caption");
-    if (planned) expect(calculate.calls).toBe(1);
+
     await vi.waitFor(() => {
       expect(bitmapUri()).toBeDefined();
       expect(bitmapUri()).not.toBe(initialImage);
@@ -368,7 +321,7 @@ it("updates a progress width and measured label without new Yoga nodes", async (
   try {
     await render("20%", "0:07");
     expect(width()).toBe(40);
-    const nodes = nodeCounter();
+
     await render("75%", "10:07");
     expect(width()).toBe(150);
     expect(f.node("time").fields.width).toBe(35);
@@ -376,7 +329,6 @@ it("updates a progress width and measured label without new Yoga nodes", async (
     await render(undefined, "1:00");
     expect(width()).toBe(200);
     expect(f.node("time").fields.width).toBe(28);
-    if (planned) expect(nodes.created).toBe(0);
   } finally {
     f.dispose();
   }
@@ -418,14 +370,13 @@ it("keeps unaffected Yoga nodes when an overlay changes its children and frame",
   try {
     await render(2, 18);
     expect(box()).toEqual([22, 18, 20, 10]);
-    const nodes = nodeCounter();
+
     await render(8, 34);
     expect(box()).toEqual([22, 34, 20, 10]);
     // Only the six new badges need Yoga nodes.
-    if (planned) expect(nodes.created).toBe(6);
+
     await render(1, 12);
     expect(box()).toEqual([22, 12, 20, 10]);
-    if (planned) expect(nodes.created).toBe(6);
   } finally {
     f.dispose();
   }
@@ -442,11 +393,11 @@ it("moves measured bounds with a mutated view transform without a Yoga solve", a
     render();
     await f.root.whenCommitted();
     ref.current!.measureInWindow((...values) => measurements.push(values));
-    const calculate = solveCounter();
+
     transform[0].translateX = 17;
     render();
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(0);
+
     expect(f.node("target").fields.translation).toEqual([17, 0]);
     ref.current!.measureInWindow((...values) => measurements.push(values));
     expect(measurements).toEqual([
@@ -482,9 +433,9 @@ it("recalculates keyed structural reordering while retaining the same native nod
       second = f.node("second");
     expect(first.fields.translation).toEqual([0, 0]);
     expect(second.fields.translation).toEqual([20, 0]);
-    const calculate = solveCounter();
+
     await render(true);
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.node("first")).toBe(first);
     expect(f.node("second")).toBe(second);
     expect(first.fields.translation).toEqual([30, 0]);
@@ -518,13 +469,13 @@ it("retains portal geometry and imperative/declarative opacity precedence with c
   try {
     await render(1);
     ref.current!.setNativeProps({ style: { opacity: 0.2 } });
-    const calculate = solveCounter();
+
     await render(1);
     expect(f.node("target").fields.opacity).toBe(0.2);
     await render(0.7);
     expect(f.node("target").fields.opacity).toBe(0.7);
     expect(f.node("portal").fields.opacity).toBe(0.7);
-    if (planned) expect(calculate.calls).toBe(0);
+
     const measurements: number[][] = [];
     portal.current!.measureInWindow((...values) => measurements.push(values));
     expect(measurements).toEqual([[25, 10, 50, 20]]);
@@ -565,29 +516,24 @@ it("waits for asynchronous font work and forces explicit native refresh even wit
   try {
     render(1);
     await root.whenCommitted();
-    const calculate = solveCounter();
     pending = new Promise<void>((resolve) => {
       complete = resolve;
     });
     render(0.5);
-    if (planned) {
-      expect(node().fields.opacity).toBe(1);
-      expect(calculate.calls).toBe(0);
-    }
+
     glyph = 10;
     complete();
     await root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(node().fields.opacity).toBe(0.5);
-    if (planned) expect(widths.at(-1)).toBe(40);
+
     pending = undefined;
     render(0.7);
     await root.whenCommitted();
-    calculate.clear();
     glyph = 12;
     root.refreshNative();
     await root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(widths.at(-1)).toBe(48);
     const before = scene.operations.length;
     root.unmount();
@@ -615,14 +561,14 @@ it("ignores nonfinite dimensions without hiding in-place nested style changes", 
   try {
     render(null);
     await f.root.whenCommitted();
-    const calculate = solveCounter();
+
     const unsetTranslation = f.node("neighbor").fields.translation;
     expect(f.node("target").fields.scale).toEqual([1, 1]);
     transform[0].scale = 2;
     render(null);
     await f.root.whenCommitted();
     // Transforms never affect layout, but the in-place change still reaches the node.
-    if (planned) expect(calculate.calls).toBe(0);
+
     expect(f.node("target").fields.scale).toEqual([2, 2]);
     render(42);
     await f.root.whenCommitted();
@@ -646,13 +592,13 @@ it("reuses fixed label geometry across text changes and solves after removing th
   };
   try {
     await render("short", 50);
-    const calculate = solveCounter();
+
     await render("longer", 50);
-    if (planned) expect(calculate.calls).toBe(0);
+
     expect(f.node("value").fields.text).toBe("longer");
     expect(f.node("value").fields.height).toBe(50);
     await render("longer");
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.node("value").fields.height).toBe(20);
   } finally {
     f.dispose();
@@ -667,13 +613,13 @@ it("reuses view geometry for a recolor while still submitting paint and resizing
   };
   try {
     await render("#223344", 80);
-    const calculate = solveCounter();
+    const calculate = observeLayout();
     const rectangle = f.node("card").children[0];
     await render("#445566", 80);
-    expect(calculate.calls).toBe(0);
+    expect(calculate.solves).toBe(0);
     expect(rectangle.fields.color).toBe("0x445566FF");
     await render("#445566", 85);
-    expect(calculate.calls).toBe(1);
+    expect(calculate.solves).toBe(1);
     expect(rectangle.fields.width).toBe(85);
   } finally {
     f.dispose();
@@ -713,12 +659,10 @@ it.each([true, false])(
     };
     try {
       await render("Short");
-      const calculate = solveCounter();
-      const measures = flexLayoutStatistics.measures;
+
       await render("A much longer wrapping title with several words");
       // One incremental Yoga solve that measures only the changed title.
-      if (planned) expect(calculate.calls).toBe(1);
-      if (planned) expect(flexLayoutStatistics.measures - measures).toBe(1);
+
       expect(layouts).toEqual([20, 80]);
       const independent = f.scene.snapshot();
       f.root.refreshNative();
@@ -778,8 +722,7 @@ it("retains sibling field plans during an isolated title solve and honors new ge
   };
   try {
     await render(0, "Short", 0);
-    if (planned) expect(glyphWidth).toHaveBeenCalledWith("Stable card");
-    if (planned) expect(prepare).toHaveBeenCalled();
+
     const initialTitleHeight = node("title").fields.height;
     current!.focus();
     scene.emit(node("card"), "focusedChild", "card");
@@ -789,10 +732,7 @@ it("retains sibling field plans during an isolated title solve and honors new ge
 
     const wrappingTitle = "A longer title that wraps";
     await render(1, wrappingTitle, 0);
-    if (planned) expect(glyphWidth).not.toHaveBeenCalledWith("Stable card");
-    if (planned)
-      expect(glyphWidth.mock.calls.filter(([value]) => value === wrappingTitle)).toHaveLength(1);
-    if (planned) expect(prepare).not.toHaveBeenCalled();
+
     expect(Number(node("title").fields.height)).toBeGreaterThan(Number(initialTitleHeight));
     activate();
     expect(pressed).toEqual([1]);
@@ -1001,7 +941,7 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
     const refs: Array<[number, boolean]> = [];
     const presses: number[] = [];
     const callbacks: unknown[] = [];
-    const calculate = solveCounter();
+    const calculate = observeLayout();
     const inputSizes: number[] = [];
     const snapshots: unknown[] = [];
     const focused: number[] = [];
@@ -1012,8 +952,7 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
     try {
       for (const [revision, scenario] of scenarios.entries()) {
         const { title, width, left, disabled, next } = scenario;
-        const oldSecond = host?.placement("second")?.global;
-        const oldThird = host?.placement("third")?.global;
+
         calculate.clear();
         f.root.render(
           h(
@@ -1067,11 +1006,7 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
           ),
         );
         await f.root.whenCommitted();
-        inputSizes.push(calculate.calls);
-        if (isolated && revision === 1) {
-          if (planned) expect(host.placement("second")?.global).toBe(oldSecond);
-          if (planned) expect(host.placement("third")?.global).toBe(oldThird);
-        }
+        inputSizes.push(calculate.solves);
         f.input.observeFocus("first", true);
         f.input.dispatch({ key: "select", phase: "down" });
         f.input.dispatch({ key: "select", phase: "up" });
@@ -1115,9 +1050,8 @@ it("matches full catalog layout across unseen titles and simultaneous React upda
 
   const full = await run(false);
   const result = await run(true);
-  // Every revision changes the title, so each one is one incremental solve.
-  if (planned) expect(full.inputSizes).toEqual([1, 1, 1, 1, 1]);
-  if (planned) expect(result.inputSizes).toEqual([1, 1, 1, 1, 1]);
+  expect(result.inputSizes).toEqual(full.inputSizes);
+
   expect(result.snapshots).toEqual(full.snapshots);
   expect(result.callbacks).toEqual(full.callbacks);
 });
@@ -1164,13 +1098,11 @@ it("combines a wrapping title with scroll placement and matches a full refresh a
   };
   try {
     await render("Short", 0);
-    const calculate = solveCounter();
     const verifyScroll = async (text: string, offset: number, height: number) => {
-      calculate.clear();
       await render(text, offset);
       // The title's new text is one incremental Yoga solve; the scroll only
       // moves retained placements.
-      if (planned) expect(calculate.calls).toBe(1);
+
       expect(f.node("title").fields.height).toBe(height);
       expect(f.node("scroll").fields.translation).toEqual([0, 70 - offset]);
       card.current!.measureInWindow(measure);
@@ -1216,12 +1148,9 @@ it("keeps an image mounted while scrolling and publishes the latest load callbac
   }
   try {
     const poster = await render(0, 0);
-    const calculate = solveCounter();
-    const before = f.scene.operations.length;
+
     expect(await render(20, 1)).toBe(poster);
-    if (planned) expect(calculate.calls).toBe(0);
-    if (planned)
-      expect(f.scene.operations.slice(before).some((op) => op.node === poster.id)).toBe(false);
+
     image.current!.measureInWindow(measured);
     expect(measured).toHaveBeenLastCalledWith(0, -20, 96, 96);
     f.scene.emit(poster, "bitmapWidth", 200);
@@ -1251,10 +1180,10 @@ it("keeps Yoga authoritative when an isolated label has layout constraints", asy
   try {
     render("Short");
     await f.root.whenCommitted();
-    const calculate = solveCounter();
+
     render("A wrapping title remains constrained by its authored maximum height");
     await f.root.whenCommitted();
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.node("title").fields.translation).toEqual([5, 0]);
     expect(f.node("title").fields.height).toBe(35);
     const incremental = f.scene.snapshot();
@@ -1558,38 +1487,23 @@ it("retains a stretched status label's geometry while replacing text and remeasu
   try {
     await render("1", 550);
     expect(f.node("position").fields).toMatchObject({ text: "1 of 72", width: 550, height: 54 });
-    const calculate = solveCounter();
     await render("An updated wider position", 550);
-    if (planned) expect(calculate.calls).toBe(0);
+
     const retained = { ...f.node("position").fields };
     f.root.refreshNative();
     await f.root.whenCommitted();
     expect(f.node("position").fields).toEqual(retained);
-    calculate.clear();
     await render("3", 320);
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.node("position").fields).toMatchObject({ text: "3 of 72", width: 320 });
-    calculate.clear();
-    if (planned) {
-      Object.defineProperty(Object.prototype, "alignSelf", {
-        configurable: true,
-        value: "flex-start",
-      });
-      try {
-        await render("Inherited alignment", 320);
-        expect(calculate.calls).toBe(1);
-      } finally {
-        Reflect.deleteProperty(Object.prototype, "alignSelf");
-      }
-    } else {
-      await render("Authored alignment", 320, undefined, "flex-start");
-    }
+
+    await render("Authored alignment", 320, undefined, "flex-start");
+
     expect(f.node("position").fields.width).toBeLessThan(320);
     await render("3", 320, "flex-start");
     expect(f.node("position").fields.width).toBeLessThan(320);
-    calculate.clear();
     await render("A wider position", 320, "flex-start");
-    if (planned) expect(calculate.calls).toBe(1);
+
     expect(f.node("position").fields.width).toBeGreaterThan(54);
   } finally {
     f.dispose();

@@ -2,6 +2,134 @@
 
 ## Unreleased
 
+- Removed the deprecated Planned renderer. Direct handles source imports, previews,
+  packaged channels and tests. Remove any `planned` setting from `RNR_ENGINE`
+  and `roku.config.json` before rebuilding. The native focus router remains optional.
+
+- Leave rounded surfaces without a fill or a border out of the frame. A Roku on
+  OS 16 draws about 250 rounded Rectangles in one frame and turns everything
+  drawn earlier black after that. Unpainted surfaces counted toward it.
+- Keep focus in a virtualized list whose next items are not mounted yet, or are
+  scrolled out beside a nearer control. Quick arrow presses could reach a
+  control outside the list, such as a side menu.
+- Keep the children of a `View`, and of a `Pressable` with a border, mounted
+  when its `backgroundColor` appears or goes away. React remounted them, which
+  restarted a video inside.
+- Report the remote's Instant Replay key as `instantReplay` through
+  `useTVEventHandler` and `TVEventHandler`. It was dropped before.
+- Draw the children of a rounded, clipped View with square corners after one
+  second when its mask bitmap is not made yet. They stayed hidden for up to 30
+  seconds while other rasters were ahead of it, such as beside a playing video.
+- Show a screen hidden with `display: "none"` again when the same update removes
+  a view whose own child went away while it was hidden. That stopped the app with
+  `STALE_NODE`.
+- Add an optional `sync` view to the storage sections that library bindings
+  receive, for libraries with a synchronous API. It is `undefined` for the
+  `secure` section and on hosts without synchronous storage.
+- Accept a number for the `TextInput` prop `placeholderTextColor`, as React
+  Native does.
+
+## [0.88.4-rc.2] - 2026-12-24
+
+- Observe one descendant video through `SceneVideoObserver` in the stable
+  primitives entry. See [migration](docs/upgrading.md#moving-video-integrations-from-the-preview)
+  for the removed companion wrapper.
+- Add sidecar captions, bandwidth limits, native DRM parameters, optional
+  Widevine manifest entries and prebuffer status. See [video fields](docs/compatibility.md#video-content-fields)
+  for units and limitations.
+- Check referenced types and new member introductions in the binding report.
+  Explicit binding levels also set a lower bound on declared peers.
+- Export the `ViewProps` type so wrappers inherit `View` styles.
+
+### Changes since the public rc.0 preview
+
+**Beta exception in 0.88.4.** This patch removes the adapters bundled in
+0.88.3. Install the original libraries and their Roku bindings before upgrading.
+
+**Moving from rc.0.** Replace scoped aliases and overrides with the original
+libraries. Keep `@react-native-roku/react-native-css-interop-roku@0.2.7` aliased
+as `react-native-css-interop`. Its old renderer peer can trigger a warning.
+Use Expo Status Bar directly. For Reanimated, install the original
+`react-native-reanimated@4.7.1` and `react-native-worklets@0.13.0`.
+Roku selects Reanimated's native style helper. Neither animation library
+needs React Native Web or a Roku binding. Install the preview pair as
+direct dependencies.
+
+```sh
+pnpm add -E react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
+```
+
+- Views now apply transform arrays passed to `setNativeProps`, including
+  translation combined with opacity.
+- Binding API 1.6.0 records the types and first renderer release of each
+  stable import. A declared renderer range that admits versions missing a
+  required name fails the build. Use the selected video, gradient and
+  device operations from `react-native-roku/primitives`.
+- Use `loadBinding` from `react-native-roku/testing/binding` to run a
+  library's factories in Node. [Try the Screens view](docs/add-roku-support.md).
+  The companion now supplies just the native stack view for Screens.
+  Private React Native dependencies are tracked in the version intake report.
+- Keep normal library imports. Import Roku-specific Video extensions from
+  `@react-native-roku/adapters/video`. Use Expo Router's own API. Replace
+  custom RouterStore and RokuRouterProvider integrations with Expo Router.
+  Against the retired Roku entry, Expo Router added 11.5 MiB on the Stick
+  and 11.4 MiB on the Ultra. Ultra console launch rose by 1.49 seconds.
+  Before we removed the Reanimated and Worklets bindings, the full reference
+  app used 12.8 MiB more on the Stick and 12.7 MiB more on the Ultra than
+  the same screens on 0.88.3. Switching to the original Reanimated and
+  Worklets packages added 43,101 bytes of SDK JavaScript to that app.
+  For file-based routing or Expo Font, select `@react-native-roku/adapters`
+  once in `buildPlugins`. Plugins run on the build machine.
+- Review your dependencies. Direct dependencies can now run setup, read the
+  app manifest and replace library files without a `trustedLibraries` entry.
+  For transitive providers that need these permissions, specify a name or range.
+- Binding level 1 is the default. Unsupported levels stop the build.
+  Renderer peer mismatches warn. For each native name, an app override wins,
+  followed by the library's own binding, then a companion's binding.
+- Review build warnings and the [library guide](docs/library-support.md).
+  Test the operations you use on a Roku running OS 16 or later. The beta SDK
+  allows sideloading only. To roll back, restore your previous dependencies,
+  renderer, configuration and lockfile together.
+
+### More libraries run their own JavaScript
+
+Screens, Gesture Handler, Expo Image and Expo File System now use their
+original entries. Across the companion's 21 libraries, replaced entries
+fell from five to one. Three shared-file replacements remain. Replacements
+shrank from 1,497 to 621 lines. Four platform files still fill existing
+per-platform choices (53 lines).
+
+On a Streaming Stick, the four library screens used 1.449, 5.175, 0.188 and
+0.265 MiB more anonymous memory respectively. All 371 same-device screenshot
+comparisons matched byte for byte across eight builds on the Stick and Ultra.
+See the [measurements and remaining limitations](docs/library-support.md#what-changed-in-0884-rc2).
+
+## [0.88.4-rc.0] - 2026-12-21
+
+- Use this preview to test independently packaged adapters. Stable 0.88.3
+  retains the bundled adapters. Stay on stable until compatible versions
+  of the libraries your app needs are available.
+
+- Reject conflicting package copies and validate selected build plugins before
+  loading them. Respect platform file preferences in linked workspaces.
+- Move font diagnostics to the optional Expo Font plugin. Use package overlays
+  for individual native files and named public `@env` imports for build values.
+
+- **Migration required.** The platform archive ships React Native and public
+  host primitives. Replace third-party adapters with packages that declare
+  their own Roku support. Roll back by restoring the previous lockfile and
+  renderer. See [the migration guide](docs/library-support.md#ownership-and-migration).
+
+- Let libraries supply their own Roku entry, native modules and views in both bundlers.
+  Custom launchers can share the generated app's registration code.
+  The private integration prototypes now live outside the renderer.
+- Resolve icons with both a full-size fallback and an explicit `@1x` file
+  consistently across Metro and esbuild, including React Navigation icons.
+- Queue `scheduleOnRN` and `runOnJS` callbacks. Code that relied on synchronous
+  completion must wait for the callback.
+- Stabilize [native registration for library authors](docs/library-support.md).
+  Companion manifests and file overlays remain experimental.
+
 ## [0.88.3] - 2026-12-21
 
 - Preserve unreadable MMKV records and reject changes until the right key is supplied.
@@ -50,7 +178,7 @@
   one companion one at a time, and move one back. The build lists the kept libraries, warns when
   an entry changes nothing, and warns when a kept library's setup in the companion does not run.
   A name without a built-in adapter stops the build. See
-  [library support](docs/library-support.md#keeping-a-library-on-its-adapter).
+  [the 0.88.2-rc.1 guide](https://github.com/react-native-roku/react-native-roku/blob/v0.88.2-rc.1/docs/library-support.md#keeping-a-library-on-its-adapter).
 - Include the built-in native modules only for libraries the app installs. The Roku halves of
   `@amplitude/analytics-react-native`, `@segment/analytics-react-native`,
   `@segment/sovran-react-native`, `react-native-encrypted-storage`, `react-native-fs`,
@@ -64,7 +192,7 @@
   names the package that includes it. A name an installed library or companion declares wins.
   `NativeModules` itself now holds only `RokuCapabilities`, and an app that mounts without the
   generated entry registers what it needs with `registerNativeModule`. See
-  [library support](docs/library-support.md#built-in-native-modules).
+  [the 0.88.2-rc.1 guide](https://github.com/react-native-roku/react-native-roku/blob/v0.88.2-rc.1/docs/library-support.md#built-in-native-modules).
 - Let an installed library supply its own Roku native module by name, experimental.
   A library lists modules under `"react-native-roku": { "nativeModules": { ... } }` in its
   package.json, each pointing at a file whose default export builds the module from a

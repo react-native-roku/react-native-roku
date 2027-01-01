@@ -68,9 +68,14 @@ function fakePack({ root, out, env }) {
   const staging = mkdtempSync(resolve(tmpdir(), "roku-pack-"));
   try {
     const packed = JSON.parse(readFileSync(resolve(root, "package.json")));
-    const files = ["package.json", "provenance.json"];
-    for (const target of Object.values(packed.exports))
-      if (typeof target === "object") files.push(target.types.slice(2));
+    const files = ["provenance.json"];
+    const folder = resolve(staging, "package");
+    mkdirSync(resolve(folder, "compatibility"), { recursive: true });
+    const modules = { "react-native": registry.modules["react-native"] };
+    writeFileSync(resolve(folder, "compatibility/registry.json"), JSON.stringify({ modules }));
+    packed.exports = { ".": packed.exports["."] };
+    writeFileSync(resolve(folder, "package.json"), JSON.stringify(packed));
+    files.push(packed.exports["."].types.slice(2), packed.exports["."].default.slice(2));
     for (const file of files) {
       const destination = resolve(staging, "package", file);
       mkdirSync(dirname(destination), { recursive: true });
@@ -211,11 +216,16 @@ test("archive verification rejects another commit, mode, dirty tree or missing d
         readFileSync(new URL("../src/services/vendor/intlEnglish/LICENSE.md", import.meta.url)),
       );
       rmSync(resolve(staging, "package/dist/types/index.d.ts"));
+      rmSync(resolve(staging, "package", manifest.exports["."].default));
+      mkdirSync(resolve(staging, "package/src/navigation"), { recursive: true });
+      writeFileSync(resolve(staging, "package/src/navigation/RouterStore.ts"), "");
       spawnSync("tar", ["-czf", forged, "-C", staging, "package"]);
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
     assert.throws(() => verifyArchive(forged, { mode: "snapshot" }), /dirty working tree/);
+    assert.throws(() => verifyArchive(forged, {}), /retired implementation/);
+    assert.throws(() => verifyArchive(forged, {}), /missing runtime/);
     assert.throws(() => verifyArchive(forged, {}), /missing declarations .\/dist\/types\/index/);
   } finally {
     rmSync(root, { recursive: true, force: true });
