@@ -1,11 +1,11 @@
 # Adapter tour on a Roku Ultra, 2026-11-29
 
-One screen ([`benchmarks/consumers/Adapters.tsx`](../../../consumers/Adapters.tsx))
+One screen ([`benchmarks/consumers/Adapters.tsx`](https://github.com/react-native-roku/react-native-roku/blob/fa508861b61e0eff19c9a7f7b2b410af622ff839/benchmarks/consumers/Adapters.tsx))
 calls library adapters the way an app would and shows each result as a line of
 text. The `adapters` journey in
-[`benchmarks/consumers/replay.mjs`](../../../consumers/replay.mjs) reads the 23
+[`benchmarks/consumers/replay.mjs`](https://github.com/react-native-roku/react-native-roku/blob/fa508861b61e0eff19c9a7f7b2b410af622ff839/benchmarks/consumers/replay.mjs) reads the 23
 lines from the scene, takes a screenshot to check three drawings by their pixels
-([`tourPixels.mjs`](../../../consumers/tourPixels.mjs)), records the 26 results
+([`tourPixels.mjs`](https://github.com/react-native-roku/react-native-roku/blob/fa508861b61e0eff19c9a7f7b2b410af622ff839/benchmarks/consumers/tourPixels.mjs)), records the 26 results
 and fails on any `FAIL`. It also requires the Reanimated box to end 200 px wide.
 
 Device: Roku Ultra 4850X, firmware 16.0.4, 1080p UI. Each run sideloaded the

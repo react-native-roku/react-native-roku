@@ -28,13 +28,22 @@ Use `react-native-roku@rn-0.88` for stable React Native 0.88 projects and
 Choose a directory that does not exist yet. If you already have a
 React Native app, see [Add Roku](#add-roku-to-an-existing-app).
 
+For a **new 0.88.3 app**, use `curl` to update the generated pnpm settings
+before installing. This keeps the renderer at 0.88.3 and updates build
+dependencies including glob, minimatch and ws. If you prefer, copy the
+[pinned file](https://raw.githubusercontent.com/react-native-roku/react-native-roku/66d27d644575e75d9e40aed748f336c8e4ed221f/examples/hello-roku/pnpm-workspace.yaml) into the new app as
+`pnpm-workspace.yaml`. Preserve any existing workspace policy in an established
+project and [review the overrides](upgrading.md) individually.
+
 ```sh
-npx --yes react-native-roku@0.88.3 init my-roku-app
-cd my-roku-app
-pnpm install
-pnpm run doctor
-pnpm typecheck
-pnpm dev
+npx --yes react-native-roku@0.88.3 init my-roku-app &&
+  cd my-roku-app &&
+  curl -fsSL https://raw.githubusercontent.com/react-native-roku/react-native-roku/66d27d644575e75d9e40aed748f336c8e4ed221f/examples/hello-roku/pnpm-workspace.yaml -o pnpm-workspace.yaml &&
+  pnpm install &&
+  pnpm audit &&
+  pnpm run doctor &&
+  pnpm typecheck &&
+  pnpm dev
 ```
 
 Open the preview URL that `pnpm dev` prints once it is ready. Leave that
@@ -60,8 +69,18 @@ and package manager versions and the first error, with credentials removed.
 
 ### Test a specific archive
 
-Start with the supplied renderer archive for an unpublished build. For a
-published release you can also download its tarball in an empty directory.
+Use a supplied archive or build one from a clean checkout of this preview.
+Run these commands in the SDK repository root on macOS or Linux.
+
+```sh
+pnpm install --frozen-lockfile
+archive="$(mktemp -d)/renderer.tgz"
+pnpm release:snapshot --out="$archive"
+echo "$archive"
+```
+
+The preview already includes the updated pnpm settings. For a published
+release you can also download its tarball in an empty directory.
 For example, to get 0.88.3, run
 
 ```sh

@@ -1,7 +1,7 @@
 # Holding AppLaunchComplete with SplashScreen, 2026-11-30
 
 Roku measures an app's launch up to its `AppLaunchComplete` beacon. The
-adapter tour ([`Adapters.tsx`](../../../consumers/Adapters.tsx)) holds it the
+adapter tour ([`Adapters.tsx`](https://github.com/react-native-roku/react-native-roku/blob/fa508861b61e0eff19c9a7f7b2b410af622ff839/benchmarks/consumers/Adapters.tsx)) holds it the
 way an Expo app does: `SplashScreen.preventAutoHideAsync()` when its module
 loads and `SplashScreen.hideAsync()` once every check has reported.
 

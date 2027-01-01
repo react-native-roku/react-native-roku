@@ -12,66 +12,40 @@ then sideload a ZIP to run the app on your TV.
 **Experimental · Roku OS 16 or later · Sideload only** · Roku's [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
 allows development and sideloading. Streaming Store submission is unavailable during the beta.
 
-## Library support
-
-**Before upgrading from 0.88.3**, check [these 13 libraries](docs/library-support.md#does-not-load-yet).
-The 0.88.4 candidate removes bundled adapters. Even with the companion,
-`react-native-mmkv`, `expo-video`, `@react-native-community/netinfo`,
-`@shopify/flash-list` and `@shopify/react-native-skia` threw at startup
-on the recording host. Eight more packages have gaps identified by reading
-their source. If your Roku app relies on one of those adapters, pin
-`react-native-roku@0.88.3` until you have tested a replacement.
-
-[Add Roku support to your library](docs/add-roku-support.md) shows how to
-test the native stack view from React Native Screens in Node.
-Start with the original package. If an operation needs a device binding, a
-companion can provide it without changing the library or its release process.
-
-Screens, Gesture Handler, Expo Image and Expo File System run their own
-JavaScript. See [what the bindings do on a TV](docs/library-support.md#what-changed-in-0884-rc2)
-and the measured memory costs before switching.
-
-**Upgrading from 0.88.4-rc.0?** For an unpublished trial,
-[install both archives](docs/upgrading.md#migrating-to-the-platform-only-candidate)
-for `react-native-roku@0.88.4-rc.3` and `@react-native-roku/adapters@0.88.0-rc.1`.
-Replace scoped ports with the original packages. Keep the scoped CSS Interop alias.
-For animation, install `react-native-reanimated@4.7.1` and
-`react-native-worklets@0.13.0`. Roku selects the native style helper
-from Reanimated. Neither library needs React Native Web or a companion
-binding for Roku.
-See the [release notes](CHANGELOG.md) and [migration guide](docs/library-support.md#ownership-and-migration)
-before updating. Test on a branch and keep your previous lockfile.
-If you still need bundled adapters, stay on `react-native-roku@0.88.3`.
-
 ## Start a new Roku app
 
-Use **macOS or Linux** with Node 24.18.1 and pnpm 11.23.0. Windows fails
-the host OS check in `doctor`. Install `zip`, `unzip`, `tar` and Chrome or
-Chromium. You can preview and build without a Roku.
+Use macOS or Linux with Node 24.18.1, pnpm 11.23.0, Chrome or Chromium,
+`curl`, `zip`, `unzip` and `tar`. You can preview and build without a Roku.
 
-This quick start uses the 0.88.3 release. For an unpublished candidate,
-use [the archive instructions](docs/getting-started.md#test-a-specific-archive).
+Start with **0.88.3**, the published release. This checkout contains the
+[0.88.4-rc.3 preview](#library-support). To try that version, follow
+[the archive instructions](docs/getting-started.md#test-a-specific-archive).
+
+Run these commands in a new directory. The `curl` step replaces only the
+fresh starter’s [pnpm settings](https://raw.githubusercontent.com/react-native-roku/react-native-roku/66d27d644575e75d9e40aed748f336c8e4ed221f/examples/hello-roku/pnpm-workspace.yaml) to update build dependencies.
+For an existing app, [review your overrides](docs/upgrading.md) instead.
 
 ```sh
-npx --yes react-native-roku@0.88.3 init my-roku-app
-cd my-roku-app
-pnpm install
-pnpm run doctor
-pnpm typecheck
-pnpm dev
+npx --yes react-native-roku@0.88.3 init my-roku-app &&
+  cd my-roku-app &&
+  curl -fsSL https://raw.githubusercontent.com/react-native-roku/react-native-roku/66d27d644575e75d9e40aed748f336c8e4ed221f/examples/hello-roku/pnpm-workspace.yaml -o pnpm-workspace.yaml &&
+  pnpm install &&
+  pnpm audit &&
+  pnpm run doctor &&
+  pnpm typecheck &&
+  pnpm dev
 ```
 
-Open the URL printed by the terminal. The starter opens the catalog.
-If you installed 0.88.1 or 0.88.2-rc.2, change `entry` in `roku.config.json`
-from `src/App.tsx` to `src/Catalog.tsx` and save.
+Open the URL printed by the terminal. Edit `src/Catalog.tsx` and save to
+see your change in the browser.
 Use the arrow keys to move through the grid. Press Enter to open a route.
-Open its information dialog, then go back twice. Look for the highlight on the
+Open its information dialog, then press Escape twice. Look for the highlight on the
 same card at the same scroll position.
 
 [![Catalog focus on a Roku Streaming Stick](https://raw.githubusercontent.com/react-native-roku/react-native-roku/main/docs/images/catalog-stick.jpg)](https://github.com/react-native-roku/react-native-roku/blob/main/docs/images/catalog-walkthrough.mp4)
 
 [See the grid, detail, dialog and return to card 32](https://github.com/react-native-roku/react-native-roku/blob/main/docs/images/catalog-walkthrough.mp4)
-in five screenshots from a Streaming Stick running RC2. The sequence uses two
+in five screenshots from a Streaming Stick running 0.88.2-rc.2. The sequence uses two
 seconds per image.
 
 Stop the preview with Ctrl+C. Run `pnpm build` for `dist/roku-app.zip`.
@@ -85,6 +59,24 @@ before running `pnpm run device`. Sideloading replaces the developer channel.
 | Bring an Expo or React Native app | [Add Roku](#add-roku-to-your-react-native-app) and [check your imports](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md#existing-expo-app) |
 | Explore TV examples               | [Focus, navigation, forms and playback](https://github.com/react-native-roku/react-native-roku/blob/main/docs/examples.md)                                                   |
 | Check a dependency                | [Compatibility by API and library](#what-works-on-a-roku)                                                                                                                    |
+
+## Library support
+
+**Upgrading from 0.88.3?** The preview removes bundled adapters. Check
+[13 libraries with gaps](docs/library-support.md#does-not-load-yet), including
+MMKV, Expo Video, NetInfo, FlashList and Skia. Keep 0.88.3 and your lockfile
+if your app relies on a missing adapter.
+
+**Trying the preview?** The starter runs on its own. For libraries that
+need a binding, [install the two local archives](docs/upgrading.md#migrating-to-the-platform-only-candidate)
+for `react-native-roku@0.88.4-rc.3` and `@react-native-roku/adapters@0.88.0-rc.1`.
+These versions are unpublished. If you used rc.0, switch back to the original
+library imports and keep the scoped CSS Interop alias.
+See [the release notes](CHANGELOG.md) and [migration guide](docs/upgrading.md).
+
+**Maintaining a library?** [Add Roku support](docs/add-roku-support.md)
+walks through testing a native stack view in Node. Start with the original
+package and add a binding only for operations that need it.
 
 ## Status and limits
 
@@ -290,17 +282,13 @@ In a clone on macOS or Linux, use Node 24.18.1 and pnpm 11.23.0.
 
 ```sh
 pnpm setup:repo
-pnpm check:fast
 pnpm check
 ```
 
-`pnpm check` runs both TypeScript boundaries, runtime/build tests, package hygiene,
-and an independent consumer installed from the actual tarball. The consumer runs
-outside this repository and imports only public exports.
-
-`pnpm check` includes both packed consumers, the official SDK build and a real
-headless-browser edit/error/recovery loop. The
-complete example's source has no imports from a consuming application.
+`pnpm check:fast` runs formatting, types, tests and package checks.
+`pnpm check` includes those checks and [six independent consumer tests](docs/qualification.md)
+using one packed archive. They cover React, the SDK, browser development,
+Metro builds, reload and Fast Refresh.
 See [compatibility](docs/compatibility.md) and [contribution guidance](CONTRIBUTING.md)
 for the bounded support contract and release gates.
 
@@ -348,5 +336,5 @@ Third-party libraries document support in their own packages.
 | --------------------- | ------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `react-native` (core) | 0.88.1  | partly unavailable | 4 supported, 83 partial, 13 no-op, 2 unsupported | device journeys ran on earlier builds ([device evidence](docs/compatibility.md#device-evidence)); no module record for a release yet |
 
-Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx react-native-roku@next audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
+Every API with its limits, what to use instead where it throws, its tests and its device evidence: the [compatibility matrix](docs/compatibility-matrix.md). To see how your own app fares, run `npx --yes react-native-roku@rn-0.88 audit` in it (see [will my app work?](docs/getting-started.md#will-my-app-work)).
 <!-- compatibility:end -->

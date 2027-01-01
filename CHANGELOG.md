@@ -61,12 +61,8 @@ as `react-native-css-interop`. Its old renderer peer can trigger a warning.
 Use Expo Status Bar directly. For Reanimated, install the original
 `react-native-reanimated@4.7.1` and `react-native-worklets@0.13.0`.
 Roku selects Reanimated's native style helper. Neither animation library
-needs React Native Web or a Roku binding. Install the preview pair as
-direct dependencies.
-
-```sh
-pnpm add -E react-native-roku@0.88.4-rc.2 @react-native-roku/adapters@0.88.0-rc.1
-```
+needs React Native Web or a Roku binding. For a local trial,
+[use the current pair of archives](docs/upgrading.md#migrating-to-the-platform-only-candidate).
 
 - Views now apply transform arrays passed to `setNativeProps`, including
   translation combined with opacity.
