@@ -19,7 +19,7 @@ or new upstream CI job is required.
 Keep the library's public imports and implement the device call. In this walkthrough pressing OK
 saves a caption language, reads it back and shows the result on screen.
 
-Use a separate app with the 0.88.4-rc.2 renderer for this walkthrough.
+Use a separate app with the 0.88.4-rc.3 renderer for this walkthrough.
 See the [binding contract](library-support.md) for app configuration.
 
 ## Check an existing package
@@ -306,7 +306,7 @@ renderer tarball before running this block.
 if [ -n "${ROKU_ARCHIVE:-}" ]; then
   npx --yes --package="file:$ROKU_ARCHIVE" react-native-roku init app --package="file:$ROKU_ARCHIVE"
 else
-  npx --yes react-native-roku@0.88.4-rc.2 init app
+  npx --yes react-native-roku@0.88.4-rc.3 init app
 fi
 cd app
 npm install ../library/rn-caption-preference-1.0.0.tgz

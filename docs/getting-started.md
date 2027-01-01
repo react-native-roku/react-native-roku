@@ -13,7 +13,7 @@ reconciler 0.34.0, Yoga 2.0.1 (vendored asm.js build) and Roku SDK 2.19.1. The p
 TypeScript source and public build adapters and requires only its declared dependencies.
 
 The registry quick start uses 0.88.3. The rest of this guide describes
-the 0.88.4-rc.2 preview. Use the [archive steps](#test-a-specific-archive)
+the 0.88.4-rc.3 preview. Use the [archive steps](#test-a-specific-archive)
 for an unpublished build. The starter runs by itself.
 For libraries that need [Roku adapters](library-support.md#ownership-and-migration),
 use the [matching companion archive](library-support.md#try-three-libraries-in-the-starter)

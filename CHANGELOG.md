@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.88.4-rc.3] - 2027-01-01
+
+Upgrading from 0.88.3? This preview removes bundled adapters. Check
+[which libraries need a replacement](docs/library-support.md#does-not-load-yet)
+and save your lockfile before trying the [migration](docs/upgrading.md#migrating-to-the-platform-only-candidate).
+Keep 0.88.3 if your app depends on a missing adapter.
+
 - Removed the deprecated Planned renderer. Direct handles source imports, previews,
   packaged channels and tests. Remove any `planned` setting from `RNR_ENGINE`
   and `roku.config.json` before rebuilding. The native focus router remains optional.

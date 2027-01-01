@@ -51,7 +51,7 @@ if you never render the list. For video, see the
 ## Try three libraries in the starter
 
 Start in the [app created from the renderer archive](getting-started.md#test-a-specific-archive).
-Use the matching companion archive for the `0.88.4-rc.2` renderer and
+Use the matching companion archive for the `0.88.4-rc.3` renderer and
 `0.88.0-rc.1` companion trial. Keep both files available for reinstalls.
 The starter disables automatic peer installation, so include the peers
 for Screens, Gesture Handler and Expo Image.

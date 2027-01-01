@@ -51,7 +51,7 @@ Save your dependencies, configuration and lockfile together for rollback.
 
 Install the original libraries your app uses. Replace rc.0 scoped aliases and
 overrides except for the CSS Interop alias. For the unpublished pair,
-use the supplied `react-native-roku@0.88.4-rc.2` and
+use the supplied `react-native-roku@0.88.4-rc.3` and
 `@react-native-roku/adapters@0.88.0-rc.1` archives. In an npm app,
 install both directly from their local paths.
 
