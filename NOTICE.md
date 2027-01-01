@@ -29,9 +29,9 @@ from it by `scripts/derive-yoga.mjs`. The derived build inlines float-bit helper
 calls and folds constant `Math.fround` calls. It declares the asm functions at
 module level and replaces the embind bindings, which the layout code uses for
 about sixty methods, with classes that call the asm functions behind them. The
-Direct engine also tries a
-second free region in the same allocator bucket and reuses intrinsic measurements
-for eligible horizontal list cells. Yoga is distributed under the MIT License:
+derived build skips decoding unset maximum dimensions and margin lengths.
+The Direct engine also tries a second free region in the same allocator bucket
+and reuses intrinsic measurements for eligible horizontal list cells. Yoga is distributed under the MIT License:
 
 > Copyright (c) Meta Platforms, Inc. and affiliates.
 >
